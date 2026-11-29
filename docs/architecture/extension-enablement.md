@@ -61,8 +61,8 @@ the document’s purpose calls for.
 
 ## Shared vocabulary
 
-The [Agent Extension Glossary](../../knowledge/axe/src/glossary.md)
-in `@agentxm/knowledge/axe` owns shared term definitions.
+The [Agent Extension Glossary](../../knowledge/agent-extension-engineering/src/glossary.md)
+in `@agentxm/knowledge/agent-extension-engineering` owns shared term definitions.
 Its reference authority is distinct from the collection’s opinionated engineering
 guidance. The AgentXM Knowledge bundle owns deeper product explanations and naming
 conventions; schemas and external standards retain their own contract authority.

@@ -1490,7 +1490,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Product goals: `authoring-and-creation`, `actionable-diagnostics`
 - Boundary: memory; selection: per-change
 - Methods: example
-- Derived from: `knowledge/axe/src/patterns/neighboring-intent.md`
+- Derived from: `knowledge/agent-extension-engineering/src/patterns/neighboring-intent.md`
 - Assumptions: Membership of a recommended pack is not checked, because the lint run may not include that pack's manifest.
 - Source: [`packages/core/extension-content/src/lint/catalog/skill/named-extensions-declared.spec.ts`](../packages/core/extension-content/src/lint/catalog/skill/named-extensions-declared.spec.ts)
 
@@ -1521,7 +1521,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: The route check locates the authoring variants and the term reference. Reviewing the worked example establishes what the consumer can decide from it. Host selection requires separate evidence.
 - Methods: static, review
 - Assumptions: The engineering skill and knowledge bundle are available together.
-- Source: [`scripts/axe-domain-glossary.spec.ts`](../scripts/axe-domain-glossary.spec.ts)
+- Source: [`scripts/agent-extension-engineering-domain-glossary.spec.ts`](../scripts/agent-extension-engineering-domain-glossary.spec.ts)
 
 ##### Authors can assess boundaries and interactions across sets of extensions
 
@@ -1535,7 +1535,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: The authored skill and the knowledge entry points for design, overlapping intent, pack composition, and review expose routes to the exercises. Reading those routes does not exercise host skill selection.
 - Methods: static, review
 - Assumptions: The engineering skill and knowledge bundle are available together.
-- Source: [`scripts/axe-extension-sets.spec.ts`](../scripts/axe-extension-sets.spec.ts)
+- Source: [`scripts/agent-extension-engineering-extension-sets.spec.ts`](../scripts/agent-extension-engineering-extension-sets.spec.ts)
 
 ##### Authors learn when an extension may name another extension
 
@@ -1549,13 +1549,13 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: The shipped pattern holds the rule and the guides an author follows link to it. Reading those routes does not exercise host skill selection.
 - Methods: static, review
 - Assumptions: The engineering skill and knowledge bundle are available together.
-- Source: [`scripts/axe-naming-neighbors.spec.ts`](../scripts/axe-naming-neighbors.spec.ts)
+- Source: [`scripts/agent-extension-engineering-naming-neighbors.spec.ts`](../scripts/agent-extension-engineering-naming-neighbors.spec.ts)
 
 ##### Callers can select a recommended or alternative remedy in one reply
 
 - Requirement: `extension-engineering/remedy-selection`
 - Owner: `axm`
-- Statement: AXE review guidance shall let the caller select the displayed recommendation by finding number or a particular displayed alternative by finding number and remedy letter.
+- Statement: Agent Extension Engineering review guidance shall let the caller select the displayed recommendation by finding number or a particular displayed alternative by finding number and remedy letter.
 - Class: human-factors
 - Role: experience
 - Product goals: `authoring-and-creation`
@@ -1563,27 +1563,27 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: The knowledge pattern demonstrates the two selections and their distinct effects. Actual interpretation in a host requires a trial.
 - Methods: static, review
 - Assumptions: The caller has received a numbered finding with alternative remedies.
-- Source: [`scripts/axe-remedy-selection.spec.ts`](../scripts/axe-remedy-selection.spec.ts)
+- Source: [`scripts/agent-extension-engineering-remedy-selection.spec.ts`](../scripts/agent-extension-engineering-remedy-selection.spec.ts)
 
-##### AXE reviews show the evidence behind their verdict
+##### Agent Extension Engineering reviews show the evidence behind their verdict
 
 - Requirement: `extension-engineering/review-coverage`
 - Owner: `axm`
-- Statement: Every AXE review shall place a coverage checklist immediately below its verdict, pairing each applicable emoji with a text label and tying each material check to confirming evidence, a numbered finding, the evidence still needed, or a material activity outside scope.
+- Statement: Every Agent Extension Engineering review shall place a coverage checklist immediately below its verdict, pairing each applicable emoji with a text label and tying each material check to confirming evidence, a numbered finding, the evidence still needed, or a material activity outside scope.
 - Class: human-factors
 - Role: experience
 - Product goals: `authoring-and-creation`
 - Boundary: repository; selection: per-change
 - Boundary rationale: The sibling knowledge bundle supplies the report template. Static evidence checks its reader-facing example and status vocabulary. Host trials exercise the resulting reports.
 - Methods: static, review
-- Assumptions: The reviewer can access the axe skill and its engineering knowledge bundle.
-- Source: [`scripts/axe-review-coverage.spec.ts`](../scripts/axe-review-coverage.spec.ts)
+- Assumptions: The reviewer can access the agent-extension-engineering skill and its engineering knowledge bundle.
+- Source: [`scripts/agent-extension-engineering-review-coverage.spec.ts`](../scripts/agent-extension-engineering-review-coverage.spec.ts)
 
-##### AXE guides extension reviews across issues, improvements, and pruning
+##### Agent Extension Engineering guides extension reviews across issues, improvements, and pruning
 
 - Requirement: `extension-engineering/review-guidance`
 - Owner: `axm`
-- Statement: AXE shall guide reviewers to use applicable guides and patterns within the requested focus to identify grounded issues, improvements, and pruning opportunities where the agent can choose how to achieve the user's purpose with the evidence and authority available, retaining warranted constraints, identifying working behavior that shapes the proposed remedy or its verification, and leaving changes for the user's selection.
+- Statement: Agent Extension Engineering shall guide reviewers to use applicable guides and patterns within the requested focus to identify grounded issues, improvements, and pruning opportunities where the agent can choose how to achieve the user's purpose with the evidence and authority available, retaining warranted constraints, identifying working behavior that shapes the proposed remedy or its verification, and leaving changes for the user's selection.
 - Class: human-factors
 - Role: experience
 - Product goals: `authoring-and-creation`
@@ -1591,13 +1591,13 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: The authored skill and sibling knowledge bundle supply the review route and checklist. Host trials separately observe the resulting findings, scope, and selected edits.
 - Methods: static, review
 - Assumptions: The engineering pack's skill and knowledge bundle are available together.
-- Source: [`scripts/axe-review-guidance.spec.ts`](../scripts/axe-review-guidance.spec.ts)
+- Source: [`scripts/agent-extension-engineering-review-guidance.spec.ts`](../scripts/agent-extension-engineering-review-guidance.spec.ts)
 
 ##### Extension reviews follow the caller's focus and available evidence
 
 - Requirement: `extension-engineering/review-scope`
 - Owner: `axm`
-- Statement: AXE review guidance shall preserve the caller's focus, distinguish evidence about a governed artifact from a defect attributable to the reviewed extension, and support choosing and explaining the scope of an open review from the extension's purpose, the change, and the available evidence. An open package review shall account for README presence and first-use guidance at each independently discoverable package in scope.
+- Statement: Agent Extension Engineering review guidance shall preserve the caller's focus, distinguish evidence about a governed artifact from a defect attributable to the reviewed extension, and support choosing and explaining the scope of an open review from the extension's purpose, the change, and the available evidence. An open package review shall account for README presence and first-use guidance at each independently discoverable package in scope.
 - Class: human-factors
 - Role: experience
 - Product goals: `authoring-and-creation`
@@ -1605,13 +1605,13 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: The shipped review guide expresses the decision. The trials recorded at commit b2fb39e26 under skills/axe/evals/2026-11-18 separately exercised open and focused reviews from pack and member entry points.
 - Methods: static, review
 - Assumptions: The reviewer has access to the engineering knowledge bundle.
-- Source: [`scripts/axe-review-scope.spec.ts`](../scripts/axe-review-scope.spec.ts)
+- Source: [`scripts/agent-extension-engineering-review-scope.spec.ts`](../scripts/agent-extension-engineering-review-scope.spec.ts)
 
 ##### Callers can select the intended scope of an ambiguous package name
 
 - Requirement: `extension-engineering/target-choice`
 - Owner: `axm`
-- Statement: When a package name remains ambiguous, AXE and AXM shall offer the qualified matches through a native picker or labeled text replies, put a context-supported recommendation first when one exists, offer the whole displayed set when the operation permits it, and resume the requested operation only after selection.
+- Statement: When a package name remains ambiguous, Agent Extension Engineering and AXM shall offer the qualified matches through a native picker or labeled text replies, put a context-supported recommendation first when one exists, offer the whole displayed set when the operation permits it, and resume the requested operation only after selection.
 - Class: human-factors
 - Role: experience
 - Product goals: `authoring-and-creation`
@@ -1632,7 +1632,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: Links and routes establish that the pack exposes the practice through its glossary, setup guide, index, and skill. Reader trials separately exercise selection, policy tradeoffs, and application.
 - Methods: static, review
 - Assumptions: The engineering skill and knowledge bundle are available together.
-- Source: [`scripts/axe-workspace-management.spec.ts`](../scripts/axe-workspace-management.spec.ts)
+- Source: [`scripts/agent-extension-engineering-workspace-management.spec.ts`](../scripts/agent-extension-engineering-workspace-management.spec.ts)
 
 ##### Authors can design or review a workspace for its intended users
 
@@ -1646,7 +1646,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: The authored routes establish guide availability. The mixed-workspace trials separately exercise subject selection, evidence use, and scope in a host.
 - Methods: static, review
 - Assumptions: The engineering skill and knowledge bundle are available together.
-- Source: [`scripts/axe-workspace-setup.spec.ts`](../scripts/axe-workspace-setup.spec.ts)
+- Source: [`scripts/agent-extension-engineering-workspace-setup.spec.ts`](../scripts/agent-extension-engineering-workspace-setup.spec.ts)
 
 ### Goal: extension-adoption
 

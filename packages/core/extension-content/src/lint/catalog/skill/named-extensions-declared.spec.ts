@@ -14,7 +14,7 @@ export const specification = defineSpecification({
   role: "experience",
   goals: ["authoring-and-creation", "actionable-diagnostics"],
   methods: ["example"],
-  derivedFrom: ["knowledge/axe/src/patterns/neighboring-intent.md"],
+  derivedFrom: ["knowledge/agent-extension-engineering/src/patterns/neighboring-intent.md"],
   supersedes: [],
   assumptions: [
     "Membership of a recommended pack is not checked, because the lint run may not include that pack's manifest.",

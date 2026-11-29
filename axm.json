@@ -13,17 +13,17 @@
     "devops-docs": "agentxm:@craigsmitham/skills/devops-docs",
     "okf": "agentxm:@craigsmitham/skills/okf",
     "testing": "workspace",
-    "axe": "workspace",
+    "agent-extension-engineering": "workspace",
     "seq-search-and-query": "workspace"
   },
   "knowledge": {
     "agentxm": "agentxm:@agentxm/knowledge/agentxm@1.6.1",
-    "axe": "workspace"
+    "agent-extension-engineering": "workspace"
   },
   "packs": {
     "docs": "agentxm:@craigsmitham/packs/docs",
     "effect": "agentxm:@craigsmitham/packs/effect@^4.0.0",
-    "axe": "workspace",
+    "agent-extension-engineering": "workspace",
     "software-maintenance": "agentxm:@craigsmitham/packs/software-maintenance",
     "research": "agentxm:@craigsmitham/packs/research",
     "sdlc": "agentxm:@craigsmitham/packs/sdlc"

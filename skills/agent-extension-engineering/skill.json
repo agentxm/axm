@@ -1,0 +1,20 @@
+{
+  "$schema": "https://axm.sh/schemas/skill.schema.json",
+  "owner": "@agentxm",
+  "type": "skill",
+  "name": "agent-extension-engineering",
+  "version": "0.4.0",
+  "description": "Design, create, review, revise, and verify agent extensions, their relationships, and how teams set up and maintain their workspaces",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/agentxm/axm",
+    "directory": "skills/agent-extension-engineering"
+  },
+  "keywords": ["agent-extensions", "engineering", "skills", "instructions", "knowledge", "packs"],
+  "recommendedPacks": ["@agentxm/packs/agent-extension-engineering"],
+  "standalone": false,
+  "publish": {
+    "exclude": ["/AGENTS.md", "/evals/"]
+  }
+}

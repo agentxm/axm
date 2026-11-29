@@ -30,6 +30,9 @@ updates:
       - dependency-name: "@types/node"
         versions: [">=25"]
     groups:
+      formatter-patches:
+        patterns: [prettier]
+        update-types: [patch]
       weekly-npm:
         patterns: ["*"]
         update-types: [minor, patch]

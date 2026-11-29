@@ -33,8 +33,8 @@ action SHA pins and version comments when reviewing updates. Native catalog
 support removes the original reason for selecting Renovate; its configuration
 and self-hosted workflow are retired.
 
-The configuration permits one weekly npm minor/patch proposal for direct
-manifest dependencies and grouped Actions updates. `allow` limits routine
+The configuration permits a separate weekly proposal for Prettier patches, a group for
+other direct npm minor and patch updates, and grouped Actions updates. `allow` limits routine
 updates to direct dependencies and minor/patch versions; security updates can
 still address vulnerable indirect dependencies and major fixes. The cooldown
 and version PR limit do not delay security updates. Separate npm and Actions

@@ -59,15 +59,8 @@ const selections = [
   { field: "deprecation", value: null },
 ] as const;
 
-/** The two ways a selected field has nothing to return. */
+/** The two ways a selected field has nothing to return: unknown, or without a value. */
 const refusals = [
-  {
-    label: "the retired handle field",
-    field: "handle",
-    index: readExtensionIndex,
-    code: "not_found",
-    detail: "Unknown view field: handle",
-  },
   {
     label: "a field AXM does not report",
     field: "unsupported",

@@ -175,7 +175,7 @@ describe("MCP servers project to every configured agent", () => {
   );
 
   it.effect(
-    "sync writes entries authored in axm.json to every configured agent's native configuration",
+    "sync writes entries authored in axm.json to every configured agent's native configuration, and no entry configured as disabled",
     () => {
       const workspace = workspaceWithAgents(bothAgents, { ...authoredInlineEntries });
       return workspace
@@ -190,27 +190,16 @@ describe("MCP servers project to every configured agent", () => {
                   "remote-tool": expect.objectContaining({ url: "https://example.test/mcp" }),
                 },
               });
+              expect(
+                nativeHasServer(workspace, file, "muted-tool"),
+                `${file}: a disabled entry must not be written`,
+              ).toBe(false);
             }
           }),
         )
         .pipe(Effect.provide(NodeServices.layer));
     },
   );
-
-  it.effect("sync writes no entry that is configured as disabled", () => {
-    const workspace = workspaceWithAgents(bothAgents, { ...authoredInlineEntries });
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          yield* applySync();
-
-          for (const file of NATIVE_CONFIGS) {
-            expect(nativeHasServer(workspace, file, "muted-tool"), file).toBe(false);
-          }
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
 
   it.effect(
     "disabling in desired state removes the server from every agent it reached, and re-enabling restores it",

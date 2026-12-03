@@ -82,73 +82,77 @@ describe("A workspace update plans coherent groups", () => {
     return created;
   };
 
-  for (const kind of ["rule", "knowledge"] as const)
-    for (const raiseMinimum of [false, true])
-      it.effect(
-        `independent ${kind} Packs and direct Knowledge update together (raise minimum: ${raiseMinimum})`,
-        () => {
-          const { workspace, registry, cleanup } = makeInstallWorld({
-            settings: {
-              agents: ["claude-code", "codex"],
-              instructionFiles: { fileName: "AGENTS.md" },
-              packs: {
-                "alpha-pack": "@acme/packs/alpha-pack",
-                "beta-pack": "@acme/packs/beta-pack",
-              },
-              knowledge: { direct: "@acme/knowledge/direct" },
+  // Each aggregate kind carries one of the two Pack range shapes: a raised
+  // member minimum and an unchanged one.
+  for (const { kind, raiseMinimum } of [
+    { kind: "rule", raiseMinimum: true },
+    { kind: "knowledge", raiseMinimum: false },
+  ] as const)
+    it.effect(
+      `independent ${kind} Packs and direct Knowledge update together (raise minimum: ${raiseMinimum})`,
+      () => {
+        const { workspace, registry, cleanup } = makeInstallWorld({
+          settings: {
+            agents: ["claude-code", "codex"],
+            instructionFiles: { fileName: "AGENTS.md" },
+            packs: {
+              "alpha-pack": "@acme/packs/alpha-pack",
+              "beta-pack": "@acme/packs/beta-pack",
             },
-          });
-          cleanups.push(cleanup);
-          const plural = kind === "rule" ? "rules" : "knowledge";
-          const publish = (name: string, advance: boolean) => {
-            const versions = [
-              { version: "1.0.0", body: `${name} old.`, description: `${name} old.` },
-              ...(advance
-                ? [{ version: "1.1.0", body: `${name} new.`, description: `${name} new.` }]
-                : []),
-            ];
-            if (kind === "rule") registry.writeRule(name, versions);
-            else registry.writeKnowledge(name, versions);
-            registry.writePack(
-              `${name}-pack`,
-              versions.map(({ version }) => ({
-                version,
-                dependencies: {
-                  [`@acme/${plural}/${name}`]: raiseMinimum ? `^${version}` : "^1.0.0",
-                },
-              })),
-            );
-          };
-          for (const name of ["alpha", "beta"]) publish(name, false);
-          registry.writeKnowledge("direct", [{ version: "3.0.0", body: "Unrelated guidance." }]);
-          return workspace
-            .provide(
-              Effect.gen(function* () {
-                // Establish the three independent roots in one native settlement;
-                // sequential install behavior is outside this update scenario.
-                const initial = yield* applySync();
-                expect(initial._tag).toBe("Resolved");
-                if (initial._tag === "Resolved")
-                  expect(deriveOperationOutcome(initial.resolution), JSON.stringify(initial)).toBe(
-                    "applied",
-                  );
-                expect(workspace.exists("CLAUDE.md")).toBe(true);
-                const before = workspace.snapshot();
-                for (const name of ["alpha", "beta"]) publish(name, true);
-                const preview = expectResolved(yield* previewUpdate(configuredUpdateRequest({})));
-                expect(workspace.snapshot()).toEqual(before);
-                expect(deriveOperationOutcome(preview), JSON.stringify(preview)).toBe("previewed");
-                const applied = expectResolved(yield* applyUpdate(configuredUpdateRequest({})));
-                expect(deriveOperationOutcome(applied), JSON.stringify(applied)).toBe("applied");
-                expect(workspace.readFile("axm.lock")).not.toContain('version = "1.0.0"');
-                expect(workspace.readFile("AGENTS.md")).toContain("alpha new.");
-                expect(workspace.readFile("AGENTS.md")).toContain("beta new.");
-                expect(workspace.readFile("AGENTS.md")).toContain("direct");
-              }),
-            )
-            .pipe(Effect.provide(NodeServices.layer));
-        },
-      );
+            knowledge: { direct: "@acme/knowledge/direct" },
+          },
+        });
+        cleanups.push(cleanup);
+        const plural = kind === "rule" ? "rules" : "knowledge";
+        const publish = (name: string, advance: boolean) => {
+          const versions = [
+            { version: "1.0.0", body: `${name} old.`, description: `${name} old.` },
+            ...(advance
+              ? [{ version: "1.1.0", body: `${name} new.`, description: `${name} new.` }]
+              : []),
+          ];
+          if (kind === "rule") registry.writeRule(name, versions);
+          else registry.writeKnowledge(name, versions);
+          registry.writePack(
+            `${name}-pack`,
+            versions.map(({ version }) => ({
+              version,
+              dependencies: {
+                [`@acme/${plural}/${name}`]: raiseMinimum ? `^${version}` : "^1.0.0",
+              },
+            })),
+          );
+        };
+        for (const name of ["alpha", "beta"]) publish(name, false);
+        registry.writeKnowledge("direct", [{ version: "3.0.0", body: "Unrelated guidance." }]);
+        return workspace
+          .provide(
+            Effect.gen(function* () {
+              // Establish the three independent roots in one native settlement;
+              // sequential install behavior is outside this update scenario.
+              const initial = yield* applySync();
+              expect(initial._tag).toBe("Resolved");
+              if (initial._tag === "Resolved")
+                expect(deriveOperationOutcome(initial.resolution), JSON.stringify(initial)).toBe(
+                  "applied",
+                );
+              expect(workspace.exists("CLAUDE.md")).toBe(true);
+              const before = workspace.snapshot();
+              for (const name of ["alpha", "beta"]) publish(name, true);
+              const preview = expectResolved(yield* previewUpdate(configuredUpdateRequest({})));
+              expect(workspace.snapshot()).toEqual(before);
+              expect(deriveOperationOutcome(preview), JSON.stringify(preview)).toBe("previewed");
+              const applied = expectResolved(yield* applyUpdate(configuredUpdateRequest({})));
+              expect(deriveOperationOutcome(applied), JSON.stringify(applied)).toBe("applied");
+              expect(workspace.readFile("axm.lock")).not.toContain('version = "1.0.0"');
+              expect(workspace.readFile("AGENTS.md")).toContain("alpha new.");
+              expect(workspace.readFile("AGENTS.md")).toContain("beta new.");
+              expect(workspace.readFile("AGENTS.md")).toContain("direct");
+            }),
+          )
+          .pipe(Effect.provide(NodeServices.layer));
+      },
+    );
 
   it.effect("two selected Packs sharing a member advance on one member resolution", () => {
     const { workspace, registry } = world();

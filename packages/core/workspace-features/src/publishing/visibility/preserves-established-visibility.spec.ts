@@ -49,37 +49,24 @@ describe("Publication visibility establishment", () => {
     return world;
   };
 
-  for (const selection of [
-    { name: "authored selection", args: {} },
-    { name: "type-filtered selection", args: { types: ["skill"] } },
-    { name: "glob selection", args: { selectors: ["@acme/skills/*"] } },
-    { name: "explicit set", args: { selectors: ["@acme/skills/review", "@acme/skills/deploy"] } },
-  ] as const) {
-    it.effect(`reports new-extension visibility for ${selection.name}`, () =>
-      Effect.gen(function* () {
-        const world = twoSkillWorld();
+  it.effect("reports new-extension visibility for authored selection", () =>
+    Effect.gen(function* () {
+      const world = twoSkillWorld();
 
-        const outcome = yield* world.provide(
-          runPublish(
-            requestFor(world, {
-              ...selection.args,
-              preview: true,
-              visibility: Option.some("private"),
-            }),
-          ),
-        );
+      const outcome = yield* world.provide(
+        runPublish(requestFor(world, { preview: true, visibility: Option.some("private") })),
+      );
 
-        const document = publishDocument(outcome);
-        expect(document.execution.outcomes).toHaveLength(2);
-        for (const item of document.execution.outcomes)
-          expect(item.visibility).toEqual({
-            value: "private",
-            disposition: "establish",
-            source: "explicit",
-          });
-      }),
-    );
-  }
+      const document = publishDocument(outcome);
+      expect(document.execution.outcomes).toHaveLength(2);
+      for (const item of document.execution.outcomes)
+        expect(item.visibility).toEqual({
+          value: "private",
+          disposition: "establish",
+          source: "explicit",
+        });
+    }),
+  );
 
   it.effect(
     "preserves the first extension while establishing a second and skipping both releases",

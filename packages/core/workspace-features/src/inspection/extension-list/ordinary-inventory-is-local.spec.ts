@@ -11,14 +11,9 @@ import {
   LocalInspection,
   ListKnowledge,
   listSkills,
-  listSubagents,
-  listRules,
-  listHooks,
-  listPacks,
   listMcpServers,
 } from "../index.js";
 import {
-  AUTHORING_TYPES,
   makeAuthoredExtensionFixture,
   makeInspectionFixture,
   makeKnowledgeInventoryFixture,
@@ -81,32 +76,16 @@ describe("Local ordinary inventories", () => {
 });
 
 describe("Lightweight inventory", () => {
-  for (const type of AUTHORING_TYPES) {
+  // Skill stands for every type listed through the shared inventory read; the
+  // MCP list is the one typed list that also reads native agent configuration.
+  for (const type of ["skill", "mcp-server"] as const) {
     it.effect(`does not request native inspection for root or typed ${type} lists`, () => {
       const fixture = makeAuthoredExtensionFixture(type);
       return fixture
         .provide(
           Effect.gen(function* () {
-            const typed = () => {
-              switch (type) {
-                case "skill":
-                  return listSkills({});
-                case "subagent":
-                  return listSubagents({});
-                case "rule":
-                  return listRules({});
-                case "hook":
-                  return listHooks({});
-                case "pack":
-                  return listPacks({});
-                case "mcp-server":
-                  return listMcpServers({});
-                case "knowledge":
-                  return ListKnowledge.query({});
-              }
-            };
             const root = yield* ListExtensions.query({ filter: "all" });
-            const selected = yield* typed();
+            const selected = type === "skill" ? yield* listSkills({}) : yield* listMcpServers({});
             for (const document of [root.document, selected.document]) {
               expect(document.items[0]).toMatchObject({
                 installed: true,

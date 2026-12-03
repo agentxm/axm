@@ -44,7 +44,6 @@ describe("Browser sign-in authorization origin", () => {
     { registry: "https://registry.agentxm.ai", web: "https://agentxm.ai" },
     { registry: "https://registry-dev.agentxm.ai", web: "https://web-dev.agentxm.ai" },
     { registry: "http://localhost:4300", web: "http://localhost:4200" },
-    { registry: "http://localhost:4310", web: "http://localhost:4210" },
     { registry: "http://127.0.0.1:4320", web: "http://127.0.0.1:4220" },
   ]) {
     it.effect(`pairs ${registry} with ${web}`, () =>

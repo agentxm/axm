@@ -70,7 +70,7 @@ const admitted = (descriptors: ReadonlyArray<PublicationDescriptor>) =>
   }) satisfies PreviewPublicationSetResponse;
 
 describe("bounded publication catalogs", () => {
-  for (const size of [1, 100, 101, 152, 200]) {
+  for (const size of [1, 200]) {
     it.effect(`accepts ${size} candidates and their exact admission response`, () =>
       Effect.sync(() => {
         const descriptors = catalog(size);

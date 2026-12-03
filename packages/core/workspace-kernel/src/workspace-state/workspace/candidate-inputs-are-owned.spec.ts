@@ -98,62 +98,45 @@ it.effect("keeps distinct proposed contents at the same document path separate",
   }),
 );
 
-for (const sourceType of ["git", "http", "http-files"] as const) {
-  it.effect(`owns decoded ${sourceType} URLs without losing their domain type`, () =>
-    Effect.gen(function* () {
-      const href = "https://example.test/review";
-      const entry = Schema.decodeUnknownSync(SkillLockEntrySchema)({
-        source:
-          sourceType === "git"
-            ? { type: "git", url: href }
-            : { type: "http", url: href, kind: "archive", path: ".", portable: true },
-        identity: { name: "review" },
-        resolved:
-          sourceType === "git"
-            ? { commit: "a".repeat(40), tree: "b".repeat(40) }
-            : sourceType === "http-files"
-              ? {
-                  format: "files",
-                  files: [{ path: "SKILL.md", url: href, digest: `sha256:${"a".repeat(64)}` }],
-                }
-              : { format: "zip", url: href, digest: `sha256:${"a".repeat(64)}` },
-        treeIntegrity: `sha256-tree-v2:${"0".repeat(64)}`,
-      });
-      const captured = yield* captureDesiredStateInputs({
-        manifests: noManifests,
-        baseDir: "/workspace",
-        settings: {},
-        acceptedResolutions: { lockfileVersion: 1, skills: { review: entry } },
-      });
-      const evaluation = ownDesiredStateEvaluation(captured);
-      if (!("url" in entry.source) || !(entry.source.url instanceof URL))
-        throw new Error("Expected decoded source URL");
-      entry.source.url.pathname = "/caller-change";
-      const exposed = evaluation.inputs.acceptedResolutions.skills["review"]?.source;
-      if (exposed === undefined || !("url" in exposed) || !(exposed.url instanceof URL))
-        throw new Error("Expected an independently owned URL");
-      expect(exposed.url.href).toBe(href);
-      exposed.url.pathname = "/consumer-change";
-      const next = evaluation.inputs.acceptedResolutions.skills["review"]?.source;
-      expect(next).toMatchObject({ url: new URL(href) });
-      if ("files" in entry.resolved) {
-        const first = entry.resolved.files[0];
-        if (first === undefined) throw new Error("Expected retained artifact");
-        first.url.pathname = "/caller-artifact-change";
-        const exposed = evaluation.inputs.acceptedResolutions.skills["review"]?.resolved;
-        if (exposed === undefined || !("files" in exposed) || exposed.files[0] === undefined)
-          throw new Error("Expected owned artifact inventory");
-        exposed.files[0].url.pathname = "/consumer-artifact-change";
-        expect(evaluation.inputs.acceptedResolutions.skills["review"]?.resolved).toMatchObject({
-          files: [{ path: "SKILL.md", url: new URL(href) }],
-        });
-      }
-      if ("url" in entry.resolved && entry.resolved.url instanceof URL) {
-        entry.resolved.url.pathname = "/artifact-change";
-        expect(evaluation.inputs.acceptedResolutions.skills["review"]?.resolved).toMatchObject({
-          url: new URL(href),
-        });
-      }
-    }),
-  );
-}
+it.effect("owns decoded http-files URLs without losing their domain type", () =>
+  Effect.gen(function* () {
+    const href = "https://example.test/review";
+    const entry = Schema.decodeUnknownSync(SkillLockEntrySchema)({
+      source: { type: "http", url: href, kind: "archive", path: ".", portable: true },
+      identity: { name: "review" },
+      resolved: {
+        format: "files",
+        files: [{ path: "SKILL.md", url: href, digest: `sha256:${"a".repeat(64)}` }],
+      },
+      treeIntegrity: `sha256-tree-v2:${"0".repeat(64)}`,
+    });
+    const captured = yield* captureDesiredStateInputs({
+      manifests: noManifests,
+      baseDir: "/workspace",
+      settings: {},
+      acceptedResolutions: { lockfileVersion: 1, skills: { review: entry } },
+    });
+    const evaluation = ownDesiredStateEvaluation(captured);
+    if (!("url" in entry.source) || !(entry.source.url instanceof URL))
+      throw new Error("Expected decoded source URL");
+    entry.source.url.pathname = "/caller-change";
+    const exposed = evaluation.inputs.acceptedResolutions.skills["review"]?.source;
+    if (exposed === undefined || !("url" in exposed) || !(exposed.url instanceof URL))
+      throw new Error("Expected an independently owned URL");
+    expect(exposed.url.href).toBe(href);
+    exposed.url.pathname = "/consumer-change";
+    const next = evaluation.inputs.acceptedResolutions.skills["review"]?.source;
+    expect(next).toMatchObject({ url: new URL(href) });
+    if (!("files" in entry.resolved)) throw new Error("Expected a files resolution");
+    const first = entry.resolved.files[0];
+    if (first === undefined) throw new Error("Expected retained artifact");
+    first.url.pathname = "/caller-artifact-change";
+    const artifacts = evaluation.inputs.acceptedResolutions.skills["review"]?.resolved;
+    if (artifacts === undefined || !("files" in artifacts) || artifacts.files[0] === undefined)
+      throw new Error("Expected owned artifact inventory");
+    artifacts.files[0].url.pathname = "/consumer-artifact-change";
+    expect(evaluation.inputs.acceptedResolutions.skills["review"]?.resolved).toMatchObject({
+      files: [{ path: "SKILL.md", url: new URL(href) }],
+    });
+  }),
+);

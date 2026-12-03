@@ -28,21 +28,28 @@ const outcome = {
   reason: "The native entry matches accepted content.",
 } as const;
 
-const addresses = [
-  { kind: "entry", path: ".cursor/skills/review" },
-  { kind: "file", path: ".cursor/config.json" },
-  { kind: "key-path", path: ".cursor/config.json", keys: ["mcpServers", "name.with/a.selector"] },
-  { kind: "region", path: "AGENTS.md", region: "rules" },
+// Scope and address are independent fields, so each scope and each address
+// kind appears once rather than in every combination.
+const units = [
+  { scope: "project", address: { kind: "entry", path: ".cursor/skills/review" } },
+  { scope: "user", address: { kind: "file", path: ".cursor/config.json" } },
+  {
+    scope: "project",
+    address: {
+      kind: "key-path",
+      path: ".cursor/config.json",
+      keys: ["mcpServers", "name.with/a.selector"],
+    },
+  },
+  { scope: "user", address: { kind: "region", path: "AGENTS.md", region: "rules" } },
 ] as const;
 
 describe("Structured native-unit references", () => {
-  for (const scope of ["project", "user"] as const) {
-    for (const address of addresses) {
-      it(`${scope} ${address.kind} retains its address and selector boundaries`, () => {
-        const document = { ...outcome, nativeUnits: [{ scope, address }] };
-        expect(Schema.decodeUnknownSync(ConfiguredAgentOutcomeSchema)(document)).toEqual(document);
-      });
-    }
+  for (const { scope, address } of units) {
+    it(`${scope} ${address.kind} retains its address and selector boundaries`, () => {
+      const document = { ...outcome, nativeUnits: [{ scope, address }] };
+      expect(Schema.decodeUnknownSync(ConfiguredAgentOutcomeSchema)(document)).toEqual(document);
+    });
   }
 
   it("refuses a serialized internal map key as a native unit", () => {

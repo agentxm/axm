@@ -37,12 +37,19 @@ export const specification = defineSpecification({
 });
 
 /**
- * One row per extension type a Registry can publish. `mcp-server` is the
- * decisive row: its command group segment (`mcps`) differs from its type name,
- * so a suggestion built from the type name alone would not be runnable.
+ * One row per way a command group segment relates to its type name: the
+ * ordinary plural (`skills`), a segment equal to the type (`knowledge`), and
+ * `mcp-server`, the decisive row, whose segment (`mcps`) differs from its type
+ * name, so a suggestion built from the type name alone would not be runnable.
+ * Every type's segment comes from the same type-to-route table. `hook` keeps a
+ * row because view reads a Hook's published package on its own path.
  */
+const routeSpellings = authoringTypes.filter((row) =>
+  ["skill", "knowledge", "mcp-server", "hook"].includes(row.type),
+);
+
 describe("Install guidance for inspected extensions", () => {
-  for (const row of authoringTypes)
+  for (const row of routeSpellings)
     it.effect(`${row.type} is offered the ${row.plural} install route`, () => {
       const registry = row.type === "hook" ? makeFileRegistry() : undefined;
       registry?.writeHook("example", [{ version: "1.0.0" }]);

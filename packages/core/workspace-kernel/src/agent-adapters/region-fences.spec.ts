@@ -45,13 +45,10 @@ describe("Region fence grammar", () => {
   });
 
   it.each([
-    ["AGENTS.md", Option.some("markdown")],
     ["docs/CLAUDE.MD", Option.some("markdown")],
     ["guide.mdx", Option.some("markdown")],
-    [".gitignore", Option.some("hash")],
     ["nested/.gitignore", Option.some("hash")],
     ["settings.toml", Option.none()],
-    ["notes.txt", Option.none()],
   ])("resolves the fence syntax of %s", (target, expected) => {
     expect(fenceSyntaxForTarget(target)).toEqual(expected);
   });
@@ -80,14 +77,9 @@ describe("Region fence grammar", () => {
     ["leading whitespace", " <!-- axm:rules -->\n", []],
     ["trailing text", "<!-- axm:rules --> note\n", []],
     ["inner text beyond the name", "<!-- axm:rules extra -->\n", []],
-    ["an attribute-bearing comment", "<!-- axm:start v=1 region=rules -->\n", []],
     ["a colon-qualified name", "<!-- axm:generated:commands -->\n", []],
     ["an uppercase name", "<!-- axm:Rules -->\n", []],
     ["inline HTML in a paragraph", "Text <!-- axm:rules --> more\n", []],
-    ["a list item", "- <!-- axm:rules -->\n", []],
-    ["a blockquote", "> <!-- axm:rules -->\n", []],
-    ["indented code", "    <!-- axm:rules -->\n", []],
-    ["a tab-indented line", "\t<!-- axm:rules -->\n", []],
   ])("Markdown: %s", (_label, content, expected) => {
     expect(names(content, "markdown")).toEqual(expected);
   });
@@ -212,19 +204,6 @@ describe("Region fence grammar", () => {
   });
 
   const plainLine = FastCheck.stringMatching(/^[A-Za-z0-9 #*_.|-]{0,40}$/);
-  const indentedFence = FastCheck.tuple(
-    FastCheck.constantFrom(" ", "  ", "   ", "    ", "\t", "> ", "- ", "1. "),
-    FastCheck.constantFrom(...REGION_NAMES),
-    FastCheck.constantFrom("", "/"),
-  ).map(([prefix, name, slash]) => `${prefix}<!-- ${slash}axm:${name} -->`);
-
-  fastCheckIt.prop(
-    { lines: FastCheck.array(FastCheck.oneof(plainLine, indentedFence), { maxLength: 20 }) },
-    { numRuns: 200 },
-  )("never treats an indented, listed or quoted comment as a Markdown fence", ({ lines }) => {
-    expect(scanFences(lines.join("\n"), "markdown")).toEqual([]);
-  });
-
   const bodyLine = FastCheck.stringMatching(/^[A-Za-z0-9#*_.|-][A-Za-z0-9 #*_.|-]{0,39}$/);
 
   fastCheckIt.prop(

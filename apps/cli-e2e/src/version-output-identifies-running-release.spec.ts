@@ -49,32 +49,32 @@ if (
 const expectedVersion = manifest.version;
 
 describe("CLI release identity", () => {
-  for (const state of ["absent", "malformed populated"] as const)
-    it.each([
-      { label: "human", flags: ["--version"], machine: false },
-      { label: "machine after version", flags: ["--version", "--json"], machine: true },
-      { label: "machine before version", flags: ["--json", "--version"], machine: true },
-    ])(
-      `$label identifies the running release with ${state} workspace state`,
-      async ({ flags, machine }) => {
-        const fixture = makeDirectoryFixture();
-        try {
-          if (state === "malformed populated")
-            writeMalformedWorkspaceState(fixture.invoking, fixture.home);
-          const before = snapshotTree(fixture.root);
-          const result = await fixture.run(flags);
-          expect(result.exitCode, result.stdout + result.stderr).toBe(0);
-          expect(result.stderr).toBe("");
-          if (machine) {
-            const document: unknown = JSON.parse(result.stdout);
-            expect(document).toEqual({ type: "version", name: "axm", version: expectedVersion });
-          } else {
-            expect(result.stdout.trim()).toBe(expectedVersion);
-          }
-          expect(snapshotTree(fixture.root)).toEqual(before);
-        } finally {
-          fixture.cleanup();
+  // Malformed populated state subsumes absent state: the version flag neither
+  // reads nor writes workspace state in either case.
+  it.each([
+    { label: "human", flags: ["--version"], machine: false },
+    { label: "machine after version", flags: ["--version", "--json"], machine: true },
+    { label: "machine before version", flags: ["--json", "--version"], machine: true },
+  ])(
+    "$label identifies the running release with malformed populated workspace state",
+    async ({ flags, machine }) => {
+      const fixture = makeDirectoryFixture();
+      try {
+        writeMalformedWorkspaceState(fixture.invoking, fixture.home);
+        const before = snapshotTree(fixture.root);
+        const result = await fixture.run(flags);
+        expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+        expect(result.stderr).toBe("");
+        if (machine) {
+          const document: unknown = JSON.parse(result.stdout);
+          expect(document).toEqual({ type: "version", name: "axm", version: expectedVersion });
+        } else {
+          expect(result.stdout.trim()).toBe(expectedVersion);
         }
-      },
-    );
+        expect(snapshotTree(fixture.root)).toEqual(before);
+      } finally {
+        fixture.cleanup();
+      }
+    },
+  );
 });

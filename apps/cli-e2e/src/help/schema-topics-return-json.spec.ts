@@ -34,13 +34,18 @@ const schemaRoot = new URL("../../../cli/site-content/__generated__/schemas/", i
 const schemas = fs.readdirSync(schemaRoot).filter((name) => name.endsWith(".schema.json"));
 
 describe("Schema help topics", () => {
-  it.each([false, true])(
-    "returns each published schema with machine=%s",
-    async (machine) => {
+  // Ordinary output proves every topic returns its own published schema; the
+  // machine row proves the json-schema envelope for one representative topic.
+  it.each([
+    { machine: false, published: schemas },
+    { machine: true, published: schemas.slice(0, 1) },
+  ])(
+    "returns published schemas with machine=$machine",
+    async ({ machine, published }) => {
       const fixture = makeDirectoryFixture();
       try {
-        expect(schemas.length).toBeGreaterThan(0);
-        for (const schema of schemas) {
+        expect(published.length).toBeGreaterThan(0);
+        for (const schema of published) {
           const topic = `${schema.slice(0, -".schema.json".length)}-schema`;
           const result = await fixture.run(["help", topic, ...(machine ? ["--json"] : [])]);
           expect(result.exitCode, result.stdout + result.stderr).toBe(0);

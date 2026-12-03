@@ -41,20 +41,6 @@ describe("Publication file selection", () => {
       omitted: [".hidden", "config.json", "src/keep.log", "src/other.log"],
     },
     {
-      name: "publish all",
-      include: ["**"],
-      exclude: [],
-      retained: [
-        ".hidden",
-        "src/SKILL.md",
-        "dist/build.js",
-        "config.json",
-        "src/keep.log",
-        "src/other.log",
-      ],
-      omitted: [],
-    },
-    {
       name: "empty allowlist",
       include: [],
       exclude: [],

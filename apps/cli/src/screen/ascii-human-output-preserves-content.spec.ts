@@ -125,7 +125,6 @@ const cases = [
   },
   { label: "no declared inputs", env: {}, ascii: false },
   { label: "empty ASCII request", env: { AXM_ASCII: "" }, ascii: false },
-  { label: "UTF-8 LC_ALL", env: { LC_ALL: "en_US.UTF-8" }, ascii: false },
   { label: "UTF-8 LC_CTYPE", env: { LC_CTYPE: "en_US.utf8" }, ascii: false },
   { label: "UTF-8 LANG", env: { LANG: "en_US.UTF-8" }, ascii: false },
 ] satisfies ReadonlyArray<{

@@ -180,7 +180,14 @@ describe("Activation follows desired state", () => {
       .pipe(Effect.provide(NodeServices.layer));
   });
 
-  it.effect.each(localLifecycleRows)(
+  // A Skill copies canonical bytes into agent surfaces; a Hook registers
+  // canonical code for execution; a Rule passes the instruction gate and is
+  // re-judged into the shared instruction render. Subagents and Knowledge
+  // take the Skill and Rule paths.
+  const reEnableRows = localLifecycleRows.filter(
+    (row) => row.type === "skill" || row.type === "rule" || row.type === "hook",
+  );
+  it.effect.each(reEnableRows)(
     "re-enables local $type from accepted content after upstream changes",
     (row) => {
       const world = makeInstallWorld();
@@ -219,37 +226,44 @@ describe("Activation follows desired state", () => {
     },
   );
 
-  for (const type of ["skill", "subagent", "mcp-server", "rule", "hook", "knowledge"] as const) {
+  /** Publish `review` of `type` and a `reviews` Pack whose only member it is. */
+  const publishPackMember = (
+    registry: ReturnType<typeof makeInstallWorld>["registry"],
+    type: "skill" | "mcp-server" | "rule" | "hook",
+    name: string,
+  ): void => {
+    switch (type) {
+      case "skill":
+        registry.writeSkill(name, [{ version: "1.0.0", body: "Review." }]);
+        break;
+      case "rule":
+        registry.writeRule(name, [{ version: "1.0.0", body: "Review." }]);
+        break;
+      case "hook":
+        registry.writeHook(name, [{ version: "1.0.0" }]);
+        break;
+      case "mcp-server":
+        registry.writeMcp(name, [{ version: "1.0.0" }]);
+        break;
+    }
+    registry.writePack("reviews", [
+      {
+        version: "1.0.0",
+        dependencies: { [`@acme/${extensionTypeToPlural[type]}/${name}`]: "^1.0.0" },
+      },
+    ]);
+  };
+
+  // Pack-only Skills and Subagents are disabled by the re-enable examples
+  // below; these rows cover the withdrawal kinds those do not: an MCP
+  // connection's native entry and a Hook's native registration.
+  for (const type of ["mcp-server", "hook"] as const) {
     it.effect(`disables a Pack-only ${type} through explicit intent`, () => {
       const world = makeInstallWorld();
       cleanups.push(world.cleanup);
       const { workspace, registry } = world;
       const name = "review";
-      const plural =
-        type === "mcp-server" ? "mcps" : type === "knowledge" ? "knowledge" : `${type}s`;
-      switch (type) {
-        case "skill":
-          registry.writeSkill(name, [{ version: "1.0.0", body: "Review." }]);
-          break;
-        case "subagent":
-          registry.writeSubagent(name, [{ version: "1.0.0", body: "Review." }]);
-          break;
-        case "rule":
-          registry.writeRule(name, [{ version: "1.0.0", body: "Review." }]);
-          break;
-        case "hook":
-          registry.writeHook(name, [{ version: "1.0.0" }]);
-          break;
-        case "knowledge":
-          registry.writeKnowledge(name, [{ version: "1.0.0", body: "Review." }]);
-          break;
-        case "mcp-server":
-          registry.writeMcp(name, [{ version: "1.0.0" }]);
-          break;
-      }
-      registry.writePack("reviews", [
-        { version: "1.0.0", dependencies: { [`@acme/${plural}/${name}`]: "^1.0.0" } },
-      ]);
+      publishPackMember(registry, type, name);
       return workspace
         .provide(
           Effect.gen(function* () {
@@ -273,6 +287,12 @@ describe("Activation follows desired state", () => {
         )
         .pipe(Effect.provide(NodeServices.layer));
     });
+  }
+
+  // One row per retirement and withdrawal route: a per-agent Skill surface,
+  // the shared instruction render, a Hook whose package the disable keeps,
+  // and an MCP connection's native entry.
+  for (const type of ["skill", "rule", "hook", "mcp-server"] as const) {
     it.effect(
       `disabling a Pack retires its exclusive ${type} and enabling realizes it again`,
       () => {
@@ -280,31 +300,7 @@ describe("Activation follows desired state", () => {
         cleanups.push(world.cleanup);
         const { workspace, registry } = world;
         const name = "review";
-        const plural =
-          type === "mcp-server" ? "mcps" : type === "knowledge" ? "knowledge" : `${type}s`;
-        switch (type) {
-          case "skill":
-            registry.writeSkill(name, [{ version: "1.0.0", body: "Review." }]);
-            break;
-          case "subagent":
-            registry.writeSubagent(name, [{ version: "1.0.0", body: "Review." }]);
-            break;
-          case "rule":
-            registry.writeRule(name, [{ version: "1.0.0", body: "Review." }]);
-            break;
-          case "hook":
-            registry.writeHook(name, [{ version: "1.0.0" }]);
-            break;
-          case "knowledge":
-            registry.writeKnowledge(name, [{ version: "1.0.0", body: "Review." }]);
-            break;
-          case "mcp-server":
-            registry.writeMcp(name, [{ version: "1.0.0" }]);
-            break;
-        }
-        registry.writePack("reviews", [
-          { version: "1.0.0", dependencies: { [`@acme/${plural}/${name}`]: "^1.0.0" } },
-        ]);
+        publishPackMember(registry, type, name);
         return workspace
           .provide(
             Effect.gen(function* () {
@@ -834,7 +830,7 @@ describe("Activation follows desired state", () => {
     },
   );
 
-  it.effect.each(["project", "user"] as const)(
+  it.effect.each(["user"] as const)(
     "refuses enabling a subagent with no compatible target in %s scope",
     (scope) => {
       const world = makeInstallWorld({

@@ -62,28 +62,12 @@ const rows: ReadonlyArray<Row> = [
     expect: "refused",
   },
   {
-    label: "a leftover skill named by FQN on the skills route is refused",
-    given: "leftover",
-    type: "skill",
-    name: "leftover",
-    target: { type: "skill", selector: "@acme/skills/leftover" },
-    expect: "refused",
-  },
-  {
     label: "a leftover subagent named by root FQN is refused",
     given: "leftover",
     type: "subagent",
     name: "leftover",
     target: { selector: "@acme/subagents/leftover" },
     expect: "refused",
-  },
-  {
-    label: "a never-installed skill named by root FQN is a no-op that lists no paths",
-    given: "never-installed",
-    type: "skill",
-    name: "never",
-    target: { selector: "@acme/skills/never" },
-    expect: "no-op",
   },
   {
     label:

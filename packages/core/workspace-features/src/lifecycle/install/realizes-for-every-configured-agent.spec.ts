@@ -129,7 +129,11 @@ describe("Install realizes the extension for configured agents", () => {
   for (const row of localLifecycleRows.filter(
     ({ type }) => type === "rule" || type === "knowledge",
   )) {
-    for (const mechanism of ["symlink", "copy"] as const)
+    // Rule and Knowledge regions share the alias machinery; Knowledge keeps one
+    // pre-acquisition example for its own region.
+    const mechanisms: ReadonlyArray<"symlink" | "copy"> =
+      row.type === "rule" ? ["symlink", "copy"] : ["symlink"];
+    for (const mechanism of mechanisms)
       it.effect(
         `previews the new Claude instruction ${mechanism} for a ${row.label} before acquisition`,
         () => {
@@ -214,7 +218,9 @@ describe("Install realizes the extension for configured agents", () => {
             .pipe(Effect.provide(mechanism === "copy" ? copyPlatform : NodeServices.layer));
         },
       );
+  }
 
+  for (const row of localLifecycleRows.filter(({ type }) => type === "rule")) {
     it.effect(`does not omit a missing alias for an already-current ${row.label} region`, () => {
       const { workspace, cleanup } = makeInstallWorld({
         settings: { instructionFiles: { fileName: "AGENTS.md", gitignoreAliases: false } },
@@ -377,7 +383,8 @@ describe("Install realizes the extension for configured agents", () => {
     });
   }
 
-  it.effect.each(localLifecycleRows)(
+  // The first example covers the Skill surfaces.
+  it.effect.each(localLifecycleRows.filter(({ type }) => type !== "skill"))(
     "realizes the applicable agent surfaces for a local $label",
     ({ type, label, writePackage, expectRealized }) => {
       const { workspace, cleanup } = makeInstallWorld();
@@ -399,72 +406,71 @@ describe("Install realizes the extension for configured agents", () => {
   );
 });
 
-for (const scope of ["project", "user"] as const)
-  it.effect(
-    `retains complete native-only Git packages in ${scope} scope`,
-    () =>
-      Effect.gen(function* () {
-        const world = yield* Effect.acquireRelease(
-          Effect.sync(() => makeInstallWorld({ scope, settings: { agents: ["codex"] } })),
-          (value) => Effect.sync(value.cleanup),
-        );
-        const root = yield* Effect.acquireRelease(
-          Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "axm-native-git-"))),
-          (value) => Effect.sync(() => fs.rmSync(value, { recursive: true, force: true })),
-        );
-        const source = path.join(root, "source");
-        fs.mkdirSync(path.join(source, "native"), { recursive: true });
-        fs.writeFileSync(
-          path.join(source, "subagent.json"),
-          JSON.stringify({
-            owner: "@acme",
-            type: "subagent",
-            name: "reviewer",
-            version: "1.0.0",
-            implementations: { codex: { kind: "native", source: "native/review.toml" } },
-          }),
-        );
-        const native =
-          'name = "investigator"\ndescription = "Review"\ndeveloper_instructions = "Inspect evidence"\n';
-        fs.writeFileSync(path.join(source, "native/review.toml"), native);
-        fs.writeFileSync(path.join(source, "LICENSE"), "Fixture license.\n");
-        for (const args of [
-          ["init", "--quiet", "--initial-branch=main"],
-          ["config", "user.email", "test@example.com"],
-          ["config", "user.name", "Test"],
-          ["add", "."],
-          ["commit", "--quiet", "-m", "fixture"],
-        ])
-          execFileSync("git", args, { cwd: source });
-        const repository = yield* Effect.acquireRelease(
-          Effect.promise(() => serveBareRepository({ root, source, name: "native" })),
-          (value) => Effect.sync(value.stop),
-        );
-        yield* world.workspace.provide(
-          Effect.gen(function* () {
-            const resolution = yield* applyInstallAcceptingExecutionChanges(
-              installRequest({
-                type: "subagent",
-                subject: { kind: "source", source: repository.url },
-              }),
-            );
-            expect(deriveOperationOutcome(resolution), JSON.stringify(resolution)).toBe("applied");
-            const canonical = path.join(
-              world.workspace.workspaceRoot,
-              gitPackagePath(repository.url),
-            );
-            expect(fs.readFileSync(path.join(canonical, "native/review.toml"), "utf8")).toBe(
-              native,
-            );
-            expect(fs.readFileSync(path.join(canonical, "LICENSE"), "utf8")).toBe(
-              "Fixture license.\n",
-            );
-            const nativeRoot = scope === "project" ? world.workspace.root : world.workspace.home;
-            expect(
-              fs.readFileSync(path.join(nativeRoot, ".codex/agents/investigator.toml"), "utf8"),
-            ).toContain(native);
-          }),
-        );
-      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    { timeout: 90_000 },
-  );
+it.effect(
+  "retains complete native-only Git packages in user scope",
+  () =>
+    Effect.gen(function* () {
+      const world = yield* Effect.acquireRelease(
+        Effect.sync(() => makeInstallWorld({ scope: "user", settings: { agents: ["codex"] } })),
+        (value) => Effect.sync(value.cleanup),
+      );
+      const root = yield* Effect.acquireRelease(
+        Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "axm-native-git-"))),
+        (value) => Effect.sync(() => fs.rmSync(value, { recursive: true, force: true })),
+      );
+      const source = path.join(root, "source");
+      fs.mkdirSync(path.join(source, "native"), { recursive: true });
+      fs.writeFileSync(
+        path.join(source, "subagent.json"),
+        JSON.stringify({
+          owner: "@acme",
+          type: "subagent",
+          name: "reviewer",
+          version: "1.0.0",
+          implementations: { codex: { kind: "native", source: "native/review.toml" } },
+        }),
+      );
+      const native =
+        'name = "investigator"\ndescription = "Review"\ndeveloper_instructions = "Inspect evidence"\n';
+      fs.writeFileSync(path.join(source, "native/review.toml"), native);
+      fs.writeFileSync(path.join(source, "LICENSE"), "Fixture license.\n");
+      for (const args of [
+        ["init", "--quiet", "--initial-branch=main"],
+        ["config", "user.email", "test@example.com"],
+        ["config", "user.name", "Test"],
+        ["add", "."],
+        ["commit", "--quiet", "-m", "fixture"],
+      ])
+        execFileSync("git", args, { cwd: source });
+      const repository = yield* Effect.acquireRelease(
+        Effect.promise(() => serveBareRepository({ root, source, name: "native" })),
+        (value) => Effect.sync(value.stop),
+      );
+      yield* world.workspace.provide(
+        Effect.gen(function* () {
+          const resolution = yield* applyInstallAcceptingExecutionChanges(
+            installRequest({
+              type: "subagent",
+              subject: { kind: "source", source: repository.url },
+            }),
+          );
+          expect(deriveOperationOutcome(resolution), JSON.stringify(resolution)).toBe("applied");
+          const canonical = path.join(
+            world.workspace.workspaceRoot,
+            gitPackagePath(repository.url),
+          );
+          expect(fs.readFileSync(path.join(canonical, "native/review.toml"), "utf8")).toBe(native);
+          expect(fs.readFileSync(path.join(canonical, "LICENSE"), "utf8")).toBe(
+            "Fixture license.\n",
+          );
+          expect(
+            fs.readFileSync(
+              path.join(world.workspace.home, ".codex/agents/investigator.toml"),
+              "utf8",
+            ),
+          ).toContain(native);
+        }),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  { timeout: 90_000 },
+);

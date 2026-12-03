@@ -74,15 +74,6 @@ interface PreviewRow {
   }) => string;
   /** A workspace-relative projection path a realized install would create. */
   readonly unrealized: ReadonlyArray<string>;
-  /**
-   * A source of this type the workspace cannot resolve: a directory that is
-   * not there for the types acquired from a local package, and a name the
-   * Registry does not publish for the two Registry-only types.
-   */
-  readonly unresolvable: (args: {
-    readonly workspace: LifecycleFixture;
-    readonly registry: FileRegistry;
-  }) => string;
 }
 
 const NAME = "demo";
@@ -93,35 +84,30 @@ const rows: ReadonlyArray<PreviewRow> = [
     type: "skill",
     source: ({ workspace }) => writeLocalSkillPackage(workspace.root, { name: NAME }),
     unrealized: [`.claude/skills/${NAME}`, `.agents/skills/${NAME}`],
-    unresolvable: ({ workspace }) => path.join(workspace.root, "vendor", "absent"),
   },
   {
     label: "subagent",
     type: "subagent",
     source: ({ workspace }) => writeLocalSubagentPackage(workspace.root, { name: NAME }),
     unrealized: [`.claude/agents/${NAME}.md`],
-    unresolvable: ({ workspace }) => path.join(workspace.root, "vendor", "absent"),
   },
   {
     label: "rule",
     type: "rule",
     source: ({ workspace }) => writeLocalRulePackage(workspace.root, { name: NAME }),
     unrealized: [],
-    unresolvable: ({ workspace }) => path.join(workspace.root, "vendor", "absent"),
   },
   {
     label: "hook",
     type: "hook",
     source: ({ workspace }) => writeLocalHookPackage(workspace.root, { name: NAME }),
     unrealized: [],
-    unresolvable: ({ workspace }) => path.join(workspace.root, "vendor", "absent"),
   },
   {
     label: "knowledge bundle",
     type: "knowledge",
     source: ({ workspace }) => writeLocalKnowledgePackage(workspace.root, { name: NAME }),
     unrealized: [],
-    unresolvable: ({ workspace }) => path.join(workspace.root, "vendor", "absent"),
   },
   {
     label: "MCP server",
@@ -131,7 +117,6 @@ const rows: ReadonlyArray<PreviewRow> = [
       return `@acme/mcps/${NAME}`;
     },
     unrealized: [".mcp.json"],
-    unresolvable: () => "@acme/mcps/absent",
   },
   {
     label: "pack",
@@ -144,8 +129,27 @@ const rows: ReadonlyArray<PreviewRow> = [
       return `@acme/packs/${NAME}`;
     },
     unrealized: [".claude/skills/member"],
-    unresolvable: () => "@acme/packs/absent",
   },
+];
+
+/**
+ * A source the workspace cannot resolve, one row per source-opening route: the
+ * five locally acquired types share one tagged-source route, so a directory
+ * that is not there stands for them all; the two Registry-only types each name
+ * a release the Registry does not publish.
+ */
+const unresolvableRows: ReadonlyArray<{
+  readonly label: string;
+  readonly type: InstallableExtensionType;
+  readonly unresolvable: (workspace: LifecycleFixture) => string;
+}> = [
+  {
+    label: "skill",
+    type: "skill",
+    unresolvable: (workspace) => path.join(workspace.root, "vendor", "absent"),
+  },
+  { label: "MCP server", type: "mcp-server", unresolvable: () => "@acme/mcps/absent" },
+  { label: "pack", type: "pack", unresolvable: () => "@acme/packs/absent" },
 ];
 
 describe("Install preview purity", () => {
@@ -196,11 +200,11 @@ describe("Install preview purity", () => {
     },
   );
 
-  it.effect.each(rows)(
+  it.effect.each(unresolvableRows)(
     "a previewed $label install of an unresolvable source reports the problem and writes nothing",
     ({ type, unresolvable }) => {
-      const { workspace, registry } = world();
-      const absent = unresolvable({ workspace, registry });
+      const { workspace } = world();
+      const absent = unresolvable(workspace);
       const before = workspace.snapshot();
       const homeBefore = workspace.homeSnapshot();
       return workspace

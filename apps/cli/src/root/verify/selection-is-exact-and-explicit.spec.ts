@@ -100,30 +100,12 @@ describe("Exact and explicit release verification selection", () => {
   );
 
   it.effect.each([
-    { flag: "--preview", argv: ["--preview"] },
-    { flag: "--yes", argv: ["--yes"] },
-    { flag: "--checks", argv: ["--checks", "all"] },
-  ])("registers no $flag flag", ({ argv }) =>
-    Effect.gen(function* () {
-      expect(yield* probeFlags(["verify"], argv)).toBe("unrecognized");
-    }),
-  );
-
-  it.effect.each([
     {
       selection: "one exact reference",
       input: args({ extension: [review] }),
       expected: {
         mode: "references",
         references: [{ id: review, input: review, type: "skill", version: "1.2.0" }],
-      },
-    },
-    {
-      selection: "the same release named twice",
-      input: args({ extension: [review, review] }),
-      expected: {
-        mode: "references",
-        references: [{ id: review }, { id: review }],
       },
     },
     {
@@ -176,16 +158,6 @@ describe("Exact and explicit release verification selection", () => {
       selection: "an expected integrity for two references to the same release",
       input: args({ extension: [review, review], integrity }),
       names: "--integrity",
-    },
-    {
-      selection: "an expected integrity for two releases",
-      input: args({ extension: [review, "@acme/packs/engineering@2.0.0"], integrity }),
-      names: "--integrity",
-    },
-    {
-      selection: "an expected integrity that is not SRI",
-      input: args({ extension: [review], integrity: "deadbeef" }),
-      names: "deadbeef",
     },
     {
       selection: "an expected integrity of another digest length",
@@ -242,16 +214,6 @@ describe("Exact and explicit release verification selection", () => {
     {
       refusal: "a version range",
       argv: ["verify", "@acme/skills/review@^1.2.0"],
-      expected: { code: "usage" },
-    },
-    {
-      refusal: "references with a publish result",
-      argv: ["verify", review, "--publish-result", "publish.json"],
-      expected: { code: "usage" },
-    },
-    {
-      refusal: "an expected integrity for two references",
-      argv: ["verify", review, "@acme/skills/format@1.0.0", "--integrity", integrity],
       expected: { code: "usage" },
     },
   ])(

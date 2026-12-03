@@ -58,100 +58,102 @@ const corpus = Schema.decodeUnknownSync(Schema.fromJsonString(Corpus))(
 );
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
+const journeys = ["restore", "reinstall", "update"] as const;
+const selections = corpus.sources.flatMap((source) =>
+  source.skills.map((selected) => ({ source, selected })),
+);
+
 // Each case owns its workspace and source copy. Verification compares original
 // bytes; neither a provider nor an agent executes the acquired instructions.
-for (const source of corpus.sources) {
-  for (const selected of source.skills) {
-    describe(`${source.repository}@${source.commit}: ${selected}`, () => {
-      it.effect.each(["restore", "reinstall", "update"] as const)(
-        "preserves the payload through %s and removal",
-        (journey) =>
-          Effect.gen(function* () {
-            const world = yield* Effect.acquireRelease(
-              Effect.sync(() => makeInstallWorld()),
-              (world) => Effect.sync(() => world.cleanup()),
+// Every corpus skill is installed and removed; the restore, reinstall, and
+// update journeys rotate across the corpus as a decision table, so each journey
+// runs over several layouts without repeating all three for every skill.
+for (const [index, { source, selected }] of selections.entries()) {
+  describe(`${source.repository}@${source.commit}: ${selected}`, () => {
+    it.effect.each(journeys.filter((_, journey) => journey === index % journeys.length))(
+      "preserves the payload through %s and removal",
+      (journey) =>
+        Effect.gen(function* () {
+          const world = yield* Effect.acquireRelease(
+            Effect.sync(() => makeInstallWorld()),
+            (world) => Effect.sync(() => world.cleanup()),
+          );
+          const archive = fs.readFileSync(new URL(source.archive, fixtures));
+          expect(hash(archive)).toBe(source.sha256);
+          const upstream = path.join(world.workspace.root, "vendor", "corpus");
+          fs.mkdirSync(upstream, { recursive: true });
+          yield* extractExternalArchive(archive, "tar.gz", upstream);
+          const name = path.basename(selected);
+          const original = fs.readFileSync(path.join(upstream, selected, "SKILL.md"));
+          const assertPayload = (root: string, updated?: Uint8Array) => {
+            const entries = Object.entries(source.entries).filter(([relative]) =>
+              relative.startsWith(`${selected}/`),
             );
-            const archive = fs.readFileSync(new URL(source.archive, fixtures));
-            expect(hash(archive)).toBe(source.sha256);
-            const upstream = path.join(world.workspace.root, "vendor", "corpus");
-            fs.mkdirSync(upstream, { recursive: true });
-            yield* extractExternalArchive(archive, "tar.gz", upstream);
-            const name = path.basename(selected);
-            const original = fs.readFileSync(path.join(upstream, selected, "SKILL.md"));
-            const assertPayload = (root: string, updated?: Uint8Array) => {
-              const entries = Object.entries(source.entries).filter(([relative]) =>
-                relative.startsWith(`${selected}/`),
-              );
-              expect(fs.readdirSync(root, { recursive: true }).map(String).sort()).toEqual(
-                entries.map(([relative]) => relative.slice(selected.length + 1)).sort(),
-              );
-              for (const [relative, entry] of entries) {
-                const local = relative.slice(selected.length + 1);
-                const target = path.join(root, local);
-                if (entry.kind === "file") {
-                  expect(hash(fs.readFileSync(target))).toBe(
-                    local === "SKILL.md" && updated !== undefined ? hash(updated) : entry.sha256,
-                  );
-                  expect(fs.statSync(target).mode & 0o111).toBe(Number(entry.mode) & 0o111);
-                }
-              }
-            };
-            yield* world.workspace.provide(
-              applyInstall(
-                installRequest({
-                  type: "skill",
-                  subject: { kind: "source", source: upstream },
-                  names: [selected],
-                  all: false,
-                }),
-              ),
+            expect(fs.readdirSync(root, { recursive: true }).map(String).sort()).toEqual(
+              entries.map(([relative]) => relative.slice(selected.length + 1)).sort(),
             );
-            const active = path.join(world.workspace.root, ".claude", "skills", name);
-            assertPayload(active);
-            const canonical = fs.realpathSync(active);
-            const before = world.workspace.readFile("axm.lock");
-            if (journey === "update") {
-              const next = Buffer.concat([original, Buffer.from("\nUpstream revision.\n")]);
-              fs.writeFileSync(path.join(upstream, selected, "SKILL.md"), next);
-              yield* world.workspace.provide(
-                applyUpdate(configuredUpdateRequest({ type: "skill" })),
-              );
-              assertPayload(active, next);
-            } else {
-              fs.rmSync(canonical, { recursive: true });
-              if (journey === "restore") {
-                yield* world.workspace.provide(
-                  applySync({ target: Option.none(), types: ["skill"] }),
+            for (const [relative, entry] of entries) {
+              const local = relative.slice(selected.length + 1);
+              const target = path.join(root, local);
+              if (entry.kind === "file") {
+                expect(hash(fs.readFileSync(target))).toBe(
+                  local === "SKILL.md" && updated !== undefined ? hash(updated) : entry.sha256,
                 );
-              } else {
-                yield* world.workspace.provide(
-                  applyUpdate(configuredUpdateRequest({ type: "skill", reinstall: true })),
-                );
+                expect(fs.statSync(target).mode & 0o111).toBe(Number(entry.mode) & 0o111);
               }
-              assertPayload(active);
-              expect(world.workspace.readFile("axm.lock")).toBe(before);
             }
-            yield* world.workspace.provide(
-              Effect.gen(function* () {
-                const candidate = yield* UninstallExtensions.prepare({
-                  type: Option.some("skill"),
-                  selector: name,
-                });
-                yield* UninstallExtensions.previewOrApply(candidate, preapprovedPlanExecution);
-                expect(Option.isNone(yield* (yield* LockfileReader).entry("skill", name))).toBe(
-                  true,
-                );
+          };
+          yield* world.workspace.provide(
+            applyInstall(
+              installRequest({
+                type: "skill",
+                subject: { kind: "source", source: upstream },
+                names: [selected],
+                all: false,
               }),
-            );
-            expect(fs.existsSync(active)).toBe(false);
-            assertPayload(
-              path.join(upstream, selected),
-              journey === "update"
-                ? Buffer.concat([original, Buffer.from("\nUpstream revision.\n")])
-                : undefined,
-            );
-          }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-      );
-    });
-  }
+            ),
+          );
+          const active = path.join(world.workspace.root, ".claude", "skills", name);
+          assertPayload(active);
+          const canonical = fs.realpathSync(active);
+          const before = world.workspace.readFile("axm.lock");
+          if (journey === "update") {
+            const next = Buffer.concat([original, Buffer.from("\nUpstream revision.\n")]);
+            fs.writeFileSync(path.join(upstream, selected, "SKILL.md"), next);
+            yield* world.workspace.provide(applyUpdate(configuredUpdateRequest({ type: "skill" })));
+            assertPayload(active, next);
+          } else {
+            fs.rmSync(canonical, { recursive: true });
+            if (journey === "restore") {
+              yield* world.workspace.provide(
+                applySync({ target: Option.none(), types: ["skill"] }),
+              );
+            } else {
+              yield* world.workspace.provide(
+                applyUpdate(configuredUpdateRequest({ type: "skill", reinstall: true })),
+              );
+            }
+            assertPayload(active);
+            expect(world.workspace.readFile("axm.lock")).toBe(before);
+          }
+          yield* world.workspace.provide(
+            Effect.gen(function* () {
+              const candidate = yield* UninstallExtensions.prepare({
+                type: Option.some("skill"),
+                selector: name,
+              });
+              yield* UninstallExtensions.previewOrApply(candidate, preapprovedPlanExecution);
+              expect(Option.isNone(yield* (yield* LockfileReader).entry("skill", name))).toBe(true);
+            }),
+          );
+          expect(fs.existsSync(active)).toBe(false);
+          assertPayload(
+            path.join(upstream, selected),
+            journey === "update"
+              ? Buffer.concat([original, Buffer.from("\nUpstream revision.\n")])
+              : undefined,
+          );
+        }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    );
+  });
 }

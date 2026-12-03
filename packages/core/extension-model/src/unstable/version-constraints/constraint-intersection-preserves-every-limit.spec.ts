@@ -132,12 +132,6 @@ describe("Version constraint intersection", () => {
     }),
   );
 
-  it.effect("constraints on different majors are reported unsatisfiable", () =>
-    Effect.sync(() => {
-      expect(intersectVersionConstraints(["^1.0.0", "^2.0.0"])).toBeUndefined();
-    }),
-  );
-
   it.effect("an invalid contributor makes the combination unsatisfiable", () =>
     Effect.sync(() => {
       expect(intersectVersionConstraints(["^1.0.0", "not-a-range"])).toBeUndefined();

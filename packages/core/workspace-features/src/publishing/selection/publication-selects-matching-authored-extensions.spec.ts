@@ -48,16 +48,15 @@ export const specification = defineSpecification({
   ],
 });
 
-/** Every publishable type, with the settings key and route segment it uses. */
-const publicationTypes = [
-  { type: "skill", route: "skills" },
-  { type: "mcp-server", route: "mcps" },
-  { type: "subagent", route: "subagents" },
-  { type: "rule", route: "rules" },
-  { type: "hook", route: "hooks" },
-  { type: "knowledge", route: "knowledge" },
-  { type: "pack", route: "packs" },
-] as const satisfies ReadonlyArray<{ readonly type: PublishableType; readonly route: string }>;
+/**
+ * Type-specific selection is the same normalization for every type: the type is
+ * only the route segment the selectors are interpreted in. Per-kind publication
+ * itself is owned by the archive specifications, so one type represents them.
+ */
+const publicationType = { type: "skill", route: "skills" } as const satisfies {
+  readonly type: PublishableType;
+  readonly route: string;
+};
 
 /** The archives a run actually distributed into its Registry. */
 const publishedArchives = (world: PublishWorld): ReadonlyArray<string> =>
@@ -147,47 +146,41 @@ describe("Publication selection", () => {
     );
   }
 
-  for (const preview of [true, false]) {
-    it.effect(
-      `reports an empty authored selection as a no-op in ${preview ? "preview" : "apply"}`,
-      () =>
-        Effect.gen(function* () {
-          const world = worldWith({});
+  it.effect("reports an empty authored selection as a no-op in apply", () =>
+    Effect.gen(function* () {
+      const world = worldWith({});
 
-          const outcome = yield* world.provide(runPublish(requestFor(world, { preview })));
-          const result = publishDocument(outcome);
+      const outcome = yield* world.provide(runPublish(requestFor(world, { preview: false })));
+      const result = publishDocument(outcome);
 
-          expect(result.selection.mode).toBe("authored");
-          expect(result.execution.outcomes).toEqual([]);
-          expect(result.counts).toMatchObject({ selected: 0, published: 0, failed: 0 });
-          expect(world.target.storedFiles()).toEqual([]);
+      expect(result.selection.mode).toBe("authored");
+      expect(result.execution.outcomes).toEqual([]);
+      expect(result.counts).toMatchObject({ selected: 0, published: 0, failed: 0 });
+      expect(world.target.storedFiles()).toEqual([]);
+    }),
+  );
+
+  it.effect("includes an authored extension disabled for installation in apply", () =>
+    Effect.gen(function* () {
+      const world = worldWith({
+        skills: { review: { source: "workspace", enabled: false } },
+      });
+      world.write("skill", { name: "review" });
+
+      const outcome = yield* world.provide(runPublish(requestFor(world, { preview: false })));
+      const result = publishDocument(outcome);
+
+      expect(result.execution.outcomes).toEqual([
+        expect.objectContaining({
+          id: "@acme/skills/review",
+          authored: true,
+          sourceType: "workspace",
+          status: "success",
         }),
-    );
-
-    it.effect(
-      `includes an authored extension disabled for installation in ${preview ? "preview" : "apply"}`,
-      () =>
-        Effect.gen(function* () {
-          const world = worldWith({
-            skills: { review: { source: "workspace", enabled: false } },
-          });
-          world.write("skill", { name: "review" });
-
-          const outcome = yield* world.provide(runPublish(requestFor(world, { preview })));
-          const result = publishDocument(outcome);
-
-          expect(result.execution.outcomes).toEqual([
-            expect.objectContaining({
-              id: "@acme/skills/review",
-              authored: true,
-              sourceType: "workspace",
-              status: preview ? "pending" : "success",
-            }),
-          ]);
-          if (!preview) expect(world.archive("review").length).toBeGreaterThan(0);
-        }),
-    );
-  }
+      ]);
+      expect(world.archive("review").length).toBeGreaterThan(0);
+    }),
+  );
 
   it.effect(
     "omits opted-out authored extensions from bulk publication but permits explicit selection",
@@ -223,103 +216,101 @@ describe("Type-specific publication selection", () => {
     for (const world of worlds.splice(0)) world.cleanup();
   });
 
-  for (const type of publicationTypes) {
-    const cases = [
-      {
-        name: "all authored entries in this type",
-        selectors: [],
-        owners: [],
-        excludes: [],
-        expected: ["redwood", "review", "unrelated"],
-      },
-      {
-        name: "bare name",
-        selectors: ["review"],
-        owners: [],
-        excludes: [],
-        expected: ["review"],
-      },
-      {
-        name: "bare glob",
-        selectors: ["r*"],
-        owners: [],
-        excludes: [],
-        expected: ["redwood", "review"],
-      },
-      {
-        name: "fully qualified selector",
-        selectors: [`@acme/${type.route}/review`],
-        owners: [],
-        excludes: [],
-        expected: ["review"],
-      },
-      {
-        name: "owner and type-relative exclusion",
-        selectors: [],
-        owners: ["@acme"],
-        excludes: ["red*"],
-        expected: ["review", "unrelated"],
-      },
-      {
-        name: "unmatched owner filter",
-        selectors: [],
-        owners: ["@another"],
-        excludes: [],
-        expected: [],
-      },
-    ] as const;
+  const type = publicationType;
+  const cases = [
+    {
+      name: "all authored entries in this type",
+      selectors: [],
+      owners: [],
+      excludes: [],
+      expected: ["redwood", "review", "unrelated"],
+    },
+    {
+      name: "bare name",
+      selectors: ["review"],
+      owners: [],
+      excludes: [],
+      expected: ["review"],
+    },
+    {
+      name: "bare glob",
+      selectors: ["r*"],
+      owners: [],
+      excludes: [],
+      expected: ["redwood", "review"],
+    },
+    {
+      name: "fully qualified selector",
+      selectors: [`@acme/${type.route}/review`],
+      owners: [],
+      excludes: [],
+      expected: ["review"],
+    },
+    {
+      name: "owner and type-relative exclusion",
+      selectors: [],
+      owners: ["@acme"],
+      excludes: ["red*"],
+      expected: ["review", "unrelated"],
+    },
+    {
+      name: "unmatched owner filter",
+      selectors: [],
+      owners: ["@another"],
+      excludes: [],
+      expected: [],
+    },
+  ] as const;
 
-    for (const scenario of cases) {
-      it.effect(`${type.route} publish: ${scenario.name}`, () =>
-        Effect.gen(function* () {
-          const world = makePublishWorld({
-            settings: {
-              [SETTINGS_ENTRY_KEYS[type.type]]: {
-                review: { source: "workspace" },
-                redwood: { source: "workspace" },
-                unrelated: { source: "workspace" },
-              },
-            },
-          });
-          worlds.push(world);
-          for (const name of ["review", "redwood", "unrelated"]) world.write(type.type, { name });
-
-          const selection = yield* normalizeTypePublishSelection({
-            type: type.type,
-            selectors: scenario.selectors,
-            owners: scenario.owners,
-            excludes: scenario.excludes,
-          });
-          const outcome = yield* world.provide(
-            runPublish(requestFor(world, { preview: false, ...selection })),
-          );
-          const result = publishDocument(outcome);
-
-          expect(result.counts.published).toBe(scenario.expected.length);
-          expect(
-            result.execution.outcomes
-              .filter((item) => item.status === "success")
-              .map((item) => item.id)
-              .sort(),
-          ).toEqual(scenario.expected.map((name) => `@acme/${type.route}/${name}`));
-          expect(publishedArchives(world)).toEqual(
-            scenario.expected.map((name) => `extensions/@acme/${type.route}/${name}/1.0.0.zip`),
-          );
-        }),
-      );
-    }
-
-    it.effect(`${type.route} publish never widens to a foreign-type fully qualified selector`, () =>
+  for (const scenario of cases) {
+    it.effect(`${type.route} publish: ${scenario.name}`, () =>
       Effect.gen(function* () {
-        const foreign = type.route === "skills" ? "rules" : "skills";
-        const result = yield* normalizeTypePublishSelection({
+        const world = makePublishWorld({
+          settings: {
+            [SETTINGS_ENTRY_KEYS[type.type]]: {
+              review: { source: "workspace" },
+              redwood: { source: "workspace" },
+              unrelated: { source: "workspace" },
+            },
+          },
+        });
+        worlds.push(world);
+        for (const name of ["review", "redwood", "unrelated"]) world.write(type.type, { name });
+
+        const selection = yield* normalizeTypePublishSelection({
           type: type.type,
-          selectors: [`@acme/${foreign}/review`],
-          owners: [],
-          excludes: [],
-        }).pipe(Effect.result);
-        expect(result._tag).toBe("Failure");
+          selectors: scenario.selectors,
+          owners: scenario.owners,
+          excludes: scenario.excludes,
+        });
+        const outcome = yield* world.provide(
+          runPublish(requestFor(world, { preview: false, ...selection })),
+        );
+        const result = publishDocument(outcome);
+
+        expect(result.counts.published).toBe(scenario.expected.length);
+        expect(
+          result.execution.outcomes
+            .filter((item) => item.status === "success")
+            .map((item) => item.id)
+            .sort(),
+        ).toEqual(scenario.expected.map((name) => `@acme/${type.route}/${name}`));
+        expect(publishedArchives(world)).toEqual(
+          scenario.expected.map((name) => `extensions/@acme/${type.route}/${name}/1.0.0.zip`),
+        );
       }),
     );
   }
+
+  it.effect(`${type.route} publish never widens to a foreign-type fully qualified selector`, () =>
+    Effect.gen(function* () {
+      const result = yield* normalizeTypePublishSelection({
+        type: type.type,
+        selectors: ["@acme/rules/review"],
+        owners: [],
+        excludes: [],
+      }).pipe(Effect.result);
+      expect(result._tag).toBe("Failure");
+    }),
+  );
 });

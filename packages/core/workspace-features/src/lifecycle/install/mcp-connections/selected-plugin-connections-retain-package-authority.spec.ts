@@ -44,14 +44,16 @@ export const specification = defineSpecification({
 });
 
 describe("Selected plugin MCP connections", () => {
-  it.effect.each(
-    (["local", "git-root", "git-nested"] as const).flatMap((transport) =>
-      (["restore", "reinstall", "selected-reinstall", "update"] as const).map((journey) => ({
-        transport,
-        journey,
-      })),
-    ),
-  )(
+  // Each journey runs at least once and each transport appears at least once.
+  // Retention journeys run over Git, where an advanced upstream makes
+  // re-acquisition visible; update runs over both a local path and Git.
+  it.effect.each([
+    { transport: "git-nested", journey: "restore" },
+    { transport: "git-root", journey: "reinstall" },
+    { transport: "git-nested", journey: "selected-reinstall" },
+    { transport: "local", journey: "update" },
+    { transport: "git-nested", journey: "update" },
+  ] as const)(
     "retains aliased $transport connections through $journey and removal",
     ({ transport, journey }) =>
       Effect.gen(function* () {

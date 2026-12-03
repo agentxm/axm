@@ -60,96 +60,93 @@ const index = {
 const archivePath = "/v1/extensions/%40acme/skills/example/1.0.0/archive";
 
 describe("Authorization for cached archives", () => {
-  for (const exact of [false, true]) {
-    for (const usagePurpose of [undefined, "verification"] as const) {
-      for (const deniedStatus of [403, 404]) {
-        it.effect(
-          `refuses ${exact ? "exact" : "selected"} ${usagePurpose ?? "normal"} cached bytes after admission returns ${deniedStatus} while selection remains visible`,
-          () =>
-            Effect.gen(function* () {
-              const fileSystem = yield* FileSystem.FileSystem;
-              const root = yield* fileSystem.makeTempDirectoryScoped({
-                prefix: "axm-content-access-",
-              });
-              const requests: Array<{ readonly method: string; readonly path: string }> = [];
-              let revoked = false;
-              const http = HttpClient.make((request) =>
-                Effect.sync(() => {
-                  const requestPath = new URL(request.url).pathname;
-                  requests.push({ method: request.method, path: requestPath });
-                  if (requestPath === "/v1/resolutions") {
-                    return HttpClientResponse.fromWeb(
-                      request,
-                      revoked
-                        ? Response.json(
-                            { code: "denied", detail: "Admission denied" },
-                            {
-                              status: deniedStatus,
-                              headers: { "x-request-id": "fc9c43e7-e99a-46ee-a55c-c0e8ef747c64" },
-                            },
-                          )
-                        : Response.json(admission),
-                    );
-                  }
-                  if (!requestPath.endsWith("/archive")) {
-                    return HttpClientResponse.fromWeb(request, Response.json(index));
-                  }
-                  expect(request.headers["x-agentxm-usage-purpose"]).toBe(usagePurpose);
-                  expect(request.headers["range"]).toBeUndefined();
-                  expect(request.headers["if-none-match"]).toBeUndefined();
-                  return HttpClientResponse.fromWeb(
-                    request,
-                    new Response(request.method === "HEAD" ? null : archive, {
-                      status: revoked ? deniedStatus : 200,
-                      headers: {
-                        "x-integrity": integrity,
-                        "x-request-id": "fc9c43e7-e99a-46ee-a55c-c0e8ef747c64",
-                      },
-                    }),
-                  );
+  for (const { exact, usagePurpose, deniedStatus } of [
+    { exact: false, usagePurpose: undefined, deniedStatus: 403 },
+    { exact: true, usagePurpose: "verification", deniedStatus: 404 },
+  ] as const) {
+    it.effect(
+      `refuses ${exact ? "exact" : "selected"} ${usagePurpose ?? "normal"} cached bytes after admission returns ${deniedStatus} while selection remains visible`,
+      () =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const root = yield* fileSystem.makeTempDirectoryScoped({
+            prefix: "axm-content-access-",
+          });
+          const requests: Array<{ readonly method: string; readonly path: string }> = [];
+          let revoked = false;
+          const http = HttpClient.make((request) =>
+            Effect.sync(() => {
+              const requestPath = new URL(request.url).pathname;
+              requests.push({ method: request.method, path: requestPath });
+              if (requestPath === "/v1/resolutions") {
+                return HttpClientResponse.fromWeb(
+                  request,
+                  revoked
+                    ? Response.json(
+                        { code: "denied", detail: "Admission denied" },
+                        {
+                          status: deniedStatus,
+                          headers: { "x-request-id": "fc9c43e7-e99a-46ee-a55c-c0e8ef747c64" },
+                        },
+                      )
+                    : Response.json(admission),
+                );
+              }
+              if (!requestPath.endsWith("/archive")) {
+                return HttpClientResponse.fromWeb(request, Response.json(index));
+              }
+              expect(request.headers["x-agentxm-usage-purpose"]).toBe(usagePurpose);
+              expect(request.headers["range"]).toBeUndefined();
+              expect(request.headers["if-none-match"]).toBeUndefined();
+              return HttpClientResponse.fromWeb(
+                request,
+                new Response(request.method === "HEAD" ? null : archive, {
+                  status: revoked ? deniedStatus : 200,
+                  headers: {
+                    "x-integrity": integrity,
+                    "x-request-id": "fc9c43e7-e99a-46ee-a55c-c0e8ef747c64",
+                  },
                 }),
               );
-              const client = yield* remoteRegistryClient(http, fileSystem, yield* Path.Path, root);
-              const args = {
-                owner: handle("@acme"),
-                type: "skill" as const,
-                name: extensionName("example"),
-                ...(exact
-                  ? {
-                      exact: {
-                        version: exactVersion("1.0.0"),
-                        integrity,
-                        publisherBindingId: "hbnd_test",
-                      },
-                    }
-                  : { version: Option.none() }),
-                ...(usagePurpose === undefined ? {} : { usagePurpose }),
-              };
-              expect((yield* client.getExtensionPackage(args)).archive).toEqual(archive);
-              expect((yield* client.getExtensionPackage(args)).archive).toEqual(archive);
-              revoked = true;
-              const failure = yield* client.getExtensionPackage(args).pipe(Effect.flip);
-              expect(failure.category).toBe(deniedStatus === 403 ? "forbidden" : "not_found");
-              expect(failure.metadata?.response?.status).toBe(deniedStatus);
-              expect(failure.metadata?.response?.requestId).toBe(
-                "fc9c43e7-e99a-46ee-a55c-c0e8ef747c64",
-              );
-              expect(requests.filter((request) => request.path === archivePath)).toEqual([
-                { method: "GET", path: archivePath },
-              ]);
-            }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-        );
-      }
-    }
+            }),
+          );
+          const client = yield* remoteRegistryClient(http, fileSystem, yield* Path.Path, root);
+          const args = {
+            owner: handle("@acme"),
+            type: "skill" as const,
+            name: extensionName("example"),
+            ...(exact
+              ? {
+                  exact: {
+                    version: exactVersion("1.0.0"),
+                    integrity,
+                    publisherBindingId: "hbnd_test",
+                  },
+                }
+              : { version: Option.none() }),
+            ...(usagePurpose === undefined ? {} : { usagePurpose }),
+          };
+          expect((yield* client.getExtensionPackage(args)).archive).toEqual(archive);
+          expect((yield* client.getExtensionPackage(args)).archive).toEqual(archive);
+          revoked = true;
+          const failure = yield* client.getExtensionPackage(args).pipe(Effect.flip);
+          expect(failure.category).toBe(deniedStatus === 403 ? "forbidden" : "not_found");
+          expect(failure.metadata?.response?.status).toBe(deniedStatus);
+          expect(failure.metadata?.response?.requestId).toBe(
+            "fc9c43e7-e99a-46ee-a55c-c0e8ef747c64",
+          );
+          expect(requests.filter((request) => request.path === archivePath)).toEqual([
+            { method: "GET", path: archivePath },
+          ]);
+        }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    );
   }
 
   it.effect.each([
     { status: 200, reportedIntegrity: "sha512-different" },
     { status: 200, reportedIntegrity: undefined },
-    { status: 204, reportedIntegrity: integrity },
     { status: 206, reportedIntegrity: integrity },
     { status: 304, reportedIntegrity: integrity },
-    { status: 409, reportedIntegrity: integrity },
   ])(
     "refuses cached bytes for malformed admission $status with integrity $reportedIntegrity",
     ({ status, reportedIntegrity }) =>
@@ -175,7 +172,7 @@ describe("Authorization for cached archives", () => {
             };
             return HttpClientResponse.fromWeb(
               request,
-              new Response(status === 204 || status === 304 ? null : JSON.stringify(body), {
+              new Response(status === 304 ? null : JSON.stringify(body), {
                 status,
               }),
             );

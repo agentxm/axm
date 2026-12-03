@@ -61,19 +61,11 @@ const cases: ReadonlyArray<{
     nextAction: "axm skills update axm --preview",
   },
   {
-    state: "official-registry-beside-compatible-copy",
-    compatibilityPresent: true,
-    reasonCode: "cli-version-incompatible",
-    recoveryAction: "update-registry-skill",
-    nextAction: "axm skills update axm --preview",
-  },
-  {
     state: "official-registry-compatible-beside-stale-copy",
     compatibilityPresent: true,
     recoveryAction: "none",
     nextAction: null,
   },
-  { state: "official-registry-unaccepted", compatibilityPresent: false },
   {
     state: "official-skewed",
     compatibilityPresent: true,
@@ -86,12 +78,6 @@ const cases: ReadonlyArray<{
     compatibilityPresent: true,
     recoveryAction: "preserve-authored-skill",
     nextAction: "axm help upgrade",
-  },
-  {
-    state: "official-compatible",
-    compatibilityPresent: true,
-    recoveryAction: "none",
-    nextAction: null,
   },
   {
     state: "official-unreadable",

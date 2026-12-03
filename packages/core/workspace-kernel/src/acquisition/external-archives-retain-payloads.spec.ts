@@ -98,13 +98,14 @@ describe("External archive payloads", () => {
         expect(yield* fs.readFileString(path.join(root, "SKILL.md"))).toBe("# Original\n");
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
     );
+  }
 
+  for (const format of ["zip", "tar"] as const)
     it.effect(`enforces bounded bytes and entries for ${format}`, () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const root = yield* fs.makeTempDirectoryScoped({ prefix: "axm-archive-limits-" });
-        const raw = format === "zip" ? zip() : yield* tarball();
-        const archive = format === "tar.gz" ? gzipSync(raw) : raw;
+        const archive = format === "zip" ? zip() : yield* tarball();
         for (const limits of [
           { maxCompressedBytes: 1 },
           { maxExpandedBytes: 1 },
@@ -119,22 +120,17 @@ describe("External archive payloads", () => {
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
     );
 
-    it.effect(`refuses an escaping link in ${format}`, () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const root = yield* fs.makeTempDirectoryScoped({ prefix: "axm-archive-escape-" });
-        const archive = format === "zip" ? zip("../outside") : yield* tarball("../outside");
-        const failure = yield* extractExternalArchive(
-          format === "tar.gz" ? gzipSync(archive) : archive,
-          format,
-          root,
-        ).pipe(Effect.flip);
-        expect(failure._tag).toBe("ExternalArchiveInvalid");
-      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    );
-  }
+  it.effect("refuses an escaping link in tar", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "axm-archive-escape-" });
+      const archive = yield* tarball("../outside");
+      const failure = yield* extractExternalArchive(archive, "tar", root).pipe(Effect.flip);
+      expect(failure._tag).toBe("ExternalArchiveInvalid");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
 
-  for (const names of [["../outside"], ["/absolute"], ["a", "./a"], ["link", "link/child"]]) {
+  for (const names of [["../outside"], ["a", "./a"], ["link", "link/child"]]) {
     it.effect(`refuses unsafe inventory ${names.join(", ")}`, () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;

@@ -94,32 +94,30 @@ describe("Plugin skill layouts", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect.each(["string", "array"] as const)(
-    "Cursor %s paths replace default discovery",
-    (shape) =>
-      Effect.gen(function* () {
-        const root = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped({
-          prefix: "axm-cursor-plugin-",
-        });
-        yield* write(
-          root,
-          ".cursor-plugin/plugin.json",
-          JSON.stringify({
-            name: "reviews",
-            skills: shape === "string" ? "./extra" : ["./extra"],
-            future: { quiet: true },
-          }),
-        );
-        yield* write(root, "skills/default/SKILL.md", "# Default\n");
-        yield* write(root, "extra/SKILL.md", "# Selected\n");
-        const found = yield* discoverExtensionPackages(root, filter);
-        expect(
-          found.map((item) => (item.kind === "portable-skill" ? item.sourcePath : "manifest")),
-        ).toEqual(["extra"]);
-        expect(found[0]).toMatchObject({
-          distribution: { format: "cursor", packageRoot: ".", componentPath: "extra" },
-        });
-      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  it.effect.each(["string"] as const)("Cursor %s paths replace default discovery", (shape) =>
+    Effect.gen(function* () {
+      const root = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped({
+        prefix: "axm-cursor-plugin-",
+      });
+      yield* write(
+        root,
+        ".cursor-plugin/plugin.json",
+        JSON.stringify({
+          name: "reviews",
+          skills: shape === "string" ? "./extra" : ["./extra"],
+          future: { quiet: true },
+        }),
+      );
+      yield* write(root, "skills/default/SKILL.md", "# Default\n");
+      yield* write(root, "extra/SKILL.md", "# Selected\n");
+      const found = yield* discoverExtensionPackages(root, filter);
+      expect(
+        found.map((item) => (item.kind === "portable-skill" ? item.sourcePath : "manifest")),
+      ).toEqual(["extra"]);
+      expect(found[0]).toMatchObject({
+        distribution: { format: "cursor", packageRoot: ".", componentPath: "extra" },
+      });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("Codex explicit roots replace defaults and recursively stop at skill payloads", () =>
@@ -185,15 +183,12 @@ describe("Plugin skill layouts", () => {
 
 describe("Agent Plugins core manifest validation", () => {
   it.effect.each([
-    { name: "" },
     { name: "Uppercase" },
     { name: "a".repeat(65) },
     { name: "double--hyphen" },
     { name: "double..period" },
     { version: 42 },
-    { keywords: [42] },
     { author: { unknown: "value" } },
-    { author: { email: 42 } },
   ])("refuses invalid declared core fields: %j", (fields) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

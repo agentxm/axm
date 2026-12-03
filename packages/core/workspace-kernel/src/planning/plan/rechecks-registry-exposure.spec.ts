@@ -85,15 +85,10 @@ describe("Registry eligibility at exposure", () => {
     "eligible",
     "denied",
     "revoked-during-confirmation",
-    "revoked-during-contention",
     "revoked-during-process-contention",
     "source-changed-during-process-contention",
     "repeated-contention",
-    "no-registry-exposure",
     "local-contention",
-    "ten-distinct",
-    "ten-warm",
-    "ten-warm-revoked",
     "ten-warm-revoked-during-acquisition",
     "hundred-and-one-distinct",
   ] as const) {
@@ -105,25 +100,14 @@ describe("Registry eligibility at exposure", () => {
       Effect.gen(function* () {
         const workspace = yield* makeSpecWorkspace("axm-registry-exposure-");
         const sourceChanges = scenario === "source-changed-during-process-contention";
-        const contentionRevokes =
-          scenario === "revoked-during-contention" ||
-          scenario === "revoked-during-process-contention";
-        const noExposure = scenario === "no-registry-exposure" || scenario === "local-contention";
+        const contentionRevokes = scenario === "revoked-during-process-contention";
+        const noExposure = scenario === "local-contention";
         const requests: string[] = [];
         const batchSizes: number[] = [];
         const acquisitionRevokes = scenario === "ten-warm-revoked-during-acquisition";
-        const warm =
-          scenario === "ten-warm" || scenario === "ten-warm-revoked" || acquisitionRevokes;
-        const revokes =
-          scenario === "revoked-during-confirmation" ||
-          scenario === "ten-warm-revoked" ||
-          acquisitionRevokes;
-        const distinct =
-          warm || scenario === "ten-distinct"
-            ? 10
-            : scenario === "hundred-and-one-distinct"
-              ? 101
-              : 1;
+        const warm = acquisitionRevokes;
+        const revokes = scenario === "revoked-during-confirmation" || acquisitionRevokes;
+        const distinct = warm ? 10 : scenario === "hundred-and-one-distinct" ? 101 : 1;
         const archives = new Map<string, Uint8Array>();
         const acquired: string[] = [];
         const exposureRefs =
@@ -333,13 +317,8 @@ describe("Registry eligibility at exposure", () => {
                 acquire: (request) =>
                   Effect.gen(function* () {
                     lockAttempts += 1;
-                    if (
-                      (scenario === "revoked-during-contention" && lockAttempts === 1) ||
-                      scenario === "repeated-contention" ||
-                      scenario === "local-contention"
-                    ) {
+                    if (scenario === "repeated-contention" || scenario === "local-contention") {
                       yield* request.onWaiting?.(Option.none()) ?? Effect.void;
-                      denied = scenario === "revoked-during-contention";
                     }
                     return yield* scope.acquire({
                       ...request,

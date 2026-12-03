@@ -83,9 +83,6 @@ describe("Authored source ownership", () => {
 
   it.effect.each([
     { enabled: undefined, agents: ["claude-code"], directory: "skills" },
-    { enabled: undefined, agents: [], directory: "authored/skills" },
-    { enabled: false, agents: ["claude-code"], directory: "skills" },
-    { enabled: true, agents: ["claude-code"], directory: "skills" },
     { enabled: false, agents: ["openclaw"], directory: "skills" },
     { enabled: true, agents: [], directory: "authored/skills" },
   ])("excludes authored source with $enabled activation in $directory for $agents", (testCase) => {

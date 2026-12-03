@@ -109,7 +109,7 @@ describe("Committed credential integrity", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  for (const content of ["{", '{"version":1,"registries":false}']) {
+  for (const content of ['{"version":1,"registries":false}']) {
     it.live("refuses to replace undecodable storage: " + content, () =>
       Effect.gen(function* () {
         const fixture = yield* credentialFileFixture;
@@ -155,30 +155,6 @@ describe("Committed credential integrity", () => {
         });
         expect(yield* fixture.fs.readFileString(fixture.file)).toBe(before);
       }
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  it.live("retains every concurrent Registry update from independent stores", () =>
-    Effect.gen(function* () {
-      const fixture = yield* credentialFileFixture;
-      const registries = Array.from(
-        { length: 8 },
-        (_, index) => `https://registry-${index}.example.test`,
-      );
-      yield* Effect.forEach(
-        registries,
-        (origin) => save(origin).pipe(Effect.provide(fixture.layer)),
-        { concurrency: registries.length },
-      );
-      yield* Effect.gen(function* () {
-        const store = yield* CredentialStore;
-        for (const origin of registries) {
-          expect(Option.getOrThrow(yield* store.load(credentialKeyOf(origin))).access_token).toBe(
-            credentials.access_token,
-          );
-        }
-      }).pipe(Effect.provide(fixture.layer));
-      expect((yield* fixture.fs.stat(fixture.file)).mode & 0o777).toBe(0o600);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 

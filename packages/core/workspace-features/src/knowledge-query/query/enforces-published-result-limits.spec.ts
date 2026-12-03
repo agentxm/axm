@@ -31,55 +31,42 @@ export const specification = defineSpecification({
 
 const maximum = KNOWLEDGE_DISCOVERY_CAPABILITIES.limits.maximumPageSize;
 
-const operations = [
-  {
-    name: "query",
-    run: (resultLimit: number) =>
-      KnowledgeDiscovery.query({ scope: "project", expression: "session", resultLimit }),
-  },
-  {
-    name: "search",
-    run: (resultLimit: number) =>
-      KnowledgeDiscovery.query({ scope: "project", expression: "session", resultLimit }),
-  },
-];
+/** Query and search are one operation: a search is a query by expression. */
+const run = (resultLimit: number) =>
+  KnowledgeDiscovery.query({ scope: "project", expression: "session", resultLimit });
 
 describe("Published concept result limits", () => {
-  for (const operation of operations) {
-    it.effect(`${operation.name} enforces the advertised range and page limit`, () => {
-      const workspace = makeKnowledgeFixtureWorkspace({
-        bundles: [
-          {
-            name: "platform",
-            documents: Object.fromEntries(
-              Array.from({ length: 101 }, (_, index) => [
-                `session-${index}.md`,
-                knowledgeDocument("# Session\n"),
-              ]),
-            ),
-          },
-        ],
-      });
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            expect(maximum).toBe(100);
-            for (const resultLimit of [1, maximum]) {
-              const page = yield* operation.run(resultLimit);
-              if (page.outcome !== "ready") throw new Error("Expected a page");
-              expect(page.page.count).toBe(101);
-              expect(page.page.items).toHaveLength(resultLimit);
-              expect(page.page.hasMore).toBe(true);
-            }
-            for (const resultLimit of [0, maximum + 1, 1.5]) {
-              const result = yield* Effect.result(operation.run(resultLimit));
-              expect(Result.isFailure(result) && result.failure._tag).toBe(
-                "KnowledgeRequestInvalid",
-              );
-            }
-          }),
-        )
-        .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(workspace.cleanup)));
+  it.effect("query enforces the advertised range and page limit", () => {
+    const workspace = makeKnowledgeFixtureWorkspace({
+      bundles: [
+        {
+          name: "platform",
+          documents: Object.fromEntries(
+            Array.from({ length: 101 }, (_, index) => [
+              `session-${index}.md`,
+              knowledgeDocument("# Session\n"),
+            ]),
+          ),
+        },
+      ],
     });
-  }
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          expect(maximum).toBe(100);
+          for (const resultLimit of [1, maximum]) {
+            const page = yield* run(resultLimit);
+            if (page.outcome !== "ready") throw new Error("Expected a page");
+            expect(page.page.count).toBe(101);
+            expect(page.page.items).toHaveLength(resultLimit);
+            expect(page.page.hasMore).toBe(true);
+          }
+          for (const resultLimit of [0, maximum + 1, 1.5]) {
+            const result = yield* Effect.result(run(resultLimit));
+            expect(Result.isFailure(result) && result.failure._tag).toBe("KnowledgeRequestInvalid");
+          }
+        }),
+      )
+      .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(workspace.cleanup)));
+  });
 });

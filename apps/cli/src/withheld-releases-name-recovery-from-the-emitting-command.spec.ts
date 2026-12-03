@@ -136,16 +136,6 @@ const withholdingCommands: ReadonlyArray<{
   readonly run: (workspace: SpecWorkspace) => Effect.Effect<void, unknown>;
 }> = [
   {
-    command: "axm update",
-    override: `axm update ${OVERRIDE}`,
-    others: ["axm install", "axm sync", "axm skills update"],
-    run: (workspace) =>
-      handleUpdate({ source: Option.none(), reinstall: false, preview: false }).pipe(
-        withCommandRoute("update"),
-        Effect.provide(workspace.layer),
-      ),
-  },
-  {
     command: `axm update ${FQN}`,
     override: `axm update ${OVERRIDE} ${FQN}`,
     others: ["axm install", "axm sync", "axm skills update"],

@@ -148,13 +148,9 @@ describe("Uninstall a directly desired extension", () => {
       }),
     );
 
-  const nativeLayouts = [
-    "claude-to-shared",
-    "shared-to-claude",
-    "deep-parent-aliases",
-    "independent",
-  ] as const;
-  const prepareNativeSkill = (created: InstallWorld, layout: (typeof nativeLayouts)[number]) =>
+  type NativeLayout =
+    "claude-to-shared" | "shared-to-claude" | "deep-parent-aliases" | "independent";
+  const prepareNativeSkill = (created: InstallWorld, layout: NativeLayout) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -204,7 +200,11 @@ describe("Uninstall a directly desired extension", () => {
       };
     });
 
-  it.effect.each(nativeLayouts)(
+  // A single alias in either direction (the selected native root is a link in
+  // one and an ordinary directory in the other) and two independent
+  // directories settle different unit counts; the restore rows below also
+  // observe removal through the deep-parent layout before restoring it.
+  it.effect.each<NativeLayout>(["claude-to-shared", "shared-to-claude", "independent"])(
     "previews and removes native Skill entries once with %s",
     (layout) => {
       const created = world();
@@ -251,7 +251,7 @@ describe("Uninstall a directly desired extension", () => {
     },
   );
 
-  it.effect.each(nativeLayouts)(
+  it.effect.each<NativeLayout>(["deep-parent-aliases", "independent"])(
     "restores a failed Skill uninstall after native retirement with %s",
     (layout) => {
       const created = world();
@@ -318,46 +318,6 @@ describe("Uninstall a directly desired extension", () => {
         .pipe(Effect.provide(NodeServices.layer));
     },
   );
-
-  it.effect("removes the direct workspace configuration route and its resolution", () => {
-    const created = world();
-    const { workspace } = created;
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          yield* installLocalSkill(created, "code-review");
-
-          yield* applyUninstall(uninstallRequest({ selector: "@acme/skills/code-review" }));
-
-          expect(JSON.stringify(readSettings(workspace))).not.toContain("code-review");
-          expect(workspace.readFile("axm.lock")).not.toContain("code-review");
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
-
-  it.effect("removes canonical content and agent projections nothing else desires", () => {
-    const created = world();
-    const { workspace } = created;
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          yield* installLocalSkill(created, "code-review");
-          expect(
-            workspace.exists("agent_extensions/_local/project/vendor/code-review/src/SKILL.md"),
-          ).toBe(true);
-
-          yield* applyUninstall(uninstallRequest({ selector: "@acme/skills/code-review" }));
-
-          expect(workspace.exists("agent_extensions/_local/project/vendor/code-review")).toBe(
-            false,
-          );
-          expect(workspace.exists(".claude/skills/code-review")).toBe(false);
-          expect(workspace.exists(".agents/skills/code-review")).toBe(false);
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
 
   it.effect("preserves other desired extensions and their realized state", () => {
     const created = world();

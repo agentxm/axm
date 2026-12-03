@@ -99,8 +99,14 @@ describe("Demoting workspace authorship", () => {
     return workspace;
   };
 
+  // Every type has its own resolver and manager, so each keeps a row; a
+  // disabled declaration shows activation survives the replacement. Enabled
+  // rows remain where the rewritten declaration takes a distinct shape: the
+  // compact source string of a Skill and the object form of an MCP server.
   for (const row of authoringTypes)
-    for (const enabled of [true, false])
+    for (const enabled of row.type === "skill" || row.type === "mcp-server"
+      ? [true, false]
+      : [false])
       it.effect(
         `preserves ${row.type} enabled=${enabled} while replacing the workspace source`,
         () => {

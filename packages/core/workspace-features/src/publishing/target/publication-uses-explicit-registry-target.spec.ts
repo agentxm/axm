@@ -17,7 +17,7 @@ import {
   runPublish,
   type PublishWorld,
 } from "../test-helpers.js";
-import { normalizeTypePublishSelection, type PublishRequest } from "../publish/model.js";
+import type { PublishRequest } from "../publish/model.js";
 import type { PublishableType } from "../publishable-types.js";
 
 export const specification = defineSpecification({
@@ -49,16 +49,11 @@ export const specification = defineSpecification({
   ],
 });
 
-/** Every publishable type, with the route segment its archives land under. */
-const publicationTypes = [
-  { type: "skill", route: "skills" },
-  { type: "mcp-server", route: "mcps" },
-  { type: "subagent", route: "subagents" },
-  { type: "rule", route: "rules" },
-  { type: "hook", route: "hooks" },
-  { type: "knowledge", route: "knowledge" },
-  { type: "pack", route: "packs" },
-] as const satisfies ReadonlyArray<{ readonly type: PublishableType; readonly route: string }>;
+/** The publishable type the target rows author; the target does not depend on it. */
+const publicationType = { type: "skill", route: "skills" } as const satisfies {
+  readonly type: PublishableType;
+  readonly route: string;
+};
 
 /**
  * Two configured file Registries — one named `selected`, one named
@@ -66,11 +61,11 @@ const publicationTypes = [
  * distractor is configured first, so a publication that ignored the requested
  * target would land there.
  */
-const makeTwoRegistryWorld = (type: (typeof publicationTypes)[number]) => {
+const makeTwoRegistryWorld = (type: typeof publicationType) => {
   const world = makePublishWorld();
   const selected = makePublishTarget(world.root, "selected-target");
   const distractor = makePublishTarget(world.root, "other-target");
-  const foreign = type.route === "skills" ? "rule" : "skill";
+  const foreign = "rule";
   world.writeSettings({
     owner: "@acme",
     agents: [],
@@ -125,7 +120,7 @@ describe("Explicit publication Registry target", () => {
 
   it.effect("publish preview reports the settings-selected default destination", () =>
     Effect.gen(function* () {
-      const fixture = makeTwoRegistryWorld(publicationTypes[0]);
+      const fixture = makeTwoRegistryWorld(publicationType);
       worlds.push(fixture.world);
 
       const outcome = yield* fixture.world.provide(
@@ -142,37 +137,6 @@ describe("Explicit publication Registry target", () => {
       expect(fixture.distractor.storedFiles()).toEqual([]);
     }),
   );
-
-  for (const type of publicationTypes) {
-    it.effect(
-      `${type.route} publish uses the configured name without publishing to another Registry`,
-      () =>
-        Effect.gen(function* () {
-          const fixture = makeTwoRegistryWorld(type);
-          worlds.push(fixture.world);
-
-          const selection = yield* normalizeTypePublishSelection({
-            type: type.type,
-            selectors: ["review"],
-            owners: [],
-            excludes: [],
-          });
-          const outcome = yield* fixture.world.provide(
-            runPublish(
-              targetedRequest({
-                ...selection,
-                registry: Option.some("selected"),
-              }),
-            ),
-          );
-
-          const archive = `extensions/@acme/${type.route}/review/1.0.0.zip`;
-          expect(fixture.selectedArchives()).toEqual([archive]);
-          expect(publishDocument(outcome).counts.published).toBe(1);
-          expect(fixture.distractor.storedFiles()).toEqual([]);
-        }),
-    );
-  }
 
   it.effect("publishes to an explicit HTTP URL without a configured source", () =>
     Effect.gen(function* () {
@@ -199,8 +163,7 @@ describe("Explicit publication Registry target", () => {
   ] as const) {
     it.effect(`root publish resolves ${target} before distributing anything`, () =>
       Effect.gen(function* () {
-        const type = publicationTypes[0];
-        const fixture = makeTwoRegistryWorld(type);
+        const fixture = makeTwoRegistryWorld(publicationType);
         worlds.push(fixture.world);
 
         const request = targetedRequest({

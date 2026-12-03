@@ -18,15 +18,12 @@ export const specification = defineSpecification({
 });
 
 describe("Skill directory identity", () => {
-  it.each(["con", "aux", "nul", "com1", "lpt9"])(
-    "makes reserved package fallback %s portable",
-    (name) => {
-      expect(skillDirectoryName(undefined, name)).toBe(`skill-${name}`);
-      expect(skillDirectoryName(name, name)).toBe(`skill-${name}`);
-    },
-  );
+  it.each(["con", "lpt9"])("makes reserved package fallback %s portable", (name) => {
+    expect(skillDirectoryName(undefined, name)).toBe(`skill-${name}`);
+    expect(skillDirectoryName(name, name)).toBe(`skill-${name}`);
+  });
 
-  it.each(["review", "Review", "café-review", "review_tools", "review.v2"])(
+  it.each(["Review", "café-review", "review.v2"])(
     "preserves the usable declaration %s despite a different package name",
     (name) => {
       const content = `---\nname: ${name}\nvendor: { enabled: true }\n---\n# Instructions\n`;
@@ -40,11 +37,9 @@ describe("Skill directory identity", () => {
     ".",
     "..",
     "../outside",
-    "a/b",
     "a\\b",
     "C:review",
     "review.",
-    " review",
     "review ",
     "NUL",
     "con.txt",

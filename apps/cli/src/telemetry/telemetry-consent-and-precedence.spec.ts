@@ -40,7 +40,7 @@ const consentCases: readonly ConsentCase[] = [
     telemetry,
     expected: "off" as const,
   })),
-  ...["1", "0", "false", " "].flatMap((value) => [
+  ...["false", " "].flatMap((value) => [
     {
       label: `DO_NOT_TRACK ${JSON.stringify(value)} overrides all`,
       doNotTrack: value,
@@ -72,20 +72,27 @@ const consentCases: readonly ConsentCase[] = [
     expected: "off",
   },
   {
-    label: "an unrecognized operator value disables collection",
-    telemetry: "sometimes",
-    expected: "off",
-  },
-  {
     label: "preview obeys the default consent",
     preview: "1",
     expected: "all",
   },
 ];
 
+/** Consent reads no CI signal, so a representative of each outcome also runs in CI. */
+const ciLabels = new Set([
+  "no controls default to all",
+  "the operator can limit collection to errors",
+  "the do-not-track convention disables collection over every other control",
+]);
+
 describe("Telemetry consent", () => {
   it.effect.each(
-    consentCases.flatMap((entry) => [undefined, "true"].map((ci) => ({ ...entry, ci }))),
+    consentCases.flatMap((entry) =>
+      (ciLabels.has(entry.label) ? [undefined, "true"] : [undefined]).map((ci) => ({
+        ...entry,
+        ci,
+      })),
+    ),
   )("$label", (testCase) =>
     Effect.sync(() => {
       // The process entry resolves consent once, from the operator's

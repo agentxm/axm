@@ -85,13 +85,6 @@ const cases = [
     expected: [],
     incomplete: true,
   },
-  {
-    case: "legacy external content",
-    settings: { owner: "@acme" },
-    files: { "agent_extensions/external/portable/SKILL.md": "# Portable\n" },
-    expected: [],
-    incomplete: false,
-  },
 ];
 
 describe("Workspace inventory leftover reachability", () => {

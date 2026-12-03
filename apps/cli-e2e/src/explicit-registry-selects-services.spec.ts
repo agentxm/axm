@@ -40,17 +40,19 @@ export const specification = defineSpecification({
 const fqn = "@test/skills/review";
 const deprecate = ["deprecate", fqn, "--reason", "unmaintained"];
 const view = ["view", fqn];
-const commands = [
-  ["archive", fqn],
-  ["unarchive", fqn],
-  deprecate,
-  ["undeprecate", fqn],
-  ["yank", fqn + "@1.0.0"],
-  ["unyank", fqn + "@1.0.0"],
-  ["visibility", "status", fqn],
-  ["visibility", "set", fqn, "public"],
-  ["visibility", "reconcile", fqn],
-  view,
+// Every command wires --registry itself; the two spellings share one resolver,
+// so each command takes one spelling and the spellings alternate.
+const commands: ReadonlyArray<readonly [ReadonlyArray<string>, "name" | "url"]> = [
+  [["archive", fqn], "name"],
+  [["unarchive", fqn], "url"],
+  [deprecate, "name"],
+  [["undeprecate", fqn], "url"],
+  [["yank", fqn + "@1.0.0"], "name"],
+  [["unyank", fqn + "@1.0.0"], "url"],
+  [["visibility", "status", fqn], "name"],
+  [["visibility", "set", fqn, "public"], "url"],
+  [["visibility", "reconcile", fqn], "name"],
+  [view, "url"],
 ];
 const missing = {
   status: 404,
@@ -94,93 +96,94 @@ const writeWorkspace = (
 };
 
 describe("Explicit Registry service composition", () => {
-  for (const command of commands)
-    for (const form of ["name", "url"]) {
-      it(`${command.join(" ")} selects the ${form} before credentials and transport`, async () => {
-        const fixture = makeEnvironmentProcessFixture();
-        const authorization: Array<string | undefined> = [];
-        // Only the CLI under test identifies itself as axm-cli; an ephemeral
-        // port can also receive unrelated traffic from the host.
-        const defaultRequests: Array<string> = [];
-        try {
-          await withEnvironmentRegistry(
-            (requestPath, request) => {
-              if (request.headers["user-agent"]?.startsWith("axm-cli/"))
-                defaultRequests.push(requestPath);
-              return missing;
-            },
-            async (defaultOrigin) =>
-              withEnvironmentRegistry(
-                (_requestPath, request) => {
-                  authorization.push(request.headers.authorization);
-                  return missing;
-                },
-                async (selectedOrigin, selectedRequests) => {
-                  writeWorkspace(fixture, defaultOrigin, selectedOrigin);
-                  const result = await fixture.run(
-                    [
-                      ...command,
-                      "--registry",
-                      form === "name" ? "selected" : selectedOrigin,
-                      "--json",
-                      "--non-interactive",
-                    ],
-                    { AXM_TOKEN: "default-registry-token" },
-                  );
-                  expect(result.exitCode, result.stdout + result.stderr).not.toBe(0);
-                  expect(selectedRequests.length, result.stdout + result.stderr).toBeGreaterThan(0);
-                  expect(defaultRequests).toEqual([]);
-                  // The ambient token belongs to the default Registry; the
-                  // selected one, with no saved session, is read anonymously.
-                  expect(authorization.every((header) => header === undefined)).toBe(true);
-                },
-              ),
-          );
-        } finally {
-          fixture.cleanup();
-        }
-      });
-    }
+  for (const [command, form] of commands) {
+    it(`${command.join(" ")} selects the ${form} before credentials and transport`, async () => {
+      const fixture = makeEnvironmentProcessFixture();
+      const authorization: Array<string | undefined> = [];
+      // Only the CLI under test identifies itself as axm-cli; an ephemeral
+      // port can also receive unrelated traffic from the host.
+      const defaultRequests: Array<string> = [];
+      try {
+        await withEnvironmentRegistry(
+          (requestPath, request) => {
+            if (request.headers["user-agent"]?.startsWith("axm-cli/"))
+              defaultRequests.push(requestPath);
+            return missing;
+          },
+          async (defaultOrigin) =>
+            withEnvironmentRegistry(
+              (_requestPath, request) => {
+                authorization.push(request.headers.authorization);
+                return missing;
+              },
+              async (selectedOrigin, selectedRequests) => {
+                writeWorkspace(fixture, defaultOrigin, selectedOrigin);
+                const result = await fixture.run(
+                  [
+                    ...command,
+                    "--registry",
+                    form === "name" ? "selected" : selectedOrigin,
+                    "--json",
+                    "--non-interactive",
+                  ],
+                  { AXM_TOKEN: "default-registry-token" },
+                );
+                expect(result.exitCode, result.stdout + result.stderr).not.toBe(0);
+                expect(selectedRequests.length, result.stdout + result.stderr).toBeGreaterThan(0);
+                expect(defaultRequests).toEqual([]);
+                // The ambient token belongs to the default Registry; the
+                // selected one, with no saved session, is read anonymously.
+                expect(authorization.every((header) => header === undefined)).toBe(true);
+              },
+            ),
+        );
+      } finally {
+        fixture.cleanup();
+      }
+    });
+  }
 
-  for (const command of [deprecate, view])
-    for (const form of ["name", "url"]) {
-      it(`${command.join(" ")} presents the ambient token when the ${form} names the default`, async () => {
-        const fixture = makeEnvironmentProcessFixture();
-        const authorization: Array<string | undefined> = [];
-        try {
-          await withEnvironmentRegistry(
-            (_requestPath, request) => {
-              authorization.push(request.headers.authorization);
-              return missing;
-            },
-            async (defaultOrigin, defaultRequests) =>
-              withEnvironmentRegistry(
-                () => missing,
-                async (selectedOrigin, selectedRequests) => {
-                  writeWorkspace(fixture, defaultOrigin, selectedOrigin);
-                  const result = await fixture.run(
-                    [
-                      ...command,
-                      "--registry",
-                      // An equivalent spelling of the default's origin is still the default.
-                      form === "name" ? "default" : `${defaultOrigin}/`,
-                      "--json",
-                      "--non-interactive",
-                    ],
-                    { AXM_TOKEN: "default-registry-token" },
-                  );
-                  expect(result.exitCode, result.stdout + result.stderr).not.toBe(0);
-                  expect(defaultRequests.length, result.stdout + result.stderr).toBeGreaterThan(0);
-                  expect(selectedRequests).toEqual([]);
-                  expect(
-                    authorization.every((header) => header === "Bearer default-registry-token"),
-                  ).toBe(true);
-                },
-              ),
-          );
-        } finally {
-          fixture.cleanup();
-        }
-      });
-    }
+  for (const [command, form] of [
+    [deprecate, "name"],
+    [view, "url"],
+  ] as const) {
+    it(`${command.join(" ")} presents the ambient token when the ${form} names the default`, async () => {
+      const fixture = makeEnvironmentProcessFixture();
+      const authorization: Array<string | undefined> = [];
+      try {
+        await withEnvironmentRegistry(
+          (_requestPath, request) => {
+            authorization.push(request.headers.authorization);
+            return missing;
+          },
+          async (defaultOrigin, defaultRequests) =>
+            withEnvironmentRegistry(
+              () => missing,
+              async (selectedOrigin, selectedRequests) => {
+                writeWorkspace(fixture, defaultOrigin, selectedOrigin);
+                const result = await fixture.run(
+                  [
+                    ...command,
+                    "--registry",
+                    // An equivalent spelling of the default's origin is still the default.
+                    form === "name" ? "default" : `${defaultOrigin}/`,
+                    "--json",
+                    "--non-interactive",
+                  ],
+                  { AXM_TOKEN: "default-registry-token" },
+                );
+                expect(result.exitCode, result.stdout + result.stderr).not.toBe(0);
+                expect(defaultRequests.length, result.stdout + result.stderr).toBeGreaterThan(0);
+                expect(selectedRequests).toEqual([]);
+                expect(
+                  authorization.every((header) => header === "Bearer default-registry-token"),
+                ).toBe(true);
+              },
+            ),
+        );
+      } finally {
+        fixture.cleanup();
+      }
+    });
+  }
 });

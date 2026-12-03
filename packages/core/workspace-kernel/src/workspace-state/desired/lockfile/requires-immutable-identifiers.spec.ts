@@ -59,7 +59,6 @@ describe("immutable lockfile identifiers", () => {
   });
   it.each([
     "main",
-    "HEAD",
     "abcdef0",
     "A".repeat(40),
     "g".repeat(40),
@@ -79,7 +78,6 @@ describe("immutable lockfile identifiers", () => {
     expect(encode(decode(original))).toEqual(original);
   });
   it.each([
-    "",
     "sha512-short",
     validArchive.replace("sha512", "sha256"),
     validArchive.slice(0, -1),

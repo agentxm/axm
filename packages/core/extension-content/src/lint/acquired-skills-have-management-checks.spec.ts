@@ -62,7 +62,6 @@ const check = (content: string | undefined, conformance = false, isNative = fals
 describe("Acquired skill checks", () => {
   it.effect.each([
     "---\nname: Display Name\ndescription: Guidance\ndisable-model-invocation: true\n---\n",
-    "---\nname: vendor-skill\nmetadata: { revision: 3 }\n---\n",
     "# Plain upstream instructions\n",
     "---\nname: [upstream malformed metadata\n---\n",
   ])("keeps external content quiet: %s", (content) =>

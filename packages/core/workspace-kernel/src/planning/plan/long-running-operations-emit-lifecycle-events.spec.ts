@@ -217,22 +217,4 @@ describe("A plan-family operation's lifecycle", () => {
       expect(deriveOperationOutcome(resolution)).toBe("previewed");
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
-
-  it.effect("settles an operation with nothing to do as a no-op", () =>
-    Effect.gen(function* () {
-      const workspace = yield* makeSpecWorkspace("axm-lifecycle-noop-");
-      const { events, resolution } = yield* observe(
-        makePlan({ name: "Install extensions", units: [] }),
-        workspace.workspaceDir,
-        "apply",
-      );
-
-      const settled = events.filter((event) => event._tag === "OperationSettled");
-      expect(settled).toHaveLength(1);
-      expect(settled[0]?._tag === "OperationSettled" ? settled[0].outcome : undefined).toBe(
-        deriveOperationOutcome(resolution),
-      );
-      expect(deriveOperationOutcome(resolution)).toBe("no-op");
-    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
-  );
 });

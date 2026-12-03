@@ -5,14 +5,7 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { ListExtensions } from "./extension-list/list-extensions.js";
 import { makeInspectionFixture } from "./testing.js";
-import {
-  listHooks,
-  listMcpServers,
-  listPacks,
-  listRules,
-  listSkills,
-  listSubagents,
-} from "./type-list/type-lists.js";
+import { listMcpServers, listSkills } from "./type-list/type-lists.js";
 
 export const specification = defineSpecification({
   requirement: "cli/inventories-can-run-before-setup",
@@ -83,27 +76,19 @@ describe("Local inventory before setup", () => {
       .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
   });
 
-  // Supporting coverage: every per-type inventory answers the same way.
-  const perType = [
-    { label: "skills list", read: () => listSkills({}) },
-    { label: "subagents list", read: () => listSubagents({}) },
-    { label: "rules list", read: () => listRules({}) },
-    { label: "hooks list", read: () => listHooks({}) },
-    { label: "packs list", read: () => listPacks({}) },
-    { label: "mcps list", read: () => listMcpServers({}) },
-  ];
-  for (const row of perType)
-    it.effect(row.label, () => {
-      const fixture = uninitialized();
-      return fixture
-        .provide(
-          Effect.gen(function* () {
-            const { inventory } = yield* row.read();
-            expect(inventory).toMatchObject({ items: [], count: 0 });
-            expect(fixture.exists("axm.json")).toBe(false);
-            expect(fixture.exists("axm.lock")).toBe(false);
-          }),
-        )
-        .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
-    });
+  // The MCP list also reads settings entries, desired state, and native agent
+  // configuration; the other typed lists share the skill list's inventory read.
+  it.effect("mcps list", () => {
+    const fixture = uninitialized();
+    return fixture
+      .provide(
+        Effect.gen(function* () {
+          const { inventory } = yield* listMcpServers({});
+          expect(inventory).toMatchObject({ items: [], count: 0 });
+          expect(fixture.exists("axm.json")).toBe(false);
+          expect(fixture.exists("axm.lock")).toBe(false);
+        }),
+      )
+      .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
+  });
 });

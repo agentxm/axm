@@ -149,7 +149,9 @@ describe("Plugin package context", () => {
 });
 
 describe("Shared package updates", () => {
-  it.effect.each(["advance", "disabled", "mixed", "missing-component"] as const)(
+  // The mixed row also observes the plain shared advance: both enabled skills
+  // update together at one tree integrity.
+  it.effect.each(["disabled", "mixed", "missing-component"] as const)(
     "settles the complete retained package: %s",
     (scenario) =>
       Effect.gen(function* () {
@@ -434,267 +436,262 @@ describe("HTTP plugin package context", () => {
 });
 
 describe("Marketplace package installation", () => {
-  for (const transport of ["local", "git"] as const) {
-    for (const format of ["claude", "codex", "cursor"] as const) {
-      it.effect.each(["restore", "update"] as const)(
-        `${transport}/${format}: retains the selected marketplace package through %s and removal`,
-        (journey) =>
-          Effect.gen(function* () {
-            const world = yield* Effect.acquireRelease(
-              Effect.sync(() => makeInstallWorld()),
-              (world) => Effect.sync(() => world.cleanup()),
-            );
-            const source = path.join(world.workspace.root, "vendor", "marketplace");
-            const catalog =
-              format === "codex"
-                ? ".agents/plugins/marketplace.json"
-                : `.${format}-plugin/marketplace.json`;
-            const plugin = `.${format}-plugin/plugin.json`;
-            const manifest = JSON.stringify({
-              name: "reviews",
-              skills: "./skills",
-              future: { retained: true },
+  // Each catalog format and each transport is installed; restore and update
+  // cover both transports without repeating every format under each journey.
+  for (const [transport, format, journey] of [
+    ["local", "claude", "restore"],
+    ["local", "cursor", "update"],
+    ["git", "codex", "restore"],
+    ["git", "claude", "update"],
+  ] as const) {
+    it.effect(
+      `${transport}/${format}: retains the selected marketplace package through ${journey} and removal`,
+      () =>
+        Effect.gen(function* () {
+          const world = yield* Effect.acquireRelease(
+            Effect.sync(() => makeInstallWorld()),
+            (world) => Effect.sync(() => world.cleanup()),
+          );
+          const source = path.join(world.workspace.root, "vendor", "marketplace");
+          const catalog =
+            format === "codex"
+              ? ".agents/plugins/marketplace.json"
+              : `.${format}-plugin/marketplace.json`;
+          const plugin = `.${format}-plugin/plugin.json`;
+          const manifest = JSON.stringify({
+            name: "reviews",
+            skills: "./skills",
+            future: { retained: true },
+          });
+          for (const directory of [
+            path.dirname(catalog),
+            `packages/reviews/${path.dirname(plugin)}`,
+            "packages/reviews/skills/review",
+            "packages/reviews/skills/other",
+            "packages/reviews/assets",
+            "unlisted",
+          ])
+            fs.mkdirSync(path.join(source, directory), { recursive: true });
+          fs.writeFileSync(
+            path.join(source, catalog),
+            JSON.stringify({
+              plugins: [
+                {
+                  name: "reviews",
+                  source:
+                    format === "codex"
+                      ? { source: "local", path: "./packages/reviews" }
+                      : "./packages/reviews",
+                },
+              ],
+            }),
+          );
+          fs.writeFileSync(path.join(source, "packages/reviews", plugin), manifest);
+          fs.writeFileSync(
+            path.join(source, "packages/reviews/skills/review/SKILL.md"),
+            "# Review\n",
+          );
+          fs.writeFileSync(
+            path.join(source, "packages/reviews/skills/other/SKILL.md"),
+            "# Other\n",
+          );
+          fs.writeFileSync(path.join(source, "unlisted/SKILL.md"), "# Unlisted\n");
+          fs.writeFileSync(
+            path.join(source, "packages/reviews/assets/run"),
+            "#!/bin/sh\necho shared\n",
+            { mode: 0o755 },
+          );
+          fs.symlinkSync(
+            "../../assets/run",
+            path.join(source, "packages/reviews/skills/review/run"),
+          );
+          const git = (args: ReadonlyArray<string>) =>
+            execFileSync("git", args, { cwd: source, encoding: "utf8" }).trim();
+          const served =
+            transport === "git"
+              ? yield* Effect.gen(function* () {
+                  git(["init", "--quiet", "--initial-branch=main"]);
+                  git(["config", "user.email", "test@example.com"]);
+                  git(["config", "user.name", "Test"]);
+                  git(["add", "."]);
+                  git(["commit", "--quiet", "-m", "accepted"]);
+                  return yield* Effect.acquireRelease(
+                    Effect.promise(() =>
+                      serveBareRepository({
+                        root: world.workspace.root,
+                        source,
+                        name: "plugins",
+                      }),
+                    ),
+                    (repository) => Effect.sync(() => repository.stop()),
+                  );
+                })
+              : undefined;
+          const installSource = served?.url ?? source;
+          const { resolution: installed, installedSkills } = yield* world.workspace.provide(
+            Effect.gen(function* () {
+              const candidate = yield* InstallExtensions.prepare(
+                installRequest({
+                  type: "skill",
+                  subject: { kind: "source", source: installSource },
+                  names: ["packages/reviews/skills/review"],
+                  all: false,
+                }),
+              );
+              return yield* InstallExtensions.previewOrApply(candidate, preapprovedPlanExecution);
+            }),
+          );
+          if (transport === "git") {
+            expect(installedSkills).toHaveLength(1);
+            expect(installedSkills[0]?.ref).toMatchObject({
+              refType: "git-hosted",
+              sourcePath: "packages/reviews/skills/review",
             });
-            for (const directory of [
-              path.dirname(catalog),
-              `packages/reviews/${path.dirname(plugin)}`,
-              "packages/reviews/skills/review",
-              "packages/reviews/skills/other",
-              "packages/reviews/assets",
-              "unlisted",
-            ])
-              fs.mkdirSync(path.join(source, directory), { recursive: true });
-            fs.writeFileSync(
-              path.join(source, catalog),
-              JSON.stringify({
-                plugins: [
-                  {
-                    name: "reviews",
-                    source:
-                      format === "codex"
-                        ? { source: "local", path: "./packages/reviews" }
-                        : "./packages/reviews",
-                  },
-                ],
-              }),
-            );
-            fs.writeFileSync(path.join(source, "packages/reviews", plugin), manifest);
-            fs.writeFileSync(
-              path.join(source, "packages/reviews/skills/review/SKILL.md"),
-              "# Review\n",
-            );
-            fs.writeFileSync(
-              path.join(source, "packages/reviews/skills/other/SKILL.md"),
-              "# Other\n",
-            );
-            fs.writeFileSync(path.join(source, "unlisted/SKILL.md"), "# Unlisted\n");
+          }
+          expect(installed).toMatchObject({
+            units: [expect.objectContaining({ state: "committed" })],
+          });
+          const accepted = yield* world.workspace.provide(
+            Effect.flatMap(LockfileReader, (reader) => reader.entry("skill", "review")),
+          );
+          expect(Option.isSome(accepted)).toBe(true);
+          if (Option.isNone(accepted)) return;
+          expect(accepted.value.source).toMatchObject({
+            distribution: {
+              format,
+              packageRoot: "packages/reviews",
+              componentPath: "skills/review",
+              manifestPath: plugin,
+              marketplace: { path: catalog, name: "reviews" },
+            },
+          });
+          const active = path.join(world.workspace.root, ".claude/skills/review");
+          const packageRoot = path.resolve(fs.realpathSync(active), "../..");
+          expect(fs.readFileSync(path.join(packageRoot, plugin), "utf8")).toBe(manifest);
+          expect(fs.readlinkSync(path.join(active, "run"))).toBe("../../assets/run");
+          expect(fs.statSync(path.join(active, "run")).mode & 0o111).toBe(0o111);
+          expect(fs.readFileSync(path.join(packageRoot, "skills/other/SKILL.md"), "utf8")).toBe(
+            "# Other\n",
+          );
+          expect(fs.existsSync(path.join(packageRoot, "unlisted"))).toBe(false);
+          expect(fs.existsSync(path.join(world.workspace.root, ".claude/skills/other"))).toBe(
+            false,
+          );
+          const lockBefore = world.workspace.readFile("axm.lock");
+          if (journey === "restore") {
+            fs.rmSync(packageRoot, { recursive: true });
+            yield* world.workspace.provide(applySync({ target: Option.none(), types: ["skill"] }));
+            expect(world.workspace.readFile("axm.lock")).toBe(lockBefore);
+          } else {
             fs.writeFileSync(
               path.join(source, "packages/reviews/assets/run"),
-              "#!/bin/sh\necho shared\n",
+              "#!/bin/sh\necho updated\n",
               { mode: 0o755 },
             );
-            fs.symlinkSync(
-              "../../assets/run",
-              path.join(source, "packages/reviews/skills/review/run"),
-            );
-            const git = (args: ReadonlyArray<string>) =>
-              execFileSync("git", args, { cwd: source, encoding: "utf8" }).trim();
-            const served =
-              transport === "git"
-                ? yield* Effect.gen(function* () {
-                    git(["init", "--quiet", "--initial-branch=main"]);
-                    git(["config", "user.email", "test@example.com"]);
-                    git(["config", "user.name", "Test"]);
-                    git(["add", "."]);
-                    git(["commit", "--quiet", "-m", "accepted"]);
-                    return yield* Effect.acquireRelease(
-                      Effect.promise(() =>
-                        serveBareRepository({
-                          root: world.workspace.root,
-                          source,
-                          name: "plugins",
-                        }),
-                      ),
-                      (repository) => Effect.sync(() => repository.stop()),
-                    );
-                  })
-                : undefined;
-            const installSource = served?.url ?? source;
-            const { resolution: installed, installedSkills } = yield* world.workspace.provide(
-              Effect.gen(function* () {
-                const candidate = yield* InstallExtensions.prepare(
-                  installRequest({
-                    type: "skill",
-                    subject: { kind: "source", source: installSource },
-                    names: ["packages/reviews/skills/review"],
-                    all: false,
-                  }),
-                );
-                return yield* InstallExtensions.previewOrApply(candidate, preapprovedPlanExecution);
-              }),
-            );
-            if (transport === "git") {
-              expect(installedSkills).toHaveLength(1);
-              expect(installedSkills[0]?.ref).toMatchObject({
-                refType: "git-hosted",
-                sourcePath: "packages/reviews/skills/review",
-              });
+            if (served !== undefined) {
+              git(["add", "."]);
+              git(["commit", "--quiet", "-m", "updated resource"]);
+              git(["push", "--quiet", served.repository, "main"]);
             }
-            expect(installed).toMatchObject({
-              units: [expect.objectContaining({ state: "committed" })],
-            });
-            const accepted = yield* world.workspace.provide(
-              Effect.flatMap(LockfileReader, (reader) => reader.entry("skill", "review")),
-            );
-            expect(Option.isSome(accepted)).toBe(true);
-            if (Option.isNone(accepted)) return;
-            expect(accepted.value.source).toMatchObject({
-              distribution: {
-                format,
-                packageRoot: "packages/reviews",
-                componentPath: "skills/review",
-                manifestPath: plugin,
-                marketplace: { path: catalog, name: "reviews" },
-              },
-            });
-            const active = path.join(world.workspace.root, ".claude/skills/review");
-            const packageRoot = path.resolve(fs.realpathSync(active), "../..");
-            expect(fs.readFileSync(path.join(packageRoot, plugin), "utf8")).toBe(manifest);
-            expect(fs.readlinkSync(path.join(active, "run"))).toBe("../../assets/run");
-            expect(fs.statSync(path.join(active, "run")).mode & 0o111).toBe(0o111);
-            expect(fs.readFileSync(path.join(packageRoot, "skills/other/SKILL.md"), "utf8")).toBe(
-              "# Other\n",
-            );
-            expect(fs.existsSync(path.join(packageRoot, "unlisted"))).toBe(false);
-            expect(fs.existsSync(path.join(world.workspace.root, ".claude/skills/other"))).toBe(
-              false,
-            );
-            const lockBefore = world.workspace.readFile("axm.lock");
-            if (journey === "restore") {
-              fs.rmSync(packageRoot, { recursive: true });
-              yield* world.workspace.provide(
-                applySync({ target: Option.none(), types: ["skill"] }),
-              );
-              expect(world.workspace.readFile("axm.lock")).toBe(lockBefore);
-            } else {
-              fs.writeFileSync(
-                path.join(source, "packages/reviews/assets/run"),
-                "#!/bin/sh\necho updated\n",
-                { mode: 0o755 },
-              );
-              if (served !== undefined) {
-                git(["add", "."]);
-                git(["commit", "--quiet", "-m", "updated resource"]);
-                git(["push", "--quiet", served.repository, "main"]);
-              }
-              yield* world.workspace.provide(
-                applyUpdateAcceptingExecutionChanges(configuredUpdateRequest({ type: "skill" })),
-              );
-              expect(fs.readFileSync(path.join(active, "run"), "utf8")).toBe(
-                "#!/bin/sh\necho updated\n",
-              );
-            }
-            expect(fs.readlinkSync(path.join(active, "run"))).toBe("../../assets/run");
-            expect(fs.readFileSync(path.join(packageRoot, plugin), "utf8")).toBe(manifest);
             yield* world.workspace.provide(
-              Effect.gen(function* () {
-                const candidate = yield* UninstallExtensions.prepare({
-                  type: Option.some("skill"),
-                  selector: "review",
-                });
-                return yield* UninstallExtensions.previewOrApply(
-                  candidate,
-                  preapprovedPlanExecution,
-                );
-              }),
+              applyUpdateAcceptingExecutionChanges(configuredUpdateRequest({ type: "skill" })),
             );
-            expect(fs.existsSync(active)).toBe(false);
-            expect(fs.readFileSync(path.join(source, "packages/reviews", plugin), "utf8")).toBe(
-              manifest,
+            expect(fs.readFileSync(path.join(active, "run"), "utf8")).toBe(
+              "#!/bin/sh\necho updated\n",
             );
-          }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-      );
-    }
+          }
+          expect(fs.readlinkSync(path.join(active, "run"))).toBe("../../assets/run");
+          expect(fs.readFileSync(path.join(packageRoot, plugin), "utf8")).toBe(manifest);
+          yield* world.workspace.provide(
+            Effect.gen(function* () {
+              const candidate = yield* UninstallExtensions.prepare({
+                type: Option.some("skill"),
+                selector: "review",
+              });
+              return yield* UninstallExtensions.previewOrApply(candidate, preapprovedPlanExecution);
+            }),
+          );
+          expect(fs.existsSync(active)).toBe(false);
+          expect(fs.readFileSync(path.join(source, "packages/reviews", plugin), "utf8")).toBe(
+            manifest,
+          );
+        }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    );
   }
 });
 
 describe("Plugin activation on filesystems without directory links", () => {
-  it.effect.each([false, true])(
-    "refuses a context-losing copy and rolls back (payload link: %s)",
-    (withLink) =>
-      Effect.gen(function* () {
-        const workspace = yield* Effect.acquireRelease(
-          Effect.sync(() =>
-            makeLifecycleFixture({ sources: "live", settings: { agents: ["claude-code"] } }),
-          ),
-          (workspace) => Effect.sync(() => workspace.cleanup()),
-        );
-        const source = path.join(workspace.root, "vendor/plugin");
-        fs.mkdirSync(path.join(source, "skills/review"), { recursive: true });
-        fs.mkdirSync(path.join(source, "assets"));
-        fs.writeFileSync(
-          path.join(source, "plugin.json"),
-          JSON.stringify({
-            $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-            name: "reviews",
-          }),
-        );
-        fs.writeFileSync(path.join(source, "assets/reference.txt"), "Unchanged package resource\n");
-        fs.writeFileSync(
-          path.join(source, "skills/review/SKILL.md"),
-          "# Review\nRead ../../assets/reference.txt.\n",
-        );
-        if (withLink)
-          fs.symlinkSync(
-            "../../assets/reference.txt",
-            path.join(source, "skills/review/reference"),
-          );
-        const before = workspace.snapshot();
-        const fileSystem = yield* FileSystem.FileSystem;
-        const unsupported = {
-          ...fileSystem,
-          symlink: (from: string, to: string) =>
-            [".claude/skills/review", ".agents/skills/review"].some(
-              (native) => to === path.join(workspace.root, native),
-            )
-              ? Effect.fail(
-                  PlatformError.systemError({
-                    _tag: "Unknown",
-                    module: "FileSystem",
-                    method: "symlink",
-                    cause: { code: "ENOSYS" },
-                  }),
-                )
-              : fileSystem.symlink(from, to),
-        } satisfies FileSystem.FileSystem;
-        const result = yield* workspace
-          .provide(
-            applyInstallAcceptingExecutionChanges(
-              installRequest({
-                type: "skill",
-                subject: { kind: "source", source },
-                names: ["skills/review"],
-                all: false,
-              }),
-            ),
+  // The component holds no payload link: refusal follows from the package
+  // context alone, so a payload link travels the same refusal.
+  it.effect("refuses a context-losing copy and rolls back (payload link: false)", () =>
+    Effect.gen(function* () {
+      const workspace = yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          makeLifecycleFixture({ sources: "live", settings: { agents: ["claude-code"] } }),
+        ),
+        (workspace) => Effect.sync(() => workspace.cleanup()),
+      );
+      const source = path.join(workspace.root, "vendor/plugin");
+      fs.mkdirSync(path.join(source, "skills/review"), { recursive: true });
+      fs.mkdirSync(path.join(source, "assets"));
+      fs.writeFileSync(
+        path.join(source, "plugin.json"),
+        JSON.stringify({
+          $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+          name: "reviews",
+        }),
+      );
+      fs.writeFileSync(path.join(source, "assets/reference.txt"), "Unchanged package resource\n");
+      fs.writeFileSync(
+        path.join(source, "skills/review/SKILL.md"),
+        "# Review\nRead ../../assets/reference.txt.\n",
+      );
+      const before = workspace.snapshot();
+      const fileSystem = yield* FileSystem.FileSystem;
+      const unsupported = {
+        ...fileSystem,
+        symlink: (from: string, to: string) =>
+          [".claude/skills/review", ".agents/skills/review"].some(
+            (native) => to === path.join(workspace.root, native),
           )
-          .pipe(Effect.provideService(FileSystem.FileSystem, unsupported));
-        expect(result).toMatchObject({
-          units: [
-            {
-              state: "failed",
-              disposition: "restored",
-              error: {
-                category: "validation",
-                detail: expect.stringContaining(
-                  "requires directory-link support to retain its package context",
-                ),
-              },
+            ? Effect.fail(
+                PlatformError.systemError({
+                  _tag: "Unknown",
+                  module: "FileSystem",
+                  method: "symlink",
+                  cause: { code: "ENOSYS" },
+                }),
+              )
+            : fileSystem.symlink(from, to),
+      } satisfies FileSystem.FileSystem;
+      const result = yield* workspace
+        .provide(
+          applyInstallAcceptingExecutionChanges(
+            installRequest({
+              type: "skill",
+              subject: { kind: "source", source },
+              names: ["skills/review"],
+              all: false,
+            }),
+          ),
+        )
+        .pipe(Effect.provideService(FileSystem.FileSystem, unsupported));
+      expect(result).toMatchObject({
+        units: [
+          {
+            state: "failed",
+            disposition: "restored",
+            error: {
+              category: "validation",
+              detail: expect.stringContaining(
+                "requires directory-link support to retain its package context",
+              ),
             },
-          ],
-        });
-        expect(workspace.snapshot()).toEqual(before);
-      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+          },
+        ],
+      });
+      expect(workspace.snapshot()).toEqual(before);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
 

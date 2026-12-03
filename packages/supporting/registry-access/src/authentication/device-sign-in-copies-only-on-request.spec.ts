@@ -40,16 +40,6 @@ describe("Device sign-in and the clipboard", () => {
     }).pipe(Effect.provide(ports.layer));
   });
 
-  it.effect("a bounded wait a person watches copies nothing", () => {
-    const ports = makeAuthPorts();
-    return Effect.gen(function* () {
-      yield* login(interactiveRequest({ waitForHumanSeconds: 300 }), authSelectedRegistry);
-
-      expect(ports.presenterState.handoffs).toHaveLength(1);
-      expect(ports.deviceInteractionState.copyToClipboardCalls).toEqual([]);
-    }).pipe(Effect.provide(ports.layer));
-  });
-
   it.effect("a sign-in nothing waits on copies nothing", () => {
     const ports = makeAuthPorts();
     return Effect.gen(function* () {

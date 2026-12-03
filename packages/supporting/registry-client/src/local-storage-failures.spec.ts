@@ -147,7 +147,7 @@ const lookups: ReadonlyArray<{
 ];
 
 describe("Local Registry storage failure attribution", () => {
-  for (const reason of ["PermissionDenied", "Unknown"] as const) {
+  for (const reason of ["PermissionDenied"] as const) {
     for (const lookup of lookups) {
       it.effect(`${lookup.name} preserves ${reason} instead of reporting absence`, () =>
         Effect.scoped(

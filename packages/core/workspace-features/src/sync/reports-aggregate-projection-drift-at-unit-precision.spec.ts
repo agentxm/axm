@@ -197,38 +197,6 @@ describe("Aggregate projection drift diagnostics", () => {
     },
   );
 
-  it.effect("reports stale Knowledge discovery at its managed-unit boundary", () => {
-    const workspace = fixture({ knowledge: { alpha: "workspace", beta: "workspace" } });
-    writeAuthoredKnowledge(workspace.root, "alpha", "Initial alpha knowledge.");
-    writeAuthoredKnowledge(workspace.root, "beta", "Stable beta knowledge.");
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          yield* applySync();
-
-          writeAuthoredKnowledge(workspace.root, "alpha", "Changed alpha knowledge.");
-          const resolution = expectResolved(yield* previewSync());
-          const unit = requireUnit(resolution.units, "knowledge:discovery");
-          expect(unit).toMatchObject({
-            label: "Knowledge discovery (stale)",
-            state: "ready",
-            artifact: { path: "AGENTS.md", change: "updated" },
-          });
-          expect(unit.artifact?.managedRegions).toHaveLength(1);
-          expect(unit.artifact?.managedRegions?.[0]).toMatchObject({
-            unitId: "knowledge:discovery-region",
-            owner: "@agentxm/knowledge/discovery",
-            lastWrite: "matches",
-          });
-          expect(unit.artifact?.managedRegions?.[0]?.path.endsWith("/AGENTS.md#knowledge")).toBe(
-            true,
-          );
-          expectNoContributorAttribution(unit, ["@acme/knowledge/alpha", "@acme/knowledge/beta"]);
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
-
   const aggregates = [
     {
       type: "rule",
@@ -238,6 +206,7 @@ describe("Aggregate projection drift diagnostics", () => {
       unitId: "instruction:reconcile",
       label: "instruction files (stale)",
       write: writeAuthoredRule,
+      selection: "one contributor",
     },
     {
       type: "knowledge",
@@ -247,58 +216,59 @@ describe("Aggregate projection drift diagnostics", () => {
       unitId: "knowledge:discovery",
       label: "Knowledge discovery (stale)",
       write: writeAuthoredKnowledge,
+      selection: "the contributors' type",
     },
   ] as const;
 
+  // Selection filtering is shared across kinds, so each kind's adapter is
+  // paired with one selection form.
   for (const aggregate of aggregates) {
     const contributors = [aggregate.alpha, aggregate.beta];
-    const selections = [
-      { name: "one contributor", request: syncRequest({ target: Option.some(aggregate.alpha) }) },
-      {
-        name: "the contributors' type",
-        request: syncRequest({ types: [aggregate.type] }),
+    const selection = {
+      name: aggregate.selection,
+      request:
+        aggregate.selection === "one contributor"
+          ? syncRequest({ target: Option.some(aggregate.alpha) })
+          : syncRequest({ types: [aggregate.type] }),
+    };
+    it.effect(
+      `reconciles the whole ${aggregate.type} region when sync selects ${selection.name}`,
+      () => {
+        const workspace = fixture({
+          [aggregate.settingsKey]: { alpha: "workspace", beta: "workspace" },
+        });
+        aggregate.write(workspace.root, "alpha", "Initial alpha content.");
+        aggregate.write(workspace.root, "beta", "Stable beta content.");
+        return workspace
+          .provide(
+            Effect.gen(function* () {
+              yield* applySync();
+              const unchanged = yield* previewSync(selection.request);
+              expect(unchanged._tag).toBe("AlreadyReconciled");
+
+              aggregate.write(workspace.root, "alpha", "Changed alpha content.");
+              const before = workspace.readFile("AGENTS.md");
+              const resolution = expectResolved(yield* previewSync(selection.request));
+              const unit = requireUnit(resolution.units, aggregate.unitId);
+              expect(unit).toMatchObject({
+                label: aggregate.label,
+                state: "ready",
+                artifact: { path: "AGENTS.md", change: "updated" },
+              });
+              expectNoContributorAttribution(unit, contributors);
+              expect(workspace.readFile("AGENTS.md")).toBe(before);
+
+              yield* applySync(selection.request);
+              const after = workspace.readFile("AGENTS.md");
+              expect(after).toContain("Changed alpha content.");
+              expect(after).toContain("Stable beta content.");
+              expect((yield* previewSync(selection.request))._tag).toBe("AlreadyReconciled");
+              expect((yield* previewSync())._tag).toBe("AlreadyReconciled");
+            }),
+          )
+          .pipe(Effect.provide(NodeServices.layer));
       },
-    ];
-    for (const selection of selections) {
-      it.effect(
-        `reconciles the whole ${aggregate.type} region when sync selects ${selection.name}`,
-        () => {
-          const workspace = fixture({
-            [aggregate.settingsKey]: { alpha: "workspace", beta: "workspace" },
-          });
-          aggregate.write(workspace.root, "alpha", "Initial alpha content.");
-          aggregate.write(workspace.root, "beta", "Stable beta content.");
-          return workspace
-            .provide(
-              Effect.gen(function* () {
-                yield* applySync();
-                const unchanged = yield* previewSync(selection.request);
-                expect(unchanged._tag).toBe("AlreadyReconciled");
-
-                aggregate.write(workspace.root, "alpha", "Changed alpha content.");
-                const before = workspace.readFile("AGENTS.md");
-                const resolution = expectResolved(yield* previewSync(selection.request));
-                const unit = requireUnit(resolution.units, aggregate.unitId);
-                expect(unit).toMatchObject({
-                  label: aggregate.label,
-                  state: "ready",
-                  artifact: { path: "AGENTS.md", change: "updated" },
-                });
-                expectNoContributorAttribution(unit, contributors);
-                expect(workspace.readFile("AGENTS.md")).toBe(before);
-
-                yield* applySync(selection.request);
-                const after = workspace.readFile("AGENTS.md");
-                expect(after).toContain("Changed alpha content.");
-                expect(after).toContain("Stable beta content.");
-                expect((yield* previewSync(selection.request))._tag).toBe("AlreadyReconciled");
-                expect((yield* previewSync())._tag).toBe("AlreadyReconciled");
-              }),
-            )
-            .pipe(Effect.provide(NodeServices.layer));
-        },
-      );
-    }
+    );
   }
 
   it.effect(

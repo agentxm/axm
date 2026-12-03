@@ -143,9 +143,12 @@ const expectSelection = (world: InstallWorld, selected: ReadonlyArray<string>): 
   }
 };
 
-/** One row per way a request settles which of a source's skills to take. */
+/**
+ * One row per way a request names a source's skills. Selecting every skill is
+ * observed by "selecting every skill opens no selection interaction even when
+ * one is available".
+ */
 const selections = [
-  { label: "one named skill", names: ["inspect-patch"], all: false, selected: ["inspect-patch"] },
   {
     label: "two named skills",
     names: ["trace-failure", "draft-changelog"],
@@ -158,7 +161,6 @@ const selections = [
     all: false,
     selected: ["inspect-patch", "trace-failure"],
   },
-  { label: "every discovered skill", names: [], all: true, selected: sourceSkills },
 ] as const;
 
 const writePack = (
@@ -367,10 +369,7 @@ describe("Select extensions from a supplied source", () => {
     }),
   );
 
-  it.effect.each([
-    { label: "one named subagent", names: ["planner"], all: false, selected: ["planner"] },
-    { label: "every discovered subagent", names: [], all: true, selected: sourceSubagents },
-  ])("$label selects through the same policy", (row) =>
+  it.effect("one named subagent selects through the same policy", () =>
     Effect.gen(function* () {
       const world = makeInstallWorld();
       cleanups.push(world.cleanup);
@@ -382,17 +381,15 @@ describe("Select extensions from a supplied source", () => {
             installRequest({
               type: "subagent",
               subject: { kind: "source", source },
-              names: row.names,
-              all: row.all,
+              names: ["planner"],
+              all: false,
             }),
           ),
         )
         .pipe(Effect.provide(NodeServices.layer));
 
-      for (const name of sourceSubagents) {
-        const isSelected = row.selected.includes(name);
-        expect(world.workspace.exists(`.claude/agents/${name}.md`), name).toBe(isSelected);
-      }
+      for (const name of sourceSubagents)
+        expect(world.workspace.exists(`.claude/agents/${name}.md`), name).toBe(name === "planner");
     }),
   );
 

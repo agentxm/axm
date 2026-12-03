@@ -75,8 +75,16 @@ describe("Machine progress event contract", () => {
     }
   });
 
+  // The install examples only read its recorded output, so the install runs once.
+  let installRun:
+    | {
+        readonly log: ReadonlyArray<RecordedWrite>;
+        readonly progress: ReturnType<typeof progressLines>;
+      }
+    | undefined;
   const machineInstall = () =>
     Effect.gen(function* () {
+      if (installRun !== undefined) return installRun;
       const workspace = makeSpecWorkspace({
         screen: { kind: "machine" },
         flags: { json: true },
@@ -95,10 +103,11 @@ describe("Machine progress event contract", () => {
         bundled: false,
       }).pipe(Effect.provide(workspace.layer));
       const log = workspace.streams?.log ?? [];
-      return { log, progress: progressLines(log) };
+      installRun = { log, progress: progressLines(log) };
+      return installRun;
     });
 
-  const machineConfiguredUpdate = (preview: boolean) =>
+  const machineConfiguredUpdate = () =>
     Effect.gen(function* () {
       const workspace = makeSpecWorkspace({
         screen: { kind: "machine" },
@@ -119,20 +128,20 @@ describe("Machine progress event contract", () => {
       }).pipe(Effect.provide(workspace.layer));
       const log = workspace.streams?.log ?? [];
       log.splice(0);
-      yield* handleUpdate({ source: Option.none(), reinstall: false, preview }).pipe(
+      yield* handleUpdate({ source: Option.none(), reinstall: false, preview: false }).pipe(
         Effect.provide(workspace.layer),
       );
       return { log, progress: progressLines(log) };
     });
 
-  const machineSync = (preview: boolean) =>
+  const machineSync = () =>
     Effect.gen(function* () {
       const workspace = makeSpecWorkspace({
         screen: { kind: "machine" },
         flags: { json: true },
       });
       cleanups.push(workspace.cleanup);
-      yield* handleSync({ preview }).pipe(Effect.provide(workspace.layer));
+      yield* handleSync({ preview: false }).pipe(Effect.provide(workspace.layer));
       const log = workspace.streams?.log ?? [];
       return { log, progress: progressLines(log) };
     });
@@ -216,31 +225,6 @@ describe("Machine progress event contract", () => {
     );
   }
 
-  it.effect(
-    "every progress line decodes through the published schema with a strictly increasing sequence",
-    () =>
-      Effect.gen(function* () {
-        const { progress } = yield* machineInstall();
-        expect(progress.length).toBeGreaterThan(0);
-
-        const events = yield* Effect.forEach(progress, (line) =>
-          Effect.map(decodeProgressEvent(line.value), (decoded) => decoded.event),
-        );
-
-        const started = events.filter((event) => event._tag === "OperationStarted");
-        expect(started).toHaveLength(1);
-        for (let index = 1; index < events.length; index += 1) {
-          const previous = events[index - 1];
-          const current = events[index];
-          expect(previous).toBeDefined();
-          expect(current).toBeDefined();
-          if (previous !== undefined && current !== undefined) {
-            expect(current.seq).toBeGreaterThan(previous.seq);
-          }
-        }
-      }),
-  );
-
   it.effect("every event round-trips through the published lifecycle schema", () =>
     Effect.gen(function* () {
       const { progress } = yield* machineInstall();
@@ -311,76 +295,54 @@ describe("Machine progress event contract", () => {
     }),
   );
 
-  it.effect(
-    "configured update preview and apply each have one ordered lifecycle and one result",
-    () =>
-      Effect.forEach(
-        [true, false],
-        (preview) =>
-          Effect.gen(function* () {
-            const { log, progress } = yield* machineConfiguredUpdate(preview);
-            const events = yield* Effect.forEach(progress, (line) =>
-              Effect.map(decodeProgressEvent(line.value), (decoded) => ({
-                index: line.index,
-                event: decoded.event,
-              })),
-            );
-            expect(events.filter((entry) => entry.event._tag === "OperationStarted")).toHaveLength(
-              1,
-            );
-            expect(events.filter((entry) => entry.event._tag === "OperationSettled")).toHaveLength(
-              1,
-            );
-            expect(
-              events.find((entry) => entry.event._tag === "PhaseStarted")?.event,
-            ).toMatchObject({
-              phase: "resolution",
-            });
-            expect(
-              events
-                .filter((entry) => entry.event._tag === "UnitStarted")
-                .map((entry) => entry.event),
-            ).toEqual(
-              expect.arrayContaining([
-                expect.objectContaining({ unitId: "configured-update:skill" }),
-              ]),
-            );
-            for (let index = 1; index < events.length; index += 1) {
-              const previous = events[index - 1];
-              const current = events[index];
-              expect(current?.event.seq).toBeGreaterThan(previous?.event.seq ?? 0);
-            }
-            const resultWrites = log.filter((entry) => entry.channel === "stdout");
-            expect(resultWrites).toHaveLength(1);
-            const resultIndex = log.findIndex((entry) => entry.channel === "stdout");
-            yield* decodeDocument(JSON.parse(resultWrites[0]?.content ?? ""));
-            expect(events.every((entry) => entry.index < resultIndex)).toBe(true);
-          }),
-        { discard: true },
-      ),
+  it.effect("configured update has one ordered lifecycle and one result", () =>
+    Effect.gen(function* () {
+      const { log, progress } = yield* machineConfiguredUpdate();
+      const events = yield* Effect.forEach(progress, (line) =>
+        Effect.map(decodeProgressEvent(line.value), (decoded) => ({
+          index: line.index,
+          event: decoded.event,
+        })),
+      );
+      expect(events.filter((entry) => entry.event._tag === "OperationStarted")).toHaveLength(1);
+      expect(events.filter((entry) => entry.event._tag === "OperationSettled")).toHaveLength(1);
+      expect(events.find((entry) => entry.event._tag === "PhaseStarted")?.event).toMatchObject({
+        phase: "resolution",
+      });
+      expect(
+        events.filter((entry) => entry.event._tag === "UnitStarted").map((entry) => entry.event),
+      ).toEqual(
+        expect.arrayContaining([expect.objectContaining({ unitId: "configured-update:skill" })]),
+      );
+      for (let index = 1; index < events.length; index += 1) {
+        const previous = events[index - 1];
+        const current = events[index];
+        expect(current?.event.seq).toBeGreaterThan(previous?.event.seq ?? 0);
+      }
+      const resultWrites = log.filter((entry) => entry.channel === "stdout");
+      expect(resultWrites).toHaveLength(1);
+      const resultIndex = log.findIndex((entry) => entry.channel === "stdout");
+      yield* decodeDocument(JSON.parse(resultWrites[0]?.content ?? ""));
+      expect(events.every((entry) => entry.index < resultIndex)).toBe(true);
+    }),
   );
 
-  it.effect("sync preview and apply each settle once before one result document", () =>
-    Effect.forEach(
-      [true, false],
-      (preview) =>
-        Effect.gen(function* () {
-          const { log, progress } = yield* machineSync(preview);
-          const events = yield* Effect.forEach(progress, (line) =>
-            Effect.map(decodeProgressEvent(line.value), (decoded) => ({
-              index: line.index,
-              event: decoded.event,
-            })),
-          );
-          expect(events.filter((entry) => entry.event._tag === "OperationStarted")).toHaveLength(1);
-          expect(events.filter((entry) => entry.event._tag === "OperationSettled")).toHaveLength(1);
-          const resultWrites = log.filter((entry) => entry.channel === "stdout");
-          expect(resultWrites).toHaveLength(1);
-          const resultIndex = log.findIndex((entry) => entry.channel === "stdout");
-          yield* decodeDocument(JSON.parse(resultWrites[0]?.content ?? ""));
-          expect(events.every((entry) => entry.index < resultIndex)).toBe(true);
-        }),
-      { discard: true },
-    ),
+  it.effect("sync settles once before one result document", () =>
+    Effect.gen(function* () {
+      const { log, progress } = yield* machineSync();
+      const events = yield* Effect.forEach(progress, (line) =>
+        Effect.map(decodeProgressEvent(line.value), (decoded) => ({
+          index: line.index,
+          event: decoded.event,
+        })),
+      );
+      expect(events.filter((entry) => entry.event._tag === "OperationStarted")).toHaveLength(1);
+      expect(events.filter((entry) => entry.event._tag === "OperationSettled")).toHaveLength(1);
+      const resultWrites = log.filter((entry) => entry.channel === "stdout");
+      expect(resultWrites).toHaveLength(1);
+      const resultIndex = log.findIndex((entry) => entry.channel === "stdout");
+      yield* decodeDocument(JSON.parse(resultWrites[0]?.content ?? ""));
+      expect(events.every((entry) => entry.index < resultIndex)).toBe(true);
+    }),
   );
 });

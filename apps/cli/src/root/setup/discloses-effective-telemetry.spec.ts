@@ -29,31 +29,33 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-const cases = [
-  {
-    environment: { AXM_TELEMETRY: "1", DO_NOT_TRACK: "", DISABLE_TELEMETRY: "" },
-    notice: "Telemetry: all.",
-  },
-  {
-    environment: { AXM_TELEMETRY: "errors", DO_NOT_TRACK: "", DISABLE_TELEMETRY: "" },
-    notice: "Telemetry: errors only.",
-  },
-  {
-    environment: { AXM_TELEMETRY: "off", DO_NOT_TRACK: "", DISABLE_TELEMETRY: "" },
-    notice: "Telemetry: off.",
-  },
-  {
-    environment: { AXM_TELEMETRY: "1", DO_NOT_TRACK: "1", DISABLE_TELEMETRY: "" },
-    notice: "Telemetry: off.",
-  },
-];
+const all = {
+  environment: { AXM_TELEMETRY: "1", DO_NOT_TRACK: "", DISABLE_TELEMETRY: "" },
+  notice: "Telemetry: all.",
+};
+const errorsOnly = {
+  environment: { AXM_TELEMETRY: "errors", DO_NOT_TRACK: "", DISABLE_TELEMETRY: "" },
+  notice: "Telemetry: errors only.",
+};
+const off = {
+  environment: { AXM_TELEMETRY: "off", DO_NOT_TRACK: "", DISABLE_TELEMETRY: "" },
+  notice: "Telemetry: off.",
+};
+const doNotTrackPrecedence = {
+  environment: { AXM_TELEMETRY: "1", DO_NOT_TRACK: "1", DISABLE_TELEMETRY: "" },
+  notice: "Telemetry: off.",
+};
+const cases = [all, errorsOnly, off, doNotTrackPrecedence];
 
 describe("Early telemetry disclosure", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
-  it.effect.each(cases)("preview: $notice", ({ environment, notice }) => {
+  // Preview and confirmation resolve the mode through the same notice
+  // function; confirmation carries every mode, preview an enabled mode and the
+  // precedence override.
+  it.effect.each([all, doNotTrackPrecedence])("preview: $notice", ({ environment, notice }) => {
     const context = makeSetupSpecContext({ environment });
     cleanups.push(context.cleanup);
     const before = snapshotTree(context.root);

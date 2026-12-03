@@ -34,7 +34,9 @@ export const specification = defineSpecification({
 });
 
 describe("Skills management handoff", () => {
-  for (const scope of ["project", "user"] as const) {
+  // Handoff does not branch on scope for these conditions; the Git examples
+  // below cover user-scope transfer and its version 3 lock.
+  for (const scope of ["project"] as const) {
     for (const condition of [
       "clean",
       "modified",

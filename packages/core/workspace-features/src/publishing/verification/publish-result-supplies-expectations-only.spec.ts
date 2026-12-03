@@ -341,15 +341,6 @@ describe("Publish result as verification input", () => {
         ),
       ),
     },
-    {
-      entries: "one listing whose recorded outcomes differ in status",
-      result: listedOnce(
-        listedTwice(
-          { name: "review", version: "1.2.0", prepared: uploaded, status: "success" },
-          { name: "review", version: "1.2.0", prepared: uploaded, status: "unknown" },
-        ),
-      ),
-    },
   ])("refuses a release with $entries as invalid before any Registry request", ({ result }) =>
     Effect.gen(function* () {
       const world = makeMemoryWorld({

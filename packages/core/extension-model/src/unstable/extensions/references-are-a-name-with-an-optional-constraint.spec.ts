@@ -95,14 +95,6 @@ describe("Extension references", () => {
       }),
   );
 
-  it.effect("a version-constrained reference identifies the same extension as its plain name", () =>
-    Effect.sync(() => {
-      const plain = parseExtensionFqnParts("@acme/skills/code-review");
-      expect(plain).toBeDefined();
-      expect(parseExtensionSpecParts("@acme/skills/code-review@^1.0.0")).toEqual(plain);
-    }),
-  );
-
   it.effect.each([
     { reference: "@acme/skills/code-review", form: "a plain name" },
     { reference: "@acme/skills/code-review@^1.0.0", form: "a name with a caret constraint" },

@@ -142,7 +142,10 @@ describe("Disable preview purity", () => {
     },
   );
 
-  it.effect.each(TYPES)(
+  // Rules and Knowledge settle as already disabled through the same leaf path
+  // as Skills, Subagents, and Hooks; an MCP server's declared activation is
+  // read through its own settings route, and a Pack settles through its own.
+  it.effect.each(TYPES.filter(({ type }) => type !== "rule" && type !== "knowledge"))(
     "a previewed disable of an already-disabled $type reports it unchanged and writes nothing",
     ({ type, name }) => {
       const fixture = workspaceWithAuthoredExtension({ type, name, enabled: false });

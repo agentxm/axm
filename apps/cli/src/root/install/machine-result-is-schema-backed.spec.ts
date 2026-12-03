@@ -91,14 +91,7 @@ describe("Machine install result contract", () => {
       const document = yield* decodeDocument(payload);
       expect(document.result.contract).toBe(PLAN_RESULT_CONTRACT);
       expect(document.mode).toBe("apply");
-    }),
-  );
-
-  it.effect("partitions unit counts so every unit is accounted for once", () =>
-    Effect.gen(function* () {
-      const payload = yield* machineInstall();
-      yield* decodePublishedDocument(payload);
-      const document = yield* decodeDocument(payload);
+      // Unit counts partition the units: every unit is accounted for once.
       const counts = document.result.counts;
       const accounted =
         counts.committed +
@@ -110,8 +103,10 @@ describe("Machine install result contract", () => {
         counts.cancelled +
         counts.interrupted +
         counts.planned;
-      expect(accounted).toBe(counts.total);
-      expect(document.result.units).toHaveLength(counts.total);
+      expect(accounted, "every unit is counted in exactly one outcome").toBe(counts.total);
+      expect(document.result.units, "the counted total matches the reported units").toHaveLength(
+        counts.total,
+      );
     }),
   );
 

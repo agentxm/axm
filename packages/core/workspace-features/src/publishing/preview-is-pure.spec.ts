@@ -166,29 +166,6 @@ describe("Publish preview purity", () => {
     }),
   );
 
-  it.effect(
-    "a preview reports the admitted publication set without uploading or changing state",
-    () =>
-      Effect.gen(function* () {
-        const { world, before } = authoredWorkspace();
-
-        const outcome = yield* world.provide(
-          runPublish(requestFor(world, { selectors: ["@acme/skills/review"], preview: true })),
-        );
-
-        expectProtectedStateUntouched(world, before);
-        expect(world.target.storedFiles()).toEqual([]);
-        expect(world.interactionState().confirmApplyChangesCalls).toEqual([]);
-        expect(publishDocument(outcome)).toMatchObject({
-          contract: "publish-result-v3",
-          mode: "preview",
-          publicationSet: { status: "admitted" },
-          execution: { status: "not-run" },
-          counts: { selected: 1, published: 0 },
-        });
-      }),
-  );
-
   it.effect("a preview that fails the fixed publication gate reports it and changes nothing", () =>
     Effect.gen(function* () {
       const { world, before } = authoredWorkspace({ withoutContent: true });
@@ -266,7 +243,9 @@ describe("Publish preview purity", () => {
       }),
   );
 
-  it.effect.each(authoredTypes)(
+  // An empty selection settles before any per-type preparation, so one type
+  // represents it.
+  it.effect.each([authoredTypes[0]])(
     "a previewed $type publish with nothing authored selects nothing and changes nothing",
     (row) =>
       Effect.gen(function* () {

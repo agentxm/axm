@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { LocalInspection } from "./index.js";
-import { AUTHORING_TYPES, makeAuthoredExtensionFixture } from "./testing.js";
+import { makeAuthoredExtensionFixture, type AuthoringType } from "./testing.js";
 
 export const specification = defineSpecification({
   requirement: "cli/type-shows-filter-agent-outcomes",
@@ -24,7 +24,11 @@ export const specification = defineSpecification({
 });
 
 describe("Agent-selected extension detail", () => {
-  for (const type of AUTHORING_TYPES)
+  // Every typed show filters through one function; MCP connections compute
+  // their per-agent outcomes on a separate path before that filter, and Packs
+  // inspect membership on their own show branch.
+  const shownTypes: ReadonlyArray<AuthoringType> = ["skill", "mcp-server", "pack"];
+  for (const type of shownTypes)
     it.effect(type, () => {
       const fixture = makeAuthoredExtensionFixture(type);
       const read = (agents: ReadonlyArray<string>) =>

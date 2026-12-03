@@ -170,68 +170,69 @@ const get = (
   });
 
 describe("Reads carry the invocation's credential", () => {
-  for (const content of ["{", '{"version":1,"registries":false}']) {
-    it.live("sends nothing for an invalid persisted credential: " + content, () =>
-      Effect.gen(function* () {
-        const fixture = yield* credentialFileFixture;
-        yield* fixture.fs.writeFileString(fixture.file, content, { mode: 0o600 });
-        const presented: string[] = [];
-        const transport = HttpClient.make((request) =>
-          Effect.sync(() => {
-            presented.push(request.url);
-            return HttpClientResponse.fromWeb(request, new Response("{}"));
-          }),
-        );
-        const store = fixture.layer;
-        const layer = AuthorizedTransportAt(registry).pipe(
-          Layer.provide(
-            Layer.mergeAll(
-              WorkloadCredentialsTest(),
-              Layer.succeed(HttpClient.HttpClient, transport),
-              store,
-              SessionRefresherLive.pipe(Layer.provide(Layer.merge(TokenExchangeTest(), store))),
-              RegistryContextTest(registry),
-            ),
+  it.live("sends nothing for an invalid persisted credential", () => {
+    // Well-formed JSON the credential schema rejects: malformed JSON fails the
+    // same decode.
+    const content = '{"version":1,"registries":false}';
+    return Effect.gen(function* () {
+      const fixture = yield* credentialFileFixture;
+      yield* fixture.fs.writeFileString(fixture.file, content, { mode: 0o600 });
+      const presented: string[] = [];
+      const transport = HttpClient.make((request) =>
+        Effect.sync(() => {
+          presented.push(request.url);
+          return HttpClientResponse.fromWeb(request, new Response("{}"));
+        }),
+      );
+      const store = fixture.layer;
+      const layer = AuthorizedTransportAt(registry).pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            WorkloadCredentialsTest(),
+            Layer.succeed(HttpClient.HttpClient, transport),
+            store,
+            SessionRefresherLive.pipe(Layer.provide(Layer.merge(TokenExchangeTest(), store))),
+            RegistryContextTest(registry),
           ),
-        );
-        const failure = yield* get().pipe(
-          Effect.provide(layer),
-          Effect.provideService(ConfigProvider.ConfigProvider, fixture.environment),
-          Effect.flip,
-        );
-        expect(carriedBy(failure)).toMatchObject({
-          category: "auth",
-          detail: "Failed to parse credential file",
-        });
-        expect(presented).toEqual([]);
-        expect(yield* fixture.fs.readFileString(fixture.file)).toBe(content);
-      }).pipe(Effect.provide(NodeServices.layer)),
-    );
-  }
+        ),
+      );
+      const failure = yield* get().pipe(
+        Effect.provide(layer),
+        Effect.provideService(ConfigProvider.ConfigProvider, fixture.environment),
+        Effect.flip,
+      );
+      expect(carriedBy(failure)).toMatchObject({
+        category: "auth",
+        detail: "Failed to parse credential file",
+      });
+      expect(presented).toEqual([]);
+      expect(yield* fixture.fs.readFileString(fixture.file)).toBe(content);
+    }).pipe(Effect.provide(NodeServices.layer));
+  });
 
-  for (const source of ["AXM_TOKEN", "AXM_TOKEN_FILE"]) {
-    it.effect("sends nothing when the configured " + source + " source fails", () =>
-      Effect.gen(function* () {
-        const presented: Array<string | undefined> = [];
-        const layer = rejectingReadsOf({
-          accepted: "Bearer stored-access",
-          presented,
-          credentials: signedIn,
-          provider: ConfigProvider.make((path) =>
-            path[0] === source
-              ? Effect.fail(new ConfigProvider.SourceError({ message: "source unavailable" }))
-              : Effect.succeed(undefined),
-          ),
-        });
-        const failure = yield* get().pipe(Effect.provide(layer), Effect.flip);
-        expect(carriedBy(failure)).toMatchObject({
-          category: "auth",
-          detail: `Could not read authentication configuration: ${source}`,
-        });
-        expect(presented).toEqual([]);
-      }),
-    );
-  }
+  it.effect("sends nothing when the configured AXM_TOKEN_FILE source fails", () => {
+    // AXM_TOKEN reads as absent first, so the failure comes from the later source.
+    const source = "AXM_TOKEN_FILE";
+    return Effect.gen(function* () {
+      const presented: Array<string | undefined> = [];
+      const layer = rejectingReadsOf({
+        accepted: "Bearer stored-access",
+        presented,
+        credentials: signedIn,
+        provider: ConfigProvider.make((path) =>
+          path[0] === source
+            ? Effect.fail(new ConfigProvider.SourceError({ message: "source unavailable" }))
+            : Effect.succeed(undefined),
+        ),
+      });
+      const failure = yield* get().pipe(Effect.provide(layer), Effect.flip);
+      expect(carriedBy(failure)).toMatchObject({
+        category: "auth",
+        detail: `Could not read authentication configuration: ${source}`,
+      });
+      expect(presented).toEqual([]);
+    });
+  });
 
   for (const operation of ["readFileString", "stat", "missing"] as const) {
     it.live("distinguishes a missing live credential file from " + operation, () =>

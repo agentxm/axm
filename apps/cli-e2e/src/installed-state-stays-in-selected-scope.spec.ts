@@ -107,7 +107,6 @@ describe("Installed state stays in the selected scope", () => {
           ["skills", "disable", name],
           ["sync"],
           ["skills", "enable", name],
-          ["lint"],
         ]) {
           const result = await run([...args, "--scope", scope]);
           expect(result.exitCode, `${args.join(" ")}\n${result.stdout}${result.stderr}`).toBe(0);
@@ -142,8 +141,13 @@ describe("Installed state stays in the selected scope", () => {
   }
 });
 
-const configurationSelections = ["default", "project", "user"] as const;
-type ConfigurationSelection = (typeof configurationSelections)[number];
+type ConfigurationSelection = "default" | "project" | "user";
+// An absent --scope flag defaults to project at the flag itself, so the default
+// row is also the project row; user is the distinct selected scope.
+const configurationSelections = [
+  "default",
+  "user",
+] as const satisfies ReadonlyArray<ConfigurationSelection>;
 
 const makeConfigurationScopeFixture = async (selection: ConfigurationSelection) => {
   const fixture = makeDirectoryFixture();

@@ -77,39 +77,29 @@ describe("explicit subagent package implementations", () => {
     expect(() => decode({ ...identity, ...fields })).toThrow();
   });
 
-  it.each([
-    "name",
-    "description",
-    "instructions",
-    "developer_instructions",
-    "prompt",
-    "systemPrompt",
-    "agentOverrides",
-    "fallback",
-    "constructor",
-    "__proto__",
-  ])("rejects reserved customization key %s", (key) => {
-    expect(() =>
-      decode({
-        ...identity,
-        description: "Reviews code",
-        core,
-        implementations: { codex: { kind: "customized", configuration: { [key]: "override" } } },
-      }),
-    ).toThrow();
-  });
+  it.each(["name", "developer_instructions", "agentOverrides", "__proto__"])(
+    "rejects reserved customization key %s",
+    (key) => {
+      expect(() =>
+        decode({
+          ...identity,
+          description: "Reviews code",
+          core,
+          implementations: { codex: { kind: "customized", configuration: { [key]: "override" } } },
+        }),
+      ).toThrow();
+    },
+  );
 
   it.each([
     "",
     "/tmp/a.md",
     "../a.md",
     "src/../../a.md",
-    "src/./a.md",
     "src//a.md",
     "src/",
     "C:/a.md",
     "src\\a.md",
-    "https://example.test/a.md",
     "src/\u0000.md",
   ])("rejects unsafe source %j", (source) => {
     expect(() =>

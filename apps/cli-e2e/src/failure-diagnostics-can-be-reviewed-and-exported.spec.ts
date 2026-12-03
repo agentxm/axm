@@ -82,6 +82,9 @@ describe("Local failure diagnostics", () => {
           causes: expect.arrayContaining([expect.objectContaining({ _tag: "SettingsParseError" })]),
         });
         expect(review.record).not.toHaveProperty("contract");
+        // Export reads only the retained record, whatever format reported the
+        // failure, so one row carries the export outcomes.
+        if (format !== "json") return;
         const output = path.join(fixture.project, "reviewed-diagnostic.json");
         const unreviewed = await fixture.run(
           ["diagnostics", "export", id, "--review-sha256", "0".repeat(64), output, "--json"],

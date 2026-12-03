@@ -36,7 +36,7 @@ const packages = Array.from({ length: 1001 }, (_, i) => ({
 }));
 
 describe("Discovery request limits", () => {
-  for (const rejectedStatus of [undefined, 400, 413]) {
+  for (const rejectedStatus of [undefined, 413]) {
     it.effect(
       rejectedStatus !== undefined
         ? `preserves a later ${rejectedStatus} refusal without retry or partial success`

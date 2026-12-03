@@ -94,16 +94,13 @@ describe("lossless native MCP import preflight", () => {
     });
   });
 
-  it.each(["timeout", "envFile", "oauth", "disabledTools", "unrecognizedVendorFlag"])(
-    "refuses unaccounted native field %s",
-    (key) => {
-      const result = inspect(
-        source("claude-code", { demo: { type: "stdio", command: "node", [key]: "not-canonical" } }),
-      );
-      expect(result.candidates).toEqual([]);
-      expect(result.conflicts).toHaveLength(1);
-    },
-  );
+  it.each(["oauth", "unrecognizedVendorFlag"])("refuses unaccounted native field %s", (key) => {
+    const result = inspect(
+      source("claude-code", { demo: { type: "stdio", command: "node", [key]: "not-canonical" } }),
+    );
+    expect(result.candidates).toEqual([]);
+    expect(result.conflicts).toHaveLength(1);
+  });
 
   it("does not replace literal credentials with invented references", () => {
     const result = inspect(

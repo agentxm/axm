@@ -114,40 +114,41 @@ const agentOutcomeRows = [
 ] as const;
 
 describe("Report every configured agent's outcome for a connection", () => {
-  for (const row of agentOutcomeRows)
-    it.effect(`reports ${row.agentId} as ${row.outcome} instead of omitting it`, () => {
-      const fixture = makeInspectionFixture({
-        settings: {
-          agents: agentOutcomeRows.map((entry) => entry.agentId),
-          mcpServers: {
-            demo: { connection: { transport: "stdio", command: "node", args: ["server.js"] } },
-          },
+  it.effect("reports each configured agent's outcome instead of omitting it", () => {
+    const fixture = makeInspectionFixture({
+      settings: {
+        agents: agentOutcomeRows.map((entry) => entry.agentId),
+        mcpServers: {
+          demo: { connection: { transport: "stdio", command: "node", args: ["server.js"] } },
         },
-        files: {
-          ".mcp.json": projectedNativeConfig,
-          ".cursor/mcp.json": projectedNativeConfig,
-        },
-      });
-      return fixture
-        .provide(
-          Effect.gen(function* () {
-            const document = yield* LocalInspection.query({
-              selection: { kind: "all" },
-              types: ["mcp-server"],
-            });
-            const item = document.items.find((candidate) => candidate.identity.name === "demo");
-            expect(item).toBeDefined();
-            const outcomes = item?.agentOutcomes ?? [];
-
-            expect(outcomes.map((outcome) => outcome.agentId).sort()).toEqual(
-              agentOutcomeRows.map((entry) => entry.agentId).sort(),
-            );
-            const outcome = outcomes.find((candidate) => candidate.agentId === row.agentId);
-            expect(outcome?.outcome).toBe(row.outcome);
-            if ("reasonCode" in row) expect(outcome?.reasonCode).toBe(row.reasonCode);
-            expect(outcomes.map((outcome) => outcome.outcome)).not.toContain("not-applicable");
-          }),
-        )
-        .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
+      },
+      files: {
+        ".mcp.json": projectedNativeConfig,
+        ".cursor/mcp.json": projectedNativeConfig,
+      },
     });
+    return fixture
+      .provide(
+        Effect.gen(function* () {
+          const document = yield* LocalInspection.query({
+            selection: { kind: "all" },
+            types: ["mcp-server"],
+          });
+          const item = document.items.find((candidate) => candidate.identity.name === "demo");
+          expect(item).toBeDefined();
+          const outcomes = item?.agentOutcomes ?? [];
+
+          expect(outcomes.map((outcome) => outcome.agentId).sort()).toEqual(
+            agentOutcomeRows.map((entry) => entry.agentId).sort(),
+          );
+          for (const row of agentOutcomeRows) {
+            const outcome = outcomes.find((candidate) => candidate.agentId === row.agentId);
+            expect(outcome?.outcome, row.agentId).toBe(row.outcome);
+            if ("reasonCode" in row) expect(outcome?.reasonCode, row.agentId).toBe(row.reasonCode);
+          }
+          expect(outcomes.map((outcome) => outcome.outcome)).not.toContain("not-applicable");
+        }),
+      )
+      .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
+  });
 });

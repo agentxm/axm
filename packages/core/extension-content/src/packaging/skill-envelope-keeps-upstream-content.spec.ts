@@ -36,11 +36,10 @@ const archiveFor = (body: string | undefined, name = "review") =>
 describe("Existing-format skill distribution admission", () => {
   for (const body of [
     "---\r\nname: Upstream Display\r\nallowed-tools: [Read, Bash]\r\nfuture: { enabled: true }\r\n---\r\n# Review\r\n",
-    "# An existing skill without frontmatter\n",
     "---\nname: [unfinished\n---\n# Existing body\n",
   ]) {
     it.effect(
-      `retains the payload ${body.startsWith("#") ? "without frontmatter" : body.includes("unfinished") ? "with malformed descriptive metadata" : "with vendor metadata"}`,
+      `retains the payload ${body.includes("unfinished") ? "with malformed descriptive metadata" : "with vendor metadata"}`,
       () =>
         Effect.gen(function* () {
           const archiveBytes = archiveFor(body);

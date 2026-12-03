@@ -45,59 +45,61 @@ describe("Repository visibility reconciliation", () => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
 
-  for (const source of ["manifest", "workspace"] as const) {
-    for (const rejected of [false, true]) {
-      it.effect(
-        `${source} intent ${rejected ? "retains a rejected precondition" : "carries its source fingerprint"}`,
-        () =>
-          Effect.gen(function* () {
-            const intent = visibilityIntent(source, "private");
-            const authority = { kind: "repository", source, fingerprint: intent.fingerprint };
-            const mutation = {
+  for (const [source, rejected] of [
+    ["manifest", false],
+    ["manifest", true],
+    ["workspace", false],
+  ] as const) {
+    it.effect(
+      `${source} intent ${rejected ? "retains a rejected precondition" : "carries its source fingerprint"}`,
+      () =>
+        Effect.gen(function* () {
+          const intent = visibilityIntent(source, "private");
+          const authority = { kind: "repository", source, fingerprint: intent.fingerprint };
+          const mutation = {
+            target: registryTarget,
+            before: "public",
+            after: "private",
+            authority,
+            result: "changed",
+            revision: "opaque-new-revision",
+          };
+          const world = makeVisibilityWorld(
+            (request) =>
+              request.method === "GET"
+                ? jsonRegistryResponse(visibilityEvaluation(intent))
+                : rejected
+                  ? registryProblem("conflict", 412)
+                  : jsonRegistryResponse(mutation),
+            source === "manifest"
+              ? { manifest: "private", workspace: "public" }
+              : { workspace: "private" },
+          );
+          cleanups.push(world.cleanup);
+
+          const outcome = yield* world.provide(
+            reconcile({ target: registryTarget }).pipe(Effect.exit),
+          );
+
+          expect(outcome._tag).toBe(rejected ? "Failure" : "Success");
+          expect(world.requests.map(({ method }) => method)).toEqual(["GET", "PATCH"]);
+          expect(world.requests[1]).toMatchObject({
+            ifMatch: observedRevision,
+            body: {
               target: registryTarget,
-              before: "public",
-              after: "private",
+              visibility: "private",
+              revision: observedRevision,
               authority,
-              result: "changed",
-              revision: "opaque-new-revision",
-            };
-            const world = makeVisibilityWorld(
-              (request) =>
-                request.method === "GET"
-                  ? jsonRegistryResponse(visibilityEvaluation(intent))
-                  : rejected
-                    ? registryProblem("conflict", 412)
-                    : jsonRegistryResponse(mutation),
-              source === "manifest"
-                ? { manifest: "private", workspace: "public" }
-                : { workspace: "private" },
+            },
+          });
+          if (!rejected && outcome._tag === "Success") {
+            const encoded = yield* Schema.encodeUnknownEffect(VisibilityMutationResultSchema)(
+              outcome.value.mutation,
             );
-            cleanups.push(world.cleanup);
-
-            const outcome = yield* world.provide(
-              reconcile({ target: registryTarget }).pipe(Effect.exit),
-            );
-
-            expect(outcome._tag).toBe(rejected ? "Failure" : "Success");
-            expect(world.requests.map(({ method }) => method)).toEqual(["GET", "PATCH"]);
-            expect(world.requests[1]).toMatchObject({
-              ifMatch: observedRevision,
-              body: {
-                target: registryTarget,
-                visibility: "private",
-                revision: observedRevision,
-                authority,
-              },
-            });
-            if (!rejected && outcome._tag === "Success") {
-              const encoded = yield* Schema.encodeUnknownEffect(VisibilityMutationResultSchema)(
-                outcome.value.mutation,
-              );
-              expect(encoded).toEqual(mutation);
-            }
-          }),
-      );
-    }
+            expect(encoded).toEqual(mutation);
+          }
+        }),
+    );
   }
 
   for (const failure of ["absent-intent", "user-scope", "not-established"] as const) {

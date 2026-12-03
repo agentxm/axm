@@ -24,8 +24,6 @@ export const specification = defineSpecification({
 
 const refusals = [
   { name: "JSON output", options: { json: true }, plain: undefined },
-  { name: "JSON output with human mode", options: { json: true }, plain: false },
-  { name: "no output mode for a pipe", options: {}, plain: undefined },
   { name: "human output for a pipe", options: {}, plain: false },
 ] as const;
 

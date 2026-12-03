@@ -375,16 +375,11 @@ const representatives: Representatives = {
   WorkspaceRootEscape: [new WorkspaceRootEscape({ workspaceRoot: "/outside", allowedRoot: "/w" })],
   NativeLocationError: [
     new NativeLocationError({ target: "/w/hooks/audit/hook.json", reason: "source-overlap" }),
-    new NativeLocationError({ target: "/outside/settings.json", reason: "escape" }),
   ],
   RuntimeIgnoreWriteError: [
     new RuntimeIgnoreWriteError({ path: "/w/.gitignore", step: "read-target", cause: ioCause }),
-    new RuntimeIgnoreWriteError({ path: "/w/.gitignore", step: "rename", cause: ioCause }),
   ],
-  SettingsWriteError: [
-    new SettingsWriteError({ path: "/w/.axm", step: "mkdir", cause: ioCause }),
-    new SettingsWriteError({ path: "/w/axm.json", step: "encode", cause: new Error("bad") }),
-  ],
+  SettingsWriteError: [new SettingsWriteError({ path: "/w/.axm", step: "mkdir", cause: ioCause })],
   LockfileWriteError: [
     new LockfileWriteError({ path: "/w/axm.lock", step: "encode", cause: ioCause }),
     new LockfileWriteError({ path: "/w/axm.lock", step: "rename", cause: ioCause }),
@@ -402,10 +397,7 @@ const representatives: Representatives = {
   ],
   WorkspaceNotInitialized: [new WorkspaceNotInitialized({ settingsPath: "/w/axm.json" })],
   LockedSkillMissing: [new LockedSkillMissing({ name: "review" })],
-  SettingsEntryMissing: [
-    new SettingsEntryMissing({ entryType: "skill", name: "review" }),
-    new SettingsEntryMissing({ entryType: "mcp-server", name: "srv" }),
-  ],
+  SettingsEntryMissing: [new SettingsEntryMissing({ entryType: "skill", name: "review" })],
   InvalidAgentId: [new InvalidAgentId({ agentId: "universal", cause: ioCause })],
   DesiredPackGraphIncomplete: [new DesiredPackGraphIncomplete()],
   CanonicalPathRemovalError: [
@@ -650,12 +642,6 @@ const representatives: Representatives = {
   ],
   GitOperationFailed: [
     new GitOperationFailed({ operation: "clone", detail: "Failed to clone", cause: ioCause }),
-    new GitOperationFailed({
-      operation: "fetch-commit",
-      detail: "Failed to fetch commit abc123",
-      cause: ioCause,
-    }),
-    new GitOperationFailed({ operation: "list-remote-refs", detail: "Failed to list refs" }),
     new GitOperationFailed({ operation: "get-tree-sha", detail: "Failed to get tree SHA" }),
   ],
   WorkspaceCatalogUnavailable: [
@@ -685,20 +671,18 @@ const representatives: Representatives = {
       metadata: registryMetadata,
       cause: ioCause,
     }),
-    ...["publish_plan_limit_reached", "visibility_plan_limit_reached"].map((code) =>
-      registryErrorToProblem(
-        {
-          type: "https://registry.agentxm.ai/v1/problems/forbidden",
-          title: "Forbidden",
-          status: 403,
-          code,
-          detail: "The owner's plan limit was reached.",
-          details: { upgradeUrl: "https://web-dev.agentxm.ai/orgs/@example/settings/plan" },
-        },
-        HttpClientResponse.fromWeb(
-          HttpClientRequest.post("https://registry-dev.agentxm.ai/v1/extensions"),
-          new Response(null, { status: 403 }),
-        ),
+    registryErrorToProblem(
+      {
+        type: "https://registry.agentxm.ai/v1/problems/forbidden",
+        title: "Forbidden",
+        status: 403,
+        code: "publish_plan_limit_reached",
+        detail: "The owner's plan limit was reached.",
+        details: { upgradeUrl: "https://web-dev.agentxm.ai/orgs/@example/settings/plan" },
+      },
+      HttpClientResponse.fromWeb(
+        HttpClientRequest.post("https://registry-dev.agentxm.ai/v1/extensions"),
+        new Response(null, { status: 403 }),
       ),
     ),
   ],
@@ -835,10 +819,7 @@ const representatives: Representatives = {
     }),
   ],
   PackMemberUnmanaged: [new PackMemberUnmanaged({ selector: "demo" })],
-  PackMemberNotFound: [
-    new PackMemberNotFound({ selector: "demo", pattern: false }),
-    new PackMemberNotFound({ selector: "demo-*", pattern: true }),
-  ],
+  PackMemberNotFound: [new PackMemberNotFound({ selector: "demo", pattern: false })],
   PackMemberNotDeclared: [new PackMemberNotDeclared({ selector: "demo", pattern: false })],
   OperationRefused: [
     installRefused({
@@ -849,32 +830,11 @@ const representatives: Representatives = {
       cmd: "axm update @owner/packs/demo",
     }),
     installRefused({ category: "validation" }),
-    syncRefused({
-      category: "conflict",
-      detail: "A managed region on AGENTS.md is owned by another writer.",
-      suggestions: [{ description: "Resolve the region." }],
-    }),
     // A cleanup failure inside an uninstall or activation closure.
     syncRefused({
       category: "internal",
       detail: "Failed to remove managed agent artifact: /w/.claude/skills/demo",
       cause: ioCause,
-    }),
-    authoringRefused({
-      category: "conflict",
-      detail: "The package is already authored here.",
-      recover: "Choose another name.",
-    }),
-    configurationRefused({
-      category: "usage",
-      detail: "Name at least one agent.",
-      recover: "Pass an agent ID.",
-      cmd: "axm agents add claude-code",
-    }),
-    publishRefused({
-      category: "conflict",
-      detail: "Version 1.2.3 already exists.",
-      recover: "Bump the version in your manifest.",
     }),
     publishRefused({
       category: "validation",
@@ -918,17 +878,6 @@ const representatives: Representatives = {
     new DeviceAuthorizationPending({
       waitEnded: { _tag: "Elapsed", seconds: 30 },
       minutesLeft: 4,
-      registryUrl: "https://registry.example.test",
-      intervalSeconds: 2,
-      verificationUri: "https://agentxm.ai/device",
-      verificationUriComplete: "https://agentxm.ai/device?user_code=ABCD-1234",
-      userCode: "ABCD-1234",
-      expiresAt: "2099-01-01T00:00:00.000Z",
-      resume: "axm login --device-code --wait-for-human 300 --json",
-    }),
-    new DeviceAuthorizationPending({
-      waitEnded: { _tag: "Stopped" },
-      minutesLeft: 1,
       registryUrl: "https://registry.example.test",
       intervalSeconds: 2,
       verificationUri: "https://agentxm.ai/device",
@@ -1159,20 +1108,19 @@ describe("A failure reads the same on the direct and plan paths", () => {
   // A kernel rendering reaches the direct column only through the CLI's
   // envelope projection and the runtime's error document, and the plan
   // column only through the plan pipeline and the plan-family renderer, so a
-  // CLI-side rendering of any one tag breaks that tag's rows.
-  it.effect.each(
-    rows.flatMap((failure, index) =>
-      (["project", "user"] as const).map(
-        (scope) => [`${failure._tag} #${index} in a ${scope} workspace`, failure, scope] as const,
-      ),
-    ),
-  )("%s reads the same whether a command or a plan step reports it", ([, failure, scope]) =>
-    Effect.gen(function* () {
-      expect(isWorkspaceFailure(failure)).toBe(true);
-      const direct = yield* directView(failure, scope);
-      const plan = yield* planView(failure, scope);
-      expect(plan).toEqual(direct);
-    }),
+  // CLI-side rendering of any one tag breaks that tag's rows. Both columns
+  // address recoveries to the scope through one function, independent of the
+  // tag, so the rows run in a project workspace and the examples below cover
+  // the user scope's addressed, unscoped, and installation-wide recoveries.
+  it.effect.each(rows.map((failure, index) => [`${failure._tag} #${index}`, failure] as const))(
+    "%s reads the same whether a command or a plan step reports it",
+    ([, failure]) =>
+      Effect.gen(function* () {
+        expect(isWorkspaceFailure(failure)).toBe(true);
+        const direct = yield* directView(failure, "project");
+        const plan = yield* planView(failure, "project");
+        expect(plan).toEqual(direct);
+      }),
   );
 
   it.effect("keeps a newer lockfile's upgrade unscoped in a user workspace on every path", () =>

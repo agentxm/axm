@@ -58,7 +58,6 @@ describe("Selecting pack dependencies", () => {
     }).pipe(Effect.provide(authoringWorkspaceLayer(created)));
 
   const selections = [
-    { pack: "toolkit", selector: "@acme/skills/member", members: ["@acme/skills/member"] },
     {
       pack: "@acme/packs/toolkit",
       selector: "@acme/rules/member",

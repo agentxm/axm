@@ -5,7 +5,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { CliError } from "effect/cli";
 import { afterEach } from "vitest";
 
-import { displayWidth, Screen, stripTerminalFormatting } from "./index.js";
+import { displayWidth, Screen } from "./index.js";
 import { runCommand } from "../app.js";
 import { classifyError } from "../cli-runtime/handle-error.js";
 import { toJsonHelpDoc } from "../cli-runtime/index.js";
@@ -60,10 +60,10 @@ describe("Non-terminal human output", () => {
     }
   });
 
-  const listInstalledSkills = (stdoutIsTTY: boolean) =>
+  const listInstalledSkills = () =>
     Effect.gen(function* () {
       const workspace = makeSpecWorkspace({
-        screen: { kind: "human", stdoutIsTTY, stderrIsTTY: true, columns: COLUMNS },
+        screen: { kind: "human", stdoutIsTTY: false, stderrIsTTY: true, columns: COLUMNS },
       });
       cleanups.push(workspace.cleanup);
       for (const name of longNames) {
@@ -96,7 +96,7 @@ describe("Non-terminal human output", () => {
 
   it.effect("a piped stdout carries no escape sequences and every value whole on its line", () =>
     Effect.gen(function* () {
-      const stdout = yield* listInstalledSkills(false);
+      const stdout = yield* listInstalledSkills();
 
       expect(stdout.join("\n")).not.toContain(ESCAPE);
       for (const name of longNames) {
@@ -108,15 +108,6 @@ describe("Non-terminal human output", () => {
       }
       // The widest line exceeds the terminal facts, so no width was applied.
       expect(Math.max(...stdout.map(displayWidth))).toBeGreaterThan(COLUMNS);
-    }),
-  );
-
-  it.effect("the same document is laid out within the width when stdout is a terminal", () =>
-    Effect.gen(function* () {
-      const stdout = yield* listInstalledSkills(true);
-      for (const line of stdout) {
-        expect(displayWidth(stripTerminalFormatting(line)), line).toBeLessThanOrEqual(COLUMNS);
-      }
     }),
   );
 

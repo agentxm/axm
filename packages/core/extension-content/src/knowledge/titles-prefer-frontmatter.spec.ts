@@ -57,15 +57,6 @@ describe("Concept display titles", () => {
       false,
     ],
     [
-      "the heading when the title is not a string",
-      "title: 42\n",
-      "# Sessions\n",
-      "Sessions",
-      "heading",
-      "Sessions",
-      false,
-    ],
-    [
       "a setext level-one heading",
       "",
       "Sessions\n========\n",

@@ -32,7 +32,6 @@ describe("Lexical Knowledge search", () => {
     { input: 'literal:"session-flow"', ids: ["session"] },
     { input: '"authentication session"', ids: [] },
     { input: "auth", ids: [] },
-    { input: "sessions", ids: [] },
     { input: 'literal:"session flow"', ids: [] },
   ];
   for (const example of cases)

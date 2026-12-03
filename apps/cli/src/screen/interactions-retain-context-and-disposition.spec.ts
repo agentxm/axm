@@ -199,36 +199,33 @@ describe("durable interactions", () => {
       }),
   );
 
-  for (const quiet of [false, true]) {
-    for (const example of questions) {
-      it.effect(
-        `${example.ask._tag} retains context and exactly one accepted answer (quiet=${quiet})`,
-        () =>
-          Effect.gen(function* () {
-            const h = yield* harness(quiet);
-            yield* Effect.gen(function* () {
-              const screen = yield* Screen;
-              const terminal = yield* makeTerminalReplay({ rows: 4, convertEol: true });
-              yield* screen.instruction([
-                { _tag: "paragraph", text: "Reviewed candidate: @acme/skills/review" },
-              ]);
-              const fiber = yield* screen.ask(example.ask).pipe(Effect.forkChild);
-              yield* Queue.take(h.opened);
-              for (const key of example.keys) yield* Queue.offer(h.keys, press(key));
-              yield* Fiber.join(fiber);
-              yield* screen.note([{ _tag: "paragraph", text: "Later work" }]);
-              yield* screen.settle;
-              yield* replayBytes(terminal, h.streams.state.stderr.join(""));
-              const text = terminalTranscript(terminal).replace(/\s+/gu, " ");
-              expect(text).toContain("Reviewed candidate: @acme/skills/review");
-              expect(text.split(example.answer)).toHaveLength(2);
-              expect(text.indexOf("Reviewed candidate")).toBeLessThan(text.indexOf(example.answer));
-              expect(text.indexOf(example.answer)).toBeLessThan(text.indexOf("Later work"));
-              expect(yield* Ref.get(h.readers)).toBe(0);
-            }).pipe(Effect.provide(h.layer), Effect.scoped);
-          }),
-      );
-    }
+  // Quiet takes the same interaction path; the quiet approval example above covers it.
+  for (const example of questions) {
+    it.effect(`${example.ask._tag} retains context and exactly one accepted answer`, () =>
+      Effect.gen(function* () {
+        const h = yield* harness();
+        yield* Effect.gen(function* () {
+          const screen = yield* Screen;
+          const terminal = yield* makeTerminalReplay({ rows: 4, convertEol: true });
+          yield* screen.instruction([
+            { _tag: "paragraph", text: "Reviewed candidate: @acme/skills/review" },
+          ]);
+          const fiber = yield* screen.ask(example.ask).pipe(Effect.forkChild);
+          yield* Queue.take(h.opened);
+          for (const key of example.keys) yield* Queue.offer(h.keys, press(key));
+          yield* Fiber.join(fiber);
+          yield* screen.note([{ _tag: "paragraph", text: "Later work" }]);
+          yield* screen.settle;
+          yield* replayBytes(terminal, h.streams.state.stderr.join(""));
+          const text = terminalTranscript(terminal).replace(/\s+/gu, " ");
+          expect(text).toContain("Reviewed candidate: @acme/skills/review");
+          expect(text.split(example.answer)).toHaveLength(2);
+          expect(text.indexOf("Reviewed candidate")).toBeLessThan(text.indexOf(example.answer));
+          expect(text.indexOf(example.answer)).toBeLessThan(text.indexOf("Later work"));
+          expect(yield* Ref.get(h.readers)).toBe(0);
+        }).pipe(Effect.provide(h.layer), Effect.scoped);
+      }),
+    );
   }
 
   it.effect(

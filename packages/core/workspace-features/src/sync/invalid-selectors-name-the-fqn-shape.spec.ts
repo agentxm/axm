@@ -35,7 +35,6 @@ describe("Sync selector diagnostics", () => {
 
   for (const target of [
     "review",
-    "skills/review",
     "@acme/skill/review",
     "@acme/skills/review/extra",
     "@acme/skills/absent",

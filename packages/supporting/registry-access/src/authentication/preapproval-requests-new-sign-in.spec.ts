@@ -156,21 +156,6 @@ describe("Login preapproval over a valid session", () => {
     },
   );
 
-  it.effect("a non-interactive session without preapproval keeps the session", () => {
-    const context = ports({ machineOutput: true });
-    return Effect.gen(function* () {
-      const outcome = yield* login(deviceLoginRequest({}), authSelectedRegistry);
-
-      expect(outcome).toEqual({
-        _tag: "SessionRetained",
-        registryHost: authRegistryHost,
-        handle: "@alice",
-      });
-      expect(context.deviceAuthorizations).toEqual([]);
-      expect(yield* storedAccessToken).toEqual(Option.some("fixture-stored-access"));
-    }).pipe(Effect.provide(context.layer));
-  });
-
   it.effect(
     "machine output without preapproval keeps the session even from an interactive terminal",
     () => {

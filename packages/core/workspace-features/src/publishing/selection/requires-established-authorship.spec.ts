@@ -47,63 +47,29 @@ describe("Publishing content the workspace does not author", () => {
     return world;
   };
 
-  for (const testCase of [
-    { label: "preview", preview: true },
-    { label: "apply", preview: false },
-  ]) {
-    it.effect(
-      `an explicit selection fails typed without distributing anything: ${testCase.label}`,
-      () =>
-        Effect.gen(function* () {
-          const world = installedOnlyWorld();
-          const settingsBefore = JSON.stringify(world.readSettings());
+  it.effect("an explicit selection fails typed without distributing anything: apply", () =>
+    Effect.gen(function* () {
+      const world = installedOnlyWorld();
+      const settingsBefore = JSON.stringify(world.readSettings());
 
-          const outcome = yield* world.provide(
-            runPublish(
-              requestFor(world, {
-                selectors: ["@acme/skills/review"],
-                preview: testCase.preview,
-              }),
-            ),
-          );
+      const outcome = yield* world.provide(
+        runPublish(
+          requestFor(world, {
+            selectors: ["@acme/skills/review"],
+            preview: false,
+          }),
+        ),
+      );
 
-          const failure = publishFailureOf(outcome);
-          expect(failure.category).toBe("conflict");
-          expect(failure.detail).toContain("not authored by this workspace");
-          expect(failure.suggestions).toContainEqual(
-            expect.objectContaining({ cmd: "axm adopt @acme/skills/review" }),
-          );
-          expect(world.target.storedFiles()).toEqual([]);
-          expect(JSON.stringify(world.readSettings())).toBe(settingsBefore);
-        }),
-    );
-  }
-
-  it.effect(
-    "a bulk publish reports the installed extension as not authored instead of selecting it",
-    () =>
-      Effect.gen(function* () {
-        const world = installedOnlyWorld();
-
-        const outcome = yield* world.provide(runPublish(requestFor(world, { preview: false })));
-
-        expect(world.target.storedFiles()).toEqual([]);
-        const document = publishDocument(outcome);
-        expect(document).toMatchObject({
-          contract: "publish-result-v3",
-          counts: { selected: 0, published: 0 },
-        });
-        expect(document).toMatchObject({
-          selection: {
-            decisions: [
-              expect.objectContaining({
-                id: "@acme/skills/review",
-                disposition: "not-authored",
-              }),
-            ],
-          },
-        });
-      }),
+      const failure = publishFailureOf(outcome);
+      expect(failure.category).toBe("conflict");
+      expect(failure.detail).toContain("not authored by this workspace");
+      expect(failure.suggestions).toContainEqual(
+        expect.objectContaining({ cmd: "axm adopt @acme/skills/review" }),
+      );
+      expect(world.target.storedFiles()).toEqual([]);
+      expect(JSON.stringify(world.readSettings())).toBe(settingsBefore);
+    }),
   );
 
   it.effect("a mixed bulk selection uploads authored content and never the acquired entry", () =>

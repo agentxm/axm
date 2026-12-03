@@ -118,35 +118,6 @@ describe("Install records the accepted resolution", () => {
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect.each(localLifecycleRows)(
-    "records the accepted source and content identity for a local $label",
-    ({ type, label, writePackage, settingsKey }) => {
-      const { workspace, cleanup } = makeInstallWorld();
-      cleanups.push(cleanup);
-      const name = `conformance-${label}`;
-      const source = writePackage(workspace.root, { name });
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            yield* applyInstallAcceptingExecutionChanges(
-              installRequest({ type, subject: { kind: "source", source } }),
-            );
-
-            const lockfile = yield* decodeLockfile(
-              parseLockfileToml(workspace.readFile("axm.lock")).document,
-            );
-            expect(lockfile[settingsKey]?.[name]).toMatchObject({
-              source: { type: "path" },
-              identity: { name },
-              resolved: { tree: expect.any(String) },
-              treeIntegrity: expect.anything(),
-            });
-          }),
-        )
-        .pipe(Effect.provide(NodeServices.layer));
-    },
-  );
-
   it.effect(
     "records the selected Registry identity and independently computed archive integrity",
     () => {

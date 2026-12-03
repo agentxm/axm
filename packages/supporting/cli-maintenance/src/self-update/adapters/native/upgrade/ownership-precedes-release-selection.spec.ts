@@ -23,22 +23,16 @@ export const specification = defineSpecification({
 });
 
 describe("Ownership is resolved before release selection", () => {
-  for (const requestedVersion of [undefined, "1.2.3"])
-    it.effect(
-      `refuses unresolved ownership before ${requestedVersion === undefined ? "latest" : "exact"} release selection`,
-      () =>
-        Effect.gen(function* () {
-          const upgrade = yield* makeUpgradeTrial({
-            method: new Unknown({ reason: "ambiguous" }),
-            ...(requestedVersion === undefined ? {} : { requestedVersion }),
-          });
-          const failure = yield* Effect.flip(upgrade.run());
-          expect(failure._tag).toBe("UpgradeFailed");
-          expect(failure.category).toBe("validation");
-          expect(failure.detail).toContain("Could not determine how AXM was installed");
-          expect(upgrade.releaseRequests).toEqual([]);
-          expect(upgrade.calls).toEqual([]);
-          expect(upgrade.installMetaWrites).toEqual([]);
-        }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    );
+  it.effect("refuses unresolved ownership before latest release selection", () =>
+    Effect.gen(function* () {
+      const upgrade = yield* makeUpgradeTrial({ method: new Unknown({ reason: "ambiguous" }) });
+      const failure = yield* Effect.flip(upgrade.run());
+      expect(failure._tag).toBe("UpgradeFailed");
+      expect(failure.category).toBe("validation");
+      expect(failure.detail).toContain("Could not determine how AXM was installed");
+      expect(upgrade.releaseRequests).toEqual([]);
+      expect(upgrade.calls).toEqual([]);
+      expect(upgrade.installMetaWrites).toEqual([]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
 });

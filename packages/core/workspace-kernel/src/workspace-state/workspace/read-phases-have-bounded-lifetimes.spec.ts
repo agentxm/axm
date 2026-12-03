@@ -179,13 +179,9 @@ describe("workspace read phase lifetime", () => {
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 
-  it.effect.each([
-    { abandon: false, tracing: true },
-    { abandon: true, tracing: true },
-    { abandon: true, tracing: false },
-  ])(
-    "counts desired-state reuse and retried abandoned work (abandon=$abandon, tracing=$tracing)",
-    ({ abandon, tracing }) =>
+  it.effect.each([{ abandon: false }, { abandon: true }])(
+    "counts desired-state reuse and retried abandoned work (abandon=$abandon)",
+    ({ abandon }) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const root = yield* fs.makeTempDirectoryScoped();
@@ -259,12 +255,8 @@ describe("workspace read phase lifetime", () => {
             expect(yield* evaluate).toBe(original);
             expect(original.inputs.packDocuments[0]?.observation.status).toBe("absent");
           }),
-        ).pipe(Effect.provide(layer), withDetailedWork(tracer), Effect.withTracerEnabled(tracing));
+        ).pipe(Effect.provide(layer), withDetailedWork(tracer));
         expect(observations).toBe(abandon ? 2 : 1);
-        if (!tracing) {
-          expect(spans).toHaveLength(0);
-          return;
-        }
         const requests = spans.filter((span) => span.name === "axm.resolve.desired-state-reuse");
         expect(requests.map((span) => span.attributes.get("axm.cache.outcome"))).toEqual([
           "miss",

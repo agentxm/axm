@@ -125,6 +125,10 @@ for (const kind of ["rules", "knowledge"] as const) {
       }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
     );
 
+    // The region kind only names the fence and the row; every other rule runs
+    // the same reconciliation, so the Rule region carries the remaining examples.
+    if (kind === "knowledge") return;
+
     it.effect("rewrites an unrecorded region once and records its row", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;

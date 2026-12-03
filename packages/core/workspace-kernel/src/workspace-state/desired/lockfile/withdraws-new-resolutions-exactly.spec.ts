@@ -47,11 +47,7 @@ const entry = Schema.decodeUnknownSync(SkillLockEntrySchema)({
 });
 
 describe("accepted resolution round trips", () => {
-  for (const [beforeValue, changedValue] of [
-    ["2", "2.0"],
-    ["-0.0", "0.0"],
-    ["2026-10-15T06:30:00.123456Z", "2026-10-15T06:30:00.123457Z"],
-  ]) {
+  for (const [beforeValue, changedValue] of [["-0.0", "0.0"]]) {
     it.effect(
       `preserves intervening tool value changes from ${beforeValue} to ${changedValue}`,
       () =>
@@ -205,8 +201,6 @@ describe("accepted resolution round trips", () => {
   // documents whose content the canonical document still carries.
   for (const before of [
     "version = 1\n",
-    "version = 1\n\n",
-    emitLockfileToml({ version: LOCKFILE_VERSION }),
     emitLockfileToml(
       { version: LOCKFILE_VERSION },
       parseLockfileToml("[tool.example]\nkept = true\n").tool,

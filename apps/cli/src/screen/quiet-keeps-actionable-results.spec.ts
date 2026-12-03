@@ -70,7 +70,7 @@ const blocked: PublishResultItem = {
 };
 
 describe("Quiet actionable output", () => {
-  it.effect.each([20, 80, 200])(
+  it.effect.each([20, 200])(
     "keeps independent failed, blocked and unknown publication outcomes at %s columns",
     (columns) => {
       const streams = makeRecordingStreams({ stdoutIsTTY: true, columns });

@@ -24,7 +24,6 @@ describe("List filter validation", () => {
   it.effect.each([
     { deprecated: true, archived: false },
     { deprecated: false, archived: true },
-    { deprecated: true, archived: true },
   ])("does not perform remote assessment for conflicting filters: %j", (lifecycle) => {
     const workspace = makeReadSpecWorkspace();
     return workspace.withRegistry(

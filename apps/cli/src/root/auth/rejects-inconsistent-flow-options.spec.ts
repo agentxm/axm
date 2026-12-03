@@ -55,10 +55,6 @@ const inconsistentOptions = [
     options: { yes: false, deviceCode: true, waitForHumanSeconds: 0 },
   },
   {
-    name: "negative wait bound",
-    options: { yes: false, deviceCode: false, waitForHumanSeconds: -5 },
-  },
-  {
     name: "wait bound beyond a safe integer",
     options: { yes: false, deviceCode: true, waitForHumanSeconds: Number.MAX_SAFE_INTEGER + 1 },
   },

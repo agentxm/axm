@@ -29,12 +29,15 @@ const Failure = Schema.Struct({
 const decodeFailure = Schema.decodeUnknownSync(Schema.fromJsonString(Failure));
 
 describe("Usage error rendering", () => {
-  for (const command of [
-    ["diagnostics", "show"],
-    ["diagnostics", "export"],
-    ["token", "revoke"],
+  // Every named command keeps its human row; machine usage failures share one
+  // generic envelope, so one machine row represents them.
+  for (const { command, format } of [
+    { command: ["diagnostics", "show"], format: "text" },
+    { command: ["diagnostics", "show"], format: "json" },
+    { command: ["diagnostics", "export"], format: "text" },
+    { command: ["token", "revoke"], format: "text" },
   ]) {
-    it.each(["text", "json"])(`${command.join(" ")} renders one %s failure`, async (format) => {
+    it(`${command.join(" ")} renders one ${format} failure`, async () => {
       const fixture = makeOutputControlsFixture();
       try {
         const result = await fixture.run([...command, ...(format === "json" ? ["--json"] : [])]);

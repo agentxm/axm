@@ -33,16 +33,9 @@ describe("Local inspection selection", () => {
       ).toBe("accepted");
     }),
   );
-  for (const route of [
-    [],
-    ["skills"],
-    ["mcps"],
-    ["rules"],
-    ["hooks"],
-    ["subagents"],
-    ["packs"],
-    ["knowledge"],
-  ]) {
+  // The root route, the shared typed factory (every type but subagents), and
+  // the separately wired subagents route.
+  for (const route of [[], ["skills"], ["subagents"]]) {
     it.effect(`shows contextual usage for ${[...route, "show"].join(" ")}`, () =>
       Effect.gen(function* () {
         const help = yield* captureHelpDocForArgs([...route, "show"]);
@@ -58,7 +51,6 @@ describe("Local inspection selection", () => {
   }
   for (const input of [
     { name: ["review"], path: ["AGENTS.md"], all: false },
-    { name: ["review"], path: [], all: true },
     { name: [], path: ["AGENTS.md"], all: true },
     { name: ["review*"], path: [], all: false },
     { name: ["@acme/skills/review@1.2.3"], path: [], all: false },

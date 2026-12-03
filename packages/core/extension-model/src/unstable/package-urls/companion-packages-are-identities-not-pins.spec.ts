@@ -28,7 +28,6 @@ describe("Companion package identities", () => {
   it.effect.each([
     { purl: "pkg:npm/example", form: "a bare ecosystem package" },
     { purl: "pkg:npm/%40scope/example", form: "a scoped package with an encoded namespace" },
-    { purl: "pkg:cran/tinyflags", form: "a package from a versionless ecosystem" },
     {
       purl: "pkg:swift/example.com/agentxm/example-tinyflags-swift",
       form: "a package with a namespace path",

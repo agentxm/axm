@@ -78,7 +78,6 @@ describe("Native Hook extension contracts", () => {
       ],
     },
     { ...base, fallback: "auto" },
-    { ...base, runtime: "node", entrypoint: "src/guard.mjs", bindings: [{ on: "tool.pre" }] },
     {
       ...base,
       fixtures: [

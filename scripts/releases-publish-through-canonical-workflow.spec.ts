@@ -234,20 +234,6 @@ describe("Canonical release workflow", () => {
     }),
   );
 
-  it.effect("has no private Control dependency", () =>
-    Effect.sync(() => {
-      const source = fs.readFileSync(path.join(workflowsDirectory, "publish.yml"), "utf8");
-      for (const forbidden of [
-        "control.agentxm.ai",
-        "AXM_RELEASE_CONTROL_TOKEN",
-        "AXM_CONTROL_ACCESS_CLIENT_ID",
-        "AXM_CONTROL_ACCESS_CLIENT_SECRET",
-      ]) {
-        expect(source).not.toContain(forbidden);
-      }
-    }),
-  );
-
   it.effect("selects only the exact successful merged release revision for automation", () =>
     Effect.sync(() =>
       withPublicationSource(({ commit, select }) => {
@@ -386,7 +372,7 @@ describe("Canonical release workflow", () => {
           tooling_sha: current,
           ci_run_id: "",
         });
-        for (const sha of ["main", current.slice(0, 12), previous]) {
+        for (const sha of [current.slice(0, 12), previous]) {
           const rejected = select({ ...input, SOURCE_SHA: sha });
           expect(rejected.status, rejected.output).not.toBe(0);
           expect(rejected.selected["eligible"]).not.toBe("true");

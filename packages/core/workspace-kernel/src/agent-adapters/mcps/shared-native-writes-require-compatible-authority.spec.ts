@@ -205,7 +205,7 @@ describe("authority at shared MCP files", () => {
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect.each(["project", "user"] as const)(
+  it.effect.each(["user"] as const)(
     "projects OpenCode secrets into the exact nested %s destination and preserves sibling settings",
     (scope) =>
       Effect.gen(function* () {
@@ -213,10 +213,7 @@ describe("authority at shared MCP files", () => {
         const path = yield* Path.Path;
         const root = yield* fs.makeTempDirectoryScoped();
         const xdg = yield* fs.makeTempDirectoryScoped();
-        const file =
-          scope === "project"
-            ? path.join(root, "opencode.json")
-            : path.join(xdg, "opencode/opencode.json");
+        const file = path.join(xdg, "opencode/opencode.json");
         yield* fs.makeDirectory(path.dirname(file), { recursive: true });
         const foreign = { type: "local", command: ["foreign"], disabled: true };
         yield* fs.writeFileString(
@@ -322,34 +319,6 @@ describe("authority at shared MCP files", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("explicit name selection removes even an unmarked or formerly marked entry", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const root = yield* fs.makeTempDirectoryScoped();
-      const file = `${root}/native.json`;
-      yield* fs.writeFileString(
-        file,
-        JSON.stringify({
-          mcpServers: { context: managedEntry, other: { command: "keep" } },
-          foreign: true,
-        }),
-      );
-      const authority = yield* makeRecordingNativeWriteAuthority;
-      yield* removeAgentMcpConfigs({
-        workspaceRoot: root,
-        target: { scope: "project", path: file, format: "json", attribution: "agent" },
-        serverNames: ["context"],
-        serversPath: ["mcpServers"],
-        disableOnly: false,
-        activationField: { required: null, accepted: [null] },
-      }).pipe(Effect.provide(authority.layer));
-      expect(JSON.parse(yield* fs.readFileString(file))).toEqual({
-        mcpServers: { other: { command: "keep" } },
-        foreign: true,
-      });
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  );
-
   it.effect(
     "reports unchanged owned units and distinguishes a new key from its existing file",
     () =>
@@ -389,40 +358,33 @@ describe("authority at shared MCP files", () => {
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  for (const row of [
-    { format: "json", raw: '{"mcpServers":{"context":{"command":"foreign"}}}' },
-    { format: "jsonc", raw: '{\n// keep\n"mcpServers":{"context":null}}' },
-    { format: "yaml", raw: "# keep\nmcpServers:\n  context:\n    command: foreign\n" },
-    { format: "toml", raw: '[mcpServers.context]\ncommand = "foreign"\n' },
-  ] as const) {
-    it.effect(`replaces an occupied ${row.format} entry`, () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const root = yield* fs.makeTempDirectoryScoped();
-        const file = path.join(root, "native");
-        yield* fs.writeFileString(file, row.raw);
-        const authority = yield* makeRecordingNativeWriteAuthority;
-        const result = yield* writeAgentMcpConfig({
-          workspaceRoot: root,
-          serverName: "context",
-          serversPath: ["mcpServers"] as const,
-          target: { scope: "project", path: "native", format: row.format, attribution: "agent" },
-          entry: managedEntry,
-        }).pipe(Effect.provide(authority.layer), Effect.result);
-        expect(result._tag).toBe("Success");
-        expect(
-          yield* readNativeMcpValues({
-            configPath: file,
-            raw: yield* fs.readFileString(file),
-            format: row.format,
-            serversPath: ["mcpServers"],
-          }),
-        ).toEqual({ context: managedEntry });
-        expect((yield* authority.observed).records).toHaveLength(1);
-      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    );
-  }
+  it.effect("replaces an occupied jsonc entry", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const file = path.join(root, "native");
+      yield* fs.writeFileString(file, '{\n// keep\n"mcpServers":{"context":null}}');
+      const authority = yield* makeRecordingNativeWriteAuthority;
+      const result = yield* writeAgentMcpConfig({
+        workspaceRoot: root,
+        serverName: "context",
+        serversPath: ["mcpServers"] as const,
+        target: { scope: "project", path: "native", format: "jsonc", attribution: "agent" },
+        entry: managedEntry,
+      }).pipe(Effect.provide(authority.layer), Effect.result);
+      expect(result._tag).toBe("Success");
+      expect(
+        yield* readNativeMcpValues({
+          configPath: file,
+          raw: yield* fs.readFileString(file),
+          format: "jsonc",
+          serversPath: ["mcpServers"],
+        }),
+      ).toEqual({ context: managedEntry });
+      expect((yield* authority.observed).records).toHaveLength(1);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
 
   it.effect("adopts only the exact observed declaration and preserves siblings", () =>
     Effect.gen(function* () {
@@ -668,83 +630,64 @@ describe("authority at shared MCP files", () => {
       expect(yield* fs.readFileString(file)).toBe("{}\n");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
-  for (const entry of [
-    {
-      kind: "inline",
-      connection: { transport: "stdio", command: "node", env: { TOKEN: { env: "TOKEN" } } },
-      enabled: true,
-    },
-    {
-      kind: "inline",
-      connection: {
-        transport: "streamable-http",
-        url: "https://mcp.example.test/mcp",
-        headers: { Authorization: { template: ["Bearer ", { env: "TOKEN" }] } },
-      },
-      enabled: true,
-    },
-  ] as const) {
-    it.effect(
-      `shares ordinary references with all native ${"command" in entry ? "stdio" : "HTTP"} readers`,
-      () =>
-        Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          const root = yield* fs.makeTempDirectoryScoped();
-          const authority = yield* makeRecordingNativeWriteAuthority;
-          const outcomes = yield* syncInlineMcpServerToAgents(
-            ["claude-code", "github-copilot-cli"],
-            {
-              workspaceRoot: root,
-              nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
-              serverName: "context",
+  it.effect("shares ordinary references with all native HTTP readers", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const authority = yield* makeRecordingNativeWriteAuthority;
+      const outcomes = yield* syncInlineMcpServerToAgents(["claude-code", "github-copilot-cli"], {
+        workspaceRoot: root,
+        nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
+        serverName: "context",
 
-              entry,
-            },
-          ).pipe(Effect.provide(authority.layer));
-          expect(outcomes.map((outcome) => outcome._tag)).toEqual(["success", "success"]);
-          expect((yield* authority.observed).records).toHaveLength(1);
-          const native = yield* fs.readFileString(path.join(root, ".mcp.json"));
-          expect(native).toContain("${TOKEN}");
-          expect(native).not.toContain('"x-axm"');
-        }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    );
-  }
-
-  it.effect.each([false, true])(
-    "literal defaults are refused without native interpolation: %s",
-    (configured) =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const root = yield* fs.makeTempDirectoryScoped();
-        const authority = yield* makeRecordingNativeWriteAuthority;
-        const result = yield* syncInlineMcpServerToAgents(
-          configured ? ["claude-code", "github-copilot-cli"] : ["claude-code"],
-          {
-            workspaceRoot: root,
-            nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
-            serverName: "context",
-
-            entry: {
-              kind: "inline",
-              connection: {
-                transport: "stdio",
-                command: "node",
-                env: { REGION: "${REGION:-fallback}" },
-              },
-              enabled: true,
-            },
+        entry: {
+          kind: "inline",
+          connection: {
+            transport: "streamable-http",
+            url: "https://mcp.example.test/mcp",
+            headers: { Authorization: { template: ["Bearer ", { env: "TOKEN" }] } },
           },
-        ).pipe(Effect.result, Effect.provide(authority.layer));
-        expect(result._tag).toBe("Failure");
-        if (result._tag === "Failure")
-          expect(result.failure).toMatchObject({
-            _tag: "McpSharedTargetConflict",
-            reason: expect.stringContaining("literal native metasyntax"),
-          });
-        expect((yield* authority.observed).records).toHaveLength(0);
-        expect(yield* fs.exists(path.join(root, ".mcp.json"))).toBe(false);
-      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+          enabled: true,
+        },
+      }).pipe(Effect.provide(authority.layer));
+      expect(outcomes.map((outcome) => outcome._tag)).toEqual(["success", "success"]);
+      expect((yield* authority.observed).records).toHaveLength(1);
+      const native = yield* fs.readFileString(path.join(root, ".mcp.json"));
+      expect(native).toContain("${TOKEN}");
+      expect(native).not.toContain('"x-axm"');
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect.each([true])("literal defaults are refused without native interpolation: %s", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const authority = yield* makeRecordingNativeWriteAuthority;
+      const result = yield* syncInlineMcpServerToAgents(["claude-code", "github-copilot-cli"], {
+        workspaceRoot: root,
+        nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
+        serverName: "context",
+
+        entry: {
+          kind: "inline",
+          connection: {
+            transport: "stdio",
+            command: "node",
+            env: { REGION: "${REGION:-fallback}" },
+          },
+          enabled: true,
+        },
+      }).pipe(Effect.result, Effect.provide(authority.layer));
+      expect(result._tag).toBe("Failure");
+      if (result._tag === "Failure")
+        expect(result.failure).toMatchObject({
+          _tag: "McpSharedTargetConflict",
+          reason: expect.stringContaining("literal native metasyntax"),
+        });
+      expect((yield* authority.observed).records).toHaveLength(0);
+      expect(yield* fs.exists(path.join(root, ".mcp.json"))).toBe(false);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

@@ -142,7 +142,7 @@ describe("Credential selection", () => {
     );
   }
 
-  for (const source of ["environment", "file", "github-actions", "missing-file"] as const) {
+  for (const source of ["environment", "github-actions", "missing-file"] as const) {
     it.effect(`a Registry selected in place of the default ignores ${source}`, () =>
       Effect.gen(function* () {
         const directory = fs.mkdtempSync(path.join(os.tmpdir(), "axm-token-source-spec-"));

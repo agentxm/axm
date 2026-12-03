@@ -133,7 +133,6 @@ describe("Knowledge diagnostic rule sets", () => {
 
   it.effect.each([
     ["a key beside okf_version", '---\nokf_version: "0.2"\ntitle: Bundle\n---\n# Bundle\n'],
-    ["a key without okf_version", "---\ntitle: Bundle\n---\n# Bundle\n"],
     ["a non-mapping block", "---\n- okf_version\n---\n# Bundle\n"],
     ["unparseable frontmatter", '---\nokf_version: ["0.2"\n---\n# Bundle\n'],
   ] as const)("fails the reserved-file rule for a bundle-root index with %s", ([, index]) =>

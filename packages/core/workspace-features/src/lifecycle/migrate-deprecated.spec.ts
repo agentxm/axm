@@ -144,8 +144,8 @@ describe("Migrate deprecated extension", () => {
   });
 
   it.effect.each([
+    // Unmaintained and other share the manual-choice refusal.
     ["unmaintained", { reason: "unmaintained" }],
-    ["other", { reason: "other", message: "Choose manually" }],
     ["concealed", { reason: "superseded", replacement: { status: "unavailable" } }],
   ] as const)("refuses $0 without changing the workspace", ([, deprecation]) => {
     const created = world();

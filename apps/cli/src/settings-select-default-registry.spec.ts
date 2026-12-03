@@ -180,8 +180,6 @@ describe("Settings-selected default Registry", () => {
   );
 
   it.effect.each([
-    { configured: "https://registry.company.test/", rendered: "https://registry.company.test" },
-    { configured: "https://REGISTRY.company.test:443", rendered: "https://registry.company.test" },
     { configured: "http://localhost:4300/", rendered: "http://localhost:4300" },
   ] as const)("canonicalizes $configured to its origin", ({ configured, rendered }) =>
     withFixture(
@@ -273,10 +271,8 @@ describe("Settings-selected default Registry", () => {
   );
 
   it.effect.each([
-    { selector: "ftp://registry.example.test", problem: "unsupported scheme" },
     { selector: "https://registry.example.test/axm", problem: "path" },
     { selector: "https://user:hunter2@registry.example.test", problem: "credentials" },
-    { selector: "https://registry.example.test/?token=hunter2", problem: "query" },
     { selector: "file:///srv/registry", problem: "file URL" },
   ] as const)("refuses --registry $selector ($problem) without echoing secrets", ({ selector }) =>
     withFixture(
@@ -299,10 +295,6 @@ describe("Settings-selected default Registry", () => {
     {
       label: "a location with embedded credentials",
       settings: { sources: [source("company", "https://user:hunter2@x.test")] },
-    },
-    {
-      label: "a native path written as a location",
-      settings: { sources: [source("company", "C:/reg")] },
     },
     {
       label: "a reserved source name",

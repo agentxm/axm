@@ -14,7 +14,7 @@ import {
   previewExecution,
   type AuthoringWorkspace,
 } from "./test-support/authoring-workspace.js";
-import { authoringTypes, type AuthoringType } from "./test-support/authoring-packages.js";
+import { authoringTypeFor, type AuthoringType } from "./test-support/authoring-packages.js";
 import { createRequestFor } from "./test-support/create-requests.js";
 import {
   NATIVE_MCP_KEY,
@@ -73,6 +73,20 @@ describe("Workspace author ownership", () => {
       );
     }).pipe(Effect.provide(authoringWorkspaceLayer(created)));
 
+  // Ownership is resolved once, before any type-specific step, so one type
+  // carries the accepted and refused rows. Establishing an owner is recorded
+  // inside the type's creation step, which the authored-step builder (subagent)
+  // and the package-step builder (mcp-server) each wire, so both keep an
+  // establishing example. A pack's workspace identity is derived from the
+  // configured owner itself, so a pack keeps one too.
+  const subagent = authoringTypeFor("subagent");
+  const skill = authoringTypeFor("skill");
+  const establishing = {
+    label: "an override that establishes ownership",
+    override: Option.some("@acme"),
+    owner: undefined,
+  } as const;
+
   /** Every way a creation reaches @acme as the owner it writes. */
   const successRows = [
     {
@@ -82,42 +96,40 @@ describe("Workspace author ownership", () => {
     },
     { label: "an override of @acme", override: Option.some("@acme"), owner: "@acme" },
     { label: "an override of acme", override: Option.some("acme"), owner: "@acme" },
-    {
-      label: "an override that establishes ownership",
-      override: Option.some("@acme"),
-      owner: undefined,
-    },
+    establishing,
   ] as const;
 
-  for (const type of authoringTypes)
-    for (const row of successRows)
-      it.effect(`accepts ${row.label} for a ${type.type}`, () =>
-        Effect.gen(function* () {
-          const created = workspace(row.owner);
-
-          yield* create(created, type, row.override);
-
-          expect(
-            JSON.parse(created.read(`${type.plural}/review/${type.manifest}`) ?? "null"),
-          ).toMatchObject({ owner: "@acme", name: "review", type: type.type });
-          // The created package is reachable from settings, so the scope must
-          // name the owner it was created under.
-          expect(created.settings()).toMatchObject({ owner: "@acme" });
-        }),
-      );
-
-  for (const type of authoringTypes)
-    it.effect(`previews an establishing ${type.type} creation without recording an owner`, () =>
+  for (const { type, row } of [
+    ...successRows.map((row) => ({ type: subagent, row })),
+    { type: authoringTypeFor("pack"), row: establishing },
+    { type: authoringTypeFor("mcp-server"), row: establishing },
+  ])
+    it.effect(`accepts ${row.label} for a ${type.type}`, () =>
       Effect.gen(function* () {
-        const created = workspace(undefined);
-        const before = created.snapshot();
+        const created = workspace(row.owner);
 
-        yield* create(created, type, Option.some("@acme"), "preview");
+        yield* create(created, type, row.override);
 
-        expect(created.settings()).not.toMatchObject({ owner: "@acme" });
-        expect(created.snapshot()).toEqual(before);
+        expect(
+          JSON.parse(created.read(`${type.plural}/review/${type.manifest}`) ?? "null"),
+        ).toMatchObject({ owner: "@acme", name: "review", type: type.type });
+        // The created package is reachable from settings, so the scope must
+        // name the owner it was created under.
+        expect(created.settings()).toMatchObject({ owner: "@acme" });
       }),
     );
+
+  it.effect(`previews an establishing ${skill.type} creation without recording an owner`, () =>
+    Effect.gen(function* () {
+      const created = workspace(undefined);
+      const before = created.snapshot();
+
+      yield* create(created, skill, Option.some("@acme"), "preview");
+
+      expect(created.settings()).not.toMatchObject({ owner: "@acme" });
+      expect(created.snapshot()).toEqual(before);
+    }),
+  );
 
   const refusals = [
     {
@@ -134,19 +146,18 @@ describe("Workspace author ownership", () => {
     },
   ] as const;
 
-  for (const type of authoringTypes)
-    for (const row of refusals)
-      it.effect(`refuses ${row.fault} for a ${type.type} before creating content`, () =>
-        Effect.gen(function* () {
-          const created = workspace(row.owner);
-          const before = created.snapshot();
+  for (const { type, row } of refusals.map((row) => ({ type: skill, row })))
+    it.effect(`refuses ${row.fault} for a ${type.type} before creating content`, () =>
+      Effect.gen(function* () {
+        const created = workspace(row.owner);
+        const before = created.snapshot();
 
-          const failure = yield* create(created, type, row.override).pipe(Effect.flip);
+        const failure = yield* create(created, type, row.override).pipe(Effect.flip);
 
-          expect(failure).toMatchObject({ _tag: row.tag });
-          expect(created.snapshot()).toEqual(before);
-        }),
-      );
+        expect(failure).toMatchObject({ _tag: row.tag });
+        expect(created.snapshot()).toEqual(before);
+      }),
+    );
 
   // Converting a native MCP server creates an authored package, so it obeys the
   // same ownership rule as any other creation.

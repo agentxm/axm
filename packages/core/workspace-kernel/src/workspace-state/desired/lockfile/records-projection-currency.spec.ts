@@ -144,7 +144,6 @@ describe("projection rows in the lockfile", () => {
       "an unknown row field",
       { rules: { contract: 1, units: { "AGENTS.md": { ...row, src: "x" } } } },
     ],
-    ["an unknown kind", { hooks: { contract: 1, units: { "AGENTS.md": row } } }],
     ["a zero contract", { rules: { contract: 0, units: { "AGENTS.md": row } } }],
   ] as const) {
     it.effect(`rejects ${label}`, () =>

@@ -129,14 +129,9 @@ describe("Creating a hook", () => {
     }),
   );
 
+  // The bash entrypoint is shown by the first example; these rows add the
+  // other runtimes, each bound with an explicit matcher.
   for (const example of [
-    {
-      runtime: "bash",
-      filename: "hook.sh",
-      event: "PreToolUse",
-      matcher: Option.some("Write|Edit"),
-      binding: { event: "PreToolUse", matcher: "Write|Edit" },
-    },
     {
       runtime: "node",
       filename: "hook.js",

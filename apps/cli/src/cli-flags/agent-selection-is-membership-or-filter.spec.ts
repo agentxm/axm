@@ -131,6 +131,9 @@ describe("Unsupported agent identifiers", () => {
     }
   });
 
+  // One row per command builder that declares the option: per-type list, show,
+  // and check commands share the list builder and the root show and check
+  // builders; subagent show assembles its own command.
   const rejectionRows = [
     {
       command: "axm setup",
@@ -139,11 +142,8 @@ describe("Unsupported agent identifiers", () => {
     { command: "axm install", args: ["install", "./skills", "--agent", "bogus"] },
     { command: "axm show", args: ["show", "example", "--agent", "bogus"] },
     { command: "axm check", args: ["check", "example", "--agent", "bogus"] },
-    ...["skills", "subagents", "mcps", "rules", "hooks", "knowledge", "packs"].flatMap((group) => [
-      { command: `axm ${group} list`, args: [group, "list", "--agent", "bogus"] },
-      { command: `axm ${group} show`, args: [group, "show", "example", "--agent", "bogus"] },
-      { command: `axm ${group} check`, args: [group, "check", "example", "--agent", "bogus"] },
-    ]),
+    { command: "axm skills list", args: ["skills", "list", "--agent", "bogus"] },
+    { command: "axm subagents show", args: ["subagents", "show", "example", "--agent", "bogus"] },
   ] as const;
 
   it.effect.each(rejectionRows)(

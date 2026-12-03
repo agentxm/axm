@@ -47,10 +47,8 @@ describe("The fixed publication gate", () => {
    * `axm.json` changes `axm lint`, never the distribution contract.
    */
   const gateCases = [
-    { label: "preview under default local lint policy", preview: true, ruleOff: false },
-    { label: "preview with the violated rule switched off locally", preview: true, ruleOff: true },
-    { label: "apply under default local lint policy", preview: false, ruleOff: false },
-    { label: "apply with the violated rule switched off locally", preview: false, ruleOff: true },
+    { label: "preview with the violated rule switched off locally", preview: true },
+    { label: "apply with the violated rule switched off locally", preview: false },
   ];
 
   it.effect.each(gateCases)("the fixed gate blocks an ineligible skill: $label", (testCase) =>
@@ -58,7 +56,7 @@ describe("The fixed publication gate", () => {
       const world = makePublishWorld({ settings: { skills: { review: "workspace" } } });
       worlds.push(world);
       world.write("skill", { name: "review", withoutContent: true });
-      if (testCase.ruleOff) world.setLintRule("skill/skill-md-present", "off");
+      world.setLintRule("skill/skill-md-present", "off");
       const settingsBefore = JSON.stringify(world.readSettings());
 
       const outcome = yield* world.provide(

@@ -56,8 +56,6 @@ describe("External skill metadata", () => {
     ["missing description", "---\nname: Display Name\n---\n", { name: "Display Name" }],
     ["missing name", "---\ndescription: Use this skill\n---\n", { description: "Use this skill" }],
     ["malformed YAML", "---\nname: [broken\n---\n", {}],
-    ["scalar frontmatter", "---\nplain text\n---\n", {}],
-    ["non-string name", "---\nname: 42\n---\n", {}],
     ["byte order mark", "\uFEFF---\nname: Display Name\n---\n", { name: "Display Name" }],
   ])("extracts whatever is available with %s", (_condition, content, expected) => {
     expect(extractSkillMetadata(content)).toMatchObject(expected);

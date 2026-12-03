@@ -68,62 +68,67 @@ const servicesFor = (home: string, value: string, http: HttpClient.HttpClient) =
 };
 
 describe("Startup update suppression", () => {
-  for (const value of ["1", "true", "0", "false"])
-    for (const json of [false, true])
-      for (const nonInteractive of [false, true])
-        for (const tty of [false, true])
-          for (const agent of [false, true]) {
-            const disabled = value === "1" || value === "true";
-            if (!disabled && (json || nonInteractive || !tty || agent)) continue;
-            it.effect(
-              `AXM_NO_UPDATE_CHECK=${value}, JSON=${json}, unattended=${nonInteractive}, TTY=${tty}, agent=${agent}`,
-              () => {
-                const home = temporaryHome();
-                const requests: string[] = [];
-                const notices: string[] = [];
-                const http = HttpClient.make((request) =>
-                  Effect.sync(() => {
-                    requests.push(request.url);
-                    return HttpClientResponse.fromWeb(request, new Response("command response"));
-                  }),
-                );
-                return Effect.gen(function* () {
-                  yield* rememberLatestRelease("2.0.0");
-                  const before = snapshotDirectory(home);
-                  const command = Effect.gen(function* () {
-                    const client = yield* HttpClient.HttpClient;
-                    return yield* (yield* client.get(
-                      "https://command.example.test/required-operation",
-                    )).text;
-                  });
-                  const response = yield* withUpdateCheck(command, {
-                    localVersion: "1.0.0",
-                    inputs: {
-                      args: ["list"],
-                      isJsonOutput: json,
-                      isNonInteractive: nonInteractive,
-                      isStderrTTY: tty,
-                      isAgentSession: agent,
-                    },
-                    printNotification: (message) =>
-                      Effect.sync(() => {
-                        notices.push(message);
-                      }),
-                  });
-                  if (disabled) expect(notices).toEqual([]);
-                  else expect(notices).toEqual([expect.stringContaining("2.0.0")]);
-                  expect(response).toBe("command response");
-                  expect(requests).toEqual(["https://command.example.test/required-operation"]);
-                  expect(snapshotDirectory(home)).toEqual(before);
-                }).pipe(
-                  Effect.provide(servicesFor(home, value, http)),
-                  Effect.ensuring(
-                    Effect.sync(() => fs.rmSync(home, { recursive: true, force: true })),
-                  ),
-                );
-              },
-            );
-          }
+  // An attended human terminal is where a check would otherwise run; each
+  // output or interaction mode departs from it once under suppression, and
+  // the unsuppressed row is the control that a notice would appear.
+  const attended = { json: false, nonInteractive: false, tty: true, agent: false };
+  for (const { value, json, nonInteractive, tty, agent } of [
+    { value: "1", ...attended },
+    { value: "true", ...attended },
+    { value: "1", ...attended, json: true },
+    { value: "1", ...attended, nonInteractive: true },
+    { value: "1", ...attended, tty: false },
+    // An agent session may check without a terminal.
+    { value: "1", ...attended, tty: false, agent: true },
+    { value: "0", ...attended },
+  ]) {
+    const disabled = value === "1" || value === "true";
+    it.effect(
+      `AXM_NO_UPDATE_CHECK=${value}, JSON=${json}, unattended=${nonInteractive}, TTY=${tty}, agent=${agent}`,
+      () => {
+        const home = temporaryHome();
+        const requests: string[] = [];
+        const notices: string[] = [];
+        const http = HttpClient.make((request) =>
+          Effect.sync(() => {
+            requests.push(request.url);
+            return HttpClientResponse.fromWeb(request, new Response("command response"));
+          }),
+        );
+        return Effect.gen(function* () {
+          yield* rememberLatestRelease("2.0.0");
+          const before = snapshotDirectory(home);
+          const command = Effect.gen(function* () {
+            const client = yield* HttpClient.HttpClient;
+            return yield* (yield* client.get("https://command.example.test/required-operation"))
+              .text;
+          });
+          const response = yield* withUpdateCheck(command, {
+            localVersion: "1.0.0",
+            inputs: {
+              args: ["list"],
+              isJsonOutput: json,
+              isNonInteractive: nonInteractive,
+              isStderrTTY: tty,
+              isAgentSession: agent,
+            },
+            printNotification: (message) =>
+              Effect.sync(() => {
+                notices.push(message);
+              }),
+          });
+          if (disabled) expect(notices).toEqual([]);
+          else expect(notices).toEqual([expect.stringContaining("2.0.0")]);
+          expect(response).toBe("command response");
+          expect(requests).toEqual(["https://command.example.test/required-operation"]);
+          expect(snapshotDirectory(home)).toEqual(before);
+        }).pipe(
+          Effect.provide(servicesFor(home, value, http)),
+          Effect.ensuring(Effect.sync(() => fs.rmSync(home, { recursive: true, force: true }))),
+        );
+      },
+    );
+  }
 
   it.effect("without suppression, a missing cache reaches the real startup request path", () => {
     const home = temporaryHome();

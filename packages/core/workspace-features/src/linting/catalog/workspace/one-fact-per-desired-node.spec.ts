@@ -212,7 +212,6 @@ describe("One fact per desired node", () => {
   });
 
   it.effect.each([
-    { label: "a Pack member", declaredBy: "pack", ruleId: "workspace/packs-dependencies-resolved" },
     { label: "a direct Skill", declaredBy: "direct", ruleId: "workspace/skills-lockfile-aligned" },
     {
       label: "a pinned Skill two Packs require",

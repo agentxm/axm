@@ -95,33 +95,33 @@ describe("Removing dependencies from an authored pack", () => {
       }),
     );
 
-  const refusals = [
-    { fault: "unmatched", selector: "@acme/skills/missing", tag: "PackMemberNotDeclared" },
-    { fault: "external-pack", selector: "@acme/skills/review", tag: "PackNotAuthored" },
-  ] as const;
+  // Both refusals leave the workspace as it was, so one world settles each in turn:
+  // an unmatched selector first, then the same pack once it is externally sourced.
+  it.effect("refuses an unmatched selector or an external pack without changing content", () =>
+    Effect.gen(function* () {
+      const created = yield* packWithTwoMembers();
+      const refuses = (selector: string, tag: string) =>
+        Effect.gen(function* () {
+          const before = created.snapshot();
 
-  for (const row of refusals)
-    it.effect(`refuses ${row.fault} without changing content`, () =>
-      Effect.gen(function* () {
-        const created = yield* packWithTwoMembers();
-        if (row.fault === "external-pack") {
-          created.writeSettings({
-            owner: "@acme",
-            agents: ["claude-code"],
-            sources: [SPEC_REGISTRY_SOURCE],
-            skills: {
-              review: "@acme/skills/review",
-              "test-helper": "@acme/skills/test-helper",
-            },
-            packs: { toolkit: "@acme/packs/toolkit" },
-          });
-        }
-        const before = created.snapshot();
+          const failure = yield* membership(created, "remove", selector).pipe(Effect.flip);
 
-        const failure = yield* membership(created, "remove", row.selector).pipe(Effect.flip);
+          expect(failure, selector).toMatchObject({ _tag: tag });
+          expect(created.snapshot(), selector).toEqual(before);
+        });
 
-        expect(failure).toMatchObject({ _tag: row.tag });
-        expect(created.snapshot()).toEqual(before);
-      }),
-    );
+      yield* refuses("@acme/skills/missing", "PackMemberNotDeclared");
+      created.writeSettings({
+        owner: "@acme",
+        agents: ["claude-code"],
+        sources: [SPEC_REGISTRY_SOURCE],
+        skills: {
+          review: "@acme/skills/review",
+          "test-helper": "@acme/skills/test-helper",
+        },
+        packs: { toolkit: "@acme/packs/toolkit" },
+      });
+      yield* refuses("@acme/skills/review", "PackNotAuthored");
+    }),
+  );
 });

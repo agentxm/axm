@@ -114,59 +114,29 @@ describe("Incomplete Registry assessment", () => {
       .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
   });
 
-  for (const filter of ["outdated", "deprecated", "archived", "lifecycle"] as const)
-    for (const missing of ["index", "source"] as const)
-      it.effect(`${filter}: missing ${missing}`, () => {
-        const fixture = makeInstalledSkillFixture({
-          // The recorded source is unconfigured, or its index is absent.
-          ...(missing === "source" ? { sources: [] } : {}),
-          respond: () => ({
-            status: 404,
-            body: {
-              type: "https://registry.agentxm.ai/v1/problems/not_found",
-              title: "Not Found",
-              status: 404,
-              code: "extension_not_found",
-              detail: "Fixture extension not found",
-            },
-          }),
-        });
-        return fixture
-          .provide(
-            Effect.gen(function* () {
-              const result = yield* ListExtensions.query({ filter });
-              expect(result.document).toMatchObject({
-                filter,
-                count: 1,
-                items: [{ assessment: { state: "unknown", reason: expect.any(String) } }],
-                coverage: { eligible: 1, checked: 0, unknown: 1 },
-              });
-            }),
-          )
-          .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
-      });
-
-  for (const filter of ["outdated", "deprecated", "archived", "lifecycle"] as const)
-    it.effect(`${filter}: Registry unavailable`, () => {
+  for (const [filter, missing] of [
+    ["outdated", "index"],
+    ["deprecated", "source"],
+  ] as const)
+    it.effect(`${filter}: missing ${missing}`, () => {
       const fixture = makeInstalledSkillFixture({
+        // The recorded source is unconfigured, or its index is absent.
+        ...(missing === "source" ? { sources: [] } : {}),
         respond: () => ({
-          status: 503,
+          status: 404,
           body: {
-            type: "https://registry.agentxm.ai/v1/problems/service_unavailable",
-            title: "Service Unavailable",
-            status: 503,
-            code: "service_unavailable",
-            detail: "Fixture Registry unavailable",
+            type: "https://registry.agentxm.ai/v1/problems/not_found",
+            title: "Not Found",
+            status: 404,
+            code: "extension_not_found",
+            detail: "Fixture extension not found",
           },
         }),
       });
       return fixture
         .provide(
           Effect.gen(function* () {
-            const running = yield* ListExtensions.query({ filter }).pipe(Effect.forkChild);
-            yield* fixture.firstRequest;
-            yield* TestClock.adjust("31 seconds");
-            const result = yield* Fiber.join(running);
+            const result = yield* ListExtensions.query({ filter });
             expect(result.document).toMatchObject({
               filter,
               count: 1,
@@ -177,35 +147,67 @@ describe("Incomplete Registry assessment", () => {
         )
         .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
     });
-});
 
-for (const filter of ["outdated", "deprecated", "archived", "lifecycle"] as const)
-  it.effect(`${filter}: inline MCP entries have no external release`, () => {
-    const fixture = makeInspectionFixture({
-      settings: {
-        mcpServers: {
-          active: { connection: { transport: "stdio", command: "node" } },
-          disabled: { connection: { transport: "stdio", command: "node" }, enabled: false },
+  it.effect("archived: Registry unavailable", () => {
+    const filter = "archived";
+    const fixture = makeInstalledSkillFixture({
+      respond: () => ({
+        status: 503,
+        body: {
+          type: "https://registry.agentxm.ai/v1/problems/service_unavailable",
+          title: "Service Unavailable",
+          status: 503,
+          code: "service_unavailable",
+          detail: "Fixture Registry unavailable",
         },
-      },
+      }),
     });
     return fixture
       .provide(
         Effect.gen(function* () {
-          const before = fixture.snapshot();
-          const result = yield* ListExtensions.query({ filter });
+          const running = yield* ListExtensions.query({ filter }).pipe(Effect.forkChild);
+          yield* fixture.firstRequest;
+          yield* TestClock.adjust("31 seconds");
+          const result = yield* Fiber.join(running);
           expect(result.document).toMatchObject({
-            count: 0,
-            coverage: {
-              eligible: 0,
-              checked: 0,
-              unknown: 0,
-              notApplicable: 2,
-            },
+            filter,
+            count: 1,
+            items: [{ assessment: { state: "unknown", reason: expect.any(String) } }],
+            coverage: { eligible: 1, checked: 0, unknown: 1 },
           });
-          expect(fixture.requests).toEqual([]);
-          expect(fixture.snapshot()).toEqual(before);
         }),
       )
       .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
   });
+});
+
+it.effect("lifecycle: inline MCP entries have no external release", () => {
+  const filter = "lifecycle";
+  const fixture = makeInspectionFixture({
+    settings: {
+      mcpServers: {
+        active: { connection: { transport: "stdio", command: "node" } },
+        disabled: { connection: { transport: "stdio", command: "node" }, enabled: false },
+      },
+    },
+  });
+  return fixture
+    .provide(
+      Effect.gen(function* () {
+        const before = fixture.snapshot();
+        const result = yield* ListExtensions.query({ filter });
+        expect(result.document).toMatchObject({
+          count: 0,
+          coverage: {
+            eligible: 0,
+            checked: 0,
+            unknown: 0,
+            notApplicable: 2,
+          },
+        });
+        expect(fixture.requests).toEqual([]);
+        expect(fixture.snapshot()).toEqual(before);
+      }),
+    )
+    .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
+});

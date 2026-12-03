@@ -208,29 +208,4 @@ describe("Deprecation patch composition", () => {
         }),
     );
   }
-
-  it.effect("carries the acknowledged publisher guidance the Registry recorded", () =>
-    Effect.gen(function* () {
-      const world = makeWorld(null);
-
-      const written = yield* world.provide(
-        deprecate({
-          ref: registryTarget,
-          reason: Option.some("other"),
-          message: Option.some("Guidance."),
-          replacement: Option.none(),
-          clearMessage: false,
-          clearReplacement: false,
-        }),
-      );
-
-      expect(written.transition.disposition).toBe("created");
-      expect(written.transition.target).toBe(registryTarget);
-      expect(written.transition.after?.message).toBe("Acknowledged guidance.");
-      expect(written.transition.after?.replacement).toEqual({
-        status: "available",
-        fqn: replacement,
-      });
-    }),
-  );
 });

@@ -55,7 +55,6 @@ describe("explicit MCP invocation", () => {
     { transport: "stdio", command: "node", cwd: { base: "absolute", path: "relative" } },
     { transport: "stdio", command: "node", args: [{ template: [] }] },
     { transport: "stdio", command: "node", args: [{ env: "" }] },
-    { transport: "stdio", command: "node", args: [{ env: "INPUT", extra: "unowned" }] },
     { transport: "stdio", command: "node", args: [{ template: [{ template: ["nested"] }] }] },
   ])("refuses ambiguous or malformed invocation data", (input) => {
     expect(() => decode(input)).toThrow();

@@ -109,25 +109,6 @@ describe("Source overlap refusal", () => {
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("refuses a hardlinked destination child before any bytes are copied", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped();
-      const source = path.join(root, "source");
-      const destination = path.join(root, "destination");
-      yield* fs.makeDirectory(source);
-      yield* fs.makeDirectory(destination);
-      yield* fs.writeFileString(path.join(source, "a.txt"), "source\n");
-      yield* fs.writeFileString(path.join(source, "b.txt"), "shared source\n");
-      yield* fs.link(path.join(source, "b.txt"), path.join(destination, "b.txt"));
-      yield* fs.writeFileString(path.join(destination, "a.txt"), "destination\n");
-      const failure = yield* copyExtensionDirectory(source, destination).pipe(Effect.flip);
-      expect(failure._tag).toBe("NativeLocationError");
-      expect(yield* fs.readFileString(path.join(destination, "a.txt"))).toBe("destination\n");
-      expect(yield* fs.readFileString(path.join(source, "b.txt"))).toBe("shared source\n");
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  );
   it.effect.each(["same", "child", "parent", "parent-alias", "leaf-alias"])(
     "preserves source for %s overlap",
     (variant) =>

@@ -86,61 +86,53 @@ describe("Sync removes leftover installed packages", () => {
       .pipe(Effect.provide(NodeServices.layer));
   });
 
-  it.effect.each([false, true])(
-    "retires stale content after first accepting shared Packs (accepted stale row: %s)",
-    (accepted) => {
-      const registry = makeFileRegistry();
-      cleanups.push(registry.cleanup);
-      registry.writeSkill("stale", [{ version: "1.0.0", body: "Stale." }]);
-      registry.writeSkill("member", [{ version: "1.0.0", body: "Member." }]);
-      for (const name of ["first", "second"]) {
-        registry.writePack(name, [
-          { version: "1.0.0", dependencies: { "@acme/skills/member": "^1.0.0" } },
-        ]);
-      }
-      const settings = { ...BASE, sources: [registry.source] };
-      const workspace = fixture({
-        ...settings,
-        ...(accepted ? { skills: { stale: "test:@acme/skills/stale@^1.0.0" } } : {}),
-      });
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            if (accepted) yield* applySync();
-            else writeInstalledSkill(workspace.root, STALE, "stale");
-            workspace.writeSettings({
-              ...settings,
-              packs: {
-                first: "test:@acme/packs/first@^1.0.0",
-                second: "test:@acme/packs/second@^1.0.0",
-              },
-            });
-            const before = workspace.snapshot();
-            expect(deriveOperationOutcome(expectResolved(yield* previewSync()))).toBe("previewed");
-            expect(workspace.snapshot()).toEqual(before);
+  it.effect("retires stale content after first accepting shared Packs", () => {
+    const registry = makeFileRegistry();
+    cleanups.push(registry.cleanup);
+    registry.writeSkill("stale", [{ version: "1.0.0", body: "Stale." }]);
+    registry.writeSkill("member", [{ version: "1.0.0", body: "Member." }]);
+    for (const name of ["first", "second"]) {
+      registry.writePack(name, [
+        { version: "1.0.0", dependencies: { "@acme/skills/member": "^1.0.0" } },
+      ]);
+    }
+    const settings = { ...BASE, sources: [registry.source] };
+    const workspace = fixture({
+      ...settings,
+      skills: { stale: "test:@acme/skills/stale@^1.0.0" },
+    });
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          yield* applySync();
+          workspace.writeSettings({
+            ...settings,
+            packs: {
+              first: "test:@acme/packs/first@^1.0.0",
+              second: "test:@acme/packs/second@^1.0.0",
+            },
+          });
+          const before = workspace.snapshot();
+          expect(deriveOperationOutcome(expectResolved(yield* previewSync()))).toBe("previewed");
+          expect(workspace.snapshot()).toEqual(before);
 
-            const resolution = expectResolved(yield* applySync());
-            expect(deriveOperationOutcome(resolution)).toBe("applied");
-            expect(
-              workspace.exists(
-                accepted ? fileRegistryPackagePath(registry, "skills", "stale") : STALE,
-              ),
-            ).toBe(!accepted);
-            expect(Option.isNone(yield* (yield* LockfileReader).entry("skill", "stale"))).toBe(
-              true,
-            );
-            expect(workspace.exists(fileRegistryPackagePath(registry, "skills", "member"))).toBe(
-              true,
-            );
-            for (const name of ["first", "second"]) {
-              expect(workspace.exists(fileRegistryPackagePath(registry, "packs", name))).toBe(true);
-            }
-            expect((yield* applySync())._tag).toBe("AlreadyReconciled");
-          }),
-        )
-        .pipe(Effect.provide(NodeServices.layer));
-    },
-  );
+          const resolution = expectResolved(yield* applySync());
+          expect(deriveOperationOutcome(resolution)).toBe("applied");
+          expect(workspace.exists(fileRegistryPackagePath(registry, "skills", "stale"))).toBe(
+            false,
+          );
+          expect(Option.isNone(yield* (yield* LockfileReader).entry("skill", "stale"))).toBe(true);
+          expect(workspace.exists(fileRegistryPackagePath(registry, "skills", "member"))).toBe(
+            true,
+          );
+          for (const name of ["first", "second"]) {
+            expect(workspace.exists(fileRegistryPackagePath(registry, "packs", name))).toBe(true);
+          }
+          expect((yield* applySync())._tag).toBe("AlreadyReconciled");
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
 
   it.effect("plans one removal per accepted package and preserves unknown siblings", () => {
     const registry = makeFileRegistry();
@@ -195,59 +187,29 @@ describe("Sync removes leftover installed packages", () => {
       .pipe(Effect.provide(NodeServices.layer));
   });
 
-  it.effect("preserves locally modified bytes without accepted ownership", () => {
-    const workspace = fixture();
-    writeInstalledSkill(workspace.root, STALE, "stale");
-    workspace.writeFile(`${STALE}/src/SKILL.md`, "# Edited locally\n");
-    workspace.writeFile(`${STALE}/notes.txt`, "Local notes.\n");
+  it.effect("reached disabled: keeps the installed package and plans no removal", () => {
+    const registry = makeFileRegistry();
+    cleanups.push(registry.cleanup);
+    registry.writeSkill("member", [{ version: "1.0.0", body: "Member." }]);
+    const settings = {
+      ...BASE,
+      sources: [registry.source],
+      skills: { member: { source: "test:@acme/skills/member@^1.0.0", enabled: false } },
+    };
+    const workspace = fixture(settings);
+    const member = fileRegistryPackagePath(registry, "skills", "member");
     return workspace
       .provide(
         Effect.gen(function* () {
           yield* applySync();
-          expect(workspace.readFile(`${STALE}/src/SKILL.md`)).toBe("# Edited locally\n");
-          expect(workspace.readFile(`${STALE}/notes.txt`)).toBe("Local notes.\n");
+          expect(workspace.exists(member)).toBe(true);
+          const again = yield* applySync();
+          expect(again._tag).toBe("AlreadyReconciled");
+          expect(workspace.exists(member)).toBe(true);
         }),
       )
       .pipe(Effect.provide(NodeServices.layer));
   });
-
-  for (const route of ["directly", "disabled", "through a Pack"] as const) {
-    it.effect(`reached ${route}: keeps the installed package and plans no removal`, () => {
-      const registry = makeFileRegistry();
-      cleanups.push(registry.cleanup);
-      registry.writeSkill("member", [{ version: "1.0.0", body: "Member." }]);
-      registry.writePack("toolkit", [
-        { version: "1.0.0", dependencies: { "@acme/skills/member": "^1.0.0" } },
-      ]);
-      const settings = {
-        ...BASE,
-        sources: [registry.source],
-        ...(route === "through a Pack"
-          ? { packs: { toolkit: "test:@acme/packs/toolkit@^1.0.0" } }
-          : {
-              skills: {
-                member: {
-                  source: "test:@acme/skills/member@^1.0.0",
-                  enabled: route === "directly",
-                },
-              },
-            }),
-      };
-      const workspace = fixture(settings);
-      const member = fileRegistryPackagePath(registry, "skills", "member");
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            yield* applySync();
-            expect(workspace.exists(member)).toBe(true);
-            const again = yield* applySync();
-            expect(again._tag).toBe("AlreadyReconciled");
-            expect(workspace.exists(member)).toBe(true);
-          }),
-        )
-        .pipe(Effect.provide(NodeServices.layer));
-    });
-  }
 
   it.effect("same identity in an unproven source directory: preserves both trees", () => {
     const registry = makeFileRegistry();

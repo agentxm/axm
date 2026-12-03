@@ -36,100 +36,84 @@ describe("authored native projection preflight", () => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
 
-  for (const type of ["rule", "knowledge", "hook"] as const) {
-    for (const operation of ["create", "fork", "adopt"] as const) {
-      // New Hooks are inactive; enabled fork/adopt retain the native reader preflight.
-      if (type === "hook" && operation === "create") continue;
-      it.effect(`refuses ${operation} of ${type} before publishing or moving content`, () =>
-        Effect.gen(function* () {
-          const agents = type === "hook" ? ["claude-code", "codex"] : ["claude-code"];
-          const created = makeAuthoringWorkspace({ owner: "@acme", agents });
-          cleanups.push(created.cleanup);
-          created.writeSettings({ owner: "@acme", agents, instructionFiles: {} });
-          const row = authoringTypeFor(type);
-          const source =
-            operation === "create"
-              ? undefined
-              : writeAuthoringPackage(created.root, row, "review", {
-                  parent:
-                    operation === "adopt"
-                      ? `agent_extensions/registry.example.com/@acme/${row.plural}`
-                      : "source",
-                });
-          if (operation === "adopt")
-            yield* seedAcceptedRegistryResolution({
-              type,
-              owner: "@acme",
+  // Each operation calls one shared preflight that branches by type, so every
+  // operation and every type keeps a row. New Hooks are inactive; enabled
+  // fork/adopt retain the native reader preflight.
+  const rows = [
+    { type: "rule", operation: "create" },
+    { type: "knowledge", operation: "fork" },
+    { type: "hook", operation: "fork" },
+    { type: "hook", operation: "adopt" },
+  ] as const;
+
+  for (const { type, operation } of rows)
+    it.effect(`refuses ${operation} of ${type} before publishing or moving content`, () =>
+      Effect.gen(function* () {
+        const agents = type === "hook" ? ["claude-code", "codex"] : ["claude-code"];
+        const created = makeAuthoringWorkspace({ owner: "@acme", agents });
+        cleanups.push(created.cleanup);
+        created.writeSettings({ owner: "@acme", agents, instructionFiles: {} });
+        const row = authoringTypeFor(type);
+        const source =
+          operation === "create"
+            ? undefined
+            : writeAuthoringPackage(created.root, row, "review", {
+                parent:
+                  operation === "adopt"
+                    ? `agent_extensions/registry.example.com/@acme/${row.plural}`
+                    : "source",
+              });
+        if (operation === "adopt")
+          yield* seedAcceptedRegistryResolution({
+            type,
+            owner: "@acme",
+            name: "review",
+            version: "1.2.3",
+          }).pipe(Effect.provide(authoringWorkspaceLayer(created)));
+        if (type === "hook") {
+          created.write(".codex/config.toml", "");
+          fs.mkdirSync(path.join(created.root, ".claude"), { recursive: true });
+          fs.symlinkSync("../.codex/config.toml", path.join(created.root, ".claude/settings.json"));
+        } else {
+          created.write(".mcp.json", "{}");
+          fs.symlinkSync(".mcp.json", path.join(created.root, "AGENTS.md"));
+        }
+        const before = created.snapshot();
+        const prepare = Effect.gen(function* () {
+          if (operation === "create") {
+            yield* CreateExtension.prepare({
+              type: "rule",
               name: "review",
-              version: "1.2.3",
-            }).pipe(Effect.provide(authoringWorkspaceLayer(created)));
-          if (type === "hook") {
-            created.write(".codex/config.toml", "");
-            fs.mkdirSync(path.join(created.root, ".claude"), { recursive: true });
-            fs.symlinkSync(
-              "../.codex/config.toml",
-              path.join(created.root, ".claude/settings.json"),
-            );
-          } else {
-            created.write(".mcp.json", "{}");
-            fs.symlinkSync(".mcp.json", path.join(created.root, "AGENTS.md"));
-          }
-          const before = created.snapshot();
-          const prepare = Effect.gen(function* () {
-            if (operation === "create") {
-              if (type === "rule")
-                yield* CreateExtension.prepare({
-                  type,
-                  name: "review",
-                  owner: Option.none(),
-                  title: Option.none(),
-                });
-              else if (type === "knowledge")
-                yield* CreateExtension.prepare({
-                  type,
-                  name: "review",
-                  owner: Option.none(),
-                  description: Option.none(),
-                });
-              else
-                yield* CreateExtension.prepare({
-                  type,
-                  name: "review",
-                  owner: Option.none(),
-                  runtime: "bash",
-                  protocol: "claude-code",
-                  event: "SessionStart",
-                  matcher: Option.none(),
-                });
-            } else if (operation === "fork") {
-              yield* ForkExtension.prepare({
-                source: source ?? "",
-                target: `@acme/${row.plural}/review-fork`,
-                from: Option.none(),
-                enable: true,
-                nonInteractive: true,
-              });
-            } else {
-              yield* AdoptExtension.prepare({
-                fqn: `@acme/${row.plural}/review`,
-                nonInteractive: true,
-              });
-            }
-          });
-          const result = yield* prepare.pipe(
-            Effect.asVoid,
-            Effect.result,
-            Effect.scoped,
-            Effect.provide(authoringWorkspaceLayer(created)),
-          );
-          expect(result._tag).toBe("Failure");
-          if (result._tag === "Failure")
-            expect(result.failure).toMatchObject({
-              _tag: type === "hook" ? "HookConfigInvalid" : "ManagedRegionViolation",
+              owner: Option.none(),
+              title: Option.none(),
             });
-          expect(created.snapshot()).toEqual(before);
-        }),
-      );
-    }
-  }
+          } else if (operation === "fork") {
+            yield* ForkExtension.prepare({
+              source: source ?? "",
+              target: `@acme/${row.plural}/review-fork`,
+              from: Option.none(),
+              enable: true,
+              nonInteractive: true,
+            });
+          } else {
+            yield* AdoptExtension.prepare({
+              fqn: `@acme/${row.plural}/review`,
+              nonInteractive: true,
+            });
+          }
+        });
+        const result = yield* prepare.pipe(
+          Effect.asVoid,
+          Effect.result,
+          Effect.scoped,
+          Effect.provide(authoringWorkspaceLayer(created)),
+        );
+        expect(result._tag).toBe("Failure");
+        if (result._tag === "Failure")
+          expect(result.failure).toMatchObject({
+            _tag: type === "hook" ? "HookConfigInvalid" : "ManagedRegionViolation",
+          });
+        expect(created.snapshot()).toEqual(before);
+      }),
+    );
 });

@@ -28,50 +28,7 @@ export const specification = defineSpecification({
 });
 
 describe("Cross-type local inventory", () => {
-  it.effect(
-    "distinguishes configured, enabled, and installed state while filtering by type",
-    () => {
-      const fixture = makeInspectionFixture({
-        settings: {
-          skills: { review: { source: "@acme/skills/review", enabled: false } },
-          hooks: { audit: { source: "@acme/hooks/audit", enabled: true } },
-        },
-      });
-      return fixture
-        .provide(
-          Effect.gen(function* () {
-            const all = yield* ListExtensions.query({ filter: "all" });
-            expect(all.document).toMatchObject({ filter: "all", count: 2, totalCount: 2 });
-            expect(all.document.items).toEqual(
-              expect.arrayContaining([
-                expect.objectContaining({
-                  type: "skill",
-                  name: "review",
-                  management: "configured",
-                  enabled: false,
-                  installed: false,
-                }),
-                expect.objectContaining({
-                  type: "hook",
-                  name: "audit",
-                  management: "configured",
-                  enabled: true,
-                  installed: false,
-                }),
-              ]),
-            );
-            const skills = yield* ListExtensions.query({ types: ["skill"], filter: "all" });
-            expect(skills.document).toMatchObject({
-              count: 1,
-              items: [{ type: "skill", name: "review" }],
-            });
-          }),
-        )
-        .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
-    },
-  );
-
-  // Supporting coverage: repeated names prove inventory identity includes the type.
+  // Repeated names prove inventory identity includes the type.
   it.effect("keeps all seven extension types distinct and selects each type independently", () => {
     const fixture = makeInspectionFixture({
       settings: {

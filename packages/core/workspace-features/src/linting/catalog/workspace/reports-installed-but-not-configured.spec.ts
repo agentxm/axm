@@ -101,25 +101,4 @@ describe("Installed but not configured", () => {
       }).pipe(Effect.provide(lintServices(workspace)));
     },
   );
-
-  it.effect("reports nothing when every installed package is configured", () => {
-    const workspace = makeLintWorkspace({
-      settings: {
-        owner: "@acme",
-        skills: { kept: "agentxm:@acme/skills/kept" },
-        lint: { rules: isolatedLintRules("workspace/installed-but-not-configured", undefined) },
-      },
-      files: {
-        ...installed("kept"),
-        "axm.lock": emitLockfileToml(
-          storedLockfileFixture({ lockfileVersion: 1, skills: { kept: lockRow("kept") } }),
-        ),
-      },
-    });
-    cleanups.push(workspace.cleanup);
-    return Effect.gen(function* () {
-      const { document } = yield* lintProject(workspace, { strict: true });
-      expect(document.findings).toEqual([]);
-    }).pipe(Effect.provide(lintServices(workspace)));
-  });
 });

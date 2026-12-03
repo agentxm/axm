@@ -75,12 +75,13 @@ describe("Repeated setup", () => {
       .pipe(Effect.provide(NativePlatformTest));
   });
 
-  it.effect.each([true, false])("preserves explicit alias ignore choice %s", (gitignoreAliases) => {
+  // `false` differs from the documented default, so a rerun that re-applied the default would change it.
+  it.effect("preserves explicit alias ignore choice false", () => {
     const fixture = makeSetupFixture({
       files: {
         "axm.json": JSON.stringify({
           agents: ["claude-code"],
-          instructionFiles: { fileName: "AGENTS.md", gitignoreAliases },
+          instructionFiles: { fileName: "AGENTS.md", gitignoreAliases: false },
         }),
         "AGENTS.md": "# Authored instructions\n",
       },

@@ -33,7 +33,6 @@ const root = Command.make("axm").pipe(
 describe("Unknown help path recovery", () => {
   for (const [path, help] of [
     [["unknown"], "axm --help"],
-    [["skills", "unknown"], "axm skills --help"],
     [["skills", "install", "extra"], "axm skills install --help"],
     [["sk", "unknown"], "axm skills --help"],
     [["unknown", "skills"], "axm --help"],

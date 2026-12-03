@@ -171,44 +171,37 @@ describe("Versions the Registry already has", () => {
       return world;
     });
 
-  for (const selection of [
-    { name: "bare", request: {} },
-    { name: "filtered", request: { owners: ["@acme"], types: ["skill"] } },
-  ] satisfies ReadonlyArray<{ name: string; request: Partial<PublishRequest> }>) {
-    it.effect(`${selection.name} selection uploads exactly the versions the Registry lacks`, () =>
-      Effect.gen(function* () {
-        const world = yield* mixedWorld();
-        const existing = Object.fromEntries(
-          ["changed", "deflated", "yanked"].map((name) => [name, world.archive(name)]),
-        );
+  it.effect("bare selection uploads exactly the versions the Registry lacks", () =>
+    Effect.gen(function* () {
+      const world = yield* mixedWorld();
+      const existing = Object.fromEntries(
+        ["changed", "deflated", "yanked"].map((name) => [name, world.archive(name)]),
+      );
 
-        const outcome = yield* world.provide(
-          runPublish(requestFor(world, { ...selection.request, preview: false })),
-        );
+      const outcome = yield* world.provide(runPublish(requestFor(world, { preview: false })));
 
-        expect(outcome.disposition._tag).toBe("Completed");
-        const document = publishDocument(outcome);
-        expect(document.counts).toMatchObject({
-          selected: 5,
-          published: 2,
-          alreadyPublished: 3,
-          failed: 0,
-          blocked: 0,
+      expect(outcome.disposition._tag).toBe("Completed");
+      const document = publishDocument(outcome);
+      expect(document.counts).toMatchObject({
+        selected: 5,
+        published: 2,
+        alreadyPublished: 3,
+        failed: 0,
+        blocked: 0,
+      });
+      for (const name of ["changed", "deflated", "yanked"]) {
+        expectAlreadyPublished(rowFor(document.execution.outcomes, `@acme/skills/${name}`));
+        expect(world.archive(name)).toEqual(existing[name]);
+      }
+      for (const name of ["fresh", "second"]) {
+        expect(rowFor(document.execution.outcomes, `@acme/skills/${name}`)).toMatchObject({
+          action: "publish",
+          status: "success",
         });
-        for (const name of ["changed", "deflated", "yanked"]) {
-          expectAlreadyPublished(rowFor(document.execution.outcomes, `@acme/skills/${name}`));
-          expect(world.archive(name)).toEqual(existing[name]);
-        }
-        for (const name of ["fresh", "second"]) {
-          expect(rowFor(document.execution.outcomes, `@acme/skills/${name}`)).toMatchObject({
-            action: "publish",
-            status: "success",
-          });
-          expect(world.archive(name).length).toBeGreaterThan(0);
-        }
-      }),
-    );
-  }
+        expect(world.archive(name).length).toBeGreaterThan(0);
+      }
+    }),
+  );
 
   it.effect("a preview classifies every version as the apply does and stores nothing", () =>
     Effect.gen(function* () {
@@ -256,18 +249,6 @@ describe("Versions the Registry already has", () => {
       });
 
     for (const row of [
-      {
-        name: "local content differs from the published archive",
-        change: (world: PublishWorld) => changeContent(world, "review"),
-      },
-      {
-        name: "the Registry recorded the integrity of a deflate-built archive",
-        change: (world: PublishWorld) => reencodeWithDeflate(world, "review"),
-      },
-      {
-        name: "the version is yanked",
-        change: (world: PublishWorld) => markYanked(world, "review"),
-      },
       {
         name: "the package would now fail the fixed lint gate",
         change: (world: PublishWorld) =>
@@ -330,11 +311,7 @@ describe("Versions the Registry already has", () => {
           normalizeTypePublishSelection({ type: type.type, selectors, owners: [], excludes: [] });
         const selections: ReadonlyArray<readonly [string, Partial<PublishRequest>]> = [
           ["root fully qualified name", { selectors: [fqn] }],
-          ["root type-qualified name", { selectors: [`${type.route}/review`] }],
-          ["root glob", { selectors: [`@acme/${type.route}/*`] }],
-          ["type-specific name", yield* typeSelection(["review"])],
           ["type-specific glob", yield* typeSelection(["r*"])],
-          ["type-specific fully qualified name", yield* typeSelection([fqn])],
         ];
         for (const [label, selection] of selections) {
           const outcome = yield* world.provide(

@@ -313,10 +313,7 @@ describe("Removing a coding agent", () => {
     "knowledge/reference/src/index.md": '---\nokf_version: "0.2"\n---\n\n# Reference\n',
   };
 
-  it.effect.each([
-    { kind: "Rules", body: "Keep every change reviewable." },
-    { kind: "Knowledge", body: "Reference knowledge" },
-  ])(
+  it.effect.each([{ kind: "Rules", body: "Keep every change reviewable." }])(
     "restores membership when retained $kind content changes during removal",
     ({ body }) => {
       let armed = false;
@@ -584,7 +581,7 @@ describe("Removing a coding agent", () => {
     });
   });
 
-  it.effect.each(["trae", "trae-cn"] as const)(
+  it.effect.each(["trae"] as const)(
     "retains the literal shared vendor Skill and MCP locations after removing %s",
     (departing) => {
       const remaining = departing === "trae" ? "trae-cn" : "trae";

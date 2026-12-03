@@ -186,28 +186,27 @@ describe("Choosing what to install from a source", () => {
           { title: "style", group: "Rules" },
         ],
       });
-    }),
-  );
 
-  it.effect("shows what a picked Pack brings as included, and installs it through the Pack", () =>
-    Effect.gen(function* () {
-      const screen = makeTestScreen({ interactive: true });
-      screen.state.script.answers.push({ _tag: "Pick", titles: ["kit"] });
-
-      yield* install(writeSource(tempDir), screen);
-
+      // A picked Pack shows what it brings as included, not as picked, and
+      // installs it through the Pack.
       const views = screen.state.script.views.map((view) =>
         paintText(view, { width: 120, colors: false }),
       );
       const picked = views.find((lines) => lines.some((line) => line.includes("◉   kit")));
-      expect(picked?.some((line) => line.includes("◪   review"))).toBe(true);
+      expect(
+        picked?.some((line) => line.includes("◪   review")),
+        "the Pack's member is shown as included",
+      ).toBe(true);
       expect(picked?.some((line) => line.includes("◯   lint"))).toBe(true);
       expect(picked?.at(-1)).toContain("1 of 4 selected · 1 included");
       expect(picked?.at(-1)).toContain("enter install 2");
 
       expect(settings()["packs"]).toMatchObject({ kit: expect.anything() });
       // The Pack brought its member; nobody picked it in its own right.
-      expect(settings()["skills"]).toBeUndefined();
+      expect(
+        settings()["skills"],
+        "the included member is not desired in its own right",
+      ).toBeUndefined();
       expect(fs.readFileSync("axm.lock", "utf8")).toContain("review");
     }),
   );

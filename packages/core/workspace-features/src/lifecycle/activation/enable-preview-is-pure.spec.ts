@@ -360,7 +360,10 @@ describe("Enable preview purity", () => {
     },
   );
 
-  it.effect.each(TYPES)(
+  // Rules and Knowledge settle as already enabled through the same leaf path
+  // as Skills, Subagents, and Hooks; an MCP server re-projects and a Pack
+  // settles through its own route.
+  it.effect.each(TYPES.filter(({ type }) => type !== "rule" && type !== "knowledge"))(
     "a previewed enable of an already-enabled $type reports it unchanged and writes nothing",
     ({ type, name }) => {
       const fixture = workspaceWithAuthoredExtension({ type, name, enabled: true });

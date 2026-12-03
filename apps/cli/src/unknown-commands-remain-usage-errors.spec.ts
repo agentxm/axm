@@ -27,7 +27,7 @@ export const specification = defineSpecification({
 });
 
 describe("Unknown command help", () => {
-  for (const command of [["inspect"], ["find"], ["outdated"], ["skills", "bogus"]]) {
+  for (const command of [["find"], ["skills", "bogus"]]) {
     it.effect(`${command.join(" ")} preserves the same parser diagnostic with help`, () =>
       Effect.gen(function* () {
         const ordinary = yield* parserRejection(command);

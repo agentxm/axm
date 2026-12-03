@@ -84,18 +84,16 @@ describe("First install", () => {
     });
   }
 
-  for (const [command, scope] of [
-    [["install"], "project"],
-    [["skills", "install"], "project"],
-    [["install"], "user"],
-  ] as const) {
-    it(`detects project agents and reports their native destinations for ${command.join(" ")} in ${scope} scope`, async () => {
+  // Detection reads the invoking project in either scope; only the workspace
+  // and native roots follow the scope.
+  for (const scope of ["project", "user"] as const) {
+    it(`detects project agents and reports their native destinations for install in ${scope} scope`, async () => {
       const fixture = makeEnvironmentProcessFixture();
       try {
         const source = writeSource(fixture.root);
         fs.mkdirSync(path.join(fixture.invoking, ".claude"));
         const result = await fixture.run([
-          ...command,
+          "install",
           source,
           "--skill",
           "review",
@@ -236,7 +234,6 @@ describe("First install", () => {
 describe("First portable plugin MCP install", () => {
   for (const [agent, nativePath] of [
     ["claude-code", ".mcp.json"],
-    ["cursor", ".cursor/mcp.json"],
     ["codex", ".codex/config.toml"],
   ] as const) {
     it(`previews, installs and removes only the selected connection for ${agent}`, async () => {

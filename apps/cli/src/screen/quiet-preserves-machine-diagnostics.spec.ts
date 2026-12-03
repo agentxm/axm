@@ -40,7 +40,8 @@ describe("Quiet machine diagnostics", () => {
   // over real result and diagnostic streams — need a real process. They run in
   // `apps/cli-e2e/src/quiet-machine-output.e2e.test.ts`, bound to this
   // requirement through that file's `executionBinding`.
-  it.effect.each([false, true])("quiet=%s preserves diagnostics and the result", (quiet) => {
+  // Progress present without quiet is the lifecycle specification's install example.
+  it.effect.each([true])("quiet=%s preserves diagnostics and the result", (quiet) => {
     const workspace = makeSpecWorkspace({
       screen: { kind: "machine" },
       flags: { json: true, quiet },
@@ -85,8 +86,7 @@ describe("Quiet machine diagnostics", () => {
           "type" in event &&
           event.type === "progress",
       );
-      if (quiet) expect(progress).toEqual([]);
-      else expect(progress.length).toBeGreaterThan(0);
+      expect(progress).toEqual([]);
       expect(events).toEqual(
         expect.arrayContaining([
           { type: "log", level: "info", message: "Useful information" },

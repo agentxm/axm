@@ -55,18 +55,21 @@ const deprecated = {
   message: "Publisher guidance",
 };
 
-for (const action of [
-  "yank",
-  "unyank",
-  "deprecate",
-  "undeprecate",
-  "archive",
-  "unarchive",
-  "visibility-set",
-  "visibility-reconcile",
+// Each command reports a change. The acknowledged no-op is mapped once per
+// family (versioned retirement, deprecation, archival, visibility), so one
+// command in each family carries it.
+for (const [action, alreadyCurrentRows] of [
+  ["yank", [false, true]],
+  ["unyank", [false]],
+  ["deprecate", [false, true]],
+  ["undeprecate", [false]],
+  ["archive", [false, true]],
+  ["unarchive", [false]],
+  ["visibility-set", [false, true]],
+  ["visibility-reconcile", [false]],
 ] as const) {
   describe(action, () => {
-    for (const alreadyCurrent of [false, true]) {
+    for (const alreadyCurrent of alreadyCurrentRows) {
       it.effect(`preserves the acknowledged ${alreadyCurrent ? "no-op" : "change"}`, () =>
         Effect.acquireUseRelease(
           Effect.sync(() => {

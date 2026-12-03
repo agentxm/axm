@@ -86,7 +86,7 @@ describe("First install where a person can answer", () => {
     }),
   );
 
-  it.effect("does not ask for agents the request named", () =>
+  it.effect("skips agents the request named and records a declined instruction choice", () =>
     Effect.gen(function* () {
       const screen = makeTestScreen({ interactive: true });
       screen.state.script.answers.push(
@@ -106,22 +106,6 @@ describe("First install where a person can answer", () => {
         "Sync instructions",
         "Apply setup",
       ]);
-      expect(JSON.parse(fs.readFileSync("axm.json", "utf8"))).toMatchObject({ agents: ["codex"] });
-    }),
-  );
-
-  it.effect("records a declined instruction choice as the person's own", () =>
-    Effect.gen(function* () {
-      const screen = makeTestScreen({ interactive: true });
-      screen.state.script.answers.push(
-        { _tag: "Pick", titles: ["review"] },
-        { _tag: "Pick", titles: ["Codex"] },
-        { _tag: "Confirm", key: "n" },
-        { _tag: "Confirm", key: "y" },
-      );
-
-      yield* setUpInstall(writeSource(["review"]), screen);
-
       expect(JSON.parse(fs.readFileSync("axm.json", "utf8"))).toMatchObject({
         agents: ["codex"],
         instructionFiles: false,

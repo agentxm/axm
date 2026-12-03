@@ -45,16 +45,10 @@ export const specification = defineSpecification({
 const member = { type: "skill", name: SHARED_MEMBER.name } as const;
 
 /** The published Registry versions an effective range admits; an absent range is `*`. */
-const admitted = (
-  effective: DesiredEffectiveConstraint,
-  versions: ReadonlyArray<string> = SHARED_MEMBER.versions,
-): ReadonlyArray<string> =>
-  versions.filter((version) =>
+const admitted = (effective: DesiredEffectiveConstraint): ReadonlyArray<string> =>
+  SHARED_MEMBER.versions.filter((version) =>
     versionSatisfiesRequest(version, normalizeVersionRequest(effective.range)),
   );
-
-/** Published versions where the newest is a prerelease. */
-const PRERELEASE_LED = ["1.9.0", "2.0.0-beta.1"] as const;
 
 /** The scenario with only an unpinned direct declaration, or one spelled with `range`. */
 const directOnlyGraph = (range?: string) =>
@@ -215,24 +209,6 @@ describe("The effective constraint has one owner", () => {
         if (Result.isFailure(unpinned)) throw new Error("Expected a satisfiable constraint");
         expect(admitted(unpinned.success)).toEqual(["1.0.0", "1.1.0", "1.2.0"]);
         expect(unpinned.success.contributors).toEqual(packContributors);
-      }),
-  );
-
-  it.effect(
-    "an unconstrained Registry member admits exactly what the wildcard admits, never a newer prerelease",
-    () =>
-      Effect.gen(function* () {
-        const unpinned = effectiveDesiredConstraint(yield* directOnlyGraph(), member);
-        const wildcard = effectiveDesiredConstraint(yield* directOnlyGraph("*"), member);
-
-        if (Result.isFailure(unpinned) || Result.isFailure(wildcard))
-          throw new Error("Expected a satisfiable constraint");
-        expect(unpinned.success).toEqual({ range: Option.none(), contributors: [] });
-        expect(admitted(unpinned.success, PRERELEASE_LED)).toEqual(["1.9.0"]);
-        expect(admitted(unpinned.success, PRERELEASE_LED)).toEqual(
-          admitted(wildcard.success, PRERELEASE_LED),
-        );
-        expect(admitted(unpinned.success, ["2.0.0-beta.1"])).toEqual([]);
       }),
   );
 

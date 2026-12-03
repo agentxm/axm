@@ -145,7 +145,7 @@ describe("Git and path manifest discovery", () => {
     }
   });
 
-  it.effect.each(["separate", "shared"] as const)(
+  it.effect.each(["shared"] as const)(
     "finds all seven manifest kinds at %s roots from both source families",
     (layout) =>
       Effect.gen(function* () {

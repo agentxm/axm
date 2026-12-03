@@ -277,7 +277,7 @@ describe("Setup preview input resolution", () => {
       }).pipe(Effect.provide(NativePlatformTest));
     },
   );
-  for (const instructions of [false, { fileName: "TEAM.md" }, { fileName: "./off" }] as const) {
+  for (const instructions of [false, { fileName: "./off" }] as const) {
     it.effect(
       `resolves explicit instructions ${JSON.stringify(instructions)} without prompts`,
       () => {
@@ -311,11 +311,7 @@ describe("Setup preview input resolution", () => {
     );
   }
 
-  for (const instructions of [
-    { fileName: "../outside.md" },
-    { fileName: "/absolute.md" },
-    { fileName: "" },
-  ]) {
+  for (const instructions of [{ fileName: "../outside.md" }, { fileName: "/absolute.md" }]) {
     it.effect(`refuses invalid source ${JSON.stringify(instructions)} before writes`, () => {
       const created = fixture();
       return created

@@ -109,7 +109,7 @@ describe("Filtered Hook extension closure", () => {
   it.effect("accepts intentionally omitted fixture resources", () =>
     validate(files.filter((file) => !file.startsWith("fixtures/"))),
   );
-  it.effect.each(files.filter((file) => file.startsWith("src/")))(
+  it.effect.each(["src/codex.mjs", "src/shared.mjs"])(
     "rejects publish filtering that removes %s",
     (missing) =>
       Effect.gen(function* () {

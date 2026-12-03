@@ -9,7 +9,6 @@ import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
-import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 
 import { applyUpdate, targetedUpdateRequest } from "../update/test-helpers.js";
 import {
@@ -22,11 +21,8 @@ import {
   sharedMemberSettings,
 } from "@agentxm/workspace-kernel/workspace-state/testing";
 import {
-  writeLocalHookPackage,
   writeLocalKnowledgePackage,
-  writeLocalRulePackage,
   writeLocalSkillPackage,
-  writeLocalSubagentPackage,
 } from "../../testing/local-packages.js";
 import { readSettings } from "./test-helpers.js";
 import {
@@ -59,30 +55,6 @@ export const specification = defineSpecification({
   assumptions: [],
   openQuestions: [],
 });
-
-/** One row per extension type acquired from a local directory. */
-const rows: ReadonlyArray<{
-  readonly label: string;
-  readonly type: InstallableExtensionType;
-  readonly settingsKey: string;
-  readonly writePackage: (root: string, fixture: { readonly name: string }) => string;
-}> = [
-  { label: "skill", type: "skill", settingsKey: "skills", writePackage: writeLocalSkillPackage },
-  {
-    label: "subagent",
-    type: "subagent",
-    settingsKey: "subagents",
-    writePackage: writeLocalSubagentPackage,
-  },
-  { label: "rule", type: "rule", settingsKey: "rules", writePackage: writeLocalRulePackage },
-  { label: "hook", type: "hook", settingsKey: "hooks", writePackage: writeLocalHookPackage },
-  {
-    label: "knowledge bundle",
-    type: "knowledge",
-    settingsKey: "knowledge",
-    writePackage: writeLocalKnowledgePackage,
-  },
-];
 
 describe("Install records direct workspace intent", () => {
   const cleanups: Array<() => void> = [];
@@ -227,25 +199,23 @@ describe("Install records direct workspace intent", () => {
     },
   );
 
-  it.effect.each(rows)(
-    "records direct intent for a local $label",
-    ({ type, label, settingsKey, writePackage }) => {
-      const { workspace } = world();
-      const name = `conformance-${label.split(" ")[0] ?? label}`;
-      const source = writePackage(workspace.root, { name });
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            yield* applyInstallAcceptingExecutionChanges(
-              installRequest({ type, subject: { kind: "source", source } }),
-            );
+  // The settings key follows the extension type; Knowledge keeps its irregular plural.
+  it.effect("records direct intent for a local knowledge bundle", () => {
+    const { workspace } = world();
+    const name = "conformance-knowledge";
+    const source = writeLocalKnowledgePackage(workspace.root, { name });
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          yield* applyInstallAcceptingExecutionChanges(
+            installRequest({ type: "knowledge", subject: { kind: "source", source } }),
+          );
 
-            expect(readSettings(workspace)).toMatchObject({
-              [settingsKey]: { [name]: expect.anything() },
-            });
-          }),
-        )
-        .pipe(Effect.provide(NodeServices.layer));
-    },
-  );
+          expect(readSettings(workspace)).toMatchObject({
+            knowledge: { [name]: expect.anything() },
+          });
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
 });

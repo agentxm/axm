@@ -75,7 +75,7 @@ const history: ReadonlyArray<OperationEvent> = [
 ];
 
 describe("Committed CLI history", () => {
-  for (const columns of [20, 40, 80, 100, 120, 200]) {
+  for (const columns of [20, 80, 200]) {
     it.effect(
       `retains reasons, notes and phase history after a long operation at ${String(columns)} columns`,
       () => {

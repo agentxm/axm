@@ -38,28 +38,24 @@ const unrelatedNewerLatest = (call: SubprocessInvocation) =>
     : undefined;
 
 describe("Exact package availability", () => {
-  for (const exact of [false, true])
-    it.effect(
-      `installs the selected version when an unrelated latest is newer in ${exact ? "exact" : "latest"} mode`,
-      () =>
-        Effect.gen(function* () {
-          const { assessment, calls } = yield* runUpgradeTrial({
-            method: npm,
-            ...(exact ? { requestedVersion: TARGET_VERSION } : {}),
-            respond: unrelatedNewerLatest,
-          });
-          expect(assessment).toMatchObject({
-            disposition: "upgraded",
-            installerAvailability: { state: "ready", observedVersion: TARGET_VERSION },
-            verification: { state: "verified" },
-          });
-          // The gate asks about the version the upgrade selected, not about
-          // whatever the registry currently calls latest, and asks once.
-          const queries = calls.filter((call) => call.args.includes("--json"));
-          expect(queries).toHaveLength(1);
-          expect(queries[0]?.args).toContain(`axm.sh@${TARGET_VERSION}`);
-        }).pipe(Effect.provide(NodeServices.layer)),
-    );
+  it.effect("installs the selected version when an unrelated latest is newer", () =>
+    Effect.gen(function* () {
+      const { assessment, calls } = yield* runUpgradeTrial({
+        method: npm,
+        respond: unrelatedNewerLatest,
+      });
+      expect(assessment).toMatchObject({
+        disposition: "upgraded",
+        installerAvailability: { state: "ready", observedVersion: TARGET_VERSION },
+        verification: { state: "verified" },
+      });
+      // The gate asks about the version the upgrade selected, not about
+      // whatever the registry currently calls latest, and asks once.
+      const queries = calls.filter((call) => call.args.includes("--json"));
+      expect(queries).toHaveLength(1);
+      expect(queries[0]?.args).toContain(`axm.sh@${TARGET_VERSION}`);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
   for (const observation of [
     {

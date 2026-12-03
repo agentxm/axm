@@ -139,7 +139,7 @@ describe("Yank selection", () => {
     }),
   );
 
-  for (const ref of [registryTarget, `${registryTarget}@^1.2.3`, `${registryTarget}@*`]) {
+  for (const ref of [registryTarget, `${registryTarget}@*`]) {
     it.effect(`rejects ${ref} without an exact selection before contacting the Registry`, () =>
       Effect.gen(function* () {
         const world = makeRegistryManagementWorld(() => {

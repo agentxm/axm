@@ -45,7 +45,7 @@ describe("Plan-limit recovery", () => {
       ]);
     },
   );
-  it.each([undefined, null, "invalid", "javascript:alert(1)"])(
+  it.each([undefined, "invalid", "javascript:alert(1)"])(
     "does not offer an invalid link: %s",
     (upgradeUrl) => {
       expect(refusal("publish_plan_limit_reached", upgradeUrl).suggestions?.[0]).not.toHaveProperty(

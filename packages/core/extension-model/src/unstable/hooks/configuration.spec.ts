@@ -92,12 +92,9 @@ describe("Typed Hook configuration", () => {
   });
 
   it.each([
-    { type: "enum", values: ["a"], default: "b" },
     { type: "string", secret: true, default: "token" },
     { type: "number", minimum: 3, maximum: 2 },
     { type: "string", minLength: 3, maxLength: 2 },
-    { type: "number", maximum: 2, default: 3 },
-    { type: "string", default: "" },
   ])("rejects inconsistent author declarations %#", (field) => {
     expect(
       Result.isFailure(

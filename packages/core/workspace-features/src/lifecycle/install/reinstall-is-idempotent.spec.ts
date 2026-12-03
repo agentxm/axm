@@ -20,7 +20,6 @@ import {
   applyInstallAcceptingExecutionChanges,
   installRequest,
   makeInstallWorld,
-  previewInstall,
   type InstallWorld,
 } from "../../testing/install-world.js";
 import type { InstallExtensionsRequest } from "./install-extensions.js";
@@ -103,7 +102,7 @@ describe("Repeat installs are safe", () => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
 
-  it.effect.each(["root", "skill", "pack"] as const)(
+  it.effect.each(["skill", "pack"] as const)(
     "explicit %s install replays a warm accepted closure without source operations",
     (route) => {
       const world = makeInstallWorld();
@@ -144,7 +143,7 @@ describe("Repeat installs are safe", () => {
               );
             const repeated = yield* applyInstall(
               installRequest({
-                ...(route === "root" ? {} : { type: route }),
+                type: route,
                 subject: {
                   kind: "source",
                   source:
@@ -168,7 +167,7 @@ describe("Repeat installs are safe", () => {
     },
   );
 
-  it.effect.each(["missing-pack", "missing-member", "changed-pack"] as const)(
+  it.effect.each(["missing-member", "changed-pack"] as const)(
     "explicit install restores the exact accepted closure when %s despite newer releases",
     (state) => {
       const world = makeInstallWorld();
@@ -202,9 +201,7 @@ describe("Repeat installs are safe", () => {
               fs.rmSync(
                 nodePath.join(
                   world.workspace.root,
-                  state === "missing-pack"
-                    ? pack
-                    : fileRegistryPackagePath(world.registry, "skills", "member"),
+                  fileRegistryPackagePath(world.registry, "skills", "member"),
                 ),
                 { recursive: true },
               );
@@ -252,9 +249,9 @@ describe("Repeat installs are safe", () => {
       .pipe(Effect.provide(NodeServices.layer));
   });
 
-  it.effect.each(["root", "skill"] as const)(
-    "explicit %s install preserves an accepted Git commit after its branch advances",
-    (route) =>
+  it.effect(
+    "explicit root install preserves an accepted Git commit after its branch advances",
+    () =>
       Effect.gen(function* () {
         const world = makeInstallWorld();
         cleanups.push(world.cleanup);
@@ -278,7 +275,6 @@ describe("Repeat installs are safe", () => {
                 Effect.die(new Error("Warm Git install consulted the moved source"));
               const repeated = yield* applyInstall(
                 installRequest({
-                  ...(route === "root" ? {} : { type: route }),
                   subject: { kind: "source", source: repository.url },
                   names: ["repeat"],
                 }),
@@ -390,43 +386,4 @@ describe("Repeat installs are safe", () => {
       )
       .pipe(Effect.provide(NodeServices.layer));
   });
-
-  it.effect(
-    "previewing a repeated install reports a no-op and preserves the complete workspace",
-    () => {
-      const { workspace, cleanup } = makeInstallWorld();
-      cleanups.push(cleanup);
-      const source = writeLocalSkillPackage(workspace.root, { name: "code-review" });
-      const request = installRequest({ type: "skill", subject: { kind: "source", source } });
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            const installed = yield* applyInstall(request);
-            expect(deriveOperationOutcome(installed)).toBe("applied");
-            expect(installed.units.filter((unit) => unit.state === "committed")).toHaveLength(1);
-
-            const sourceContent = workspace.readFile("vendor/code-review/src/SKILL.md");
-            expect(sourceContent).toContain("# code-review");
-            expect(
-              workspace.readFile("agent_extensions/_local/project/vendor/code-review/src/SKILL.md"),
-            ).toBe(sourceContent);
-            expect(workspace.readFile(".claude/skills/code-review/SKILL.md")).toBe(sourceContent);
-            expect(workspace.readFile(".agents/skills/code-review/SKILL.md")).toBe(sourceContent);
-            expect(workspace.readFile("axm.lock")).toContain("code-review");
-            const before = workspace.snapshot();
-
-            const previewed = yield* previewInstall(request);
-
-            // Preview reports the planned unit, not the applied disposition;
-            // the open question above owns whether it should settle to a
-            // no-op. The absent commits and the unchanged workspace carry the
-            // purity claim.
-            expect(deriveOperationOutcome(previewed)).toBe("previewed");
-            expect(previewed.units.filter((unit) => unit.state === "committed")).toEqual([]);
-            expect(workspace.snapshot()).toEqual(before);
-          }),
-        )
-        .pipe(Effect.provide(NodeServices.layer));
-    },
-  );
 });

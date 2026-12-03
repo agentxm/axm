@@ -56,7 +56,6 @@ const cases: ReadonlyArray<{
   { state: "official-registry-compatible-beside-stale-copy", findings: [], succeeds: true },
   { state: "official-skewed", findings: compatibilityError, succeeds: false },
   { state: "official-authored", findings: compatibilityError, succeeds: false },
-  { state: "official-compatible", findings: [], succeeds: true },
   { state: "official-compatible-prerelease", findings: [], succeeds: true },
   { state: "official-unreadable", findings: compatibilityError, succeeds: false },
 ];

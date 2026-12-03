@@ -118,113 +118,115 @@ describe("Token inventory", () => {
     }).pipe(Effect.provide(Layer.provideMerge(AuthLoginPresenterLive, ports)));
   });
 
-  for (const empty of [false, true])
-    for (const machine of [false, true])
-      for (const selected of [false, true]) {
-        it.effect(
-          `${empty ? "empty" : "partial"} ${machine ? "machine" : "human"} inventory with ${selected ? "selected" : "default"} page`,
-          () => {
-            const item = {
-              id: "token-fixture",
-              name: "automation",
-              type: "pat",
-              permissions: {
-                model: "gat",
-                owners: ["@alice"],
-                extensions: [],
-                permission: "read",
-              },
-              createdAt: expiry,
-              expiresAt: expiry,
-              lastUsedAt: null,
-              token: "fixture-hidden-secret",
-            };
-            const renderer = makeTestScreen({ machine });
-            const requests: Array<
-              { readonly limit?: number; readonly cursor?: string } | undefined
-            > = [];
-            const ports = Layer.mergeAll(
-              WorkloadCredentialsTest(),
-              renderer.layer,
-              TestFlagsLayer({ json: machine }),
-              RegistryContextTest(registry),
-              ConfigProvider.layer(ConfigProvider.fromEnvRecord({})),
-              AuthClientTest({
-                listTokens: (_endpoint, page) =>
-                  Effect.sync(() => {
-                    requests.push(page);
-                    return {
-                      tokens: empty ? [] : [item],
-                      hasMore: !empty,
-                      cursor: empty ? null : "next-page",
-                    };
-                  }),
+  // A human continuation is offered only for an incomplete page and preserves
+  // the selected limit; machine output carries the same secret-free document.
+  for (const { empty, machine, selected } of [
+    { empty: false, machine: false, selected: false },
+    { empty: false, machine: false, selected: true },
+    { empty: true, machine: false, selected: false },
+    { empty: false, machine: true, selected: false },
+  ]) {
+    it.effect(
+      `${empty ? "empty" : "partial"} ${machine ? "machine" : "human"} inventory with ${selected ? "selected" : "default"} page`,
+      () => {
+        const item = {
+          id: "token-fixture",
+          name: "automation",
+          type: "pat",
+          permissions: {
+            model: "gat",
+            owners: ["@alice"],
+            extensions: [],
+            permission: "read",
+          },
+          createdAt: expiry,
+          expiresAt: expiry,
+          lastUsedAt: null,
+          token: "fixture-hidden-secret",
+        };
+        const renderer = makeTestScreen({ machine });
+        const requests: Array<{ readonly limit?: number; readonly cursor?: string } | undefined> =
+          [];
+        const ports = Layer.mergeAll(
+          WorkloadCredentialsTest(),
+          renderer.layer,
+          TestFlagsLayer({ json: machine }),
+          RegistryContextTest(registry),
+          ConfigProvider.layer(ConfigProvider.fromEnvRecord({})),
+          AuthClientTest({
+            listTokens: (_endpoint, page) =>
+              Effect.sync(() => {
+                requests.push(page);
+                return {
+                  tokens: empty ? [] : [item],
+                  hasMore: !empty,
+                  cursor: empty ? null : "next-page",
+                };
               }),
-              CredentialStoreTest("restricted-file", {
-                version: 1,
-                registries: {
-                  [registry]: {
-                    accounts: {
-                      [handle]: {
-                        access_token: "fixture-stored-access",
-                        refresh_token: "fixture-stored-refresh",
-                        expires_at: expiry,
-                        active: true,
-                      },
-                    },
+          }),
+          CredentialStoreTest("restricted-file", {
+            version: 1,
+            registries: {
+              [registry]: {
+                accounts: {
+                  [handle]: {
+                    access_token: "fixture-stored-access",
+                    refresh_token: "fixture-stored-refresh",
+                    expires_at: expiry,
+                    active: true,
                   },
                 },
-              }),
-              DeviceLoginInteractionTest().layer,
-            );
-            const layer = Layer.provideMerge(AuthLoginPresenterLive, ports);
-
-            return Effect.gen(function* () {
-              yield* handleListTokens(selected ? { limit: 7, cursor: "selected-page" } : {}).pipe(
-                withCommandRoute("token", "list"),
-              );
-              expect(requests).toEqual([
-                selected ? { limit: 7, cursor: "selected-page" } : { limit: 50 },
-              ]);
-              if (!machine) {
-                expect(renderer.state.suggestions).toEqual(
-                  empty
-                    ? []
-                    : [
-                        {
-                          description: "List the next page of tokens",
-                          cmd: `axm token list --registry ${registry} --limit ${selected ? 7 : 50} --cursor next-page`,
-                        },
-                      ],
-                );
-              }
-
-              const output = renderer.state.results;
-              expect(output).toHaveLength(1);
-              expect(
-                Schema.encodeUnknownSync(TokenListDocumentSchema)(output[0]?.data),
-              ).toMatchObject({
-                items: empty
-                  ? []
-                  : [
-                      {
-                        id: item.id,
-                        name: item.name,
-                        // The public vocabulary only: the Registry's internal
-                        // permission model stays out of the document.
-                        permissions: { owners: ["@alice"], extensions: [], permission: "read" },
-                        lastUsedAt: null,
-                      },
-                    ],
-                count: empty ? 0 : 1,
-                hasMore: !empty,
-                cursor: empty ? null : "next-page",
-              });
-              expect(JSON.stringify(output)).not.toContain('"model"');
-              expect(JSON.stringify(output)).not.toContain("fixture-hidden-secret");
-              expect(JSON.stringify(output)).not.toContain("fixture-stored-access");
-            }).pipe(Effect.provide(layer));
-          },
+              },
+            },
+          }),
+          DeviceLoginInteractionTest().layer,
         );
-      }
+        const layer = Layer.provideMerge(AuthLoginPresenterLive, ports);
+
+        return Effect.gen(function* () {
+          yield* handleListTokens(selected ? { limit: 7, cursor: "selected-page" } : {}).pipe(
+            withCommandRoute("token", "list"),
+          );
+          expect(requests).toEqual([
+            selected ? { limit: 7, cursor: "selected-page" } : { limit: 50 },
+          ]);
+          if (!machine) {
+            expect(renderer.state.suggestions).toEqual(
+              empty
+                ? []
+                : [
+                    {
+                      description: "List the next page of tokens",
+                      cmd: `axm token list --registry ${registry} --limit ${selected ? 7 : 50} --cursor next-page`,
+                    },
+                  ],
+            );
+          }
+
+          const output = renderer.state.results;
+          expect(output).toHaveLength(1);
+          expect(Schema.encodeUnknownSync(TokenListDocumentSchema)(output[0]?.data)).toMatchObject({
+            items: empty
+              ? []
+              : [
+                  {
+                    id: item.id,
+                    name: item.name,
+                    // The public vocabulary only: the Registry's internal
+                    // permission model stays out of the document.
+                    permissions: { owners: ["@alice"], extensions: [], permission: "read" },
+                    lastUsedAt: null,
+                  },
+                ],
+            count: empty ? 0 : 1,
+            hasMore: !empty,
+            cursor: empty ? null : "next-page",
+          });
+          expect(JSON.stringify(output)).not.toContain('"model"');
+          expect(JSON.stringify(output)).not.toContain("fixture-hidden-secret");
+          expect(JSON.stringify(output)).not.toContain("fixture-stored-access");
+        }).pipe(Effect.provide(layer));
+      },
+    );
+  }
 });

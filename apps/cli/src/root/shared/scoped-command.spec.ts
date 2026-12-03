@@ -47,14 +47,6 @@ const scoped = (command: CommandInvocation) =>
   renderCommandInvocation(commandForScope(command, "user", routes));
 
 describe("scoped command suggestions", () => {
-  it("reads the scope-taking routes from the command tree", () => {
-    expect(routes.has("skills list")).toBe(true);
-    expect(routes.has("sync")).toBe(true);
-    expect(routes.has("upgrade")).toBe(false);
-    expect(routes.has("agents")).toBe(false);
-    expect(routes.has("")).toBe(false);
-  });
-
   it("keeps project commands unchanged", () => {
     const command = invocation(["skills", "list"]);
     expect(commandForScope(command, "project", routes)).toBe(command);

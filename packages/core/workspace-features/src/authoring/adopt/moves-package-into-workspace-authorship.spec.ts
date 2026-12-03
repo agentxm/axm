@@ -66,123 +66,108 @@ describe("Adopting existing packages", () => {
       return yield* AdoptExtension.previewOrApply(candidate, applyExecution);
     }).pipe(Effect.provide(authoringWorkspaceLayer(target)));
 
-  // What the workspace declared before adoption, and the activation the
-  // adopted package must end up with.
-  const activations = [
-    { activation: "undeclared", declared: undefined, enabled: true },
-    { activation: "enabled", declared: true, enabled: true },
-    { activation: "disabled", declared: false, enabled: false },
+  // Every type moves through its own manager. An undeclared package becomes
+  // enabled; retaining a declared activation is shown by the retirement rows.
+  for (const row of authoringTypes)
+    it.effect(`adopts an undeclared ${row.type} without losing package content`, () =>
+      Effect.gen(function* () {
+        const created = workspace();
+        const acquiredParent = `agent_extensions/registry.example.com/@acme/${row.plural}`;
+        const source = writeAuthoringPackage(created.root, row, "review", {
+          parent: acquiredParent,
+        });
+        yield* seedAcceptedRegistryResolution({
+          type: row.type,
+          owner: "@acme",
+          name: "review",
+          version: "1.2.3",
+        }).pipe(Effect.provide(authoringWorkspaceLayer(created)));
+        expect(source).toContain("agent_extensions");
+        const before = created.snapshot(`${acquiredParent}/review`);
+
+        const resolution = yield* adopt(created, `@acme/${row.plural}/review`);
+
+        expect(deriveOperationOutcome(resolution)).toBe("applied");
+        expect(created.snapshot(`${row.plural}/review`)).toEqual(before);
+        expect(created.exists(`${acquiredParent}/review`)).toBe(false);
+        expect(created.settings()).toMatchObject({
+          [row.settingsKey]: {
+            review: row.type === "mcp-server" ? { source: "workspace" } : "workspace",
+          },
+        });
+        expect(created.lockfileText()).not.toMatch(/^review = /mu);
+      }),
+    );
+
+  // Retirement is selective within one type (the Skill row keeps an unrelated
+  // Skill); the MCP row covers the distinct object-form disabled declaration.
+  const retirements = [
+    { row: authoringTypeFor("skill"), enabled: true },
+    { row: authoringTypeFor("skill"), enabled: false },
+    { row: authoringTypeFor("mcp-server"), enabled: false },
   ] as const;
 
-  for (const row of authoringTypes)
-    for (const activation of activations)
-      it.effect(
-        `adopts a ${activation.activation} ${row.type} without losing package content`,
-        () =>
-          Effect.gen(function* () {
-            const created = workspace();
-            const acquiredParent = `agent_extensions/registry.example.com/@acme/${row.plural}`;
-            if (activation.declared !== undefined) {
-              created.writeSettings({
-                owner: "@acme",
-                agents: [],
-                [row.settingsKey]: {
-                  review: { source: `@acme/${row.plural}/review`, enabled: activation.declared },
-                },
-              });
-            }
-            const source = writeAuthoringPackage(created.root, row, "review", {
-              parent: acquiredParent,
-            });
-            yield* seedAcceptedRegistryResolution({
+  for (const { row, enabled } of retirements)
+    it.effect(
+      `retires an accepted ${row.type} registry resolution while preserving enabled=${enabled}`,
+      () =>
+        Effect.gen(function* () {
+          const created = workspace();
+          const parent = `agent_extensions/registry.example.com/@acme/${row.plural}`;
+          writeAuthoringPackage(created.root, row, "review", { parent });
+          writeAuthoringPackage(created.root, authoringTypeFor("skill"), "test-helper", {
+            parent: ACQUIRED_PARENT,
+          });
+          created.writeSettings({
+            owner: "@acme",
+            agents: [],
+            sources: [SPEC_REGISTRY_SOURCE],
+            skills: { "test-helper": "@acme/skills/test-helper" },
+            [row.settingsKey]: {
+              // A Skill row would otherwise replace the unrelated package
+              // this example keeps to prove the retirement is selective.
+              ...(row.type === "skill" ? { "test-helper": "@acme/skills/test-helper" } : {}),
+              review: { source: `@acme/${row.plural}/review`, enabled },
+            },
+          });
+          yield* Effect.all([
+            seedAcceptedRegistryResolution({
               type: row.type,
               owner: "@acme",
               name: "review",
               version: "1.2.3",
-            }).pipe(Effect.provide(authoringWorkspaceLayer(created)));
-            expect(source).toContain("agent_extensions");
-            const before = created.snapshot(`${acquiredParent}/review`);
-
-            const resolution = yield* adopt(created, `@acme/${row.plural}/review`);
-
-            expect(deriveOperationOutcome(resolution)).toBe("applied");
-            expect(created.snapshot(`${row.plural}/review`)).toEqual(before);
-            expect(created.exists(`${acquiredParent}/review`)).toBe(false);
-            expect(created.settings()).toMatchObject({
-              [row.settingsKey]: {
-                review: activation.enabled
-                  ? row.type === "mcp-server"
-                    ? { source: "workspace" }
-                    : "workspace"
-                  : { source: "workspace", enabled: false },
-              },
-            });
-            expect(created.lockfileText()).not.toMatch(/^review = /mu);
-          }),
-      );
-
-  for (const row of authoringTypes)
-    for (const enabled of [true, false])
-      it.effect(
-        `retires an accepted ${row.type} registry resolution while preserving enabled=${enabled}`,
-        () =>
-          Effect.gen(function* () {
-            const created = workspace();
-            const parent = `agent_extensions/registry.example.com/@acme/${row.plural}`;
-            writeAuthoringPackage(created.root, row, "review", { parent });
-            writeAuthoringPackage(created.root, authoringTypeFor("skill"), "test-helper", {
-              parent: ACQUIRED_PARENT,
-            });
-            created.writeSettings({
+            }),
+            seedAcceptedRegistryResolution({
+              type: "skill",
               owner: "@acme",
-              agents: [],
-              sources: [SPEC_REGISTRY_SOURCE],
-              skills: { "test-helper": "@acme/skills/test-helper" },
-              [row.settingsKey]: {
-                // A Skill row would otherwise replace the unrelated package
-                // this example keeps to prove the retirement is selective.
-                ...(row.type === "skill" ? { "test-helper": "@acme/skills/test-helper" } : {}),
-                review: { source: `@acme/${row.plural}/review`, enabled },
-              },
-            });
-            yield* Effect.all([
-              seedAcceptedRegistryResolution({
-                type: row.type,
-                owner: "@acme",
-                name: "review",
-                version: "1.2.3",
-              }),
-              seedAcceptedRegistryResolution({
-                type: "skill",
-                owner: "@acme",
-                name: "test-helper",
-                version: "2.3.4",
-              }),
-            ]).pipe(Effect.provide(authoringWorkspaceLayer(created)));
-            expect(created.lockfileText()).toContain("review");
-            const helperLock = created.lockfileText();
-            const before = created.snapshot(`${parent}/review`);
+              name: "test-helper",
+              version: "2.3.4",
+            }),
+          ]).pipe(Effect.provide(authoringWorkspaceLayer(created)));
+          expect(created.lockfileText()).toContain("review");
+          const helperLock = created.lockfileText();
+          const before = created.snapshot(`${parent}/review`);
 
-            const resolution = yield* adopt(created, `@acme/${row.plural}/review`);
+          const resolution = yield* adopt(created, `@acme/${row.plural}/review`);
 
-            expect(deriveOperationOutcome(resolution)).toBe("applied");
-            expect(created.snapshot(`${row.plural}/review`)).toEqual(before);
-            expect(created.lockfileText()).not.toMatch(/^review = /mu);
-            // Only the adopted package's resolution is retired; the unrelated
-            // one keeps every field it was accepted with.
-            expect(created.lockfileText()).toMatch(/^test-helper = /mu);
-            expect(helperLock).toMatch(/^test-helper = /mu);
-            expect(created.settings()).toMatchObject({
-              [row.settingsKey]: {
-                review: enabled
-                  ? row.type === "mcp-server"
-                    ? { source: "workspace" }
-                    : "workspace"
-                  : { source: "workspace", enabled: false },
-              },
-            });
-          }),
-      );
+          expect(deriveOperationOutcome(resolution)).toBe("applied");
+          expect(created.snapshot(`${row.plural}/review`)).toEqual(before);
+          expect(created.lockfileText()).not.toMatch(/^review = /mu);
+          // Only the adopted package's resolution is retired; the unrelated
+          // one keeps every field it was accepted with.
+          expect(created.lockfileText()).toMatch(/^test-helper = /mu);
+          expect(helperLock).toMatch(/^test-helper = /mu);
+          expect(created.settings()).toMatchObject({
+            [row.settingsKey]: {
+              review: enabled
+                ? row.type === "mcp-server"
+                  ? { source: "workspace" }
+                  : "workspace"
+                : { source: "workspace", enabled: false },
+            },
+          });
+        }),
+    );
 
   it.effect("refuses to move a package shared by another accepted native kind", () =>
     Effect.gen(function* () {

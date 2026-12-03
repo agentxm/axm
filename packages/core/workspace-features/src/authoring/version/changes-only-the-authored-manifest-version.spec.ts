@@ -11,12 +11,7 @@ import {
   makeAuthoringWorkspace,
   type AuthoringWorkspace,
 } from "../test-support/authoring-workspace.js";
-import {
-  authoringTypeFor,
-  authoringTypes,
-  writeAuthoringPackage,
-  type AuthoringType,
-} from "../test-support/authoring-packages.js";
+import { authoringTypeFor, writeAuthoringPackage } from "../test-support/authoring-packages.js";
 import { ChangeAuthoredVersion, type AuthoredVersionChange } from "./change-authored-version.js";
 
 export const specification = defineSpecification({
@@ -43,100 +38,71 @@ describe("Editing authored package versions", () => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
 
-  /** A project workspace authoring one package of `row`'s type at 1.2.3. */
-  const authoredWorkspace = (row: AuthoringType = authoringTypeFor("skill")) => {
+  /** A project workspace authoring one skill at 1.2.3. */
+  const authoredWorkspace = () => {
     const created = makeAuthoringWorkspace({ owner: "@acme", agents: [] });
     cleanups.push(created.cleanup);
     created.writeSettings({
       owner: "@acme",
       agents: [],
-      [row.settingsKey]: { review: { source: "workspace" } },
+      skills: { review: { source: "workspace" } },
     });
-    writeAuthoringPackage(created.root, row, "review", { parent: row.plural });
+    writeAuthoringPackage(created.root, authoringTypeFor("skill"), "review", { parent: "skills" });
     return created;
   };
 
-  const changeVersion = (
-    created: AuthoringWorkspace,
-    change: AuthoredVersionChange,
-    fqn = "@acme/skills/review",
-  ) =>
+  const changeVersion = (created: AuthoringWorkspace, change: AuthoredVersionChange) =>
     Effect.gen(function* () {
-      const candidate = yield* ChangeAuthoredVersion.prepare({ fqn, change });
+      const candidate = yield* ChangeAuthoredVersion.prepare({
+        fqn: "@acme/skills/review",
+        change,
+      });
       return yield* ChangeAuthoredVersion.previewOrApply(candidate, applyExecution);
     }).pipe(Effect.provide(authoringWorkspaceLayer(created)));
 
-  for (const row of authoringTypes)
-    it.effect(`a minor bump changes a ${row.type}'s version and nothing else`, () =>
-      Effect.gen(function* () {
-        const created = authoredWorkspace(row);
-        const authored = `${row.plural}/review`;
-        const manifestBefore: unknown = JSON.parse(
-          created.read(`${authored}/${row.manifest}`) ?? "null",
-        );
-        const packageBefore = Object.fromEntries(
+  it.effect("a minor bump changes a skill's version and nothing else", () =>
+    Effect.gen(function* () {
+      const created = authoredWorkspace();
+      const authored = "skills/review";
+      const manifestBefore: unknown = JSON.parse(created.read(`${authored}/skill.json`) ?? "null");
+      const packageBefore = Object.fromEntries(
+        Object.entries(created.snapshot(authored)).filter(
+          ([relative]) => relative !== "skill.json",
+        ),
+      );
+      const settingsBefore = created.read("axm.json");
+      const lockBefore = created.lockfileText();
+
+      const resolution = yield* changeVersion(created, { _tag: "Increment", rule: "minor" });
+
+      expect(deriveOperationOutcome(resolution)).toBe("applied");
+      expect(JSON.parse(created.read(`${authored}/skill.json`) ?? "null")).toEqual({
+        ...(typeof manifestBefore === "object" && manifestBefore !== null ? manifestBefore : {}),
+        version: "1.3.0",
+      });
+      expect(
+        Object.fromEntries(
           Object.entries(created.snapshot(authored)).filter(
-            ([relative]) => relative !== row.manifest,
+            ([relative]) => relative !== "skill.json",
           ),
-        );
-        const settingsBefore = created.read("axm.json");
-        const lockBefore = created.lockfileText();
+        ),
+      ).toEqual(packageBefore);
+      expect(created.read("axm.json")).toBe(settingsBefore);
+      expect(created.lockfileText()).toBe(lockBefore);
+    }),
+  );
 
-        const resolution = yield* changeVersion(
-          created,
-          { _tag: "Increment", rule: "minor" },
-          `@acme/${row.plural}/review`,
-        );
+  it.effect("set produces 0.5.0-beta.2", () =>
+    Effect.gen(function* () {
+      const created = authoredWorkspace();
 
-        expect(deriveOperationOutcome(resolution)).toBe("applied");
-        expect(JSON.parse(created.read(`${authored}/${row.manifest}`) ?? "null")).toEqual({
-          ...(typeof manifestBefore === "object" && manifestBefore !== null ? manifestBefore : {}),
-          version: "1.3.0",
-        });
-        expect(
-          Object.fromEntries(
-            Object.entries(created.snapshot(authored)).filter(
-              ([relative]) => relative !== row.manifest,
-            ),
-          ),
-        ).toEqual(packageBefore);
-        expect(created.read("axm.json")).toBe(settingsBefore);
-        expect(created.lockfileText()).toBe(lockBefore);
-      }),
-    );
+      yield* changeVersion(created, { _tag: "Exact", version: "0.5.0-beta.2" });
 
-  // Each rule names a different next version; an exact value names one directly.
-  const bumps = [
-    { label: "patch", change: { _tag: "Increment", rule: "patch" }, expected: "1.2.4" },
-    { label: "major", change: { _tag: "Increment", rule: "major" }, expected: "2.0.0" },
-    {
-      label: "prerelease",
-      change: { _tag: "Increment", rule: "prerelease" },
-      expected: "1.2.4-0",
-    },
-    {
-      label: "set",
-      change: { _tag: "Exact", version: "0.5.0-beta.2" },
-      expected: "0.5.0-beta.2",
-    },
-  ] as const satisfies ReadonlyArray<{
-    readonly label: string;
-    readonly change: AuthoredVersionChange;
-    readonly expected: string;
-  }>;
-
-  for (const row of bumps)
-    it.effect(`${row.label} produces ${row.expected}`, () =>
-      Effect.gen(function* () {
-        const created = authoredWorkspace();
-
-        yield* changeVersion(created, row.change);
-
-        expect(JSON.parse(created.read("skills/review/skill.json") ?? "null")).toMatchObject({
-          version: row.expected,
-        });
-      }),
-    );
+      expect(JSON.parse(created.read("skills/review/skill.json") ?? "null")).toMatchObject({
+        version: "0.5.0-beta.2",
+      });
+    }),
+  );
 
   it.effect("setting the current version preserves exact bytes and reports no change", () =>
     Effect.gen(function* () {

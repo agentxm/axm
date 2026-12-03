@@ -173,13 +173,11 @@ describe("Separate MCP adoption and import routes", () => {
     }
   });
 
+  // A missing required positional, a removed import scope flag, and a removed
+  // adopt mode flag; other removed flags take the same unknown-option path.
   for (const args of [
-    ["import"],
     ["import", "alpha"],
-    ["import", "alpha", "@acme/mcps/context", "--as", "other"],
-    ["import", "alpha", "@acme/mcps/context", "--name", "beta"],
     ["import", "alpha", "@acme/mcps/context", "--scope", "user"],
-    ["adopt", "--enable"],
     ["adopt", "--as", "@acme/mcps/context"],
   ]) {
     it(`rejects ${JSON.stringify(args)} before reading malformed workspace state`, async () => {

@@ -328,7 +328,9 @@ describe("Update preview purity", () => {
     },
   );
 
-  it.effect.each(rows)(
+  // Name selection resolves catalog types through their installed identifiers
+  // and matches a container's spelling as given: one row of each.
+  it.effect.each(rows.filter((row) => row.type === "skill" || row.type === "pack"))(
     "a previewed $label update whose selection names nothing configured reports that and writes nothing",
     (row) => {
       const { workspace, registry } = worldFor(row);

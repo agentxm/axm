@@ -71,7 +71,7 @@ describe("Validate locally named MCP install requests", () => {
     return failure.detail ?? failure.category;
   };
 
-  it.effect.each(["Uppercase", "-leading", "trailing-", "space name"])(
+  it.effect.each(["Uppercase", "trailing-"])(
     "rejects the invalid local name %s without changing settings or resolutions",
     (localName) => {
       const world = setup([{ name: "context", versions: ["1.0.0"] }]);

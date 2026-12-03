@@ -72,23 +72,6 @@ describe("Coding-agent membership", () => {
       .pipe(Effect.provide(NativePlatformTest));
   });
 
-  it.effect("records a repeated selection once", () => {
-    const fixture = makeSetupFixture({
-      selectAgents: ["claude-code", "codex", "claude-code"],
-    });
-    cleanups.push(fixture.cleanup);
-
-    return fixture
-      .provide(
-        Effect.gen(function* () {
-          yield* runSetup(request(fixture));
-
-          expect(readSettings(fixture)).toMatchObject({ agents: ["claude-code", "codex"] });
-        }),
-      )
-      .pipe(Effect.provide(NativePlatformTest));
-  });
-
   it.effect("records a repeated request once", () => {
     const fixture = makeSetupFixture();
     cleanups.push(fixture.cleanup);

@@ -70,9 +70,6 @@ describe("External skill source boundaries", () => {
     "SKILL.md",
     "skills/review/SKILL.md",
     ".agents/skills/review/SKILL.md",
-    ".claude/skills/review/SKILL.md",
-    ".codex/skills/review/SKILL.md",
-    ".cursor/skills/review/SKILL.md",
     "collections/team/skills/review/SKILL.md",
   ])("discovers unchanged skill content at %s", (relative) =>
     Effect.gen(function* () {

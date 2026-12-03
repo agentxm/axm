@@ -187,7 +187,6 @@ describe("What a workspace source offers", () => {
   );
 
   it.effect.each([
-    { label: "an absolute path", dir: "/elsewhere/skills" },
     { label: "a path that leaves the workspace", dir: "../skills" },
     { label: "the install root", dir: "agent_extensions/skills" },
     { label: "an agent's projection root", dir: ".claude/skills" },

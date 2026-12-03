@@ -123,6 +123,8 @@ const resolveUpdate = (request: UpdateRequest, execution: PlanExecution) =>
     );
   });
 
+const INSTALL_ROUTE = "skills install with a changed version constraint";
+
 /**
  * Every route that can accept a Registry binding for an already-accepted
  * extension. They differ in how the subject is named, not in what accepting
@@ -165,7 +167,7 @@ const affectedRoutes: ReadonlyArray<{
       ),
   },
   {
-    route: "skills install with a changed version constraint",
+    route: INSTALL_ROUTE,
     run: (workspace, execution) =>
       workspace.provide(
         resolveInstall(
@@ -175,6 +177,15 @@ const affectedRoutes: ReadonlyArray<{
       ),
   },
 ];
+
+/**
+ * Each route above settles its own candidate, so preview shows every route
+ * raising the condition. Stopping and approving then run through the shared
+ * consent gate of the install or update use case, so one route per use case
+ * shows each, with plain and --reinstall updates split between them.
+ */
+const gatedRoutes = (...routes: ReadonlyArray<string>) =>
+  affectedRoutes.filter(({ route }) => routes.includes(route));
 
 describe("Publisher changes", () => {
   const cleanups: Array<() => void> = [];
@@ -275,7 +286,7 @@ describe("Publisher changes", () => {
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect.each(affectedRoutes)(
+  it.effect.each(gatedRoutes("update targeted at the extension", INSTALL_ROUTE))(
     "$route stops as approval required naming interactive approval when no prompt can open",
     ({ run }) =>
       Effect.gen(function* () {
@@ -299,7 +310,7 @@ describe("Publisher changes", () => {
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect.each(affectedRoutes)(
+  it.effect.each(gatedRoutes("configured skills update --reinstall", INSTALL_ROUTE))(
     "$route records the new binding only after a person approves at a prompt",
     ({ run }) =>
       Effect.gen(function* () {

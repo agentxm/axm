@@ -84,13 +84,15 @@ describe("unambiguous lockfile declarations", () => {
     ).toThrow(/Duplicate dependency.*first declared at dependencies\[0\]\.name/u);
   });
 
+  // Every stored binding table shares one alias key schema, so one table carries the rows.
+  it.each(["__proto__", "", "Bad", "-bad", "bad-", "bad\n", "a".repeat(65)])(
+    "rejects invalid skills alias %j",
+    (alias) => {
+      expect(() => decode(document("skills", alias), { onExcessProperty: "error" })).toThrow();
+    },
+  );
+
   for (const kind of ["skills", "subagents", "rules", "hooks", "knowledge", "packs"]) {
-    it.each(["__proto__", "", "Bad", "bad_name", "-bad", "bad-", "bad\n", "a".repeat(65)])(
-      `rejects invalid ${kind} alias %j`,
-      (alias) => {
-        expect(() => decode(document(kind, alias), { onExcessProperty: "error" })).toThrow();
-      },
-    );
     it(`retains a constructor alias in ${kind}`, () => {
       const original = document(kind, "constructor");
       expect(encode(decode(original))).toEqual(original);

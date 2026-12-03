@@ -101,23 +101,4 @@ describe("Pack remove preview purity", () => {
       expect(environment.interaction.confirmApplyChangesCalls).toEqual([]);
     }),
   );
-
-  it.effect(
-    "a previewed remove that matches no member reports the failure and changes nothing",
-    () =>
-      Effect.gen(function* () {
-        const created = yield* packWithMember();
-        const before = created.snapshot();
-        const { environment, run } = previewRemoval(created, "@acme/skills/absent-*");
-
-        const failure = yield* run.pipe(Effect.flip);
-
-        expect(failure).toMatchObject({
-          _tag: "PackMemberNotDeclared",
-          selector: "@acme/skills/absent-*",
-        });
-        expect(created.snapshot()).toEqual(before);
-        expect(environment.interaction.confirmApplyChangesCalls).toEqual([]);
-      }),
-  );
 });

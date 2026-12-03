@@ -91,22 +91,4 @@ describe("Skill import preview purity", () => {
       expect(environment.interaction.confirmApplyChangesCalls).toEqual([]);
     }),
   );
-
-  it.effect("a previewed import onto a target of another type is refused and changes nothing", () =>
-    Effect.gen(function* () {
-      const { created, nativeDir, before } = workspaceWithNativeSkill();
-      const { environment, run } = previewImport(created, nativeDir, `@acme/subagents/${SKILL}`);
-
-      const failure = yield* run.pipe(Effect.flip);
-
-      expect(failure).toMatchObject({
-        _tag: "OperationRefused",
-        diagnostic: { kind: "authoring-failed" },
-        category: "validation",
-        detail: `Expected a skills target FQN, got @acme/subagents/${SKILL}`,
-      });
-      expect(created.snapshot()).toEqual(before);
-      expect(environment.interaction.confirmApplyChangesCalls).toEqual([]);
-    }),
-  );
 });

@@ -233,77 +233,81 @@ describe("Accepted-resolution SBOM", () => {
     }),
   );
 
-  for (const sourceType of ["git", "path"] as const) {
-    for (const ambiguous of [false, true]) {
-      it.effect(
-        `${sourceType} Pack inheritance ${ambiguous ? "leaves ambiguous members unresolved" : "joins only within the recorded source root"}`,
-        () =>
-          Effect.gen(function* () {
-            const tree = `sha256-tree-v2:${"5".repeat(64)}`;
-            const source = (path: string) =>
-              sourceType === "git"
-                ? { type: "git", url: "https://example.test/extensions.git", path }
-                : { type: "path", path };
-            const resolved =
-              sourceType === "git" ? { commit: "a".repeat(40), tree: "b".repeat(40) } : { tree };
-            const member = (path: string) =>
-              Schema.decodeUnknownSync(SkillLockEntrySchema)({
-                source: source(path),
-                identity: { owner: "@acme", name: "review" },
-                resolved,
-                treeIntegrity: tree,
-              });
-            const dependencies = { "@acme/skills/review": "*" };
-            const pack = Schema.decodeUnknownSync(PackLockEntrySchema)({
-              source: source("vendor/pack"),
-              sourceRoot: "vendor",
-              identity: { owner: "@acme", name: "toolkit" },
+  // Source-root joins differ per source type; ambiguity is decided after the
+  // join for every type, so one ambiguous row represents it.
+  for (const [sourceType, ambiguous] of [
+    ["git", false],
+    ["path", false],
+    ["path", true],
+  ] as const) {
+    it.effect(
+      `${sourceType} Pack inheritance ${ambiguous ? "leaves ambiguous members unresolved" : "joins only within the recorded source root"}`,
+      () =>
+        Effect.gen(function* () {
+          const tree = `sha256-tree-v2:${"5".repeat(64)}`;
+          const source = (path: string) =>
+            sourceType === "git"
+              ? { type: "git", url: "https://example.test/extensions.git", path }
+              : { type: "path", path };
+          const resolved =
+            sourceType === "git" ? { commit: "a".repeat(40), tree: "b".repeat(40) } : { tree };
+          const member = (path: string) =>
+            Schema.decodeUnknownSync(SkillLockEntrySchema)({
+              source: source(path),
+              identity: { owner: "@acme", name: "review" },
               resolved,
               treeIntegrity: tree,
-              manifestVersion: "1.0.0",
-              dependencies,
-              manifestContentIdentity: yield* computePackManifestContentIdentity({
-                owner: "@acme",
-                type: "pack",
-                name: "toolkit",
-                version: "1.0.0",
-                dependencies,
-              }),
             });
-            const parsed = decode(
-              yield* exportAcceptedResolutions({
-                lockfileVersion: 1,
-                packs: { toolkit: pack },
-                skills: {
-                  selected: member("vendor/review"),
-                  other: member(ambiguous ? "vendor/another-review" : "vendor-other/review"),
-                },
-              }),
-            );
-            const parent = parsed.components?.find(
-              (component) => component.name === "@acme/packs/toolkit",
-            );
-            const selected = parsed.components?.find(
-              (component) =>
-                component.name === "@acme/skills/review" &&
-                component.properties?.some(
-                  (property) =>
-                    property.name === "axm:source" &&
-                    property.value.includes('"path":"vendor/review"'),
-                ),
-            );
-            expect(selected).toBeDefined();
-            expect(parent).toBeDefined();
-            const edges =
-              parsed.dependencies?.find((entry) => entry.ref === parent?.["bom-ref"])?.dependsOn ??
-              [];
-            expect(edges).toEqual(ambiguous ? [] : [selected?.["bom-ref"]]);
-            expect(
-              parent?.properties?.some((property) => property.name === "axm:unresolved-dependency"),
-            ).toBe(ambiguous);
-          }),
-      );
-    }
+          const dependencies = { "@acme/skills/review": "*" };
+          const pack = Schema.decodeUnknownSync(PackLockEntrySchema)({
+            source: source("vendor/pack"),
+            sourceRoot: "vendor",
+            identity: { owner: "@acme", name: "toolkit" },
+            resolved,
+            treeIntegrity: tree,
+            manifestVersion: "1.0.0",
+            dependencies,
+            manifestContentIdentity: yield* computePackManifestContentIdentity({
+              owner: "@acme",
+              type: "pack",
+              name: "toolkit",
+              version: "1.0.0",
+              dependencies,
+            }),
+          });
+          const parsed = decode(
+            yield* exportAcceptedResolutions({
+              lockfileVersion: 1,
+              packs: { toolkit: pack },
+              skills: {
+                selected: member("vendor/review"),
+                other: member(ambiguous ? "vendor/another-review" : "vendor-other/review"),
+              },
+            }),
+          );
+          const parent = parsed.components?.find(
+            (component) => component.name === "@acme/packs/toolkit",
+          );
+          const selected = parsed.components?.find(
+            (component) =>
+              component.name === "@acme/skills/review" &&
+              component.properties?.some(
+                (property) =>
+                  property.name === "axm:source" &&
+                  property.value.includes('"path":"vendor/review"'),
+              ),
+          );
+          expect(selected).toBeDefined();
+          expect(parent).toBeDefined();
+          const edges =
+            parsed.dependencies?.find((entry) => entry.ref === parent?.["bom-ref"])?.dependsOn ??
+            [];
+          expect(edges).toEqual(ambiguous ? [] : [selected?.["bom-ref"]]);
+          expect(
+            parent?.properties?.some((property) => property.name === "axm:unresolved-dependency"),
+          ).toBe(ambiguous);
+        }),
+    );
   }
 
   it.effect("redacts absolute locations while preserving distinct local package identities", () =>

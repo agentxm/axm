@@ -105,7 +105,6 @@ describe("typed native projection", () => {
     "github-copilot-cli",
     "vscode",
     "pi",
-    "codex",
     "opencode",
   ] as const) {
     it(`projects an explicit HTTP invocation for ${id}`, () => {

@@ -40,17 +40,8 @@ describe("Pack dependency resolution advisories", () => {
   });
 
   for (const scenario of [
-    { name: "pack only with differing resolution", localVersion: "1.1.0", includeUnrelated: false },
-    {
-      name: "pack plus another extension with differing resolution",
-      localVersion: "1.1.0",
-      includeUnrelated: true,
-    },
-    {
-      name: "matching workspace and Registry versions",
-      localVersion: "1.0.0",
-      includeUnrelated: false,
-    },
+    { name: "pack only with differing resolution", localVersion: "1.1.0" },
+    { name: "matching workspace and Registry versions", localVersion: "1.0.0" },
   ]) {
     it.effect(scenario.name, () =>
       Effect.gen(function* () {
@@ -73,9 +64,7 @@ describe("Pack dependency resolution advisories", () => {
           name: "reviewers",
           dependencies: { "@acme/skills/review": "^1.0.0" },
         });
-        const selectors = scenario.includeUnrelated
-          ? ["@acme/packs/reviewers", "@acme/skills/deploy"]
-          : ["@acme/packs/reviewers"];
+        const selectors = ["@acme/packs/reviewers"];
 
         for (const preview of [true, false]) {
           const outcome = yield* world.provide(

@@ -38,15 +38,9 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-const types: ReadonlyArray<PublishableType> = [
-  "skill",
-  "subagent",
-  "rule",
-  "hook",
-  "knowledge",
-  "mcp-server",
-  "pack",
-];
+// Sanitization is type-independent; the type only names the manifest. Skill uses the
+// default manifest name, and Knowledge also hands its captured documents to the archive.
+const types: ReadonlyArray<PublishableType> = ["skill", "knowledge"];
 
 describe("Private publication controls", () => {
   for (const type of types) {

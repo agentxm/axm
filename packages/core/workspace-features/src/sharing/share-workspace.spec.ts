@@ -203,16 +203,28 @@ describe("Share workspace", () => {
     }),
   );
 
-  it.effect("emits portable npm metadata for the exact checkout tag", () =>
+  it.effect("emits tagged package-native metadata for every supported ecosystem", () =>
     Effect.gen(function* () {
       const root = makeWorkspace(true);
       roots.push(root);
+      const before = snapshot(root);
       const layer = Layer.provideMerge(
         WorkspaceStateTest({ scope: "project", projectRoot: decodeAbsolutePathSync(root) }),
         Layer.provideMerge(WorkspaceFileWriteLocksLive, NativePlatformTest),
       );
-      const result = yield* ShareWorkspace.query({ ecosystem: "npm" }).pipe(Effect.provide(layer));
 
+      for (const ecosystem of packageMetadataEcosystems) {
+        const result = yield* ShareWorkspace.query({ ecosystem }).pipe(Effect.provide(layer));
+
+        expect(result.packageMetadata?.ecosystem).toBe(ecosystem);
+        expect(result.packageMetadata?.tag).toBe("v1.2.3");
+        expect(result.packageMetadata?.location.length).toBeGreaterThan(0);
+        expect(result.packageMetadata?.content).toContain("@acme/skills/shared");
+        expect(result.packageMetadata?.content).toContain("v1.2.3");
+      }
+
+      // npm carries the portable recommendations with their Git source pinned to the tag.
+      const result = yield* ShareWorkspace.query({ ecosystem: "npm" }).pipe(Effect.provide(layer));
       expect(result.packageMetadata).toMatchObject({
         ecosystem: "npm",
         location: "package.json",
@@ -230,27 +242,7 @@ describe("Share workspace", () => {
           },
         ],
       });
-    }),
-  );
-
-  it.effect("emits tagged package-native metadata for every supported ecosystem", () =>
-    Effect.gen(function* () {
-      const root = makeWorkspace(true);
-      roots.push(root);
-      const layer = Layer.provideMerge(
-        WorkspaceStateTest({ scope: "project", projectRoot: decodeAbsolutePathSync(root) }),
-        Layer.provideMerge(WorkspaceFileWriteLocksLive, NativePlatformTest),
-      );
-
-      for (const ecosystem of packageMetadataEcosystems) {
-        const result = yield* ShareWorkspace.query({ ecosystem }).pipe(Effect.provide(layer));
-
-        expect(result.packageMetadata?.ecosystem).toBe(ecosystem);
-        expect(result.packageMetadata?.tag).toBe("v1.2.3");
-        expect(result.packageMetadata?.location.length).toBeGreaterThan(0);
-        expect(result.packageMetadata?.content).toContain("@acme/skills/shared");
-        expect(result.packageMetadata?.content).toContain("v1.2.3");
-      }
+      expect(snapshot(root)).toEqual(before);
     }),
   );
 });

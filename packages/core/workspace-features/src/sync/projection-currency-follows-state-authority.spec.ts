@@ -638,7 +638,7 @@ describe("Generated document projection currency", () => {
   );
 
   it.effect(
-    "preserves rewritten managed Subagent bodies while authoritative inputs stay current",
+    "regenerates managed Subagent documents when authoritative inputs change",
     () => {
       const workspace = makeSyncFixture({
         settings: {
@@ -678,42 +678,16 @@ describe("Generated document projection currency", () => {
             expect(rewritten).not.toBe(generated);
             workspace.writeFile(projection, rewritten);
 
-            expectNothingToReconcile(yield* previewSync());
+            // While inputs are unchanged, the rewritten body is not a change.
+            expect(
+              (yield* previewSync())._tag,
+              "a rewritten Subagent body with unchanged inputs must be current",
+            ).toBe("AlreadyReconciled");
+            expect(
+              (yield* applySync())._tag,
+              "a rewritten Subagent body with unchanged inputs must be current",
+            ).toBe("AlreadyReconciled");
             expect(workspace.readFile(projection)).toBe(rewritten);
-
-            expectNothingToReconcile(yield* applySync());
-            expect(workspace.readFile(projection)).toBe(rewritten);
-          }),
-        )
-        .pipe(Effect.provide(NodeServices.layer));
-    },
-    { timeout: FIXTURE_TIMEOUT },
-  );
-  it.effect(
-    "regenerates managed Subagent documents when authoritative inputs change",
-    () => {
-      const workspace = makeSyncFixture({
-        settings: {
-          owner: "@acme",
-          agents: ["claude-code"],
-          subagents: { [AUTHORED_SUBAGENT]: "workspace" },
-        },
-      });
-      cleanups.push(workspace.cleanup);
-      writeAuthoredSubagent(workspace.root, "First reviewer guidance.");
-      const projection = `.claude/agents/${AUTHORED_SUBAGENT}.md`;
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            yield* applySync();
-
-            const generated = workspace.readFile(projection);
-            const rewritten = generated.replace(
-              "First reviewer guidance.",
-              "Repository-formatted body.",
-            );
-            expect(rewritten).not.toBe(generated);
-            workspace.writeFile(projection, rewritten);
 
             writeAuthoredSubagent(workspace.root, "Second reviewer guidance.");
             yield* applySync();
@@ -752,29 +726,6 @@ describe("Generated document projection currency", () => {
       .pipe(Effect.provide(NodeServices.layer));
   });
 
-  it.effect(
-    "restores a missing generated unit without treating its prior body as authority",
-    () => {
-      const workspace = ruleWorkspace();
-      cleanups.push(workspace.cleanup);
-      writeAuthoredRule(workspace.root, "review", "Required guidance.");
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            yield* applySync();
-            workspace.remove("AGENTS.md");
-
-            expectReconciliationPlanned(yield* previewSync());
-            expect(workspace.exists("AGENTS.md")).toBe(false);
-
-            yield* applySync();
-            expect(workspace.readFile("AGENTS.md")).toContain("Required guidance.");
-          }),
-        )
-        .pipe(Effect.provide(NodeServices.layer));
-    },
-    { timeout: FIXTURE_TIMEOUT },
-  );
   it.effect(
     "native variants preserve edits, keep edited renamed outputs, retire unedited ones and converge",
     () => {

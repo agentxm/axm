@@ -189,7 +189,6 @@ describe("Bundled official-skill recovery", () => {
         manifestJson: `${JSON.stringify({ owner: "@agentxm", type: "skill", name: "axm", version: "next" })}\n`,
       }),
     },
-    { installed: "a manifest that is not JSON", asset: assetClaiming({ manifestJson: "{" }) },
     { installed: "no entry document at all", asset: assetClaiming({ sourceFiles: [] }) },
   ])("fails and restores the workspace when the installed bytes are $installed", ({ asset }) =>
     Effect.gen(function* () {
@@ -245,45 +244,43 @@ describe("Bundled official-skill recovery", () => {
   );
 });
 
-for (const replaceUnrecorded of [false, true])
-  it.effect(
-    `preserves unowned legacy links and recovers after owner cleanup (replace: ${replaceUnrecorded})`,
-    () => {
-      const { workspace, cleanup } = makeInstallWorld({ settings: { agents: ["claude-code"] } });
-      workspace.writeFile(
-        "legacy/axm/src/SKILL.md",
-        "---\nname: axm\ndescription: Legacy guidance\n---\nKeep this original.\n",
-      );
-      for (const dir of [".claude/skills", ".agents/skills"]) {
-        fs.mkdirSync(nodePath.join(workspace.root, dir), { recursive: true });
-        fs.symlinkSync("../../legacy/axm/src", nodePath.join(workspace.root, dir, "axm"));
-      }
-      const request = installRequest({ type: "skill", subject: { kind: "bundled" }, all: false });
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            const before = workspace.snapshot();
-            const preview = yield* previewInstall(request).pipe(Effect.result);
-            const detail = JSON.stringify(preview);
-            expect(detail).toContain("Preserved unowned skill artifact");
-            expect(detail).toContain("resolved target:");
-            expect(detail).toContain("No accepted source link or copy receipt");
-            expect(detail).toContain("without deleting its target");
-            expect(workspace.snapshot()).toEqual(before);
-            yield* applyInstall(request).pipe(Effect.result);
-            expect(workspace.snapshot()).toEqual(before);
-            // Explicit owner action, outside AXM's mutation authority, retires only links.
-            for (const dir of [".claude/skills", ".agents/skills"])
-              fs.unlinkSync(nodePath.join(workspace.root, dir, "axm"));
-            const recovered = yield* applyInstall(request);
-            expect(deriveOperationOutcome(recovered), JSON.stringify(recovered)).toBe("applied");
-            expect(workspace.readFile("legacy/axm/src/SKILL.md")).toContain("Keep this original.");
-          }),
-        )
-        .pipe(
-          Effect.provideService(ProjectionOutputPosture, { replaceUnrecorded }),
-          Effect.provide(NodeServices.layer),
-          Effect.ensuring(Effect.sync(cleanup)),
-        );
-    },
+// Preservation is observed under --replace-unrecorded, the posture that would
+// otherwise permit replacing an unrecorded artifact.
+it.effect("preserves unowned legacy links and recovers after owner cleanup (replace: true)", () => {
+  const { workspace, cleanup } = makeInstallWorld({ settings: { agents: ["claude-code"] } });
+  workspace.writeFile(
+    "legacy/axm/src/SKILL.md",
+    "---\nname: axm\ndescription: Legacy guidance\n---\nKeep this original.\n",
   );
+  for (const dir of [".claude/skills", ".agents/skills"]) {
+    fs.mkdirSync(nodePath.join(workspace.root, dir), { recursive: true });
+    fs.symlinkSync("../../legacy/axm/src", nodePath.join(workspace.root, dir, "axm"));
+  }
+  const request = installRequest({ type: "skill", subject: { kind: "bundled" }, all: false });
+  return workspace
+    .provide(
+      Effect.gen(function* () {
+        const before = workspace.snapshot();
+        const preview = yield* previewInstall(request).pipe(Effect.result);
+        const detail = JSON.stringify(preview);
+        expect(detail).toContain("Preserved unowned skill artifact");
+        expect(detail).toContain("resolved target:");
+        expect(detail).toContain("No accepted source link or copy receipt");
+        expect(detail).toContain("without deleting its target");
+        expect(workspace.snapshot()).toEqual(before);
+        yield* applyInstall(request).pipe(Effect.result);
+        expect(workspace.snapshot()).toEqual(before);
+        // Explicit owner action, outside AXM's mutation authority, retires only links.
+        for (const dir of [".claude/skills", ".agents/skills"])
+          fs.unlinkSync(nodePath.join(workspace.root, dir, "axm"));
+        const recovered = yield* applyInstall(request);
+        expect(deriveOperationOutcome(recovered), JSON.stringify(recovered)).toBe("applied");
+        expect(workspace.readFile("legacy/axm/src/SKILL.md")).toContain("Keep this original.");
+      }),
+    )
+    .pipe(
+      Effect.provideService(ProjectionOutputPosture, { replaceUnrecorded: true }),
+      Effect.provide(NodeServices.layer),
+      Effect.ensuring(Effect.sync(cleanup)),
+    );
+});

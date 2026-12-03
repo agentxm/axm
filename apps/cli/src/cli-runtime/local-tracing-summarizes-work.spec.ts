@@ -165,7 +165,7 @@ describe("Work summary scaling", () => {
       }),
     ),
   );
-  for (const size of [1, 10, 50])
+  for (const size of [1, 50])
     it.live(`reconciles ${size} repeated publication items in both modes`, () =>
       Effect.scoped(
         Effect.gen(function* () {

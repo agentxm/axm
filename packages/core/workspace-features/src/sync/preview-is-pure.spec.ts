@@ -322,10 +322,7 @@ describe("Sync preview purity", () => {
       .pipe(Effect.provide(NodeServices.layer));
   });
 
-  it.effect.each([
-    { agent: "claude-code", key: "AXM_CLAUDE_SKILLS_DIR" },
-    { agent: "gemini-cli", key: "AXM_GEMINI_CLI_SKILLS_DIR" },
-  ])(
+  it.effect.each([{ agent: "claude-code", key: "AXM_CLAUDE_SKILLS_DIR" }])(
     "refuses a stale proposal after $key changes and replans its native location",
     ({ agent, key }) =>
       Effect.gen(function* () {

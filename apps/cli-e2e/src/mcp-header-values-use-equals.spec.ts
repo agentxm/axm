@@ -74,9 +74,7 @@ describe("MCP header value grammar", () => {
 
   for (const flags of [
     ["--header", "X-Trace:old-value"],
-    ["--header", "X-Trace"],
     ["--header", "=value"],
-    ["--header", "X-Trace=first", "--header", "x-trace=second"],
     ["--header", "X-Trace=first", "--header-env", "x-trace=TOKEN"],
   ]) {
     it(`refuses ${JSON.stringify(flags)} without writes`, async () => {

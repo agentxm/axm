@@ -268,7 +268,12 @@ describe("Uninstall a desired pack whose package cannot be read", () => {
     },
   );
 
-  it.effect.each(unreadableTargets)("reports $label as registration-only", ({ target }) => {
+  // The report differs only by why the manifest is unreadable: one row of each.
+  it.effect.each(
+    unreadableTargets.filter(
+      ({ target }) => target.authority === "workspace" || target.manifest === "undecodable",
+    ),
+  )("reports $label as registration-only", ({ target }) => {
     const world = start([target]);
     const { workspace } = world;
     return workspace
@@ -362,12 +367,16 @@ describe("Uninstall a desired pack whose package cannot be read", () => {
       .pipe(Effect.provide(NodeServices.layer));
   });
 
+  // Both forms reach the same graph decision; each blocked condition runs
+  // through one of them.
   const blockedCases: ReadonlyArray<{
     readonly label: string;
+    readonly route: "root" | "type";
     readonly fixtures: ReadonlyArray<PackFixture>;
   }> = [
     {
       label: "an intact target beside a pack whose manifest is missing",
+      route: "root",
       fixtures: [
         { name: "toolkit", authority: "workspace", manifest: "intact" },
         { name: "sibling", authority: "workspace", manifest: "deleted" },
@@ -375,6 +384,7 @@ describe("Uninstall a desired pack whose package cannot be read", () => {
     },
     {
       label: "an unreadable target beside a pack whose manifest is missing",
+      route: "type",
       fixtures: [
         { name: "toolkit", authority: "workspace", manifest: "deleted" },
         { name: "sibling", authority: "workspace", manifest: "deleted" },
@@ -382,6 +392,7 @@ describe("Uninstall a desired pack whose package cannot be read", () => {
     },
     {
       label: "a target whose readable manifest declares another identity",
+      route: "type",
       fixtures: [{ name: "toolkit", authority: "workspace", manifest: "mismatched" }],
     },
   ];
@@ -396,36 +407,34 @@ describe("Uninstall a desired pack whose package cannot be read", () => {
     expect(resolution.units.filter((unit) => unit.state === "committed")).toEqual([]);
   };
 
-  for (const route of ["root", "type"] as const) {
-    it.effect.each(blockedCases)(
-      `stays blocked through the ${route} form and changes nothing for $label`,
-      ({ fixtures }) => {
-        const world = start(fixtures);
-        const { workspace } = world;
-        const request =
-          route === "root"
-            ? uninstallRequest({ selector: `${OWNER}/packs/toolkit` })
-            : uninstallRequest({ type: "pack", selector: "toolkit" });
-        return workspace
-          .provide(
-            Effect.gen(function* () {
-              yield* seed(world, fixtures);
-              for (const fixture of fixtures) {
-                expect(
-                  workspace.readFile(nodePath.join(packDirectory(world, fixture), "README.md")),
-                ).toBe(`# ${fixture.name}\n`);
-              }
-              const before = workspace.snapshot();
+  it.effect.each(blockedCases)(
+    "stays blocked through the $route form and changes nothing for $label",
+    ({ route, fixtures }) => {
+      const world = start(fixtures);
+      const { workspace } = world;
+      const request =
+        route === "root"
+          ? uninstallRequest({ selector: `${OWNER}/packs/toolkit` })
+          : uninstallRequest({ type: "pack", selector: "toolkit" });
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            yield* seed(world, fixtures);
+            for (const fixture of fixtures) {
+              expect(
+                workspace.readFile(nodePath.join(packDirectory(world, fixture), "README.md")),
+              ).toBe(`# ${fixture.name}\n`);
+            }
+            const before = workspace.snapshot();
 
-              expectBlocked(yield* previewUninstall(request));
-              expect(workspace.snapshot()).toEqual(before);
+            expectBlocked(yield* previewUninstall(request));
+            expect(workspace.snapshot()).toEqual(before);
 
-              expectBlocked(yield* applyUninstall(request));
-              expect(workspace.snapshot()).toEqual(before);
-            }),
-          )
-          .pipe(Effect.provide(NodeServices.layer));
-      },
-    );
-  }
+            expectBlocked(yield* applyUninstall(request));
+            expect(workspace.snapshot()).toEqual(before);
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
 });

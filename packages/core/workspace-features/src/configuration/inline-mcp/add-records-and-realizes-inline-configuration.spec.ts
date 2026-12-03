@@ -45,20 +45,8 @@ interface InlineAddRow {
   readonly native: Readonly<Record<string, unknown>>;
 }
 
+// One row per transport; each also carries the inputs that transport can name.
 const inlineAddRows: ReadonlyArray<InlineAddRow> = [
-  {
-    label: "a command server",
-    command: "node",
-    args: ["server.js"],
-    authored: { transport: "stdio", command: "node", args: ["server.js"] },
-    native: { command: "node", args: ["server.js"] },
-  },
-  {
-    label: "a remote server",
-    url: "https://example.test/mcp",
-    authored: { transport: "streamable-http", url: "https://example.test/mcp" },
-    native: { url: "https://example.test/mcp" },
-  },
   {
     label: "a command server with named environment inputs",
     command: "node",

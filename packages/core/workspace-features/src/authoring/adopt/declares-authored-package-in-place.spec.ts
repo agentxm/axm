@@ -123,9 +123,12 @@ describe("Adopting an authored package in place", () => {
     }),
   );
 
-  // Each refusal leaves the workspace exactly as it was, in preview and apply.
+  // Each refusal leaves the workspace exactly as it was. Prepare decides every
+  // refusal before the execution mode is consulted, so the rows alternate
+  // between preview and apply rather than repeating each in both.
   const refusals = [
     {
+      mode: "apply",
       refusal: "the name is already declared as disabled",
       arrange: (created: AuthoringWorkspace) => {
         writeAuthoringPackage(created.root, authoringTypeFor("skill"), "review", {
@@ -144,6 +147,7 @@ describe("Adopting an authored package in place", () => {
       },
     },
     {
+      mode: "preview",
       refusal: "the authored manifest is missing",
       arrange: (created: AuthoringWorkspace) => {
         created.write("skills/review/notes.txt", "Authored work");
@@ -155,6 +159,7 @@ describe("Adopting an authored package in place", () => {
       },
     },
     {
+      mode: "apply",
       refusal: "the authored manifest is not a valid manifest",
       arrange: (created: AuthoringWorkspace) => {
         const skill = authoringTypeFor("skill");
@@ -168,6 +173,7 @@ describe("Adopting an authored package in place", () => {
       },
     },
     {
+      mode: "preview",
       refusal: "the authored manifest names another identity",
       arrange: (created: AuthoringWorkspace) => {
         writeAuthoringPackage(created.root, authoringTypeFor("skill"), "review", {
@@ -182,6 +188,7 @@ describe("Adopting an authored package in place", () => {
       },
     },
     {
+      mode: "apply",
       refusal: "an installed copy also exists under another source directory",
       arrange: (created: AuthoringWorkspace) => {
         writeAuthoringPackage(created.root, authoringTypeFor("skill"), "review", {
@@ -195,29 +202,28 @@ describe("Adopting an authored package in place", () => {
     },
   ] as const;
 
-  for (const row of refusals)
-    for (const mode of ["preview", "apply"] as const)
-      it.effect(`refuses in ${mode} when ${row.refusal}`, () =>
-        Effect.gen(function* () {
-          const created = workspace();
-          row.arrange(created);
-          if (row.refusal === "an installed copy also exists under another source directory")
-            yield* seedAcceptedRegistryResolution({
-              type: "skill",
-              owner: "@acme",
-              name: "review",
-              version: "1.2.3",
-            }).pipe(Effect.provide(authoringWorkspaceLayer(created)));
-          const before = created.snapshot();
+  for (const { mode, ...row } of refusals)
+    it.effect(`refuses in ${mode} when ${row.refusal}`, () =>
+      Effect.gen(function* () {
+        const created = workspace();
+        row.arrange(created);
+        if (row.refusal === "an installed copy also exists under another source directory")
+          yield* seedAcceptedRegistryResolution({
+            type: "skill",
+            owner: "@acme",
+            name: "review",
+            version: "1.2.3",
+          }).pipe(Effect.provide(authoringWorkspaceLayer(created)));
+        const before = created.snapshot();
 
-          const failure = yield* adopt(
-            created,
-            "@acme/skills/review",
-            mode === "preview" ? previewExecution : applyExecution,
-          ).pipe(Effect.flip);
+        const failure = yield* adopt(
+          created,
+          "@acme/skills/review",
+          mode === "preview" ? previewExecution : applyExecution,
+        ).pipe(Effect.flip);
 
-          expect(failure).toMatchObject(row.failure);
-          expect(created.snapshot()).toEqual(before);
-        }),
-      );
+        expect(failure).toMatchObject(row.failure);
+        expect(created.snapshot()).toEqual(before);
+      }),
+    );
 });

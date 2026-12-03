@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { ConfiguredAgentOutcomeSchema, ConfiguredAgentReasonCodeSchema } from "./index.js";
+import { ConfiguredAgentOutcomeSchema, type ConfiguredAgentReasonCode } from "./index.js";
 
 export const specification = defineSpecification({
   requirement: "workspace/agent-outcomes/use-published-vocabulary",
@@ -44,13 +44,15 @@ describe("Published agent-outcome vocabulary", () => {
     });
   }
 
-  for (const reasonCode of ConfiguredAgentReasonCodeSchema.literals) {
-    it(`accepts the published reason ${reasonCode}`, () => {
-      expect(
-        Schema.decodeUnknownSync(ConfiguredAgentOutcomeSchema)({ ...base, reasonCode }).reasonCode,
-      ).toBe(reasonCode);
-    });
-  }
+  // The outcome's reason field is the shared enum itself, so one published
+  // reason beyond the base example's evidences it; the rejection row below
+  // evidences its bound.
+  it("accepts the published reason verified-native-unit", () => {
+    const reasonCode: ConfiguredAgentReasonCode = "verified-native-unit";
+    expect(
+      Schema.decodeUnknownSync(ConfiguredAgentOutcomeSchema)({ ...base, reasonCode }).reasonCode,
+    ).toBe(reasonCode);
+  });
 
   for (const invalid of [
     { outcome: "ready" },

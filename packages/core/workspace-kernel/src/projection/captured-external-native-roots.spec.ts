@@ -136,28 +136,22 @@ describe("captured external native roots", () => {
       }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 
-  for (const foreign of [false, true]) {
-    it.effect(
-      `withdraws a created external root with foreign entries ${foreign ? "retained" : "absent"}`,
-      () =>
-        Effect.gen(function* () {
-          const f = yield* fixture;
-          yield* f.fs.writeFileString(f.path.join(f.parent, "sibling.txt"), "foreign sibling");
-          yield* f.command(f.insert);
-          if (foreign)
-            yield* f.fs.writeFileString(f.path.join(f.external, "notes.txt"), "foreign child");
-          expect(yield* f.command(f.withdraw)).toBe(true);
-          expect(yield* f.fs.exists(f.external)).toBe(foreign);
-          expect(yield* f.fs.readFileString(f.path.join(f.parent, "sibling.txt"))).toBe(
-            "foreign sibling",
-          );
-          if (foreign) expect(yield* f.fs.readDirectory(f.external)).toEqual(["notes.txt"]);
-          expect(
-            (yield* f.fs.readDirectory(f.parent)).some((name) => name.startsWith(".axm-retired-")),
-          ).toBe(false);
-        }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
-    );
-  }
+  it.effect("withdraws a created external root with foreign entries retained", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.fs.writeFileString(f.path.join(f.parent, "sibling.txt"), "foreign sibling");
+      yield* f.command(f.insert);
+      yield* f.fs.writeFileString(f.path.join(f.external, "notes.txt"), "foreign child");
+      expect(yield* f.command(f.withdraw)).toBe(true);
+      expect(yield* f.fs.readFileString(f.path.join(f.parent, "sibling.txt"))).toBe(
+        "foreign sibling",
+      );
+      expect(yield* f.fs.readDirectory(f.external)).toEqual(["notes.txt"]);
+      expect(
+        (yield* f.fs.readDirectory(f.parent)).some((name) => name.startsWith(".axm-retired-")),
+      ).toBe(false);
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
 
   it.effect(
     "restores original external directory and file identities when withdrawal rolls back",

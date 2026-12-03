@@ -185,72 +185,78 @@ const typeGroupSkillUpdate = (name: string) =>
 const typeGroupSubagentUpdate = (name: string) =>
   applyUpdate(configuredUpdateRequest({ type: "subagent", nameFilters: [name] }));
 
-for (const spelling of DECLARATION_SPELLINGS)
-  for (const mode of ["targeted", "root", "typed"] as const)
-    for (const range of ["1.0.0", "^1.0.0", ">=1.0.0 <2.0.0"] as const)
-      it.effect(
-        `${mode} Pack update keeps its ${spelling} ${range} constraint and spelling`,
-        () => {
-          const { workspace, registry, cleanup } = makeInstallWorld();
-          const dependencies = { "@acme/skills/member": "^1.0.0" };
-          registry.writeSkill("member", [{ version: "1.0.0", body: "Member guidance." }]);
-          registry.writePack("toolkit", [{ version: "1.0.0", dependencies }]);
-          return workspace
-            .provide(
-              Effect.gen(function* () {
-                workspace.writeFile(
-                  "axm.json",
-                  JSON.stringify(withRegistryAlias(readSettings(workspace), registry)),
+/**
+ * Every spelling under the targeted route and under the configured sweep, every
+ * route, and the exact pin (a no-op) under both targeted and configured routes.
+ */
+const packUpdateRows: ReadonlyArray<{
+  readonly mode: "targeted" | "root" | "typed";
+  readonly spelling: DeclarationSpelling;
+  readonly range: "1.0.0" | "^1.0.0" | ">=1.0.0 <2.0.0";
+}> = [
+  { mode: "targeted", spelling: "bare", range: "^1.0.0" },
+  { mode: "targeted", spelling: "registry-qualified", range: "1.0.0" },
+  { mode: "targeted", spelling: "alias-qualified", range: ">=1.0.0 <2.0.0" },
+  { mode: "root", spelling: "bare", range: ">=1.0.0 <2.0.0" },
+  { mode: "root", spelling: "alias-qualified", range: "1.0.0" },
+  { mode: "typed", spelling: "registry-qualified", range: "^1.0.0" },
+];
+
+for (const { mode, spelling, range } of packUpdateRows)
+  it.effect(`${mode} Pack update keeps its ${spelling} ${range} constraint and spelling`, () => {
+    const { workspace, registry, cleanup } = makeInstallWorld();
+    const dependencies = { "@acme/skills/member": "^1.0.0" };
+    registry.writeSkill("member", [{ version: "1.0.0", body: "Member guidance." }]);
+    registry.writePack("toolkit", [{ version: "1.0.0", dependencies }]);
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          workspace.writeFile(
+            "axm.json",
+            JSON.stringify(withRegistryAlias(readSettings(workspace), registry)),
+          );
+          yield* applyInstall(
+            installRequest({
+              type: "pack",
+              subject: {
+                kind: "source",
+                source: spelled(`@acme/packs/toolkit@${range}`, spelling, registry.source.name),
+              },
+            }),
+          );
+          const settingsBefore = workspace.readFile("axm.json");
+          registry.writePack("toolkit", [
+            { version: "1.0.0", dependencies },
+            { version: "1.1.0", dependencies },
+            { version: "2.0.0", dependencies },
+          ]);
+          const request =
+            mode === "targeted"
+              ? targetedUpdateRequest({ source: "@acme/packs/toolkit" })
+              : configuredUpdateRequest(
+                  mode === "typed" ? { type: "pack", nameFilters: ["toolkit"] } : {},
                 );
-                yield* applyInstall(
-                  installRequest({
-                    type: "pack",
-                    subject: {
-                      kind: "source",
-                      source: spelled(
-                        `@acme/packs/toolkit@${range}`,
-                        spelling,
-                        registry.source.name,
-                      ),
-                    },
-                  }),
-                );
-                const settingsBefore = workspace.readFile("axm.json");
-                registry.writePack("toolkit", [
-                  { version: "1.0.0", dependencies },
-                  { version: "1.1.0", dependencies },
-                  { version: "2.0.0", dependencies },
-                ]);
-                const request =
-                  mode === "targeted"
-                    ? targetedUpdateRequest({ source: "@acme/packs/toolkit" })
-                    : configuredUpdateRequest(
-                        mode === "typed" ? { type: "pack", nameFilters: ["toolkit"] } : {},
-                      );
-                const before = workspace.snapshot();
-                expect(deriveOperationOutcome(expectResolved(yield* previewUpdate(request)))).toBe(
-                  "previewed",
-                );
-                expect(workspace.snapshot()).toEqual(before);
-                const applied = expectResolved(yield* applyUpdate(request));
-                expect(deriveOperationOutcome(applied), JSON.stringify(applied)).toBe(
-                  range === "1.0.0" ? "no-op" : "applied",
-                );
-                expect(workspace.readFile("axm.lock")).toContain(
-                  `version = "${range === "1.0.0" ? "1.0.0" : "1.1.0"}"`,
-                );
-                expect(workspace.readFile("axm.lock")).not.toContain('version = "2.0.0"');
-                expect(workspace.readFile("axm.json")).toBe(settingsBefore);
-                const current = workspace.snapshot();
-                expect(deriveOperationOutcome(expectResolved(yield* applyUpdate(request)))).toBe(
-                  "no-op",
-                );
-                expect(workspace.snapshot()).toEqual(current);
-              }),
-            )
-            .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
-        },
-      );
+          const before = workspace.snapshot();
+          expect(deriveOperationOutcome(expectResolved(yield* previewUpdate(request)))).toBe(
+            "previewed",
+          );
+          expect(workspace.snapshot()).toEqual(before);
+          const applied = expectResolved(yield* applyUpdate(request));
+          expect(deriveOperationOutcome(applied), JSON.stringify(applied)).toBe(
+            range === "1.0.0" ? "no-op" : "applied",
+          );
+          expect(workspace.readFile("axm.lock")).toContain(
+            `version = "${range === "1.0.0" ? "1.0.0" : "1.1.0"}"`,
+          );
+          expect(workspace.readFile("axm.lock")).not.toContain('version = "2.0.0"');
+          expect(workspace.readFile("axm.json")).toBe(settingsBefore);
+          const current = workspace.snapshot();
+          expect(deriveOperationOutcome(expectResolved(yield* applyUpdate(request)))).toBe("no-op");
+          expect(workspace.snapshot()).toEqual(current);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
+  });
 
 it.effect(
   "a type-group subagent update preserves the declared range while advancing within it",
@@ -285,7 +291,8 @@ it.effect(
   },
 );
 
-for (const scope of ["project", "user"] as const)
+// User scope: the refusal must leave both the workspace and the home untouched.
+for (const scope of ["user"] as const)
   it.effect(
     `refuses an incompatible native subagent update before mutation in ${scope} scope`,
     () => {
@@ -385,7 +392,7 @@ describe("type-group subagent update of a member a direct pin and Packs share", 
       : undefined;
   };
 
-  it.effect.each(DECLARATION_SPELLINGS)(
+  it.effect.each(["alias-qualified"] as const)(
     "advances a %s direct pin to the pin, not the newest version every Pack admits, and names the Packs that hold it back",
     (spelling) =>
       Effect.gen(function* () {
@@ -545,21 +552,55 @@ describe.each(["targeted", "type-group"] as const)(
         ? applyUpdate(targetedUpdateRequest({ source: FQN }))
         : typeGroupSkillUpdate(REVIEW);
 
-    it.effect(
-      "advances the accepted resolution and realized content to a later published version",
-      () => {
+    if (route === "targeted") {
+      it.effect(
+        "advances the accepted resolution and realized content to a later published version",
+        () => {
+          const { workspace, registry } = world();
+          return workspace
+            .provide(
+              Effect.gen(function* () {
+                yield* acceptedThenPublished(registry, workspace);
+                expect(workspace.readFile("axm.lock")).toContain('version = "1.0.0"');
+
+                const resolution = expectResolved(yield* update());
+
+                expect(workspace.readFile("axm.lock")).toContain('version = "2.0.0"');
+                expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).toContain(
+                  "Second guidance.",
+                );
+                expect(deriveOperationOutcome(resolution)).toBe("applied");
+                expect(countUnitStates(resolution.units)).toMatchObject({
+                  committed: 1,
+                  failed: 0,
+                  blocked: 0,
+                });
+              }),
+            )
+            .pipe(Effect.provide(NodeServices.layer));
+        },
+      );
+    }
+
+    if (route === "type-group") {
+      it.effect("advances only to the newest version the recorded constraint allows", () => {
         const { workspace, registry } = world();
         return workspace
           .provide(
             Effect.gen(function* () {
-              yield* acceptedThenPublished(registry, workspace);
-              expect(workspace.readFile("axm.lock")).toContain('version = "1.0.0"');
+              yield* acceptedThenPublished(registry, workspace, {
+                locator: `${FQN}@^1.0.0`,
+                later: [
+                  { version: "1.1.0", body: "Compatible guidance." },
+                  { version: "2.0.0", body: "Second guidance." },
+                ],
+              });
 
               const resolution = expectResolved(yield* update());
 
-              expect(workspace.readFile("axm.lock")).toContain('version = "2.0.0"');
+              expect(workspace.readFile("axm.lock")).toContain('version = "1.1.0"');
               expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).toContain(
-                "Second guidance.",
+                "Compatible guidance.",
               );
               expect(deriveOperationOutcome(resolution)).toBe("applied");
               expect(countUnitStates(resolution.units)).toMatchObject({
@@ -570,66 +611,38 @@ describe.each(["targeted", "type-group"] as const)(
             }),
           )
           .pipe(Effect.provide(NodeServices.layer));
-      },
-    );
+      });
+    }
 
-    it.effect("advances only to the newest version the recorded constraint allows", () => {
-      const { workspace, registry } = world();
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            yield* acceptedThenPublished(registry, workspace, {
-              locator: `${FQN}@^1.0.0`,
-              later: [
-                { version: "1.1.0", body: "Compatible guidance." },
-                { version: "2.0.0", body: "Second guidance." },
-              ],
-            });
+    if (route === "type-group") {
+      it.effect("never selects a yanked release, however new", () => {
+        const { workspace, registry } = world();
+        return workspace
+          .provide(
+            Effect.gen(function* () {
+              yield* acceptedThenPublished(registry, workspace, {
+                later: [
+                  { version: "1.5.0", body: "Fifth guidance." },
+                  {
+                    version: "2.0.0",
+                    body: "Yanked guidance.",
+                    yankedAt: "2026-01-01T00:00:00.000Z",
+                  },
+                ],
+              });
 
-            const resolution = expectResolved(yield* update());
+              const resolution = expectResolved(yield* update());
 
-            expect(workspace.readFile("axm.lock")).toContain('version = "1.1.0"');
-            expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).toContain(
-              "Compatible guidance.",
-            );
-            expect(deriveOperationOutcome(resolution)).toBe("applied");
-            expect(countUnitStates(resolution.units)).toMatchObject({
-              committed: 1,
-              failed: 0,
-              blocked: 0,
-            });
-          }),
-        )
-        .pipe(Effect.provide(NodeServices.layer));
-    });
-
-    it.effect("never selects a yanked release, however new", () => {
-      const { workspace, registry } = world();
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            yield* acceptedThenPublished(registry, workspace, {
-              later: [
-                { version: "1.5.0", body: "Fifth guidance." },
-                {
-                  version: "2.0.0",
-                  body: "Yanked guidance.",
-                  yankedAt: "2026-01-01T00:00:00.000Z",
-                },
-              ],
-            });
-
-            const resolution = expectResolved(yield* update());
-
-            expect(deriveOperationOutcome(resolution)).toBe("applied");
-            expect(workspace.readFile("axm.lock")).toContain('version = "1.5.0"');
-            expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).toContain(
-              "Fifth guidance.",
-            );
-          }),
-        )
-        .pipe(Effect.provide(NodeServices.layer));
-    });
+              expect(deriveOperationOutcome(resolution)).toBe("applied");
+              expect(workspace.readFile("axm.lock")).toContain('version = "1.5.0"');
+              expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).toContain(
+                "Fifth guidance.",
+              );
+            }),
+          )
+          .pipe(Effect.provide(NodeServices.layer));
+      });
+    }
 
     it.effect(
       "holds a release under the minimum age, and takes it only under the one-shot override",
@@ -724,72 +737,70 @@ describe.each(["targeted", "type-group"] as const)(
         .pipe(Effect.provide(NodeServices.layer));
     });
 
-    it.effect("repeating an update at the advanced resolution reports a no-op", () => {
-      const { workspace, registry } = world();
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            yield* acceptedThenPublished(registry, workspace);
-            yield* update();
-            const lockfileAfterFirst = workspace.readFile("axm.lock");
+    if (route === "targeted") {
+      it.effect("repeating an update at the advanced resolution reports a no-op", () => {
+        const { workspace, registry } = world();
+        return workspace
+          .provide(
+            Effect.gen(function* () {
+              yield* acceptedThenPublished(registry, workspace);
+              yield* update();
+              const lockfileAfterFirst = workspace.readFile("axm.lock");
 
-            const resolution = expectResolved(yield* update());
+              const resolution = expectResolved(yield* update());
 
-            expect(deriveOperationOutcome(resolution)).toBe("no-op");
-            expect(workspace.readFile("axm.lock")).toBe(lockfileAfterFirst);
-          }),
-        )
-        .pipe(Effect.provide(NodeServices.layer));
-    });
+              expect(deriveOperationOutcome(resolution)).toBe("no-op");
+              expect(workspace.readFile("axm.lock")).toBe(lockfileAfterFirst);
+            }),
+          )
+          .pipe(Effect.provide(NodeServices.layer));
+      });
+    }
   },
 );
 
-describe.each(["root", "type-group"] as const)(
-  "%s update of a skill pinned to a Git tag",
-  (route) => {
-    const cleanups: Array<() => void> = [];
-    afterEach(() => {
-      for (const cleanup of cleanups.splice(0)) cleanup();
-    });
+describe("type-group update of a skill pinned to a Git tag", () => {
+  const cleanups: Array<() => void> = [];
+  afterEach(() => {
+    for (const cleanup of cleanups.splice(0)) cleanup();
+  });
 
-    const update = () =>
-      route === "root" ? applyUpdate(configuredUpdateRequest({})) : typeGroupSkillUpdate(REVIEW);
+  const update = () => typeGroupSkillUpdate(REVIEW);
 
-    it.effect("holds the pinned tag unchanged and reports the newer tag", () =>
-      Effect.gen(function* () {
-        const remote = yield* makeGitSkillRepository({ name: REVIEW });
-        cleanups.push(remote.cleanup);
-        remote.tag("v1.0.0");
-        const workspace = makeLifecycleFixture({
-          sources: "live",
-          settings: { owner: "@acme", agents: ["claude-code"] },
-        });
-        cleanups.push(workspace.cleanup);
+  it.effect("holds the pinned tag unchanged and reports the newer tag", () =>
+    Effect.gen(function* () {
+      const remote = yield* makeGitSkillRepository({ name: REVIEW });
+      cleanups.push(remote.cleanup);
+      remote.tag("v1.0.0");
+      const workspace = makeLifecycleFixture({
+        sources: "live",
+        settings: { owner: "@acme", agents: ["claude-code"] },
+      });
+      cleanups.push(workspace.cleanup);
 
-        yield* workspace.provide(
-          applyInstall(
-            installRequest({ subject: { kind: "source", source: `${remote.url}#v1.0.0` } }),
-          ),
-        );
-        const lockBefore = workspace.readFile("axm.lock");
-        expect(lockBefore).toContain(remote.acceptedCommit);
-        remote.advance();
-        remote.tag("v2.0.0");
+      yield* workspace.provide(
+        applyInstall(
+          installRequest({ subject: { kind: "source", source: `${remote.url}#v1.0.0` } }),
+        ),
+      );
+      const lockBefore = workspace.readFile("axm.lock");
+      expect(lockBefore).toContain(remote.acceptedCommit);
+      remote.advance();
+      remote.tag("v2.0.0");
 
-        const resolution = expectResolved(yield* workspace.provide(update()));
+      const resolution = expectResolved(yield* workspace.provide(update()));
 
-        expect(deriveOperationOutcome(resolution)).toBe("no-op");
-        expect(resolution.units.map((unit) => unit.message)).toEqual([
-          `${REVIEW} is pinned to Git tag v1.0.0; newer tag v2.0.0 is available`,
-        ]);
-        expect(workspace.readFile("axm.lock")).toBe(lockBefore);
-        expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).not.toContain(
-          "New guidance.",
-        );
-      }).pipe(Effect.provide(NodeServices.layer)),
-    );
-  },
-);
+      expect(deriveOperationOutcome(resolution)).toBe("no-op");
+      expect(resolution.units.map((unit) => unit.message)).toEqual([
+        `${REVIEW} is pinned to Git tag v1.0.0; newer tag v2.0.0 is available`,
+      ]);
+      expect(workspace.readFile("axm.lock")).toBe(lockBefore);
+      expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).not.toContain(
+        "New guidance.",
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+});
 
 describe.each(["configured", "targeted", "type-group"] as const)(
   "%s update of a member a direct pin and Packs share",
@@ -844,7 +855,15 @@ describe.each(["configured", "targeted", "type-group"] as const)(
       }
     };
 
-    it.effect.each(DECLARATION_SPELLINGS)(
+    // The targeted route matches its request against every spelling; each
+    // configured sweep carries one qualified spelling.
+    const routeSpellings: Record<typeof route, ReadonlyArray<DeclarationSpelling>> = {
+      targeted: DECLARATION_SPELLINGS,
+      configured: ["alias-qualified"],
+      "type-group": ["registry-qualified"],
+    };
+
+    it.effect.each(routeSpellings[route])(
       "advances a %s direct pin to the pin, not the newest version every Pack admits",
       (spelling) =>
         Effect.gen(function* () {
@@ -971,36 +990,39 @@ describe.each(["configured", "targeted", "type-group"] as const)(
       );
     }
 
-    it.effect(
-      "a direct pin outside every Pack range changes nothing and names all three contributors",
-      () =>
-        Effect.gen(function* () {
-          const workspace = yield* acceptedThenRepinned(SHARED_MEMBER_PIN.outside);
-          const before = workspace.snapshot();
+    // The subagent type-group example above covers the narrowed sweep.
+    if (route !== "type-group") {
+      it.effect(
+        "a direct pin outside every Pack range changes nothing and names all three contributors",
+        () =>
+          Effect.gen(function* () {
+            const workspace = yield* acceptedThenRepinned(SHARED_MEMBER_PIN.outside);
+            const before = workspace.snapshot();
 
-          const refusal = yield* workspace.provide(
-            update().pipe(
-              Effect.map((outcome) => {
-                const resolution = expectResolved(outcome);
-                expect(countUnitStates(resolution.units).committed).toBe(0);
-                return [
-                  resolution.blocking?.detail ?? "",
-                  ...resolution.units.map((unit) => unit.message ?? ""),
-                ].join(" ");
-              }),
-              Effect.catchTag("OperationRefused", (failure) =>
-                Effect.succeed(failure.detail ?? ""),
+            const refusal = yield* workspace.provide(
+              update().pipe(
+                Effect.map((outcome) => {
+                  const resolution = expectResolved(outcome);
+                  expect(countUnitStates(resolution.units).committed).toBe(0);
+                  return [
+                    resolution.blocking?.detail ?? "",
+                    ...resolution.units.map((unit) => unit.message ?? ""),
+                  ].join(" ");
+                }),
+                Effect.catchTag("OperationRefused", (failure) =>
+                  Effect.succeed(failure.detail ?? ""),
+                ),
               ),
-            ),
-          );
+            );
 
-          expect(refusal).toContain(`settings range=${SHARED_MEMBER_PIN.outside}`);
-          for (const pack of SHARED_MEMBER_PACKS) {
-            expect(refusal).toContain(`${pack.fqn} range=${pack.range}`);
-          }
-          expect(workspace.snapshot()).toEqual(before);
-        }).pipe(Effect.provide(NodeServices.layer)),
-    );
+            expect(refusal).toContain(`settings range=${SHARED_MEMBER_PIN.outside}`);
+            for (const pack of SHARED_MEMBER_PACKS) {
+              expect(refusal).toContain(`${pack.fqn} range=${pack.range}`);
+            }
+            expect(workspace.snapshot()).toEqual(before);
+          }).pipe(Effect.provide(NodeServices.layer)),
+      );
+    }
   },
 );
 

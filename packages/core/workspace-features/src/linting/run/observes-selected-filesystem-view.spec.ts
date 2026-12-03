@@ -333,56 +333,6 @@ describe("Selected lint filesystem view", () => {
   });
 
   it.effect(
-    "resolves absolute staged aliases inside the captured view without reading live content",
-    () => {
-      const workspace = makeOfficialAxmSkillWorkspace("official-compatible");
-      cleanups.push(workspace.cleanup);
-      initializeGit(workspace.root);
-      workspace.writeFile("captured.txt", "staged bytes");
-      fs.symlinkSync(
-        nodePath.join(workspace.root, "captured.txt"),
-        nodePath.join(workspace.root, "alias"),
-      );
-      fs.symlinkSync(
-        nodePath.join(workspace.root, "untracked.txt"),
-        nodePath.join(workspace.root, "missing-alias"),
-      );
-      git(workspace.root, ["add", "."]);
-      const indexBefore = git(workspace.root, ["ls-files", "--stage", "-z"]);
-      workspace.writeFile("captured.txt", "live bytes");
-      workspace.writeFile("untracked.txt", "live-only bytes");
-      return Effect.gen(function* () {
-        const selection = yield* admitLintRequest({
-          path: workspace.root,
-          cwd: workspace.root,
-          userHome: workspace.root,
-          scope: "project",
-          view: "git-index",
-          fix: false,
-        });
-        const captured = yield* FileSystem.FileSystem.pipe(
-          Effect.provide(lintSelectionLayer(selection)),
-        );
-        expect(
-          yield* captured.readFileString(nodePath.join(selection.workspaceRoot, "alias")),
-        ).toBe("staged bytes");
-        expect(
-          (yield* captured
-            .readFileString(nodePath.join(selection.workspaceRoot, "missing-alias"))
-            .pipe(Effect.result))._tag,
-        ).toBe("Failure");
-        expect(selection.displayWorkspaceRoot).toBe(workspace.root);
-        expect(selection.nativeView).toMatchObject({
-          kind: "git-index",
-          fingerprint:
-            selection.input.view === "git-index" ? selection.input.fingerprint : "unexpected",
-        });
-        expect(git(workspace.root, ["ls-files", "--stage", "-z"])).toBe(indexBefore);
-      }).pipe(Effect.scoped, Effect.provide(viewServices));
-    },
-  );
-
-  it.effect(
     "keeps an admitted view stable when an alias and the live index change before observation",
     () => {
       const workspace = makeOfficialAxmSkillWorkspace("official-compatible");

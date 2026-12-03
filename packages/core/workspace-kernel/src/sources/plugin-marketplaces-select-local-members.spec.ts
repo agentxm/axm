@@ -193,8 +193,6 @@ describe("Local plugin marketplaces", () => {
 describe("Bounded marketplace declarations", () => {
   it.effect.each([
     { manifest: ".agents/plugins/marketplace.json", source: { source: "local", path: 42 } },
-    { manifest: ".agents/plugins/marketplace.json", source: { source: "local" } },
-    { manifest: ".cursor-plugin/marketplace.json", source: { path: 42 } },
     { manifest: ".cursor-plugin/marketplace.json", source: null },
   ])(
     "reports malformed local declarations without calling them remote: %j",

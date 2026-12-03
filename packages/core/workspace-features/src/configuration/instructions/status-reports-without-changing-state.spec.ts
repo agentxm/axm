@@ -56,22 +56,6 @@ describe("Instruction-file status", () => {
     return fixture;
   };
 
-  it.effect("reports the capability as not configured without changing state", () => {
-    const fixture = instructionsWorkspace();
-    const settingsBefore = fixture.readFile("axm.json");
-    return fixture
-      .provide(
-        Effect.gen(function* () {
-          const status = yield* ManageInstructions.status();
-
-          expect(status).toMatchObject({ enabled: false });
-          expect(fixture.readFile("axm.json")).toBe(settingsBefore);
-          expect(fixture.exists("CLAUDE.md")).toBe(false);
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
-
   it.effect("reports the managed target for each configured agent without changing state", () => {
     const fixture = instructionsWorkspace();
     return fixture

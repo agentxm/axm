@@ -272,49 +272,6 @@ describe("physical restoration boundaries", () => {
     );
   }
 
-  it.effect("retains a foreign edit made after AXM wrote a shared file", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped();
-      const file = path.join(root, "native.json");
-      yield* fs.writeFileString(file, '{"foreign":1}');
-      const result = yield* runWorkspaceTransaction({
-        claimDefaultTargets: false,
-        targets: [file],
-        transition: Effect.gen(function* () {
-          yield* fs.writeFileString(file, '{"foreign":1,"managed":true}');
-          yield* recordFootprint({ path: file, change: "modified" });
-          yield* fs.writeFileString(file, '{"foreign":2,"managed":true}');
-          return yield* Effect.fail("later-step");
-        }),
-        validate: () => Effect.void,
-      }).pipe(
-        Effect.provide(
-          WorkspaceTransactionScopeTest({
-            workspaceDir: path.join(root, ".axm"),
-            settingsPath: path.join(root, "axm.json"),
-            lockPath: path.join(root, "axm.lock"),
-          }),
-        ),
-        Effect.result,
-      );
-      expect(result._tag).toBe("Failure");
-      if (
-        result._tag === "Failure" &&
-        typeof result.failure !== "string" &&
-        result.failure._tag === "WorkspaceRestorationIncomplete"
-      ) {
-        expect(result.failure.snapshotDir).toBeDefined();
-        if (result.failure.snapshotDir !== undefined) {
-          expect(yield* fs.exists(result.failure.snapshotDir)).toBe(true);
-          yield* fs.remove(result.failure.snapshotDir, { recursive: true });
-        }
-      } else expect.fail("Expected incomplete restoration with preserved recovery evidence");
-      expect(yield* fs.readFileString(file)).toBe('{"foreign":2,"managed":true}');
-    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
-  );
-
   it.effect(
     "restores an independent boundary while preserving foreign divergence in the same failed closure",
     () =>

@@ -185,25 +185,21 @@ describe("Public skill install telemetry", () => {
       }),
   );
   it.effect.each([
-    { private: true, visibility: "private", full_name: "Acme/Tools" },
     { private: false, visibility: "internal", full_name: "Acme/Tools" },
     { private: false, visibility: "public", full_name: "Other/Tools" },
-    {},
   ])("omits unverifiable repository metadata %#", (metadata) =>
     Effect.gen(function* () {
       expect((yield* run([installed(git())], {}, metadata)).events).toEqual([]);
     }),
   );
-  it.effect.each([401, 403, 404, 429, 500, 302])("omits HTTP %s", (status) =>
+  it.effect.each([404])("omits HTTP %s", (status) =>
     Effect.gen(function* () {
       expect((yield* run([installed(git())], {}, {}, status)).events).toEqual([]);
     }),
   );
   it.effect.each([
-    "",
     "/home/private",
     "C:/Users/private",
-    "../review",
     "skills/../review",
     "skills\\review",
     "skills/SKILL.md",

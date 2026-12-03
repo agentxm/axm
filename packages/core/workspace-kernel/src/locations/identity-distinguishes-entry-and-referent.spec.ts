@@ -73,9 +73,9 @@ describe("native physical addresses", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect.each(["xdg", "vendor"] as const)(
+  it.effect.each(["xdg"] as const)(
     "refuses a declared %s root nested inside another workspace",
-    (kind) =>
+    () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -94,9 +94,7 @@ describe("native physical addresses", () => {
           { workspaceRoot: home, scope: "user" },
           {
             skillsDirectoryOverrides: {},
-            ...(kind === "xdg"
-              ? { xdgConfigRoot: nativeRoot }
-              : { userConfigRootOverrides: { "claude-code": nativeRoot } }),
+            xdgConfigRoot: nativeRoot,
           },
         );
         const refused = yield* assertNativeMutationWithinRoots(

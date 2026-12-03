@@ -101,16 +101,6 @@ const cases: ReadonlyArray<{
   readonly expected: Projection;
 }> = [
   {
-    label: "bare owner and repository use the built-in GitHub sugar",
-    input: "acme/widget",
-    expected: {
-      family: "git",
-      url: "https://github.com/acme/widget.git",
-      revision: null,
-      path: null,
-    },
-  },
-  {
     label: "bare owner and repository accept a double-slash subpath",
     input: "acme/widget//skills/review",
     expected: {

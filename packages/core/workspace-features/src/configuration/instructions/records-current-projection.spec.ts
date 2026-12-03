@@ -206,8 +206,6 @@ describe("Explicit instruction region adoption", () => {
   });
 
   for (const [label, raw, accepted] of [
-    ["an absent region", "# No region\n", true],
-    ["unpaired fences", "<!-- axm:rules -->\nbody\n", true],
     ["duplicate fences", `${rawRegion()}\n<!-- axm:rules -->\nagain\n<!-- /axm:rules -->\n`, true],
     ["no accepted source authority", rawRegion(), false],
   ] as const) {

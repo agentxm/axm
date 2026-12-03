@@ -44,93 +44,94 @@ describe("Telemetry failure isolation", () => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
 
-  for (const fail of [false, true]) {
-    for (const behavior of [
-      "success",
-      "reject",
-      "crash",
-      "stall",
-      "collection-failure",
-      "identity-failure",
-    ] as const) {
-      // A live clock exercises actual delivery deadlines alongside filesystem I/O.
-      it.live(
-        `${fail ? "failed" : "successful"} install preserves its result and files with ${behavior} telemetry`,
-        () =>
-          Effect.gen(function* () {
-            const operation = makeTelemetryOperation();
-            cleanups.push(operation.cleanup);
-            const capture = captureTelemetry();
-            const baseline = yield* operation.run({ client: capture.client, mode: "off", fail });
-            expect(baseline.exit._tag).toBe("Success");
-            expect(capture.requests).toHaveLength(0);
-            expect(baseline.exitCode).toBe(fail ? 3 : 0);
-            if (!fail) {
-              expect(baseline.settings).toContain("review");
-              expect(baseline.native).toContain("SYNTHETIC_EXTENSION_CONTENT_71");
-            }
-            let attempts = 0;
-            let finalized = 0;
-            const client =
-              behavior === "success" ||
-              behavior === "collection-failure" ||
-              behavior === "identity-failure"
-                ? capture.client
-                : HttpClient.make((request) =>
-                    Effect.sync(() => {
-                      attempts += 1;
-                    }).pipe(
-                      Effect.andThen(
-                        behavior === "reject"
-                          ? Effect.succeed(
-                              HttpClientResponse.fromWeb(
-                                request,
-                                new Response("unavailable", { status: 503 }),
-                              ),
-                            )
-                          : behavior === "crash"
-                            ? Effect.die("synthetic transport crash")
-                            : Effect.never,
-                      ),
-                      Effect.ensuring(
-                        Effect.sync(() => {
-                          finalized += 1;
-                        }),
-                      ),
+  // A failed install exercises every behavior cheaply. A successful install
+  // adds the skill-install sends and written files, so it keeps one delivery
+  // failure (a crashing transport) and identity failure, whose sends differ.
+  const rows = [
+    { fail: false, behavior: "crash" },
+    { fail: false, behavior: "identity-failure" },
+    ...(
+      ["success", "reject", "crash", "stall", "collection-failure", "identity-failure"] as const
+    ).map((behavior) => ({ fail: true, behavior })),
+  ] as const;
+  for (const { fail, behavior } of rows) {
+    // A live clock exercises actual delivery deadlines alongside filesystem I/O.
+    it.live(
+      `${fail ? "failed" : "successful"} install preserves its result and files with ${behavior} telemetry`,
+      () =>
+        Effect.gen(function* () {
+          const operation = makeTelemetryOperation();
+          cleanups.push(operation.cleanup);
+          const capture = captureTelemetry();
+          const baseline = yield* operation.run({ client: capture.client, mode: "off", fail });
+          expect(baseline.exit._tag).toBe("Success");
+          expect(capture.requests).toHaveLength(0);
+          expect(baseline.exitCode).toBe(fail ? 3 : 0);
+          if (!fail) {
+            expect(baseline.settings).toContain("review");
+            expect(baseline.native).toContain("SYNTHETIC_EXTENSION_CONTENT_71");
+          }
+          let attempts = 0;
+          let finalized = 0;
+          const client =
+            behavior === "success" ||
+            behavior === "collection-failure" ||
+            behavior === "identity-failure"
+              ? capture.client
+              : HttpClient.make((request) =>
+                  Effect.sync(() => {
+                    attempts += 1;
+                  }).pipe(
+                    Effect.andThen(
+                      behavior === "reject"
+                        ? Effect.succeed(
+                            HttpClientResponse.fromWeb(
+                              request,
+                              new Response("unavailable", { status: 503 }),
+                            ),
+                          )
+                        : behavior === "crash"
+                          ? Effect.die("synthetic transport crash")
+                          : Effect.never,
                     ),
-                  );
-            const observed = yield* operation.run({
-              client,
-              fail,
-              collectionFailure: behavior === "collection-failure",
-              ...(behavior === "identity-failure" ? { identityFailure: true } : {}),
-            });
-            expect(observed.exit._tag).toBe(baseline.exit._tag);
-            expect(observed.exitCode).toBe(baseline.exitCode);
-            expect(observed.files).toEqual(baseline.files);
-            expect(observed.receipts).toEqual(baseline.receipts);
-            expect(observed.docs).toEqual(baseline.docs);
-            expect(observed.settings).toBe(baseline.settings);
-            expect(observed.lock).toBe(baseline.lock);
-            expect(observed.native).toBe(baseline.native);
-            expect(observed.results).toEqual(baseline.results);
-            if (behavior === "identity-failure") {
-              // Without an installation identity no usage event is sent, and a
-              // failure is still reported, without one.
-              expect(capture.requests.map(({ url }) => url.replace(/^.*\/v1\//u, "/v1/"))).toEqual(
-                fail ? ["/v1/errors"] : [],
-              );
-              for (const { body } of capture.requests) {
-                expect(body).not.toHaveProperty("installationId");
-              }
+                    Effect.ensuring(
+                      Effect.sync(() => {
+                        finalized += 1;
+                      }),
+                    ),
+                  ),
+                );
+          const observed = yield* operation.run({
+            client,
+            fail,
+            collectionFailure: behavior === "collection-failure",
+            ...(behavior === "identity-failure" ? { identityFailure: true } : {}),
+          });
+          expect(observed.exit._tag).toBe(baseline.exit._tag);
+          expect(observed.exitCode).toBe(baseline.exitCode);
+          expect(observed.files).toEqual(baseline.files);
+          expect(observed.receipts).toEqual(baseline.receipts);
+          expect(observed.docs).toEqual(baseline.docs);
+          expect(observed.settings).toBe(baseline.settings);
+          expect(observed.lock).toBe(baseline.lock);
+          expect(observed.native).toBe(baseline.native);
+          expect(observed.results).toEqual(baseline.results);
+          if (behavior === "identity-failure") {
+            // Without an installation identity no usage event is sent, and a
+            // failure is still reported, without one.
+            expect(capture.requests.map(({ url }) => url.replace(/^.*\/v1\//u, "/v1/"))).toEqual(
+              fail ? ["/v1/errors"] : [],
+            );
+            for (const { body } of capture.requests) {
+              expect(body).not.toHaveProperty("installationId");
             }
-            if (behavior === "success") expect(capture.requests.length).toBeGreaterThanOrEqual(2);
-            if (behavior === "reject" || behavior === "crash" || behavior === "stall") {
-              expect(attempts).toBeGreaterThanOrEqual(2);
-              expect(finalized).toBe(attempts);
-            }
-          }),
-      );
-    }
+          }
+          if (behavior === "success") expect(capture.requests.length).toBeGreaterThanOrEqual(2);
+          if (behavior === "reject" || behavior === "crash" || behavior === "stall") {
+            expect(attempts).toBeGreaterThanOrEqual(2);
+            expect(finalized).toBe(attempts);
+          }
+        }),
+    );
   }
 });

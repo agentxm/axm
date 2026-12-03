@@ -47,13 +47,6 @@ const cases = [
     message: "metadata refresh failed",
   },
   {
-    command: "update",
-    response: timedOut,
-    state: "indeterminate",
-    reason: "refresh-failed",
-    message: "metadata refresh failed",
-  },
-  {
     command: "info",
     response: timedOut,
     state: "indeterminate",

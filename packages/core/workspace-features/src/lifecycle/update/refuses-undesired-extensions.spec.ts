@@ -15,12 +15,7 @@ import { writeLocalSkillPackage } from "../../testing/local-packages.js";
 import { makeFileRegistry, type FileRegistry } from "@agentxm/registry-client/testing";
 import { readSettings } from "../install/test-helpers.js";
 import { applyInstall, installRequest } from "../../testing/install-world.js";
-import {
-  applyUpdate,
-  expectResolved,
-  previewUpdate,
-  targetedUpdateRequest,
-} from "./test-helpers.js";
+import { applyUpdate, expectResolved, targetedUpdateRequest } from "./test-helpers.js";
 
 export const specification = defineSpecification({
   requirement: "cli/update/refuses-undesired-extensions",
@@ -132,47 +127,40 @@ describe("Update an extension the workspace does not desire", () => {
       expect(workspace.readFile(`.agents/skills/${NEIGHBOR}/SKILL.md`)).toBe(canonical);
     });
 
-  it.effect.each([{ mode: "preview" }, { mode: "apply" }] as const)(
-    "refuses an available but undesired Pack in $mode without acquiring its closure",
-    ({ mode }) => {
-      const { workspace, registry } = world();
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            yield* packAndInstalledNeighbor(workspace, registry);
-            const before = workspace.snapshot();
-            const registryBefore = snapshotDirectory(registry.root);
+  it.effect("refuses an available but undesired Pack without acquiring its closure", () => {
+    const { workspace, registry } = world();
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          yield* packAndInstalledNeighbor(workspace, registry);
+          const before = workspace.snapshot();
+          const registryBefore = snapshotDirectory(registry.root);
 
-            const resolution = expectResolved(
-              yield* (mode === "preview" ? previewUpdate : applyUpdate)(
-                targetedUpdateRequest({ source: TOOLKIT }),
-              ),
-            );
+          const resolution = expectResolved(
+            yield* applyUpdate(targetedUpdateRequest({ source: TOOLKIT })),
+          );
 
-            expect(deriveOperationOutcome(resolution)).toBe("blocked");
-            expect(resolution.blocking).toMatchObject({
-              class: "precondition-unmet",
-              subject: TOOLKIT,
-            });
-            expect(resolution.units).toEqual([]);
-            // Nothing of the closure was acquired: neither the Pack's own
-            // content nor the member it would have brought with it.
-            expect(workspace.exists(packRelease(registry))).toBe(false);
-            expect(workspace.exists(MEMBER_PROJECTION)).toBe(false);
-            expect(workspace.exists(fileRegistryPackagePath(registry, "packs", "toolkit"))).toBe(
-              false,
-            );
-            expect(workspace.exists(fileRegistryPackagePath(registry, "skills", MEMBER))).toBe(
-              false,
-            );
-            expect(workspace.exists(`.agents/skills/${MEMBER}`)).toBe(false);
-            expect(workspace.snapshot()).toEqual(before);
-            expect(snapshotDirectory(registry.root)).toEqual(registryBefore);
-          }),
-        )
-        .pipe(Effect.provide(NodeServices.layer));
-    },
-  );
+          expect(deriveOperationOutcome(resolution)).toBe("blocked");
+          expect(resolution.blocking).toMatchObject({
+            class: "precondition-unmet",
+            subject: TOOLKIT,
+          });
+          expect(resolution.units).toEqual([]);
+          // Nothing of the closure was acquired: neither the Pack's own
+          // content nor the member it would have brought with it.
+          expect(workspace.exists(packRelease(registry))).toBe(false);
+          expect(workspace.exists(MEMBER_PROJECTION)).toBe(false);
+          expect(workspace.exists(fileRegistryPackagePath(registry, "packs", "toolkit"))).toBe(
+            false,
+          );
+          expect(workspace.exists(fileRegistryPackagePath(registry, "skills", MEMBER))).toBe(false);
+          expect(workspace.exists(`.agents/skills/${MEMBER}`)).toBe(false);
+          expect(workspace.snapshot()).toEqual(before);
+          expect(snapshotDirectory(registry.root)).toEqual(registryBefore);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
 
   // An admission control: real Pack update must still run once this workspace
   // desires the Pack. Advancement policy remains owned by

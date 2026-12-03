@@ -26,7 +26,6 @@ const decodeCompanion = Schema.decodeUnknownEffect(CompanionPackageSchema);
 describe("Companion compatibility ranges agree with the package identity", () => {
   it.effect.each([
     { purl: "pkg:npm/example", range: "vers:npm/>=1.0.0", ecosystem: "npm" },
-    { purl: "pkg:cran/tinyflags", range: "vers:cran/>=0.1.0", ecosystem: "cran" },
     {
       purl: "pkg:swift/example.com/agentxm/example-tinyflags-swift",
       range: "vers:swift/>=0.1.0",

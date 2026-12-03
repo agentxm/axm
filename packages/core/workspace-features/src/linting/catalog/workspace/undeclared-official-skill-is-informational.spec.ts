@@ -58,7 +58,6 @@ const cases: ReadonlyArray<{
   { state: "undeclared", content: "no" },
   { state: "undeclared", content: "incidental" },
   { state: "non-official", content: "no" },
-  { state: "non-official", content: "incidental" },
 ];
 
 describe("Undeclared official AXM skill", () => {

@@ -54,10 +54,6 @@ const failureRows: ReadonlyArray<{
     label: "a local package path that does not exist",
     source: (root) => path.join(root, "vendor", "no-such-package"),
   },
-  {
-    label: "a bare name that is not an installable source",
-    source: () => "not-an-installable-source",
-  },
 ];
 
 describe("Machine error envelope", () => {

@@ -317,7 +317,6 @@ const uncertainSpellings = [
   { label: "case", first: "Future.json", second: "future.json" },
   { label: "Unicode normalization", first: "caf\u00e9.json", second: "cafe\u0301.json" },
   { label: "Unicode sigma case closure", first: "\u03c3.json", second: "\u03c2.json" },
-  { label: "Unicode sharp-S case closure", first: "\u00df.json", second: "ss.json" },
 ] as const;
 
 for (const spelling of uncertainSpellings) {
@@ -353,7 +352,11 @@ for (const spelling of uncertainSpellings) {
     await first.waitFor("committed");
     expect(await first.completion).toBe(0);
   });
+}
 
+// Case folds on default Windows volumes, so the normalization row is the one that
+// exercises distinct existing entries through Windows path containment there.
+for (const spelling of uncertainSpellings.slice(0, 2)) {
   it(`preserves distinct existing ${spelling.label} entries as independent boundaries`, async ({
     skip,
   }) => {

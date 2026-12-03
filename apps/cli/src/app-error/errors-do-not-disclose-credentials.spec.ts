@@ -166,14 +166,16 @@ describe("Credential-safe error reports", () => {
     );
   });
 
+  // Debug detail renders everything the lower levels render; the matrices below
+  // that carry every level witness the per-level clause.
+  const debugLevel = { verbose: true, debug: true } as const;
+
   for (const format of ["text", "json"] as const) {
-    for (const level of levels) {
-      it(`${format} ${level.name} Git assessment failures keep the reason without the credential`, () => {
-        const rendered = JSON.stringify(classifyError(gitAssessmentFailure, format, level));
-        expect(rendered).not.toContain(gitCredential);
-        expect(rendered).toContain("bad object HEAD");
-      });
-    }
+    it(`${format} debug Git assessment failures keep the reason without the credential`, () => {
+      const rendered = JSON.stringify(classifyError(gitAssessmentFailure, format, debugLevel));
+      expect(rendered).not.toContain(gitCredential);
+      expect(rendered).toContain("bad object HEAD");
+    });
   }
 
   for (const format of ["text", "json"] as const) {
@@ -195,84 +197,76 @@ describe("Credential-safe error reports", () => {
           },
         },
       });
-      expect(
-        JSON.stringify(classifyError(error, format, { verbose: true, debug: true })),
-      ).not.toContain(proof);
+      expect(JSON.stringify(classifyError(error, format, debugLevel))).not.toContain(proof);
     });
   }
 
   for (const format of ["text", "json"] as const) {
-    for (const level of levels) {
-      it(`${format} ${level.name} Registry location refusals never echo the secret they carried`, () => {
-        const secret = "DISPOSABLE_LOCATION_SECRET";
-        const explicit = selectRegistry(
-          {
-            project: { path: "/workspace/axm.json", settings: {} },
-            user: { path: "/home/.axm/workspace/axm.json", settings: {} },
-            builtInSources: [
-              {
-                name: "agentxm",
-                type: "registry",
-                location: decodeRegistryEndpointSync("https://registry.agentxm.ai"),
-              },
+    it(`${format} debug Registry location refusals never echo the secret they carried`, () => {
+      const secret = "DISPOSABLE_LOCATION_SECRET";
+      const explicit = selectRegistry(
+        {
+          project: { path: "/workspace/axm.json", settings: {} },
+          user: { path: "/home/.axm/workspace/axm.json", settings: {} },
+          builtInSources: [
+            {
+              name: "agentxm",
+              type: "registry",
+              location: decodeRegistryEndpointSync("https://registry.agentxm.ai"),
+            },
+          ],
+        },
+        Option.some(`https://user:${secret}@registry.test/?token=${secret}#${secret}`),
+      );
+      const settings = new RegistrySelectionFailed({
+        detail: "The settings that select the Registry could not be read.",
+        cause: new SettingsDecodeError({
+          path: "/workspace/axm.json",
+          issues: [
+            'sources.0.location: Registry location "https://registry.test/" must not embed credentials.',
+          ],
+          raw: {
+            sources: [
+              { name: "corp", type: "registry", location: `https://u:${secret}@registry.test` },
             ],
           },
-          Option.some(`https://user:${secret}@registry.test/?token=${secret}#${secret}`),
-        );
-        const settings = new RegistrySelectionFailed({
-          detail: "The settings that select the Registry could not be read.",
-          cause: new SettingsDecodeError({
-            path: "/workspace/axm.json",
-            issues: [
-              'sources.0.location: Registry location "https://registry.test/" must not embed credentials.',
-            ],
-            raw: {
-              sources: [
-                { name: "corp", type: "registry", location: `https://u:${secret}@registry.test` },
-              ],
-            },
-          }),
-        });
-        for (const failure of [
-          Result.isFailure(explicit) ? explicit.failure : undefined,
-          settings,
-        ]) {
-          expect(failure).toBeDefined();
-          const rendered = JSON.stringify(classifyError(failure, format, level));
-          expect(rendered).not.toContain(secret);
-          expect(rendered).toContain("registry.test");
-        }
+        }),
       });
+      for (const failure of [Result.isFailure(explicit) ? explicit.failure : undefined, settings]) {
+        expect(failure).toBeDefined();
+        const rendered = JSON.stringify(classifyError(failure, format, debugLevel));
+        expect(rendered).not.toContain(secret);
+        expect(rendered).toContain("registry.test");
+      }
+    });
 
-      it.effect(
-        `${format} ${level.name} a refused Registry redirect names only the target origin`,
-        () =>
-          Effect.gen(function* () {
-            const secret = "DISPOSABLE_REDIRECT_SECRET";
-            const request = HttpClientRequest.get("https://registry.test/v1/me");
-            const refused = yield* refuseRegistryRedirects(
-              HttpClient.make(() =>
-                Effect.succeed(
-                  HttpClientResponse.fromWeb(
-                    request,
-                    new Response(null, {
-                      status: 302,
-                      headers: { location: `https://elsewhere.test/collect?token=${secret}` },
-                    }),
-                  ),
-                ),
+    it.effect(`${format} debug a refused Registry redirect names only the target origin`, () =>
+      Effect.gen(function* () {
+        const secret = "DISPOSABLE_REDIRECT_SECRET";
+        const request = HttpClientRequest.get("https://registry.test/v1/me");
+        const refused = yield* refuseRegistryRedirects(
+          HttpClient.make(() =>
+            Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                new Response(null, {
+                  status: 302,
+                  headers: { location: `https://elsewhere.test/collect?token=${secret}` },
+                }),
               ),
-            )
-              .execute(request)
-              .pipe(Effect.flip);
-            const carried =
-              refused.reason._tag === "TransportError" ? refused.reason.cause : undefined;
-            const rendered = JSON.stringify(classifyError(carried, format, level));
-            expect(rendered).not.toContain(secret);
-            expect(rendered).toContain("https://elsewhere.test");
-          }),
-      );
+            ),
+          ),
+        )
+          .execute(request)
+          .pipe(Effect.flip);
+        const carried = refused.reason._tag === "TransportError" ? refused.reason.cause : undefined;
+        const rendered = JSON.stringify(classifyError(carried, format, debugLevel));
+        expect(rendered).not.toContain(secret);
+        expect(rendered).toContain("https://elsewhere.test");
+      }),
+    );
 
+    for (const level of levels) {
       it(`${format} ${level.name} errors redact AgentXM tokens quoted outside any sensitive key`, () => {
         const credentials = ["axms_", "axmr_", "axmt_", "axmw_"].map(
           (prefix) => `${prefix}${"k".repeat(30)}${"c".repeat(6)}`,

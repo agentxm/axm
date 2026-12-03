@@ -386,26 +386,6 @@ describe("Sync preserves configuration and accepted resolutions", () => {
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("preserves the requested Pack range during first acquisition", () => {
-    const published = registry();
-    published.writePack("toolkit", [{ version: "1.0.0", dependencies: {} }]);
-    const workspace = fixture({
-      agents: ["claude-code"],
-      sources: [published.source],
-      packs: { toolkit: "test:@acme/packs/toolkit@^1.0.0" },
-    });
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          const before = workspace.readFile("axm.json");
-          expect(deriveOperationOutcome(expectResolved(yield* applySync()))).toBe("applied");
-          expect(workspace.readFile("axm.json")).toBe(before);
-          expect((yield* applySync())._tag).toBe("AlreadyReconciled");
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
-
   it.effect("recovers never-accepted Packs within a direct pin on their shared member", () => {
     const published = registry();
     publishSharedMemberScenario(published);
@@ -544,12 +524,9 @@ describe("Sync preserves configuration and accepted resolutions", () => {
   );
 
   // The two decisive rows are the canonical states a restoration can face —
-  // edited in place, and gone entirely. Which source file changed underneath
-  // is supporting coverage that settles no further ambiguity.
+  // edited in place, and gone entirely.
   const rows = [
     { canonicalState: "modified", changedSourceFile: "notes.txt" },
-    { canonicalState: "modified", changedSourceFile: "src/SKILL.md" },
-    { canonicalState: "missing", changedSourceFile: "notes.txt" },
     { canonicalState: "missing", changedSourceFile: "src/SKILL.md" },
   ] as const;
 

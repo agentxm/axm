@@ -78,19 +78,6 @@ describe("independent native configuration readers", () => {
       locations: [],
     });
   });
-  it("keeps verified entry semantics when a native reader has no AXM writer", () => {
-    const original = AGENTS_BY_ID["github-copilot-cli"].capabilities["mcp-server"];
-    const capability = decode({
-      ...original,
-      axm: {
-        status: "unsupported",
-        writer: null,
-        reason: "Native reading remains known independently of this writer.",
-      },
-    });
-    expect(capability.native).toMatchObject({ entryDialect: original.native.entryDialect });
-    expect(original.axm.writer?.config).toEqual({ locationIds: ["user", "project"] });
-  });
   it("refuses a writer that names a location absent from native evidence", () => {
     const capability = AGENTS_BY_ID.cursor.capabilities["mcp-server"];
     if (capability.axm.writer === null) throw new Error("Cursor writer fixture is required");

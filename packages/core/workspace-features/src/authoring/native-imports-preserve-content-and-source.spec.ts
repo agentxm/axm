@@ -101,9 +101,12 @@ describe("Importing native instructions", () => {
     },
   ] as const;
 
+  // A new Subagent starts from the request alone. A Skill keeps its undeclared
+  // default and every existing declaration; a request over an existing
+  // declaration already shows an explicit request enabling it.
   for (const type of importable)
-    for (const row of activations.filter(
-      (row) => type.type === "skill" || row.configured === undefined,
+    for (const row of activations.filter((row) =>
+      type.type === "skill" ? row.activation !== "requested" : row.configured === undefined,
     ))
       it.effect(`imports a ${type.type} with ${row.activation} activation`, () =>
         Effect.gen(function* () {

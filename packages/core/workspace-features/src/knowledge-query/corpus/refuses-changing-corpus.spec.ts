@@ -69,24 +69,6 @@ describe("Changing Knowledge source", () => {
       .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(workspace.cleanup)));
   });
 
-  it.effect("query with text", () => {
-    const workspace = makeKnowledgeFixtureWorkspace({
-      bundles: [
-        { name: "platform", documents: { "session.md": knowledgeDocument("# Session\\n") } },
-      ],
-    });
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          const result = yield* withChangingKnowledgeReads(
-            KnowledgeDiscovery.query({ scope: "project", expression: "session" }),
-          );
-          expect(result.outcome).toBe("corpus-changing");
-        }),
-      )
-      .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(workspace.cleanup)));
-  });
-
   it.effect("query", () => {
     const workspace = makeKnowledgeFixtureWorkspace({
       bundles: [

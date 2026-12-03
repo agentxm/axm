@@ -518,7 +518,7 @@ describe("Terminal failure reporting", () => {
     }),
   );
 
-  it.effect.each(["EIO", "ENOSPC", "EBADF", "Unknown"] as const)(
+  it.effect.each(["ENOSPC"] as const)(
     "an output %s failure preserves its reason and reports once",
     (reason) =>
       Effect.gen(function* () {

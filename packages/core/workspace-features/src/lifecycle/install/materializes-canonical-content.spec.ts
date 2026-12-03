@@ -108,7 +108,9 @@ describe("Install materializes canonical content", () => {
       .pipe(Effect.provide(NodeServices.layer));
   });
 
-  it.effect.each(localLifecycleRows)(
+  // Each non-skill kind acquires through its own manager; the skill examples
+  // above cover the skill manager.
+  it.effect.each(localLifecycleRows.filter((row) => row.label !== "skill"))(
     "materializes the source content for a local $label",
     ({ type, label, writePackage, canonicalFile }) => {
       const { workspace, cleanup } = makeInstallWorld();

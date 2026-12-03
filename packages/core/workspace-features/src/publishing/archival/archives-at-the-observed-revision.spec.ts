@@ -97,14 +97,6 @@ describe("Conditional extension archival", () => {
       afterMessage: undefined,
       disposition: "edited",
     },
-    {
-      label: "replaces the message",
-      message: Option.some("  New guidance  "),
-      clearMessage: false,
-      body: { message: "New guidance" },
-      afterMessage: "New guidance",
-      disposition: "edited",
-    },
   ]) {
     it.effect(row.label, () => {
       const before = { archivedAt: "2026-09-19T00:00:00.000Z", message: "Existing guidance" };

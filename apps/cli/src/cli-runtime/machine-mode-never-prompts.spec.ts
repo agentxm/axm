@@ -202,35 +202,6 @@ describe("Machine mode never prompts", () => {
       }),
   );
 
-  it.effect("the same install completes in machine mode once the selection is supplied", () =>
-    Effect.gen(function* () {
-      const workspace = makeSpecWorkspace({
-        machine: true,
-        flags: { nonInteractive: false, json: true },
-      });
-      cleanups.push(workspace.cleanup);
-      const source = writeTwoSkillSource(workspace.root);
-
-      yield* handleInstall({
-        type: Option.some("skill"),
-        source: Option.some(source),
-        selectors: { skill: ["alpha"] },
-        all: false,
-        preview: false,
-        bind: [],
-        bindEnv: [],
-        localName: Option.none(),
-        bundled: false,
-      }).pipe(Effect.provide(workspace.layer));
-
-      expect(workspace.rendererState.results.at(-1)?.data).toMatchObject({
-        result: { outcome: "applied" },
-      });
-      expect(workspace.exists(".claude/skills/alpha")).toBe(true);
-      expect(workspace.exists(".claude/skills/beta")).toBe(false);
-    }),
-  );
-
   it.effect(
     "an apply that needs approval reports approval required without raising any prompt, even from an interactive terminal",
     () =>

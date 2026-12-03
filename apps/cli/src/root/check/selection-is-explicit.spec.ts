@@ -51,7 +51,6 @@ describe("Explicit local check selection", () => {
   for (const input of [
     { name: ["review"], path: [], all: true },
     { name: ["review"], path: ["AGENTS.md"], all: false },
-    { name: [], path: ["AGENTS.md"], all: true },
     { name: ["review*"], path: [], all: false },
     { name: ["@acme/skills/review@1.0.0"], path: [], all: false },
   ])

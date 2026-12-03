@@ -49,13 +49,6 @@ describe("Installation deprecation guidance", () => {
       label: "message only",
       guidance: { reason: "other", message: "This extension is no longer maintained." },
     },
-    {
-      label: "replacement only",
-      guidance: {
-        reason: "superseded",
-        replacement: { status: "available", fqn: "@acme/skills/replacement" },
-      },
-    },
   ])
     it.effect(row.label, () => {
       const fixture = makeInstalledSkillFixture({

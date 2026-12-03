@@ -82,18 +82,22 @@ const settingsFaults = [
   },
 ] as const;
 
-const settingsRows: ReadonlyArray<FaultRow> = (["project", "user"] as const).flatMap((owner) =>
-  settingsFaults.map((entry): FaultRow => ({
-    fault: `${owner} settings with ${entry.fault}`,
-    file: owner === "project" ? "project-settings" : "user-settings",
-    write: entry.write,
-    tag: entry.tag,
-    // Nothing about a malformed settings file is recoverable by advancing
-    // state: the file itself is what must be corrected.
-    recovery: "repair",
-    category: entry.tag === "SettingsIoError" ? "unavailable" : "validation",
-  })),
-);
+// The user file differs only in its path; one fault shows the gate reads it too.
+const settingsCases = [
+  ...settingsFaults.map((entry) => ["project", entry] as const),
+  ["user", settingsFaults[0]] as const,
+];
+
+const settingsRows: ReadonlyArray<FaultRow> = settingsCases.map(([owner, entry]): FaultRow => ({
+  fault: `${owner} settings with ${entry.fault}`,
+  file: owner === "project" ? "project-settings" : "user-settings",
+  write: entry.write,
+  tag: entry.tag,
+  // Nothing about a malformed settings file is recoverable by advancing
+  // state: the file itself is what must be corrected.
+  recovery: "repair",
+  category: entry.tag === "SettingsIoError" ? "unavailable" : "validation",
+}));
 
 const lockfileVersionRows: ReadonlyArray<FaultRow> = (["project", "user"] as const).map(
   (scope): FaultRow => {

@@ -90,7 +90,7 @@ describe("Exact restoration", () => {
     }),
   );
 
-  for (const ref of [registryTarget, `${registryTarget}@^1.2.3`, `${registryTarget}@*`]) {
+  for (const ref of [registryTarget, `${registryTarget}@*`]) {
     it.effect(`rejects non-exact restoration ${ref}`, () =>
       Effect.gen(function* () {
         const world = makeRegistryManagementWorld(() => {

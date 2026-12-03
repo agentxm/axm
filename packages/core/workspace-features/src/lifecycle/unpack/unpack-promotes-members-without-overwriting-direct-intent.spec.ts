@@ -44,7 +44,9 @@ describe("Unpacking a pack", () => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
 
-  for (const direct of [false, true])
+  // One member already has a direct declaration and the other does not, so
+  // this example both retains existing intent and promotes a bare member.
+  for (const direct of [true])
     it.effect(`preserves members with existing direct declarations=${direct}`, () => {
       const world = makePackWorld(cleanups);
       const directEntry = { source: `@acme/skills/review@${MEMBER_VERSION}`, enabled: false };

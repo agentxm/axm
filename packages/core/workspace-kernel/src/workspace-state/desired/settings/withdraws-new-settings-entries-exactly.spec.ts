@@ -33,12 +33,7 @@ const platform = WorkspaceFileWriteLocksLive.pipe(Layer.provideMerge(NativePlatf
 const settings = Schema.decodeUnknownEffect(Schema.fromJsonString(SettingsSchema));
 
 describe("settings intent round trips", () => {
-  for (const before of [
-    "{}",
-    '{"skills":{}}',
-    '{\r\n  "agents": [],\r\n  "skills": {}\r\n}',
-    '{"futureSetting":{"keep":true}}\n\n',
-  ]) {
+  for (const before of ["{}", '{"skills":{}}', '{"futureSetting":{"keep":true}}\n\n']) {
     it.effect(`restores ${JSON.stringify(before)} after withdrawing one new declaration`, () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;

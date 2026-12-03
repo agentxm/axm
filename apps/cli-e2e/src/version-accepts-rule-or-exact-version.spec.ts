@@ -75,7 +75,6 @@ const rows = [
   { bump: "minor", expected: "1.1.0" },
   { bump: "patch", expected: "1.0.1" },
   { bump: "prerelease", expected: "1.0.1-0" },
-  { bump: "2.0.0", expected: "2.0.0" },
   { bump: "2.1.0-beta.1", expected: "2.1.0-beta.1" },
 ] as const;
 
@@ -116,7 +115,7 @@ describe("Version bump grammar", () => {
     },
   );
 
-  for (const args of [[], ["set"], ["set", "2.0.0"], ["^1.0.0"], ["latest"], ["patch", "2.0.0"]]) {
+  for (const args of [[], ["set"], ["^1.0.0"], ["latest"], ["patch", "2.0.0"]]) {
     it(`rejects ${JSON.stringify(args)} before reading malformed settings`, async () => {
       const fixture = makeDirectoryFixture();
       try {

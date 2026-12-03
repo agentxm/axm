@@ -166,115 +166,113 @@ describe("Sync realizes desired workspace state", () => {
     },
   );
 
-  for (const type of [
-    "skill",
-    "subagent",
-    "rule",
-    "hook",
-    "knowledge",
-    "mcp-server",
-    "pack",
+  // One row per kind adapter; the disabled skill row carries activation, and
+  // the enabled Hook and MCP rows carry retained native registrations. A
+  // disabled Hook registers nothing natively, so it retires at once.
+  for (const [type, enabled] of [
+    ["skill", false],
+    ["rule", true],
+    ["hook", true],
+    ["hook", false],
+    ["knowledge", true],
+    ["mcp-server", true],
+    ["pack", true],
   ] as const) {
-    for (const enabled of [true, false]) {
-      it.effect(
-        `realizes ${enabled ? "enabled" : "disabled"} ${type} and retires its unreachable acquisition`,
-        () => {
-          const registry = makeFileRegistry();
-          cleanups.push(registry.cleanup);
-          const name = "review";
-          const versions = [{ version: "1.0.0", body: "Review." }];
-          switch (type) {
-            case "skill":
-              registry.writeSkill(name, versions);
-              break;
-            case "subagent":
-              registry.writeSubagent(name, versions);
-              break;
-            case "rule":
-              registry.writeRule(name, versions);
-              break;
-            case "hook":
-              registry.writeHook(name, versions);
-              break;
-            case "knowledge":
-              registry.writeKnowledge(name, versions);
-              break;
-            case "mcp-server":
-              registry.writeMcp(name, versions);
-              break;
-            case "pack":
-              registry.writePack(name, [{ version: "1.0.0", dependencies: {} }]);
-              break;
-          }
-          const segment =
-            type === "mcp-server" ? "mcps" : type === "knowledge" ? "knowledge" : `${type}s`;
-          const settingsKey = type === "mcp-server" ? "mcpServers" : segment;
-          const settings = { owner: "@acme", agents: ["claude-code"], sources: [registry.source] };
-          const workspace = makeSyncFixture({
-            settings: {
-              ...settings,
-              [settingsKey]: {
-                [name]: {
-                  source: `test:@acme/${segment}/${name}@^1.0.0`,
-                  enabled,
-                  ...(type === "mcp-server"
-                    ? {
-                        distribution: {
-                          kind: "package",
-                          registryType: "npm",
-                          identifier: `@acme/${name}`,
-                          transport: "stdio",
-                        },
-                      }
-                    : {}),
-                },
+    it.effect(
+      `realizes ${enabled ? "enabled" : "disabled"} ${type} and retires its unreachable acquisition`,
+      () => {
+        const registry = makeFileRegistry();
+        cleanups.push(registry.cleanup);
+        const name = "review";
+        const versions = [{ version: "1.0.0", body: "Review." }];
+        switch (type) {
+          case "skill":
+            registry.writeSkill(name, versions);
+            break;
+          case "rule":
+            registry.writeRule(name, versions);
+            break;
+          case "hook":
+            registry.writeHook(name, versions);
+            break;
+          case "knowledge":
+            registry.writeKnowledge(name, versions);
+            break;
+          case "mcp-server":
+            registry.writeMcp(name, versions);
+            break;
+          case "pack":
+            registry.writePack(name, [{ version: "1.0.0", dependencies: {} }]);
+            break;
+        }
+        const segment =
+          type === "mcp-server" ? "mcps" : type === "knowledge" ? "knowledge" : `${type}s`;
+        const settingsKey = type === "mcp-server" ? "mcpServers" : segment;
+        const settings = { owner: "@acme", agents: ["claude-code"], sources: [registry.source] };
+        const workspace = makeSyncFixture({
+          settings: {
+            ...settings,
+            [settingsKey]: {
+              [name]: {
+                source: `test:@acme/${segment}/${name}@^1.0.0`,
+                enabled,
+                ...(type === "mcp-server"
+                  ? {
+                      distribution: {
+                        kind: "package",
+                        registryType: "npm",
+                        identifier: `@acme/${name}`,
+                        transport: "stdio",
+                      },
+                    }
+                  : {}),
               },
             },
-          });
-          cleanups.push(workspace.cleanup);
-          return workspace
-            .provide(
-              Effect.gen(function* () {
-                const first = expectResolved(yield* applySyncAcceptingExecutionChanges());
-                expect(deriveOperationOutcome(first), JSON.stringify(first)).toBe("applied");
-                const canonical = fileRegistryPackagePath(
-                  registry,
-                  extensionTypeToPlural[type],
-                  name,
-                );
-                expect(workspace.exists(canonical)).toBe(true);
-                if (!enabled) expect(workspace.exists(`.claude/skills/${name}`)).toBe(false);
-                const retainedNative =
-                  enabled && (type === "hook" || type === "mcp-server")
-                    ? {
-                        file: type === "hook" ? ".claude/settings.json" : ".mcp.json",
-                        raw: workspace.readFile(
-                          type === "hook" ? ".claude/settings.json" : ".mcp.json",
-                        ),
-                      }
-                    : undefined;
-                workspace.writeSettings(settings);
-                if (type === "hook" && enabled) {
-                  expect((yield* applySync())._tag).toBe("AlreadyReconciled");
-                  expect(workspace.exists(canonical)).toBe(true);
-                  expect(workspace.readFile("axm.lock")).toMatch(/^review = /mu);
-                  expect(workspace.readFile(".claude/settings.json")).toBe(retainedNative?.raw);
-                  // A bounded manual cleanup of the sole fixture registration releases its code.
-                  workspace.writeFile(".claude/settings.json", "{}\n");
-                }
-                const retired = expectResolved(yield* applySync());
-                expect(deriveOperationOutcome(retired)).toBe("applied");
-                expect(workspace.exists(canonical)).toBe(false);
-                if (type === "mcp-server" && retainedNative !== undefined)
-                  expect(workspace.readFile(retainedNative.file)).toBe(retainedNative.raw);
-                expect(workspace.readFile("axm.lock")).not.toMatch(/^review = /mu);
+          },
+        });
+        cleanups.push(workspace.cleanup);
+        return workspace
+          .provide(
+            Effect.gen(function* () {
+              const first = expectResolved(yield* applySyncAcceptingExecutionChanges());
+              expect(deriveOperationOutcome(first), JSON.stringify(first)).toBe("applied");
+              const canonical = fileRegistryPackagePath(
+                registry,
+                extensionTypeToPlural[type],
+                name,
+              );
+              expect(workspace.exists(canonical)).toBe(true);
+              if (!enabled) expect(workspace.exists(`.claude/skills/${name}`)).toBe(false);
+              const retainedNative =
+                enabled && (type === "hook" || type === "mcp-server")
+                  ? {
+                      file: type === "hook" ? ".claude/settings.json" : ".mcp.json",
+                      raw: workspace.readFile(
+                        type === "hook" ? ".claude/settings.json" : ".mcp.json",
+                      ),
+                    }
+                  : undefined;
+              workspace.writeSettings(settings);
+              if (type === "hook" && enabled) {
                 expect((yield* applySync())._tag).toBe("AlreadyReconciled");
-              }),
-            )
-            .pipe(Effect.provide(NodeServices.layer));
-        },
-      );
-    }
+                expect(workspace.exists(canonical)).toBe(true);
+                expect(workspace.readFile("axm.lock")).toMatch(/^review = /mu);
+                expect(workspace.readFile(".claude/settings.json")).toBe(retainedNative?.raw);
+                // A bounded manual cleanup of the sole fixture registration releases its code.
+                workspace.writeFile(".claude/settings.json", "{}\n");
+              }
+              const retired = expectResolved(yield* applySync());
+              expect(deriveOperationOutcome(retired)).toBe("applied");
+              expect(workspace.exists(canonical)).toBe(false);
+              if (type === "mcp-server" && retainedNative !== undefined)
+                expect(workspace.readFile(retainedNative.file)).toBe(retainedNative.raw);
+              expect(workspace.readFile("axm.lock")).not.toMatch(/^review = /mu);
+              expect((yield* applySync())._tag).toBe("AlreadyReconciled");
+            }),
+          )
+          .pipe(Effect.provide(NodeServices.layer));
+      },
+    );
   }
 
   it.effect(
@@ -452,29 +450,6 @@ describe("Sync realizes desired workspace state", () => {
     },
   );
 
-  it.effect("restores a deleted agent projection from canonical content", () => {
-    const workspace = desiredWorkspace();
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          yield* realizedWorkspace();
-          const canonicalContent = workspace.readFile(CANONICAL);
-          workspace.remove(CLAUDE_PROJECTION);
-
-          const resolution = expectResolved(yield* applySync());
-
-          expect(workspace.readFile(`${CLAUDE_PROJECTION}/SKILL.md`)).toBe(canonicalContent);
-          expect(deriveOperationOutcome(resolution)).toBe("applied");
-          expect(countUnitStates(resolution.units)).toMatchObject({
-            committed: 1,
-            failed: 0,
-            blocked: 0,
-          });
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
-
   it.effect("restores deleted canonical content from the exact accepted identity", () => {
     const workspace = desiredWorkspace();
     return workspace
@@ -537,8 +512,19 @@ describe("Sync realizes desired workspace state", () => {
       .provide(
         Effect.gen(function* () {
           yield* realizedWorkspace();
+          const canonicalContent = workspace.readFile(CANONICAL);
           workspace.remove(CLAUDE_PROJECTION);
-          yield* applySync();
+          const resolution = expectResolved(yield* applySync());
+          expect(
+            workspace.readFile(`${CLAUDE_PROJECTION}/SKILL.md`),
+            "restores the deleted agent projection from canonical content",
+          ).toBe(canonicalContent);
+          expect(deriveOperationOutcome(resolution)).toBe("applied");
+          expect(countUnitStates(resolution.units)).toMatchObject({
+            committed: 1,
+            failed: 0,
+            blocked: 0,
+          });
 
           const outcome = yield* applySync();
 

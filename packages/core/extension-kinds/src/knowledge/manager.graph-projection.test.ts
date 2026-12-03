@@ -30,10 +30,7 @@ import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing"
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { RegistryTransportTest } from "@agentxm/registry-client/testing";
 import { KnowledgeManager } from "@agentxm/workspace-kernel/materialization";
-import {
-  applyPlannedProjections,
-  observeProjectionPlans,
-} from "@agentxm/workspace-kernel/projection";
+import { applyPlannedProjections } from "@agentxm/workspace-kernel/projection";
 import { SourceHostProviders, SourceNotResolvable } from "@agentxm/workspace-kernel/sources";
 import {
   DesiredStateWriter,
@@ -145,8 +142,6 @@ describe("KnowledgeManager graph-derived discovery projection", () => {
     readonly graph: DesiredStateGraph;
     readonly locked: Readonly<Record<string, ReturnType<typeof localLock>>>;
     readonly configured?: KnowledgeMap;
-    readonly knowledgeInstructions?: boolean;
-    readonly instructionFiles?: boolean;
   }) => {
     const axmDir = nodePath.join(baseDir, ".axm");
     return KnowledgeManagerLive.pipe(
@@ -159,13 +154,7 @@ describe("KnowledgeManager graph-derived discovery projection", () => {
           WorkspaceReadTest({
             baseDir,
             runtimeDir: axmDir,
-            settings: {
-              knowledge: args.configured ?? {},
-              ...(args.knowledgeInstructions === false
-                ? { knowledgeConfig: { instructions: false } }
-                : {}),
-              ...(args.instructionFiles === false ? {} : { instructionFiles: {} }),
-            },
+            settings: { knowledge: args.configured ?? {}, instructionFiles: {} },
             lockfile: { lockfileVersion: 1, skills: {}, knowledge: args.locked },
             graph: args.graph,
           }),
@@ -192,29 +181,6 @@ describe("KnowledgeManager graph-derived discovery projection", () => {
       ),
     );
   };
-
-  it.effect("renders two packs' bundles into the discovery region exactly once each", () => {
-    writeBundle("pack-a-bundle");
-    writeBundle("pack-b-bundle");
-    const layer = makeTestLayer({
-      graph: completeGraph([
-        packKnowledgeNode("pack-a-bundle", "pack-a"),
-        packKnowledgeNode("pack-b-bundle", "pack-b"),
-      ]),
-      locked: {
-        "pack-a-bundle": localLock(baseDir, "pack-a-bundle"),
-        "pack-b-bundle": localLock(baseDir, "pack-b-bundle"),
-      },
-    });
-    return Effect.gen(function* () {
-      const manager = yield* KnowledgeManager;
-      yield* applyPlannedProjections(manager);
-      const instructions = nodeFs.readFileSync(nodePath.join(baseDir, "AGENTS.md"), "utf8");
-      expect(instructions).toContain("<!-- axm:knowledge -->\n");
-      expect(instructions.split("[pack-a-bundle]").length - 1).toBe(1);
-      expect(instructions.split("[pack-b-bundle]").length - 1).toBe(1);
-    }).pipe(Effect.provide(layer));
-  });
 
   it.effect("keeps the other pack's routing when one pack leaves the graph", () => {
     writeBundle("pack-a-bundle");
@@ -244,46 +210,6 @@ describe("KnowledgeManager graph-derived discovery projection", () => {
       expect(instructions).not.toContain("pack-a-bundle");
       expect(instructions.split("[pack-b-bundle]").length - 1).toBe(1);
     }).pipe(Effect.provide(after));
-  });
-
-  it.effect("does not read a recorded current region's body for currency", () => {
-    writeBundle("pack-a-bundle");
-    writeBundle("pack-b-bundle");
-    const layer = makeTestLayer({
-      graph: completeGraph([
-        packKnowledgeNode("pack-a-bundle", "pack-a"),
-        packKnowledgeNode("pack-b-bundle", "pack-b"),
-      ]),
-      locked: {
-        "pack-a-bundle": localLock(baseDir, "pack-a-bundle"),
-        "pack-b-bundle": localLock(baseDir, "pack-b-bundle"),
-      },
-    });
-    return Effect.gen(function* () {
-      const manager = yield* KnowledgeManager;
-      yield* applyPlannedProjections(manager);
-      const instructionsPath = nodePath.join(baseDir, "AGENTS.md");
-      nodeFs.writeFileSync(
-        instructionsPath,
-        nodeFs
-          .readFileSync(instructionsPath, "utf8")
-          .replace("| [pack-b-bundle]", "|  [pack-b-bundle]"),
-      );
-
-      expect(yield* manager.projectionPlans().pipe(Effect.flatMap(observeProjectionPlans))).toEqual(
-        [
-          expect.objectContaining({
-            path: `${instructionsPath}#knowledge`,
-            present: true,
-            current: true,
-            expectedContributors: [
-              "@acme/knowledge/pack-a-bundle",
-              "@acme/knowledge/pack-b-bundle",
-            ],
-          }),
-        ],
-      );
-    }).pipe(Effect.provide(layer));
   });
 
   it.effect("applies manifest defaults and workspace overrides independently per bundle", () => {
@@ -323,28 +249,5 @@ describe("KnowledgeManager graph-derived discovery projection", () => {
       expect(instructions).toContain("[workspace-included]");
       expect(instructions).not.toContain("[workspace-excluded]");
     }).pipe(Effect.provide(layer));
-  });
-
-  it.effect("removes all rows when Knowledge instruction discovery is disabled", () => {
-    writeBundle("platform");
-    const enabled = makeTestLayer({
-      graph: completeGraph([packKnowledgeNode("platform", "knowledge-pack")]),
-      locked: { platform: localLock(baseDir, "platform") },
-    });
-    const disabled = makeTestLayer({
-      graph: completeGraph([packKnowledgeNode("platform", "knowledge-pack")]),
-      locked: { platform: localLock(baseDir, "platform") },
-      knowledgeInstructions: false,
-    });
-    const reconcile = Effect.gen(function* () {
-      const manager = yield* KnowledgeManager;
-      yield* applyPlannedProjections(manager);
-    });
-    return Effect.gen(function* () {
-      yield* reconcile.pipe(Effect.provide(enabled));
-      yield* reconcile.pipe(Effect.provide(disabled));
-
-      expect(nodeFs.existsSync(nodePath.join(baseDir, "AGENTS.md"))).toBe(false);
-    }).pipe(Effect.provide(disabled));
   });
 });

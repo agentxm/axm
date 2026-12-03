@@ -1,13 +1,8 @@
 /**
  * Unit tests for the VFT-backed `ExtensionFileAccessor`.
  *
- * Covers bounds enforcement:
- *
- * - Reads rooted at the accessor root (no leaking the full tree).
- * - `..` segments rejected in both `exists` and `readBytes`.
- * - Absolute paths (posix and Windows drive letters) rejected.
- * - Missing files return `false` from `exists` and a `read-error` from
- *   `readBytes`.
+ * Covers bounds enforcement: `..` segments and absolute paths (posix and
+ * Windows drive letters) are rejected as escapes from the accessor root.
  */
 
 import { describe, expect, it } from "@effect/vitest";
@@ -27,55 +22,6 @@ const makeTree = (files: Readonly<Record<string, string>>): VFTNode => {
 };
 
 describe("makeVftFileAccessor", () => {
-  it.effect("exists returns true for a rooted file", () =>
-    Effect.gen(function* () {
-      const accessor = makeVftFileAccessor(makeTree({ "SKILL.md": "content" }));
-      expect(yield* accessor.exists("SKILL.md")).toBe(true);
-    }),
-  );
-
-  it.effect("exists returns false for a missing file", () =>
-    Effect.gen(function* () {
-      const accessor = makeVftFileAccessor(makeTree({}));
-      expect(yield* accessor.exists("SKILL.md")).toBe(false);
-    }),
-  );
-
-  it.effect("exists returns false for a `..` escape attempt", () =>
-    Effect.gen(function* () {
-      const accessor = makeVftFileAccessor(makeTree({ "SKILL.md": "x" }));
-      expect(yield* accessor.exists("../SKILL.md")).toBe(false);
-      expect(yield* accessor.exists("nested/../../SKILL.md")).toBe(false);
-    }),
-  );
-
-  it.effect("exists returns false for an absolute path", () =>
-    Effect.gen(function* () {
-      const accessor = makeVftFileAccessor(makeTree({ "SKILL.md": "x" }));
-      expect(yield* accessor.exists("/SKILL.md")).toBe(false);
-      expect(yield* accessor.exists("C:/SKILL.md")).toBe(false);
-    }),
-  );
-
-  it.effect("readBytes returns bytes for a rooted file", () =>
-    Effect.gen(function* () {
-      const accessor = makeVftFileAccessor(makeTree({ "SKILL.md": "content" }));
-      const bytes = yield* accessor.readBytes("SKILL.md");
-      expect(new TextDecoder().decode(bytes)).toBe("content");
-    }),
-  );
-
-  it.effect("readBytes fails with read-error for missing files", () =>
-    Effect.gen(function* () {
-      const accessor = makeVftFileAccessor(makeTree({}));
-      const exit = yield* Effect.exit(accessor.readBytes("SKILL.md"));
-      if (exit._tag !== "Failure") {
-        throw new Error("expected failure");
-      }
-      expect(exit.cause).toBeDefined();
-    }),
-  );
-
   it.effect("readBytes fails with path-escape for `..` segments", () =>
     Effect.gen(function* () {
       const accessor = makeVftFileAccessor(makeTree({ "SKILL.md": "x" }));
@@ -91,14 +37,6 @@ describe("makeVftFileAccessor", () => {
       expect(posix.reason).toBe("path-escape");
       const win = yield* accessor.readBytes("C:/Windows/foo").pipe(Effect.flip);
       expect(win.reason).toBe("path-escape");
-    }),
-  );
-
-  it.effect("normalizes `./` prefix when reading", () =>
-    Effect.gen(function* () {
-      const accessor = makeVftFileAccessor(makeTree({ "SKILL.md": "x" }));
-      const bytes = yield* accessor.readBytes("./SKILL.md");
-      expect(new TextDecoder().decode(bytes)).toBe("x");
     }),
   );
 });

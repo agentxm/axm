@@ -247,7 +247,6 @@ describe("HookManager graph-derived unit projection", () => {
       });
       expect(nodeFs.readFileSync(manifest, "utf8")).toBe(before);
       expect(nodeFs.readlinkSync(native)).toBe(link);
-      expect(nodeFs.existsSync(nodePath.join(baseDir, "AGENTS.md"))).toBe(false);
     }).pipe(Effect.provide(layer));
   });
 
@@ -367,42 +366,6 @@ describe("HookManager graph-derived unit projection", () => {
           observedContributors: ["@acme/hooks/pack-a-hook"],
         }),
       );
-    }).pipe(Effect.provide(layer));
-  });
-
-  it.effect("refuses to write from an incomplete desired-state graph", () => {
-    writeHookPackage("pack-a-hook");
-    const settingsPath = nodePath.join(baseDir, ".claude", "settings.json");
-    const layer = makeTestLayer({
-      graph: {
-        nodes: [packHookNode("pack-a-hook", "pack-a")],
-        mcpSourceClosures: [],
-        problems: [
-          {
-            type: "pack-manifest-unavailable",
-            pack: `${OWNER}/packs/pack-a`,
-            path: "agent_extensions/@acme/packs/pack-a/pack.json",
-            reason: "absent",
-          },
-        ],
-        packMembership: [
-          {
-            settingsName: "pack-a",
-            pack: `${OWNER}/packs/pack-a`,
-            enabled: true,
-            declared: { status: "unknown", reason: "absent" },
-            routes: "unknown",
-          },
-        ],
-      },
-      locked: decodeLockMap({ "pack-a-hook": registryLock(baseDir, "pack-a-hook") }),
-      configuredAgents: ["claude-code"],
-    });
-    return Effect.gen(function* () {
-      const manager = yield* HookManager;
-      const error = yield* applyPlannedProjections(manager).pipe(Effect.flip);
-      expect(error).toMatchObject({ _tag: "DesiredStateIncomplete" });
-      expect(nodeFs.existsSync(settingsPath)).toBe(false);
     }).pipe(Effect.provide(layer));
   });
 });

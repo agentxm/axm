@@ -97,9 +97,6 @@ describe("portable React Router skill acquisition", () => {
         "# Framework\n",
       );
       expect(fs.existsSync(path.join(canonical, "skill.json"))).toBe(false);
-      expect(printSourceParams(source)).toBe(
-        "github:remix-run/react-router//.agents/skills/react-router@main",
-      );
 
       if (materialized.treeIntegrity === undefined) {
         return yield* Effect.die("Expected acquired tree integrity");

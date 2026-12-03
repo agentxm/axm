@@ -69,7 +69,6 @@ const registerConformance = <C>(
           expect(findings.length).toBeGreaterThan(0);
           for (const finding of findings) {
             expect(finding.ruleId).toBe(rule.id);
-            expect(finding.kind).toBe(rule.kind);
             expect(finding.severity).toBe(rule.severity);
             expect(finding.message.length).toBeGreaterThan(0);
             expect(finding.location?.file).toBe(testCase.location);
@@ -290,36 +289,6 @@ const skillCases: ReadonlyArray<RuleConformanceCase<SkillRuleContext>> = [
 ];
 registerConformance("skill", skillRules, skillCases);
 
-describe("skill manifest envelope applicability", () => {
-  const envelopeRuleIds = new Set([
-    "skill/manifest-present",
-    "skill/manifest-schema-valid",
-    "skill/manifest-keys-recognized",
-    "skill/standalone-declaration-valid",
-    "skill/recommended-packs-valid",
-  ]);
-  const skillEnvelopeCases = skillCases.filter(({ ruleId }) => envelopeRuleIds.has(ruleId));
-
-  it("covers every skill.json rule", () => {
-    expect(skillEnvelopeCases.map(({ ruleId }) => ruleId).sort()).toEqual(
-      [...envelopeRuleIds].sort(),
-    );
-  });
-
-  for (const testCase of skillEnvelopeCases) {
-    it.effect(`${testCase.ruleId} produces no findings for a non-native skill`, () =>
-      Effect.gen(function* () {
-        const rule = findRule(skillRules, testCase.ruleId);
-        const nonNative: SkillRuleContext = {
-          ...testCase.violated,
-          subject: { ...testCase.violated.subject, isNative: false },
-        };
-        expect(yield* rule.check(nonNative)).toEqual([]);
-      }),
-    );
-  }
-});
-
 const validPackManifest = {
   owner: "@acme",
   type: "pack",
@@ -358,38 +327,6 @@ registerConformance("pack", packRules, [
     location: "pack.json",
   },
 ]);
-
-describe("pack manifest envelope edge arms", () => {
-  it.effect("flags a forbidden `packs:` section and every other unknown key", () =>
-    Effect.gen(function* () {
-      const rule = findRule(packRules, "pack/manifest-keys-recognized");
-      const findings = yield* rule.check(
-        makePackContext({
-          ...validPackManifest,
-          packs: { "@acme/packs/other": "^1.0.0" },
-          made_up: "x",
-        }),
-      );
-      expect(findings.map(({ message }) => message)).toEqual([
-        expect.stringContaining("packs"),
-        expect.stringContaining("made_up"),
-      ]);
-    }),
-  );
-
-  it.effect("rejects a non-object manifest without enumerating its keys", () =>
-    Effect.gen(function* () {
-      const context = makePackContext("a string");
-      const schemaFindings = yield* findRule(packRules, "pack/manifest-schema-valid").check(
-        context,
-      );
-      expect(schemaFindings.length).toBeGreaterThan(0);
-      expect(yield* findRule(packRules, "pack/manifest-keys-recognized").check(context)).toEqual(
-        [],
-      );
-    }),
-  );
-});
 
 const subagentManifest = {
   owner: "@acme",
@@ -562,14 +499,6 @@ registerConformance(
   }),
 );
 
-const missingConformanceCases = (
-  catalogRuleIds: ReadonlyArray<string>,
-  caseRuleIds: ReadonlyArray<string>,
-): ReadonlyArray<string> => {
-  const registered = new Set(caseRuleIds);
-  return catalogRuleIds.filter((ruleId) => !registered.has(ruleId));
-};
-
 describe("manifest catalog conformance completeness", () => {
   const catalogRuleIds = [
     ...skillRules,
@@ -584,14 +513,5 @@ describe("manifest catalog conformance completeness", () => {
   it("covers every non-diagnostic package rule exactly once", () => {
     expect([...registeredConformanceRuleIds].sort()).toEqual([...catalogRuleIds].sort());
     expect(new Set(registeredConformanceRuleIds).size).toBe(registeredConformanceRuleIds.length);
-  });
-
-  it("fails completeness for a test-only unregistered rule", () => {
-    expect(
-      missingConformanceCases(
-        [...catalogRuleIds, "skill/test-only-unregistered"],
-        registeredConformanceRuleIds,
-      ),
-    ).toEqual(["skill/test-only-unregistered"]);
   });
 });

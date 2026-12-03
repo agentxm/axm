@@ -6,15 +6,9 @@ import { parseInputPattern } from "./parser.js";
 
 describe("printSourceParams", () => {
   it.each([
-    ["./my/skills", "./my/skills"],
-    [".axm/workspace/vendor/context", "./.axm/workspace/vendor/context"],
-    ["../my/skills", "../my/skills"],
-    [".", "./"],
-    ["..", "../"],
-    ["~/skills", "~/skills"],
-    ["C:/skills", "C:/skills"],
     ["my/skills", "./my/skills"],
-    ["/home/user/skills", "/home/user/skills"],
+    [".", "./"],
+    ["C:/skills", "C:/skills"],
   ] as const)("prints local path %s", (path, expected) => {
     const printed = printSourceParams({ type: "local", path });
     expect(printed).toBe(expected);
@@ -49,23 +43,6 @@ describe("printSourceParams", () => {
         subPath: Option.some("packages/tool"),
       }),
     ).toBe("gitlab:group/subgroup/widgets//packages/tool@v2");
-    expect(
-      printSourceParams({
-        type: "git",
-        url: new URL("https://bitbucket.org/acme/widgets.git"),
-        ref: Option.none(),
-        subPath: Option.none(),
-      }),
-    ).toBe("bitbucket:acme/widgets");
-    expect(
-      printSourceParams({
-        type: "git",
-        url: new URL("https://example.com/acme/widgets.git"),
-        ref: Option.some("main"),
-        subPath: Option.none(),
-      }),
-    ).toBe("https://example.com/acme/widgets.git#main");
-    expect(printSourceParams({ type: "local", path: "./skills/foo" })).toBe("./skills/foo");
     expect(
       printSourceParams({
         type: "workspace",

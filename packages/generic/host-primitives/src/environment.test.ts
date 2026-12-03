@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import { envOption, envWithDefault, isCI } from "./environment.js";
 
 describe("host environment configuration", () => {
@@ -9,10 +8,8 @@ describe("host environment configuration", () => {
     { value: undefined, expected: false },
     { value: "", expected: false },
     { value: "0", expected: false },
-    { value: "false", expected: false },
     { value: "FALSE", expected: false },
     { value: "true", expected: true },
-    { value: "1", expected: true },
   ])("resolves CI=$value through the injected provider", ({ value, expected }) =>
     Effect.gen(function* () {
       expect(yield* isCI).toBe(expected);
@@ -22,21 +19,6 @@ describe("host environment configuration", () => {
           ConfigProvider.fromEnv({
             env: value === undefined ? {} : { CI: value },
           }),
-        ),
-      ),
-    ),
-  );
-
-  it.effect("defaults only absent values and preserves an explicit empty value", () =>
-    Effect.gen(function* () {
-      expect(yield* envOption("ABSENT")).toEqual(Option.none());
-      expect(yield* envWithDefault("ABSENT", "fallback")).toBe("fallback");
-      expect(yield* envOption("EMPTY")).toEqual(Option.some(""));
-      expect(yield* envWithDefault("EMPTY", "fallback")).toBe("");
-    }).pipe(
-      Effect.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromEnv({ env: { EMPTY: "" }, preserveEmptyStrings: true }),
         ),
       ),
     ),

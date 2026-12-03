@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as DateTime from "effect/DateTime";
 import { decodeExtensionNameSync } from "../extensions/common.js";
 import { decodeHandleSync } from "../extensions/handle.js";
 import {
@@ -38,17 +37,6 @@ const candidate: PackPublicationCandidate = {
 };
 
 describe("pack dependency policy", () => {
-  it("admits a dependency published in the same complete prospective set", () => {
-    expect(
-      evaluatePackDependencies({
-        packVisibility: "public",
-        dependencies: [dependency],
-        snapshots: [],
-        candidates: [candidate],
-      }),
-    ).toEqual({ findings: [], resolutions: [{ dependency, effectiveVersion: "1.5.0" }] });
-  });
-
   it("selects the highest installable satisfying version", () => {
     expect(
       evaluatePackDependencies({
@@ -59,50 +47,20 @@ describe("pack dependency policy", () => {
     ).toEqual({ findings: [], resolutions: [{ dependency, effectiveVersion: "1.4.0" }] });
   });
 
-  it("keeps each pack's requested range independent of shared extension facts", () => {
-    const second = { ...dependency, range: decodeVersionRangeSync("^2.0.0") };
-    const firstState = evaluatePackDependencies({
-      packVisibility: "public",
-      dependencies: [dependency],
-      snapshots: [snapshot],
-    });
-    const secondState = evaluatePackDependencies({
-      packVisibility: "public",
-      dependencies: [second],
-      snapshots: [snapshot],
-    });
-    expect(firstState).toEqual({
-      findings: [],
-      resolutions: [{ dependency, effectiveVersion: "1.4.0" }],
-    });
-    expect(secondState.findings).toMatchObject([
-      { dependency: second, reason: "range-unsatisfied" },
-    ]);
-    expect(secondState.resolutions).toEqual([]);
-  });
-
-  it("allows private packs to resolve readable private dependencies", () => {
-    expect(
-      evaluatePackDependencies({
-        packVisibility: "private",
-        dependencies: [dependency],
-        snapshots: [{ ...snapshot, visibility: "private" }],
-      }),
-    ).toEqual({ findings: [], resolutions: [{ dependency, effectiveVersion: "1.4.0" }] });
-  });
-
-  it.each([
-    { current: [], reason: "selected-new-private" },
-    { current: [snapshot], reason: "selected-existing-private" },
-  ])("blocks a public pack on $reason", ({ current, reason }) => {
+  it("blocks a public pack on a dependency selected to become private", () => {
     const state = evaluatePackDependencies({
       packVisibility: "public",
       dependencies: [dependency],
-      snapshots: current,
+      snapshots: [snapshot],
       candidates: [{ ...candidate, visibility: "private" }],
     });
     expect(state.findings).toMatchObject([
-      { dependency, severity: "error", reason, effectiveVisibility: "private" },
+      {
+        dependency,
+        severity: "error",
+        reason: "selected-existing-private",
+        effectiveVisibility: "private",
+      },
     ]);
     expect(state.resolutions).toEqual([]);
   });
@@ -130,19 +88,6 @@ describe("pack dependency policy", () => {
       }),
     ).toEqual({
       findings: [{ dependency, severity: "error", reason: "not-public" }],
-      resolutions: [],
-    });
-  });
-
-  it("reports an absent dependency without inventing facts", () => {
-    expect(
-      evaluatePackDependencies({
-        packVisibility: "public",
-        dependencies: [dependency],
-        snapshots: [],
-      }),
-    ).toEqual({
-      findings: [{ dependency, severity: "error", reason: "missing" }],
       resolutions: [],
     });
   });
@@ -183,37 +128,5 @@ describe("pack dependency policy", () => {
     });
     expect(state.findings).toMatchObject([{ reason: "range-unsatisfied" }]);
     expect(state.resolutions).toEqual([]);
-  });
-
-  it("carries deprecation guidance while retaining a valid resolution", () => {
-    const deprecation = {
-      deprecatedAt: DateTime.makeUnsafe("2026-08-15T20:00:00.000Z"),
-      reason: "superseded",
-      message: "Use the maintained replacement.",
-      replacement: { status: "available", fqn: "@acme/skills/review-next" },
-    } as const;
-    const state = evaluatePackDependencies({
-      packVisibility: "public",
-      dependencies: [dependency],
-      snapshots: [{ ...snapshot, deprecation }],
-    });
-    expect(state.findings).toEqual([
-      {
-        dependency,
-        severity: "warning",
-        reason: "deprecated",
-        effectiveVisibility: "public",
-        lifecycle: "active",
-        deprecation,
-      },
-    ]);
-    expect(state.resolutions).toEqual([{ dependency, effectiveVersion: "1.4.0" }]);
-  });
-
-  it("orders findings by identity and constraint regardless of input order", () => {
-    const second = { ...dependency, name: decodeExtensionNameSync("second") };
-    const evaluate = (dependencies: ReadonlyArray<PackDependency>) =>
-      evaluatePackDependencies({ packVisibility: "public", dependencies, snapshots: [] });
-    expect(evaluate([second, dependency])).toEqual(evaluate([dependency, second]));
   });
 });

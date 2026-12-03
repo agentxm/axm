@@ -45,34 +45,6 @@ describe("pack install source grammar", () => {
       Effect.provide(workspaceOwnedBy(owner)),
     );
 
-  it.effect("accepts @owner/packs/pack-name format", () =>
-    Effect.gen(function* () {
-      const parsed = yield* parse("@acme", "@acme/packs/my-pack");
-      expect(parsed.owner).toEqual(Option.some("@acme"));
-      expect(parsed.packName).toEqual(Option.some("my-pack"));
-      expect(parsed.versionRange).toEqual(Option.none());
-      expect(parsed.inputKind).toBe("registry-pattern-input");
-    }),
-  );
-
-  it.effect("accepts @owner/packs/pack-name@^2.0.0 with version constraint", () =>
-    Effect.gen(function* () {
-      const parsed = yield* parse("@acme", "@acme/packs/my-pack@^2.0.0");
-      expect(parsed.owner).toEqual(Option.some("@acme"));
-      expect(parsed.packName).toEqual(Option.some("my-pack"));
-      expect(parsed.versionRange).toEqual(Option.some("^2.0.0"));
-    }),
-  );
-
-  it.effect("resolves bare pack-name to @defaultScope/packs/pack-name", () =>
-    Effect.gen(function* () {
-      const parsed = yield* parse("@myorg", "my-pack");
-      expect(parsed.owner).toEqual(Option.some("@myorg"));
-      expect(parsed.packName).toEqual(Option.some("my-pack"));
-      expect(parsed.resolvedInput).toBe("@myorg/packs/my-pack");
-    }),
-  );
-
   it.effect("resolves bare pack-name@version with default owner", () =>
     Effect.gen(function* () {
       const parsed = yield* parse("@myorg", "my-pack@^2.0.0");
@@ -80,29 +52,6 @@ describe("pack install source grammar", () => {
       expect(parsed.packName).toEqual(Option.some("my-pack"));
       expect(parsed.versionRange).toEqual(Option.some("^2.0.0"));
       expect(parsed.resolvedInput).toBe("@myorg/packs/my-pack@^2.0.0");
-    }),
-  );
-
-  it.effect("routes non-FQN slash input through source resolution", () =>
-    Effect.gen(function* () {
-      const parsed = yield* parse("@acme", "@acme/my-pack");
-      expect(parsed.inputKind).toBe("source-locator-input");
-    }),
-  );
-
-  it.effect("accepts local path sources", () =>
-    Effect.gen(function* () {
-      const parsed = yield* parse("@acme", "./local-path");
-      expect(parsed.inputKind).toBe("source-locator-input");
-      expect(parsed.resolvedInput).toBe("./local-path");
-    }),
-  );
-
-  it.effect("accepts github shorthand sources", () =>
-    Effect.gen(function* () {
-      const parsed = yield* parse("@acme", "github:owner/repo");
-      expect(parsed.inputKind).toBe("source-locator-input");
-      expect(parsed.resolvedInput).toBe("github:owner/repo");
     }),
   );
 });

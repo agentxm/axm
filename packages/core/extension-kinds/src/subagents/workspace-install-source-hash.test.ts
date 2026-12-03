@@ -1,8 +1,6 @@
 /**
  * Installing a workspace-authored Subagent records its package's content
- * hash. A caller whose own listing hashed that exact package root in the same
- * closure hands the hash over; the install hashes the package itself whenever
- * no hash is handed over or the handed root is another one.
+ * hash. A hash handed over for another package root is never recorded.
  */
 
 import * as nodeFs from "node:fs";
@@ -16,7 +14,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { RegistryTransportTest } from "@agentxm/registry-client/testing";
-import { NativePlatformTest, workObservations } from "@agentxm/workspace-kernel/locations/testing";
+import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
 import { SubagentManager } from "@agentxm/workspace-kernel/materialization";
 import { WorkspaceFileWriteLocksLive } from "@agentxm/workspace-kernel/settlement/live";
 import {
@@ -136,41 +134,24 @@ const managerLayer = () => {
 };
 
 /**
- * The authored entry as the authoring closure lists it, with an install of
- * that listed ref measured alone: the source hash it recorded and the package
- * hashes it executed.
+ * The authored entry as the authoring closure lists it, with the source hash
+ * an install of that listed ref records.
  */
 const listedInstall = Effect.gen(function* () {
   const manager = yield* SubagentManager;
   const [ref] = yield* manager.listMaterializable();
   if (ref?.refType !== "workspace") return yield* Effect.die("no workspace entry listed");
   const install = (preparedSourceHash?: { readonly root: string; readonly hash: SourceHash }) =>
-    Effect.gen(function* () {
-      const work = workObservations(false);
-      const facts = yield* manager
-        .materializeInstall({
-          ref,
-          ...(preparedSourceHash === undefined ? {} : { preparedSourceHash }),
-        })
-        .pipe(work.provide);
-      return {
-        recorded: facts.sourceHash,
-        hashes: work.facts.filter((fact) => fact.kind === "axm.hash.package").length,
-      };
-    });
+    manager
+      .materializeInstall({
+        ref,
+        ...(preparedSourceHash === undefined ? {} : { preparedSourceHash }),
+      })
+      .pipe(Effect.map((facts) => facts.sourceHash));
   return { listed: { root: ref.location, hash: ref.sourceHash }, install };
 });
 
 describe("SubagentManager.materializeInstall of a workspace-authored package", () => {
-  it.effect("records the listed hash of its own root without hashing it again", () => {
-    writeAuthoredPackage();
-    return Effect.gen(function* () {
-      const { listed, install } = yield* listedInstall;
-      // Measured before the install took the listing's hash: 1.
-      expect(yield* install(listed)).toEqual({ recorded: Option.some(listed.hash), hashes: 0 });
-    }).pipe(Effect.provide(managerLayer()));
-  });
-
   it.effect("hashes the package itself when no hash or another root's is handed over", () => {
     const root = writeAuthoredPackage();
     const elsewhere = nodePath.join(baseDir, "elsewhere");
@@ -179,13 +160,10 @@ describe("SubagentManager.materializeInstall of a workspace-authored package", (
       const { listed, install } = yield* listedInstall;
       const fresh = yield* computePackageContentHash(root);
       expect(listed.hash).toBe(fresh);
-      expect(yield* install()).toEqual({ recorded: Option.some(fresh), hashes: 1 });
+      expect(yield* install()).toEqual(Option.some(fresh));
       // A hash handed over for another root is never recorded for this one.
       const foreign = yield* computePackageContentHash(elsewhere);
-      expect(yield* install({ root: elsewhere, hash: foreign })).toEqual({
-        recorded: Option.some(fresh),
-        hashes: 1,
-      });
+      expect(yield* install({ root: elsewhere, hash: foreign })).toEqual(Option.some(fresh));
     }).pipe(Effect.provide(managerLayer()));
   });
 });

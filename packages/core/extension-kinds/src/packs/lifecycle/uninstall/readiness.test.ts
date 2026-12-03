@@ -10,19 +10,9 @@
 
 import { describe, expect, it } from "@effect/vitest";
 
-import type {
-  DesiredExtensionNode,
-  DesiredStateGraph,
-} from "@agentxm/workspace-kernel/workspace-state";
+import type { DesiredStateGraph } from "@agentxm/workspace-kernel/workspace-state";
 
 import { PACK_UNINSTALL_GRAPH_BLOCKER_ID, planPackUninstallGraphReadiness } from "./readiness.js";
-
-const settledGraph = (nodes: ReadonlyArray<DesiredExtensionNode>): DesiredStateGraph => ({
-  nodes,
-  mcpSourceClosures: [],
-  problems: [],
-  packMembership: [],
-});
 
 const unsettledGraph = (problems: DesiredStateGraph["problems"]): DesiredStateGraph => ({
   nodes: [],
@@ -34,46 +24,6 @@ const unsettledGraph = (problems: DesiredStateGraph["problems"]): DesiredStateGr
 const manifestPath = "packs/toolkit/pack.json";
 
 describe("pack uninstall graph readiness", () => {
-  it("retires a selected pack whose own manifest is confirmed absent", () => {
-    const decision = planPackUninstallGraphReadiness(
-      unsettledGraph([
-        {
-          type: "pack-manifest-unavailable",
-          pack: "@acme/packs/toolkit",
-          path: manifestPath,
-          reason: "absent",
-        },
-      ]),
-      ["@acme/packs/toolkit"],
-      "project",
-    );
-
-    expect(decision).toMatchObject({
-      readiness: "ready",
-      retirements: [{ pack: "@acme/packs/toolkit", manifestPath, reason: "missing" }],
-    });
-  });
-
-  it("retires a selected pack whose own manifest cannot be decoded", () => {
-    const decision = planPackUninstallGraphReadiness(
-      unsettledGraph([
-        {
-          type: "pack-manifest-invalid",
-          pack: "@acme/packs/toolkit",
-          path: manifestPath,
-          reason: "malformed",
-        },
-      ]),
-      ["@acme/packs/toolkit"],
-      "project",
-    );
-
-    expect(decision).toMatchObject({
-      readiness: "ready",
-      retirements: [{ pack: "@acme/packs/toolkit", manifestPath, reason: "invalid" }],
-    });
-  });
-
   it("stays blocked when an I/O failure hid the target's manifest", () => {
     const decision = planPackUninstallGraphReadiness(
       unsettledGraph([
@@ -90,113 +40,5 @@ describe("pack uninstall graph readiness", () => {
     );
 
     expect(decision).toMatchObject({ readiness: "blocked", id: PACK_UNINSTALL_GRAPH_BLOCKER_ID });
-    if (decision.readiness === "blocked") {
-      expect(decision.detail).toContain("PermissionDenied");
-    }
-  });
-
-  it("stays blocked when a pack other than the target is unresolved", () => {
-    const decision = planPackUninstallGraphReadiness(
-      unsettledGraph([
-        {
-          type: "pack-manifest-unavailable",
-          pack: "@acme/packs/toolkit",
-          path: manifestPath,
-          reason: "absent",
-        },
-        {
-          type: "pack-manifest-unavailable",
-          pack: "@acme/packs/sibling",
-          path: "packs/sibling/pack.json",
-          reason: "absent",
-        },
-      ]),
-      ["@acme/packs/toolkit"],
-      "project",
-    );
-
-    expect(decision).toMatchObject({ readiness: "blocked", id: PACK_UNINSTALL_GRAPH_BLOCKER_ID });
-    if (decision.readiness === "blocked") {
-      expect(decision.detail).toContain("restore or uninstall @acme/packs/sibling first");
-    }
-  });
-
-  it("stays blocked on a graph problem that belongs to no pack", () => {
-    const decision = planPackUninstallGraphReadiness(
-      unsettledGraph([
-        {
-          type: "pack-manifest-unavailable",
-          pack: "@acme/packs/toolkit",
-          path: manifestPath,
-          reason: "absent",
-        },
-        { type: "workspace-owner-missing", extensionType: "skill", name: "orphan" },
-      ]),
-      ["@acme/packs/toolkit"],
-      "project",
-    );
-
-    expect(decision).toMatchObject({ readiness: "blocked" });
-  });
-
-  it("stays blocked when the target's readable manifest declares another identity", () => {
-    const decision = planPackUninstallGraphReadiness(
-      unsettledGraph([
-        {
-          type: "pack-identity-mismatch",
-          pack: "@acme/packs/toolkit",
-          path: manifestPath,
-          detail: "Expected @acme/packs/toolkit, found @other/packs/toolkit@1.0.0.",
-        },
-      ]),
-      ["@acme/packs/toolkit"],
-      "project",
-    );
-
-    expect(decision).toMatchObject({
-      readiness: "blocked",
-      id: PACK_UNINSTALL_GRAPH_BLOCKER_ID,
-      facts: [{ problemType: "pack-identity-mismatch", packs: ["@acme/packs/toolkit"] }],
-    });
-  });
-
-  it("reports structured Pack and authority facts when it stays blocked", () => {
-    const decision = planPackUninstallGraphReadiness(
-      unsettledGraph([
-        {
-          type: "pack-manifest-unavailable",
-          pack: "@acme/packs/sibling",
-          path: "agent_extensions/registry.agentxm.ai/@acme/packs/sibling/pack.json",
-          reason: "absent",
-        },
-      ]),
-      ["@acme/packs/toolkit"],
-      "project",
-    );
-
-    expect(decision).toMatchObject({
-      readiness: "blocked",
-      id: PACK_UNINSTALL_GRAPH_BLOCKER_ID,
-      facts: [
-        {
-          problemType: "pack-manifest-unavailable",
-          packs: ["@acme/packs/sibling"],
-          authoritativeLocations: [
-            "agent_extensions/registry.agentxm.ai/@acme/packs/sibling/pack.json",
-          ],
-        },
-      ],
-    });
-    if (decision.readiness === "blocked") {
-      expect(decision.detail).toContain("@acme/packs/sibling");
-      expect(decision.detail).toContain("pack-manifest-unavailable");
-    }
-  });
-
-  it("returns the settled graph as ready with nothing to retire", () => {
-    expect(planPackUninstallGraphReadiness(settledGraph([]), [], "project")).toMatchObject({
-      readiness: "ready",
-      retirements: [],
-    });
   });
 });

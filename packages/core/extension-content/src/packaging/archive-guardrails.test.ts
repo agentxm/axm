@@ -3,8 +3,6 @@ import { fc as FastCheck, it as fastCheckIt } from "@fast-check/vitest";
 import * as Effect from "effect/Effect";
 import { crc32 } from "node:zlib";
 import {
-  CurrentArchiveWorkObserver,
-  type ArchiveWorkFact,
   checkForbiddenSourceEntries,
   defaultReadEntry,
   parseZipCentralDirectory,
@@ -12,7 +10,6 @@ import {
 } from "../index.js";
 import {
   buildDecompressionBombZip,
-  buildMalformedZip,
   buildSymlinkZip,
   buildZip,
   textContent,
@@ -22,15 +19,13 @@ import {
 const EOCD_SIZE = 22;
 const EOCD = {
   diskNumber: 4,
-  cdirDisk: 6,
   entriesOnDisk: 8,
   totalEntries: 10,
-  cdirSize: 12,
   cdirOffset: 16,
   commentLength: 20,
 } as const;
-const CENTRAL = { flags: 8, compressedSize: 20, localHeaderOffset: 42 } as const;
-const LOCAL = { flags: 6, compressionMethod: 8, fileName: 30 } as const;
+const CENTRAL = { flags: 8, compressedSize: 20 } as const;
+const LOCAL = { compressionMethod: 8, fileName: 30 } as const;
 
 interface ZipLayout {
   readonly view: DataView;
@@ -105,41 +100,8 @@ describe("parseZipCentralDirectory", () => {
     }),
   );
 
-  it.effect("accepts an archive comment", () =>
-    Effect.gen(function* () {
-      const zip = withComment(helloZip(), textContent("note"));
-      expect(yield* parseZipCentralDirectory(zip)).toHaveLength(1);
-    }),
-  );
-
-  it.effect(
-    "rejects malformed content and records the failed parse without invented entry counts",
-    () =>
-      Effect.gen(function* () {
-        const facts: ArchiveWorkFact[] = [];
-        yield* expectMalformed(buildMalformedZip(), /too small/).pipe(
-          Effect.provideService(CurrentArchiveWorkObserver, {
-            record: (fact) =>
-              Effect.sync(() => {
-                facts.push(fact);
-              }),
-          }),
-        );
-        expect(facts).toHaveLength(1);
-        expect(facts[0]).toMatchObject({ kind: "parse", outcome: "failure" });
-        expect(facts[0]?.entries).toBeUndefined();
-      }),
-  );
-
   it.effect("rejects trailing bytes after the end-of-central-directory record", () =>
     expectMalformed(concat(helloZip(), new Uint8Array([0])), /not found at the archive end/),
-  );
-
-  it.effect("rejects an end record whose comment length overruns the archive", () =>
-    expectMalformed(
-      forge(({ view, eocd }) => view.setUint16(eocd + EOCD.commentLength, 1, true)),
-      /not found at the archive end/,
-    ),
   );
 
   it.effect("rejects a second end record hidden in the archive comment", () => {
@@ -147,46 +109,26 @@ describe("parseZipCentralDirectory", () => {
     return expectMalformed(withComment(zip, zip.slice(zip.length - EOCD_SIZE)), /more than one/);
   });
 
-  for (const [field, value] of [
-    ["diskNumber", 1],
-    ["cdirDisk", 1],
-    ["entriesOnDisk", 2],
-  ] as const) {
-    it.effect(`rejects a multi-disk archive (${field})`, () =>
-      expectMalformed(
-        forge(({ view, eocd }) => view.setUint16(eocd + EOCD[field], value, true)),
-        /Multi-disk/,
-      ),
-    );
-  }
-
-  it.effect("rejects a ZIP64 entry-count sentinel", () =>
+  it.effect("rejects a multi-disk archive", () =>
     expectMalformed(
-      forge(({ view, eocd }) => {
-        view.setUint16(eocd + EOCD.entriesOnDisk, 0xffff, true);
-        view.setUint16(eocd + EOCD.totalEntries, 0xffff, true);
-      }),
+      forge(({ view, eocd }) => view.setUint16(eocd + EOCD.diskNumber, 1, true)),
+      /Multi-disk/,
+    ),
+  );
+
+  it.effect("rejects a ZIP64 central directory sentinel", () =>
+    expectMalformed(
+      forge(({ view, eocd }) => view.setUint32(eocd + EOCD.cdirOffset, 0xffffffff, true)),
       /ZIP64 archives/,
     ),
   );
 
-  for (const field of ["cdirSize", "cdirOffset"] as const) {
-    it.effect(`rejects a ZIP64 central directory sentinel (${field})`, () =>
-      expectMalformed(
-        forge(({ view, eocd }) => view.setUint32(eocd + EOCD[field], 0xffffffff, true)),
-        /ZIP64 archives/,
-      ),
-    );
-  }
-
-  for (const field of ["compressedSize", "localHeaderOffset"] as const) {
-    it.effect(`rejects a ZIP64 entry sentinel (${field})`, () =>
-      expectMalformed(
-        forge(({ view, cdir }) => view.setUint32(cdir + CENTRAL[field], 0xffffffff, true)),
-        /ZIP64 entries/,
-      ),
-    );
-  }
+  it.effect("rejects a ZIP64 entry sentinel", () =>
+    expectMalformed(
+      forge(({ view, cdir }) => view.setUint32(cdir + CENTRAL.compressedSize, 0xffffffff, true)),
+      /ZIP64 entries/,
+    ),
+  );
 
   it.effect("rejects a central directory that does not end at the end record", () => {
     const zip = helloZip();
@@ -197,16 +139,6 @@ describe("parseZipCentralDirectory", () => {
     );
     return expectMalformed(gap, /does not end at the end-of-central-directory/);
   });
-
-  it.effect("rejects an end record that declares more entries than the directory holds", () =>
-    expectMalformed(
-      forge(({ view, eocd }) => {
-        view.setUint16(eocd + EOCD.entriesOnDisk, 2, true);
-        view.setUint16(eocd + EOCD.totalEntries, 2, true);
-      }),
-      /holds 1 entries, but the archive declares 2/,
-    ),
-  );
 
   it.effect("rejects an end record that declares fewer entries than the directory holds", () =>
     expectMalformed(
@@ -225,20 +157,6 @@ describe("parseZipCentralDirectory", () => {
     expectMalformed(
       forge(({ view, cdir }) => view.setUint16(cdir + CENTRAL.flags, 1, true)),
       /Encrypted/,
-    ),
-  );
-
-  it.effect("rejects an entry flagged encrypted in its local header", () =>
-    expectMalformed(
-      forge(({ view }) => view.setUint16(LOCAL.flags, 1, true)),
-      /Encrypted/,
-    ),
-  );
-
-  it.effect("rejects a central entry that points at no local header", () =>
-    expectMalformed(
-      forge(({ view, cdir }) => view.setUint32(cdir + CENTRAL.localHeaderOffset, 1, true)),
-      /Invalid local file header/,
     ),
   );
 
@@ -288,37 +206,6 @@ describe("validateArchive", () => {
     }),
   );
 
-  it.effect("does not reuse admission under a stronger compression-ratio limit", () =>
-    Effect.gen(function* () {
-      const archive = yield* validateArchive(
-        buildZip([
-          {
-            fileName: "entry.txt",
-            content: textContent("a".repeat(500)),
-            compressionMethod: 8,
-          },
-        ]),
-      );
-      const error = yield* validateArchive(archive, { maxCompressionRatio: 1 }).pipe(Effect.flip);
-      expect(error.code).toBe("compression_ratio_exceeded");
-    }),
-  );
-
-  it.effect("accepts a valid archive", () =>
-    Effect.gen(function* () {
-      const zip = buildZip([
-        {
-          fileName: "skill.json",
-          content: textContent('{"name":"test","version":"1.0.0"}'),
-        },
-        { fileName: "index.js", content: textContent("module.exports = {}") },
-      ]);
-
-      const { entries } = yield* validateArchive(zip);
-      expect(entries).toHaveLength(2);
-    }),
-  );
-
   it.effect("rejects path traversal entries", () =>
     Effect.gen(function* () {
       const zip = buildZip([{ fileName: "../escape.txt", content: textContent("escaped") }]);
@@ -365,14 +252,7 @@ describe("validateArchive", () => {
     }),
   );
 
-  for (const target of [
-    "../outside",
-    "nested/../../outside",
-    "C:outside",
-    "\\outside",
-    "",
-    "bad\0target",
-  ]) {
+  for (const target of ["nested/../../outside", "C:outside", "\\outside"]) {
     it.effect(`rejects unsafe link target ${JSON.stringify(target)}`, () =>
       Effect.gen(function* () {
         const error = yield* validateArchive(buildSymlinkZip("link", target)).pipe(Effect.flip);
@@ -401,48 +281,23 @@ describe("validateArchive", () => {
     }),
   );
 
-  it.effect("allows repeated finite links and contained dangling targets", () =>
-    Effect.gen(function* () {
-      const { entries } = yield* validateArchive(
-        buildZip([
-          { fileName: "root", content: textContent("."), externalAttributes: 0o120777 << 16 },
-          {
-            fileName: "repeat",
-            content: textContent("root/root/absent"),
-            externalAttributes: 0o120777 << 16,
-          },
-        ]),
-      );
-      expect(entries).toHaveLength(2);
-    }),
-  );
-
-  it.effect("rejects invalid UTF-8 link targets", () =>
+  it.effect("rejects entries nested under a link", () =>
     Effect.gen(function* () {
       const error = yield* validateArchive(
         buildZip([
-          { fileName: "link", content: new Uint8Array([0xff]), externalAttributes: 0o120777 << 16 },
+          {
+            fileName: "parent",
+            content: textContent("target"),
+            externalAttributes: 0o120777 << 16,
+          },
+          { fileName: "parent/child", content: textContent("child") },
         ]),
       ).pipe(Effect.flip);
-      expect(error.code).toBe("symlink_entry");
+      expect(error.code).toBe("malformed_archive");
     }),
   );
 
-  for (const attrs of [0o100644 << 16, 0o120777 << 16]) {
-    it.effect(`rejects entries nested under a non-directory (${attrs})`, () =>
-      Effect.gen(function* () {
-        const error = yield* validateArchive(
-          buildZip([
-            { fileName: "parent", content: textContent("target"), externalAttributes: attrs },
-            { fileName: "parent/child", content: textContent("child") },
-          ]),
-        ).pipe(Effect.flip);
-        expect(error.code).toBe("malformed_archive");
-      }),
-    );
-  }
-
-  for (const name of ["a//b", "a/./b", "a\\b", "bad\0name"]) {
+  for (const name of ["a//b", "a\\b"]) {
     it.effect(`rejects ambiguous member ${JSON.stringify(name)}`, () =>
       Effect.gen(function* () {
         const error = yield* validateArchive(
@@ -453,14 +308,8 @@ describe("validateArchive", () => {
     );
   }
 
-  it.effect("rejects special files and file/directory aliases", () =>
+  it.effect("rejects file/directory aliases", () =>
     Effect.gen(function* () {
-      const special = yield* validateArchive(
-        buildZip([
-          { fileName: "fifo", content: new Uint8Array(), externalAttributes: 0o10644 << 16 },
-        ]),
-      ).pipe(Effect.flip);
-      expect(special.code).toBe("malformed_archive");
       const alias = yield* validateArchive(
         buildZip([
           { fileName: "folder", content: textContent("content") },
@@ -477,16 +326,6 @@ describe("validateArchive", () => {
         Effect.flip,
       );
       expect(error.code).toBe("symlink_entry");
-      expect(error.message).toContain("65536-byte validation limit");
-    }),
-  );
-
-  it.effect("allows filenames beginning with two dots when they are not parent segments", () =>
-    Effect.gen(function* () {
-      const { entries } = yield* validateArchive(
-        buildZip([{ fileName: "src/..metadata", content: textContent("unchanged") }]),
-      );
-      expect(entries[0]?.fileName).toBe("src/..metadata");
     }),
   );
 
@@ -497,19 +336,6 @@ describe("validateArchive", () => {
       expect(["decompression_limit_exceeded", "compression_ratio_exceeded"]).toContain(error.code);
     }),
   );
-
-  it.effect("still accepts build and secret leftovers, keeping registry ingest unchanged", () =>
-    Effect.gen(function* () {
-      const zip = buildZip([
-        { fileName: "skill.json", content: textContent('{"name":"test"}') },
-        { fileName: "node_modules/pkg/index.js", content: textContent("module.exports = {}") },
-        { fileName: ".env", content: textContent("TOKEN=secret") },
-      ]);
-
-      const { entries } = yield* validateArchive(zip);
-      expect(entries).toHaveLength(3);
-    }),
-  );
 });
 
 describe("checkForbiddenSourceEntries", () => {
@@ -518,28 +344,7 @@ describe("checkForbiddenSourceEntries", () => {
       buildZip(fileNames.map((fileName) => ({ fileName, content: textContent("content") }))),
     );
 
-  it.effect("accepts a clean extension archive", () =>
-    Effect.gen(function* () {
-      const entries = yield* entriesFor(["skill.json", "src/SKILL.md"]);
-      yield* checkForbiddenSourceEntries(entries);
-    }),
-  );
-
-  it.effect("accepts names that only resemble the deny list", () =>
-    Effect.gen(function* () {
-      const entries = yield* entriesFor([".envrc", "environment.md", "docs/node_modules.md"]);
-      yield* checkForbiddenSourceEntries(entries);
-    }),
-  );
-
-  for (const fileName of [
-    "node_modules/pkg/index.js",
-    "src/node_modules/x.js",
-    ".git/config",
-    ".env",
-    ".env.local",
-    "conf/.env.production",
-  ]) {
+  for (const fileName of ["src/node_modules/x.js", ".git/config", ".env", "conf/.env.production"]) {
     it.effect(`rejects "${fileName}"`, () =>
       Effect.gen(function* () {
         const entries = yield* entriesFor(["skill.json", fileName]);

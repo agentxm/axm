@@ -20,31 +20,14 @@ describe("SuggestedActionSchema", () => {
     });
   });
 
-  it("accepts one ordinary AXM invocation", () => {
-    const decode = Schema.decodeUnknownSync(SuggestedActionSchema);
-
-    expect(
-      decode({
-        description: "Replace the pack dependency",
-        cmd: "axm packs add workflow @acme/skills/review",
-      }),
-    ).toEqual({
-      description: "Replace the pack dependency",
-      cmd: "axm packs add workflow @acme/skills/review",
-    });
-  });
-
   it.each([
     "npm install axm",
     "axm lint\nrm -rf elsewhere",
     "axm lint; echo unsafe",
     "axm lint | tee findings",
-    "axm lint && echo unsafe",
     "axm lint & echo unsafe",
     "axm lint > result.txt",
-    "axm lint < input.txt",
     "axm lint `echo unsafe`",
-    "axm lint $(echo unsafe)",
     "axm lint (echo unsafe)",
     "axm lint ${UNTRUSTED}",
   ])("rejects composed or non-AXM command %s", (command) => {

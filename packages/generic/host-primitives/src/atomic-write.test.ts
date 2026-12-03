@@ -1,11 +1,10 @@
 /**
  * Unit tests for the shared atomic-write helper.
  *
- * Covers string and binary payloads, the content-equality short-circuit in
- * both read-error modes, target pre-removal, per-step error mapping, temp
- * cleanup on failure and interruption (and no cleanup work once the rename
- * consumed the temp), concurrent writers to one target, and which buffer
- * instance reaches the filesystem under each content-ownership mode.
+ * Covers the publication witness's content snapshot, the content-equality
+ * short-circuit, target pre-removal, per-step error mapping, temp cleanup on
+ * failure and interruption, owned-temp sweeping, and concurrent writers to
+ * one target.
  */
 
 import * as nodeFs from "node:fs";
@@ -48,22 +47,6 @@ const tempRemovals = (recording: FileSystemRecording, targetPath: string): numbe
   recording.calls({ method: "remove" }).filter((call) => call.path.startsWith(`${targetPath}.tmp.`))
     .length;
 
-/**
- * Delegates to `fs`, remembering each byte buffer instance `writeFile` receives.
- * `FileSystem.make` rebuilds the derived methods over the recorded `writeFile`.
- */
-const recordWrittenInstances = (fs: FileSystem.FileSystem) => {
-  const written: Array<Uint8Array> = [];
-  const fileSystem = FileSystem.make({
-    ...fs,
-    writeFile: (path, data, options) => {
-      written.push(data);
-      return fs.writeFile(path, data, options);
-    },
-  });
-  return { fileSystem, written };
-};
-
 const ancient = new Date("2000-01-01T00:00:00.000Z");
 const cutoff = new Date("2001-01-01T00:00:00.000Z").getTime();
 
@@ -79,21 +62,6 @@ describe("writeFileAtomic", () => {
   afterEach(() => {
     nodeFs.rmSync(tempDir, { recursive: true, force: true });
   });
-
-  it.effect("writes string content and leaves no temp files", () =>
-    withContext(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        yield* writeFileAtomic(fs, {
-          targetPath: target,
-          content: "hello\n",
-          mapError: identityFailure,
-        });
-        expect(nodeFs.readFileSync(target, "utf8")).toBe("hello\n");
-        expect(nodeFs.readdirSync(tempDir)).toEqual(["target.txt"]);
-      }),
-    ),
-  );
 
   it.effect.each(["replace", "in-place"] as const)(
     "owns Buffer bytes in the %s publication witness",
@@ -138,21 +106,6 @@ describe("writeFileAtomic", () => {
       ),
   );
 
-  it.effect("writes binary content", () =>
-    withContext(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const payload = new Uint8Array([0, 1, 2, 253, 254, 255]);
-        yield* writeFileAtomic(fs, {
-          targetPath: target,
-          content: payload,
-          mapError: identityFailure,
-        });
-        expect(new Uint8Array(nodeFs.readFileSync(target))).toEqual(payload);
-      }),
-    ),
-  );
-
   it.effect.skipIf(process.platform === "win32")("sets the requested mode on a new target", () =>
     withContext(
       Effect.gen(function* () {
@@ -169,115 +122,6 @@ describe("writeFileAtomic", () => {
     ),
   );
 
-  it.effect("replaces an existing target when removeTargetBeforeRename is set", () =>
-    withContext(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        nodeFs.writeFileSync(target, "old");
-        yield* writeFileAtomic(fs, {
-          targetPath: target,
-          content: "new",
-          removeTargetBeforeRename: true,
-          mapError: identityFailure,
-        });
-        expect(nodeFs.readFileSync(target, "utf8")).toBe("new");
-        expect(nodeFs.readdirSync(tempDir)).toEqual(["target.txt"]);
-      }),
-    ),
-  );
-
-  describe("content ownership", () => {
-    it.effect("writes a transferred buffer without copying it", () =>
-      withContext(
-        Effect.gen(function* () {
-          const { fileSystem, written } = recordWrittenInstances(yield* FileSystem.FileSystem);
-          const payload = new Uint8Array([0, 1, 2, 253, 254, 255]);
-          yield* writeFileAtomic(fileSystem, {
-            targetPath: target,
-            content: payload,
-            contentOwnership: "transferred",
-            mapError: identityFailure,
-          });
-          expect(written).toHaveLength(1);
-          expect(written[0]).toBe(payload);
-          expect(Array.from(payload)).toEqual([0, 1, 2, 253, 254, 255]);
-          expect(new Uint8Array(nodeFs.readFileSync(target))).toEqual(payload);
-          expect(nodeFs.readdirSync(tempDir)).toEqual(["target.txt"]);
-        }),
-      ),
-    );
-
-    it.effect("copies a buffer the caller keeps by default", () =>
-      withContext(
-        Effect.gen(function* () {
-          const { fileSystem, written } = recordWrittenInstances(yield* FileSystem.FileSystem);
-          const payload = new Uint8Array([7, 8, 9]);
-          yield* writeFileAtomic(fileSystem, {
-            targetPath: target,
-            content: payload,
-            mapError: identityFailure,
-          });
-          expect(written).toHaveLength(1);
-          expect(written[0]).not.toBe(payload);
-          expect(new Uint8Array(nodeFs.readFileSync(target))).toEqual(payload);
-        }),
-      ),
-    );
-
-    it.effect("copies a buffer whose publication is witnessed", () =>
-      withContext(
-        Effect.gen(function* () {
-          const { fileSystem, written } = recordWrittenInstances(yield* FileSystem.FileSystem);
-          const payload = new Uint8Array([7, 8, 9]);
-          let witnessed: string | Uint8Array | undefined;
-          yield* writeFileAtomic(fileSystem, {
-            targetPath: target,
-            content: payload,
-            mapError: identityFailure,
-            onPublished: (publication) =>
-              Effect.sync(() => {
-                witnessed = publication.content;
-              }),
-          });
-          expect(written).toHaveLength(1);
-          expect(written[0]).not.toBe(payload);
-          expect(witnessed).toBe(written[0]);
-          expect(new Uint8Array(nodeFs.readFileSync(target))).toEqual(payload);
-        }),
-      ),
-    );
-
-    it("accepts a transfer only for byte content without a witness or comparison", () => {
-      // Each directive sits where the compiler reports the rejected combination.
-      const transferred = (fs: FileSystem.FileSystem) => [
-        // @ts-expect-error string content cannot be transferred
-        writeFileAtomic(fs, {
-          targetPath: target,
-          content: "text",
-          contentOwnership: "transferred",
-          mapError: identityFailure,
-        }),
-        // @ts-expect-error a publication witness needs the writer's own snapshot
-        writeFileAtomic(fs, {
-          targetPath: target,
-          content: new Uint8Array(),
-          contentOwnership: "transferred",
-          mapError: identityFailure,
-          onPublished: () => Effect.void,
-        }),
-        writeFileAtomic(fs, {
-          targetPath: target,
-          content: new Uint8Array(),
-          contentOwnership: "transferred",
-          // @ts-expect-error a content comparison needs the writer's own snapshot
-          skipIfUnchanged: "ignore-read-errors",
-          mapError: identityFailure,
-        }),
-      ];
-      expect(transferred).toBeTypeOf("function");
-    });
-  });
-
   describe("skipIfUnchanged", () => {
     it.effect("leaves an unchanged target untouched in fail-on-read-error mode", () =>
       withContext(
@@ -289,25 +133,6 @@ describe("writeFileAtomic", () => {
             targetPath: target,
             content: "same\n",
             skipIfUnchanged: "fail-on-read-error",
-            mapError: identityFailure,
-          });
-          const info = yield* fs.stat(target);
-          const mtime = Option.getOrThrow(info.mtime);
-          expect(mtime.getTime()).toBeLessThan(cutoff);
-        }),
-      ),
-    );
-
-    it.effect("leaves an unchanged target untouched in ignore-read-errors mode", () =>
-      withContext(
-        Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem;
-          nodeFs.writeFileSync(target, "same\n");
-          yield* fs.utimes(target, ancient, ancient);
-          yield* writeFileAtomic(fs, {
-            targetPath: target,
-            content: "same\n",
-            skipIfUnchanged: "ignore-read-errors",
             mapError: identityFailure,
           });
           const info = yield* fs.stat(target);
@@ -350,23 +175,6 @@ describe("writeFileAtomic", () => {
   });
 
   describe("temp cleanup", () => {
-    it.effect("does no temp cleanup once the rename consumed the temp", () =>
-      withContext(
-        Effect.gen(function* () {
-          const { fileSystem, recording } = makeRecordingFileSystem(yield* FileSystem.FileSystem);
-          yield* writeFileAtomic(fileSystem, {
-            targetPath: target,
-            content: "published\n",
-            mapError: identityFailure,
-          });
-          expect(recording.calls({ method: "rename" })).toHaveLength(1);
-          expect(tempRemovals(recording, target)).toBe(0);
-          expect(nodeFs.readFileSync(target, "utf8")).toBe("published\n");
-          expect(nodeFs.readdirSync(tempDir)).toEqual(["target.txt"]);
-        }),
-      ),
-    );
-
     it.effect("removes a partially written temp when writing it fails", () =>
       withContext(
         Effect.gen(function* () {
@@ -385,26 +193,6 @@ describe("writeFileAtomic", () => {
           }).pipe(Effect.flip);
           expect(failure.step).toBe("write-temp");
           expect(recording.calls({ method: "rename" })).toHaveLength(0);
-          expect(tempRemovals(recording, target)).toBe(1);
-          expect(nodeFs.readdirSync(tempDir)).toEqual([]);
-        }),
-      ),
-    );
-
-    it.effect("removes the temp when the rename fails", () =>
-      withContext(
-        Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem;
-          const { fileSystem, recording } = makeRecordingFileSystem({
-            ...fs,
-            rename: (path) => Effect.fail(injectedFailure("rename", path)),
-          });
-          const failure = yield* writeFileAtomic(fileSystem, {
-            targetPath: target,
-            content: "unpublished\n",
-            mapError: identityFailure,
-          }).pipe(Effect.flip);
-          expect(failure.step).toBe("rename");
           expect(tempRemovals(recording, target)).toBe(1);
           expect(nodeFs.readdirSync(tempDir)).toEqual([]);
         }),

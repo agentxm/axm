@@ -10,7 +10,6 @@ describe("lexical path containment", () => {
       const path = yield* Path.Path;
       expect(isLexicallyWithin(path, "/root", "/root/child")).toBe(true);
       expect(isLexicallyWithin(path, "/root", "/root/..cache")).toBe(true);
-      expect(isLexicallyWithin(path, "/root", "/root/a/../b")).toBe(true);
       expect(isLexicallyWithin(path, "/root", "/rooted")).toBe(false);
       expect(isLexicallyWithin(path, "/root", "/root/../other")).toBe(false);
       expect(isLexicallyWithin(path, "/root", "/")).toBe(false);

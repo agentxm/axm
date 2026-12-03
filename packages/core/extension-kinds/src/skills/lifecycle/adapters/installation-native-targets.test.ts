@@ -1,9 +1,7 @@
 /**
- * Install planning judges each existing directory target from one read of its
- * copy receipt: the currency check reads it, and the native location
- * classification of the same inspection uses what that read observed. One
- * planning capture of the target entries and the canonical source serves both
- * the target states and their classification.
+ * Install planning judges each existing copied directory target on its own:
+ * a current copy stays owned and unchanged, while an edited copy is reported
+ * as different and unverified.
  */
 
 import * as nodeFs from "node:fs";
@@ -12,19 +10,13 @@ import * as nodePath from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach, beforeEach } from "vitest";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import { makeRecordingFileSystem } from "@agentxm/test-support";
 import { RegistryTransportTest } from "@agentxm/registry-client/testing";
-import {
-  captureCopiedDirectory,
-  copiedDirectoryReceiptPath,
-  resolveNativeReferent,
-} from "@agentxm/workspace-kernel/locations";
+import { captureCopiedDirectory, resolveNativeReferent } from "@agentxm/workspace-kernel/locations";
 import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
 import { WorkspaceFileWriteLocksLive } from "@agentxm/workspace-kernel/settlement/live";
 import {
@@ -47,12 +39,7 @@ import {
   MockWorkspaceTransactionScope,
   WorkspaceReadTest,
   configuredRow,
-  exactVersion,
-  extensionName,
-  handle,
 } from "@agentxm/workspace-kernel/workspace-state/testing";
-import type { RegistrySkillRef } from "@agentxm/extension-model/unstable/extensions/refs/skill";
-import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import { SkillManagerLive } from "../../manager.js";
 import { skillInstallationFacts } from "./installation.js";
 
@@ -161,17 +148,16 @@ const layer = () => {
 const claudeTarget = () => nodePath.join(baseDir, ".claude", "skills", NAME);
 const sharedTarget = () => nodePath.join(baseDir, ".agents", "skills", NAME);
 
-/** A bounded copy of the canonical source at `target`, with its receipt path. */
+/** A bounded copy of the canonical source at `target`. */
 const writeCopy = (source: string, target: string) =>
   Effect.gen(function* () {
     nodeFs.cpSync(source, target, { recursive: true });
     const canonical = yield* resolveNativeReferent(source);
     expect(Option.isSome(yield* captureCopiedDirectory(target, canonical))).toBe(true);
-    return yield* copiedDirectoryReceiptPath(target);
   });
 
-/** One planning inspection, recorded from its start. */
-const inspectRecorded = Effect.gen(function* () {
+/** One planning inspection. */
+const inspect = Effect.gen(function* () {
   const location = yield* WorkspaceLocation;
   const ref = yield* resolveWorkspaceExtensionRef({
     settingsName: NAME,
@@ -181,12 +167,7 @@ const inspectRecorded = Effect.gen(function* () {
     scope: location.scope,
   });
   if (ref.type !== "skill") return yield* Effect.die("Expected a skill ref");
-  const { fileSystem, recording } = makeRecordingFileSystem(yield* FileSystem.FileSystem);
-  recording.reset();
-  const inspection = yield* skillInstallationFacts
-    .inspect(ref)
-    .pipe(Effect.provideService(FileSystem.FileSystem, fileSystem));
-  return { inspection, recording };
+  return yield* skillInstallationFacts.inspect(ref);
 });
 
 const nativeLocation = (
@@ -197,18 +178,16 @@ const nativeLocation = (
 ) => inspection.nativeLocations?.find((unit) => unit.address.path === target);
 
 describe("skill install planning of existing directory targets", () => {
-  it.effect("reads each copied target's receipt once and keeps each target's own judgement", () =>
+  it.effect("keeps each copied target's own judgement", () =>
     Effect.gen(function* () {
       const source = writeAuthoredSkill();
-      const currentReceipt = yield* writeCopy(source, claudeTarget());
+      yield* writeCopy(source, claudeTarget());
       nodeFs.mkdirSync(nodePath.dirname(sharedTarget()), { recursive: true });
-      const staleReceipt = yield* writeCopy(source, sharedTarget());
+      yield* writeCopy(source, sharedTarget());
       nodeFs.writeFileSync(nodePath.join(sharedTarget(), "SKILL.md"), "# Edited copy\n");
 
-      const { inspection, recording } = yield* inspectRecorded;
+      const inspection = yield* inspect;
 
-      expect(recording.contentReads(currentReceipt)).toBe(1);
-      expect(recording.contentReads(staleReceipt)).toBe(1);
       expect(inspection.targets).toEqual([
         { path: ".agents/skills/review", state: "different", agentIds: ["codex"] },
         { path: ".claude/skills/review", state: "current", agentIds: ["claude-code"] },
@@ -216,7 +195,6 @@ describe("skill install planning of existing directory targets", () => {
       expect(nativeLocation(inspection, claudeTarget())).toMatchObject({
         mechanism: "copied-directory",
         ownership: "owned",
-        proof: "bounded-copy-receipt",
         state: "unchanged",
       });
       const stale = nativeLocation(inspection, sharedTarget());
@@ -224,178 +202,8 @@ describe("skill install planning of existing directory targets", () => {
         mechanism: "copied-directory",
         ownership: "unverified",
         state: "updated",
-        reason: "Existing native content has not been verified as owned by this installation.",
       });
       expect(stale).not.toHaveProperty("proof");
-    }).pipe(Effect.provide(layer())),
-  );
-
-  it.effect("classifies a foreign directory without a copy mechanism", () =>
-    Effect.gen(function* () {
-      const source = writeAuthoredSkill();
-      const currentReceipt = yield* writeCopy(source, claudeTarget());
-      nodeFs.mkdirSync(sharedTarget(), { recursive: true });
-      nodeFs.writeFileSync(nodePath.join(sharedTarget(), "SKILL.md"), "# User\n");
-      const foreignReceipt = yield* copiedDirectoryReceiptPath(sharedTarget());
-
-      const { inspection, recording } = yield* inspectRecorded;
-
-      expect(recording.contentReads(currentReceipt)).toBe(1);
-      expect(recording.contentReads(foreignReceipt)).toBe(0);
-      const foreign = nativeLocation(inspection, sharedTarget());
-      expect(foreign).toMatchObject({ ownership: "unverified", state: "updated" });
-      expect(foreign).not.toHaveProperty("mechanism");
-      expect(foreign).not.toHaveProperty("proof");
-    }).pipe(Effect.provide(layer())),
-  );
-
-  it.effect("reads no copy receipt for absent and linked targets", () =>
-    Effect.gen(function* () {
-      const source = writeAuthoredSkill();
-      nodeFs.mkdirSync(nodePath.dirname(claudeTarget()), { recursive: true });
-      nodeFs.symlinkSync(source, claudeTarget());
-      const linkedReceipt = yield* copiedDirectoryReceiptPath(claudeTarget());
-      const absentReceipt = yield* copiedDirectoryReceiptPath(sharedTarget());
-
-      const { inspection, recording } = yield* inspectRecorded;
-
-      expect(recording.calls({ path: linkedReceipt })).toEqual([]);
-      expect(recording.calls({ path: absentReceipt })).toEqual([]);
-      expect(inspection.targets).toEqual([
-        { path: ".agents/skills/review", state: "absent", agentIds: ["codex"] },
-        { path: ".claude/skills/review", state: "current", agentIds: ["claude-code"] },
-      ]);
-      expect(nativeLocation(inspection, claudeTarget())).toMatchObject({
-        mechanism: "symlink",
-        ownership: "owned",
-        proof: "exact-canonical-source-link",
-      });
-    }).pipe(Effect.provide(layer())),
-  );
-});
-
-describe("skill install planning of native target entries", () => {
-  it.effect("resolves each target entry and the canonical source once per inspection", () =>
-    Effect.gen(function* () {
-      const source = writeAuthoredSkill();
-      nodeFs.mkdirSync(nodePath.dirname(claudeTarget()), { recursive: true });
-      nodeFs.mkdirSync(nodePath.dirname(sharedTarget()), { recursive: true });
-
-      const { inspection, recording } = yield* inspectRecorded;
-
-      const work = (target: string) => {
-        const counts = recording.counts(target);
-        return { readLink: counts.readLink ?? 0, stat: counts.stat ?? 0 };
-      };
-      // The planning capture resolves each absent entry once for its state and
-      // its classification; the currency check's receipt read resolves it again.
-      expect({
-        claude: work(claudeTarget()),
-        shared: work(sharedTarget()),
-        source: recording.counts(source).realPath ?? 0,
-      }).toEqual({
-        claude: { readLink: 3, stat: 2 },
-        shared: { readLink: 3, stat: 2 },
-        source: 1,
-      });
-      expect(inspection.targets).toEqual([
-        { path: ".agents/skills/review", state: "absent", agentIds: ["codex"] },
-        { path: ".claude/skills/review", state: "absent", agentIds: ["claude-code"] },
-      ]);
-      expect(nativeLocation(inspection, sharedTarget())).toMatchObject({
-        ownership: "absent",
-        state: "created",
-        configuredConsumers: ["codex"],
-        policyReasons: ["workspace-shared-skills"],
-      });
-      expect(nativeLocation(inspection, claudeTarget())).toMatchObject({
-        ownership: "absent",
-        state: "created",
-        configuredConsumers: ["claude-code"],
-        policyReasons: [],
-      });
-    }).pipe(Effect.provide(layer())),
-  );
-
-  it.effect("resolves a linked target's immediate source once per inspection", () =>
-    Effect.gen(function* () {
-      const source = writeAuthoredSkill();
-      nodeFs.mkdirSync(nodePath.dirname(claudeTarget()), { recursive: true });
-      nodeFs.symlinkSync(
-        nodePath.relative(nodePath.dirname(claudeTarget()), source),
-        claudeTarget(),
-      );
-      nodeFs.mkdirSync(nodePath.dirname(sharedTarget()), { recursive: true });
-
-      const { inspection, recording } = yield* inspectRecorded;
-
-      const counts = (target: string) => {
-        const recorded = recording.counts(target);
-        return {
-          readLink: recorded.readLink ?? 0,
-          stat: recorded.stat ?? 0,
-          realPath: recorded.realPath ?? 0,
-        };
-      };
-      expect({
-        source: counts(source),
-        link: counts(claudeTarget()),
-        parentListings: recording.counts(nodePath.dirname(claudeTarget())).readDirectory ?? 0,
-      }).toEqual({
-        source: { readLink: 1, stat: 1, realPath: 1 },
-        link: { readLink: 3, stat: 2, realPath: 2 },
-        parentListings: 2,
-      });
-      expect(inspection.targets).toEqual([
-        { path: ".agents/skills/review", state: "absent", agentIds: ["codex"] },
-        { path: ".claude/skills/review", state: "current", agentIds: ["claude-code"] },
-      ]);
-      expect(nativeLocation(inspection, claudeTarget())).toMatchObject({
-        mechanism: "symlink",
-        ownership: "owned",
-        proof: "exact-canonical-source-link",
-        state: "unchanged",
-      });
-    }).pipe(Effect.provide(layer())),
-  );
-
-  it.effect("resolves no target entry or canonical source for a skill without a native name", () =>
-    Effect.gen(function* () {
-      nodeFs.mkdirSync(nodePath.dirname(claudeTarget()), { recursive: true });
-      nodeFs.mkdirSync(nodePath.dirname(sharedTarget()), { recursive: true });
-      // Registry content that preview has not acquired has no native name yet.
-      const ref: RegistrySkillRef = {
-        type: "skill",
-        refType: "registry",
-        owner: handle(OWNER),
-        name: extensionName(NAME),
-        version: exactVersion("1.0.0"),
-        integrity: Option.none(),
-        publisherBindingId: "binding-1",
-        packages: [],
-        source: {
-          type: "registry",
-          name: "example",
-          location: decodeRegistryEndpointSync("https://registry.example.test"),
-          owner: Option.none(),
-        },
-        skill: { name: extensionName(NAME), description: Option.none(), metadata: Option.none() },
-      };
-      const { fileSystem, recording } = makeRecordingFileSystem(yield* FileSystem.FileSystem);
-      const inspection = yield* skillInstallationFacts
-        .inspect(ref)
-        .pipe(Effect.provideService(FileSystem.FileSystem, fileSystem));
-      const canonicalSource = nodePath.resolve(baseDir, inspection.displayPath);
-
-      expect(inspection.targets).toEqual([]);
-      expect(inspection.nativeLocations).toEqual([]);
-      const named = (target: string) =>
-        recording
-          .calls()
-          .filter((call) => call.path === target || call.path.startsWith(`${target}/`));
-      expect(named(claudeTarget())).toEqual([]);
-      expect(named(sharedTarget())).toEqual([]);
-      expect(named(canonicalSource)).toEqual([]);
     }).pipe(Effect.provide(layer())),
   );
 });

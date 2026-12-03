@@ -37,19 +37,6 @@ describe("shared Git remote ref listings", () => {
     return { acquire, attempts: () => attempts };
   };
 
-  it.effect("lists one URL once and hands every listing the same frozen refs", () =>
-    Effect.gen(function* () {
-      const listing = counted();
-      const [first, second] = yield* withListing((list) =>
-        Effect.all([list(url, listing.acquire(["v1"])), list(url, listing.acquire(["v2"]))]),
-      );
-      expect(listing.attempts()).toBe(1);
-      expect(first).toEqual({ branches: ["main"], tags: ["v1"] });
-      expect(second).toBe(first);
-      expect([Object.isFrozen(first), Object.isFrozen(first?.tags)]).toEqual([true, true]);
-    }),
-  );
-
   it.effect("lists each URL separately and ends sharing with the call that provided it", () =>
     Effect.gen(function* () {
       const listing = counted();

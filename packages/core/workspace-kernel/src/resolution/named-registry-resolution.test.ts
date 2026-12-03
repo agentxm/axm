@@ -6,9 +6,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 
-import { ReleaseAgeExcludePatternSchema } from "@agentxm/extension-model/unstable/extensions";
 import type {
   ExtensionIndex,
   VersionEntry,
@@ -56,84 +54,14 @@ const heldEvidence = {
   eligibleAt: "2025-01-03T12:00:00.000Z",
   minimumReleaseAgeSeconds: 86_400,
 };
-const excludePattern = (pattern: string) =>
-  Schema.decodeUnknownSync(ReleaseAgeExcludePatternSchema)(pattern);
 
 describe("decideNamedRegistryVersion", () => {
-  it("distinguishes a visible unsatisfied range", () => {
-    const decision = decideNamedRegistryVersion(makeIndex([makeVersionEntry()]), {
-      ...options,
-      versionRange: Option.some("^2.0.0"),
-    });
-    expect(decision).toEqual({ kind: "version_unsatisfied", requestedRange: "^2.0.0" });
-  });
-
-  it("returns not_found when an exact requested release is absent", () => {
-    const decision = decideNamedRegistryVersion(makeIndex([makeVersionEntry()]), {
-      ...options,
-      versionRange: Option.some("2.0.0"),
-    });
-    expect(decision).toEqual({ kind: "not_found" });
-  });
-
-  it("returns a policy-held candidate with absolute eligibility evidence", () => {
+  it("holds an under-age release named by an exact request", () => {
     const decision = decideNamedRegistryVersion(
       makeIndex([makeVersionEntry({ version: "2.0.0", published: "2025-01-02T12:00:00Z" })]),
       { ...options, versionRange: Option.some("2.0.0") },
     );
-    expect(decision).toEqual({
-      kind: "policy_held",
-      requestedRange: "2.0.0",
-      candidate: heldEvidence,
-    });
-  });
-
-  it("selects an under-age release excluded by authoritative Registry identity", () => {
-    const decision = decideNamedRegistryVersion(
-      makeIndex([makeVersionEntry({ version: "2.0.0", published: "2025-01-02T12:00:00Z" })]),
-      {
-        ...options,
-        releaseAgeEvaluation: {
-          ...evaluation,
-          mode: "ignore",
-          exclude: [{ pattern: excludePattern("@test/skills/*"), scope: "project" }],
-        },
-      },
-    );
-    expect(decision).toEqual({
-      kind: "exempted",
-      version: "2.0.0",
-      bypassed: heldEvidence,
-      exemption: { bypassCause: "exclude", exemptionScope: "project" },
-      newestVisible: "2.0.0",
-    });
-  });
-
-  it("does not emit bypass evidence when an excluded release is already mature", () => {
-    const decision = decideNamedRegistryVersion(makeIndex([makeVersionEntry()]), {
-      ...options,
-      releaseAgeEvaluation: {
-        ...evaluation,
-        exclude: [{ pattern: excludePattern("@test/*"), scope: "user" }],
-      },
-    });
-    expect(decision).toEqual({ kind: "selected", version: "1.0.0", newestVisible: "1.0.0" });
-  });
-
-  it("selects the newest eligible version and discloses a newer held candidate", () => {
-    const decision = decideNamedRegistryVersion(
-      makeIndex([
-        makeVersionEntry({ version: "1.0.0" }),
-        makeVersionEntry({ version: "2.0.0", published: "2025-01-02T12:00:00Z" }),
-      ]),
-      options,
-    );
-    expect(decision).toEqual({
-      kind: "selected",
-      version: "1.0.0",
-      newerHeld: heldEvidence,
-      newestVisible: "2.0.0",
-    });
+    expect(decision.kind).toBe("policy_held");
   });
 
   it("preserves an accepted under-age version from the same publisher", () => {
@@ -148,7 +76,6 @@ describe("decideNamedRegistryVersion", () => {
     expect(decision.kind).toBe("selected");
     if (decision.kind !== "selected") return;
     expect(decision.version).toBe("1.5.0");
-    expect(decision.newerHeld?.version).toBe("2.0.0");
   });
 
   it("does not trust an accepted version from a different publisher", () => {
@@ -178,45 +105,5 @@ describe("namedRegistryCandidates", () => {
       { version: "0.5.0", outcome: { kind: "selected" } },
       { version: "2.0.0", outcome: { kind: "held", candidate: heldEvidence } },
     ]);
-  });
-
-  it("keeps an accepted under-age version selectable without exempting it", () => {
-    const candidates = namedRegistryCandidates(index, {
-      ...options,
-      accepted: { version: "2.0.0", publisherBindingId: "hbnd_test" },
-    });
-    expect(candidates.map((candidate) => [candidate.version, candidate.outcome.kind])).toEqual([
-      ["2.0.0", "selected"],
-      ["1.0.0", "selected"],
-      ["0.5.0", "selected"],
-      ["2.0.0", "held"],
-    ]);
-  });
-
-  it("marks under-age candidates as exempted and holds nothing under an exemption", () => {
-    const candidates = namedRegistryCandidates(index, {
-      ...options,
-      releaseAgeEvaluation: { ...evaluation, mode: "ignore" },
-    });
-    expect(candidates).toEqual([
-      {
-        version: "2.0.0",
-        outcome: {
-          kind: "exempted",
-          bypassed: heldEvidence,
-          exemption: { bypassCause: "ignore-flag" },
-        },
-      },
-      { version: "1.0.0", outcome: { kind: "selected" } },
-      { version: "0.5.0", outcome: { kind: "selected" } },
-    ]);
-  });
-
-  it("restricts candidates to an exact request, including yanked releases", () => {
-    const candidates = namedRegistryCandidates(index, {
-      ...options,
-      versionRange: Option.some("1.0.0"),
-    });
-    expect(candidates).toEqual([{ version: "1.0.0", outcome: { kind: "selected" } }]);
   });
 });

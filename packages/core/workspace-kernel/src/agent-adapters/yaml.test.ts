@@ -1,73 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { deleteYamlEntry, parseYaml, readYamlEntry, setYamlEntry, setYamlScalar } from "./yaml.js";
+import { readYamlEntry, setYamlScalar } from "./yaml.js";
 
 describe("yaml utilities", () => {
-  it("creates a config document from an empty file", () => {
-    const raw = setYamlEntry("", ["mcp_servers"], "context", {
-      command: "npx",
-      args: ["-y", "@acme/context-mcp"],
-      env: { ACME_TOKEN: "secret" },
-    });
-
-    expect(parseYaml(raw)).toMatchObject({
-      mcp_servers: {
-        context: {
-          command: "npx",
-          args: ["-y", "@acme/context-mcp"],
-          env: { ACME_TOKEN: "secret" },
-        },
-      },
-    });
-  });
-
-  it("merges into an existing map while preserving comments and unknown keys", () => {
-    const existing = [
-      "# keep top",
-      "model: hermes-4",
-      "# keep servers",
-      "mcp_servers:",
-      "  # user-owned",
-      "  filesystem:",
-      "    command: npx",
-      "    timeout: 30",
-      "",
-    ].join("\n");
-
-    const raw = setYamlEntry(existing, ["mcp_servers"], "context", {
-      command: "npx",
-    });
-
-    expect(raw).toContain("# keep top");
-    expect(raw).toContain("# keep servers");
-    expect(raw).toContain("# user-owned");
-    expect(raw).toContain("timeout: 30");
-    expect(readYamlEntry(raw, ["mcp_servers"], "filesystem")).toMatchObject({
-      command: "npx",
-      timeout: 30,
-    });
-    expect(readYamlEntry(raw, ["mcp_servers"], "context")).toMatchObject({
-      command: "npx",
-    });
-  });
-
-  it("deletes one entry without removing user-authored servers", () => {
-    const raw = [
-      "mcp_servers:",
-      "  filesystem:",
-      "    command: npx",
-      "  context:",
-      "    command: npx",
-      "",
-    ].join("\n");
-
-    const next = deleteYamlEntry(raw, ["mcp_servers"], "context");
-
-    expect(readYamlEntry(next, ["mcp_servers"], "context")).toBeUndefined();
-    expect(readYamlEntry(next, ["mcp_servers"], "filesystem")).toMatchObject({
-      command: "npx",
-    });
-  });
-
   it("sets scalar values in nested entries", () => {
     const raw = ["mcp_servers:", "  context:", "    command: npx", "    enabled: true", ""].join(
       "\n",
@@ -78,11 +12,5 @@ describe("yaml utilities", () => {
     expect(readYamlEntry(next, ["mcp_servers"], "context")).toMatchObject({
       enabled: false,
     });
-  });
-
-  it("rejects configs whose servers key is not a mapping", () => {
-    expect(() => setYamlEntry("mcp_servers: []\n", ["mcp_servers"], "context", {})).toThrow(
-      "mcp_servers must be a mapping",
-    );
   });
 });

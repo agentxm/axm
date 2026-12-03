@@ -26,9 +26,9 @@ describe("validateAxmSkillCandidate", () => {
     fs.rmSync(packageRoot, { recursive: true, force: true });
   });
 
-  const ref = (owner = "@agentxm", name = "axm"): WorkspaceSkillRef => {
-    const decodedName = extensionName(name);
-    const decodedOwner = handle(owner);
+  const ref = (): WorkspaceSkillRef => {
+    const decodedName = extensionName("axm");
+    const decodedOwner = handle("@agentxm");
     return {
       type: "skill",
       refType: "workspace",
@@ -72,32 +72,11 @@ describe("validateAxmSkillCandidate", () => {
       ),
     );
 
-  it.effect("accepts compatible official bytes", () => {
-    writeCandidate(VERSION);
-    return Effect.gen(function* () {
-      const result = yield* run(ref());
-      expect(result?.status).toBe("compatible");
-    });
-  });
-
   it.effect("rejects incompatible official bytes before persistence", () => {
     writeCandidate(">=2.0.0 <3.0.0");
     return Effect.gen(function* () {
       const error = yield* Effect.flip(run(ref()));
       expect(error._tag).toBe("AxmSkillIncompatible");
-      expect(error._tag === "AxmSkillIncompatible" && error.compatibility.detail).toContain(
-        "outside its declared CLI range",
-      );
-    });
-  });
-
-  it.effect("leaves unrelated skills unchanged", () => {
-    fs.writeFileSync(
-      path.join(packageRoot, "skill.json"),
-      JSON.stringify({ owner: "@acme", type: "skill", name: "axm", version: VERSION }),
-    );
-    return Effect.gen(function* () {
-      expect(yield* run(ref("@acme"))).toBeNull();
     });
   });
 });

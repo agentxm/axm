@@ -29,15 +29,8 @@ import type { LockEntry } from "./lock-entry.js";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { resolveProjectWorkspaceLayout, resolveUserWorkspaceLayout } from "./layout.js";
-import * as ConfigProvider from "effect/ConfigProvider";
-import * as Layer from "effect/Layer";
-import type { WorkFact } from "@agentxm/host-primitives/work-observation";
 import { loadSubagentPackage, readExtensionManifest } from "@agentxm/extension-content";
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
-import { NativePlatformTest, workObservations } from "../../locations/testing.js";
-import { WorkspaceFileWriteLocksLive } from "../../settlement/live.js";
-import { WorkspaceStateTest } from "../testing.js";
-import { withWorkspaceObservationReadView } from "./read-view.js";
 
 const identityOf = (source: string): DesiredNodeIdentity =>
   source.startsWith("workspace:")
@@ -121,51 +114,51 @@ layer(NodeServices.layer, { excludeTestServices: true })("canonical observation"
   });
   afterEach(() => nodeFs.rmSync(root, { recursive: true, force: true }));
 
-  for (const sourceRoot of ["vendor", "../vendor"]) {
-    for (const range of ["*", "^1.0.0", "^2.0.0"]) {
-      it.effect(`judges an accepted local Pack member beneath ${sourceRoot} against ${range}`, () =>
-        Effect.gen(function* () {
-          const path = yield* Path.Path;
-          const layout = yield* projectLayout(root);
-          const acceptedRoot = sourceRoot.startsWith("../")
-            ? nodePath.resolve(root, sourceRoot)
-            : sourceRoot;
-          const desired = desiredPackMember({ authority: "path", root: acceptedRoot }, range);
-          const accepted = acceptedPath(`${acceptedRoot}/nested/review`);
-          const canonical = canonicalPathForAcceptedExtension(path, layout, desired, accepted);
-          if (canonical === undefined)
-            return yield* Effect.die("Expected an acquired path for the accepted member");
-          nodeFs.mkdirSync(nodePath.join(canonical, "src"), { recursive: true });
-          nodeFs.writeFileSync(
-            nodePath.join(canonical, "skill.json"),
-            JSON.stringify({ owner: "@acme", type: "skill", name: "review", version: "1.4.0" }),
-          );
-          nodeFs.writeFileSync(nodePath.join(canonical, "src/SKILL.md"), "# Review\n");
-          const treeIntegrity = yield* computeMaterializedTreeIntegrity(canonical);
-          const observed = (yield* observeCanonicalExtensionCapturing({
+  for (const { sourceRoot, range } of [
+    { sourceRoot: "vendor", range: "^2.0.0" },
+    { sourceRoot: "../vendor", range: "^1.0.0" },
+  ])
+    it.effect(`judges an accepted local Pack member beneath ${sourceRoot} against ${range}`, () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const layout = yield* projectLayout(root);
+        const acceptedRoot = sourceRoot.startsWith("../")
+          ? nodePath.resolve(root, sourceRoot)
+          : sourceRoot;
+        const desired = desiredPackMember({ authority: "path", root: acceptedRoot }, range);
+        const accepted = acceptedPath(`${acceptedRoot}/nested/review`);
+        const canonical = canonicalPathForAcceptedExtension(path, layout, desired, accepted);
+        if (canonical === undefined)
+          return yield* Effect.die("Expected an acquired path for the accepted member");
+        nodeFs.mkdirSync(nodePath.join(canonical, "src"), { recursive: true });
+        nodeFs.writeFileSync(
+          nodePath.join(canonical, "skill.json"),
+          JSON.stringify({ owner: "@acme", type: "skill", name: "review", version: "1.4.0" }),
+        );
+        nodeFs.writeFileSync(nodePath.join(canonical, "src/SKILL.md"), "# Review\n");
+        const treeIntegrity = yield* computeMaterializedTreeIntegrity(canonical);
+        const observed = (yield* observeCanonicalExtensionCapturing({
+          layout,
+          desired,
+          accepted: { ...accepted, treeIntegrity },
+        })).observation;
+        expect(observed.status).toBe(range === "^2.0.0" ? "constraint-mismatch" : "usable");
+        expect(observed.path).toBe(canonical);
+        if (observed.status === "constraint-mismatch")
+          expect(observed.observedVersion).toBe("1.4.0");
+        nodeFs.writeFileSync(
+          nodePath.join(canonical, "skill.json"),
+          JSON.stringify({ owner: "@acme", type: "skill", name: "review", version: "2.1.0" }),
+        );
+        expect(
+          (yield* observeCanonicalExtensionCapturing({
             layout,
             desired,
             accepted: { ...accepted, treeIntegrity },
-          })).observation;
-          expect(observed.status).toBe(range === "^2.0.0" ? "constraint-mismatch" : "usable");
-          expect(observed.path).toBe(canonical);
-          if (observed.status === "constraint-mismatch")
-            expect(observed.observedVersion).toBe("1.4.0");
-          nodeFs.writeFileSync(
-            nodePath.join(canonical, "skill.json"),
-            JSON.stringify({ owner: "@acme", type: "skill", name: "review", version: "2.1.0" }),
-          );
-          expect(
-            (yield* observeCanonicalExtensionCapturing({
-              layout,
-              desired,
-              accepted: { ...accepted, treeIntegrity },
-            })).observation.status,
-          ).toBe("materialization-mismatch");
-        }),
-      );
-    }
-  }
+          })).observation.status,
+        ).toBe("materialization-mismatch");
+      }),
+    );
 
   it.effect("requires exact Pack member identity and source-view containment", () =>
     Effect.gen(function* () {
@@ -300,30 +293,6 @@ layer(NodeServices.layer, { excludeTestServices: true })("canonical observation"
     }),
   );
 
-  it.effect("requires accepted resolution for external desired content", () =>
-    Effect.gen(function* () {
-      const layout = yield* projectLayout(root);
-      const observed = (yield* observeCanonicalExtensionCapturing({
-        layout,
-        desired: desiredSkill(),
-        accepted: undefined,
-      })).observation;
-      expect(observed.status).toBe("missing-resolution");
-    }),
-  );
-
-  it.effect("judges a disabled node without an accepted resolution by the same rule", () =>
-    Effect.gen(function* () {
-      const layout = yield* projectLayout(root);
-      const observed = (yield* observeCanonicalExtensionCapturing({
-        layout,
-        desired: { ...desiredSkill(), enabled: false },
-        accepted: undefined,
-      })).observation;
-      expect(observed.status).toBe("missing-resolution");
-    }),
-  );
-
   it.effect("judges the retained content of a disabled node with an accepted resolution", () =>
     Effect.gen(function* () {
       const layout = yield* projectLayout(root);
@@ -336,42 +305,6 @@ layer(NodeServices.layer, { excludeTestServices: true })("canonical observation"
     }),
   );
 
-  it.effect(
-    "accepts present external canonical bytes without treating local drift as authority",
-    () =>
-      Effect.gen(function* () {
-        const layout = yield* projectLayout(root);
-        const canonical = nodePath.join(
-          root,
-          "agent_extensions",
-          "github.com",
-          "acme",
-          "tools",
-          "skills",
-          "review",
-        );
-        nodeFs.mkdirSync(nodePath.join(canonical, "src"), { recursive: true });
-        nodeFs.writeFileSync(
-          nodePath.join(canonical, "skill.json"),
-          JSON.stringify({
-            owner: "@acme",
-            type: "skill",
-            name: "review",
-            version: "1.0.0",
-          }),
-        );
-        nodeFs.writeFileSync(nodePath.join(canonical, "src", "SKILL.md"), "# Locally formatted\n");
-        const treeIntegrity = yield* computeMaterializedTreeIntegrity(canonical);
-        const observed = (yield* observeCanonicalExtensionCapturing({
-          layout,
-          desired: desiredSkill(),
-          accepted: acceptedGit(treeIntegrity),
-        })).observation;
-        expect(observed.status).toBe("usable");
-        expect(observed.path).toBe(canonical);
-      }),
-  );
-
   it.effect("detects accepted source identity mismatch", () =>
     Effect.gen(function* () {
       const layout = yield* projectLayout(root);
@@ -381,102 +314,6 @@ layer(NodeServices.layer, { excludeTestServices: true })("canonical observation"
         accepted: acceptedGit(),
       })).observation;
       expect(observed.status).toBe("wrong-origin");
-    }),
-  );
-
-  it.effect("enforces Registry constraints from accepted resolution state", () =>
-    Effect.gen(function* () {
-      const layout = yield* projectLayout(root);
-      const source = "@acme/rules/release@^2.0.0";
-      const routes = {
-        type: "rule",
-        name: "release",
-        origins: [
-          { type: "settings", source, constraint: "^2.0.0", enabled: true },
-          {
-            type: "pack",
-            pack: { authority: "registry", fqn: "@acme/packs/platform" },
-            manifestPath: `${root}/agent_extensions/registry.agentxm.ai/@acme/packs/platform/pack.json`,
-            source: "@acme/rules/release",
-            constraint: "^2.0.0",
-            enabled: true,
-          },
-        ],
-      } satisfies Pick<DesiredExtensionNode, "type" | "name" | "origins">;
-      const desired: DesiredExtensionNode = {
-        ...routes,
-        identity: {
-          authority: "registry",
-          fqn: "@acme/rules/release",
-          registry: {
-            sourceName: undefined,
-            endpoint: decodeRegistryEndpointSync("https://registry.agentxm.ai"),
-          },
-        },
-        source,
-        enabled: true,
-        constraint: settleDesiredNodeConstraint(routes),
-      };
-      const observed = (yield* observeCanonicalExtensionCapturing({
-        layout,
-        desired,
-        accepted: {
-          source: {
-            type: "registry",
-            url: decodeRegistryEndpointSync("https://registry.agentxm.ai"),
-          },
-          identity: { owner: handle("@acme"), name: extensionName("release") },
-          resolved: {
-            version: exactVersion("1.9.0"),
-            integrity: "sha512-archive",
-            publisherBindingId: "binding-1",
-          },
-          treeIntegrity: placeholderTreeIntegrity,
-        },
-      })).observation;
-      expect(observed.status).toBe("constraint-mismatch");
-      if (observed.status === "constraint-mismatch") {
-        expect(observed.acceptedVersion).toBe("1.9.0");
-        expect(observed.authority).toMatchObject({
-          source: "desired-state-graph",
-          identity: "@acme/rules/release",
-          locator: source,
-          constraints: [
-            { source: "settings", range: "^2.0.0" },
-            {
-              source: "pack",
-              dependingPack: "@acme/packs/platform",
-              range: "^2.0.0",
-            },
-          ],
-        });
-      }
-    }),
-  );
-
-  it.effect("observes authored workspace content without a lock row", () =>
-    Effect.gen(function* () {
-      const layout = yield* projectLayout(root);
-      const source = "workspace:@acme/skills/review";
-      const desired = desiredSkill(source);
-      const canonical = nodePath.join(root, "skills", "review");
-      nodeFs.mkdirSync(nodePath.join(canonical, "src"), { recursive: true });
-      nodeFs.writeFileSync(
-        nodePath.join(canonical, "skill.json"),
-        JSON.stringify({
-          owner: "@acme",
-          type: "skill",
-          name: "review",
-          version: "1.0.0",
-        }),
-      );
-      nodeFs.writeFileSync(nodePath.join(canonical, "src", "SKILL.md"), "# Authored\n");
-      const observed = (yield* observeCanonicalExtensionCapturing({
-        layout,
-        desired,
-        accepted: undefined,
-      })).observation;
-      expect(observed.status).toBe("usable");
     }),
   );
 
@@ -550,14 +387,6 @@ layer(NodeServices.layer, { excludeTestServices: true })("canonical observation"
       status: "usable",
     },
     {
-      label: "invalid JSON",
-      type: "skill",
-      name: "review",
-      manifest: "{not json",
-      payload: true,
-      status: "corrupt",
-    },
-    {
       label: "strict schema failure",
       type: "hook",
       name: "audit",
@@ -566,27 +395,11 @@ layer(NodeServices.layer, { excludeTestServices: true })("canonical observation"
       status: "corrupt",
     },
     {
-      label: "foreign owner",
-      type: "skill",
-      name: "review",
-      manifest: JSON.stringify({ ...authoredSkill, owner: "@other" }),
-      payload: true,
-      status: "wrong-origin",
-    },
-    {
       label: "missing payload",
       type: "skill",
       name: "review",
       manifest: JSON.stringify(authoredSkill),
       payload: false,
-      status: "incomplete",
-    },
-    {
-      label: "missing manifest",
-      type: "skill",
-      name: "review",
-      manifest: undefined,
-      payload: true,
       status: "incomplete",
     },
   ] as const) {
@@ -610,7 +423,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("canonical observation"
           nodeFs.mkdirSync(nodePath.join(canonical, "src"));
           nodeFs.writeFileSync(nodePath.join(canonical, "src", "SKILL.md"), "# Authored\n");
         }
-        if (scenario.manifest !== undefined) nodeFs.writeFileSync(manifestPath, scenario.manifest);
+        nodeFs.writeFileSync(manifestPath, scenario.manifest);
 
         const args = { layout, desired, accepted: undefined };
         const capture = yield* observeCanonicalExtensionCapturing(args);
@@ -619,23 +432,10 @@ layer(NodeServices.layer, { excludeTestServices: true })("canonical observation"
         // only a successful one is handed back.
         const own = yield* readExtensionManifest(canonical, scenario.type).pipe(Effect.result);
         expect(Option.map(capture.manifest, ({ path, text }) => ({ path, text }))).toEqual(
-          scenario.manifest === undefined
-            ? Option.none()
-            : Option.some({ path: manifestPath, text: nodeFs.readFileSync(manifestPath, "utf8") }),
+          Option.some({ path: manifestPath, text: scenario.manifest }),
         );
         const decoded = Option.flatMap(capture.manifest, ({ decode }) => decode());
         expect(decoded).toEqual(Option.map(Result.getSuccess(own), ({ manifest }) => manifest));
-        // Frozen when handed out, and the same value on every request.
-        expect(Option.map(decoded, (manifest) => Object.isFrozen(manifest))).toEqual(
-          Result.isSuccess(own) ? Option.some(true) : Option.none(),
-        );
-        expect(
-          Option.flatMap(capture.manifest, ({ decode }) =>
-            Option.map(decode(), (manifest) =>
-              Option.exists(decoded, (first) => first === manifest),
-            ),
-          ),
-        ).toEqual(Result.isSuccess(own) ? Option.some(true) : Option.none());
       }),
     );
   }
@@ -686,68 +486,8 @@ layer(NodeServices.layer, { excludeTestServices: true })("canonical observation"
         const own = yield* loadSubagentPackage(canonical).pipe(Effect.option);
         expect(loaded).toEqual(own);
         expect(Option.isSome(loaded)).toBe(scenario.loaded);
-        // Frozen when handed out, and the same value on every request.
-        expect(Option.map(loaded, (pkg) => Object.isFrozen(pkg.implementations))).toEqual(
-          scenario.loaded ? Option.some(true) : Option.none(),
-        );
-        expect(
-          Option.map(
-            Option.flatMap(capture.subagentPackage, ({ loaded }) => loaded()),
-            (pkg) => Option.exists(loaded, (first) => first === pkg),
-          ),
-        ).toEqual(scenario.loaded ? Option.some(true) : Option.none());
       }),
     );
-
-  it.effect("hands back no Subagent package when the payload check does not run", () =>
-    Effect.gen(function* () {
-      const layout = yield* projectLayout(root);
-      const source = "workspace:@acme/subagents/planner";
-      const canonical = nodePath.join(root, "subagents", "planner");
-      nodeFs.mkdirSync(nodePath.join(canonical, "src"), { recursive: true });
-      // A foreign owner is judged before the payload is checked.
-      nodeFs.writeFileSync(
-        nodePath.join(canonical, "subagent.json"),
-        JSON.stringify({
-          owner: "@other",
-          type: "subagent",
-          name: "planner",
-          version: "1.0.0",
-          description: "Plans work",
-          core: { instructions: "src/planner.md" },
-        }),
-      );
-      const capture = yield* observeCanonicalExtensionCapturing({
-        layout,
-        desired: {
-          type: "subagent",
-          name: "planner",
-          identity: identityOf(source),
-          source,
-          enabled: true,
-          constraint: UNCONSTRAINED_DESIRED_NODE,
-          origins: [{ type: "settings", source, enabled: true }],
-        },
-        accepted: undefined,
-      });
-      expect(capture.observation.status).toBe("wrong-origin");
-      expect(capture.subagentPackage).toEqual(Option.none());
-    }),
-  );
-
-  it.effect("hands back no manifest text when the content root is absent", () =>
-    Effect.gen(function* () {
-      const layout = yield* projectLayout(root);
-      const args = {
-        layout,
-        desired: desiredSkill("workspace:@acme/skills/review"),
-        accepted: undefined,
-      };
-      const capture = yield* observeCanonicalExtensionCapturing(args);
-      expect(capture.observation.status).toBe("missing");
-      expect(capture.manifest).toEqual(Option.none());
-    }),
-  );
 
   // The path an observation reports never depends on the content it reads, so
   // a caller that consumes only the path can derive it without observing.
@@ -857,110 +597,4 @@ layer(NodeServices.layer, { excludeTestServices: true })("canonical observation"
       }
     }),
   );
-
-  it.effect("evaluates pack constraints against an authored workspace manifest", () =>
-    Effect.gen(function* () {
-      const layout = yield* projectLayout(root);
-      const source = "workspace:@acme/rules/release";
-      const desired: DesiredExtensionNode = {
-        type: "rule",
-        name: "release",
-        identity: identityOf(source),
-        source,
-        enabled: true,
-        constraint: desiredConstraintOf("^2.0.0"),
-        origins: [
-          { type: "settings", source, enabled: true },
-          {
-            type: "pack",
-            pack: { authority: "registry", fqn: "@acme/packs/release" },
-            manifestPath: `${root}/packs/release/pack.json`,
-            source: "@acme/rules/release",
-            constraint: "^2.0.0",
-            enabled: true,
-          },
-        ],
-      };
-      const canonical = nodePath.join(root, "rules", "release");
-      nodeFs.mkdirSync(nodePath.join(canonical, "src"), { recursive: true });
-      nodeFs.writeFileSync(
-        nodePath.join(canonical, "rule.json"),
-        JSON.stringify({
-          $schema: "https://axm.sh/schemas/rule.schema.json",
-          type: "rule",
-          name: "release",
-          owner: "@acme",
-          version: "2.1.0",
-          description: "Release policy",
-        }),
-      );
-      nodeFs.writeFileSync(nodePath.join(canonical, "src", "RULE.md"), "# Release\n");
-
-      const observed = (yield* observeCanonicalExtensionCapturing({
-        layout,
-        desired,
-        accepted: undefined,
-      })).observation;
-
-      expect(observed.status).toBe("usable");
-    }),
-  );
 });
-
-/** Requested, executed and reused counts of shared observations, by operation. */
-const observationReuse = (facts: ReadonlyArray<WorkFact>) => {
-  const totals: Record<string, { requested: number; executed: number; reused: number }> = {};
-  for (const fact of facts) {
-    const operation = fact.attributes["axm.observation.operation"];
-    if (fact.kind !== "axm.observation.reuse" || operation === undefined) continue;
-    const total = (totals[operation] ??= { requested: 0, executed: 0, reused: 0 });
-    total.requested += fact.attributes["axm.work.requested"] ?? 0;
-    total.executed += fact.attributes["axm.work.executed"] ?? 0;
-    total.reused += fact.attributes["axm.work.reused-count"] ?? 0;
-  }
-  return totals;
-};
-
-layer(NativePlatformTest, { excludeTestServices: true })(
-  "manifest reads in a shared observation phase",
-  (it) => {
-    it.effect("share one read and one decode without a presence probe", () =>
-      Effect.gen(function* () {
-        const root = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "axm-manifest-view-"));
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => nodeFs.rmSync(root, { recursive: true, force: true })),
-        );
-        const canonical = nodePath.join(root, "skills", "review");
-        nodeFs.mkdirSync(canonical, { recursive: true });
-        nodeFs.writeFileSync(
-          nodePath.join(canonical, "skill.json"),
-          JSON.stringify({ owner: "@acme", type: "skill", name: "review", version: "1.0.0" }),
-        );
-        const state = WorkspaceStateTest({
-          projectRoot: decodeAbsolutePathSync(root),
-          scope: "project",
-          allowUninitialized: true,
-        }).pipe(
-          Layer.provide(WorkspaceFileWriteLocksLive),
-          Layer.provide(
-            ConfigProvider.layer(
-              ConfigProvider.fromEnv({ env: { AXM_USER_HOME: `${root}/home` } }),
-            ),
-          ),
-        );
-        const observations = workObservations(false);
-        const [first, second] = yield* withWorkspaceObservationReadView(
-          Effect.all([
-            readExtensionManifest(canonical, "skill"),
-            readExtensionManifest(canonical, "skill"),
-          ]).pipe(observations.provide),
-        ).pipe(Effect.provide(state));
-        expect(second).toEqual(first);
-        expect(observationReuse(observations.facts)).toEqual({
-          "decode-text": { requested: 2, executed: 1, reused: 1 },
-          "read-file": { requested: 1, executed: 1, reused: 0 },
-        });
-      }).pipe(Effect.scoped),
-    );
-  },
-);

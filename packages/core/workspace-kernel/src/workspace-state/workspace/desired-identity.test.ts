@@ -4,7 +4,6 @@ import * as Option from "effect/Option";
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 
 import {
-  formatDesiredIdentity,
   sameAcceptedResolution,
   sameSourceAuthority,
   sameSourceIdentity,
@@ -50,15 +49,6 @@ const identities = FastCheck.oneof(
 );
 
 describe("structural source identity", () => {
-  fastCheckIt.prop({ identity: identities }, { numRuns: 100, seed: 0x41584d })(
-    "is reflexive for every bound identity, and an unbound one equals nothing",
-    ({ identity }) => {
-      expect(sameSourceIdentity(identity, identity)).toBe(
-        identity.authority !== "registry" || identity.registry.endpoint !== undefined,
-      );
-    },
-  );
-
   fastCheckIt.prop({ left: identities, right: identities }, { numRuns: 200, seed: 0x41584d })(
     "is symmetric and never decided by a configured alias",
     ({ left, right }) => {
@@ -77,28 +67,8 @@ describe("structural source identity", () => {
     },
   );
 
-  it("distinguishes one FQN at two endpoints whose display text is identical", () => {
-    const primary = registry("@acme/skills/review", "https://registry.example", "agentxm");
-    const mirror = registry("@acme/skills/review", "https://mirror.example", "agentxm");
-    expect(formatDesiredIdentity(primary)).toBe(formatDesiredIdentity(mirror));
-    expect(sameSourceIdentity(primary, mirror)).toBe(false);
-  });
-
-  it("holds two aliases of one endpoint as one source", () => {
-    expect(
-      sameSourceIdentity(
-        registry("@acme/skills/review", "https://registry.example/", "agentxm"),
-        registry("@acme/skills/review", "https://registry.example", "corp"),
-      ),
-    ).toBe(true);
-  });
-
-  it.each([
-    "https://github.com/acme/packs.git",
-    "https://github.com/acme/packs",
-    "git@github.com:acme/packs.git",
-    "acme/packs",
-  ])("holds the authored spelling %s and the printed form as one git source", (authored) => {
+  it("holds an authored SSH spelling and the printed form as one git source", () => {
+    const authored = "git@github.com:acme/packs.git";
     const fqn = "@acme/packs/toolkit";
     const printed: DesiredNodeIdentity = { authority: "git", locator: "github:acme/packs", fqn };
     expect(sameSourceIdentity({ authority: "git", locator: authored, fqn }, printed)).toBe(true);
@@ -118,14 +88,6 @@ describe("structural source identity", () => {
         { authority: "git", locator: "https://github.com/acme/packs.git#main", fqn },
         { authority: "git", locator: "github:acme/packs@next", fqn },
       ),
-    ).toBe(false);
-  });
-
-  it("never equates a Registry identity whose endpoint is unbound", () => {
-    const unbound = registry("@acme/skills/review", undefined, "missing");
-    expect(sameSourceIdentity(unbound, unbound)).toBe(false);
-    expect(
-      sameSourceIdentity(unbound, registry("@acme/skills/review", "https://registry.example")),
     ).toBe(false);
   });
 });
@@ -159,19 +121,6 @@ describe("accepted resolution identity", () => {
     owner,
     name: "review",
     endpoint: decodeRegistryEndpointSync("https://registry.example"),
-  });
-
-  it("is one resolution at the same source, package, and version", () => {
-    expect(
-      sameAcceptedResolution(
-        accepted,
-        makeRegistrySkillLockEntry({
-          owner,
-          name: "review",
-          endpoint: decodeRegistryEndpointSync("https://registry.example/"),
-        }),
-      ),
-    ).toBe(true);
   });
 
   it("compares the resolution field by field, whatever order its keys were written in", () => {

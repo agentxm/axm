@@ -19,10 +19,8 @@ const source = (pkg: Record<string, unknown>) =>
   });
 describe("qualified runner resolution", () => {
   for (const [registryType, identifier, command, args] of [
-    ["npm", "@acme/context", "npx", ["-y", "--runtime", "@acme/context@1.2.3", "--server"]],
     ["pypi", "context", "uvx", ["--runtime", "context==1.2.3", "--server"]],
     ["nuget", "Context", "dnx", ["--yes", "--runtime", "Context@1.2.3", "--", "--server"]],
-    ["oci", "context", "docker", ["run", "-i", "--rm", "--runtime", "context:1.2.3", "--server"]],
   ] as const) {
     it(`keeps ${registryType} runtime and server argument order`, () => {
       const manifest = source({

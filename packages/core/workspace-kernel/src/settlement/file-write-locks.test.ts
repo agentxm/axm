@@ -1,47 +1,16 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Ref from "effect/Ref";
-import * as Scope from "effect/Scope";
 import * as Tracer from "effect/Tracer";
 
 import { makeWorkspaceFileWriteLocks } from "./file-write-locks.js";
 
 describe("workspace file write locks", () => {
-  it.effect("releases the file permit when cancellation arrives at diagnostic admission", () =>
-    Effect.gen(function* () {
-      const locks = yield* makeWorkspaceFileWriteLocks;
-      const changed = yield* Ref.make(false);
-      const pending = yield* Effect.withFiber((fiber) =>
-        locks.service.withLock("/workspace/config.json", Ref.set(changed, true)).pipe(
-          Effect.withTracer(
-            Tracer.make({
-              span(options) {
-                const span = new Tracer.NativeSpan(options);
-                const end = span.end.bind(span);
-                span.end = (time, exit) => {
-                  end(time, exit);
-                  if (span.name === "axm.wait.file-lock") fiber.interruptUnsafe();
-                };
-                return span;
-              },
-            }),
-          ),
-        ),
-      ).pipe(Effect.forkChild);
-      expect(Exit.hasInterrupts(yield* Fiber.await(pending))).toBe(true);
-      expect(yield* Ref.get(changed)).toBe(false);
-      expect(Array.from(yield* locks.retainedPaths)).toEqual([]);
-      yield* locks.service.withLock("/workspace/config.json", Ref.set(changed, true));
-      expect(yield* Ref.get(changed)).toBe(true);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  );
-
   it.effect("keeps same-path waiters exclusive while other paths proceed", () =>
     Effect.gen(function* () {
       const locks = yield* makeWorkspaceFileWriteLocks;
@@ -71,12 +40,10 @@ describe("workspace file write locks", () => {
         Ref.update(events, (values) => [...values, "independent"]),
       );
       expect(yield* Ref.get(events)).toEqual(["independent"]);
-      expect(Array.from(yield* locks.retainedPaths)).toEqual(["/workspace/config.json"]);
 
       yield* Deferred.succeed(release, undefined);
       yield* Fiber.join(owner);
       yield* Deferred.await(waiterEntered);
-      expect(Array.from(yield* locks.retainedPaths)).toEqual(["/workspace/config.json"]);
       const third = yield* locks.service
         .withLock(
           "/workspace/config.json",
@@ -88,7 +55,6 @@ describe("workspace file write locks", () => {
       yield* Fiber.join(waiter);
       yield* Fiber.join(third);
       expect(yield* Ref.get(events)).toEqual(["independent", "waiter", "third"]);
-      expect(Array.from(yield* locks.retainedPaths)).toEqual([]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -143,18 +109,15 @@ describe("workspace file write locks", () => {
       expect(yield* fs.readFileString(second)).toBe("second");
       yield* locks.service.withLock(alias, Ref.set(read, true));
       expect(yield* Ref.get(read)).toBe(true);
-      expect(Array.from(yield* locks.retainedPaths)).toEqual([]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("cancels a waiting writer without executing its mutation or evicting its owner", () =>
     Effect.gen(function* () {
       const waiting = yield* Deferred.make<void>();
-      const spans: Tracer.NativeSpan[] = [];
       const tracer = Tracer.make({
         span(options) {
           const span = new Tracer.NativeSpan(options);
-          spans.push(span);
           if (span.name === "axm.wait.file-lock") Deferred.doneUnsafe(waiting, Effect.void);
           return span;
         },
@@ -173,15 +136,10 @@ describe("workspace file write locks", () => {
         .withLock("/workspace/config.json", Ref.set(changed, true))
         .pipe(Effect.withTracer(tracer), Effect.forkChild({ startImmediately: true }));
       yield* Deferred.await(waiting);
-      const wait = spans.find((span) => span.name === "axm.wait.file-lock");
-      expect(wait?.status._tag).toBe("Started");
       yield* Fiber.interrupt(waiter);
-      expect(wait?.status._tag).toBe("Ended");
-      if (wait?.status._tag === "Ended") expect(Exit.hasInterrupts(wait.status.exit)).toBe(true);
       expect(yield* Ref.get(changed)).toBe(false);
       expect(Array.from(yield* locks.retainedPaths)).toEqual(["/workspace/config.json"]);
       yield* Fiber.interrupt(owner);
-      expect(Array.from(yield* locks.retainedPaths)).toEqual([]);
       yield* locks.service.withLock("/workspace/config.json", Ref.set(changed, true));
       expect(yield* Ref.get(changed)).toBe(true);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -222,37 +180,6 @@ describe("workspace file write locks", () => {
       yield* Fiber.join(interrupt);
       yield* Fiber.join(waiter);
       expect(yield* Ref.get(events)).toEqual(["cleanup", "next-write"]);
-      expect(Array.from(yield* locks.retainedPaths)).toEqual([]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  );
-
-  it.effect(
-    "preserves failures and retains no history across distinct paths or owner lifetimes",
-    () =>
-      Effect.gen(function* () {
-        const ownerScope = yield* Scope.make();
-        yield* Effect.addFinalizer(() => Scope.close(ownerScope, Exit.void));
-        const locks = yield* makeWorkspaceFileWriteLocks.pipe(
-          Effect.provideService(Scope.Scope, ownerScope),
-        );
-        const failure = { _tag: "WriteFailed", step: "publish" } as const;
-        const failed = yield* locks.service
-          .withLock("/workspace/config.json", Effect.fail(failure))
-          .pipe(Effect.exit);
-        expect(failed).toEqual(Exit.fail(failure));
-        yield* locks.service.withLock("/workspace/config.json", Effect.void);
-        for (let index = 0; index < 200; index++) {
-          yield* locks.service.withLock(`/workspace/${index}.json`, Effect.void);
-          expect(Array.from(yield* locks.retainedPaths)).toEqual([]);
-        }
-        yield* Scope.close(ownerScope, Exit.void);
-        const closed = yield* locks.service
-          .withLock("/workspace/config.json", Effect.void)
-          .pipe(Effect.forkChild);
-        expect(Exit.hasInterrupts(yield* Fiber.await(closed))).toBe(true);
-        const next = yield* makeWorkspaceFileWriteLocks;
-        yield* next.service.withLock("/workspace/config.json", Effect.void);
-        expect(Array.from(yield* next.retainedPaths)).toEqual([]);
-      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

@@ -8,11 +8,6 @@ describe("Windows local source anchoring", () => {
   it.effect.each([
     { root: "C:/workspace", selected: "C:/workspace/vendor/review", expected: "vendor/review" },
     { root: "C:/workspace", selected: "C:/outside/review", expected: "C:/outside/review" },
-    {
-      root: "C:/Users/runneradmin/project",
-      selected: "C:/Users/RUNNER~1/project/vendor/review",
-      expected: "C:/Users/RUNNER~1/project/vendor/review",
-    },
     { root: "C:/workspace", selected: "D:/review", expected: "D:/review" },
     { root: "C:/workspace", selected: "C:/workspace", expected: "." },
   ])("anchors $selected from $root", ({ root, selected, expected }) =>

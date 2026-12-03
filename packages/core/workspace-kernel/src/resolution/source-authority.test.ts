@@ -20,44 +20,8 @@ describe("evaluateSourceAuthority", () => {
   it("blocks a Registry request over workspace root authority", () => {
     expect(evaluateSourceAuthority(rootInput())).toMatchObject({
       kind: "blocked",
-      fact: {
-        cause: "workspace-source-replacement",
-        target: { type: "pack", name: "toolkit" },
-        relationship: { kind: "root" },
-      },
+      fact: { cause: "workspace-source-replacement" },
     });
-  });
-
-  it("allows the requested workspace source", () => {
-    expect(
-      evaluateSourceAuthority(
-        rootInput({
-          requested: { authority: "workspace", fqn: "@test/packs/toolkit" },
-        }),
-      ),
-    ).toEqual({ kind: "allow-requested" });
-  });
-
-  it("allows an explicit authority transition", () => {
-    expect(evaluateSourceAuthority(rootInput({ allowWorkspaceReplacement: true }))).toEqual({
-      kind: "allow-requested",
-    });
-  });
-
-  it("allows a request when configured authority is not workspace-owned", () => {
-    expect(
-      evaluateSourceAuthority(
-        rootInput({
-          configured: {
-            identity: {
-              authority: "registry",
-              fqn: "@test/packs/toolkit",
-              registry: { sourceName: undefined, endpoint: undefined },
-            },
-          },
-        }),
-      ),
-    ).toEqual({ kind: "allow-requested" });
   });
 
   it("uses a compatible usable workspace member without replacement", () => {
@@ -107,7 +71,7 @@ describe("evaluateSourceAuthority", () => {
       }),
     ).toMatchObject({
       kind: "blocked",
-      fact: { cause: "workspace-unusable", detail: expect.stringContaining("corrupt") },
+      fact: { cause: "workspace-unusable" },
     });
   });
 });

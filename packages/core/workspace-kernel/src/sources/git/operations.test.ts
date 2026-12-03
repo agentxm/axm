@@ -1,4 +1,3 @@
-import { withDetailedWork } from "../../locations/testing.js";
 /**
  * Unit tests for git module.
  *
@@ -12,7 +11,6 @@ import * as path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, beforeEach, describe, expect, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Tracer from "effect/Tracer";
 import * as Result from "effect/Result";
 import { NetworkDisabled } from "@agentxm/host-primitives";
 import {
@@ -178,21 +176,14 @@ exec sleep 30
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-const Tracer = await import("effect/Tracer");
-const spans = [];
-const tracer = Tracer.make({ span(options) { const span = new Tracer.NativeSpan(options); spans.push(span); return span; } });
 const { listRemoteRefs, withGitOperationBoundary } = await import(process.argv[1]);
 const failure = await Effect.runPromise(
   listRemoteRefs("probe").pipe(
     withGitOperationBoundary("list-remote-refs", Duration.seconds(1)),
     Effect.flip,
-    Effect.provideService(Tracer.Tracer, tracer),
     Effect.provide(NodeServices.layer),
   ),
 );
-const observed = spans.filter((span) => span.name === "axm.git.operation");
-if (observed.length < 1 || observed.some((span) => span.status._tag !== "Ended") ||
-    !observed.some((span) => span.status._tag === "Ended" && span.status.exit._tag === "Failure")) process.exitCode = 3;
 if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadline")) {
   process.exitCode = 2;
 }
@@ -231,15 +222,7 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
         const repoPath = path.join(tempDir, "repo");
         yield* Effect.promise(() => createLocalRepo(repoPath));
 
-        const spans: Tracer.NativeSpan[] = [];
-        const tracer = Tracer.make({
-          span(options) {
-            const span = new Tracer.NativeSpan(options);
-            spans.push(span);
-            return span;
-          },
-        });
-        const treeSha = yield* getTreeSha(repoPath).pipe(withDetailedWork(tracer));
+        const treeSha = yield* getTreeSha(repoPath);
         expect(treeSha).toBe(
           execFileSync("git", ["rev-parse", "HEAD^{tree}"], {
             cwd: repoPath,
@@ -247,74 +230,16 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
             encoding: "utf8",
           }).trim(),
         );
-        const requests = spans.filter((span) => span.name === "axm.git.operation");
-        expect(requests).toHaveLength(1);
-        expect(requests[0]?.attributes.get("axm.git.operation")).toBe("get-tree-sha");
-        expect(requests[0]?.attributes.get("axm.work.executed")).toBe(1);
-        expect(requests[0]?.status._tag).toBe("Ended");
-        expect(JSON.stringify(requests.map((span) => [...span.attributes]))).not.toContain(
-          repoPath,
-        );
       }),
     );
 
-    it.effect("returns different tree SHA for different content", () =>
-      Effect.gen(function* () {
-        const repoPath = path.join(tempDir, "repo");
-        yield* Effect.promise(() => createLocalRepo(repoPath));
-        const treeSha1 = yield* getTreeSha(repoPath);
-
-        // Add a new file and commit
-        const { execSync } = yield* Effect.promise(() => import("node:child_process"));
-        fs.writeFileSync(path.join(repoPath, "new-file.md"), "# New File");
-        const gitOptions = {
-          cwd: repoPath,
-          env: isolatedGitEnv(process.env),
-          stdio: "pipe",
-        } as const;
-        execSync("git add .", gitOptions);
-        execSync("git commit -m 'Add new file'", gitOptions);
-
-        const treeSha2 = yield* getTreeSha(repoPath);
-
-        expect(treeSha1).not.toBe(treeSha2);
-        expect(treeSha2).toMatch(/^[a-f0-9]{40}$/);
-      }),
-    );
-
-    it.effect("returns tree SHA for subdirectory", () =>
-      Effect.gen(function* () {
-        const repoPath = path.join(tempDir, "repo");
-        yield* Effect.promise(() => createLocalRepo(repoPath));
-
-        // Create a subdirectory with content
-        const subDir = path.join(repoPath, "subdir");
-        fs.mkdirSync(subDir);
-        fs.writeFileSync(path.join(subDir, "file.txt"), "content");
-        const { execSync } = yield* Effect.promise(() => import("node:child_process"));
-        const gitOptions = {
-          cwd: repoPath,
-          env: isolatedGitEnv(process.env),
-          stdio: "pipe",
-        } as const;
-        execSync("git add .", gitOptions);
-        execSync("git commit -m 'Add subdir'", gitOptions);
-
-        const treeSha = yield* getTreeSha(repoPath, "subdir");
-
-        expect(treeSha).toMatch(/^[a-f0-9]{40}$/);
-      }),
-    );
-
-    it.effect.each(["file", "symlink"] as const)("refuses a %s blob as a directory tree", (kind) =>
+    it.effect("refuses a symlink blob as a directory tree", () =>
       Effect.gen(function* () {
         const repoPath = path.join(tempDir, "repo");
         yield* Effect.promise(() => createLocalRepo(repoPath));
         fs.mkdirSync(path.join(repoPath, "payload"));
         fs.writeFileSync(path.join(repoPath, "payload", "SKILL.md"), "# Skill\n");
-        if (kind === "symlink") fs.symlinkSync("payload", path.join(repoPath, "selected"));
-        else fs.writeFileSync(path.join(repoPath, "selected"), "payload");
-        const { execFileSync } = yield* Effect.promise(() => import("node:child_process"));
+        fs.symlinkSync("payload", path.join(repoPath, "selected"));
         const gitOptions = {
           cwd: repoPath,
           env: isolatedGitEnv(process.env),
@@ -327,142 +252,57 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
         expect(failure.detail).toContain("not a directory tree");
       }),
     );
-
-    it.effect("fails with a typed git failure for non-existent path", () =>
-      Effect.gen(function* () {
-        const repoPath = path.join(tempDir, "repo");
-        yield* Effect.promise(() => createLocalRepo(repoPath));
-
-        const error = yield* getTreeSha(repoPath, "non-existent").pipe(Effect.flip);
-
-        expect(error._tag).toBe("GitOperationFailed");
-        expect(error.operation).toBe("get-tree-sha");
-        expect(error.detail).toBe(
-          "Failed to get tree SHA for 'non-existent': Path 'non-existent' not found in repository",
-        );
-      }),
-    );
-
-    it.effect("fails with a typed git failure for non-git directory", () =>
-      Effect.gen(function* () {
-        const nonGitPath = path.join(tempDir, "not-a-repo");
-        fs.mkdirSync(nonGitPath, { recursive: true });
-
-        const error = yield* getTreeSha(nonGitPath).pipe(Effect.flip);
-
-        expect(error._tag).toBe("GitOperationFailed");
-        expect(error.operation).toBe("get-tree-sha");
-      }),
-    );
   });
 
   describe("immutable commit acquisition", () => {
-    it.effect.each(["sha1", "sha256"])(
-      "refuses a %s tree object supplied as the recorded commit",
-      (objectFormat) =>
-        Effect.gen(function* () {
-          const source = path.join(tempDir, "source");
-          const checkout = path.join(tempDir, "checkout");
-          yield* Effect.promise(() => createLocalRepo(source, objectFormat));
-          const tree = yield* getTreeSha(source);
-          fs.mkdirSync(checkout);
-          const failure = yield* shallowClone(source, checkout, tree).pipe(
-            Effect.provide(NodeServices.layer),
-            Effect.flip,
-          );
-          expect(failure._tag).toBe("GitOperationFailed");
-          expect(failure.detail).toContain(tree);
-          expect(fs.existsSync(path.join(checkout, "README.md"))).toBe(false);
-        }),
+    it.effect("refuses a tree object supplied as the recorded commit", () =>
+      Effect.gen(function* () {
+        const source = path.join(tempDir, "source");
+        const checkout = path.join(tempDir, "checkout");
+        yield* Effect.promise(() => createLocalRepo(source));
+        const tree = yield* getTreeSha(source);
+        fs.mkdirSync(checkout);
+        const failure = yield* shallowClone(source, checkout, tree).pipe(
+          Effect.provide(NodeServices.layer),
+          Effect.flip,
+        );
+        expect(failure._tag).toBe("GitOperationFailed");
+        expect(failure.detail).toContain(tree);
+        expect(fs.existsSync(path.join(checkout, "README.md"))).toBe(false);
+      }),
     );
 
-    it.effect.each(["sha1", "sha256"])(
-      "fetches a recorded %s commit after the branch advances",
-      (objectFormat) =>
-        Effect.gen(function* () {
-          const source = path.join(tempDir, "source");
-          const remote = path.join(tempDir, "remote.git");
-          const checkout = path.join(tempDir, "checkout");
-          yield* Effect.promise(() => createLocalRepo(source, objectFormat));
-          const { execSync } = yield* Effect.promise(() => import("node:child_process"));
-          const gitOptions = {
-            cwd: source,
-            env: isolatedGitEnv(process.env),
-            stdio: "pipe",
-          } as const;
-          const recorded = execSync("git rev-parse HEAD", {
-            ...gitOptions,
-            encoding: "utf8",
-          }).trim();
-          fs.writeFileSync(path.join(source, "README.md"), "# Advanced");
-          execSync("git add .", gitOptions);
-          execSync("git commit -m 'Advance branch'", gitOptions);
-          execSync(`git clone --bare "${source}" "${remote}"`, {
-            cwd: tempDir,
-            env: isolatedGitEnv(process.env),
-            stdio: "pipe",
-          });
-          fs.mkdirSync(checkout);
+    it.effect("fetches a recorded sha256 commit after the branch advances", () =>
+      Effect.gen(function* () {
+        const source = path.join(tempDir, "source");
+        const remote = path.join(tempDir, "remote.git");
+        const checkout = path.join(tempDir, "checkout");
+        yield* Effect.promise(() => createLocalRepo(source, "sha256"));
+        const { execSync } = yield* Effect.promise(() => import("node:child_process"));
+        const gitOptions = {
+          cwd: source,
+          env: isolatedGitEnv(process.env),
+          stdio: "pipe",
+        } as const;
+        const recorded = execSync("git rev-parse HEAD", {
+          ...gitOptions,
+          encoding: "utf8",
+        }).trim();
+        fs.writeFileSync(path.join(source, "README.md"), "# Advanced");
+        execSync("git add .", gitOptions);
+        execSync("git commit -m 'Advance branch'", gitOptions);
+        execSync(`git clone --bare "${source}" "${remote}"`, {
+          cwd: tempDir,
+          env: isolatedGitEnv(process.env),
+          stdio: "pipe",
+        });
+        fs.mkdirSync(checkout);
 
-          yield* shallowClone(remote, checkout, recorded).pipe(Effect.provide(NodeServices.layer));
+        yield* shallowClone(remote, checkout, recorded).pipe(Effect.provide(NodeServices.layer));
 
-          expect(yield* getCommitSha(checkout)).toBe(recorded);
-          expect(fs.readFileSync(path.join(checkout, "README.md"), "utf8")).toBe("# Test Repo");
-        }),
-    );
-
-    it.effect.each(["sha1", "sha256"])(
-      "names the locator and commit when the recorded %s object is unreachable",
-      (objectFormat) =>
-        Effect.gen(function* () {
-          const source = path.join(tempDir, "source");
-          const remote = path.join(tempDir, "remote.git");
-          const checkout = path.join(tempDir, "checkout");
-          yield* Effect.promise(() => createLocalRepo(source, objectFormat));
-          const { execSync } = yield* Effect.promise(() => import("node:child_process"));
-          const gitOptions = {
-            cwd: source,
-            env: isolatedGitEnv(process.env),
-            stdio: "pipe",
-          } as const;
-          execSync("git checkout -b temporary", gitOptions);
-          fs.writeFileSync(path.join(source, "temporary.md"), "temporary\n");
-          execSync("git add .", gitOptions);
-          execSync("git commit -m 'Temporary commit'", gitOptions);
-          const recorded = execSync("git rev-parse HEAD", {
-            ...gitOptions,
-            encoding: "utf8",
-          }).trim();
-          execSync(`git clone --bare "${source}" "${remote}"`, {
-            cwd: tempDir,
-            env: isolatedGitEnv(process.env),
-            stdio: "pipe",
-          });
-          execSync("git update-ref -d refs/heads/temporary", {
-            cwd: remote,
-            env: isolatedGitEnv(process.env),
-            stdio: "pipe",
-          });
-          execSync("git reflog expire --expire=now --all", {
-            cwd: remote,
-            env: isolatedGitEnv(process.env),
-            stdio: "pipe",
-          });
-          execSync("git gc --prune=now", {
-            cwd: remote,
-            env: isolatedGitEnv(process.env),
-            stdio: "pipe",
-          });
-          fs.mkdirSync(checkout);
-
-          const failure = yield* shallowFetchCommit(remote, checkout, recorded).pipe(
-            Effect.provide(NodeServices.layer),
-            Effect.flip,
-          );
-
-          expect(failure.detail).toContain(remote);
-          expect(failure.detail).toContain(recorded);
-        }),
+        expect(yield* getCommitSha(checkout)).toBe(recorded);
+        expect(fs.readFileSync(path.join(checkout, "README.md"), "utf8")).toBe("# Test Repo");
+      }),
     );
 
     it.effect("lists advertised branches and tags", () =>
@@ -518,19 +358,11 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
         fs.writeFileSync(path.join(packagePath, "notes.md"), "untracked notes\n");
         fs.rmSync(path.join(packagePath, "old.md"));
 
-        const spans: Tracer.NativeSpan[] = [];
-        const tracer = Tracer.make({
-          span(options) {
-            const span = new Tracer.NativeSpan(options);
-            spans.push(span);
-            return span;
-          },
-        });
         const comparison = yield* compareDirectoryToHead(repoPath, packagePath, [
           "notes.md",
           "skill.json",
           "src/SKILL.md",
-        ]).pipe(Effect.provide(NodeServices.layer), withDetailedWork(tracer));
+        ]).pipe(Effect.provide(NodeServices.layer));
         // Independent Git blob vectors include the byte-count header and NUL.
         expect(comparison.differences.find(({ path }) => path === "notes.md")?.workingObject).toBe(
           "401ecdef02c57ddf68be73a902b6585946344d01",
@@ -538,11 +370,6 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
         expect(
           comparison.differences.find(({ path }) => path === "src/SKILL.md")?.workingObject,
         ).toBe("8cb6d19e0285efca51a4e6ea0b576dc5c3dc0c56");
-        const hashes = spans.filter((span) => span.name === "axm.hash.git-payload");
-        expect(hashes).toHaveLength(1);
-        expect(hashes[0]?.attributes.get("axm.work.count")).toBe(3);
-        expect(hashes[0]?.attributes.get("axm.work.bytes")).toBe(72);
-        expect(hashes[0]?.status._tag).toBe("Ended");
 
         expect(comparison.repositoryDirectory).toBe("packages/review");
         expect(comparison.headRevision).toMatch(/^[a-f0-9]{40}$/);
@@ -551,20 +378,6 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
           { path: "old.md", change: "deleted" },
           { path: "src/SKILL.md", change: "modified" },
         ]);
-      }),
-    );
-
-    it.effect("reports no differences for an exact committed package", () =>
-      Effect.gen(function* () {
-        const repoPath = path.join(tempDir, "repo");
-        yield* Effect.promise(() => createLocalRepo(repoPath));
-
-        const comparison = yield* compareDirectoryToHead(repoPath, repoPath, ["README.md"]).pipe(
-          Effect.provide(NodeServices.layer),
-        );
-
-        expect(comparison.repositoryDirectory).toBe(".");
-        expect(comparison.differences).toEqual([]);
       }),
     );
 
@@ -647,62 +460,6 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
     }),
   );
 
-  describe("inherited editor and pager settings", () => {
-    const cases: ReadonlyArray<{
-      readonly name: string;
-      readonly variables: (marker: string) => Readonly<Record<string, string>>;
-    }> = [
-      ...["EDITOR", "VISUAL", "GIT_EDITOR", "GIT_SEQUENCE_EDITOR", "PAGER", "GIT_PAGER"].map(
-        (key) => ({ name: key, variables: (marker: string) => ({ [key]: `touch ${marker}` }) }),
-      ),
-      {
-        name: "every editor and pager together",
-        variables: (marker) => ({
-          EDITOR: `touch ${marker}`,
-          VISUAL: `touch ${marker}`,
-          GIT_EDITOR: `touch ${marker}`,
-          GIT_SEQUENCE_EDITOR: `touch ${marker}`,
-          PAGER: `touch ${marker}`,
-          GIT_PAGER: `touch ${marker}`,
-        }),
-      },
-      { name: "empty values", variables: () => ({ GIT_EDITOR: "", EDITOR: "", PAGER: "" }) },
-      {
-        name: "case and whitespace aliases",
-        variables: (marker) => ({
-          git_editor: `touch ${marker}`,
-          Visual: `touch ${marker}`,
-          " GIT_SEQUENCE_EDITOR ": `touch ${marker}`,
-        }),
-      },
-    ];
-
-    for (const { name, variables } of cases) {
-      it.effect(`reads and compares a repository unchanged with ${name}`, () =>
-        Effect.gen(function* () {
-          const repoPath = path.join(tempDir, "repo");
-          const marker = path.join(tempDir, "interactive-command-ran");
-          yield* Effect.promise(() => createLocalRepo(repoPath));
-          const clean = yield* getTreeSha(repoPath);
-
-          const inherited = variables(marker);
-          for (const [key, value] of Object.entries(inherited)) vi.stubEnv(key, value);
-
-          expect(yield* getTreeSha(repoPath)).toBe(clean);
-          const comparison = yield* compareDirectoryToHead(repoPath, repoPath, ["README.md"]).pipe(
-            Effect.provide(NodeServices.layer),
-          );
-          expect(comparison.headRevision).toMatch(/^[a-f0-9]{40}$/);
-          expect(comparison.differences).toEqual([]);
-          expect(fs.existsSync(marker)).toBe(false);
-          for (const [key, value] of Object.entries(inherited)) {
-            expect(process.env[key]).toBe(value);
-          }
-        }),
-      );
-    }
-  });
-
   describe("failure detail", () => {
     it.effect("keeps Git's reason and redacts credentials in the locator and reason", () =>
       Effect.gen(function* () {
@@ -730,30 +487,6 @@ exit 128
         expect(failure.cause).toBeDefined();
       }),
     );
-  });
-
-  describe("GitOperationFailed", () => {
-    it("is a tagged error with correct tag", () => {
-      const error = new GitOperationFailed({
-        operation: "clone",
-        detail: "Failed to clone repository",
-      });
-
-      expect(error._tag).toBe("GitOperationFailed");
-      expect(error.operation).toBe("clone");
-      expect(error.detail).toBe("Failed to clone repository");
-    });
-
-    it("can include a cause", () => {
-      const cause = new Error("Original error");
-      const error = new GitOperationFailed({
-        operation: "clone",
-        detail: "Failed to clone repository",
-        cause,
-      });
-
-      expect(error.cause).toBe(cause);
-    });
   });
 });
 

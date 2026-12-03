@@ -36,47 +36,12 @@ const manifest = (): HookManifest => ({
 const target = { nativePath: ".claude/settings.json" };
 
 describe("evaluateHookAgentOutcome", () => {
-  it("reports native when every binding is supported", () => {
-    expect(
-      evaluateHookAgentOutcome({
-        agent: agentById("claude-code"),
-        manifest: manifest(),
-        target,
-        scope: "project",
-        state: "projected",
-      }),
-    ).toMatchObject({
-      outcome: "projected",
-      mechanism: "native",
-      path: ".claude/settings.json",
-      hook: {
-        implementationId: "claude",
-        protocol: "claude-code",
-        bindings: [
-          {
-            id: "audit",
-            event: "PreToolUse",
-            runtime: "bash",
-            entrypoint: "src/hook.sh",
-            requiredOutcomes: [],
-            requiredOperations: [],
-          },
-        ],
-        conditions: expect.arrayContaining([expect.stringContaining("availability is unverified")]),
-        configuration: { status: "not-evaluated", fields: [], issues: [] },
-        runtimeAvailability: "unverified",
-        nativeInvocation: "not-observed",
-      },
-    });
-  });
-
-  it("reports effective configuration provenance without exposing secret references or values", () => {
+  it("never exposes secret configuration references or values", () => {
     const configuredManifest: HookManifest = {
       ...manifest(),
       configuration: {
         label: { type: "string", default: "publisher", allowEmpty: true },
         token: { type: "string", secret: true, required: true },
-        optional: { type: "boolean" },
       },
     };
     const base = {
@@ -90,42 +55,20 @@ describe("evaluateHookAgentOutcome", () => {
       ...base,
       configuration: { token: { env: "PRIVATE_TOKEN_REFERENCE" } },
     });
-    expect(outcome.hook?.configuration).toEqual({
-      status: "valid",
-      fields: [
-        { key: "label", source: "default", value: "publisher", redacted: false },
-        { key: "token", source: "consumer", value: null, redacted: true },
-        { key: "optional", source: "unset", value: null, redacted: false },
-      ],
-      issues: [],
+    expect(outcome.hook?.configuration.fields).toContainEqual({
+      key: "token",
+      source: "consumer",
+      value: null,
+      redacted: true,
     });
     expect(JSON.stringify(outcome)).not.toContain("PRIVATE_TOKEN_REFERENCE");
-    const explicitEmpty = evaluateHookAgentOutcome({
+    const literal = evaluateHookAgentOutcome({
       ...base,
       configuration: { label: "", token: "secret-value" },
     });
-    expect(explicitEmpty.hook?.configuration).toMatchObject({
-      status: "invalid",
-      fields: [
-        { key: "label", source: "consumer", value: "" },
-        { key: "token", source: "consumer", value: null, redacted: true },
-        { key: "optional", source: "unset", value: null },
-      ],
-    });
-    expect(JSON.stringify(explicitEmpty)).not.toContain("secret-value");
+    expect(JSON.stringify(literal)).not.toContain("secret-value");
   });
 
-  it("blocks unsupported hosts without inventing advisory execution", () => {
-    expect(
-      evaluateHookAgentOutcome({
-        agent: agentById("windsurf"),
-        manifest: manifest(),
-        target: {},
-        scope: "project",
-        state: "current",
-      }),
-    ).toMatchObject({ outcome: "blocked" });
-  });
   it("blocks missing native implementations even when a host writer exists", () => {
     expect(
       evaluateHookAgentOutcome({

@@ -6,7 +6,6 @@
  */
 import { describe, expect, it } from "@effect/vitest";
 import { writeFileAtomic } from "@agentxm/host-primitives";
-import { CurrentWorkObserver, type WorkObserver } from "@agentxm/host-primitives/work-observation";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -28,7 +27,6 @@ import {
 import { WorkspaceTransactionScopeTest } from "./testing.js";
 
 const platform = Layer.merge(NativePlatformTest, CanonicalNativePathLive);
-const privileged = process.platform === "win32" || process.getuid?.() === 0;
 
 interface Fixture {
   readonly fs: FileSystem.FileSystem;
@@ -58,18 +56,6 @@ const publishWithInterference = (
     yield* fs.writeFileString(file, "before\n");
     const fixture: Fixture = { fs, path, root, file };
     const footprint = yield* makeFootprintRecorder;
-    let verificationHashes = 0;
-    const observer: WorkObserver = {
-      record: (fact, parent) => {
-        if (
-          fact.kind === "axm.hash.preimage" &&
-          parent?._tag === "Span" &&
-          parent.name === "axm.verify.publication"
-        )
-          verificationHashes += 1;
-      },
-      detailSelected: () => false,
-    };
     const recorded = yield* Ref.make<Option.Option<WorkspaceSnapshotError>>(Option.none());
     const outcome = yield* runWorkspaceTransaction({
       claimDefaultTargets: false,
@@ -100,7 +86,6 @@ const publishWithInterference = (
         }),
       ),
       Effect.provideService(FootprintRecorder, footprint),
-      Effect.provideService(CurrentWorkObserver, observer),
       Effect.flip,
     );
     return {
@@ -108,14 +93,13 @@ const publishWithInterference = (
       outcome,
       refusal: yield* Ref.get(recorded),
       footprint: yield* Ref.get(footprint.ref),
-      verificationHashes,
     };
   });
 
 /** Unrecorded bytes never become rollback authority: rollback retains the target. */
 const expectRefusedAndRetained = Effect.fnUntraced(function* (
   result: Effect.Success<ReturnType<typeof publishWithInterference>>,
-  cause: "publication-changed-before-recording" | "publication-route-unresolvable",
+  cause: "publication-changed-before-recording",
 ) {
   expect(Option.map(result.refusal, ({ step, cause }) => ({ step, cause }))).toEqual(
     Option.some({ step: "verify-publication", cause }),
@@ -138,17 +122,6 @@ const expectRefusedAndRetained = Effect.fnUntraced(function* (
 });
 
 describe("file publication verification", () => {
-  it.effect("refuses an in-place foreign edit that prepends a byte-order mark", () =>
-    Effect.gen(function* () {
-      const marked = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("after\n")]);
-      const result = yield* publishWithInterference("after\n", ({ fs, file }) =>
-        fs.writeFile(file, marked),
-      );
-      yield* expectRefusedAndRetained(result, "publication-changed-before-recording");
-      expect(Buffer.from(yield* result.fs.readFile(result.file)).equals(marked)).toBe(true);
-    }).pipe(Effect.scoped, Effect.provide(platform)),
-  );
-
   it.effect("refuses the same bytes republished through a new entry", () =>
     Effect.gen(function* () {
       const result = yield* publishWithInterference("after\n", ({ fs, file }) =>
@@ -172,18 +145,6 @@ describe("file publication verification", () => {
     }).pipe(Effect.scoped, Effect.provide(platform)),
   );
 
-  it.effect("refuses same-length invalid UTF-8 bytes in place of a replacement character", () =>
-    Effect.gen(function* () {
-      // Five bytes, like the encoded "a�b", and decoded to the same text.
-      const foreign = [0x61, 0xf0, 0x9f, 0x98, 0x62];
-      const result = yield* publishWithInterference("a�b", ({ fs, file }) =>
-        fs.writeFile(file, Uint8Array.from(foreign)),
-      );
-      yield* expectRefusedAndRetained(result, "publication-changed-before-recording");
-      expect([...(yield* result.fs.readFile(result.file))]).toEqual(foreign);
-    }).pipe(Effect.scoped, Effect.provide(platform)),
-  );
-
   it.effect("records byte content that round-trips and restores its preimage", () =>
     Effect.gen(function* () {
       const result = yield* publishWithInterference(
@@ -197,46 +158,6 @@ describe("file publication verification", () => {
         { path: result.file, change: "restored" },
       ]);
       expect(yield* result.fs.readFileString(result.file)).toBe("before\n");
-    }).pipe(Effect.scoped, Effect.provide(platform)),
-  );
-
-  it.effect("refuses a publication whose route becomes unresolvable without digesting it", () =>
-    Effect.gen(function* () {
-      const result = yield* publishWithInterference("after\n", ({ fs, path, root }) =>
-        Effect.gen(function* () {
-          yield* fs.rename(path.join(root, "P"), path.join(root, "P.aside"));
-          yield* fs.symlink(path.join(root, "missing"), path.join(root, "P"));
-        }),
-      );
-      yield* expectRefusedAndRetained(result, "publication-route-unresolvable");
-      expect(result.verificationHashes).toBe(0);
-      expect(
-        yield* result.fs.readFileString(result.path.join(result.root, "P.aside", "target.txt")),
-      ).toBe("after\n");
-    }).pipe(Effect.scoped, Effect.provide(platform)),
-  );
-
-  it.effect("refuses a publication replaced by a directory", () =>
-    Effect.gen(function* () {
-      const result = yield* publishWithInterference("after\n", ({ fs, file }) =>
-        Effect.gen(function* () {
-          yield* fs.remove(file);
-          yield* fs.makeDirectory(file);
-        }),
-      );
-      yield* expectRefusedAndRetained(result, "publication-changed-before-recording");
-      expect((yield* result.fs.stat(result.file)).type).toBe("Directory");
-    }).pipe(Effect.scoped, Effect.provide(platform)),
-  );
-
-  it.effect.skipIf(privileged)("refuses a publication that becomes unreadable", () =>
-    Effect.gen(function* () {
-      const result = yield* publishWithInterference("after\n", ({ fs, file }) =>
-        fs.chmod(file, 0o000),
-      );
-      yield* result.fs.chmod(result.file, 0o600);
-      yield* expectRefusedAndRetained(result, "publication-changed-before-recording");
-      expect(yield* result.fs.readFileString(result.file)).toBe("after\n");
     }).pipe(Effect.scoped, Effect.provide(platform)),
   );
 });

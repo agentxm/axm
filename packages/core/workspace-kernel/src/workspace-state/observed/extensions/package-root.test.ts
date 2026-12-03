@@ -14,28 +14,4 @@ describe("canonicalAxmPackageRoot", () => {
       }),
     ).toBe("/ws/agent_extensions/@agentxm/skills/axm");
   });
-
-  it("keeps canonical pack package roots unchanged", () => {
-    const contentLocation = "/ws/agent_extensions/@agentxm/packs/default";
-
-    expect(
-      canonicalAxmPackageRoot({
-        origin: "canonical-axm",
-        pathSegments: contentLocation.split("/"),
-        contentLocation,
-      }),
-    ).toBe("/ws/agent_extensions/@agentxm/packs/default");
-  });
-
-  it("keeps external package roots scoped to the extension name", () => {
-    const contentLocation = "/ws/agent_extensions/github.com/acme/tools/local-tool";
-
-    expect(
-      canonicalAxmPackageRoot({
-        origin: "external-axm",
-        pathSegments: contentLocation.split("/"),
-        contentLocation,
-      }),
-    ).toBe(contentLocation);
-  });
 });

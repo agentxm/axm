@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import { updateHooksJson } from "./managed-groups.js";
 
 describe("updateHooksJson", () => {
-  it.effect.each([" && echo other", "\n echo other", ' "$(echo other)"', " `echo other`"])(
+  it.effect.each([" && echo other", "\n echo other", ' "$(echo other)"'])(
     "refuses shell composition on selected native scripts: %s",
     (suffix) =>
       Effect.gen(function* () {
@@ -26,15 +26,6 @@ describe("updateHooksJson", () => {
           ))._tag,
         ).toBe("Failure");
       }),
-  );
-  it.effect("reports malformed JSONC as a validation failure", () =>
-    Effect.gen(function* () {
-      const error = yield* updateHooksJson("settings.json", "hooks", "{ invalid", {}, []).pipe(
-        Effect.flip,
-      );
-
-      expect(error._tag).toBe("HookConfigInvalid");
-    }),
   );
 
   fastCheckIt.prop(

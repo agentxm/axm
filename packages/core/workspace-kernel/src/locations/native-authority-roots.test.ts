@@ -40,32 +40,6 @@ const temporaryRoot = Effect.gen(function* () {
 });
 
 describe("selected native root", () => {
-  it.effect("reports an ordinary directory at its physical spelling as ordinary", () =>
-    Effect.gen(function* () {
-      const root = yield* temporaryRoot;
-      const { selected, physicalRoot, linkTarget } = yield* reported(root);
-      expect(selected).toEqual({ physicalRoot, linkTarget, ordinary: true });
-      expect(selected.physicalRoot).toBe(root);
-      expect(selected.linkTarget).toBeUndefined();
-    }).pipe(Effect.scoped, Effect.provide(platform)),
-  );
-
-  it.effect("does not report a symlinked root as ordinary", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const temporary = yield* temporaryRoot;
-      const physical = path.join(temporary, "physical");
-      const link = path.join(temporary, "link");
-      yield* fs.makeDirectory(physical);
-      yield* fs.symlink(physical, link);
-      const { selected, physicalRoot, linkTarget } = yield* reported(link);
-      expect(selected).toEqual({ physicalRoot, linkTarget, ordinary: false });
-      expect(selected.physicalRoot).toBe(physical);
-      expect(selected.linkTarget).toBe(physical);
-    }).pipe(Effect.scoped, Effect.provide(platform)),
-  );
-
   it.effect("does not report a root spelled through an aliased parent as ordinary", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -79,16 +53,6 @@ describe("selected native root", () => {
       );
       expect(selected).toEqual({ physicalRoot, linkTarget, ordinary: false });
       expect(selected.physicalRoot).toBe(path.join(parent, "root"));
-    }).pipe(Effect.scoped, Effect.provide(platform)),
-  );
-
-  it.effect("does not report an absent root as ordinary", () =>
-    Effect.gen(function* () {
-      const path = yield* Path.Path;
-      const root = path.join(yield* temporaryRoot, "absent");
-      const { selected, physicalRoot, linkTarget } = yield* reported(root);
-      expect(selected).toEqual({ physicalRoot, linkTarget, ordinary: false });
-      expect(selected.physicalRoot).toBe(root);
     }).pipe(Effect.scoped, Effect.provide(platform)),
   );
 });

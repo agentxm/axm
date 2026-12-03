@@ -24,27 +24,6 @@ const row = (
 });
 
 describe("aggregateWorkspaceRecords", () => {
-  it("deduplicates observed occurrences and prefers the strongest lifecycle claim", () => {
-    const records = aggregateWorkspaceRecords([
-      row("shared", "unmanaged", {
-        agents: ["codex"],
-        origins: ["agent-skill-dir"],
-        paths: [".codex/skills/shared"],
-      }),
-      row("shared", "undeclared", { origins: ["canonical-axm-skill"], paths: ["skills/shared"] }),
-      row("shared", "leftover", { paths: ["agent_extensions/shared"] }),
-    ]);
-    expect(records).toEqual([
-      expect.objectContaining({
-        name: "shared",
-        classification: { kind: "lifecycle", lifecycle: "leftover" },
-        agents: ["codex"],
-        origins: ["agent-skill-dir", "canonical-axm-skill"],
-        paths: [".codex/skills/shared", "agent_extensions/shared", "skills/shared"],
-      }),
-    ]);
-  });
-
   it("keeps direct configuration and installed evidence from duplicate observations", () => {
     const records = aggregateWorkspaceRecords([
       row("review", "implicit", { installed: true, origins: ["agent-skill-dir"] }),

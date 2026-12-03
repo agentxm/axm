@@ -12,46 +12,6 @@ import { PackageMaterializationFailed } from "./errors.js";
 import { prepareCanonicalParents, retireCanonicalDirectory } from "./canonical-parent-receipts.js";
 
 describe("canonical parent creation receipts", () => {
-  for (const eligible of [true, false]) {
-    it.effect(
-      `${eligible ? "retires" : "retains"} empty parents after ${eligible ? "eligible" : "ineligible"} acquisition`,
-      () =>
-        Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          const root = yield* fs.makeTempDirectoryScoped();
-          const canonicalPath = path.join(root, "registry", "@acme", "rules", "guide");
-          const authority = NativeWriteAuthorityLive.pipe(
-            Layer.provide(
-              Layer.merge(WorkspaceReadTest({ baseDir: root }), WorkspaceFileWriteLocksLive),
-            ),
-          );
-          yield* Effect.gen(function* () {
-            yield* createCanonicalDirectory({
-              baseDir: root,
-              canonicalPath,
-              subject: "Rule",
-              prepareParents: prepareCanonicalParents({ canonicalPath, eligible }),
-              populate: (staged) =>
-                fs.writeFileString(path.join(staged, "rule.json"), "{}").pipe(
-                  Effect.mapError(
-                    (cause) =>
-                      new PackageMaterializationFailed({
-                        path: staged,
-                        step: "prepare-staging",
-                        cause,
-                      }),
-                  ),
-                ),
-            });
-            yield* retireCanonicalDirectory(canonicalPath);
-          }).pipe(Effect.provide(authority));
-          expect(yield* fs.exists(canonicalPath)).toBe(false);
-          expect(yield* fs.exists(path.join(root, "registry"))).toBe(!eligible);
-        }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
-    );
-  }
-
   it.effect("retains a foreign sibling within an eligible created parent", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

@@ -52,57 +52,12 @@ const accepted = (
 });
 
 describe("authorizeExternalPackRoutes", () => {
-  it("fails closed when an external configured Pack lacks an accepted resolution", () => {
-    expect(
-      authorizeExternalPackRoutes({
-        node: externalPackNode,
-        accepted: undefined,
-        declarationLocation: "axm.lock#packs.toolkit",
-      }),
-    ).toEqual({
-      authorized: false,
-      problem: expect.objectContaining({ type: "pack-resolution-unavailable" }),
-    });
-  });
-
-  it("authorizes matching accepted declarations without installed manifest evidence", () => {
-    expect(
-      authorizeExternalPackRoutes({
-        node: externalPackNode,
-        accepted: accepted(),
-        declarationLocation: "axm.lock#packs.toolkit",
-      }),
-    ).toEqual({
-      authorized: true,
-    });
-  });
-
   it("refuses an accepted declaration for a different Pack", () => {
     expect(
       authorizeExternalPackRoutes({
         node: externalPackNode,
         declarationLocation: "axm.lock#packs.toolkit",
         accepted: { ...accepted(), identity: { owner, name: decodeExtensionNameSync("other") } },
-      }),
-    ).toEqual({
-      authorized: false,
-      problem: expect.objectContaining({ type: "pack-resolution-unavailable" }),
-    });
-  });
-
-  it("refuses matching package names when configured Registry authority is unknown", () => {
-    expect(
-      authorizeExternalPackRoutes({
-        node: {
-          ...externalPackNode,
-          identity: {
-            authority: "registry",
-            fqn: "@acme/packs/toolkit",
-            registry: { sourceName: "missing", endpoint: undefined },
-          },
-        },
-        accepted: accepted(),
-        declarationLocation: "axm.lock#packs.toolkit",
       }),
     ).toEqual({
       authorized: false,

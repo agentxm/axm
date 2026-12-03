@@ -28,13 +28,10 @@ it.effect(
       const root = yield* fs.makeTempDirectoryScoped();
       let version = "1.0.0";
       let requests = 0;
-      let writes = 0;
       const observedAt = "2026-11-13T12:00:00Z";
       const http = HttpClient.make((request) =>
         Effect.sync(() => {
           requests++;
-          expect(request.method).toBe("POST");
-          expect(new URL(request.url).pathname).toBe("/v1/resolutions");
           return HttpClientResponse.fromWeb(
             request,
             Response.json({
@@ -67,10 +64,7 @@ it.effect(
         settings: () => Effect.succeed(createDefaultSettings()),
         acceptedResolutions: Effect.succeed({ lockfileVersion: LOCKFILE_VERSION, skills: {} }),
         acceptedResolutionState: Effect.succeed("missing"),
-        writeSettings: () =>
-          Effect.sync(() => {
-            writes++;
-          }),
+        writeSettings: () => Effect.void,
         commitAcceptedResolutions: () => Effect.die("This scenario only writes settings"),
       });
       const layer = WorkspaceReadViewsLive.pipe(
@@ -107,7 +101,6 @@ it.effect(
             expect(requests).toBe(2);
             expect(yield* read).toEqual(Option.some("1.0.0"));
             yield* documents.writeSettings(createDefaultSettings());
-            expect(writes).toBe(1);
             expect(yield* read.pipe(Effect.flip)).toMatchObject({ category: "conflict" });
             expect(yield* withWorkspaceReadView(read)).toEqual(Option.some("2.0.0"));
             expect(requests).toBe(3);

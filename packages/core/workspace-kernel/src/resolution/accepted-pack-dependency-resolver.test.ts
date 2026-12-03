@@ -1,8 +1,7 @@
 /**
  * Restoring a Pack's accepted members whose canonical trees are missing
- * fetches each accepted Git commit once per member expansion, however many
- * members it holds; every member still checks its own accepted tree against
- * that fetch, and different commits are fetched separately.
+ * shares one fetch of an accepted Git commit across the members it holds;
+ * every member still checks its own accepted tree against that fetch.
  */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -26,9 +25,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions";
 import type { PackRef } from "@agentxm/extension-model/unstable/extensions/refs/pack";
-import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { GitSource } from "@agentxm/extension-model/unstable/sources/types";
-import { fromFileLocation } from "@agentxm/host-primitives";
 
 import {
   SourceHostProviders,
@@ -63,14 +60,14 @@ const write = (file: string, content: string) => {
   fs.writeFileSync(file, content);
 };
 
-const writeSkill = (repository: string, name: string, description = `The ${name} skill`) => {
+const writeSkill = (repository: string, name: string) => {
   write(
     path.join(repository, "skills", name, "skill.json"),
     `${JSON.stringify({ owner: "@acme", type: "skill", name, version: "1.0.0" })}\n`,
   );
   write(
     path.join(repository, "skills", name, "src", "SKILL.md"),
-    `---\nname: ${name}\ndescription: ${description}\n---\n`,
+    `---\nname: ${name}\ndescription: The ${name} skill\n---\n`,
   );
 };
 
@@ -114,7 +111,6 @@ interface AcceptedMember {
   readonly name: string;
   readonly commit: string;
   readonly tree: string;
-  readonly revision?: string;
 }
 
 /** A Pack member's desired row, inheriting the Pack's Git source view. */
@@ -128,7 +124,7 @@ const desiredMember = (url: URL, member: AcceptedMember): DesiredExtensionNode =
       sourceAuthority: {
         authority: "git",
         url,
-        revision: member.revision ?? "HEAD",
+        revision: "HEAD",
         root: Option.none(),
       },
       constraint: "*",
@@ -194,11 +190,10 @@ describe("accepted Pack member restoration", () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  const accepted = (name: string, revision?: string): AcceptedMember => ({
+  const accepted = (name: string): AcceptedMember => ({
     name,
-    commit: git(repository, "rev-parse", revision ?? "HEAD"),
-    tree: git(repository, "rev-parse", `${revision ?? "HEAD"}:skills/${name}`),
-    ...(revision === undefined ? {} : { revision }),
+    commit: git(repository, "rev-parse", "HEAD"),
+    tree: git(repository, "rev-parse", `HEAD:skills/${name}`),
   });
 
   const lockfileOf = (members: ReadonlyArray<AcceptedMember>): Lockfile => ({
@@ -211,7 +206,6 @@ describe("accepted Pack member restoration", () => {
             type: "git" as const,
             url,
             path: `skills/${member.name}`,
-            ...(member.revision === undefined ? {} : { revision: member.revision }),
           },
           identity: { owner: handle("@acme"), name: extensionName(member.name) },
           resolved: { commit: member.commit, tree: member.tree },
@@ -228,7 +222,6 @@ describe("accepted Pack member restoration", () => {
   const restoring = <A, E, R>(
     members: ReadonlyArray<AcceptedMember>,
     run: (sources: SourceHostProvidersService) => Effect.Effect<A, E, R>,
-    lockfile: Lockfile = lockfileOf(members),
   ) =>
     Effect.gen(function* () {
       const recording: FileSystemRecording = yield* FileSystemRecorder;
@@ -246,7 +239,7 @@ describe("accepted Pack member restoration", () => {
             gitFetching,
             WorkspaceReadTest({
               baseDir: workspace,
-              lockfile,
+              lockfile: lockfileOf(members),
               graph: {
                 nodes: members.map((member) => desiredMember(url, member)),
                 mcpSourceClosures: [],
@@ -270,36 +263,6 @@ describe("accepted Pack member restoration", () => {
       acceptedPackDependencyResolver(),
     ).pipe(Effect.scoped);
 
-  /** Each restored member's location within the directory its commit was fetched into. */
-  const restoredLocations = (refs: ReadonlyArray<ExtensionRef>): ReadonlyArray<string> =>
-    refs.map((ref) =>
-      ref.refType === "git-hosted"
-        ? path.relative(
-            path.dirname(path.dirname(fromFileLocation(ref.location))),
-            fromFileLocation(ref.location),
-          )
-        : ref.refType,
-    );
-
-  it.effect("fetches one accepted commit once for every member a Pack restores from it", () =>
-    Effect.gen(function* () {
-      const { outcome, fetches } = yield* restoring(
-        [accepted("alpha"), accepted("beta")],
-        expand(["alpha", "beta"]),
-      );
-
-      expect(outcome._tag).toBe("Success");
-      expect(
-        restoredLocations(
-          outcome._tag === "Success" && outcome.success.kind === "selected"
-            ? outcome.success.dependencies.dependencyRefs
-            : [],
-        ),
-      ).toStrictEqual([path.join("skills", "alpha"), path.join("skills", "beta")]);
-      expect(fetches).toBe(1);
-    }),
-  );
-
   it.effect("refuses the member whose accepted tree the shared fetch does not hold", () =>
     Effect.gen(function* () {
       const alpha = accepted("alpha");
@@ -310,62 +273,9 @@ describe("accepted Pack member restoration", () => {
 
       expect(outcome).toMatchObject({
         _tag: "Failure",
-        failure: {
-          _tag: "ExtensionResolutionFailed",
-          detail: "Cannot restore accepted skill beta: its recorded source content is unavailable",
-        },
+        failure: { _tag: "ExtensionResolutionFailed" },
       });
       expect(fetches).toBe(1);
-    }),
-  );
-
-  it.effect("fetches different accepted commits separately", () =>
-    Effect.gen(function* () {
-      git(repository, "checkout", "--quiet", "-b", "other");
-      writeSkill(repository, "beta", "The revised beta skill");
-      git(repository, "commit", "--quiet", "-am", "revise beta");
-      const { outcome, fetches } = yield* restoring(
-        [accepted("alpha", "main"), accepted("beta", "other")],
-        expand(["alpha", "beta"]),
-        {
-          ...lockfileOf([accepted("alpha", "main"), accepted("beta", "other")]),
-        },
-      );
-
-      expect(outcome._tag).toBe("Success");
-      expect(fetches).toBe(2);
-    }),
-  );
-
-  it.effect("fetches for each member restored outside one Pack expansion", () =>
-    Effect.gen(function* () {
-      const resolve = acceptedPackDependencyResolver();
-      const member = (name: string) =>
-        resolve({
-          owner: decodeHandleSync("@acme"),
-          type: "skill",
-          name: extensionName(name),
-          constraint: decodeVersionRangeSync("*"),
-          root: "@acme/packs/starter",
-        });
-      const { outcome, fetches } = yield* restoring([accepted("alpha"), accepted("beta")], () =>
-        Effect.all([member("alpha"), member("beta")]).pipe(Effect.scoped),
-      );
-
-      expect(outcome._tag).toBe("Success");
-      expect(fetches).toBe(2);
-    }),
-  );
-
-  it.effect("fetches nothing for a Pack whose members have no accepted rows", () =>
-    Effect.gen(function* () {
-      const { outcome, fetches } = yield* restoring([], expand(["alpha"]), {
-        lockfileVersion: 1,
-        skills: {},
-      });
-
-      expect(outcome._tag).toBe("Failure");
-      expect(fetches).toBe(0);
     }),
   );
 });

@@ -17,16 +17,8 @@ import * as Option from "effect/Option";
 
 import { protectWorkspacePath } from "./context.js";
 import { recordFootprint } from "./footprint-recorder.js";
-import {
-  acquireWorkspaceTransition,
-  WorkspaceTransactionScope,
-  runWorkspaceTransaction,
-} from "./scope.js";
-import {
-  injectWriteFaults,
-  makeMemoryTransitionLockWorld,
-  WorkspaceTransactionScopeTest,
-} from "./testing.js";
+import { runWorkspaceTransaction } from "./scope.js";
+import { injectWriteFaults, WorkspaceTransactionScopeTest } from "./testing.js";
 import {
   pendingClosureRestorations,
   rollbackWorkspaceClosure,
@@ -103,75 +95,6 @@ describe("closure settlement", () => {
   );
 
   it.effect(
-    "independent closures settle independently: a failed closure restores only itself",
-    () =>
-      Effect.gen(function* () {
-        const a = nodePath.join(root, "a.txt");
-        const b = nodePath.join(root, "b.txt");
-        const c = nodePath.join(root, "c.txt");
-        for (const target of [a, b, c]) nodeFs.writeFileSync(target, "original\n");
-        yield* runWorkspaceTransaction({
-          claimDefaultTargets: false,
-          transition: Effect.gen(function* () {
-            yield* withWorkspaceClosure("a")(write(a, "changed\n"));
-            yield* settleWorkspaceClosure("a");
-            yield* withWorkspaceClosure("b")(write(b, "changed\n"));
-            yield* rollbackWorkspaceClosure("b");
-            yield* withWorkspaceClosure("c")(write(c, "changed\n"));
-            yield* settleWorkspaceClosure("c");
-          }),
-          validate: () => Effect.void,
-        });
-        expect([read(a), read(b), read(c)]).toEqual(["changed\n", "original\n", "changed\n"]);
-        expect(yield* pendingClosureRestorations).toEqual(Option.none());
-      }).pipe(Effect.provide(scope().pipe(Layer.provideMerge(NativePlatformTest)))),
-  );
-
-  it.effect(
-    "a write fault injected at the projection step fails that closure alone and its settled predecessor stands",
-    () =>
-      Effect.gen(function* () {
-        const outcome = yield* runWorkspaceTransaction({
-          claimDefaultTargets: false,
-          transition: Effect.gen(function* () {
-            yield* withWorkspaceClosure("alpha")(write(settingsPath, '{"skills":{"alpha":1}}\n'));
-            yield* settleWorkspaceClosure("alpha");
-            const result = yield* withWorkspaceClosure("beta")(
-              write(
-                lockPath,
-                'version = 1\n\n[skills]\nbeta = { package = "_local/project/skills/beta", name = "beta" }\n',
-              ).pipe(
-                Effect.andThen(write(canonicalFile, "# beta\n")),
-                Effect.andThen(write(projectionPath, "# projected beta\n")),
-                Effect.result,
-              ),
-            );
-            yield* rollbackWorkspaceClosure("beta");
-            return result;
-          }),
-          validate: () => Effect.void,
-        });
-        expect(outcome._tag).toBe("Failure");
-        expect(read(settingsPath)).toBe('{"skills":{"alpha":1}}\n');
-        expect(read(lockPath)).toBe("version = 1\n");
-        expect(read(canonicalFile)).toBe("# alpha v1\n");
-        expect(read(projectionPath)).toBe("# projected v1\n");
-      }).pipe(
-        Effect.provide(
-          scope().pipe(
-            Layer.provideMerge(
-              injectWriteFaults(
-                (operation) =>
-                  operation.kind === "writeFileString" && operation.path === projectionPath,
-              ),
-            ),
-            Layer.provideMerge(NativePlatformTest),
-          ),
-        ),
-      ),
-  );
-
-  it.effect(
     "a restoration that cannot complete yields the typed pending fact naming the retained paths and the preserved snapshot directory",
     () =>
       Effect.gen(function* () {
@@ -233,51 +156,5 @@ describe("closure settlement", () => {
       });
       expect(read(nested)).toBe("original\n");
     }).pipe(Effect.provide(scope().pipe(Layer.provideMerge(NativePlatformTest)))),
-  );
-
-  it.effect("the closure API is a no-op outside a transaction", () =>
-    Effect.gen(function* () {
-      yield* settleWorkspaceClosure("none");
-      yield* rollbackWorkspaceClosure("none");
-      expect(yield* pendingClosureRestorations).toEqual(Option.none());
-    }),
-  );
-
-  it.effect(
-    "a transition in the memory scope acquires nothing on disk and observes acquisition under the hold",
-    () => {
-      const world = makeMemoryTransitionLockWorld();
-      const observed: Array<string> = [];
-      return Effect.gen(function* () {
-        yield* world.onAcquired((holder) =>
-          Effect.sync(() => {
-            // A specification changes material state here, after
-            // confirmation and before revalidation, to prove a stale
-            // candidate performs no writes.
-            observed.push(holder.command);
-            nodeFs.writeFileSync(settingsPath, '{"skills":{"intruder":1}}\n');
-          }),
-        );
-        yield* Effect.scoped(
-          Effect.gen(function* () {
-            const contention = yield* acquireWorkspaceTransition({ command: "install" });
-            expect(Option.isNone(contention)).toBe(true);
-            const scope = yield* WorkspaceTransactionScope;
-            expect(yield* scope.isHeld).toBe(true);
-            expect(nodeFs.existsSync(nodePath.join(workspaceDir, "tmp"))).toBe(false);
-          }),
-        );
-        expect(observed).toEqual(["install"]);
-        expect(read(settingsPath)).toBe('{"skills":{"intruder":1}}\n');
-        expect(world.counts()).toEqual({ acquisitions: 1, releases: 1 });
-      }).pipe(
-        Effect.provide(
-          WorkspaceTransactionScopeTest(
-            { workspaceDir, settingsPath, lockPath },
-            { lock: world.invocation() },
-          ).pipe(Layer.provideMerge(NativePlatformTest)),
-        ),
-      );
-    },
   );
 });

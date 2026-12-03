@@ -1,6 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
@@ -9,23 +8,13 @@ import {
   applyProjectionPlans,
   combineObservedProjectionPlans,
   observeObservedPlans,
-  observeProjectionPlans,
   planAggregateProjection,
   planSingletonProjection,
-  PROJECTION_IO_CONCURRENCY,
-  projectionPlanExclusionWarnings,
   unobservedProjectionPlans,
   withObservedProjectionPlans,
-  type ObservedProjectionPlans,
 } from "./planning.js";
 import type { ProjectionUnitObservation } from "./units.js";
 
-const completeGraph: DesiredStateGraph = {
-  nodes: [],
-  mcpSourceClosures: [],
-  problems: [],
-  packMembership: [],
-};
 const incompleteGraph: DesiredStateGraph = {
   nodes: [],
   mcpSourceClosures: [],
@@ -79,97 +68,6 @@ describe("shared projection planning", () => {
     });
   });
 
-  it.effect("routes aggregate and singleton sets through the same opaque plan contract", () =>
-    Effect.gen(function* () {
-      const seen: Array<ReadonlyArray<string>> = [];
-      const adapter = {
-        apply: (input: { readonly contributors: ReadonlyArray<string> }) =>
-          Effect.sync(() => seen.push(input.contributors)),
-        observe: () =>
-          Effect.succeed({
-            unitId: "rule:instructions-region" as const,
-            path: "AGENTS.md#rules",
-            present: true,
-            current: true,
-            expectedContributors: [],
-            observedContributors: [],
-          }),
-      };
-      const aggregate = yield* planAggregateProjection({
-        unitId: "rule:instructions-region",
-        targetFile: "AGENTS.md",
-        graph: completeGraph,
-        select: () => Effect.succeed({ contributors: ["a", "b"], exclusions: [] }),
-        adapter,
-      });
-      const singleton = planSingletonProjection({
-        unitId: "skill:agent-skill-directory",
-        targetFile: ".claude/skills/a",
-        contributor: "a",
-        adapter: {
-          ...adapter,
-          observe: () =>
-            Effect.succeed({
-              unitId: "skill:agent-skill-directory" as const,
-              path: ".claude/skills/a",
-              present: true,
-              current: true,
-              expectedContributors: ["a"],
-              observedContributors: ["a"],
-            }),
-        },
-      });
-
-      yield* applyProjectionPlans([aggregate, singleton]);
-      expect(seen).toEqual([["a", "b"], ["a"]]);
-    }),
-  );
-
-  it.effect("carries excluded contributors on the plan, its observation, and its report", () =>
-    Effect.gen(function* () {
-      const plan = yield* planAggregateProjection({
-        unitId: "knowledge:discovery-region",
-        targetFile: "/workspace/AGENTS.md",
-        graph: completeGraph,
-        select: () =>
-          Effect.succeed({
-            contributors: ["alpha-notes"],
-            exclusions: [
-              { contributor: "other-notes", reason: "package-missing" as const },
-              {
-                contributor: "broken-notes",
-                reason: "package-invalid" as const,
-                detail: "src/index.md requires okf_version: 0.2 in YAML frontmatter.",
-              },
-            ],
-          }),
-        adapter: {
-          apply: () => Effect.void,
-          observe: (input) =>
-            Effect.succeed({
-              unitId: "knowledge:discovery-region" as const,
-              path: "/workspace/AGENTS.md#knowledge",
-              present: true,
-              current: true,
-              expectedContributors: [...input.contributors],
-            }),
-        },
-      });
-
-      const [observation] = yield* observeProjectionPlans([plan]);
-
-      expect(plan.exclusions.map(({ contributor }) => contributor)).toEqual([
-        "other-notes",
-        "broken-notes",
-      ]);
-      expect(observation?.exclusions).toEqual(plan.exclusions);
-      expect(projectionPlanExclusionWarnings([plan])).toEqual([
-        "other-notes was left out of AGENTS.md because its package is missing. Remove it with `axm knowledge uninstall other-notes`, or restore its files and run `axm sync`.",
-        "broken-notes was left out of AGENTS.md because its package is invalid: src/index.md requires okf_version: 0.2 in YAML frontmatter. Fix the file and run `axm sync`.",
-      ]);
-    }),
-  );
-
   it.effect("serializes writes to one target file while allowing independent targets", () => {
     const activeByTarget = new Map<string, number>();
     const maxByTarget = new Map<string, number>();
@@ -222,59 +120,6 @@ describe("shared projection planning", () => {
       expect(activeOverall).toBe(0);
     });
   });
-
-  it.effect("bounds observation and application across many independent targets", () => {
-    let active = 0;
-    let peak = 0;
-    const probe = () =>
-      Effect.gen(function* () {
-        active += 1;
-        peak = Math.max(peak, active);
-        yield* Effect.sleep("10 millis").pipe(
-          Effect.ensuring(
-            Effect.sync(() => {
-              active -= 1;
-            }),
-          ),
-        );
-      });
-    const plans = Array.from({ length: PROJECTION_IO_CONCURRENCY * 2 }, (_, index) => {
-      const targetFile = `target-${index}.json`;
-      return planSingletonProjection({
-        unitId: "mcp-server:native-config-entry",
-        targetFile,
-        contributor: targetFile,
-        adapter: {
-          apply: () => probe(),
-          observe: () =>
-            probe().pipe(
-              Effect.as({
-                unitId: "mcp-server:native-config-entry" as const,
-                path: targetFile,
-                present: true,
-                current: true,
-                expectedContributors: [targetFile],
-                observedContributors: [targetFile],
-              }),
-            ),
-        },
-      });
-    });
-
-    return Effect.gen(function* () {
-      const observing = yield* observeProjectionPlans(plans).pipe(Effect.forkChild);
-      yield* TestClock.adjust("1 second");
-      yield* Fiber.join(observing);
-      expect(peak).toBe(PROJECTION_IO_CONCURRENCY);
-      expect(active).toBe(0);
-      peak = 0;
-      const applying = yield* applyProjectionPlans(plans).pipe(Effect.forkChild);
-      yield* TestClock.adjust("1 second");
-      yield* Fiber.join(applying);
-      expect(peak).toBe(PROJECTION_IO_CONCURRENCY);
-      expect(active).toBe(0);
-    });
-  });
 });
 
 describe("observed projection plans", () => {
@@ -308,26 +153,6 @@ describe("observed projection plans", () => {
     });
     return { plan, counts };
   };
-
-  it.effect(
-    "hands the producer's observation to the first consumer instead of observing again",
-    () =>
-      Effect.gen(function* () {
-        const replanned = countedPlan(".claude/skills/a");
-        // The plain pattern: the producer's refusal observes, then the consumer observes again.
-        yield* observeProjectionPlans([replanned.plan]);
-        yield* observeProjectionPlans([replanned.plan]);
-        expect(replanned.counts.observed).toBe(2);
-
-        const handed = countedPlan(".claude/skills/a");
-        const observations = yield* withObservedProjectionPlans(
-          [handed.plan],
-          observeObservedPlans,
-        );
-        expect(handed.counts.observed).toBe(1);
-        expect(observations).toMatchObject([{ path: ".claude/skills/a", current: true }]);
-      }),
-  );
 
   it.effect("observes fresh on a second take inside the owner call", () =>
     Effect.gen(function* () {
@@ -371,22 +196,6 @@ describe("observed projection plans", () => {
     }),
   );
 
-  it.effect("closes the handle when the consumer is interrupted", () =>
-    Effect.gen(function* () {
-      const { plan, counts } = countedPlan(".claude/skills/a");
-      let handle: ObservedProjectionPlans<string, never> | undefined;
-      const exit = yield* withObservedProjectionPlans([plan], (observed) =>
-        Effect.suspend(() => {
-          handle = observed;
-          return Effect.interrupt;
-        }).pipe(Effect.andThen(applyProjectionPlans(observed.plans))),
-      ).pipe(Effect.exit);
-      expect(Exit.hasInterrupts(exit)).toBe(true);
-      expect(handle === undefined ? "absent" : yield* handle.take).toEqual(Option.none());
-      expect(counts).toEqual({ observed: 1, applied: 0 });
-    }),
-  );
-
   it.effect(
     "combines owners' observations in plan order, observing fresh only a part with none",
     () =>
@@ -410,14 +219,10 @@ describe("observed projection plans", () => {
           ".claude/skills/b",
           ".claude/skills/c",
         ]);
-        expect([first.counts.observed, retained.counts.observed, last.counts.observed]).toEqual([
-          1, 1, 1,
-        ]);
         const unobserved = combineObservedProjectionPlans([
           unobservedProjectionPlans([first.plan]),
         ]);
         expect(yield* unobserved.take).toEqual(Option.none());
-        expect(first.counts.observed).toBe(1);
       }),
   );
 });

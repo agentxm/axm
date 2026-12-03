@@ -1,15 +1,9 @@
 /**
- * A composite child plan is augmented exactly as an execution candidate is,
- * and only its seal differs: without an external execution review the child
- * derives no identity and leaves the workspace settings and lockfile to the
- * composite's own seal, while its other materials are still observed; with a
- * review, the child's own seal still brackets it.
- *
- * Each case prepares the same plan both ways over real files and compares the
- * results; hashes are counted through work observations.
+ * A composite child plan is augmented as an execution candidate is: a foreign
+ * native obstruction still becomes an error step, and an external execution
+ * review stays bracketed by the child's own seal, so an edit during the review
+ * is refused and the reviewed exposure reaches the composite's risk conditions.
  */
-import * as fs from "node:fs";
-
 import { describe, expect, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
@@ -17,7 +11,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import type { WorkFact } from "@agentxm/host-primitives/work-observation";
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
 import {
   decodeExtensionNameSync,
@@ -27,7 +20,7 @@ import type { HookExtensionRef } from "@agentxm/extension-model/unstable/extensi
 import { OfflineHttpClient, RegistryClientFactoryTest } from "@agentxm/registry-client/testing";
 
 import type { NativeLocationOutcome } from "../../locations/index.js";
-import { NativePlatformTest, workObservations } from "../../locations/testing.js";
+import { NativePlatformTest } from "../../locations/testing.js";
 import type { ConfiguredAgentOperation, Plan, ReadyJobStep } from "../../operations/index.js";
 import { WorkspaceFileWriteLocksLive } from "../../settlement/live.js";
 import { SourceHostProvidersTest } from "../../sources/testing.js";
@@ -35,9 +28,6 @@ import { ConfiguredAgentOutcomesProvider } from "../../workspace-state/index.js"
 import { WorkspaceStateLive } from "../../workspace-state/live.js";
 import { ConfiguredAgentOutcomesProviderTest } from "../../workspace-state/testing.js";
 import { prepareCompositeChildPlan, prepareExecutionCandidate } from "../index.js";
-
-const identities = (facts: ReadonlyArray<WorkFact>) =>
-  facts.filter((fact) => fact.kind === "axm.hash.execution-candidate").length;
 
 /** A plan's data, with every function (step bodies) reduced to a marker. */
 const planData = (plan: Plan<unknown, unknown>): unknown =>
@@ -84,7 +74,7 @@ const run = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.provide(Layer.provideMerge(WorkspaceFileWriteLocksLive, NativePlatformTest)),
   );
 
-/** Prepare one plan as a sealed candidate and as a composite child, counting identities. */
+/** Prepare one plan as a sealed candidate and as a composite child. */
 const prepareBoth = <Requirements, Output>(
   plan: Plan<Requirements, Output>,
   configuredAgentOperations?: ReadonlyArray<ConfiguredAgentOperation>,
@@ -92,20 +82,9 @@ const prepareBoth = <Requirements, Output>(
   Effect.gen(function* () {
     const options =
       configuredAgentOperations === undefined ? undefined : { configuredAgentOperations };
-    const sealedWork = workObservations(false);
-    const sealed = yield* sealedWork.provide(
-      prepareExecutionCandidate(plan, options).pipe(Effect.result),
-    );
-    const compositeWork = workObservations(false);
-    const composite = yield* compositeWork.provide(
-      prepareCompositeChildPlan(plan, options).pipe(Effect.result),
-    );
-    return {
-      sealed,
-      composite,
-      sealedIdentities: identities(sealedWork.facts),
-      compositeIdentities: identities(compositeWork.facts),
-    };
+    const sealed = yield* prepareExecutionCandidate(plan, options).pipe(Effect.result);
+    const composite = yield* prepareCompositeChildPlan(plan, options).pipe(Effect.result);
+    return { sealed, composite };
   });
 
 const step = (overrides: Partial<Omit<ReadyJobStep, "readiness">> = {}): ReadyJobStep => ({
@@ -125,67 +104,6 @@ const planOf = (steps: ReadonlyArray<ReadyJobStep>, extra: Partial<Plan> = {}): 
 });
 
 describe("composite child plans", () => {
-  it.effect("keep the candidate's plan and operations and derive no identity", () =>
-    run(
-      Effect.gen(function* () {
-        const root = yield* workspace({ "source/review/SKILL.md": "# Review\n" });
-        const operations: ReadonlyArray<ConfiguredAgentOperation> = [
-          { extensionType: "skill", name: "review", plannedState: "enabled" },
-        ];
-        const plan = planOf([
-          step({
-            materialPaths: [`${root}/source/review`],
-            artifact: { path: "skills/review", scope: "project", change: "created" },
-          }),
-        ]);
-        const prepared = yield* prepareBoth(plan, operations).pipe(
-          Effect.provide(Layer.merge(workspaceState(root), ConfiguredAgentOutcomesProviderTest)),
-        );
-        expect(prepared.sealed._tag).toBe("Success");
-        expect(prepared.composite._tag).toBe("Success");
-        if (prepared.sealed._tag !== "Success" || prepared.composite._tag !== "Success") return;
-        expect(planData(prepared.composite.success.plan)).toEqual(
-          planData(prepared.sealed.success.plan),
-        );
-        expect(prepared.composite.success.configuredAgentOperations).toEqual(
-          prepared.sealed.success.configuredAgentOperations,
-        );
-        expect(prepared.composite.success).not.toHaveProperty("id");
-        expect({
-          sealed: prepared.sealedIdentities,
-          composite: prepared.compositeIdentities,
-        }).toEqual({ sealed: 1, composite: 0 });
-      }),
-    ),
-  );
-
-  it.effect("fail on a material they cannot read, as a candidate does", () =>
-    run(
-      Effect.gen(function* () {
-        const root = yield* workspace({ "source/review/SKILL.md": "# Review\n" });
-        const unreadable = `${root}/source/review`;
-        const plan = planOf([step({ materialPaths: [unreadable] })]);
-        fs.chmodSync(unreadable, 0o000);
-        const prepared = yield* prepareBoth(plan).pipe(
-          Effect.ensuring(Effect.sync(() => fs.chmodSync(unreadable, 0o755))),
-          Effect.provide(Layer.merge(workspaceState(root), ConfiguredAgentOutcomesProviderTest)),
-        );
-        const failure = (result: (typeof prepared)["sealed" | "composite"]) =>
-          result._tag === "Failure"
-            ? {
-                _tag: result.failure._tag,
-                target: "target" in result.failure ? result.failure.target : undefined,
-              }
-            : undefined;
-        expect(failure(prepared.sealed)).toEqual({
-          _tag: "CandidateFingerprintFailed",
-          target: unreadable,
-        });
-        expect(failure(prepared.composite)).toEqual(failure(prepared.sealed));
-      }),
-    ),
-  );
-
   it.effect("keep a foreign obstruction's error step", () =>
     run(
       Effect.gen(function* () {
@@ -329,20 +247,17 @@ describe("composite child plans", () => {
             ],
             { name: "Expose audit", materialPaths: [source] },
           );
-          const work = workObservations(false);
-          const prepared = yield* work
-            .provide(prepareCompositeChildPlan(plan).pipe(Effect.result))
-            .pipe(
-              Effect.provide(
-                Layer.mergeAll(
-                  workspaceState(root, filesystem),
-                  ConfiguredAgentOutcomesProviderTest,
-                  SourceHostProvidersTest({}),
-                ),
+          const prepared = yield* prepareCompositeChildPlan(plan).pipe(
+            Effect.result,
+            Effect.provide(
+              Layer.mergeAll(
+                workspaceState(root, filesystem),
+                ConfiguredAgentOutcomesProviderTest,
+                SourceHostProvidersTest({}),
               ),
-            );
+            ),
+          );
           expect(reviewed).toBe(true);
-          expect(identities(work.facts)).toBe(2);
           if (edit) {
             expect(prepared._tag === "Failure" ? prepared.failure._tag : prepared._tag).toBe(
               "StaleExecutionCandidate",

@@ -75,19 +75,6 @@ it.live.skipIf(process.platform !== "win32")(
             const witness = identity(publication.info);
             const staged = observations[0];
             const finalHandle = observations[1];
-            yield* Effect.logInfo(
-              "Windows publication identity",
-              JSON.stringify({
-                previous,
-                staged,
-                finalHandle,
-                actual,
-                witness,
-                birthtimeTunneled:
-                  staged?.birthtime !== finalHandle?.birthtime &&
-                  finalHandle?.birthtime === previous.birthtime,
-              }),
-            );
             expect(observations).toHaveLength(2);
             expect(staged?.birthtime).not.toBe(previous.birthtime);
             expect(finalHandle?.inode).toBe(staged?.inode);

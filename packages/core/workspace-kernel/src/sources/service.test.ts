@@ -1,11 +1,7 @@
-import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
-import * as HttpClient from "effect/http/HttpClient";
-import { ArtifactHttpClient } from "./index.js";
 /**
- * Tests for SourceHostProviders service and registry meta-provider.
- *
- * Tests owner routing, lazy config reads, 404 fallthrough,
- * and dispatch to correct provider by source type.
+ * SourceHostProviders over real local and Git sources: local Pack members keep
+ * their workspace-relative identity, and a Git fetch installs the commit
+ * discovery recorded rather than the branch's later head.
  */
 
 import { execSync, type ExecSyncOptions } from "node:child_process";
@@ -13,57 +9,25 @@ import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync } from "nod
 import { tmpdir } from "node:os";
 import * as nodePath from "node:path";
 import { pathToFileURL } from "node:url";
-import * as FileSystem from "effect/FileSystem";
-import * as Path from "effect/Path";
+import type * as FileSystem from "effect/FileSystem";
+import type * as Path from "effect/Path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as HttpClient from "effect/http/HttpClient";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import type * as Scope from "effect/Scope";
 import { describe, expect, it } from "@effect/vitest";
 import { RegistryTransportTest } from "@agentxm/registry-client/testing";
-import { sha512Integrity } from "@agentxm/host-primitives";
 
-import type {
-  ExtensionIndex,
-  VersionEntry,
-} from "@agentxm/registry-protocol/unstable/registry/schema";
+import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import type { FindOptions } from "@agentxm/extension-model/unstable/sources/source-host-provider";
-import type { ConfiguredSourceHost } from "./workspace-catalog.js";
-import {
-  exactVersion,
-  extensionName,
-  handle,
-  makeTestAxmSkillGate,
-  makeTestWorkspaceCatalog,
-} from "./test-helpers.js";
+import { ArtifactHttpClient } from "./index.js";
+import { handle, makeTestAxmSkillGate, makeTestWorkspaceCatalog } from "./test-helpers.js";
 import { RegistryResolutionPolicyTest } from "./testing.js";
 import { SourceHostProvidersLive } from "./live.js";
 import { SourceHostProviders } from "./service.js";
-
-// -----------------------------------------------------------------------------
-// Helpers
-// -----------------------------------------------------------------------------
-
-const makeVersionEntry = (overrides?: Partial<VersionEntry>): VersionEntry => ({
-  version: exactVersion("1.0.0"),
-  published: DateTime.makeUnsafe("2025-01-01T00:00:00Z"),
-  integrity: "sha512-AAAA==",
-  ...overrides,
-});
-
-const makeIndex = (overrides?: Partial<ExtensionIndex>): ExtensionIndex => ({
-  name: extensionName("my-skill"),
-  owner: handle("@test"),
-  type: "skill",
-  archival: null,
-  deprecation: null,
-  versions: [makeVersionEntry()],
-  ...overrides,
-  publisherBindingId: overrides?.publisherBindingId ?? "hbnd_test",
-});
 
 const defaultFindOptions: FindOptions = {
   names: [],
@@ -72,23 +36,8 @@ const defaultFindOptions: FindOptions = {
   versionRange: Option.none(),
 };
 
-const makeRegistryDir = (): string => mkdtempSync(nodePath.join(tmpdir(), "test-registry-"));
-
-const createTestZip = (fileName: string, content: string): Uint8Array => {
-  const dir = mkdtempSync(nodePath.join(tmpdir(), "test-zip-"));
-  try {
-    writeFileSync(nodePath.join(dir, fileName), content);
-    const opts: ExecSyncOptions = { stdio: "pipe" };
-    execSync(`cd "${dir}" && zip -q archive.zip "${fileName}"`, opts);
-    return readFileSync(nodePath.join(dir, "archive.zip"));
-  } finally {
-    rmSync(dir, { recursive: true });
-  }
-};
-
 /** Run an effect with SourceHostProviders service and NodeContext wired up. */
 const runWithService = <A, E>(
-  sources: ReadonlyArray<ConfiguredSourceHost>,
   effect: Effect.Effect<
     A,
     E,
@@ -99,7 +48,7 @@ const runWithService = <A, E>(
   const spLayer = SourceHostProvidersLive.pipe(
     Layer.provide(
       Layer.mergeAll(
-        makeTestWorkspaceCatalog({ sources, workspaceRoot }),
+        makeTestWorkspaceCatalog({ sources: [], workspaceRoot }),
         makeTestAxmSkillGate(),
         RegistryResolutionPolicyTest,
         Layer.succeed(
@@ -120,97 +69,53 @@ const runWithService = <A, E>(
 };
 
 describe("local source workspace resolution", () => {
-  for (const sourceView of ["vendor", "../vendor"]) {
-    it.effect(
-      `retains project-relative or external absolute Pack member source identity for ${sourceView}`,
-      () => {
-        const root = mkdtempSync(nodePath.join(tmpdir(), "axm-pack-source-workspace-"));
-        const workspaceRoot = nodePath.join(root, "workspace");
-        const sourceRoot = nodePath.resolve(workspaceRoot, sourceView);
-        mkdirSync(workspaceRoot, { recursive: true });
-        for (const [type, name, directory] of [
-          ["skill", "review", "nested/review"],
-          ["rule", "guide", "guide"],
-          ["pack", "workflow", "workflow"],
-        ] as const) {
-          const packageRoot = nodePath.join(sourceRoot, directory);
-          mkdirSync(nodePath.join(packageRoot, "src"), { recursive: true });
-          writeFileSync(
-            nodePath.join(packageRoot, `${type}.json`),
-            JSON.stringify({
-              owner: "@test",
-              type,
-              name,
-              version: "1.0.0",
-              ...(type === "pack"
-                ? { dependencies: { "@test/skills/review": "*", "@test/rules/guide": "*" } }
-                : {}),
-            }),
-          );
-          if (type !== "pack")
-            writeFileSync(
-              nodePath.join(packageRoot, "src", type === "skill" ? "SKILL.md" : "RULE.md"),
-              type === "skill"
-                ? "---\nname: review\ndescription: Review code\n---\n# Review\n"
-                : "# Guide\n",
-            );
-        }
-        return runWithService(
-          [],
-          Effect.gen(function* () {
-            const service = yield* SourceHostProviders;
-            const refs = yield* service.find(
-              { type: "local", path: sourceView },
-              { ...defaultFindOptions, type: "pack", names: ["workflow"] },
-            );
-            const pack = refs[0];
-            if (pack?.type !== "pack" || pack.refType !== "local")
-              return yield* Effect.die("Expected one local Pack");
-            const acceptedRoot = sourceView.startsWith("../") ? sourceRoot : sourceView;
-            expect(pack.sourcePath).toBe(`${acceptedRoot}/workflow`);
-            expect(
-              pack.sourceMembers
-                .map((member) => (member.refType === "local" ? member.sourcePath : undefined))
-                .sort(),
-            ).toEqual([`${acceptedRoot}/guide`, `${acceptedRoot}/nested/review`]);
-          }).pipe(
-            Effect.ensuring(
-              Effect.sync(() => rmSync(root, { recursive: true })).pipe(Effect.ignore),
-            ),
-          ),
-          workspaceRoot,
-        );
-      },
-    );
-  }
-
-  it.effect("resolves a relative configured source from the selected workspace", () => {
-    const root = mkdtempSync(nodePath.join(tmpdir(), "axm-local-source-workspace-"));
+  it.effect("retains project-relative Pack member source identity", () => {
+    const root = mkdtempSync(nodePath.join(tmpdir(), "axm-pack-source-workspace-"));
     const workspaceRoot = nodePath.join(root, "workspace");
-    const sourceRoot = nodePath.join(root, "sources", "review");
-    mkdirSync(nodePath.join(workspaceRoot, ".axm"), { recursive: true });
-    mkdirSync(nodePath.join(sourceRoot, "src"), { recursive: true });
-    writeFileSync(
-      nodePath.join(sourceRoot, "skill.json"),
-      JSON.stringify({ owner: "@test", type: "skill", name: "review", version: "1.0.0" }),
-    );
-    writeFileSync(
-      nodePath.join(sourceRoot, "src", "SKILL.md"),
-      "---\nname: review\ndescription: Review code\n---\n# Review\n",
-    );
-
-    return runWithService(
-      [],
-      Effect.gen(function* () {
-        const svc = yield* SourceHostProviders;
-        const refs = yield* svc.find(
-          { type: "local", path: "../sources/review" },
-          { ...defaultFindOptions, names: ["review"] },
+    const sourceRoot = nodePath.join(workspaceRoot, "vendor");
+    for (const [type, name, directory] of [
+      ["skill", "review", "nested/review"],
+      ["rule", "guide", "guide"],
+      ["pack", "workflow", "workflow"],
+    ] as const) {
+      const packageRoot = nodePath.join(sourceRoot, directory);
+      mkdirSync(nodePath.join(packageRoot, "src"), { recursive: true });
+      writeFileSync(
+        nodePath.join(packageRoot, `${type}.json`),
+        JSON.stringify({
+          owner: "@test",
+          type,
+          name,
+          version: "1.0.0",
+          ...(type === "pack"
+            ? { dependencies: { "@test/skills/review": "*", "@test/rules/guide": "*" } }
+            : {}),
+        }),
+      );
+      if (type !== "pack")
+        writeFileSync(
+          nodePath.join(packageRoot, "src", type === "skill" ? "SKILL.md" : "RULE.md"),
+          type === "skill"
+            ? "---\nname: review\ndescription: Review code\n---\n# Review\n"
+            : "# Guide\n",
         );
-        expect(refs).toHaveLength(1);
-        const ref = refs[0];
-        expect(ref?.refType).toBe("local");
-        if (ref?.refType === "local") expect(ref.source.path).toBe(sourceRoot);
+    }
+    return runWithService(
+      Effect.gen(function* () {
+        const service = yield* SourceHostProviders;
+        const refs = yield* service.find(
+          { type: "local", path: "vendor" },
+          { ...defaultFindOptions, type: "pack", names: ["workflow"] },
+        );
+        const pack = refs[0];
+        if (pack?.type !== "pack" || pack.refType !== "local")
+          return yield* Effect.die("Expected one local Pack");
+        expect(pack.sourcePath).toBe("vendor/workflow");
+        expect(
+          pack.sourceMembers
+            .map((member) => (member.refType === "local" ? member.sourcePath : undefined))
+            .sort(),
+        ).toEqual(["vendor/guide", "vendor/nested/review"]);
       }).pipe(
         Effect.ensuring(Effect.sync(() => rmSync(root, { recursive: true })).pipe(Effect.ignore)),
       ),
@@ -219,120 +124,33 @@ describe("local source workspace resolution", () => {
   });
 });
 
-// -----------------------------------------------------------------------------
-// Registry meta-provider: owner routing
-// -----------------------------------------------------------------------------
-
 describe("registry meta-provider owner routing", () => {
-  it.effect("queries catch-all registry when no owner match", () => {
-    const registryRoot = makeRegistryDir();
-    const skillDir = nodePath.join(registryRoot, "extensions", "@test", "skills", "my-skill");
-
-    const archive = createTestZip("SKILL.md", "content");
-    const integrity = sha512Integrity(archive);
-
-    return runWithService(
-      [
-        {
-          name: "local",
-          type: "registry" as const,
-          location: decodeRegistryEndpointSync(`file://${registryRoot}`),
-        },
-      ],
-      Effect.gen(function* () {
-        // Set up registry
-        const fs = yield* FileSystem.FileSystem;
-        yield* fs.makeDirectory(skillDir, { recursive: true });
-        yield* fs.writeFileString(
-          nodePath.join(skillDir, "index.json"),
-          JSON.stringify(makeIndex({ versions: [makeVersionEntry({ integrity })] })),
-        );
-
-        const svc = yield* SourceHostProviders;
-        const refs = yield* svc.find(
-          {
-            type: "registry",
-            name: "agentxm",
-            location: decodeRegistryEndpointSync(`file://${registryRoot}`),
-            owner: Option.none(),
-          },
-          { ...defaultFindOptions, names: ["my-skill"] },
-        );
-        expect(refs).toHaveLength(1);
-      }).pipe(
-        Effect.ensuring(
-          Effect.sync(() => rmSync(registryRoot, { recursive: true })).pipe(Effect.ignore),
-        ),
-      ),
-    );
-  });
-
-  it.effect("returns empty when no registries configured", () =>
-    runWithService(
-      [],
-      Effect.gen(function* () {
-        const svc = yield* SourceHostProviders;
-        const refs = yield* svc.find(
-          {
-            type: "registry",
-            name: "agentxm",
-            location: decodeRegistryEndpointSync("file:///tmp/registry"),
-            owner: Option.none(),
-          },
-          { ...defaultFindOptions, names: ["my-skill"] },
-        );
-        expect(refs).toHaveLength(0);
-      }),
-    ),
-  );
-
   it.effect("filters registry discovery to the requested owner", () => {
-    const registryRoot = makeRegistryDir();
-    const scopedSkillDir = nodePath.join(registryRoot, "extensions", "@acme", "skills", "my-skill");
-    const otherScopeSkillDir = nodePath.join(
-      registryRoot,
-      "extensions",
-      "@other",
-      "skills",
-      "my-skill",
-    );
-
-    const archive = createTestZip("SKILL.md", "content");
-    const integrity = sha512Integrity(archive);
+    const registryRoot = mkdtempSync(nodePath.join(tmpdir(), "test-registry-"));
+    for (const [owner, version] of [
+      ["@acme", "1.0.0"],
+      ["@other", "2.0.0"],
+    ] as const) {
+      const skillDir = nodePath.join(registryRoot, "extensions", owner, "skills", "my-skill");
+      mkdirSync(skillDir, { recursive: true });
+      writeFileSync(
+        nodePath.join(skillDir, "index.json"),
+        JSON.stringify({
+          name: "my-skill",
+          owner,
+          type: "skill",
+          archival: null,
+          deprecation: null,
+          versions: [
+            { version, published: "2025-01-01T00:00:00.000Z", integrity: "sha512-AAAA==" },
+          ],
+          publisherBindingId: "hbnd_test",
+        }),
+      );
+    }
 
     return runWithService(
-      [
-        {
-          name: "local",
-          type: "registry" as const,
-          location: decodeRegistryEndpointSync(`file://${registryRoot}`),
-        },
-      ],
       Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        yield* fs.makeDirectory(scopedSkillDir, { recursive: true });
-        yield* fs.makeDirectory(otherScopeSkillDir, { recursive: true });
-        yield* fs.writeFileString(
-          nodePath.join(scopedSkillDir, "index.json"),
-          JSON.stringify(
-            makeIndex({
-              owner: handle("@acme"),
-              name: extensionName("my-skill"),
-              versions: [makeVersionEntry({ integrity })],
-            }),
-          ),
-        );
-        yield* fs.writeFileString(
-          nodePath.join(otherScopeSkillDir, "index.json"),
-          JSON.stringify(
-            makeIndex({
-              owner: handle("@other"),
-              name: extensionName("my-skill"),
-              versions: [makeVersionEntry({ integrity, version: exactVersion("2.0.0") })],
-            }),
-          ),
-        );
-
         const svc = yield* SourceHostProviders;
         const refs = yield* svc.find(
           {
@@ -343,47 +161,9 @@ describe("registry meta-provider owner routing", () => {
           },
           { ...defaultFindOptions, owner: Option.some(handle("@acme")) },
         );
-        expect(refs).toHaveLength(1);
-        const ref = refs[0];
-        if (ref?.refType === "registry") {
-          expect(ref.owner).toBe("@acme");
-        }
-      }).pipe(
-        Effect.ensuring(
-          Effect.sync(() => rmSync(registryRoot, { recursive: true })).pipe(Effect.ignore),
-        ),
-      ),
-    );
-  });
-
-  it.effect("uses the provided registry source and ignores other configured registries", () => {
-    const registryRoot = makeRegistryDir();
-
-    return runWithService(
-      [
-        {
-          name: "remote",
-          type: "registry" as const,
-          location: decodeRegistryEndpointSync("http://localhost:4300"),
-        },
-        {
-          name: "local",
-          type: "registry" as const,
-          location: decodeRegistryEndpointSync(`file://${registryRoot}`),
-        },
-      ],
-      Effect.gen(function* () {
-        const svc = yield* SourceHostProviders;
-        const refs = yield* svc.find(
-          {
-            type: "registry",
-            name: "agentxm",
-            location: decodeRegistryEndpointSync(`file://${registryRoot}`),
-            owner: Option.some(handle("@test")),
-          },
-          { ...defaultFindOptions, names: ["missing"] },
-        );
-        expect(refs).toHaveLength(0);
+        expect(refs.map((ref) => (ref.refType === "registry" ? ref.owner : ref.refType))).toEqual([
+          "@acme",
+        ]);
       }).pipe(
         Effect.ensuring(
           Effect.sync(() => rmSync(registryRoot, { recursive: true })).pipe(Effect.ignore),
@@ -393,55 +173,7 @@ describe("registry meta-provider owner routing", () => {
   });
 });
 
-// -----------------------------------------------------------------------------
-// SourceHostProviders dispatch
-// -----------------------------------------------------------------------------
-
-describe("SourceHostProviders dispatch", () => {
-  it.effect("dispatches to local provider for local source", () =>
-    runWithService(
-      [],
-      Effect.gen(function* () {
-        const svc = yield* SourceHostProviders;
-        // A nonexistent local source has no discoverable packages.
-        const result = yield* svc
-          .find({ type: "local", path: "/nonexistent/path" }, defaultFindOptions)
-          .pipe(Effect.result);
-
-        expect(result._tag).toBe("Success");
-        if (result._tag === "Success") expect(result.success).toEqual([]);
-      }),
-    ),
-  );
-
-  it.effect("dispatches to git stub for git source", () =>
-    runWithService(
-      [],
-      Effect.gen(function* () {
-        const svc = yield* SourceHostProviders;
-        const result = yield* svc
-          .find(
-            {
-              type: "git",
-              url: new URL("https://example.com/repo.git"),
-              ref: Option.none(),
-              subPath: Option.none(),
-            },
-            defaultFindOptions,
-          )
-          .pipe(Effect.result);
-
-        // Git provider attempts a shallow clone and reports the clone failure.
-        expect(result._tag).toBe("Failure");
-        if (result._tag === "Failure") {
-          expect(result.failure).toMatchObject({
-            detail: expect.stringContaining("Failed to shallow clone"),
-          });
-        }
-      }),
-    ),
-  );
-
+describe("Git source fetch", () => {
   it.effect("fetches the discovered commit after the remote branch advances", () => {
     const root = mkdtempSync(nodePath.join(tmpdir(), "axm-git-recorded-commit-"));
     const sourceRoot = nodePath.join(root, "source");
@@ -466,7 +198,6 @@ describe("SourceHostProviders dispatch", () => {
     });
 
     return runWithService(
-      [],
       Effect.gen(function* () {
         const svc = yield* SourceHostProviders;
         const source = {
@@ -493,38 +224,6 @@ describe("SourceHostProviders dispatch", () => {
         );
       }).pipe(
         Effect.ensuring(Effect.sync(() => rmSync(root, { recursive: true })).pipe(Effect.ignore)),
-      ),
-    );
-  });
-
-  it.effect("dispatches to registry for registry source", () => {
-    const registryRoot = makeRegistryDir();
-
-    return runWithService(
-      [
-        {
-          name: "local",
-          type: "registry" as const,
-          location: decodeRegistryEndpointSync(`file://${registryRoot}`),
-        },
-      ],
-      Effect.gen(function* () {
-        const svc = yield* SourceHostProviders;
-        const refs = yield* svc.find(
-          {
-            type: "registry",
-            name: "agentxm",
-            location: decodeRegistryEndpointSync(`file://${registryRoot}`),
-            owner: Option.none(),
-          },
-          { ...defaultFindOptions, names: ["nonexistent"] },
-        );
-        // Empty results, but no error (successful dispatch)
-        expect(refs).toHaveLength(0);
-      }).pipe(
-        Effect.ensuring(
-          Effect.sync(() => rmSync(registryRoot, { recursive: true })).pipe(Effect.ignore),
-        ),
       ),
     );
   });

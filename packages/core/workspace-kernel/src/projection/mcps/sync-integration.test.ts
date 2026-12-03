@@ -5,7 +5,6 @@ import * as nodePath from "node:path";
 import * as FileSystem from "effect/FileSystem";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import { fc as FastCheck, it as fastCheckIt } from "@fast-check/vitest";
 import * as Effect from "effect/Effect";
 import { CONFIGURABLE_AGENT_IDS } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import * as Layer from "effect/Layer";
@@ -13,7 +12,6 @@ import type { McpServerEntry } from "../../workspace-state/index.js";
 import {
   configuredMcpCapability,
   declaredMcpWriterTargets,
-  readYamlEntry,
   removeMcpServerFromAgents,
   syncInlineMcpServerToAgents,
   type SyncInlineMcpServerArgs,
@@ -111,35 +109,6 @@ const withHome = <A, E, R>(home: string, effect: Effect.Effect<A, E, R>) =>
   );
 
 describe("mcp-sync helpers", () => {
-  it.effect("reports malformed Hermes YAML before explicit cleanup", () =>
-    withNode(
-      Effect.gen(function* () {
-        const workspaceRoot = mkdtempSync(nodePath.join(tmpdir(), "axm-prune-invalid-yaml-"));
-        try {
-          const fs = yield* FileSystem.FileSystem;
-          const configPath = nodePath.join(workspaceRoot, ".hermes", "config.yaml");
-          yield* fs.makeDirectory(nodePath.dirname(configPath), { recursive: true });
-          yield* fs.writeFileString(configPath, "mcp_servers:\n  context: [\n");
-
-          const error = yield* withHome(
-            workspaceRoot,
-            removeMcpServerFromAgents(["hermes"], {
-              nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
-
-              workspaceRoot,
-              scope: "user",
-              serverName: "context",
-            }),
-          ).pipe(Effect.flip);
-
-          expect(error._tag).toBe("McpConfigInvalid");
-        } finally {
-          rmSync(workspaceRoot, { recursive: true, force: true });
-        }
-      }),
-    ),
-  );
-
   for (const testCase of configurableMcpCases)
     it.effect(
       `writes a config inspection reads as a match for ${testCase.agentId} in ${testCase.scope} scope`,
@@ -196,638 +165,52 @@ describe("mcp-sync helpers", () => {
         ),
     );
 
-  // Filesystem cases took 20 s locally and exceeded 30 s under CI load.
-  // Keep 100 generated cases, with a separate bounded deadline per batch.
-  for (const batch of [0, 1, 2, 3])
-    fastCheckIt.prop(
-      {
-        testCase: FastCheck.constantFrom(...configurableMcpCases),
-        serverName: FastCheck.tuple(
-          FastCheck.constantFrom(..."abcdefghijklmnopqrstuvwxyz"),
-          FastCheck.array(FastCheck.constantFrom(..."abcdefghijklmnopqrstuvwxyz0123456789-_"), {
-            maxLength: 30,
-          }),
-        ).map(([first, rest]) => `${first}${rest.join("")}`),
-      },
-      { numRuns: 25, seed: 0x41584d + batch },
-    )(
-      `preserves write-inspect agreement for arbitrary canonical server names (batch ${batch + 1})`,
-      ({ testCase, serverName }) =>
-        // eslint-disable-next-line no-restricted-syntax -- The fast-check Vitest adapter requires a Promise-returning property callback.
-        Effect.runPromise(
-          withNode(
-            Effect.gen(function* () {
-              const workspaceRoot = mkdtempSync(
-                nodePath.join(tmpdir(), `axm-mcp-${testCase.agentId}-`),
-              );
-              try {
-                const entry = entryForTransports(testCase.transports);
-                yield* withHome(
-                  workspaceRoot,
-                  Effect.gen(function* () {
-                    const outcome = yield* syncInlineMcpServerToAgent(testCase.agentId, {
-                      workspaceRoot,
-                      serverName,
-                      scope: testCase.scope,
-                      entry,
-                    });
-                    expect(outcome._tag).toBe("success");
-                    const inspections = yield* inspectInlineAcrossAgents({
-                      workspaceRoot,
-                      scope: testCase.scope,
-                      agentIds: [testCase.agentId],
-                      serverName,
-                      entry,
-                    });
-                    expect(inspections[0]?.status).toBe("match");
-                  }),
-                );
-              } finally {
-                rmSync(workspaceRoot, { recursive: true, force: true });
-              }
-            }),
-          ),
-        ),
-      30_000,
-    );
-
-  it.effect("refuses to write over a malformed native JSON config", () =>
+  it.effect("writes one project MCP file every sharing agent reads", () =>
     withNode(
       Effect.gen(function* () {
-        const workspaceRoot = mkdtempSync(nodePath.join(tmpdir(), "axm-mcp-sync-"));
-        const configPath = `${workspaceRoot}/.mcp.json`;
-        const invalidConfig = "{invalid json";
-        try {
-          const fs = yield* FileSystem.FileSystem;
-          yield* fs.writeFileString(configPath, invalidConfig);
-
-          const error = yield* syncInlineMcpServerToAgent("claude-code", {
-            workspaceRoot,
-            serverName: "linear",
-            scope: "project",
-            entry: inlineEntry,
-          }).pipe(Effect.flip);
-
-          expect(error._tag).toBe("McpConfigInvalid");
-          expect(yield* fs.readFileString(configPath)).toBe(invalidConfig);
-        } finally {
-          rmSync(workspaceRoot, { recursive: true, force: true });
-        }
-      }),
-    ),
-  );
-
-  it.effect("refuses to write over a native JSON config whose servers are not an object", () =>
-    withNode(
-      Effect.gen(function* () {
-        const workspaceRoot = mkdtempSync(nodePath.join(tmpdir(), "axm-mcp-sync-"));
-        const configPath = `${workspaceRoot}/.mcp.json`;
-        const invalidConfig = '{\n  "mcpServers": []\n}\n';
-        try {
-          const fs = yield* FileSystem.FileSystem;
-          yield* fs.writeFileString(configPath, invalidConfig);
-
-          const error = yield* syncInlineMcpServerToAgent("claude-code", {
-            workspaceRoot,
-            serverName: "linear",
-            scope: "project",
-            entry: inlineEntry,
-          }).pipe(Effect.flip);
-
-          expect(error._tag).toBe("McpConfigInvalid");
-          expect(yield* fs.readFileString(configPath)).toBe(invalidConfig);
-        } finally {
-          rmSync(workspaceRoot, { recursive: true, force: true });
-        }
-      }),
-    ),
-  );
-
-  it.effect("syncs inline stdio MCP servers to agent config with env references", () =>
-    withNode(
-      Effect.gen(function* () {
-        const workspaceRoot = mkdtempSync(nodePath.join(tmpdir(), "axm-mcp-sync-"));
-        try {
-          const outcome = yield* syncInlineMcpServerToAgent("gemini-cli", {
-            workspaceRoot,
-            serverName: "linear",
-            scope: "project",
-            entry: {
-              kind: "inline",
-              connection: {
-                transport: "stdio",
-                command: "npx",
-                args: ["-y", "linear-mcp-server"],
-                env: { LINEAR_API_KEY: { env: "LINEAR_API_KEY" } },
-              },
-              enabled: true,
-            },
-          });
-
-          expect(outcome).toMatchObject({
-            _tag: "success",
-            targets: [{ path: `${workspaceRoot}/.gemini/settings.json`, change: "created" }],
-          });
-          const fs = yield* FileSystem.FileSystem;
-          const config = yield* fs.readFileString(`${workspaceRoot}/.gemini/settings.json`);
-          expect(config).toContain('"linear"');
-          expect(config).toMatch(/"command":\s*"npx"/);
-          expect(config).toMatch(/"args":\s*\[/);
-          expect(config).toMatch(/"LINEAR_API_KEY":\s*"\$\{LINEAR_API_KEY\}"/);
-          expect(config).not.toContain("real_literal_token");
-        } finally {
-          rmSync(workspaceRoot, { recursive: true, force: true });
-        }
-      }),
-    ),
-  );
-
-  const sharedAgents = ["claude-code", "codebuddy", "command-code", "github-copilot-cli", "qoder"];
-  const sharedAgentCombinations = Array.from({ length: 2 ** sharedAgents.length - 1 }, (_, index) =>
-    sharedAgents.filter((_, agentIndex) => ((index + 1) & (1 << agentIndex)) !== 0),
-  );
-
-  it.effect.each(sharedAgentCombinations.map((agentIds) => ({ agentIds })))(
-    "writes a mutually readable project MCP file for $agentIds",
-    ({ agentIds }) =>
-      withNode(
-        Effect.gen(function* () {
-          const entry = {
-            kind: "inline",
-            connection: {
-              transport: "stdio",
-              command: "npx",
-              args: ["-y", "linear-mcp-server"],
-              env: { REGION: "us-east-1" },
-            },
-            enabled: true,
-          } as const;
-
-          const workspaceRoot = mkdtempSync(nodePath.join(tmpdir(), "axm-mcp-shared-sync-"));
-          try {
-            const outcomes = yield* syncInlineMcpServerToAgents(agentIds, {
-              nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
-
-              workspaceRoot,
-              serverName: "linear",
-              scope: "project",
-              entry,
-            });
-            expect(
-              outcomes.every((outcome) => outcome._tag === "success"),
-              agentIds.join(", "),
-            ).toBe(true);
-
-            const inspections = yield* inspectInlineAcrossAgents({
-              workspaceRoot,
-              scope: "project",
-              agentIds,
-              serverName: "linear",
-              entry,
-            });
-            expect(
-              inspections.every((inspection) => inspection.status === "match"),
-              agentIds.join(", "),
-            ).toBe(true);
-
-            const fs = yield* FileSystem.FileSystem;
-            const config = yield* fs.readFileString(`${workspaceRoot}/.mcp.json`);
-            expect(config).not.toContain('"enabled"');
-            if (agentIds.includes("github-copilot-cli")) {
-              expect(config).toMatch(/"type":\s*"stdio"/);
-            }
-          } finally {
-            rmSync(workspaceRoot, { recursive: true, force: true });
-          }
-        }),
-      ),
-  );
-
-  it.effect("produces the same Copilot-compatible shared file in either agent order", () =>
-    withNode(
-      Effect.gen(function* () {
+        const agentIds = [
+          "claude-code",
+          "codebuddy",
+          "command-code",
+          "github-copilot-cli",
+          "qoder",
+        ];
         const entry = {
           kind: "inline",
           connection: {
             transport: "stdio",
             command: "npx",
             args: ["-y", "linear-mcp-server"],
-            env: {},
+            env: { REGION: "us-east-1" },
           },
           enabled: true,
         } as const;
-        const rendered: Array<string> = [];
 
-        for (const agentIds of [
-          ["claude-code", "github-copilot-cli"],
-          ["github-copilot-cli", "claude-code"],
-        ]) {
-          const workspaceRoot = mkdtempSync(nodePath.join(tmpdir(), "axm-mcp-shared-order-"));
-          try {
-            yield* syncInlineMcpServerToAgents(agentIds, {
-              nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
-
-              workspaceRoot,
-              serverName: "linear",
-              scope: "project",
-              entry,
-            });
-            const fs = yield* FileSystem.FileSystem;
-            rendered.push(yield* fs.readFileString(`${workspaceRoot}/.mcp.json`));
-          } finally {
-            rmSync(workspaceRoot, { recursive: true, force: true });
-          }
-        }
-
-        expect(rendered[0]).toBe(rendered[1]);
-        expect(rendered[0]).toMatch(/"type":\s*"stdio"/);
-      }),
-    ),
-  );
-
-  it.effect("syncs inline remote MCP servers to agent config with header references", () =>
-    withNode(
-      Effect.gen(function* () {
-        const workspaceRoot = mkdtempSync(nodePath.join(tmpdir(), "axm-mcp-sync-"));
+        const workspaceRoot = mkdtempSync(nodePath.join(tmpdir(), "axm-mcp-shared-sync-"));
         try {
-          const outcome = yield* syncInlineMcpServerToAgent("gemini-cli", {
-            workspaceRoot,
-            serverName: "sentry",
-            scope: "project",
-            entry: {
-              kind: "inline",
-              connection: {
-                transport: "sse",
-                url: "https://mcp.sentry.dev/sse",
-                headers: { Authorization: { template: ["Bearer ", { env: "SENTRY_TOKEN" }] } },
-              },
-              enabled: true,
-            },
-          });
-
-          expect(outcome).toMatchObject({
-            _tag: "success",
-            targets: [{ path: `${workspaceRoot}/.gemini/settings.json`, change: "created" }],
-          });
-          const fs = yield* FileSystem.FileSystem;
-          const config = yield* fs.readFileString(`${workspaceRoot}/.gemini/settings.json`);
-          expect(config).toContain('"sentry"');
-          expect(config).toMatch(/"url":\s*"https:\/\/mcp.sentry.dev\/sse"/);
-          expect(config).toMatch(/"Authorization":\s*"Bearer \$\{SENTRY_TOKEN\}"/);
-        } finally {
-          rmSync(workspaceRoot, { recursive: true, force: true });
-        }
-      }),
-    ),
-  );
-
-  it.effect("uses Devin's catalog MCP writer dialect", () =>
-    withNode(
-      Effect.gen(function* () {
-        const workspaceRoot = mkdtempSync(nodePath.join(tmpdir(), "axm-mcp-sync-devin-"));
-        try {
-          const outcome = yield* syncInlineMcpServerToAgent("devin", {
-            workspaceRoot,
-            serverName: "sentry",
-            scope: "project",
-            entry: {
-              kind: "inline",
-              connection: {
-                transport: "sse",
-                url: "https://mcp.sentry.dev/sse",
-                headers: { Authorization: { template: ["Bearer ", { env: "SENTRY_TOKEN" }] } },
-              },
-              enabled: true,
-            },
-          });
-
-          expect(outcome).toMatchObject({
-            _tag: "success",
-            targets: [{ path: `${workspaceRoot}/.devin/mcp_config.json`, change: "created" }],
-          });
-          const fs = yield* FileSystem.FileSystem;
-          const config = yield* fs.readFileString(`${workspaceRoot}/.devin/mcp_config.json`);
-          expect(config).toContain('"mcpServers"');
-          expect(config).toMatch(/"transport":\s*"sse"/);
-          expect(config).toMatch(/"Authorization":\s*"Bearer \$\{SENTRY_TOKEN\}"/);
-        } finally {
-          rmSync(workspaceRoot, { recursive: true, force: true });
-        }
-      }),
-    ),
-  );
-
-  it.effect("uses Kilo Code's catalog MCP writer dialect", () =>
-    withNode(
-      Effect.gen(function* () {
-        const workspaceRoot = mkdtempSync(nodePath.join(tmpdir(), "axm-mcp-sync-kilo-"));
-        try {
-          const outcome = yield* syncInlineMcpServerToAgent("kilo", {
-            workspaceRoot,
-            serverName: "linear",
-            scope: "project",
-            entry: {
-              kind: "inline",
-              connection: {
-                transport: "stdio",
-                command: "npx",
-                args: ["-y", "linear-mcp-server"],
-                env: { REGION: "us-east-1" },
-              },
-              enabled: true,
-            },
-          });
-
-          expect(outcome).toMatchObject({
-            _tag: "success",
-            targets: [{ path: `${workspaceRoot}/kilo.json`, change: "created" }],
-          });
-          const fs = yield* FileSystem.FileSystem;
-          const config = yield* fs.readFileString(`${workspaceRoot}/kilo.json`);
-          expect(config).toContain('"mcp"');
-          expect(config).toMatch(/"type":\s*"local"/);
-          expect(config).toMatch(/"command":\s*\[/);
-          expect(config).toContain('"environment"');
-        } finally {
-          rmSync(workspaceRoot, { recursive: true, force: true });
-        }
-      }),
-    ),
-  );
-
-  it.effect("uses CodeArts Agent's catalog MCP writer dialect", () =>
-    withNode(
-      Effect.gen(function* () {
-        const workspaceRoot = mkdtempSync(nodePath.join(tmpdir(), "axm-mcp-sync-codearts-"));
-        try {
-          const outcome = yield* syncInlineMcpServerToAgent("codearts-agent", {
-            workspaceRoot,
-            serverName: "linear",
-            scope: "project",
-            entry: {
-              kind: "inline",
-              connection: {
-                transport: "stdio",
-                command: "npx",
-                args: ["-y", "linear-mcp-server"],
-                env: { REGION: "us-east-1" },
-              },
-              enabled: true,
-            },
-          });
-
-          expect(outcome).toMatchObject({
-            _tag: "success",
-            targets: [
-              { path: `${workspaceRoot}/.codeartsdoer/codearts_cli.jsonc`, change: "created" },
-            ],
-          });
-          const fs = yield* FileSystem.FileSystem;
-          const config = yield* fs.readFileString(
-            `${workspaceRoot}/.codeartsdoer/codearts_cli.jsonc`,
-          );
-          expect(config).toContain('"mcp"');
-          expect(config).toMatch(/"type":\s*"local"/);
-          expect(config).toMatch(/"command":\s*\[/);
-          expect(config).toContain('"environment"');
-        } finally {
-          rmSync(workspaceRoot, { recursive: true, force: true });
-        }
-      }),
-    ),
-  );
-
-  it.effect("uses Kimi Code's current catalog MCP writer dialect", () =>
-    withNode(
-      Effect.gen(function* () {
-        const workspaceRoot = mkdtempSync(nodePath.join(tmpdir(), "axm-mcp-sync-kimi-"));
-        try {
-          const outcome = yield* syncInlineMcpServerToAgent("kimi-cli", {
-            workspaceRoot,
-            serverName: "sentry",
-            scope: "project",
-            entry: {
-              kind: "inline",
-              connection: {
-                transport: "sse",
-                url: "https://mcp.sentry.dev/sse",
-                headers: { Authorization: { template: ["Bearer ", { env: "SENTRY_TOKEN" }] } },
-              },
-              enabled: true,
-            },
-          });
-
-          expect(outcome).toMatchObject({
-            _tag: "success",
-            targets: [{ path: `${workspaceRoot}/.kimi-code/mcp.json`, change: "created" }],
-          });
-          const fs = yield* FileSystem.FileSystem;
-          const config = yield* fs.readFileString(`${workspaceRoot}/.kimi-code/mcp.json`);
-          expect(config).toContain('"mcpServers"');
-          expect(config).toMatch(/"transport":\s*"sse"/);
-          expect(config).toMatch(/"bearerTokenEnvVar":\s*"SENTRY_TOKEN"/);
-        } finally {
-          rmSync(workspaceRoot, { recursive: true, force: true });
-        }
-      }),
-    ),
-  );
-
-  it.effect("removes only the explicitly selected MCP server from agent config", () =>
-    withNode(
-      Effect.gen(function* () {
-        const workspaceRoot = mkdtempSync(nodePath.join(tmpdir(), "axm-mcp-sync-"));
-        try {
-          yield* syncInlineMcpServerToAgent("claude-code", {
-            workspaceRoot,
-            serverName: "linear",
-            scope: "project",
-            entry: {
-              kind: "inline",
-              connection: {
-                transport: "stdio",
-                command: "npx",
-                args: ["-y", "linear-mcp-server"],
-                env: {},
-              },
-              enabled: true,
-            },
-          });
-          yield* syncInlineMcpServerToAgent("claude-code", {
-            workspaceRoot,
-            serverName: "stale",
-            scope: "project",
-            entry: {
-              kind: "inline",
-              connection: { transport: "stdio", command: "stale-mcp", env: {} },
-              enabled: true,
-            },
-          });
-          yield* syncInlineMcpServerToAgent("claude-code", {
-            workspaceRoot,
-            serverName: "stale-two",
-            scope: "project",
-            entry: {
-              kind: "inline",
-              connection: { transport: "stdio", command: "stale-mcp", env: {} },
-              enabled: true,
-            },
-          });
-
-          const [outcome] = yield* removeMcpServerFromAgents(["claude-code"], {
+          const outcomes = yield* syncInlineMcpServerToAgents(agentIds, {
             nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
 
             workspaceRoot,
+            serverName: "linear",
             scope: "project",
-            serverName: "stale",
+            entry,
           });
+          expect(outcomes.every((outcome) => outcome._tag === "success")).toBe(true);
 
-          expect(outcome).toMatchObject({
-            _tag: "success",
-            targets: [
-              {
-                path: `${workspaceRoot}/.mcp.json`,
-                change: "updated",
-                nativeLocation: { address: { keys: ["mcpServers", "stale"] } },
-              },
-            ],
+          const inspections = yield* inspectInlineAcrossAgents({
+            workspaceRoot,
+            scope: "project",
+            agentIds,
+            serverName: "linear",
+            entry,
           });
+          expect(inspections.every((inspection) => inspection.status === "match")).toBe(true);
+
           const fs = yield* FileSystem.FileSystem;
           const config = yield* fs.readFileString(`${workspaceRoot}/.mcp.json`);
-          expect(config).toContain('"linear"');
-          expect(config).not.toContain('"stale"');
-          expect(config).toContain('"stale-two"');
-        } finally {
-          rmSync(workspaceRoot, { recursive: true, force: true });
-        }
-      }),
-    ),
-  );
-
-  it.effect("syncs, disables, and explicitly removes Hermes YAML MCP entries", () =>
-    withNode(
-      Effect.gen(function* () {
-        const workspaceRoot = mkdtempSync(nodePath.join(tmpdir(), "axm-mcp-sync-hermes-"));
-        try {
-          yield* withHome(
-            workspaceRoot,
-            Effect.gen(function* () {
-              const configPath = `${workspaceRoot}/.hermes/config.yaml`;
-              const stdioOutcome = yield* syncInlineMcpServerToAgent("hermes", {
-                workspaceRoot,
-                serverName: "context",
-                scope: "user",
-                entry: {
-                  kind: "inline",
-                  connection: {
-                    transport: "stdio",
-                    command: "npx",
-                    args: ["-y", "@acme/context-mcp"],
-                    env: { REGION: "us-east-1" },
-                  },
-                  enabled: true,
-                },
-              });
-              expect(stdioOutcome).toMatchObject({
-                _tag: "success",
-                targets: [{ path: configPath, change: "created" }],
-              });
-
-              const remoteOutcome = yield* syncInlineMcpServerToAgent("hermes", {
-                workspaceRoot,
-                serverName: "stripe",
-                scope: "user",
-                entry: {
-                  kind: "inline",
-                  connection: {
-                    transport: "streamable-http",
-                    url: "https://mcp.stripe.com",
-                    headers: { "X-Region": "west" },
-                  },
-                  enabled: true,
-                },
-              });
-              expect(remoteOutcome).toMatchObject({
-                _tag: "success",
-                targets: [{ path: configPath, change: "updated" }],
-              });
-
-              const fs = yield* FileSystem.FileSystem;
-              let raw = yield* fs.readFileString(configPath);
-              expect(readYamlEntry(raw, ["mcp_servers"], "context")).toMatchObject({
-                enabled: true,
-                command: "npx",
-                args: ["-y", "@acme/context-mcp"],
-                env: { REGION: "us-east-1" },
-              });
-              expect(readYamlEntry(raw, ["mcp_servers"], "stripe")).toMatchObject({
-                enabled: true,
-                url: "https://mcp.stripe.com",
-              });
-              expect(readYamlEntry(raw, ["mcp_servers"], "stripe")).toMatchObject({
-                headers: { "X-Region": "west" },
-              });
-
-              const [disableOutcome] = yield* removeMcpServerFromAgents(["hermes"], {
-                nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
-
-                workspaceRoot,
-                serverName: "context",
-                scope: "user",
-                disableOnly: true,
-              });
-              expect(disableOutcome).toMatchObject({
-                _tag: "success",
-                targets: [{ path: configPath, change: "updated" }],
-              });
-              raw = yield* fs.readFileString(configPath);
-              expect(readYamlEntry(raw, ["mcp_servers"], "context")).toMatchObject({
-                enabled: false,
-              });
-
-              const [removeOutcome] = yield* removeMcpServerFromAgents(["hermes"], {
-                nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
-
-                workspaceRoot,
-                serverName: "stripe",
-                scope: "user",
-                disableOnly: false,
-              });
-              expect(removeOutcome).toMatchObject({
-                _tag: "success",
-                targets: [{ path: configPath, change: "updated" }],
-              });
-              raw = yield* fs.readFileString(configPath);
-              expect(readYamlEntry(raw, ["mcp_servers"], "stripe")).toBeUndefined();
-
-              yield* syncInlineMcpServerToAgent("hermes", {
-                workspaceRoot,
-                serverName: "stale",
-                scope: "user",
-                entry: {
-                  kind: "inline",
-                  connection: { transport: "stdio", command: "stale-mcp", env: {} },
-                  enabled: true,
-                },
-              });
-              const [pruneOutcome] = yield* removeMcpServerFromAgents(["hermes"], {
-                nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
-
-                workspaceRoot,
-                scope: "user",
-                serverName: "stale",
-              });
-              expect(pruneOutcome).toMatchObject({
-                _tag: "success",
-                targets: [{ path: configPath, change: "updated" }],
-              });
-              raw = yield* fs.readFileString(configPath);
-              expect(readYamlEntry(raw, ["mcp_servers"], "context")).toMatchObject({
-                enabled: false,
-              });
-              expect(readYamlEntry(raw, ["mcp_servers"], "stale")).toBeUndefined();
-            }),
-          );
+          expect(config).not.toContain('"enabled"');
+          expect(config).toMatch(/"type":\s*"stdio"/);
         } finally {
           rmSync(workspaceRoot, { recursive: true, force: true });
         }

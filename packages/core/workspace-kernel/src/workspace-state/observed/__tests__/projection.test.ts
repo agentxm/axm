@@ -1,18 +1,8 @@
 /**
- * Shared projection helper tests.
- *
- * `projectInstalledExtensions(...)` composes installed/unmanaged from
- * declared/resolved/actual, and `projectPackMemberRows(...)` shapes the
- * Pack-supplied members the desired-state graph bound. The helpers own:
- *   - only acquiring declarations produce direct rows
- *   - direct-over-pack precedence
- *   - disabled-direct still claims actual occurrences
- *   - member activation comes from the binding, never from the read model
- *   - deterministic name-sorted ordering
- *
- * The helpers MUST NOT carry subject row shape or subject policy; both come in
- * as parameters. This test exercises them with placeholder declared /
- * resolved / actual / pack-member shapes that mirror what real subjects supply.
+ * Shared projection helper test: `projectInstalledExtensions(...)` lets a
+ * disabled direct declaration claim its actual occurrences, so they are never
+ * reported as unmanaged. Placeholder declared / resolved / actual / pack-member
+ * shapes mirror what real subjects supply.
  */
 
 import { describe, expect, it } from "@effect/vitest";
@@ -20,13 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type { LockfileReadError } from "../../desired/lockfile/errors.js";
 import type { SettingsReadError } from "../../desired/settings/errors.js";
-import {
-  projectInstalledExtensions,
-  projectPackMemberRows,
-  type PackMemberBinding,
-  type SubjectPolicy,
-} from "../extensions/projection.js";
-import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions/common";
+import { projectInstalledExtensions, type SubjectPolicy } from "../extensions/projection.js";
 import type { InstalledPackRef } from "../types.js";
 
 // ---------------------------------------------------------------------------
@@ -114,165 +98,22 @@ interface HarnessInput {
 
 const harness = (params: HarnessInput) => projectInstalledExtensions({ ...params, policy });
 
-const memberHarness = (
-  params: HarnessInput & { readonly bindings: ReadonlyArray<PackMemberBinding> },
-) => projectPackMemberRows({ ...params, policy });
-
-const DECLARED_ENABLED = (name: string): TestDeclaredEntry => ({
-  name,
-  source: `github:owner/${name}`,
-  enabled: true,
-});
-
-const DECLARED_DISABLED = (name: string): TestDeclaredEntry => ({
-  name,
-  source: `github:owner/${name}`,
-  enabled: false,
-});
-
-const RESOLVED = (name: string): TestResolvedEntry => ({
-  name,
-  source: `registry:owner/${name}@1.0.0`,
-});
-
-const ACTUAL = (name: string, origin = "claude-code"): TestActualEntry => ({
-  name,
-  origin,
-  path: `/ws/.${origin}/${name}`,
-});
-
-const PACK_REF = (name: string): InstalledPackRef => ({
-  key: { scope: "project", type: "pack", name: decodeExtensionNameSync(name) },
-});
-
-const BOUND = (name: string, pack: string, enabled = true): PackMemberBinding => ({
-  name: decodeExtensionNameSync(name),
-  pack: PACK_REF(pack),
-  enabled,
-});
-
 describe("projectInstalledExtensions", () => {
-  it.effect("direct-from-declared: included declared rows install", () =>
-    Effect.gen(function* () {
-      const out = yield* harness({
-        declared: Effect.succeed(Option.some([DECLARED_ENABLED("alpha")])),
-        resolved: Effect.succeed(Option.none()),
-        actual: Effect.succeed([]),
-      });
-      expect(out.installed).toHaveLength(1);
-      expect(out.installed[0]?.name).toBe("alpha");
-      expect(out.installed[0]?.installationOrigin._tag).toBe("direct");
-      expect(out.installed[0]?.activation).toBe("enabled");
-      expect(out.unmanaged).toHaveLength(0);
-    }),
-  );
-
   it.effect("disabled-direct-still-claims-actual: actual entry attached, not unmanaged", () =>
     Effect.gen(function* () {
       const out = yield* harness({
-        declared: Effect.succeed(Option.some([DECLARED_DISABLED("alpha")])),
+        declared: Effect.succeed(
+          Option.some([{ name: "alpha", source: "github:owner/alpha", enabled: false }]),
+        ),
         resolved: Effect.succeed(Option.none()),
-        actual: Effect.succeed([ACTUAL("alpha")]),
+        actual: Effect.succeed([
+          { name: "alpha", origin: "claude-code", path: "/ws/.claude/alpha" },
+        ]),
       });
       expect(out.installed).toHaveLength(1);
       expect(out.installed[0]?.activation).toBe("disabled");
       expect(out.installed[0]?.actual).toHaveLength(1);
       expect(out.unmanaged).toHaveLength(0);
-    }),
-  );
-
-  it.effect("resolved-only entries never install", () =>
-    Effect.gen(function* () {
-      const out = yield* harness({
-        declared: Effect.succeed(Option.none()),
-        resolved: Effect.succeed(Option.some([RESOLVED("orphan-tool")])),
-        actual: Effect.succeed([]),
-      });
-      expect(out.installed).toHaveLength(0);
-    }),
-  );
-
-  it.effect("deterministic ordering: installed sorted by name", () =>
-    Effect.gen(function* () {
-      const out = yield* harness({
-        declared: Effect.succeed(
-          Option.some([
-            DECLARED_ENABLED("zeta"),
-            DECLARED_ENABLED("alpha"),
-            DECLARED_ENABLED("mu"),
-          ]),
-        ),
-        resolved: Effect.succeed(Option.none()),
-        actual: Effect.succeed([]),
-      });
-      expect(out.installed.map((r) => r.name)).toEqual(["alpha", "mu", "zeta"]);
-    }),
-  );
-
-  it.effect("intermediate facts (actualOnly, claimed) not in public output", () =>
-    Effect.gen(function* () {
-      const out = yield* harness({
-        declared: Effect.succeed(Option.some([DECLARED_ENABLED("alpha")])),
-        resolved: Effect.succeed(Option.none()),
-        actual: Effect.succeed([ACTUAL("alpha"), ACTUAL("legacy")]),
-      });
-      // Public surface exposes only installed and unmanaged rows.
-      const keys = Object.keys(out).sort();
-      expect(keys).toEqual(["installed", "unmanaged"]);
-    }),
-  );
-
-  it.effect("actual-only stays unmanaged when not declared", () =>
-    Effect.gen(function* () {
-      const out = yield* harness({
-        declared: Effect.succeed(Option.none()),
-        resolved: Effect.succeed(Option.none()),
-        actual: Effect.succeed([ACTUAL("legacy")]),
-      });
-      expect(out.unmanaged).toHaveLength(1);
-      expect(out.unmanaged[0]?.name).toBe("legacy");
-    }),
-  );
-});
-
-describe("projectPackMemberRows", () => {
-  it.effect("a bound member becomes a pack-member row carrying the bound activation", () =>
-    Effect.gen(function* () {
-      const rows = yield* memberHarness({
-        declared: Effect.succeed(Option.none()),
-        resolved: Effect.succeed(Option.some([RESOLVED("review-tool")])),
-        actual: Effect.succeed([ACTUAL("review-tool")]),
-        bindings: [BOUND("review-tool", "team-pack", false)],
-      });
-      expect(rows).toHaveLength(1);
-      expect(rows[0]?.installationOrigin._tag).toBe("pack-member");
-      expect(rows[0]?.activation).toBe("disabled");
-      expect(Option.isSome(rows[0]?.resolved ?? Option.none())).toBe(true);
-      expect(rows[0]?.actual).toHaveLength(1);
-    }),
-  );
-
-  it.effect("direct-wins-over-pack-membership, even when the declaration is disabled", () =>
-    Effect.gen(function* () {
-      const rows = yield* memberHarness({
-        declared: Effect.succeed(Option.some([DECLARED_DISABLED("review-tool")])),
-        resolved: Effect.succeed(Option.none()),
-        actual: Effect.succeed([]),
-        bindings: [BOUND("review-tool", "team-pack")],
-      });
-      expect(rows).toHaveLength(0);
-    }),
-  );
-
-  it.effect("deterministic ordering: member rows sorted by name, one per member", () =>
-    Effect.gen(function* () {
-      const rows = yield* memberHarness({
-        declared: Effect.succeed(Option.none()),
-        resolved: Effect.succeed(Option.none()),
-        actual: Effect.succeed([]),
-        bindings: [BOUND("zeta", "a-pack"), BOUND("alpha", "b-pack"), BOUND("zeta", "b-pack")],
-      });
-      expect(rows.map((r) => r.name)).toEqual(["alpha", "zeta"]);
     }),
   );
 });

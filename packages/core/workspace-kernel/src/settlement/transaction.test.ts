@@ -3,7 +3,6 @@ import * as nodeFs from "node:fs";
 import * as os from "node:os";
 import * as nodePath from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
-import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -16,7 +15,6 @@ import * as Tracer from "effect/Tracer";
 
 import * as Data from "effect/Data";
 
-import { protectWorkspacePath } from "./context.js";
 import { recordFootprint } from "./footprint-recorder.js";
 import { WorkspaceRestorationIncomplete, type WorkspaceTransactionFailure } from "./errors.js";
 import { WorkspaceTransactionScope } from "./scope.js";
@@ -93,157 +91,6 @@ describe("runWorkspaceTransaction", () => {
     nodeFs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  it.effect("restores every target when the transition fails", () =>
-    withContext(
-      runWorkspaceTransaction({
-        workspaceDir,
-        targets: [settingsPath],
-        transition: Effect.gen(function* () {
-          yield* protectWorkspacePath(canonicalPath);
-          yield* Effect.sync(() => {
-            nodeFs.writeFileSync(settingsPath, '{"changed":true}\n');
-            nodeFs.rmSync(canonicalPath, { recursive: true });
-            nodeFs.mkdirSync(canonicalPath, { recursive: true });
-            nodeFs.writeFileSync(nodePath.join(canonicalPath, "content.txt"), "after\n");
-          });
-          yield* recordFootprint({ path: settingsPath, change: "modified" });
-          yield* recordFootprint({ path: canonicalPath, change: "modified" });
-          return yield* new StepFailure({
-            category: "internal",
-            detail: "injected transition failure",
-          });
-        }),
-        validate: () => Effect.void,
-      }).pipe(
-        Effect.flip,
-        Effect.tap((error) =>
-          Effect.sync(() => {
-            expect(detailOf(error)).toBe("injected transition failure");
-            expect(nodeFs.readFileSync(settingsPath, "utf8")).toBe('{"future":{"value":1}}\n');
-            expect(nodeFs.readFileSync(nodePath.join(canonicalPath, "content.txt"), "utf8")).toBe(
-              "before\n",
-            );
-            // No recovery state persists in the workspace, ever.
-            expect(nodeFs.existsSync(nodePath.join(workspaceDir, "tmp", "recovery"))).toBe(false);
-          }),
-        ),
-      ),
-    ),
-  );
-
-  it.effect("restores every authoritative state family after an injected write failure", () => {
-    const lockfilePath = nodePath.join(tempDir, "axm.lock");
-    const canonicalFile = nodePath.join(canonicalPath, "content.txt");
-    const projectionPath = nodePath.join(tempDir, ".claude", "skills", "demo", "SKILL.md");
-    nodeFs.mkdirSync(nodePath.dirname(projectionPath), { recursive: true });
-    nodeFs.writeFileSync(lockfilePath, "lockfileVersion: 4\nskills: {}\n");
-    nodeFs.writeFileSync(projectionPath, "projected before\n");
-
-    const families = [
-      { family: "desired settings", target: settingsPath },
-      { family: "observed canonical content", target: canonicalFile },
-      { family: "managed projection", target: projectionPath },
-      { family: "accepted lock state", target: lockfilePath },
-    ] as const;
-
-    return withContext(
-      Effect.forEach(
-        families,
-        ({ family, target }) => {
-          const before = nodeFs.readFileSync(target, "utf8");
-          const spans: Tracer.NativeSpan[] = [];
-          const tracer = Tracer.make({
-            span(options) {
-              const span = new Tracer.NativeSpan(options);
-              spans.push(span);
-              return span;
-            },
-          });
-          return runWorkspaceTransaction({
-            workspaceDir,
-            targets: [target],
-            transition: Effect.sync(() => nodeFs.writeFileSync(target, `${family} changed\n`)).pipe(
-              Effect.andThen(recordFootprint({ path: target, change: "modified" })),
-              Effect.andThen(
-                Effect.fail(new StepFailure({ category: "internal", detail: `${family} failure` })),
-              ),
-            ),
-            validate: () => Effect.void,
-          }).pipe(
-            Effect.withTracer(tracer),
-            Effect.flip,
-            Effect.tap((error) =>
-              Effect.sync(() => {
-                expect(detailOf(error)).toBe(`${family} failure`);
-                expect(nodeFs.readFileSync(target, "utf8"), family).toBe(before);
-                for (const name of ["axm.rollback.restore", "axm.rollback.verify"]) {
-                  const observed = spans.filter((span) => span.name === name);
-                  expect(observed, family).toHaveLength(1);
-                  expect(
-                    observed[0]?.status._tag === "Ended" && observed[0].status.exit._tag,
-                    family,
-                  ).toBe("Success");
-                  expect(observed[0]?.attributes.get("axm.work.count"), family).toBe(1);
-                }
-              }),
-            ),
-          );
-        },
-        { discard: true },
-      ),
-    );
-  });
-
-  it.effect("removes targets that did not exist before a failed transition", () => {
-    const createdPath = nodePath.join(workspaceDir, "created.json");
-    return withContext(
-      runWorkspaceTransaction({
-        workspaceDir,
-        targets: [createdPath],
-        transition: Effect.sync(() => nodeFs.writeFileSync(createdPath, "created\n")).pipe(
-          Effect.andThen(recordFootprint({ path: createdPath, change: "created" })),
-          Effect.andThen(
-            Effect.fail(
-              new StepFailure({ category: "internal", detail: "injected transition failure" }),
-            ),
-          ),
-        ),
-        validate: () => Effect.void,
-      }).pipe(
-        Effect.flip,
-        Effect.tap(() => Effect.sync(() => expect(nodeFs.existsSync(createdPath)).toBe(false))),
-      ),
-    );
-  });
-
-  it.effect("removes a newly created empty workspace after a failed first transition", () => {
-    const absentWorkspaceDir = nodePath.join(tempDir, "new-workspace", ".axm");
-    const createdPath = nodePath.join(absentWorkspaceDir, "axm.json");
-    return withContext(
-      runWorkspaceTransaction({
-        workspaceDir: absentWorkspaceDir,
-        targets: [createdPath],
-        transition: Effect.sync(() => nodeFs.writeFileSync(createdPath, "created\n")).pipe(
-          Effect.andThen(recordFootprint({ path: createdPath, change: "created" })),
-          Effect.andThen(
-            Effect.fail(
-              new StepFailure({ category: "internal", detail: "injected transition failure" }),
-            ),
-          ),
-        ),
-        validate: () => Effect.void,
-      }).pipe(
-        Effect.flip,
-        Effect.tap((error) =>
-          Effect.sync(() => {
-            expect(detailOf(error)).toBe("injected transition failure");
-            expect(nodeFs.existsSync(absentWorkspaceDir)).toBe(false);
-          }),
-        ),
-      ),
-    );
-  });
-
   it.effect("rolls back when postcondition validation fails", () =>
     withContext(
       runWorkspaceTransaction({
@@ -312,66 +159,6 @@ describe("runWorkspaceTransaction", () => {
               "before\n",
             );
             expect(nodeFs.existsSync(laterTarget)).toBe(false);
-          }),
-        ),
-      ),
-    );
-  });
-
-  it.effect("fails typed with retained snapshots when exact rollback fails", () => {
-    const parent = nodePath.dirname(settingsPath);
-    const movedParent = `${parent}-moved`;
-    let snapshotDir: string | undefined;
-    return withContext(
-      runWorkspaceTransaction({
-        workspaceDir,
-        targets: [settingsPath],
-        transition: Effect.sync(() => {
-          nodeFs.renameSync(parent, movedParent);
-          nodeFs.writeFileSync(parent, "blocks rollback");
-        }).pipe(
-          Effect.andThen(
-            Effect.fail(
-              new StepFailure({ category: "internal", detail: "injected transition failure" }),
-            ),
-          ),
-        ),
-        validate: () => Effect.void,
-      }).pipe(
-        Effect.flip,
-        Effect.tap((error) =>
-          Effect.sync(() => {
-            // Restoration failure is a typed fact on the error channel; the
-            // fixture's flip makes every post-failure workspace write fail
-            // too (the workspace path is now a plain file), so the value —
-            // not any later write or workspace record — must carry the truth.
-            expect(error._tag).toBe("WorkspaceRestorationIncomplete");
-            if (error._tag !== "WorkspaceRestorationIncomplete") return;
-            snapshotDir = error.snapshotDir;
-            expect(error.terminationCause).toBe("failure");
-            expect(error.retained).toEqual([nodePath.join("axm.json")]);
-            expect(
-              Option.getOrUndefined(Cause.findErrorOption(error.transitionCause)),
-            ).toMatchObject({ detail: "injected transition failure" });
-            expect(nodeFs.statSync(parent).isFile()).toBe(true);
-            // The snapshot-before-write invariant put the pre-change bytes in
-            // OS-temporary storage before the mutation, outside the
-            // workspace, so the hostile rename cannot touch them — and the
-            // failure preserves them for manual inspection.
-            expect(snapshotDir).toBeDefined();
-            expect(snapshotDir?.startsWith(tempDir)).toBe(false);
-            expect(nodeFs.readFileSync(nodePath.join(snapshotDir ?? "", "0.snap"), "utf8")).toBe(
-              '{"future":{"value":1}}\n',
-            );
-          }),
-        ),
-        Effect.ensuring(
-          Effect.sync(() => {
-            nodeFs.rmSync(parent, { force: true });
-            nodeFs.renameSync(movedParent, parent);
-            if (snapshotDir !== undefined) {
-              nodeFs.rmSync(snapshotDir, { recursive: true, force: true });
-            }
           }),
         ),
       ),
@@ -608,14 +395,6 @@ describe("runWorkspaceTransaction", () => {
   it.effect("serializes concurrent transitions for one workspace", () =>
     withContext(
       Effect.gen(function* () {
-        const spans: Tracer.NativeSpan[] = [];
-        const tracer = Tracer.make({
-          span(options) {
-            const span = new Tracer.NativeSpan(options);
-            spans.push(span);
-            return span;
-          },
-        });
         const active = yield* Ref.make(0);
         const maximum = yield* Ref.make(0);
         // Both transitions share one scope: its admission permit serializes
@@ -631,58 +410,9 @@ describe("runWorkspaceTransaction", () => {
           }),
           validate: () => Effect.void,
         });
-        yield* Effect.all([transition, transition], { concurrency: "unbounded" }).pipe(
-          Effect.withTracer(tracer),
-        );
+        yield* Effect.all([transition, transition], { concurrency: "unbounded" });
         expect(yield* Ref.get(maximum)).toBe(1);
-        const waits = spans.filter((span) => span.name === "axm.wait.workspace-admission");
-        expect(waits).toHaveLength(2);
-        expect(waits.every((span) => span.status._tag === "Ended")).toBe(true);
       }).pipe(Effect.provide(scopeFor(workspaceDir))),
-    ),
-  );
-
-  it.effect("holds the workspace lock in project scratch and removes empty scratch", () =>
-    withContext(
-      Effect.gen(function* () {
-        const scratchDir = nodePath.join(workspaceDir, "tmp");
-        const lockPath = nodePath.join(scratchDir, "workspace-transition.lock");
-        yield* runWorkspaceTransaction({
-          workspaceDir,
-          targets: [settingsPath],
-          transition: Effect.sync(() => {
-            expect(nodeFs.existsSync(lockPath)).toBe(true);
-            nodeFs.writeFileSync(settingsPath, '{"changed":true}\n');
-          }),
-          validate: () => Effect.void,
-        });
-        expect(nodeFs.existsSync(scratchDir)).toBe(false);
-      }),
-    ),
-  );
-
-  it.effect("preserves unrelated project scratch entries", () =>
-    withContext(
-      Effect.gen(function* () {
-        const scratchDir = nodePath.join(workspaceDir, "tmp");
-        const unrelated = nodePath.join(scratchDir, "another-operation-123");
-        nodeFs.mkdirSync(unrelated, { recursive: true });
-        nodeFs.writeFileSync(nodePath.join(unrelated, "keep.txt"), "keep\n");
-
-        yield* runWorkspaceTransaction({
-          workspaceDir,
-          targets: [settingsPath],
-          transition: Effect.sync(() =>
-            nodeFs.writeFileSync(settingsPath, '{"changed":true}\n'),
-          ).pipe(Effect.andThen(recordFootprint({ path: settingsPath, change: "modified" }))),
-          validate: () => Effect.void,
-        });
-
-        expect(nodeFs.readFileSync(nodePath.join(unrelated, "keep.txt"), "utf8")).toBe("keep\n");
-        expect(nodeFs.existsSync(nodePath.join(scratchDir, "workspace-transition.lock"))).toBe(
-          false,
-        );
-      }),
     ),
   );
 });

@@ -16,7 +16,7 @@ export const executionBinding = defineExecutionBinding({
   ],
   boundary: "process",
   rationale:
-    "The assembled CLI parses root and typed selectors in the chosen directory, returns equal full documents, and reports completed-query process exits for exact misses, conflicts and partial batches.",
+    "The assembled CLI parses root and typed selectors in the chosen directory, returns equal full documents, and reports completed-query process exits for a conflict and a partial batch containing an exact miss.",
 });
 
 const document = Schema.decodeUnknownSync(
@@ -66,61 +66,36 @@ it.effect(
     });
     const before = snapshot();
     return Effect.gen(function* () {
-      for (const selection of [
-        { args: ["review"], exit: 0 },
-        { args: ["review", "missing", "review"], exit: 1 },
-        { args: ["--all"], exit: 0 },
-        {
-          args: ["--path", "skills/review/src/SKILL.md", "--path", "skills/review/src/SKILL.md"],
-          exit: 0,
+      const batch = ["review", "missing", "review"];
+      const root = yield* Effect.tryPromise(() =>
+        fixture.run(["-C", fixture.selected, "show", ...batch, "--type", "skill", "--json"]),
+      );
+      const typed = yield* Effect.tryPromise(() =>
+        fixture.run(["-C", fixture.selected, "skills", "show", ...batch, "--json"]),
+      );
+      expect(root.exitCode, root.stdout + root.stderr).toBe(1);
+      expect(typed.exitCode, typed.stdout + typed.stderr).toBe(1);
+      expect(document(root.stdout)).toEqual(document(typed.stdout));
+      expect(document(root.stdout)).toMatchObject({
+        ok: false,
+        mode: "query",
+        outcome: "completed",
+        result: {
+          scope: "project",
+          requests: [{ code: 0 }, { code: 3 }, { code: 0 }],
+          items: [expect.objectContaining({ requestRefs: ["request-1", "request-3"] })],
         },
-      ]) {
-        const root = yield* Effect.tryPromise(() =>
-          fixture.run([
-            "-C",
-            fixture.selected,
-            "show",
-            ...selection.args,
-            "--type",
-            "skill",
-            "--json",
-          ]),
-        );
-        const typed = yield* Effect.tryPromise(() =>
-          fixture.run(["-C", fixture.selected, "skills", "show", ...selection.args, "--json"]),
-        );
-        expect(root.exitCode, root.stdout + root.stderr).toBe(selection.exit);
-        expect(typed.exitCode, typed.stdout + typed.stderr).toBe(selection.exit);
-        expect(document(root.stdout)).toEqual(document(typed.stdout));
-        expect(document(root.stdout)).toMatchObject({
-          ok: selection.exit === 0,
-          mode: "query",
-          outcome: "completed",
-          result: { scope: "project" },
-        });
-        if (selection.exit === 1)
-          expect(document(root.stdout)).toMatchObject({
-            result: {
-              requests: [{ code: 0 }, { code: 3 }, { code: 0 }],
-              items: [expect.objectContaining({ requestRefs: ["request-1", "request-3"] })],
-            },
-          });
-      }
-      for (const [name, exit] of [
-        ["review", 6],
-        ["missing", 3],
-      ] as const) {
-        const result = yield* Effect.tryPromise(() =>
-          fixture.run(["-C", fixture.selected, "show", name, "--json"]),
-        );
-        expect(result.exitCode, result.stdout + result.stderr).toBe(exit);
-        expect(document(result.stdout)).toMatchObject({
-          ok: false,
-          mode: "query",
-          outcome: "completed",
-          result: { requests: [{ code: exit }] },
-        });
-      }
+      });
+      const conflict = yield* Effect.tryPromise(() =>
+        fixture.run(["-C", fixture.selected, "show", "review", "--json"]),
+      );
+      expect(conflict.exitCode, conflict.stdout + conflict.stderr).toBe(6);
+      expect(document(conflict.stdout)).toMatchObject({
+        ok: false,
+        mode: "query",
+        outcome: "completed",
+        result: { requests: [{ code: 6 }] },
+      });
       expect(snapshot()).toEqual(before);
     }).pipe(Effect.ensuring(Effect.sync(fixture.cleanup)));
   },

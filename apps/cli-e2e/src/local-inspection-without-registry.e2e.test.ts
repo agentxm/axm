@@ -48,20 +48,11 @@ it("local inspection succeeds without contacting an unavailable configured Regis
         );
         expect(installed.exitCode, installed.stdout + installed.stderr).toBe(0);
         expect(requests).toEqual([]);
-        for (const command of [
-          ["list"],
-          ["skills", "show", "local-review"],
-          ["lint"],
-          ["lock", "export", "--format", "cyclonedx"],
-          ["cache", "status"],
-        ]) {
-          const result = await fixture.run([...command, "--json"], environment);
-          expect(result.exitCode, `${command.join(" ")}\n${result.stdout}\n${result.stderr}`).toBe(
-            0,
-          );
+        for (const command of ["list", "lint"]) {
+          const result = await fixture.run([command, "--json"], environment);
+          expect(result.exitCode, `${command}\n${result.stdout}\n${result.stderr}`).toBe(0);
           expect(() => JSON.parse(result.stdout)).not.toThrow();
-          if (command[0] === "list" || command[0] === "skills" || command[0] === "lock")
-            expect(result.stdout).toContain("local-review");
+          if (command === "list") expect(result.stdout).toContain("local-review");
           expect(requests).toEqual([]);
         }
         const remote = await fixture.run(

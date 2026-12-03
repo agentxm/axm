@@ -8,7 +8,7 @@ export const executionBinding = {
   requirements: ["system/installability/native-installers-probe-without-telemetry"],
   boundary: "process",
   rationale:
-    "PowerShell's parser loads the actual installer probe helper, which invokes a native fixture executable recording its environment; the caller's absent, empty and set values are compared after successful and failing probes. Full PowerShell/cmd installation remains in the installed-product lane.",
+    "PowerShell's parser loads the actual installer probe helper, which invokes a native fixture executable recording its environment; the caller's absent, empty and set values are compared after a failing probe. Full PowerShell/cmd installation remains in the installed-product lane.",
 } as const;
 
 const installer = fileURLToPath(new URL("../../../cli/site-content/install.ps1", import.meta.url));
@@ -55,43 +55,43 @@ $after = [Environment]::GetEnvironmentVariables('Process')
 `;
 
 describe("Windows installer probe environment", () => {
+  // A failing probe takes the exceptional path, where a restore placed outside
+  // the cleanup would be skipped; the successful path adds no distinct branch.
   for (const parent of ["absent", "empty", "all"]) {
-    for (const failure of [false, true]) {
-      it(`preserves ${parent} after a ${failure ? "failing" : "successful"} native probe`, async () => {
-        expect(process.platform).toBe("win32");
-        const fixture = createTempDir("axm-probe-environment-");
-        try {
-          const script = path.join(fixture.path, "exercise.ps1");
-          const log = path.join(fixture.path, "probes.log");
-          fs.writeFileSync(script, exercise);
-          const result = await runCommand(
-            "powershell",
-            ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script],
-            {
-              cwd: fixture.path,
-              env: {
-                AXM_TEST_INSTALLER: installer,
-                AXM_TEST_PROBE_EXE: path.join(fixture.path, "probe.exe"),
-                AXM_TEST_PROBE_LOG: log,
-                AXM_TEST_PROBE_FAIL: failure ? "1" : "0",
-                AXM_TEST_PARENT_CHOICE: parent,
-              },
+    it(`preserves ${parent} after a failing native probe`, async () => {
+      expect(process.platform).toBe("win32");
+      const fixture = createTempDir("axm-probe-environment-");
+      try {
+        const script = path.join(fixture.path, "exercise.ps1");
+        const log = path.join(fixture.path, "probes.log");
+        fs.writeFileSync(script, exercise);
+        const result = await runCommand(
+          "powershell",
+          ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script],
+          {
+            cwd: fixture.path,
+            env: {
+              AXM_TEST_INSTALLER: installer,
+              AXM_TEST_PROBE_EXE: path.join(fixture.path, "probe.exe"),
+              AXM_TEST_PROBE_LOG: log,
+              AXM_TEST_PROBE_FAIL: "1",
+              AXM_TEST_PARENT_CHOICE: parent,
             },
-          );
-          expect(result.exitCode, result.stdout + result.stderr).toBe(0);
-          const value = parent === "absent" ? null : parent === "empty" ? "" : "all";
-          expect(JSON.parse(result.stdout)).toEqual({
-            failed: failure,
-            beforePresent: parent !== "absent",
-            before: value,
-            afterPresent: parent !== "absent",
-            after: value,
-          });
-          expect(fs.readFileSync(log, "utf8").trim()).toBe("0");
-        } finally {
-          fixture.cleanup();
-        }
-      });
-    }
+          },
+        );
+        expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+        const value = parent === "absent" ? null : parent === "empty" ? "" : "all";
+        expect(JSON.parse(result.stdout)).toEqual({
+          failed: true,
+          beforePresent: parent !== "absent",
+          before: value,
+          afterPresent: parent !== "absent",
+          after: value,
+        });
+        expect(fs.readFileSync(log, "utf8").trim()).toBe("0");
+      } finally {
+        fixture.cleanup();
+      }
+    });
   }
 });

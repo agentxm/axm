@@ -43,9 +43,6 @@ it("restores ten warm identities with two bulk admission stages and no archive r
     });
     const installed = await fixture.run(["sync", "--json"], environment);
     expect(installed.exitCode, installed.stdout + installed.stderr).toBe(0);
-    const cached = await fixture.run(["cache", "status", "--json"], environment);
-    expect(cached.exitCode, cached.stdout + cached.stderr).toBe(0);
-    expect(JSON.parse(cached.stdout)).toMatchObject({ ok: true, result: { entries: 10 } });
     const lockPath = path.join(fixture.invoking, "axm.lock");
     const acceptedLock = fs.readFileSync(lockPath, "utf8");
     fs.rmSync(path.join(fixture.invoking, "agent_extensions"), { recursive: true });

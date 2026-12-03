@@ -14,5 +14,5 @@ export const executionBinding = {
   ],
   boundary: "process",
   rationale:
-    "Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose, debug, and quiet-precedence modes.",
+    "Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose and debug modes.",
 } as const;

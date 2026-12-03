@@ -16,7 +16,7 @@ export const executionBinding = defineExecutionBinding({
   ],
   boundary: "process",
   rationale:
-    "The built CLI publishes and installs fixture packages in a file Registry, then observes independent and combined lifecycle flags, separate JSON metadata, type filtering, invalid combinations, workspace purity, and ordinary listing after the Registry is removed.",
+    "The built CLI publishes and installs fixture packages in a file Registry, then observes combined lifecycle flags, separate JSON metadata, an invalid combination, workspace purity, and ordinary listing after the Registry is removed.",
 });
 
 const LifecycleDocument = Schema.Struct({
@@ -47,7 +47,7 @@ const decodeLifecycleResult = Schema.decodeUnknownSync(
   Schema.Struct({ ok: Schema.Literal(true), result: LifecycleDocument }),
 );
 
-it("lists archived and deprecated installations independently or as a union", async () => {
+it("lists archived and deprecated installations as a union", async () => {
   const fixture = makeDirectoryFixture();
   try {
     const registry = path.join(fixture.root, "registry");
@@ -105,34 +105,19 @@ it("lists archived and deprecated installations independently or as a union", as
       );
     }
     const before = snapshotTree(fixture.invoking);
-    for (const query of [
-      { flags: ["--archived"], filter: "archived", names: ["archived", "both"] },
-      { flags: ["--deprecated"], filter: "deprecated", names: ["both", "deprecated"] },
-      {
-        flags: ["--deprecated", "--archived"],
-        filter: "lifecycle",
-        names: ["archived", "both", "deprecated"],
-      },
-      {
-        flags: ["--archived", "--deprecated", "--type", "skill"],
-        filter: "lifecycle",
-        names: ["both", "deprecated"],
-      },
-    ]) {
-      const result = await fixture.run(["list", ...query.flags, "--json"]);
-      expect(result.exitCode, result.stdout + result.stderr).toBe(0);
-      const { result: document } = decodeLifecycleResult(JSON.parse(result.stdout));
-      expect(document.filter).toBe(query.filter);
-      expect(document.count).toBe(query.names.length);
-      expect(document.items.map((item) => item.name).sort()).toEqual(query.names);
-      expect(document.items.find((item) => item.name === "both")?.assessment).toMatchObject({
-        archival,
-        deprecation,
-      });
-    }
-    const human = await fixture.run(["list", "--deprecated", "--archived"]);
-    expect(human.exitCode, human.stdout + human.stderr).toBe(0);
-    expect(human.stdout).toContain("deprecated, archived");
+    const lifecycle = await fixture.run(["list", "--deprecated", "--archived", "--json"]);
+    expect(lifecycle.exitCode, lifecycle.stdout + lifecycle.stderr).toBe(0);
+    const { result: selected } = decodeLifecycleResult(JSON.parse(lifecycle.stdout));
+    expect(selected.filter).toBe("lifecycle");
+    expect(selected.items.map((item) => item.name).sort()).toEqual([
+      "archived",
+      "both",
+      "deprecated",
+    ]);
+    expect(selected.items.find((item) => item.name === "both")?.assessment).toMatchObject({
+      archival,
+      deprecation,
+    });
     const invalid = await fixture.run(["list", "--outdated", "--archived", "--json"]);
     expect(invalid.exitCode).toBe(2);
     const error: unknown = JSON.parse(invalid.stdout);

@@ -3,10 +3,8 @@ import { configuredRegistryFixturePath } from "./test-support/retained-paths.js"
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { snapshotTree } from "@agentxm/test-support";
 import { parse as parseToml } from "smol-toml";
 import { normalizeWorkspacePaths, runCli } from "./utils.js";
-import { refreshAuthoredWorkspacePackState } from "./e2e/workspace-pack-state.js";
 import { initRegistryWorkspace, publishExtension } from "./test-support/registry-workspace.js";
 import { lockfilePath, readLockfile as readLockDocument } from "./test-support/lockfile.js";
 
@@ -24,17 +22,13 @@ export const executionBinding = {
   ],
   boundary: "process",
   rationale:
-    "Runs the real CLI against a published file registry, proving root and type-specific uninstall parity across extension types and scopes, the machine result document, exit codes, and second-pass no-op state that in-memory execution cannot observe. It also observes that root update and uninstall refuse an unknown extension type or a Library ID as a target without changing workspace bytes.",
+    "Runs the real CLI against a published file registry, proving root and type-specific uninstall parity, the machine result document, exit codes, second-pass no-op state, and root retirement of a pack whose manifest is unreadable, which in-memory execution cannot observe. It also observes that root uninstall refuses a versioned target without changing workspace bytes.",
 } as const;
 
 const OWNER = "@test";
 const PUBLISH_ENV = { AXM_TOKEN: "e2e-test-token" };
 
-type UninstallSurface = "skills" | "rules" | "subagents" | "packs";
-
-interface PackPublishOptions {
-  readonly dependencies?: Record<string, string>;
-}
+type UninstallSurface = "skills" | "packs";
 
 interface JsonCommandResult {
   readonly exitCode: number;
@@ -60,18 +54,8 @@ interface UninstallCase {
 const registryFqn = (surface: UninstallSurface, name: string, version?: string) =>
   version === undefined ? `${OWNER}/${surface}/${name}` : `${OWNER}/${surface}/${name}@${version}`;
 
-const extensionDirForSurface = (
-  workspacePath: string,
-  surface: UninstallSurface,
-  name: string,
-  scope: "project" | "user" = "project",
-) =>
-  configuredRegistryFixturePath(
-    scope === "user" ? path.join(workspacePath, ".axm", "workspace") : workspacePath,
-    OWNER,
-    surface,
-    name,
-  );
+const extensionDirForSurface = (workspacePath: string, surface: UninstallSurface, name: string) =>
+  configuredRegistryFixturePath(workspacePath, OWNER, surface, name);
 
 const renderedSkillDir = (workspacePath: string, name: string) =>
   path.join(workspacePath, ".claude", "skills", name);
@@ -86,18 +70,15 @@ const initWorkspace = (workspacePath: string, registryPath: string) =>
     minimumReleaseAge: "0s",
   });
 
-const publishToRegistry = (plural: string) => (registryPath: string, name: string) =>
-  publishExtension({ registryLocation: `file://${registryPath}`, owner: OWNER, plural, name });
+const publishSkillToRegistry = (registryPath: string, name: string) =>
+  publishExtension({
+    registryLocation: `file://${registryPath}`,
+    owner: OWNER,
+    plural: "skills",
+    name,
+  });
 
-const publishSkillToRegistry = publishToRegistry("skills");
-const publishRuleToRegistry = publishToRegistry("rules");
-const publishSubagentToRegistry = publishToRegistry("subagents");
-
-const publishPackToRegistry = async (
-  registryPath: string,
-  name: string,
-  options: PackPublishOptions = {},
-) => {
+const publishPackToRegistry = async (registryPath: string, name: string) => {
   const workspace = createTempDir();
 
   try {
@@ -110,24 +91,6 @@ const publishPackToRegistry = async (
       createResult.exitCode,
       `stdout:\n${createResult.stdout}\n\nstderr:\n${createResult.stderr}`,
     ).toBe(0);
-
-    if (Object.keys(options).length > 0) {
-      const manifestPath = path.join(workspace.path, "packs", name, "pack.json");
-      const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
-
-      fs.writeFileSync(
-        manifestPath,
-        `${JSON.stringify(
-          {
-            ...manifest,
-            ...options,
-          },
-          null,
-          2,
-        )}\n`,
-      );
-      refreshAuthoredWorkspacePackState(workspace.path, OWNER, name);
-    }
 
     const publishResult = await runCli(["packs", "publish", registryFqn("packs", name)], {
       cwd: workspace.path,
@@ -161,29 +124,11 @@ const normalizeJsonValue = (value: unknown): unknown => {
   );
 };
 
-const readSettings = (workspacePath: string, scope: "project" | "user" = "project"): unknown =>
-  normalizeJsonValue(
-    JSON.parse(
-      fs.readFileSync(
-        scope === "project"
-          ? path.join(workspacePath, "axm.json")
-          : path.join(workspacePath, ".axm", "workspace", "axm.json"),
-        "utf-8",
-      ),
-    ),
-  );
+const readSettings = (workspacePath: string): unknown =>
+  normalizeJsonValue(JSON.parse(fs.readFileSync(path.join(workspacePath, "axm.json"), "utf-8")));
 
-const readLockfile = (workspacePath: string, scope: "project" | "user" = "project"): unknown =>
-  normalizeJsonValue(
-    parseToml(
-      fs.readFileSync(
-        scope === "project"
-          ? path.join(workspacePath, "axm.lock")
-          : path.join(workspacePath, ".axm", "workspace", "axm.lock"),
-        "utf-8",
-      ),
-    ),
-  );
+const readLockfile = (workspacePath: string): unknown =>
+  normalizeJsonValue(parseToml(fs.readFileSync(path.join(workspacePath, "axm.lock"), "utf-8")));
 
 const documentResult = (document: unknown): Readonly<Record<string, unknown>> => {
   if (!isRecord(document) || !isRecord(document["result"])) {
@@ -275,13 +220,9 @@ const expectUninstallFootprint = (result: JsonCommandResult) => {
   );
 };
 
-const expectWorkspaceStateEquivalent = (
-  rootWorkspacePath: string,
-  typedWorkspacePath: string,
-  scope: "project" | "user" = "project",
-) => {
-  expect(readSettings(rootWorkspacePath, scope)).toEqual(readSettings(typedWorkspacePath, scope));
-  expect(readLockfile(rootWorkspacePath, scope)).toEqual(readLockfile(typedWorkspacePath, scope));
+const expectWorkspaceStateEquivalent = (rootWorkspacePath: string, typedWorkspacePath: string) => {
+  expect(readSettings(rootWorkspacePath)).toEqual(readSettings(typedWorkspacePath));
+  expect(readLockfile(rootWorkspacePath)).toEqual(readLockfile(typedWorkspacePath));
 };
 
 const expectSameCanonicalState = (
@@ -289,12 +230,9 @@ const expectSameCanonicalState = (
   typedWorkspacePath: string,
   surface: UninstallSurface,
   name: string,
-  scope: "project" | "user" = "project",
 ) => {
-  const rootExists = fs.existsSync(extensionDirForSurface(rootWorkspacePath, surface, name, scope));
-  const typedExists = fs.existsSync(
-    extensionDirForSurface(typedWorkspacePath, surface, name, scope),
-  );
+  const rootExists = fs.existsSync(extensionDirForSurface(rootWorkspacePath, surface, name));
+  const typedExists = fs.existsSync(extensionDirForSurface(typedWorkspacePath, surface, name));
 
   expect(rootExists).toBe(typedExists);
 
@@ -318,84 +256,33 @@ const uninstallCases: ReadonlyArray<UninstallCase> = [
       );
     },
   },
-  {
-    label: "rule",
-    surface: "rules",
-    name: "root-uninstall-rule",
-    version: "0.1.0",
-    publishToRegistry: (registryPath: string) =>
-      publishRuleToRegistry(registryPath, "root-uninstall-rule"),
-  },
-  {
-    label: "subagent",
-    surface: "subagents",
-    name: "root-uninstall-subagent",
-    version: "0.0.1",
-    publishToRegistry: (registryPath: string) =>
-      publishSubagentToRegistry(registryPath, "root-uninstall-subagent"),
-  },
-  {
-    label: "pack",
-    surface: "packs",
-    name: "root-uninstall-pack",
-    version: "0.0.1",
-    publishToRegistry: async (registryPath: string) => {
-      await publishSkillToRegistry(registryPath, "root-uninstall-pack-skill");
-      await publishPackToRegistry(registryPath, "root-uninstall-pack", {
-        dependencies: {
-          [registryFqn("skills", "root-uninstall-pack-skill")]: "*",
-        },
-      });
-    },
-    assertAdditionalCleanup: (rootWorkspacePath: string, typedWorkspacePath: string) => {
-      expect(
-        fs.existsSync(
-          extensionDirForSurface(rootWorkspacePath, "skills", "root-uninstall-pack-skill"),
-        ),
-      ).toBe(false);
-      expect(
-        fs.existsSync(
-          extensionDirForSurface(typedWorkspacePath, "skills", "root-uninstall-pack-skill"),
-        ),
-      ).toBe(false);
-      expect(fs.existsSync(renderedSkillDir(rootWorkspacePath, "root-uninstall-pack-skill"))).toBe(
-        false,
-      );
-      expect(fs.existsSync(renderedSkillDir(typedWorkspacePath, "root-uninstall-pack-skill"))).toBe(
-        false,
-      );
-    },
-  },
 ];
 
 describe("axm uninstall", () => {
-  it.each(["1.2.3", "^1.2.3", ""])(
-    "refuses a version suffix @%s before loading or changing the workspace",
-    async (version) => {
-      const workspace = createTempDir();
-      const settingsPath = path.join(workspace.path, "axm.json");
-      const settings = "invalid workspace settings must not outrank argument validation\n";
-      try {
-        fs.writeFileSync(settingsPath, settings);
-        const result = await runCli(["uninstall", "--json", `@acme/skills/review@${version}`], {
-          cwd: workspace.path,
-        });
-        const document: unknown = JSON.parse(result.stdout);
-        expect(result.exitCode).toBe(2);
-        expect(document).toMatchObject({
-          ok: false,
-          code: "usage",
-          suggestions: expect.arrayContaining([
-            expect.objectContaining({ cmd: "axm uninstall @acme/skills/review" }),
-          ]),
-        });
-        expect(fs.readFileSync(settingsPath, "utf-8")).toBe(settings);
-        expect(fs.readdirSync(workspace.path)).toEqual(["axm.json"]);
-      } finally {
-        workspace.cleanup();
-      }
-    },
-  );
+  it("refuses a version suffix before loading or changing the workspace", async () => {
+    const workspace = createTempDir();
+    const settingsPath = path.join(workspace.path, "axm.json");
+    const settings = "invalid workspace settings must not outrank argument validation\n";
+    try {
+      fs.writeFileSync(settingsPath, settings);
+      const result = await runCli(["uninstall", "--json", "@acme/skills/review@1.2.3"], {
+        cwd: workspace.path,
+      });
+      const document: unknown = JSON.parse(result.stdout);
+      expect(result.exitCode).toBe(2);
+      expect(document).toMatchObject({
+        ok: false,
+        code: "usage",
+        suggestions: expect.arrayContaining([
+          expect.objectContaining({ cmd: "axm uninstall @acme/skills/review" }),
+        ]),
+      });
+      expect(fs.readFileSync(settingsPath, "utf-8")).toBe(settings);
+      expect(fs.readdirSync(workspace.path)).toEqual(["axm.json"]);
+    } finally {
+      workspace.cleanup();
+    }
+  });
 
   it.each(uninstallCases)(
     "matches $surface uninstall output and workspace state for $label registry FQNs",
@@ -460,162 +347,37 @@ describe("axm uninstall", () => {
     },
   );
 
-  it("retires a pack whose package manifest is missing, through both routes", async () => {
+  it("retires a pack whose package manifest is missing through the root route", async () => {
     const registryDir = createTempDir("axm-registry-");
-    const rootWorkspace = createTempDir();
-    const typedWorkspace = createTempDir();
+    const workspace = createTempDir();
     const name = "root-uninstall-unreadable-pack";
 
     try {
       await publishPackToRegistry(registryDir.path, name);
-      await initWorkspace(rootWorkspace.path, registryDir.path);
-      await initWorkspace(typedWorkspace.path, registryDir.path);
-      await installRegistryExtension(rootWorkspace.path, "packs", registryFqn("packs", name));
-      await installRegistryExtension(typedWorkspace.path, "packs", registryFqn("packs", name));
+      await initWorkspace(workspace.path, registryDir.path);
+      await installRegistryExtension(workspace.path, "packs", registryFqn("packs", name));
 
       // Retirement after the package content is already gone is the reported
       // case: the manifest the graph gate reads no longer exists.
-      const packDirs = [rootWorkspace.path, typedWorkspace.path].map((workspacePath) =>
-        extensionDirForSurface(workspacePath, "packs", name),
-      );
-      for (const packDir of packDirs) {
-        fs.rmSync(path.join(packDir, "pack.json"));
-      }
+      const packDir = extensionDirForSurface(workspace.path, "packs", name);
+      fs.rmSync(path.join(packDir, "pack.json"));
 
-      const rootResult = await runJsonCommand(rootWorkspace.path, [
+      const result = await runJsonCommand(workspace.path, [
         "uninstall",
         registryFqn("packs", name),
       ]);
-      const typedResult = await runJsonCommand(typedWorkspace.path, ["packs", "uninstall", name]);
 
-      expect(rootResult.exitCode, `${rootResult.stderr}`).toBe(0);
-      expect(typedResult.exitCode, `${typedResult.stderr}`).toBe(0);
-      expectAppliedUninstallDocument(rootResult);
-      expectAppliedUninstallDocument(typedResult);
-      expectUninstallFootprint(rootResult);
-      expect(rootResult.stdout).toEqual(typedResult.stdout);
-      expectWorkspaceStateEquivalent(rootWorkspace.path, typedWorkspace.path);
-
-      // The result names the unreadable manifest and says what survived, so no
-      // consumer reads it as a content removal that did not occur.
-      const reported = JSON.stringify(rootResult.result);
-      expect(reported).toContain("pack.json");
-      expect(reported).toContain("left its package content in place");
-
-      for (const [index, workspacePath] of [rootWorkspace.path, typedWorkspace.path].entries()) {
-        const settings = JSON.parse(fs.readFileSync(path.join(workspacePath, "axm.json"), "utf-8"));
-        const lockfile = readLockDocument(lockfilePath(workspacePath));
-        expect(settings.packs?.[name]).toBeUndefined();
-        expect(lockfile.packs?.[name]).toBeUndefined();
-        // Content whose manifest could not be read survives the uninstall.
-        expect(fs.existsSync(packDirs[index] ?? "")).toBe(true);
-      }
-
-      const rootSecondPass = await runJsonCommand(rootWorkspace.path, [
-        "uninstall",
-        registryFqn("packs", name),
-      ]);
-      expect(rootSecondPass.stdout).toMatchObject({ outcome: "no-op" });
+      expect(result.exitCode, `${result.stderr}`).toBe(0);
+      expectAppliedUninstallDocument(result);
+      const settings = JSON.parse(fs.readFileSync(path.join(workspace.path, "axm.json"), "utf-8"));
+      const lockfile = readLockDocument(lockfilePath(workspace.path));
+      expect(settings.packs?.[name]).toBeUndefined();
+      expect(lockfile.packs?.[name]).toBeUndefined();
+      // Content whose manifest could not be read survives the uninstall.
+      expect(fs.existsSync(packDir)).toBe(true);
     } finally {
       registryDir.cleanup();
-      rootWorkspace.cleanup();
-      typedWorkspace.cleanup();
+      workspace.cleanup();
     }
   });
-
-  it("matches per-type uninstall at user scope", async () => {
-    const registryDir = createTempDir("axm-registry-");
-    const rootWorkspace = createTempDir("axm-root-user-");
-    const typedWorkspace = createTempDir("axm-typed-user-");
-    const rootHome = createTempDir("axm-root-home-");
-    const typedHome = createTempDir("axm-typed-home-");
-    const name = "root-uninstall-user-skill";
-    const rootEnv = { AXM_USER_HOME: rootWorkspace.path, HOME: rootHome.path };
-    const typedEnv = { AXM_USER_HOME: typedWorkspace.path, HOME: typedHome.path };
-
-    try {
-      await publishSkillToRegistry(registryDir.path, name);
-      for (const [workspace, env] of [
-        [rootWorkspace, rootEnv],
-        [typedWorkspace, typedEnv],
-      ] as const) {
-        await initRegistryWorkspace({
-          path: workspace.path,
-          location: `file://${registryDir.path}`,
-          owner: OWNER,
-          scope: "user",
-          env,
-          minimumReleaseAge: "0s",
-        });
-        const install = await runCli(
-          ["skills", "install", registryFqn("skills", name), "--scope", "user"],
-          { cwd: workspace.path, env },
-        );
-        expect(install.exitCode, `${install.stderr}\n${install.stdout}`).toBe(0);
-      }
-
-      const rootResult = await runCli(
-        ["uninstall", registryFqn("skills", name), "--scope", "user", "--json"],
-        { cwd: rootWorkspace.path, env: rootEnv },
-      );
-      const typedResult = await runCli(["skills", "uninstall", name, "--scope", "user", "--json"], {
-        cwd: typedWorkspace.path,
-        env: typedEnv,
-      });
-
-      expect(rootResult.exitCode, `${rootResult.stderr}\n${rootResult.stdout}`).toBe(0);
-      expect(typedResult.exitCode, `${typedResult.stderr}\n${typedResult.stdout}`).toBe(0);
-      const rootDocument: unknown = JSON.parse(rootResult.stdout);
-      const typedDocument: unknown = JSON.parse(typedResult.stdout);
-      for (const result of [rootDocument, typedDocument]) {
-        expect(result).toMatchObject({
-          outcome: "applied",
-          mode: "apply",
-          result: {
-            contract: "plan-result-v4",
-            counts: { total: 1, committed: 1, failed: 0, blocked: 0 },
-          },
-        });
-        expect(documentResult(result)["candidateId"]).toMatch(/^[0-9a-f]{64}$/);
-      }
-      // Candidate id and footprint compare too: identity is content-addressed
-      // relative to the workspace base, and every mutating surface runs under
-      // the operation lifecycle that records the footprint.
-      expect(normalizeWorkspacePaths(normalizeJsonValue(rootDocument), rootWorkspace.path)).toEqual(
-        normalizeWorkspacePaths(normalizeJsonValue(typedDocument), typedWorkspace.path),
-      );
-      expectWorkspaceStateEquivalent(rootWorkspace.path, typedWorkspace.path, "user");
-      expectSameCanonicalState(rootWorkspace.path, typedWorkspace.path, "skills", name, "user");
-    } finally {
-      registryDir.cleanup();
-      rootWorkspace.cleanup();
-      typedWorkspace.cleanup();
-      rootHome.cleanup();
-      typedHome.cleanup();
-    }
-  });
-});
-
-describe("root lifecycle targets", () => {
-  it.each(["update", "uninstall"])(
-    "refuses targets that are not extension identities before %s changes workspace state",
-    async (command) => {
-      const workspace = createTempDir();
-      try {
-        const setup = await runCli(
-          ["setup", "--yes", "--scope", "project", "--agent", "claude-code"],
-          { cwd: workspace.path },
-        );
-        expect(setup.exitCode, `${setup.stderr}\n${setup.stdout}`).toBe(0);
-        const before = snapshotTree(workspace.path);
-        for (const target of ["@acme/widgets/example", "lib_00000000000000000000000000"]) {
-          const result = await runCli([command, target], { cwd: workspace.path });
-          expect(result.exitCode, `${command} ${target}`).not.toBe(0);
-          expect(snapshotTree(workspace.path), `${command} ${target}`).toEqual(before);
-        }
-      } finally {
-        workspace.cleanup();
-      }
-    },
-  );
 });

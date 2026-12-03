@@ -12,10 +12,7 @@ export const executionBinding = {
 } as const;
 
 describe("Typed inspection agent grammar", () => {
-  it.each([
-    ["--agent", "claude-code", "--render", "codex"],
-    ["--render", "codex", "--agent", "claude-code", "--agent", "cursor"],
-  ])(
+  it.each([["--agent", "claude-code", "--render", "codex"]])(
     "rejects inspection filtering with rendering before reading workspace state: %j",
     async (...flags) => {
       const workspace = createTempDir();

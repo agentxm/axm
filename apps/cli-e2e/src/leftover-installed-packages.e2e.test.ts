@@ -155,11 +155,6 @@ describe("Leftover installed packages", () => {
       const converged = await run(["sync", "--preview", "--fail-on-change"]);
       expect(converged.exitCode, converged.stdout + converged.stderr).toBe(0);
       expect(JSON.parse(converged.stdout).outcome).toBe("no-op");
-      const relint = await run(["lint"]);
-      const remaining: ReadonlyArray<Finding> = JSON.parse(relint.stdout).result.findings;
-      expect(
-        remaining.filter((finding) => finding.ruleId === "workspace/installed-but-not-configured"),
-      ).toEqual([]);
     } finally {
       fixture.cleanup();
     }

@@ -69,7 +69,7 @@ describe("Authoring commands use the project workspace", () => {
   });
 
   for (const preview of [false, true])
-    it(`MCP package import refuses user scope in ${preview ? "preview" : "apply"} and creates in the selected project`, async () => {
+    it(`MCP package import refuses user scope in ${preview ? "preview" : "apply and creates in the selected project"}`, async () => {
       const fixture = makeMcpPackageImportProcessFixture();
       try {
         const userRoot = path.join(fixture.home, ".axm", "workspace");
@@ -99,6 +99,8 @@ describe("Authoring commands use the project workspace", () => {
         expect(snapshotProtectedState(fixture.selected)).toEqual(beforeProject);
         expect(snapshotProtectedState(userRoot)).toEqual(beforeUser);
         expect(snapshotTree(fixture.invoking)).toEqual(beforeInvoking);
+        // Creation is the same apply path for both rows; run it once.
+        if (preview) return;
 
         const created = await fixture.importPackage([]);
         expect(created.exitCode, created.stdout + created.stderr).toBe(0);

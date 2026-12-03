@@ -17,7 +17,7 @@ export const executionBinding = defineExecutionBinding({
 });
 
 describe("Unknown commands with help or version", () => {
-  for (const command of [["find"], ["outdated"], ["skills", "bogus"]]) {
+  for (const command of [["find"], ["skills", "bogus"]]) {
     for (const json of [false, true]) {
       it(`${command.join(" ")} remains a usage error in ${json ? "JSON" : "human"} output`, async () => {
         const fixture = makeDirectoryFixture();

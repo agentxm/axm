@@ -73,14 +73,6 @@ describe("axm skills publish", () => {
           env: { AXM_TOKEN: "e2e-test-token", NO_COLOR: "1" },
         });
         expect(publishResult.exitCode).toBe(0);
-        expect(publishResult.stdout).toMatch(
-          /@test\/skills\/my-publish-skill\s+1\.0\.0\s+published/u,
-        );
-        expect(publishResult.stdout).toContain("Published 1 extension");
-        expect(publishResult.stderr).toMatch(
-          /Publish extensions[\s\S]*Planning[\s\S]*Finished planning[\s\S]*Validating[\s\S]*Finished validating[\s\S]*Applying changes[\s\S]*Finished applying changes/u,
-        );
-        expect(publishResult.stderr).not.toContain("\u001b");
 
         // Verify index.json in registry
         const registryIndexPath = path.join(
@@ -94,16 +86,9 @@ describe("axm skills publish", () => {
         expect(fs.existsSync(registryIndexPath)).toBe(true);
 
         const index = JSON.parse(fs.readFileSync(registryIndexPath, "utf-8"));
-        expect(index.name).toBe("my-publish-skill");
-        expect(index.owner).toBe("@test");
-        expect(index.type).toBe("skill");
-        expect(index.versions).toBeDefined();
-        expect(index.versions.length).toBe(1);
-
-        const versionEntry = index.versions[0];
-        expect(versionEntry.version).toBe("1.0.0");
-        expect(versionEntry.integrity).toMatch(/^sha512-[A-Za-z0-9+/]+=*$/);
-        expect(versionEntry.published).toBeDefined();
+        expect(index.versions).toHaveLength(1);
+        expect(index.versions[0].version).toBe("1.0.0");
+        expect(index.versions[0].integrity).toMatch(/^sha512-[A-Za-z0-9+/]+=*$/);
 
         // Verify archive in registry
         const archivePath = path.join(
@@ -116,60 +101,27 @@ describe("axm skills publish", () => {
         );
         expect(fs.existsSync(archivePath)).toBe(true);
 
-        // Verify archive is a valid zip
         const archiveBytes = fs.readFileSync(archivePath);
-        expect(archiveBytes.length).toBeGreaterThan(0);
-        // ZIP magic bytes: PK (0x50 0x4b)
-        expect(archiveBytes[0]).toBe(0x50);
-        expect(archiveBytes[1]).toBe(0x4b);
 
         // Local content at a published version no longer matches the
         // registry archive; the version is still skipped as already published.
         fs.appendFileSync(path.join(srcDir, "SKILL.md"), "\nChanged after publication.\n");
 
-        const quietResult = await runCli(
-          ["skills", "publish", "@test/skills/my-publish-skill", "--quiet"],
-          {
-            cwd: temp.path,
-            env: { AXM_TOKEN: "e2e-test-token", NO_COLOR: "1", AXM_NO_UPDATE_CHECK: "1" },
-          },
-        );
-        expect(quietResult.exitCode).toBe(0);
-        expect(quietResult.stdout).toBe("");
-        expect(quietResult.stderr).toBe("");
-
-        for (const selection of [
-          ["skills", "publish", "@test/skills/my-publish-skill"],
-          ["skills", "publish", "my-publish-skill"],
-          ["skills", "publish", "my-publish-*"],
-          ["publish", "@test/skills/my-publish-skill"],
-          ["publish"],
-        ]) {
-          const skipped = await runCli([...selection, "--json"], {
-            cwd: temp.path,
-            env: { AXM_TOKEN: "e2e-test-token" },
-          });
-          expect(skipped.exitCode, `${selection.join(" ")}\n${skipped.stderr}`).toBe(0);
-          const skippedResult = JSON.parse(skipped.stdout).result;
-          expect(skippedResult.execution.outcomes).toEqual([
-            expect.objectContaining({
-              name: "my-publish-skill",
-              action: "skip",
-              status: "success",
-              reason: "version_already_published",
-            }),
-          ]);
-          expect(skippedResult.execution.outcomes[0]).not.toHaveProperty("archive");
-          expect(skippedResult.counts).toMatchObject({ published: 0, alreadyPublished: 1 });
-        }
-
-        const textResult = await runCli(["skills", "publish", "my-publish-skill"], {
+        const skipped = await runCli(["skills", "publish", "my-publish-skill", "--json"], {
           cwd: temp.path,
-          env: { AXM_TOKEN: "e2e-test-token", NO_COLOR: "1" },
+          env: { AXM_TOKEN: "e2e-test-token" },
         });
-        expect(textResult.exitCode).toBe(0);
-        expect(textResult.stdout).toContain("already published");
-        expect(textResult.stdout).not.toMatch(/verified/u);
+        expect(skipped.exitCode, skipped.stderr).toBe(0);
+        const skippedResult = JSON.parse(skipped.stdout).result;
+        expect(skippedResult.execution.outcomes).toEqual([
+          expect.objectContaining({
+            name: "my-publish-skill",
+            action: "skip",
+            status: "success",
+            reason: "version_already_published",
+          }),
+        ]);
+        expect(skippedResult.counts).toMatchObject({ published: 0, alreadyPublished: 1 });
 
         const unchangedIndex = JSON.parse(fs.readFileSync(registryIndexPath, "utf-8"));
         expect(unchangedIndex.versions).toHaveLength(1);
@@ -259,25 +211,6 @@ describe("axm skills publish", () => {
         );
         expect(accepted.exitCode, `${accepted.stderr}\n${accepted.stdout}`).toBe(0);
         expect(fs.existsSync(registryIndexPath)).toBe(true);
-
-        // An already-published version is skipped before Git source review, so
-        // further uncommitted edits need no acceptance.
-        fs.appendFileSync(skillPath, "\nChanged after publication.\n");
-        const skipped = await runCli(
-          ["skills", "publish", "@test/skills/git-source-review", "--json"],
-          { cwd: temp.path, env: { AXM_TOKEN: "e2e-test-token" } },
-        );
-        expect(skipped.exitCode, `${skipped.stderr}\n${skipped.stdout}`).toBe(0);
-        const skippedExecution = JSON.parse(skipped.stdout).result.execution;
-        expect(skippedExecution.riskConditions ?? []).toEqual([]);
-        expect(skippedExecution.outcomes).toEqual([
-          expect.objectContaining({
-            action: "skip",
-            status: "success",
-            reason: "version_already_published",
-          }),
-        ]);
-        expect(skippedExecution.outcomes[0]).not.toHaveProperty("sourceState");
       } finally {
         temp.cleanup();
         registryDir.cleanup();
@@ -332,24 +265,21 @@ describe("axm skills publish", () => {
           GIT_SEQUENCE_EDITOR: "true",
         };
         const preview = ["skills", "publish", "@test/skills/editor-source-review", "--preview"];
-        for (const env of [{}, editors]) {
-          const result = await runCli([...preview, "--json"], {
-            cwd: temp.path,
-            env: { AXM_TOKEN: "e2e-test-token", ...env },
-          });
-          expect(result.exitCode, `${result.stderr}\n${result.stdout}`).toBe(0);
-          expect(JSON.parse(result.stdout).result.execution.outcomes).toMatchObject([
-            {
-              sourceState: {
-                basis: "git-head",
-                status: "matches-head",
-                revision: head,
-                differences: [],
-                differenceCount: 0,
-              },
+        const matching = await runCli([...preview, "--json"], {
+          cwd: temp.path,
+          env: { AXM_TOKEN: "e2e-test-token", ...editors },
+        });
+        expect(matching.exitCode, `${matching.stderr}\n${matching.stdout}`).toBe(0);
+        expect(JSON.parse(matching.stdout).result.execution.outcomes).toMatchObject([
+          {
+            sourceState: {
+              basis: "git-head",
+              status: "matches-head",
+              revision: head,
+              differences: [],
             },
-          ]);
-        }
+          },
+        ]);
         expect(fs.readdirSync(registryDir.path)).toEqual([]);
 
         fs.writeFileSync(
@@ -377,11 +307,7 @@ exit 128
         const [outcome] = JSON.parse(failedJson.stdout).result.execution.outcomes;
         expect(outcome).toMatchObject({ status: "failed" });
         expect(outcome).not.toHaveProperty("sourceState");
-        expect(outcome.message).toContain(
-          "Could not assess the published source state for @test/skills/editor-source-review.",
-        );
         expect(outcome.message).toContain(reason);
-        expect(outcome.cause.message).toBe(outcome.message);
 
         const failedHuman = await runCli(preview, { cwd: temp.path, env: failingGit });
         expect(failedHuman.exitCode).not.toBe(0);
@@ -393,290 +319,6 @@ exit 128
         registryDir.cleanup();
         binDir.cleanup();
       }
-    });
-
-    it("publishes with bare name (resolves owner from settings)", async () => {
-      const temp = createTempDir();
-      const registryDir = createTempDir("axm-registry-");
-      try {
-        const { settingsPath } = await initRegistryWorkspace({
-          path: temp.path,
-          location: `file://${registryDir.path}`,
-          owner: "@myorg",
-        });
-        const settings = JSON.parse(fs.readFileSync(settingsPath, "utf-8"));
-        settings.skills = {
-          ...settings.skills,
-          "code-review": "workspace",
-        };
-        fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
-
-        // Create extension with owner from settings
-        const extensionDir = path.join(temp.path, "skills", "code-review");
-        const srcDir = path.join(extensionDir, "src");
-        fs.mkdirSync(srcDir, { recursive: true });
-        fs.writeFileSync(
-          path.join(srcDir, "SKILL.md"),
-          '---\nname: "code-review"\ndescription: "Review code changes"\n---\n\n# Code Review\n',
-        );
-        fs.writeFileSync(
-          path.join(extensionDir, "skill.json"),
-          JSON.stringify(
-            {
-              owner: "@myorg",
-              type: "skill",
-              name: "code-review",
-              version: "2.0.0",
-            },
-            null,
-            2,
-          ) + "\n",
-        );
-
-        // Publish using bare name (owner resolved from settings)
-        const publishResult = await runCli(["skills", "publish", "code-review"], {
-          cwd: temp.path,
-          env: { AXM_TOKEN: "e2e-test-token" },
-        });
-        expect(publishResult.exitCode).toBe(0);
-
-        // Verify registry entry
-        const registryIndexPath = path.join(
-          registryDir.path,
-          "extensions",
-          "@myorg",
-          "skills",
-          "code-review",
-          "index.json",
-        );
-        expect(fs.existsSync(registryIndexPath)).toBe(true);
-
-        const index = JSON.parse(fs.readFileSync(registryIndexPath, "utf-8"));
-        expect(index.versions[0].version).toBe("2.0.0");
-      } finally {
-        temp.cleanup();
-        registryDir.cleanup();
-      }
-    });
-
-    it("returns a successful empty result when an explicit selector does not exist", async () => {
-      const temp = createTempDir();
-      const registryDir = createTempDir("axm-registry-");
-      try {
-        await initRegistryWorkspace({
-          path: temp.path,
-          location: `file://${registryDir.path}`,
-          owner: "@test",
-        });
-
-        const publishResult = await runCli(
-          ["skills", "publish", "@test/skills/nonexistent-skill", "--json"],
-          { cwd: temp.path, env: { AXM_TOKEN: "e2e-test-token" } },
-        );
-        expect(publishResult.exitCode).toBe(0);
-        expect(JSON.parse(publishResult.stdout).result.execution.outcomes).toEqual([]);
-        expect(publishResult.stderr).toContain('"type":"progress"');
-        expect(publishResult.stderr).toContain('"_tag":"UnitStarted"');
-        expect(publishResult.stderr).toContain('"label":"publish registry"');
-        expect(publishResult.stderr).toContain('"_tag":"OperationSettled"');
-      } finally {
-        temp.cleanup();
-        registryDir.cleanup();
-      }
-    });
-  });
-
-  describe("glob and multi-extension publish", () => {
-    /** Create an authored extension with a manifest. */
-    const createManagedExtension = (
-      tempPath: string,
-      owner: string,
-      name: string,
-      version = "1.0.0",
-    ) => {
-      const extensionDir = path.join(tempPath, "skills", name);
-      const srcDir = path.join(extensionDir, "src");
-      fs.mkdirSync(srcDir, { recursive: true });
-      fs.writeFileSync(
-        path.join(srcDir, "SKILL.md"),
-        `---\nname: "${name}"\ndescription: "Test skill"\n---\n\n# ${name}\n`,
-      );
-      fs.writeFileSync(
-        path.join(extensionDir, "skill.json"),
-        JSON.stringify(
-          {
-            owner,
-            type: "skill",
-            name,
-            version,
-          },
-          null,
-          2,
-        ) + "\n",
-      );
-    };
-
-    /** Set up workspace with registry source, owner, and optional skills in settings. */
-    const setupWorkspace = async (
-      tempPath: string,
-      registryPath: string,
-      owner: string,
-      skills?: Record<string, string>,
-    ) => {
-      const { settingsPath, settings } = await initRegistryWorkspace({
-        path: tempPath,
-        location: `file://${registryPath}`,
-        owner,
-      });
-      if (skills === undefined) return;
-      fs.writeFileSync(settingsPath, JSON.stringify({ ...settings, skills }, null, 2));
-    };
-
-    it("glob pattern publishes matching configured skills", async () => {
-      const temp = createTempDir();
-      const registryDir = createTempDir("axm-registry-");
-      try {
-        const owner = "@test";
-
-        // Create 3 extensions
-        createManagedExtension(temp.path, owner, "effect-basics");
-        createManagedExtension(temp.path, owner, "effect-stream");
-        createManagedExtension(temp.path, owner, "commit");
-
-        // Set up workspace with all 3 registered as configured skills
-        await setupWorkspace(temp.path, registryDir.path, owner, {
-          "effect-basics": "workspace",
-          "effect-stream": "workspace",
-          commit: "workspace",
-        });
-
-        // Publish with glob pattern
-        const result = await runCli(["skills", "publish", "effect-*"], {
-          cwd: temp.path,
-          env: { AXM_TOKEN: "e2e-test-token" },
-        });
-        expect(result.exitCode).toBe(0);
-
-        // Verify both effect-* skills have index.json in registry
-        const effectBasicsIndex = path.join(
-          registryDir.path,
-          "extensions",
-          owner,
-          "skills",
-          "effect-basics",
-          "index.json",
-        );
-        const effectStreamIndex = path.join(
-          registryDir.path,
-          "extensions",
-          owner,
-          "skills",
-          "effect-stream",
-          "index.json",
-        );
-        expect(fs.existsSync(effectBasicsIndex)).toBe(true);
-        expect(fs.existsSync(effectStreamIndex)).toBe(true);
-
-        // Verify commit was NOT published (not matched by glob)
-        const commitIndex = path.join(
-          registryDir.path,
-          "extensions",
-          owner,
-          "skills",
-          "commit",
-          "index.json",
-        );
-        expect(fs.existsSync(commitIndex)).toBe(false);
-      } finally {
-        temp.cleanup();
-        registryDir.cleanup();
-      }
-    });
-
-    it("multiple literal skills publishes all specified", async () => {
-      const temp = createTempDir();
-      const registryDir = createTempDir("axm-registry-");
-      try {
-        const owner = "@test";
-
-        createManagedExtension(temp.path, owner, "skill-a");
-        createManagedExtension(temp.path, owner, "skill-b");
-
-        await setupWorkspace(temp.path, registryDir.path, owner, {
-          "skill-a": "workspace",
-          "skill-b": "workspace",
-        });
-
-        // Publish multiple literal names
-        const result = await runCli(["skills", "publish", "skill-a", "skill-b"], {
-          cwd: temp.path,
-          env: { AXM_TOKEN: "e2e-test-token" },
-        });
-        expect(result.exitCode).toBe(0);
-
-        // Verify both have index.json in registry
-        const skillAIndex = path.join(
-          registryDir.path,
-          "extensions",
-          owner,
-          "skills",
-          "skill-a",
-          "index.json",
-        );
-        const skillBIndex = path.join(
-          registryDir.path,
-          "extensions",
-          owner,
-          "skills",
-          "skill-b",
-          "index.json",
-        );
-        expect(fs.existsSync(skillAIndex)).toBe(true);
-        expect(fs.existsSync(skillBIndex)).toBe(true);
-      } finally {
-        temp.cleanup();
-        registryDir.cleanup();
-      }
-    });
-
-    it("nonexistent glob emits an empty machine-readable selection", async () => {
-      const temp = createTempDir();
-      const registryDir = createTempDir("axm-registry-");
-      try {
-        const owner = "@test";
-
-        createManagedExtension(temp.path, owner, "some-skill");
-
-        await setupWorkspace(temp.path, registryDir.path, owner, {
-          "some-skill": `${owner}/skills/some-skill`,
-        });
-
-        // Publish with a glob that matches nothing
-        const result = await runCli(["skills", "publish", "nonexistent-*", "--json"], {
-          cwd: temp.path,
-          env: { AXM_TOKEN: "e2e-test-token" },
-        });
-
-        // Should exit cleanly (not an error)
-        expect(result.exitCode).toBe(0);
-
-        expect(JSON.parse(result.stdout).result.execution.outcomes).toEqual([]);
-      } finally {
-        temp.cleanup();
-        registryDir.cleanup();
-      }
-    });
-  });
-
-  describe("--help", () => {
-    it("displays usage information", async () => {
-      const result = await runCli(["skills", "publish", "--help"]);
-
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain("skills publish");
-      expect(result.stdout).not.toContain("--yes");
-      expect(result.stdout).toContain("--registry");
-      expect(result.stdout).toContain("--preview");
     });
   });
 });

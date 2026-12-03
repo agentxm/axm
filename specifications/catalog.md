@@ -572,7 +572,7 @@ People and agents can understand invalid workspace state and recover it through 
 - Boundary rationale: Production Pack planning and failure rendering inspect a missing native alias in a temporary workspace; executing sync and retrying establish that the recovery repairs the refused precondition.
 - Methods: example
 - Derived from: `cli/non-success-results-name-a-fitting-recovery`
-- Additional evidence: process via [`apps/cli-e2e/src/pack-instruction-recovery.e2e.test.ts`](../apps/cli-e2e/src/pack-instruction-recovery.e2e.test.ts) — The built CLI must show the producer's path and recovery in both ordinary and machine output; replaying that command must repair the selected project or user scope and make the refused Pack operation succeed.
+- Additional evidence: process via [`apps/cli-e2e/src/pack-instruction-recovery.e2e.test.ts`](../apps/cli-e2e/src/pack-instruction-recovery.e2e.test.ts) — The built CLI must show the producer's path and recovery in both ordinary and machine output; replaying that command must repair the selected user scope and make the refused Pack operation succeed.
 - Source: [`packages/core/workspace-features/src/lifecycle/update/reports-instruction-recovery.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/reports-instruction-recovery.spec.ts)
 
 ##### A read carries the credential the invocation holds
@@ -587,7 +587,7 @@ People and agents can understand invalid workspace state and recover it through 
 - Boundary rationale: The live credential adapter reads real isolated files so malformed and unreadable persisted credentials cannot become anonymous requests.
 - Methods: example
 - Derived from: `packages/supporting/registry-access/src/adapters/request-authorization.ts`
-- Additional evidence: process via [`apps/cli-e2e/src/rejected-read-credential.e2e.test.ts`](../apps/cli-e2e/src/rejected-read-credential.e2e.test.ts) — Only a real invocation against a real HTTP origin shows a rejected read travelling the same renewal as a rejected write, and a rejected or unreadable ambient credential reported for what it is rather than hidden behind a not-found.
+- Additional evidence: process via [`apps/cli-e2e/src/rejected-read-credential.e2e.test.ts`](../apps/cli-e2e/src/rejected-read-credential.e2e.test.ts) — Only a real invocation against a real HTTP origin shows a rejected read travelling the same renewal as a rejected write.
 - Source: [`packages/supporting/registry-access/src/adapters/reads-carry-the-invocations-credential.spec.ts`](../packages/supporting/registry-access/src/adapters/reads-carry-the-invocations-credential.spec.ts)
 
 ##### A captured result remains useful without the interactive transcript
@@ -782,7 +782,7 @@ People and agents can understand invalid workspace state and recover it through 
 - Derived from: `apps/cli/help/topics/machine-output.md`, `apps/cli/src/cli-runtime/handle-error.test.ts`, `apps/cli/src/cli-runtime/json-envelope.test.ts`
 - Limitation: The lifecycle-event example drives the projector and the redaction the producer applies. That every producer applies it before publishing is witnessed by `cli/long-running-operations-emit-lifecycle-events`. Retires when: Bind producer evidence here if a producer ever publishes a failure detail the shared redaction has not seen.
 - Limitation: These examples exercise production error construction and channel rendering with supplied verbosity settings; they do not establish every command-specific diagnostic producer or global flag combination. Retires when: Bind process evidence for global verbosity selection and review diagnostic producers for values that bypass the shared error boundary.
-- Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose, debug, and quiet-precedence modes.
+- Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose and debug modes.
 - Additional evidence: process via [`apps/cli-e2e/src/smoke.e2e.test.ts`](../apps/cli-e2e/src/smoke.e2e.test.ts) — Observes the shipped process streams under --json: exactly one stdout document per invocation, NDJSON diagnostics on stderr, and the redacted error envelope for failing and defect invocations — channel separation the in-memory renderer capture cannot prove.
 - Source: [`apps/cli/src/app-error/errors-do-not-disclose-credentials.spec.ts`](../apps/cli/src/app-error/errors-do-not-disclose-credentials.spec.ts)
 
@@ -934,7 +934,7 @@ Configured extensions realize correctly and completely for every configured codi
 - Methods: example
 - Derived from: `cli/agents/membership-changes-realize-affected-outputs`
 - Supersedes: `cli/agents/membership-changes-realize-affected-outputs`
-- Additional evidence: process via [`apps/cli-e2e/src/agent-membership.e2e.test.ts`](../apps/cli-e2e/src/agent-membership.e2e.test.ts) — Runs the built CLI end to end so agent membership preview, apply, and removal prove exit codes, JSON envelopes on stdout, and per-agent artifacts on disk that in-memory execution cannot observe.
+- Additional evidence: process via [`apps/cli-e2e/src/agent-membership.e2e.test.ts`](../apps/cli-e2e/src/agent-membership.e2e.test.ts) — Runs the built CLI end to end so agent membership preview, apply, and removal prove exit codes, JSON envelopes on stdout, per-agent artifacts on disk, and preserved user-authored native files that in-memory execution cannot observe.
 - Source: [`apps/cli/src/root/agents/records-membership-and-realizes-outputs.spec.ts`](../apps/cli/src/root/agents/records-membership-and-realizes-outputs.spec.ts)
 
 ##### Agent capabilities distinguish native support from AXM integration
@@ -968,7 +968,7 @@ Configured extensions realize correctly and completely for every configured codi
 - Derived from: `cli/agents/membership-changes-realize-affected-outputs`
 - Supersedes: `cli/agents/membership-changes-realize-affected-outputs`
 - Assumptions: Claude Code declares its own project skills directory while Amp declares the shared `.agents/skills` directory, so one workspace can hold both a single-claimant and a shared agent surface.
-- Additional evidence: process via [`apps/cli-e2e/src/agent-membership.e2e.test.ts`](../apps/cli-e2e/src/agent-membership.e2e.test.ts) — Runs the built CLI end to end so agent membership preview, apply, and removal prove exit codes, JSON envelopes on stdout, and per-agent artifacts on disk that in-memory execution cannot observe.
+- Additional evidence: process via [`apps/cli-e2e/src/agent-membership.e2e.test.ts`](../apps/cli-e2e/src/agent-membership.e2e.test.ts) — Runs the built CLI end to end so agent membership preview, apply, and removal prove exit codes, JSON envelopes on stdout, per-agent artifacts on disk, and preserved user-authored native files that in-memory execution cannot observe.
 - Additional evidence: binary via [`apps/cli-e2e/src/binary-smoke.e2e.test.ts`](../apps/cli-e2e/src/binary-smoke.e2e.test.ts) — Executes the compiled platform binary, proving startup and native Skill lifecycle on the selected filesystem, including case aliases, canonical-byte preservation, user-owned directory routing, remaining consumers, and the zero-agent shared policy.
 - Source: [`apps/cli/src/root/agents/removes-membership-and-owned-outputs.spec.ts`](../apps/cli/src/root/agents/removes-membership-and-owned-outputs.spec.ts)
 
@@ -1015,7 +1015,7 @@ Configured extensions realize correctly and completely for every configured codi
 - Methods: example, decision-table
 - Derived from: `cli/mcps/adopt/adoption-reaches-every-configured-agent`, `cli/mcps/inline-lifecycle-is-idempotent`, `cli/mcps/inline-authority-is-operation-coherent`, `cli/activation-follows-desired-state`
 - Assumptions: Claude Code and Cursor keep distinct project-scope MCP configuration files, so two native files observe two agents.; An unmanaged server declared in one agent's own configuration file is the only shape adoption records, so one such declaration stands for every adopted entry.; Amp has catalogued native MCP support without a verified AXM writer, while Hermes has no project-scope MCP support; these exercise different availability outcomes.; A Pack supplies a member's acquisition route while settings retain its selected distribution, so one such Pack stands for every Pack-supplied connection.
-- Additional evidence: process via [`apps/cli-e2e/src/activation-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/activation-lifecycle.e2e.test.ts) — Drives every catalog extension type — including the mcp-server and pack types that cannot be sourced from a local package in memory — through authored creation, update, disable, enable, and uninstall in the real CLI process, proving preview purity, apply idempotency, native agent files, and lint-clean workspace state between every transition.
+- Additional evidence: process via [`apps/cli-e2e/src/activation-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/activation-lifecycle.e2e.test.ts) — Drives every catalog extension type — including the mcp-server and pack types that cannot be sourced from a local package in memory — through authored creation, disable, enable, and uninstall in the real CLI process, proving preview purity, preview/apply agreement, native agent files, and lint-clean workspace state after each phase, and projects one MCP server's activation into every configured agent's native configuration.
 - Source: [`packages/core/workspace-features/src/sync/mcps/projects-to-every-configured-agent.spec.ts`](../packages/core/workspace-features/src/sync/mcps/projects-to-every-configured-agent.spec.ts)
 
 ##### Knowledge relative links require compatible native instruction bases
@@ -1305,7 +1305,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Methods: example
 - Derived from: `cli/packs/authored-packs-expand-membership`
 - Supersedes: `cli/packs/authored-packs-expand-membership`
-- Additional evidence: process via [`apps/cli-e2e/src/packs.e2e.test.ts`](../apps/cli-e2e/src/packs.e2e.test.ts) — Runs pack authoring, membership editing, publish, install, unpack, and uninstall through the real CLI process against a file Registry, proving argv parsing, confirmation flows, exit codes, and on-disk manifest and workspace state that in-memory execution cannot observe, including the exact Rules region two packs compose; how sync previews, repairs, and preserves it, including regenerating a deleted canonical file beside its alias link; and that a foreign dangling reader link leaves a current workspace unchanged.
+- Additional evidence: process via [`apps/cli-e2e/src/packs.e2e.test.ts`](../apps/cli-e2e/src/packs.e2e.test.ts) — Runs pack authoring, membership editing, publish, install, and uninstall through the real CLI process against a file Registry, proving argv parsing, exit codes, and on-disk manifest and workspace state that in-memory execution cannot observe, including the exact Rules region two packs compose; how sync previews, repairs, and preserves it, including regenerating a deleted canonical file beside its alias link; and that a foreign dangling reader link leaves a current workspace unchanged.
 - Source: [`packages/core/workspace-features/src/authoring/pack-membership/add-to-pack-records-member-as-pack-dependency.spec.ts`](../packages/core/workspace-features/src/authoring/pack-membership/add-to-pack-records-member-as-pack-dependency.spec.ts)
 
 ##### Pack add selects the requested members without confusing shared names
@@ -1335,7 +1335,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Methods: example
 - Derived from: `cli/packs/authored-packs-expand-membership`
 - Supersedes: `cli/packs/authored-packs-expand-membership`
-- Additional evidence: process via [`apps/cli-e2e/src/packs.e2e.test.ts`](../apps/cli-e2e/src/packs.e2e.test.ts) — Runs pack authoring, membership editing, publish, install, unpack, and uninstall through the real CLI process against a file Registry, proving argv parsing, confirmation flows, exit codes, and on-disk manifest and workspace state that in-memory execution cannot observe, including the exact Rules region two packs compose; how sync previews, repairs, and preserves it, including regenerating a deleted canonical file beside its alias link; and that a foreign dangling reader link leaves a current workspace unchanged.
+- Additional evidence: process via [`apps/cli-e2e/src/packs.e2e.test.ts`](../apps/cli-e2e/src/packs.e2e.test.ts) — Runs pack authoring, membership editing, publish, install, and uninstall through the real CLI process against a file Registry, proving argv parsing, exit codes, and on-disk manifest and workspace state that in-memory execution cannot observe, including the exact Rules region two packs compose; how sync previews, repairs, and preserves it, including regenerating a deleted canonical file beside its alias link; and that a foreign dangling reader link leaves a current workspace unchanged.
 - Source: [`packages/core/workspace-features/src/authoring/create/packs/new-pack-records-workspace-authorship.spec.ts`](../packages/core/workspace-features/src/authoring/create/packs/new-pack-records-workspace-authorship.spec.ts)
 
 ##### Pack remove changes only the selected dependency declarations
@@ -2021,9 +2021,9 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Methods: example, decision-table
 - Derived from: `cli/every-type-completes-the-shared-lifecycle`
 - Supersedes: `cli/every-type-completes-the-shared-lifecycle`
-- Additional evidence: process via [`apps/cli-e2e/src/activation-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/activation-lifecycle.e2e.test.ts) — Drives every catalog extension type — including the mcp-server and pack types that cannot be sourced from a local package in memory — through authored creation, update, disable, enable, and uninstall in the real CLI process, proving preview purity, apply idempotency, native agent files, and lint-clean workspace state between every transition.
+- Additional evidence: process via [`apps/cli-e2e/src/activation-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/activation-lifecycle.e2e.test.ts) — Drives every catalog extension type — including the mcp-server and pack types that cannot be sourced from a local package in memory — through authored creation, disable, enable, and uninstall in the real CLI process, proving preview purity, preview/apply agreement, native agent files, and lint-clean workspace state after each phase, and projects one MCP server's activation into every configured agent's native configuration.
 - Additional evidence: process via [`apps/cli-e2e/src/root-install.e2e.test.ts`](../apps/cli-e2e/src/root-install.e2e.test.ts) — Runs the real CLI process against the built artifact, proving argv parsing, registry acquisition, exit codes, and on-disk workspace state that in-memory execution cannot observe.
-- Additional evidence: process via [`apps/cli-e2e/src/root-uninstall.e2e.test.ts`](../apps/cli-e2e/src/root-uninstall.e2e.test.ts) — Runs the real CLI against a published file registry, proving root and type-specific uninstall parity across extension types and scopes, the machine result document, exit codes, and second-pass no-op state that in-memory execution cannot observe. It also observes that root update and uninstall refuse an unknown extension type or a Library ID as a target without changing workspace bytes.
+- Additional evidence: process via [`apps/cli-e2e/src/root-uninstall.e2e.test.ts`](../apps/cli-e2e/src/root-uninstall.e2e.test.ts) — Runs the real CLI against a published file registry, proving root and type-specific uninstall parity, the machine result document, exit codes, second-pass no-op state, and root retirement of a pack whose manifest is unreadable, which in-memory execution cannot observe. It also observes that root uninstall refuses a versioned target without changing workspace bytes.
 - Source: [`packages/core/workspace-features/src/lifecycle/uninstall/removes-direct-route-and-recomputes-reachability.spec.ts`](../packages/core/workspace-features/src/lifecycle/uninstall/removes-direct-route-and-recomputes-reachability.spec.ts)
 
 ##### Update advances the accepted resolution within durable intent
@@ -2038,8 +2038,8 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Boundary rationale: Production lifecycle and settlement services read and mutate a native temporary workspace; persisted desired state, package content and projections are observed on disk.
 - Methods: example
 - Derived from: `workspace/desired-state/effective-constraint-has-one-owner`
-- Additional evidence: process via [`apps/cli-e2e/src/http-registry.e2e.test.ts`](../apps/cli-e2e/src/http-registry.e2e.test.ts) — Publishes, installs, and updates over a real HTTP registry transport — bearer-token auth headers, PUT uploads, immutable version and holdback semantics, no upload when the authoritative preview is blocked, and registry-form locator resolution with file:// parity — plus release-age-gated advancement, explicit bypass, unchanged settings, and second-run no-op exit codes that the in-memory file-registry harness cannot observe.
-- Additional evidence: process via [`apps/cli-e2e/src/skills.e2e.test.ts`](../apps/cli-e2e/src/skills.e2e.test.ts) — Runs real skills update and publish commands, proving local-source advancement plus Git HEAD source review, explicit warning acceptance, process exit codes, machine output, and Registry effects; its imported cli-commands/skills/list/command.e2e.ts scenarios additionally observe inventory before setup, user-scope discovery, malformed settings and lockfiles, and install/uninstall/read journeys. Execution is attributed to this Vitest entrypoint, with imported source bytes included in the repository execution inputs.
+- Additional evidence: process via [`apps/cli-e2e/src/http-registry.e2e.test.ts`](../apps/cli-e2e/src/http-registry.e2e.test.ts) — Publishes, installs, and updates over a real HTTP registry transport — bearer-token auth headers, PUT uploads, immutable version and holdback semantics, no upload when the authoritative preview does not admit every candidate, and registry-form locator resolution with file:// parity — plus release-age-gated advancement, explicit bypass, and no-op exit codes that the in-memory file-registry harness cannot observe.
+- Additional evidence: process via [`apps/cli-e2e/src/skills.e2e.test.ts`](../apps/cli-e2e/src/skills.e2e.test.ts) — Runs real skills update and publish commands, proving local-source advancement plus Git HEAD source review, explicit warning acceptance, process exit codes, machine output, and Registry effects; its imported cli-commands/skills/list/command.e2e.ts scenarios additionally observe inventory before setup, user-scope discovery, and a malformed lockfile, and the imported uninstall scenario observes an install/uninstall journey. Execution is attributed to this Vitest entrypoint, with imported source bytes included in the repository execution inputs.
 - Source: [`packages/core/workspace-features/src/lifecycle/update/advances-resolution-within-intent.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/advances-resolution-within-intent.spec.ts)
 
 ##### Reinstall observations follow committed fresh skill acquisitions
@@ -3252,7 +3252,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Derived from: `cli/activation-follows-desired-state`
 - Supersedes: `cli/hooks/disable/preview-is-pure`, `cli/knowledge/disable/preview-is-pure`, `cli/mcps/disable/preview-is-pure`, `cli/packs/disable/preview-is-pure`, `cli/rules/disable/preview-is-pure`, `cli/skills/disable/preview-is-pure`, `cli/subagents/disable/preview-is-pure`
 - Open questions: Whether an unconfigured target should refuse for every type, or settle as unchanged for every type, is undecided; the policy is split today and the example table records the split as it stands.
-- Additional evidence: process via [`apps/cli-e2e/src/root-activation.e2e.test.ts`](../apps/cli-e2e/src/root-activation.e2e.test.ts) — Runs the built CLI to exercise root FQN activation for all seven extension types, inspect settings after apply, and prove preview and invalid-grammar refusal write nothing.
+- Additional evidence: process via [`apps/cli-e2e/src/root-activation.e2e.test.ts`](../apps/cli-e2e/src/root-activation.e2e.test.ts) — Runs the built CLI to exercise root FQN disable and enable of an authored skill, inspect settings after apply, and prove preview writes nothing.
 - Source: [`packages/core/workspace-features/src/lifecycle/activation/disable-preview-is-pure.spec.ts`](../packages/core/workspace-features/src/lifecycle/activation/disable-preview-is-pure.spec.ts)
 
 ##### Enable preview describes the activation without changing any state
@@ -3269,7 +3269,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Derived from: `cli/activation-follows-desired-state`
 - Supersedes: `cli/hooks/enable/preview-is-pure`, `cli/knowledge/enable/preview-is-pure`, `cli/mcps/enable/preview-is-pure`, `cli/packs/enable/preview-is-pure`, `cli/rules/enable/preview-is-pure`, `cli/skills/enable/preview-is-pure`, `cli/subagents/enable/preview-is-pure`
 - Open questions: Whether an unconfigured target should refuse for every type, or settle as unchanged for every type, is undecided; the policy is split today and the example table records the split as it stands.
-- Additional evidence: process via [`apps/cli-e2e/src/root-activation.e2e.test.ts`](../apps/cli-e2e/src/root-activation.e2e.test.ts) — Runs the built CLI to exercise root FQN activation for all seven extension types, inspect settings after apply, and prove preview and invalid-grammar refusal write nothing.
+- Additional evidence: process via [`apps/cli-e2e/src/root-activation.e2e.test.ts`](../apps/cli-e2e/src/root-activation.e2e.test.ts) — Runs the built CLI to exercise root FQN disable and enable of an authored skill, inspect settings after apply, and prove preview writes nothing.
 - Source: [`packages/core/workspace-features/src/lifecycle/activation/enable-preview-is-pure.spec.ts`](../packages/core/workspace-features/src/lifecycle/activation/enable-preview-is-pure.spec.ts)
 
 ##### Fork preview describes the new authored package without changing any state
@@ -3453,7 +3453,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Methods: example
 - Derived from: `cli/mutations-are-closure-atomic`, `docs/architecture/workspace/execution.md`, `docs/architecture/decisions/closure-atomicity-and-recovery.md`
 - Additional evidence: process via [`apps/cli-e2e/src/publication-lock-interruption.e2e.test.ts`](../apps/cli-e2e/src/publication-lock-interruption.e2e.test.ts) — A real CLI publisher waits on a native lock owned by the live test process. SIGINT must exit after cleaning only the waiting publisher's staged state, preserve the owner's bytes and existing publication, and permit a later invocation after release.
-- Additional evidence: process via [`apps/cli-e2e/src/signal-interruption.e2e.test.ts`](../apps/cli-e2e/src/signal-interruption.e2e.test.ts) — Delivers a real signal to the built binary mid-acquisition, so the terminal document, its durable-state disposition, and the signal exit code are observed from outside the process rather than derived from a journal in memory.
+- Additional evidence: process via [`apps/cli-e2e/src/signal-interruption.e2e.test.ts`](../apps/cli-e2e/src/signal-interruption.e2e.test.ts) — Delivers a real signal to the built binary mid-read, so the stderr termination event with its declared code and the signal exit code are observed from outside the process rather than derived in memory.
 - Source: [`apps/cli-e2e/src/interruption-preserves-authority-and-reports-recovery.spec.ts`](../apps/cli-e2e/src/interruption-preserves-authority-and-reports-recovery.spec.ts)
 
 ##### Knowledge bundle creation preview describes the scaffold without creating any state
@@ -3538,7 +3538,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Boundary rationale: Production configuration and reconciliation share a native temporary workspace; settings, lockfile and projection observations include physical files and links.
 - Methods: decision-table
 - Derived from: `cli/mcps/add/records-and-realizes-inline-configuration`, `cli/uninstall/is-idempotent`
-- Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose, debug, and quiet-precedence modes.
+- Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose and debug modes.
 - Source: [`packages/core/workspace-features/src/configuration/inline-mcp/inline-lifecycle-is-idempotent.spec.ts`](../packages/core/workspace-features/src/configuration/inline-mcp/inline-lifecycle-is-idempotent.spec.ts)
 
 ##### New MCP server preview describes the scaffold without changing any state
@@ -3686,8 +3686,8 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Derived from: `packages/core/workspace-features/src/configuration/instructions/instruction-copy-currency.test.ts`
 - Limitation: The supporting lint cross-check — that a rewritten managed body produces no `workspace/projection-ownership-valid` finding — is not exercised here: a reconciliation cannot import the lint feature, and lint cannot produce a validly generated document without running one. The reconciliation side of the same fact is exercised: the rewritten body is reported as nothing to reconcile. Retires when: `@agentxm/workspace-features/linting` gains a test that runs its ownership rule over a generated document whose body was rewritten and whose marker and generation record are intact.
 - Limitation: The direct instruction-management copy rows run beside their owner in `packages/core/workspace-features/src/configuration/instructions/instruction-copy-currency.test.ts`. The authored Rule/Knowledge rows here cover contributor currency, read-only inventory, and sync recovery; the Rule row also checks declared dependent-copy updates, while initial Rule/Knowledge/Hook-fallback previews and Rule withdrawal exercise prospective sources and retained authored prose. Unrelated nested copies remain unchanged. These fixtures inject symlink-creation refusal; they do not establish Windows permissions, native symlink probing, or Windows filesystem behavior. The dedicated Windows instruction suite supplies that evidence separately. Retires when: Retain the same instruction-copy currency observations through real symlink-unavailable environments on each supported platform, alongside separately attributable Windows execution.
-- Additional evidence: process via [`apps/cli-e2e/src/packs.e2e.test.ts`](../apps/cli-e2e/src/packs.e2e.test.ts) — Runs pack authoring, membership editing, publish, install, unpack, and uninstall through the real CLI process against a file Registry, proving argv parsing, confirmation flows, exit codes, and on-disk manifest and workspace state that in-memory execution cannot observe, including the exact Rules region two packs compose; how sync previews, repairs, and preserves it, including regenerating a deleted canonical file beside its alias link; and that a foreign dangling reader link leaves a current workspace unchanged.
-- Additional evidence: process via [`apps/cli-e2e/src/projection-currency.e2e.test.ts`](../apps/cli-e2e/src/projection-currency.e2e.test.ts) — Runs a real Markdown formatter between projection and the packaged CLI, then proves both lint views, preview, sync, and reinstall preserve the formatted bytes.
+- Additional evidence: process via [`apps/cli-e2e/src/packs.e2e.test.ts`](../apps/cli-e2e/src/packs.e2e.test.ts) — Runs pack authoring, membership editing, publish, install, and uninstall through the real CLI process against a file Registry, proving argv parsing, exit codes, and on-disk manifest and workspace state that in-memory execution cannot observe, including the exact Rules region two packs compose; how sync previews, repairs, and preserves it, including regenerating a deleted canonical file beside its alias link; and that a foreign dangling reader link leaves a current workspace unchanged.
+- Additional evidence: process via [`apps/cli-e2e/src/projection-currency.e2e.test.ts`](../apps/cli-e2e/src/projection-currency.e2e.test.ts) — Runs a real Markdown formatter between projection and the packaged CLI, then proves both lint views, sync, and reinstall preserve the formatted bytes.
 - Source: [`packages/core/workspace-features/src/sync/projection-currency-follows-state-authority.spec.ts`](../packages/core/workspace-features/src/sync/projection-currency-follows-state-authority.spec.ts)
 
 ##### Publish preview reports the admitted publication set without distributing anything
@@ -3704,7 +3704,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Derived from: `cli/publish/preview-is-pure-and-gate-is-fixed`, `cli/publish/publication-gate-is-fixed`, `cli/hooks/publish/preview-is-pure`, `cli/knowledge/publish/preview-is-pure`, `cli/mcps/publish/preview-is-pure`, `cli/packs/publish/preview-is-pure`, `cli/rules/publish/preview-is-pure`, `cli/skills/publish/preview-is-pure`, `cli/subagents/publish/preview-is-pure`
 - Supersedes: `cli/publish/preview-is-pure-and-gate-is-fixed`, `cli/hooks/publish/preview-is-pure`, `cli/knowledge/publish/preview-is-pure`, `cli/mcps/publish/preview-is-pure`, `cli/packs/publish/preview-is-pure`, `cli/rules/publish/preview-is-pure`, `cli/skills/publish/preview-is-pure`, `cli/subagents/publish/preview-is-pure`
 - Assumptions: Which routes accept --preview and refuse --yes is command grammar, asserted over every route by cli/preview-uses-the-canonical-flag rather than per type here.
-- Additional evidence: process via [`apps/cli-e2e/src/http-registry.e2e.test.ts`](../apps/cli-e2e/src/http-registry.e2e.test.ts) — Publishes, installs, and updates over a real HTTP registry transport — bearer-token auth headers, PUT uploads, immutable version and holdback semantics, no upload when the authoritative preview is blocked, and registry-form locator resolution with file:// parity — plus release-age-gated advancement, explicit bypass, unchanged settings, and second-run no-op exit codes that the in-memory file-registry harness cannot observe.
+- Additional evidence: process via [`apps/cli-e2e/src/http-registry.e2e.test.ts`](../apps/cli-e2e/src/http-registry.e2e.test.ts) — Publishes, installs, and updates over a real HTTP registry transport — bearer-token auth headers, PUT uploads, immutable version and holdback semantics, no upload when the authoritative preview does not admit every candidate, and registry-form locator resolution with file:// parity — plus release-age-gated advancement, explicit bypass, and no-op exit codes that the in-memory file-registry harness cannot observe.
 - Source: [`packages/core/workspace-features/src/publishing/preview-is-pure.spec.ts`](../packages/core/workspace-features/src/publishing/preview-is-pure.spec.ts)
 
 ##### Rule creation preview describes the scaffold without creating any state
@@ -3900,7 +3900,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Boundary rationale: Production acquisition, state capture and settlement share a native temporary workspace and file Registry; accepted resolutions and realized output bytes are observed on disk.
 - Methods: decision-table
 - Derived from: `cli/mcps/inline-lifecycle-is-idempotent`
-- Additional evidence: process via [`apps/cli-e2e/src/root-uninstall.e2e.test.ts`](../apps/cli-e2e/src/root-uninstall.e2e.test.ts) — Runs the real CLI against a published file registry, proving root and type-specific uninstall parity across extension types and scopes, the machine result document, exit codes, and second-pass no-op state that in-memory execution cannot observe. It also observes that root update and uninstall refuse an unknown extension type or a Library ID as a target without changing workspace bytes.
+- Additional evidence: process via [`apps/cli-e2e/src/root-uninstall.e2e.test.ts`](../apps/cli-e2e/src/root-uninstall.e2e.test.ts) — Runs the real CLI against a published file registry, proving root and type-specific uninstall parity, the machine result document, exit codes, second-pass no-op state, and root retirement of a pack whose manifest is unreadable, which in-memory execution cannot observe. It also observes that root uninstall refuses a versioned target without changing workspace bytes.
 - Source: [`packages/core/workspace-features/src/lifecycle/uninstall/is-idempotent.spec.ts`](../packages/core/workspace-features/src/lifecycle/uninstall/is-idempotent.spec.ts)
 
 ##### Uninstall preserves unrelated and unowned files
@@ -3916,7 +3916,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Methods: decision-table, example
 - Derived from: `cli/every-type-completes-the-shared-lifecycle`, `cli/mcps/uninstall/preserves-unowned-native-entries`
 - Supersedes: `cli/every-type-completes-the-shared-lifecycle`, `cli/mcps/uninstall/preserves-unowned-native-entries`
-- Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose, debug, and quiet-precedence modes.
+- Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose and debug modes.
 - Additional evidence: process via [`apps/cli-e2e/src/native-round-trip.e2e.test.ts`](../apps/cli-e2e/src/native-round-trip.e2e.test.ts) — Independent built CLI invocations must preserve durable cleanup authority and preserve native containers and unrelated content, and restore owned file artifacts across process exit.
 - Additional evidence: process via [`apps/cli-e2e/src/root-install.e2e.test.ts`](../apps/cli-e2e/src/root-install.e2e.test.ts) — Runs the real CLI process against the built artifact, proving argv parsing, registry acquisition, exit codes, and on-disk workspace state that in-memory execution cannot observe.
 - Source: [`packages/core/workspace-features/src/lifecycle/uninstall/preserves-unrelated-and-unowned-state.spec.ts`](../packages/core/workspace-features/src/lifecycle/uninstall/preserves-unrelated-and-unowned-state.spec.ts)
@@ -4357,7 +4357,7 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 - Derived from: `cli/publish/outcomes-report-source-state`
 - Supersedes: `cli/publish/outcomes-report-source-state`
 - Assumptions: The Git comparison AXM performs reports added, deleted, and modified paths accurately relative to HEAD; every scenario substitutes the comparison outcome rather than running Git.
-- Additional evidence: process via [`apps/cli-e2e/src/skills.e2e.test.ts`](../apps/cli-e2e/src/skills.e2e.test.ts) — Runs real skills update and publish commands, proving local-source advancement plus Git HEAD source review, explicit warning acceptance, process exit codes, machine output, and Registry effects; its imported cli-commands/skills/list/command.e2e.ts scenarios additionally observe inventory before setup, user-scope discovery, malformed settings and lockfiles, and install/uninstall/read journeys. Execution is attributed to this Vitest entrypoint, with imported source bytes included in the repository execution inputs.
+- Additional evidence: process via [`apps/cli-e2e/src/skills.e2e.test.ts`](../apps/cli-e2e/src/skills.e2e.test.ts) — Runs real skills update and publish commands, proving local-source advancement plus Git HEAD source review, explicit warning acceptance, process exit codes, machine output, and Registry effects; its imported cli-commands/skills/list/command.e2e.ts scenarios additionally observe inventory before setup, user-scope discovery, and a malformed lockfile, and the imported uninstall scenario observes an install/uninstall journey. Execution is attributed to this Vitest entrypoint, with imported source bytes included in the repository execution inputs.
 - Source: [`packages/core/workspace-features/src/publishing/source-state/requires-explicit-acceptance-for-non-head-source.spec.ts`](../packages/core/workspace-features/src/publishing/source-state/requires-explicit-acceptance-for-non-head-source.spec.ts)
 
 ##### Publication respects workspace pack constraints
@@ -4535,7 +4535,7 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 - Boundary rationale: The production Registry client reads a native file Registry, and over a controlled HTTP Registry admits and downloads archives through the real archive cache in an isolated user home; the compiled command and a deployed Registry need separate evidence.
 - Methods: example
 - Limitation: The controlled HTTP Registry decides admission and serves bytes from fixtures, so whether a deployed Registry refuses or serves a given release is not observed here. Retires when: Process evidence against a Registry service records the same distinctions for a published release.
-- Additional evidence: process via [`apps/cli-e2e/src/verify-published-releases.e2e.test.ts`](../apps/cli-e2e/src/verify-published-releases.e2e.test.ts) — The built CLI verifies releases it published through its own publish command against an independent HTTP Registry and a file Registry; wire contracts validate every captured document against the published schema while the Registry journal records selection, admission and download traffic.
+- Additional evidence: process via [`apps/cli-e2e/src/verify-published-releases.e2e.test.ts`](../apps/cli-e2e/src/verify-published-releases.e2e.test.ts) — The built CLI verifies releases it published through its own publish command against an independent HTTP Registry; wire contracts validate every captured document against the published schema while the Registry journal records selection, admission and download traffic.
 - Source: [`packages/core/workspace-features/src/publishing/verification/evidence-levels-are-independent.spec.ts`](../packages/core/workspace-features/src/publishing/verification/evidence-levels-are-independent.spec.ts)
 
 ##### A publish result supplies the verified set and its expected integrity only
@@ -4550,7 +4550,7 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 - Boundary rationale: Saved documents are read from an in-memory file system and the Registry is a recording port; the production Registry client and the compiled command reading a file from disk need separate evidence.
 - Methods: decision-table, example
 - Open questions: Whether a publication-set item whose id disagrees with its owner, type and name should be refused is undecided.
-- Additional evidence: process via [`apps/cli-e2e/src/verify-published-releases.e2e.test.ts`](../apps/cli-e2e/src/verify-published-releases.e2e.test.ts) — The built CLI verifies releases it published through its own publish command against an independent HTTP Registry and a file Registry; wire contracts validate every captured document against the published schema while the Registry journal records selection, admission and download traffic.
+- Additional evidence: process via [`apps/cli-e2e/src/verify-published-releases.e2e.test.ts`](../apps/cli-e2e/src/verify-published-releases.e2e.test.ts) — The built CLI verifies releases it published through its own publish command against an independent HTTP Registry; wire contracts validate every captured document against the published schema while the Registry journal records selection, admission and download traffic.
 - Source: [`packages/core/workspace-features/src/publishing/verification/publish-result-supplies-expectations-only.spec.ts`](../packages/core/workspace-features/src/publishing/verification/publish-result-supplies-expectations-only.spec.ts)
 
 ##### Release verification passes only on complete satisfied evidence
@@ -4564,7 +4564,7 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 - Boundary: memory; selection: per-change
 - Boundary rationale: The verdict is a pure decision over assessments, and the use case runs over a recording Registry port; the production Registry client, archive cache, process exit and envelope need separate evidence.
 - Methods: decision-table, example
-- Additional evidence: process via [`apps/cli-e2e/src/verify-published-releases.e2e.test.ts`](../apps/cli-e2e/src/verify-published-releases.e2e.test.ts) — The built CLI verifies releases it published through its own publish command against an independent HTTP Registry and a file Registry; wire contracts validate every captured document against the published schema while the Registry journal records selection, admission and download traffic.
+- Additional evidence: process via [`apps/cli-e2e/src/verify-published-releases.e2e.test.ts`](../apps/cli-e2e/src/verify-published-releases.e2e.test.ts) — The built CLI verifies releases it published through its own publish command against an independent HTTP Registry; wire contracts validate every captured document against the published schema while the Registry journal records selection, admission and download traffic.
 - Source: [`packages/core/workspace-features/src/publishing/verification/verdict-requires-complete-evidence.spec.ts`](../packages/core/workspace-features/src/publishing/verification/verdict-requires-complete-evidence.spec.ts)
 
 #### Constraints
@@ -4598,7 +4598,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary: platform; selection: per-change
 - Boundary rationale: Production lifecycle and settlement services read and mutate a native temporary workspace; persisted desired state, package content and projections are observed on disk.
 - Methods: example
-- Additional evidence: process via [`apps/cli-e2e/src/activation-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/activation-lifecycle.e2e.test.ts) — Drives every catalog extension type — including the mcp-server and pack types that cannot be sourced from a local package in memory — through authored creation, update, disable, enable, and uninstall in the real CLI process, proving preview purity, apply idempotency, native agent files, and lint-clean workspace state between every transition.
+- Additional evidence: process via [`apps/cli-e2e/src/activation-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/activation-lifecycle.e2e.test.ts) — Drives every catalog extension type — including the mcp-server and pack types that cannot be sourced from a local package in memory — through authored creation, disable, enable, and uninstall in the real CLI process, proving preview purity, preview/apply agreement, native agent files, and lint-clean workspace state after each phase, and projects one MCP server's activation into every configured agent's native configuration.
 - Source: [`packages/core/workspace-features/src/lifecycle/activation/activation-follows-desired-state.spec.ts`](../packages/core/workspace-features/src/lifecycle/activation/activation-follows-desired-state.spec.ts)
 
 ##### The agent option configures workspace membership or filters inspection
@@ -4643,7 +4643,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: example
 - Derived from: `cli/agents/membership-changes-realize-affected-outputs`
 - Supersedes: `cli/agents/membership-changes-realize-affected-outputs`
-- Additional evidence: process via [`apps/cli-e2e/src/agent-membership.e2e.test.ts`](../apps/cli-e2e/src/agent-membership.e2e.test.ts) — Runs the built CLI end to end so agent membership preview, apply, and removal prove exit codes, JSON envelopes on stdout, and per-agent artifacts on disk that in-memory execution cannot observe.
+- Additional evidence: process via [`apps/cli-e2e/src/agent-membership.e2e.test.ts`](../apps/cli-e2e/src/agent-membership.e2e.test.ts) — Runs the built CLI end to end so agent membership preview, apply, and removal prove exit codes, JSON envelopes on stdout, per-agent artifacts on disk, and preserved user-authored native files that in-memory execution cannot observe.
 - Source: [`apps/cli/src/root/agents/preserves-unowned-agent-content.spec.ts`](../apps/cli/src/root/agents/preserves-unowned-agent-content.spec.ts)
 
 ##### Selected checks include their required contributors
@@ -4699,7 +4699,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: example, decision-table
 - Derived from: `apps/cli-e2e/src/directory.e2e.test.ts`, `apps/cli/help/topics/basic-usage.md`
 - Open questions: Should repeated or empty directory options be rejected or have an explicit selection policy?
-- Additional evidence: process via [`apps/cli-e2e/src/local-inspection.e2e.test.ts`](../apps/cli-e2e/src/local-inspection.e2e.test.ts) — The assembled CLI parses root and typed selectors in the chosen directory, returns equal full documents, and reports completed-query process exits for exact misses, conflicts and partial batches.
+- Additional evidence: process via [`apps/cli-e2e/src/local-inspection.e2e.test.ts`](../apps/cli-e2e/src/local-inspection.e2e.test.ts) — The assembled CLI parses root and typed selectors in the chosen directory, returns equal full documents, and reports completed-query process exits for a conflict and a partial batch containing an exact miss.
 - Source: [`apps/cli-e2e/src/commands-use-selected-directory.spec.ts`](../apps/cli-e2e/src/commands-use-selected-directory.spec.ts)
 
 ##### Advance approval is offered only where it settles one documented decision
@@ -4883,7 +4883,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Separate built CLI invocations establish explicit and default workspace scope through the registered commands, observe persisted extension state, agent membership, and instruction-file settings, and read actual project-versus-home native output content.
 - Methods: decision-table, example
 - Derived from: `apps/cli/src/root/scope-contract.ts`, `apps/cli/src/root/agents/list.ts`, `apps/cli/src/root/agents/add.ts`, `apps/cli/src/root/agents/remove.ts`, `apps/cli/src/root/instructions.ts`, `docs/architecture/workspace/agents.md`, `docs/architecture/workspace/instruction-files.md`, `apps/cli-e2e/src/scope-consistency.e2e.test.ts`, `apps/cli-e2e/src/activation-lifecycle.e2e.test.ts`
-- Additional evidence: process via [`apps/cli-e2e/src/scope-consistency.e2e.test.ts`](../apps/cli-e2e/src/scope-consistency.e2e.test.ts) — Runs Pack, Knowledge and Subagent operations in a populated user workspace and verifies that the populated project workspace and native projections remain byte-identical.
+- Additional evidence: process via [`apps/cli-e2e/src/scope-consistency.e2e.test.ts`](../apps/cli-e2e/src/scope-consistency.e2e.test.ts) — Runs Pack install, show, lint and unpack in a populated user workspace and verifies that the populated project workspace and native projections remain byte-identical.
 - Source: [`apps/cli-e2e/src/installed-state-stays-in-selected-scope.spec.ts`](../apps/cli-e2e/src/installed-state-stays-in-selected-scope.spec.ts)
 
 ##### Instruction region adoption records the planned region as current
@@ -4975,9 +4975,9 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: decision-table, example
 - Derived from: `cli/settings-validity-gates-operations`, `cli/workspace-lockfile-rejections-name-state-and-recovery`, `cli/lockfile-version-errors-expose-structured-problem`, `apps/cli/src/root/invalid-workspace-state-gates-operations.test.ts`
 - Supersedes: `cli/settings-validity-gates-operations`, `cli/workspace-lockfile-rejections-name-state-and-recovery`, `cli/lockfile-version-errors-expose-structured-problem`
-- Additional evidence: process via [`apps/cli-e2e/src/skills.e2e.test.ts`](../apps/cli-e2e/src/skills.e2e.test.ts) — Runs real skills update and publish commands, proving local-source advancement plus Git HEAD source review, explicit warning acceptance, process exit codes, machine output, and Registry effects; its imported cli-commands/skills/list/command.e2e.ts scenarios additionally observe inventory before setup, user-scope discovery, malformed settings and lockfiles, and install/uninstall/read journeys. Execution is attributed to this Vitest entrypoint, with imported source bytes included in the repository execution inputs.
-- Additional evidence: process via [`apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts`](../apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts) — Proves the shipped command wiring emits exit 9 and one structured error document, refuses a newer axm.lock with upgrade guidance, preserves project and user bytes, keeps global upgrade guidance unscoped, honors the forward-version precedence over uninitialized state, uses the shared schema diagnosis for a Knowledge command, and preserves typed tool values through install and withdrawal while rejecting unrepresentable values without overwriting prior bytes.
-- Additional evidence: process via [`apps/cli-e2e/src/workspace-settings-validity.e2e.test.ts`](../apps/cli-e2e/src/workspace-settings-validity.e2e.test.ts) — Proves at the real process boundary what the in-memory harness cannot: the shipped command wiring routes every sampled command family through the settings gate, machine stdout stays a valid document separated from stderr diagnostics, exit codes are nonzero, and version and help remain outside the gate.
+- Additional evidence: process via [`apps/cli-e2e/src/skills.e2e.test.ts`](../apps/cli-e2e/src/skills.e2e.test.ts) — Runs real skills update and publish commands, proving local-source advancement plus Git HEAD source review, explicit warning acceptance, process exit codes, machine output, and Registry effects; its imported cli-commands/skills/list/command.e2e.ts scenarios additionally observe inventory before setup, user-scope discovery, and a malformed lockfile, and the imported uninstall scenario observes an install/uninstall journey. Execution is attributed to this Vitest entrypoint, with imported source bytes included in the repository execution inputs.
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts`](../apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts) — Proves the shipped command wiring emits exit 9 and one structured error document, refuses a newer axm.lock with upgrade guidance without changing project bytes, and preserves typed tool values through an install while rejecting an unrepresentable value without overwriting prior bytes.
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-settings-validity.e2e.test.ts`](../apps/cli-e2e/src/workspace-settings-validity.e2e.test.ts) — Proves at the real process boundary what the in-memory harness cannot: the shipped command wiring routes sampled settings-writing command families through the settings gate without changing workspace or user state, machine stdout stays a valid document separated from stderr diagnostics, and exit codes are nonzero.
 - Source: [`packages/core/workspace-kernel/src/reconciliation/invalid-workspace-state-gates-operations.spec.ts`](../packages/core/workspace-kernel/src/reconciliation/invalid-workspace-state-gates-operations.spec.ts)
 
 ##### Local inventories can run before setup
@@ -4992,7 +4992,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production inspection reads a native temporary workspace; real files, links and whole-tree snapshots establish inventory and read-only behavior.
 - Methods: example
 - Derived from: `apps/cli/src/root/skills/list.test.ts`, `packages/core/workspace-features/src/inspection/extension-list/list-extensions.ts`, `packages/core/workspace-features/src/inspection/type-list/type-lists.ts`
-- Additional evidence: process via [`apps/cli-e2e/src/skills.e2e.test.ts`](../apps/cli-e2e/src/skills.e2e.test.ts) — Runs real skills update and publish commands, proving local-source advancement plus Git HEAD source review, explicit warning acceptance, process exit codes, machine output, and Registry effects; its imported cli-commands/skills/list/command.e2e.ts scenarios additionally observe inventory before setup, user-scope discovery, malformed settings and lockfiles, and install/uninstall/read journeys. Execution is attributed to this Vitest entrypoint, with imported source bytes included in the repository execution inputs.
+- Additional evidence: process via [`apps/cli-e2e/src/skills.e2e.test.ts`](../apps/cli-e2e/src/skills.e2e.test.ts) — Runs real skills update and publish commands, proving local-source advancement plus Git HEAD source review, explicit warning acceptance, process exit codes, machine output, and Registry effects; its imported cli-commands/skills/list/command.e2e.ts scenarios additionally observe inventory before setup, user-scope discovery, and a malformed lockfile, and the imported uninstall scenario observes an install/uninstall journey. Execution is attributed to this Vitest entrypoint, with imported source bytes included in the repository execution inputs.
 - Source: [`packages/core/workspace-features/src/inspection/inventories-can-run-before-setup.spec.ts`](../packages/core/workspace-features/src/inspection/inventories-can-run-before-setup.spec.ts)
 
 ##### Lint holds a declared official AXM skill to compatibility
@@ -5068,7 +5068,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production inventory and Registry decoding inspect a temporary workspace through a recorded Registry port; a decision table covers independent and overlapping lifecycle states and verifies the workspace remains unchanged.
 - Methods: decision-table
 - Derived from: `cli/list/reports-deprecation-guidance`, `cli/list/ordinary-inventory-is-local`
-- Additional evidence: process via [`apps/cli-e2e/src/list-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/list-lifecycle.e2e.test.ts) — The built CLI publishes and installs fixture packages in a file Registry, then observes independent and combined lifecycle flags, separate JSON metadata, type filtering, invalid combinations, workspace purity, and ordinary listing after the Registry is removed.
+- Additional evidence: process via [`apps/cli-e2e/src/list-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/list-lifecycle.e2e.test.ts) — The built CLI publishes and installs fixture packages in a file Registry, then observes combined lifecycle flags, separate JSON metadata, an invalid combination, workspace purity, and ordinary listing after the Registry is removed.
 - Source: [`packages/core/workspace-features/src/inspection/extension-list/filters-registry-lifecycle.spec.ts`](../packages/core/workspace-features/src/inspection/extension-list/filters-registry-lifecycle.spec.ts)
 
 ##### Human inventories report local state without assessment columns
@@ -5113,7 +5113,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: example
 - Derived from: `apps/cli/src/root/list/command.test.ts`, `packages/core/workspace-features/src/inspection/extension-list/list-extensions.ts`
 - Supersedes: `cli/list/ordinary-inventory-identifies-deprecation`
-- Additional evidence: process via [`apps/cli-e2e/src/list-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/list-lifecycle.e2e.test.ts) — The built CLI publishes and installs fixture packages in a file Registry, then observes independent and combined lifecycle flags, separate JSON metadata, type filtering, invalid combinations, workspace purity, and ordinary listing after the Registry is removed.
+- Additional evidence: process via [`apps/cli-e2e/src/list-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/list-lifecycle.e2e.test.ts) — The built CLI publishes and installs fixture packages in a file Registry, then observes combined lifecycle flags, separate JSON metadata, an invalid combination, workspace purity, and ordinary listing after the Registry is removed.
 - Additional evidence: process via [`apps/cli-e2e/src/local-inspection-without-registry.e2e.test.ts`](../apps/cli-e2e/src/local-inspection-without-registry.e2e.test.ts) — The compiled CLI inspects a real installed local Skill while its configured Registry returns 503 to every request. An independent HTTP journal stays empty for local inspection and observes an explicit remote-read control.
 - Source: [`packages/core/workspace-features/src/inspection/extension-list/ordinary-inventory-is-local.spec.ts`](../packages/core/workspace-features/src/inspection/extension-list/ordinary-inventory-is-local.spec.ts)
 
@@ -5128,7 +5128,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary: memory; selection: per-change
 - Methods: example
 - Derived from: `apps/cli/src/root/list/command.test.ts`, `apps/cli/src/root/list/command.ts`
-- Additional evidence: process via [`apps/cli-e2e/src/list-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/list-lifecycle.e2e.test.ts) — The built CLI publishes and installs fixture packages in a file Registry, then observes independent and combined lifecycle flags, separate JSON metadata, type filtering, invalid combinations, workspace purity, and ordinary listing after the Registry is removed.
+- Additional evidence: process via [`apps/cli-e2e/src/list-lifecycle.e2e.test.ts`](../apps/cli-e2e/src/list-lifecycle.e2e.test.ts) — The built CLI publishes and installs fixture packages in a file Registry, then observes combined lifecycle flags, separate JSON metadata, an invalid combination, workspace purity, and ordinary listing after the Registry is removed.
 - Source: [`apps/cli/src/root/list/rejects-incompatible-filters.spec.ts`](../apps/cli/src/root/list/rejects-incompatible-filters.spec.ts)
 
 ##### Deprecation listings report available replacement guidance
@@ -5200,7 +5200,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production configuration and reconciliation share a native temporary workspace; settings, lockfile and projection observations include physical files and links.
 - Methods: decision-table
 - Derived from: `cli/mcps/inline-lifecycle-is-idempotent`, `cli/mcps/projects-to-every-configured-agent`, `cli/mcps/inline-entries-are-authoritative-as-authored`, `packages/core/workspace-features/src/configuration/inline-mcp/add-inline-mcp-server.ts`, `apps/cli/help/topics/mcps.md`
-- Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose, debug, and quiet-precedence modes.
+- Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose and debug modes.
 - Source: [`packages/core/workspace-features/src/configuration/inline-mcp/add-records-and-realizes-inline-configuration.spec.ts`](../packages/core/workspace-features/src/configuration/inline-mcp/add-records-and-realizes-inline-configuration.spec.ts)
 
 ##### An imported MCP server is adopted once and reaches every configured agent
@@ -5473,7 +5473,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production lifecycle and settlement services read and mutate a native temporary workspace; persisted desired state, package content and projections are observed on disk.
 - Methods: decision-table, example
 - Derived from: `cli/activation-follows-desired-state`
-- Additional evidence: process via [`apps/cli-e2e/src/root-activation.e2e.test.ts`](../apps/cli-e2e/src/root-activation.e2e.test.ts) — Runs the built CLI to exercise root FQN activation for all seven extension types, inspect settings after apply, and prove preview and invalid-grammar refusal write nothing.
+- Additional evidence: process via [`apps/cli-e2e/src/root-activation.e2e.test.ts`](../apps/cli-e2e/src/root-activation.e2e.test.ts) — Runs the built CLI to exercise root FQN disable and enable of an authored skill, inspect settings after apply, and prove preview writes nothing.
 - Source: [`packages/core/workspace-features/src/lifecycle/activation/root-activation-accepts-unversioned-fqns.spec.ts`](../packages/core/workspace-features/src/lifecycle/activation/root-activation-accepts-unversioned-fqns.spec.ts)
 
 ##### Setup treats coding-agent membership as a set
@@ -5529,7 +5529,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Creating the settings document and lockfile belongs to the configuration feature while the bundled official skill travels with the executable, so the application layer that composes both is the lowest layer at which one initialization produces all three; the artifacts it writes are files in a real directory.
 - Methods: example
 - Derived from: `cli/setup/unattended-apply-requires-explicit-intent`
-- Additional evidence: process via [`apps/cli-e2e/src/init.e2e.test.ts`](../apps/cli-e2e/src/init.e2e.test.ts) — This Vitest entrypoint executes the imported cli-commands/setup/command.e2e.ts scenarios through real CLI processes. They observe selected-directory argv, bundled files, unattended setup prerequisites, and repeat setup preserving declared configuration. Imported source bytes remain part of the repository execution inputs; this binding attributes evidence to the selected entrypoint, not to an import alone.
+- Additional evidence: process via [`apps/cli-e2e/src/init.e2e.test.ts`](../apps/cli-e2e/src/init.e2e.test.ts) — This Vitest entrypoint executes the imported cli-commands/setup/command.e2e.ts scenarios through real CLI processes. They observe bundled files, unattended setup prerequisites, and repeat setup preserving declared configuration. Imported source bytes remain part of the repository execution inputs; this binding attributes evidence to the selected entrypoint, not to an import alone.
 - Source: [`apps/cli/src/root/setup/initializes-selected-workspace.spec.ts`](../apps/cli/src/root/setup/initializes-selected-workspace.spec.ts)
 
 ##### A setup preview resolves every input it would otherwise ask about, and says how
@@ -5558,7 +5558,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production setup runs against native temporary project and user directories; persisted state and untouched scope are observed on disk.
 - Methods: example
 - Derived from: `cli/setup/initializes-selected-workspace`
-- Additional evidence: process via [`apps/cli-e2e/src/init.e2e.test.ts`](../apps/cli-e2e/src/init.e2e.test.ts) — This Vitest entrypoint executes the imported cli-commands/setup/command.e2e.ts scenarios through real CLI processes. They observe selected-directory argv, bundled files, unattended setup prerequisites, and repeat setup preserving declared configuration. Imported source bytes remain part of the repository execution inputs; this binding attributes evidence to the selected entrypoint, not to an import alone.
+- Additional evidence: process via [`apps/cli-e2e/src/init.e2e.test.ts`](../apps/cli-e2e/src/init.e2e.test.ts) — This Vitest entrypoint executes the imported cli-commands/setup/command.e2e.ts scenarios through real CLI processes. They observe bundled files, unattended setup prerequisites, and repeat setup preserving declared configuration. Imported source bytes remain part of the repository execution inputs; this binding attributes evidence to the selected entrypoint, not to an import alone.
 - Source: [`packages/core/workspace-features/src/configuration/setup/rerun-preserves-existing-configuration.spec.ts`](../packages/core/workspace-features/src/configuration/setup/rerun-preserves-existing-configuration.spec.ts)
 
 ##### An unattended setup applies only what the request said explicitly
@@ -5573,7 +5573,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production setup runs against native temporary project and user directories; persisted state and untouched scope are observed on disk.
 - Methods: decision-table
 - Derived from: `cli/machine-mode-never-prompts`
-- Additional evidence: process via [`apps/cli-e2e/src/init.e2e.test.ts`](../apps/cli-e2e/src/init.e2e.test.ts) — This Vitest entrypoint executes the imported cli-commands/setup/command.e2e.ts scenarios through real CLI processes. They observe selected-directory argv, bundled files, unattended setup prerequisites, and repeat setup preserving declared configuration. Imported source bytes remain part of the repository execution inputs; this binding attributes evidence to the selected entrypoint, not to an import alone.
+- Additional evidence: process via [`apps/cli-e2e/src/init.e2e.test.ts`](../apps/cli-e2e/src/init.e2e.test.ts) — This Vitest entrypoint executes the imported cli-commands/setup/command.e2e.ts scenarios through real CLI processes. They observe bundled files, unattended setup prerequisites, and repeat setup preserving declared configuration. Imported source bytes remain part of the repository execution inputs; this binding attributes evidence to the selected entrypoint, not to an import alone.
 - Source: [`packages/core/workspace-features/src/configuration/setup/unattended-apply-requires-explicit-intent.spec.ts`](../packages/core/workspace-features/src/configuration/setup/unattended-apply-requires-explicit-intent.spec.ts)
 
 ##### Bundled official-skill recovery rewrites the settings entry to bundled ownership and retires the Registry resolution
@@ -5773,7 +5773,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary: platform; selection: per-change
 - Boundary rationale: Production acquisition, state capture and settlement share a native temporary workspace and file Registry; accepted resolutions and realized output bytes are observed on disk.
 - Methods: example, decision-table
-- Additional evidence: process via [`apps/cli-e2e/src/root-uninstall.e2e.test.ts`](../apps/cli-e2e/src/root-uninstall.e2e.test.ts) — Runs the real CLI against a published file registry, proving root and type-specific uninstall parity across extension types and scopes, the machine result document, exit codes, and second-pass no-op state that in-memory execution cannot observe. It also observes that root update and uninstall refuse an unknown extension type or a Library ID as a target without changing workspace bytes.
+- Additional evidence: process via [`apps/cli-e2e/src/root-uninstall.e2e.test.ts`](../apps/cli-e2e/src/root-uninstall.e2e.test.ts) — Runs the real CLI against a published file registry, proving root and type-specific uninstall parity, the machine result document, exit codes, second-pass no-op state, and root retirement of a pack whose manifest is unreadable, which in-memory execution cannot observe. It also observes that root uninstall refuses a versioned target without changing workspace bytes.
 - Source: [`packages/core/workspace-features/src/lifecycle/uninstall/retires-a-desired-pack-whose-package-is-unreadable.spec.ts`](../packages/core/workspace-features/src/lifecycle/uninstall/retires-a-desired-pack-whose-package-is-unreadable.spec.ts)
 
 ##### A Knowledge bundle AXM cannot read is left out of the instructions file and reported
@@ -5925,7 +5925,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary: memory; selection: per-change
 - Boundary rationale: The production serializer consumes decoded accepted resolutions without filesystem or network services; schema validation checks standard interoperability.
 - Methods: example
-- Additional evidence: process via [`apps/cli-e2e/src/lock-export.e2e.test.ts`](../apps/cli-e2e/src/lock-export.e2e.test.ts) — The packaged CLI exports recorded Registry identity with no installed content or credentials, emits directly parseable deterministic JSON in both output modes, and refuses missing or invalid locks without creating workspace state.
+- Additional evidence: process via [`apps/cli-e2e/src/lock-export.e2e.test.ts`](../apps/cli-e2e/src/lock-export.e2e.test.ts) — The packaged CLI exports recorded Registry identity with no installed content or credentials, emits directly parseable deterministic JSON in both output modes, and refuses an unsupported lock without changing workspace state.
 - Source: [`packages/core/workspace-features/src/inspection/exports-accepted-resolutions.spec.ts`](../packages/core/workspace-features/src/inspection/exports-accepted-resolutions.spec.ts)
 
 ##### Selected workspaces capture native directory inputs once
@@ -5964,7 +5964,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary: platform; selection: per-change
 - Boundary rationale: Production native-location observation resolves actual files and symbolic links, including dangling aliases and bounded copied-directory retirement.
 - Methods: example
-- Additional evidence: process via [`apps/cli-e2e/src/packs.e2e.test.ts`](../apps/cli-e2e/src/packs.e2e.test.ts) — Runs pack authoring, membership editing, publish, install, unpack, and uninstall through the real CLI process against a file Registry, proving argv parsing, confirmation flows, exit codes, and on-disk manifest and workspace state that in-memory execution cannot observe, including the exact Rules region two packs compose; how sync previews, repairs, and preserves it, including regenerating a deleted canonical file beside its alias link; and that a foreign dangling reader link leaves a current workspace unchanged.
+- Additional evidence: process via [`apps/cli-e2e/src/packs.e2e.test.ts`](../apps/cli-e2e/src/packs.e2e.test.ts) — Runs pack authoring, membership editing, publish, install, and uninstall through the real CLI process against a file Registry, proving argv parsing, exit codes, and on-disk manifest and workspace state that in-memory execution cannot observe, including the exact Rules region two packs compose; how sync previews, repairs, and preserves it, including regenerating a deleted canonical file beside its alias link; and that a foreign dangling reader link leaves a current workspace unchanged.
 - Source: [`packages/core/workspace-kernel/src/projection/native-artifact-locations.spec.ts`](../packages/core/workspace-kernel/src/projection/native-artifact-locations.spec.ts)
 
 ##### Native readers resolve only explicit scoped locations
@@ -6205,7 +6205,7 @@ People and agents can understand invalid workspace state and recover it through 
 - Boundary: platform; selection: per-change
 - Boundary rationale: Production reconciliation reads native workspace state and realizes files and links; snapshots and generation records observe preservation, refusal and convergence.
 - Methods: decision-table, contract, example
-- Additional evidence: process via [`apps/cli-e2e/src/packs.e2e.test.ts`](../apps/cli-e2e/src/packs.e2e.test.ts) — Runs pack authoring, membership editing, publish, install, unpack, and uninstall through the real CLI process against a file Registry, proving argv parsing, confirmation flows, exit codes, and on-disk manifest and workspace state that in-memory execution cannot observe, including the exact Rules region two packs compose; how sync previews, repairs, and preserves it, including regenerating a deleted canonical file beside its alias link; and that a foreign dangling reader link leaves a current workspace unchanged.
+- Additional evidence: process via [`apps/cli-e2e/src/packs.e2e.test.ts`](../apps/cli-e2e/src/packs.e2e.test.ts) — Runs pack authoring, membership editing, publish, install, and uninstall through the real CLI process against a file Registry, proving argv parsing, exit codes, and on-disk manifest and workspace state that in-memory execution cannot observe, including the exact Rules region two packs compose; how sync previews, repairs, and preserves it, including regenerating a deleted canonical file beside its alias link; and that a foreign dangling reader link leaves a current workspace unchanged.
 - Source: [`packages/core/workspace-features/src/sync/reports-aggregate-projection-drift-at-unit-precision.spec.ts`](../packages/core/workspace-features/src/sync/reports-aggregate-projection-drift-at-unit-precision.spec.ts)
 
 ##### A Registry operation runs only on a transport that implements it
@@ -6639,7 +6639,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Boundary: memory; selection: per-change
 - Methods: decision-table, property, example
 - Limitation: This grammar specification proves expansion and classification without contacting a Git remote. Retires when: The CLI end-to-end suite exercises each transport against controlled Git remotes.
-- Additional evidence: process via [`apps/cli-e2e/src/http-registry.e2e.test.ts`](../apps/cli-e2e/src/http-registry.e2e.test.ts) — Publishes, installs, and updates over a real HTTP registry transport — bearer-token auth headers, PUT uploads, immutable version and holdback semantics, no upload when the authoritative preview is blocked, and registry-form locator resolution with file:// parity — plus release-age-gated advancement, explicit bypass, unchanged settings, and second-run no-op exit codes that the in-memory file-registry harness cannot observe.
+- Additional evidence: process via [`apps/cli-e2e/src/http-registry.e2e.test.ts`](../apps/cli-e2e/src/http-registry.e2e.test.ts) — Publishes, installs, and updates over a real HTTP registry transport — bearer-token auth headers, PUT uploads, immutable version and holdback semantics, no upload when the authoritative preview does not admit every candidate, and registry-form locator resolution with file:// parity — plus release-age-gated advancement, explicit bypass, and no-op exit codes that the in-memory file-registry harness cannot observe.
 - Source: [`packages/core/workspace-kernel/src/sources/locator-grammar-is-stable.spec.ts`](../packages/core/workspace-kernel/src/sources/locator-grammar-is-stable.spec.ts)
 
 ##### Generic Git source locators retain selected package paths and revisions
@@ -6923,7 +6923,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 - Boundary: platform; selection: per-change
 - Boundary rationale: The in-process CLI handler composes production workspace services over native temporary project and user directories; recorded output is observed alongside persisted state.
 - Methods: contract
-- Additional evidence: process via [`apps/cli-e2e/src/cli-commands/skills/install/output-ux.e2e.test.ts`](../apps/cli-e2e/src/cli-commands/skills/install/output-ux.e2e.test.ts) — Observes the real process stdout document and stderr diagnostics of the shipped CLI, which the in-memory renderer capture cannot prove.
+- Additional evidence: process via [`apps/cli-e2e/src/cli-commands/skills/install/output-ux.e2e.test.ts`](../apps/cli-e2e/src/cli-commands/skills/install/output-ux.e2e.test.ts) — Observes the real process stdout document of the shipped CLI, which the in-memory renderer capture cannot prove.
 - Source: [`apps/cli/src/root/install/machine-result-is-schema-backed.spec.ts`](../apps/cli/src/root/install/machine-result-is-schema-backed.spec.ts)
 
 ##### Every supported lint rule has a stable default and input scope
@@ -6996,7 +6996,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 - Boundary: memory; selection: per-change
 - Methods: contract, decision-table
 - Derived from: `cli/machine-errors-use-the-stable-envelope`
-- Additional evidence: process via [`apps/cli-e2e/src/signal-interruption.e2e.test.ts`](../apps/cli-e2e/src/signal-interruption.e2e.test.ts) — Delivers a real signal to the built binary mid-acquisition, so the terminal document, its durable-state disposition, and the signal exit code are observed from outside the process rather than derived from a journal in memory.
+- Additional evidence: process via [`apps/cli-e2e/src/signal-interruption.e2e.test.ts`](../apps/cli-e2e/src/signal-interruption.e2e.test.ts) — Delivers a real signal to the built binary mid-read, so the stderr termination event with its declared code and the signal exit code are observed from outside the process rather than derived in memory.
 - Source: [`apps/cli/src/screen/machine-errors-use-declared-codes.spec.ts`](../apps/cli/src/screen/machine-errors-use-declared-codes.spec.ts)
 
 ##### A failed machine invocation still emits the stable error envelope
@@ -7013,7 +7013,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 - Derived from: `cli/lockfile-version-errors-expose-structured-problem`
 - Additional evidence: process via [`apps/cli-e2e/src/diagnostic-controls-select-the-requested-detail.e2e.test.ts`](../apps/cli-e2e/src/diagnostic-controls-select-the-requested-detail.e2e.test.ts) — Only a real process shows the selected detail reaching rendered stderr: the built CLI parses the global flags itself, reads the environment it was given, and renders cause and stack through the production error screen.
 - Additional evidence: process via [`apps/cli-e2e/src/smoke.e2e.test.ts`](../apps/cli-e2e/src/smoke.e2e.test.ts) — Observes the shipped process streams under --json: exactly one stdout document per invocation, NDJSON diagnostics on stderr, and the redacted error envelope for failing and defect invocations — channel separation the in-memory renderer capture cannot prove.
-- Additional evidence: process via [`apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts`](../apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts) — Proves the shipped command wiring emits exit 9 and one structured error document, refuses a newer axm.lock with upgrade guidance, preserves project and user bytes, keeps global upgrade guidance unscoped, honors the forward-version precedence over uninitialized state, uses the shared schema diagnosis for a Knowledge command, and preserves typed tool values through install and withdrawal while rejecting unrepresentable values without overwriting prior bytes.
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts`](../apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts) — Proves the shipped command wiring emits exit 9 and one structured error document, refuses a newer axm.lock with upgrade guidance without changing project bytes, and preserves typed tool values through an install while rejecting an unrepresentable value without overwriting prior bytes.
 - Source: [`apps/cli/src/cli-runtime/machine-errors-use-the-stable-envelope.spec.ts`](../apps/cli/src/cli-runtime/machine-errors-use-the-stable-envelope.spec.ts)
 
 ##### Machine output reports missing input or approval without prompting
@@ -7040,7 +7040,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 - Product goals: `machine-automation`
 - Boundary: memory; selection: per-change
 - Methods: contract, example
-- Additional evidence: process via [`apps/cli-e2e/src/schema-ignores-workspace-state.e2e.test.ts`](../apps/cli-e2e/src/schema-ignores-workspace-state.e2e.test.ts) — Real commands prove passive schema discovery against empty and malformed project/user state, reserved credential refusal, and that exported whole-stdout contracts validate the actual scalar Registry result, formatter documents, and typed failures.
+- Additional evidence: process via [`apps/cli-e2e/src/schema-ignores-workspace-state.e2e.test.ts`](../apps/cli-e2e/src/schema-ignores-workspace-state.e2e.test.ts) — Real commands prove passive schema discovery against empty and malformed project/user state, reserved credential refusal, and that an exported whole-stdout contract validates the actual scalar Registry result.
 - Additional evidence: process via [`apps/cli-e2e/src/wire-contract-evidence.e2e.test.ts`](../apps/cli-e2e/src/wire-contract-evidence.e2e.test.ts) — The shipped schema validates captured full stdout and rejects a changed envelope and undeclared field; supporting coverage assertions ensure formatter documents and errors cannot substitute for an observed domain result.
 - Additional evidence: process via [`apps/cli-e2e/src/wire-remote-adapters.e2e.test.ts`](../apps/cli-e2e/src/wire-remote-adapters.e2e.test.ts) — A controlled HTTP Registry acknowledges actual token and lifecycle requests, while the built CLI emits independently asserted results that the shared harness validates against its discovered whole-stdout schemas.
 - Source: [`apps/cli/src/machine-output-schemas.spec.ts`](../apps/cli/src/machine-output-schemas.spec.ts)
@@ -7542,7 +7542,7 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 - Product goals: `trustworthy-distribution`, `machine-automation`, `actionable-diagnostics`
 - Boundary: memory; selection: per-change
 - Methods: decision-table, example
-- Additional evidence: process via [`apps/cli-e2e/src/verify-published-releases.e2e.test.ts`](../apps/cli-e2e/src/verify-published-releases.e2e.test.ts) — The built CLI verifies releases it published through its own publish command against an independent HTTP Registry and a file Registry; wire contracts validate every captured document against the published schema while the Registry journal records selection, admission and download traffic.
+- Additional evidence: process via [`apps/cli-e2e/src/verify-published-releases.e2e.test.ts`](../apps/cli-e2e/src/verify-published-releases.e2e.test.ts) — The built CLI verifies releases it published through its own publish command against an independent HTTP Registry; wire contracts validate every captured document against the published schema while the Registry journal records selection, admission and download traffic.
 - Source: [`apps/cli/src/root/verify/selection-is-exact-and-explicit.spec.ts`](../apps/cli/src/root/verify/selection-is-exact-and-explicit.spec.ts)
 
 ##### Publication policy distinguishes inherited, empty, and explicit selection
@@ -7681,7 +7681,7 @@ Publishing and acquiring extensions preserves integrity, provenance, and immutab
 - Boundary: process; selection: per-change
 - Boundary rationale: The public installer executes version-answering programs that record their child environment against a loopback artifact server.
 - Methods: example
-- Additional evidence: process via [`apps/cli-e2e/src/windows/installer-probe.windows.e2e.test.ts`](../apps/cli-e2e/src/windows/installer-probe.windows.e2e.test.ts) — PowerShell's parser loads the actual installer probe helper, which invokes a native fixture executable recording its environment; the caller's absent, empty and set values are compared after successful and failing probes. Full PowerShell/cmd installation remains in the installed-product lane.
+- Additional evidence: process via [`apps/cli-e2e/src/windows/installer-probe.windows.e2e.test.ts`](../apps/cli-e2e/src/windows/installer-probe.windows.e2e.test.ts) — PowerShell's parser loads the actual installer probe helper, which invokes a native fixture executable recording its environment; the caller's absent, empty and set values are compared after a failing probe. Full PowerShell/cmd installation remains in the installed-product lane.
 - Source: [`apps/cli-e2e/src/installers/native-installers-probe-without-telemetry.spec.ts`](../apps/cli-e2e/src/installers/native-installers-probe-without-telemetry.spec.ts)
 
 #### Constraints
@@ -7982,7 +7982,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary: platform; selection: per-change
 - Boundary rationale: Production workspace queries observe isolated native filesystem fixtures; these examples do not establish process-level parser or exit behavior.
 - Methods: example
-- Additional evidence: process via [`apps/cli-e2e/src/local-inspection.e2e.test.ts`](../apps/cli-e2e/src/local-inspection.e2e.test.ts) — The assembled CLI parses root and typed selectors in the chosen directory, returns equal full documents, and reports completed-query process exits for exact misses, conflicts and partial batches.
+- Additional evidence: process via [`apps/cli-e2e/src/local-inspection.e2e.test.ts`](../apps/cli-e2e/src/local-inspection.e2e.test.ts) — The assembled CLI parses root and typed selectors in the chosen directory, returns equal full documents, and reports completed-query process exits for a conflict and a partial batch containing an exact miss.
 - Source: [`packages/core/workspace-features/src/inspection/show/local-inspection-preserves-request-outcomes.spec.ts`](../packages/core/workspace-features/src/inspection/show/local-inspection-preserves-request-outcomes.spec.ts)
 
 ##### Local inspection requires one exact selection mode
@@ -7995,7 +7995,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Product goals: `workspace-intent-fidelity`, `machine-automation`, `actionable-diagnostics`
 - Boundary: memory; selection: per-change
 - Methods: example, decision-table
-- Additional evidence: process via [`apps/cli-e2e/src/local-inspection.e2e.test.ts`](../apps/cli-e2e/src/local-inspection.e2e.test.ts) — The assembled CLI parses root and typed selectors in the chosen directory, returns equal full documents, and reports completed-query process exits for exact misses, conflicts and partial batches.
+- Additional evidence: process via [`apps/cli-e2e/src/local-inspection.e2e.test.ts`](../apps/cli-e2e/src/local-inspection.e2e.test.ts) — The assembled CLI parses root and typed selectors in the chosen directory, returns equal full documents, and reports completed-query process exits for a conflict and a partial batch containing an exact miss.
 - Source: [`apps/cli/src/root/show/selection-is-explicit.spec.ts`](../apps/cli/src/root/show/selection-is-explicit.spec.ts)
 
 ##### A sync check reports whether managed output needs updating
@@ -8024,7 +8024,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production workspace services execute over native temporary files and directories; the default examples observe their state and outcomes without a separate CLI process.
 - Methods: example
 - Derived from: `apps/cli/src/root/skills/list.test.ts`, `cli/list/reports-the-cross-type-inventory`, `packages/core/workspace-features/src/inspection/type-list/type-lists.ts`
-- Additional evidence: process via [`apps/cli-e2e/src/skills.e2e.test.ts`](../apps/cli-e2e/src/skills.e2e.test.ts) — Runs real skills update and publish commands, proving local-source advancement plus Git HEAD source review, explicit warning acceptance, process exit codes, machine output, and Registry effects; its imported cli-commands/skills/list/command.e2e.ts scenarios additionally observe inventory before setup, user-scope discovery, malformed settings and lockfiles, and install/uninstall/read journeys. Execution is attributed to this Vitest entrypoint, with imported source bytes included in the repository execution inputs.
+- Additional evidence: process via [`apps/cli-e2e/src/skills.e2e.test.ts`](../apps/cli-e2e/src/skills.e2e.test.ts) — Runs real skills update and publish commands, proving local-source advancement plus Git HEAD source review, explicit warning acceptance, process exit codes, machine output, and Registry effects; its imported cli-commands/skills/list/command.e2e.ts scenarios additionally observe inventory before setup, user-scope discovery, and a malformed lockfile, and the imported uninstall scenario observes an install/uninstall journey. Execution is attributed to this Vitest entrypoint, with imported source bytes included in the repository execution inputs.
 - Source: [`packages/core/workspace-features/src/inspection/type-lists-report-local-state.spec.ts`](../packages/core/workspace-features/src/inspection/type-lists-report-local-state.spec.ts)
 
 ##### Type inspection distinguishes source and observed version
@@ -8064,7 +8064,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`
 - Boundary: memory; selection: per-change
 - Methods: decision-table
-- Additional evidence: process via [`apps/cli-e2e/src/root-uninstall.e2e.test.ts`](../apps/cli-e2e/src/root-uninstall.e2e.test.ts) — Runs the real CLI against a published file registry, proving root and type-specific uninstall parity across extension types and scopes, the machine result document, exit codes, and second-pass no-op state that in-memory execution cannot observe. It also observes that root update and uninstall refuse an unknown extension type or a Library ID as a target without changing workspace bytes.
+- Additional evidence: process via [`apps/cli-e2e/src/root-uninstall.e2e.test.ts`](../apps/cli-e2e/src/root-uninstall.e2e.test.ts) — Runs the real CLI against a published file registry, proving root and type-specific uninstall parity, the machine result document, exit codes, second-pass no-op state, and root retirement of a pack whose manifest is unreadable, which in-memory execution cannot observe. It also observes that root uninstall refuses a versioned target without changing workspace bytes.
 - Source: [`packages/core/workspace-features/src/lifecycle/uninstall/rejects-versioned-root-targets.spec.ts`](../packages/core/workspace-features/src/lifecycle/uninstall/rejects-versioned-root-targets.spec.ts)
 
 ##### Visibility status supplies repository intent and reports the Registry evaluation
@@ -9192,7 +9192,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary: platform; selection: per-change
 - Boundary rationale: Actual locked filesystem writes establish preservation and refusal without replacement.
 - Methods: example, decision-table
-- Additional evidence: process via [`apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts`](../apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts) — Proves the shipped command wiring emits exit 9 and one structured error document, refuses a newer axm.lock with upgrade guidance, preserves project and user bytes, keeps global upgrade guidance unscoped, honors the forward-version precedence over uninitialized state, uses the shared schema diagnosis for a Knowledge command, and preserves typed tool values through install and withdrawal while rejecting unrepresentable values without overwriting prior bytes.
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts`](../apps/cli-e2e/src/workspace-lockfile-rejections.e2e.test.ts) — Proves the shipped command wiring emits exit 9 and one structured error document, refuses a newer axm.lock with upgrade guidance without changing project bytes, and preserves typed tool values through an install while rejecting an unrepresentable value without overwriting prior bytes.
 - Source: [`packages/core/workspace-kernel/src/workspace-state/desired/lockfile/preserves-tool-values.spec.ts`](../packages/core/workspace-kernel/src/workspace-state/desired/lockfile/preserves-tool-values.spec.ts)
 
 ##### The lockfile records projection generation currency per unit

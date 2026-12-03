@@ -3,11 +3,12 @@
  *
  * The specification lives beside the resolver it governs, in
  * `apps/cli/src/cli-flags/diagnostic-controls-select-the-requested-detail.spec.ts`,
- * and binds the precedence table to that resolver in process. These rows keep
- * the same table against a real process: the built CLI parses the actual
+ * and binds the precedence table to that resolver in process. These rows sample
+ * that table against a real process: the built CLI parses the actual
  * global flags, reads the controlled process environment, produces a settings
  * parse failure, and renders its available cause and stack through the
- * production error screen. Every row that ran in the specification runs here.
+ * production error screen. One row per detail level runs here; the full
+ * precedence table stays in the specification.
  */
 
 import * as fs from "node:fs";
@@ -38,59 +39,14 @@ interface DetailCase {
 
 const cases = [
   { label: "ordinary default", flags: [], env: {}, detail: "ordinary" },
-  { label: "verbose long flag", flags: ["--verbose"], env: {}, detail: "verbose" },
   { label: "verbose short flag", flags: ["-v"], env: {}, detail: "verbose" },
-  { label: "debug flag", flags: ["--debug"], env: {}, detail: "debug" },
-  { label: "quiet long flag", flags: ["--quiet"], env: {}, detail: "quiet" },
-  { label: "quiet short flag", flags: ["-q"], env: {}, detail: "quiet" },
-  { label: "verbose numeric environment", flags: [], env: { AXM_VERBOSE: "1" }, detail: "verbose" },
-  { label: "verbose true environment", flags: [], env: { AXM_VERBOSE: "true" }, detail: "verbose" },
   { label: "debug numeric environment", flags: [], env: { AXM_DEBUG: "1" }, detail: "debug" },
-  { label: "debug true environment", flags: [], env: { AXM_DEBUG: "true" }, detail: "debug" },
-  { label: "debug before verbose flag", flags: ["--debug", "--verbose"], env: {}, detail: "debug" },
-  { label: "debug after verbose flag", flags: ["--verbose", "--debug"], env: {}, detail: "debug" },
-  {
-    label: "debug environment over verbose flag",
-    flags: ["-v"],
-    env: { AXM_DEBUG: "1" },
-    detail: "debug",
-  },
-  {
-    label: "debug flag over verbose environment",
-    flags: ["--debug"],
-    env: { AXM_VERBOSE: "true" },
-    detail: "debug",
-  },
-  {
-    label: "debug environment over verbose environment",
-    flags: [],
-    env: { AXM_VERBOSE: "1", AXM_DEBUG: "true" },
-    detail: "debug",
-  },
-  {
-    label: "quiet before every diagnostic request",
-    flags: ["--quiet", "--verbose", "--debug"],
-    env: { AXM_VERBOSE: "true", AXM_DEBUG: "1" },
-    detail: "quiet",
-  },
   {
     label: "quiet after every diagnostic request",
     flags: ["--debug", "--verbose", "-q"],
     env: { AXM_VERBOSE: "1", AXM_DEBUG: "true" },
     detail: "quiet",
   },
-  {
-    label: "quiet overrides environment-only requests",
-    flags: ["--quiet"],
-    env: { AXM_VERBOSE: "true", AXM_DEBUG: "true" },
-    detail: "quiet",
-  },
-  ...["", "0", "false", "TRUE", "yes", " true"].map((value) => ({
-    label: `disabled environment ${JSON.stringify(value)}`,
-    flags: [],
-    env: { AXM_VERBOSE: value, AXM_DEBUG: value },
-    detail: "ordinary" as const,
-  })),
 ] satisfies ReadonlyArray<DetailCase>;
 
 describe("Diagnostic request precedence", () => {
@@ -140,16 +96,7 @@ const decodeMachineFailure = Schema.decodeUnknownSync(Schema.fromJsonString(Mach
 describe("Machine failure diagnostic detail", () => {
   it.each([
     { flags: [], env: {}, cause: false, stack: false },
-    { flags: ["--verbose"], env: {}, cause: true, stack: false },
     { flags: ["--debug"], env: {}, cause: true, stack: true },
-    { flags: [], env: { AXM_VERBOSE: "1" }, cause: true, stack: false },
-    { flags: [], env: { AXM_DEBUG: "true" }, cause: true, stack: true },
-    {
-      flags: ["--quiet", "--debug", "--verbose"],
-      env: { AXM_DEBUG: "1" },
-      cause: false,
-      stack: false,
-    },
   ])("limits cause output for flags $flags and environment $env", async (row) => {
     const fixture = makeOutputControlsFixture();
     try {

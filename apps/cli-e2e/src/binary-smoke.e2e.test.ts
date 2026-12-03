@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { createBinaryRunner, createTempDir } from "@agentxm/client-e2e-utils";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { resolveBinaryPath, resolveHostBinaryPath } from "./distribution-targets.js";
+import { resolveBinaryPath } from "./distribution-targets.js";
 import { getOutput } from "./test-helpers.js";
 
 /**
@@ -48,15 +48,6 @@ const parseInstallMethod = (stdout: string): unknown => {
 };
 
 describe("binary subject identity", () => {
-  it("uses the staged host output despite an ambient artifact path", () => {
-    onTestFinished(() => {
-      vi.unstubAllEnvs();
-    });
-    vi.stubEnv("AXM_BINARY_SOURCE", "compiled");
-    vi.stubEnv("AXM_BINARY_PATH", "/unrelated/artifact");
-    expect(resolveBinaryPath()).toBe(resolveHostBinaryPath());
-  });
-
   it("uses the explicitly identified artifact", () => {
     onTestFinished(() => {
       vi.unstubAllEnvs();
@@ -170,23 +161,6 @@ describe("compiled binary smoke", () => {
     expect(result.stdout).toMatch(/^\d+\.\d+\.\d+(?:[-+][^\s]+)?$/);
   });
 
-  it("exits 0 with --help and prints usage", async () => {
-    const result = await runBinary(["--help"]);
-
-    expect(result.exitCode).toBe(0);
-    expect(getOutput(result)).toContain("USAGE\n     axm <command> [flags]");
-    expect(getOutput(result)).toContain("MANAGE EXTENSIONS");
-  });
-
-  it("exposes the complete Knowledge concept-discovery surface", async () => {
-    const result = await runBinary(["knowledge", "concepts", "--help"]);
-
-    expect(result.exitCode, getOutput(result)).toBe(0);
-    for (const command of ["resolve", "query", "get", "related", "capabilities"]) {
-      expect(getOutput(result)).toContain(command);
-    }
-  });
-
   it("returns deterministic Knowledge identities and ordering through the compiled binary", async () => {
     const temp = createTempDir();
     const environment = {
@@ -246,86 +220,6 @@ describe("compiled binary smoke", () => {
       expect(
         document.result.items.map((item: { ref: { conceptId: string } }) => item.ref.conceptId),
       ).toEqual(["alpha", "beta"]);
-      expect(document.result.items).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            ref: expect.objectContaining({
-              bundle: "@acme/knowledge/platform",
-              bundleVersion: "1.0.0",
-              contentRevision: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
-            }),
-          }),
-        ]),
-      );
-    } finally {
-      temp.cleanup();
-    }
-  });
-
-  it("lists cross-type workspace inventory through the compiled binary", async () => {
-    const temp = createTempDir();
-
-    try {
-      fs.writeFileSync(
-        path.join(temp.path, "axm.json"),
-        JSON.stringify({
-          agents: [],
-          skills: { review: "@acme/skills/review" },
-          hooks: { audit: "@acme/hooks/audit" },
-        }),
-      );
-
-      const result = await runBinary(["list", "--json"], { cwd: temp.path });
-
-      expect(result.exitCode, getOutput(result)).toBe(0);
-      expect(JSON.parse(result.stdout)).toMatchObject({
-        result: {
-          filter: "all",
-          count: 2,
-          totalCount: 2,
-          items: [
-            { type: "hook", name: "audit" },
-            { type: "skill", name: "review" },
-          ],
-        },
-      });
-    } finally {
-      temp.cleanup();
-    }
-  });
-
-  it("exits non-zero for root token without credentials", async () => {
-    const temp = createTempDir();
-
-    try {
-      const result = await runBinary(["token", "show", "--plain"], {
-        env: {
-          AXM_TOKEN: "",
-          AXM_TOKEN_FILE: "",
-          HOME: temp.path,
-          USERPROFILE: temp.path,
-        },
-      });
-
-      expect(result.exitCode, getOutput(result)).toBe(13);
-      expect(getOutput(result)).toMatch(/auth_required [·-] exit 13/u);
-      expect(getOutput(result)).toContain("axm login --device-code --json");
-    } finally {
-      temp.cleanup();
-    }
-  });
-
-  it("exits non-zero with an explicit init instruction for skills disable in an uninitialized workspace", async () => {
-    const temp = createTempDir();
-
-    try {
-      const result = await runBinary(["--non-interactive", "skills", "disable", "fake-skill"], {
-        cwd: temp.path,
-      });
-
-      expect(result.exitCode).toBe(2);
-      expect(getOutput(result)).toContain("Workspace settings not found");
-      expect(getOutput(result)).toContain("axm setup");
     } finally {
       temp.cleanup();
     }

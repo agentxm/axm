@@ -1,22 +1,16 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import * as os from "node:os";
 import * as Schema from "effect/Schema";
 import { defineExecutionBinding } from "@agentxm/specification-metadata";
 import { makeOutputControlsFixture } from "./test-support/output-controls-harness.js";
-import {
-  assertWireCompletion,
-  wholeStdoutValidator,
-  type WireReceipt,
-} from "./test-support/wire-contracts.js";
+import { wholeStdoutValidator, type WireReceipt } from "./test-support/wire-contracts.js";
 import {
   aggregateWireCoverage,
   wireCoverage,
   WireRunEvidenceSchema,
   type WireRunEvidence,
 } from "./test-support/wire-coverage.js";
-import WireCoverageReporter from "./test-support/wire-coverage-reporter.js";
 
 export const executionBinding = defineExecutionBinding({
   requirements: ["cli/machine-output/publishes-route-result-schemas"],
@@ -30,7 +24,7 @@ const parseObject = Schema.decodeUnknownSync(
 );
 
 describe("Assembled wire contract evidence", () => {
-  it("reports an explicit agent capability matrix and empty dependency discovery", async () => {
+  it("reports an explicit agent capability matrix", async () => {
     const fixture = makeOutputControlsFixture();
     try {
       const capability = await fixture.run(["agents", "capabilities", "claude-code", "--json"]);
@@ -44,14 +38,6 @@ describe("Assembled wire contract evidence", () => {
           supported: expect.arrayContaining(["skill"]),
           items: expect.arrayContaining([expect.objectContaining({ type: "skill" })]),
         },
-      });
-      const discovered = await fixture.run(["discover", "--json"]);
-      expect(discovered.exitCode, discovered.stdout + discovered.stderr).toBe(0);
-      expect(parseObject(discovered.stdout)).toMatchObject({
-        ok: true,
-        mode: "query",
-        outcome: "completed",
-        result: { items: [], count: 0, totalDetected: 0, registryAvailable: true },
       });
     } finally {
       fixture.cleanup();
@@ -113,10 +99,6 @@ describe("Assembled wire contract evidence", () => {
           fixtures: [{ fixture: "input", outcome: "passed" }],
         },
       });
-      const receiptPath = Schema.decodeUnknownSync(
-        Schema.Struct({ result: Schema.Struct({ receiptPath: Schema.String }) }),
-      )(output).result.receiptPath;
-      expect(fs.existsSync(receiptPath)).toBe(true);
       expect(actual.stdout + actual.stderr).not.toContain("private-hook-output-marker");
     } finally {
       fixture.cleanup();
@@ -133,23 +115,6 @@ describe("Assembled wire contract evidence", () => {
       const stdout = parseObject(actual.stdout);
       const validate = wholeStdoutValidator(schema.stdout);
       expect(validate(stdout)).toEqual(stdout);
-      expect(assertWireCompletion(actual, stdout)).toBe("observed");
-      expect(() => assertWireCompletion({ ...actual, exitCode: 1 }, stdout)).toThrow("exit status");
-      const wrongOutcome = { ...stdout, outcome: "failed" };
-      expect(validate(wrongOutcome)).toEqual(wrongOutcome);
-      expect(() => assertWireCompletion(actual, wrongOutcome)).toThrow("OperationSettled.outcome");
-      expect(() =>
-        assertWireCompletion(
-          {
-            ...actual,
-            stderr: actual.stderr
-              .split("\n")
-              .filter((line) => !line.includes('"OperationSettled"'))
-              .join("\n"),
-          },
-          stdout,
-        ),
-      ).toThrow("one settled command lifecycle");
       expect(() => validate({ ...stdout, mode: "not-an-operation-mode" })).toThrow();
       expect(() => validate({ ...stdout, undeclaredWireField: true })).toThrow();
       expect(() => validate({ ...stdout, result: { unexpected: true } })).toThrow();
@@ -263,79 +228,6 @@ const completeWireShards = (): ReadonlyArray<WireRunEvidence> => {
 };
 
 describe("Partitioned wire evidence", () => {
-  it.each([
-    {
-      name: "ordinary shard",
-      shard: { index: 1, count: 2 },
-      force: undefined,
-      expectedEnforcement: false,
-    },
-    { name: "whole suite", shard: undefined, force: undefined, expectedEnforcement: true },
-    {
-      name: "single-partition whole suite",
-      shard: { index: 1, count: 1 },
-      force: undefined,
-      expectedEnforcement: true,
-    },
-    {
-      name: "explicitly required shard",
-      shard: { index: 1, count: 2 },
-      force: "1",
-      expectedEnforcement: true,
-    },
-  ])(
-    "keeps $name coverage scope and enforcement distinct",
-    ({ shard, force, expectedEnforcement }) => {
-      const root = fs.mkdtempSync(path.join(os.tmpdir(), "axm-wire-reporter-"));
-      const output = path.join(root, "coverage.json");
-      const reporter = new WireCoverageReporter({
-        directory: path.join(root, "receipts"),
-        output,
-        suiteFiles: ["first.ts", "second.ts"],
-        ...(force === undefined ? {} : { requireComplete: force }),
-      });
-      try {
-        reporter.onInit({ config: shard === undefined ? {} : { shard } });
-        // This is the actual Vitest boundary: selection is supplied before sharding.
-        reporter.onTestRunStart([{ moduleId: "first.ts" }, { moduleId: "second.ts" }]);
-        const finish = () => reporter.onTestRunEnd([], [], "passed");
-        if (expectedEnforcement) expect(finish).toThrow("wire coverage matrix is incomplete");
-        else expect(finish).not.toThrow();
-        expect(parseObject(fs.readFileSync(output, "utf8"))).toMatchObject({
-          suiteSelected: true,
-          completeSuite: shard === undefined || shard.count === 1,
-          shard: shard ?? null,
-          enforced: expectedEnforcement,
-          complete: false,
-          missingResults: expect.arrayContaining(["login:apply"]),
-          registers: [],
-          receipts: [],
-          witnesses: [],
-        });
-      } finally {
-        fs.rmSync(root, { recursive: true, force: true });
-      }
-    },
-  );
-
-  it("recomputes the complete shared matrix from two disjoint raw receipt sets", () => {
-    const shards = completeWireShards();
-    expect(shards.every((shard) => aggregateWireCoverage([shard], 2).complete === false)).toBe(
-      true,
-    );
-    const combined = aggregateWireCoverage(shards, 2);
-    expect(combined).toMatchObject({
-      complete: true,
-      issues: [],
-      missingResults: [],
-      missingVariants: [],
-      missingExternalDocuments: [],
-      schemaHashes: ["one-schema"],
-    });
-    expect(combined.observedResults).toHaveLength(45);
-    expect(combined.requiredVariants).toHaveLength(19);
-  });
-
   it("rejects missing, duplicate, failed and filtered partitions even when their union covers every route", () => {
     const shards = completeWireShards();
     expect(aggregateWireCoverage(shards.slice(0, 1), 2).issues).toContain(

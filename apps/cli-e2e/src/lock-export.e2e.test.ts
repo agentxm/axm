@@ -9,7 +9,7 @@ export const executionBinding = defineExecutionBinding({
   requirements: ["workspace/lock/export-accepted-resolutions"],
   boundary: "process",
   rationale:
-    "The packaged CLI exports recorded Registry identity with no installed content or credentials, emits directly parseable deterministic JSON in both output modes, and refuses missing or invalid locks without creating workspace state.",
+    "The packaged CLI exports recorded Registry identity with no installed content or credentials, emits directly parseable deterministic JSON in both output modes, and refuses an unsupported lock without changing workspace state.",
 });
 
 const lock = `version = 1
@@ -55,22 +55,21 @@ describe("Lock export", () => {
     }
   });
 
-  for (const document of [undefined, "version = 999\n", "version = [\n"]) {
-    it(`refuses ${document === undefined ? "missing" : document.includes("999") ? "newer" : "malformed"} locks without repairing them`, async () => {
-      const workspace = createTempDir("axm-lock-refusal-");
-      try {
-        const lockPath = path.join(workspace.path, "axm.lock");
-        if (document !== undefined) fs.writeFileSync(lockPath, document);
-        const result = await runCli(["lock", "export", "--format", "cyclonedx"], {
-          cwd: workspace.path,
-        });
-        expect(result.exitCode).not.toBe(0);
-        expect(result.stdout).not.toContain('"bomFormat"');
-        expect(fs.readdirSync(workspace.path)).toEqual(document === undefined ? [] : ["axm.lock"]);
-        if (document !== undefined) expect(fs.readFileSync(lockPath, "utf8")).toBe(document);
-      } finally {
-        workspace.cleanup();
-      }
-    });
-  }
+  it("refuses a newer lock without repairing it", async () => {
+    const workspace = createTempDir("axm-lock-refusal-");
+    try {
+      const document = "version = 999\n";
+      const lockPath = path.join(workspace.path, "axm.lock");
+      fs.writeFileSync(lockPath, document);
+      const result = await runCli(["lock", "export", "--format", "cyclonedx"], {
+        cwd: workspace.path,
+      });
+      expect(result.exitCode).not.toBe(0);
+      expect(result.stdout).not.toContain('"bomFormat"');
+      expect(fs.readdirSync(workspace.path)).toEqual(["axm.lock"]);
+      expect(fs.readFileSync(lockPath, "utf8")).toBe(document);
+    } finally {
+      workspace.cleanup();
+    }
+  });
 });

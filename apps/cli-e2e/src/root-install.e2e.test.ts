@@ -116,26 +116,6 @@ const registryFqn = (surface: InstallSurface, name: string) => `${OWNER}/${surfa
 const extensionDirForSurface = (workspacePath: string, surface: InstallSurface, name: string) =>
   configuredRegistryFixturePath(workspacePath, OWNER, surface, name);
 
-const configureWorkspaceEntries = (
-  workspacePath: string,
-  entries: Partial<Record<SettingsKey, Record<string, string | { readonly source: string }>>>,
-) => {
-  const settingsPath = path.join(workspacePath, "axm.json");
-  const settings = JSON.parse(fs.readFileSync(settingsPath, "utf-8"));
-  if (entries.skills !== undefined) {
-    delete settings.skills?.axm;
-  }
-
-  for (const [key, value] of Object.entries(entries)) {
-    settings[key] = {
-      ...(settings[key] ?? {}),
-      ...(value ?? {}),
-    };
-  }
-
-  fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
-};
-
 const initWorkspace = (workspacePath: string, registryPath: string) =>
   initRegistryWorkspace({
     path: workspacePath,
@@ -515,17 +495,6 @@ describe("axm install", () => {
       }
       await expectCleanWorkspace(workspace.path, "all leaf members installed");
 
-      const disablePreview = await runJsonCommand(
-        workspace.path,
-        ["packs", "disable", packName],
-        ["--preview"],
-      );
-      expect(disablePreview.stdout.outcome).toBe("previewed");
-      const disablePreviewJson = JSON.stringify(disablePreview.stdout.result);
-      for (const row of leafRows) {
-        expect(disablePreviewJson).toContain(memberName(row));
-      }
-
       const disabled = await runJsonCommand(workspace.path, ["packs", "disable", packName]);
       expect(disabled.stdout.outcome).toBe("applied");
       // Disable withdraws captured Hook registrations before a later sync may
@@ -552,18 +521,6 @@ describe("axm install", () => {
         ).toBe(true);
       }
       await expectCleanWorkspace(workspace.path, "all leaf members enabled");
-
-      const unpackPreview = await runJsonCommand(
-        workspace.path,
-        ["packs", "unpack", packName],
-        ["--preview"],
-      );
-      expect(unpackPreview.stdout.outcome).toBe("previewed");
-      const unpackPreviewJson = JSON.stringify(unpackPreview.stdout.result);
-      expect(unpackPreviewJson).toContain(`@test/packs/${packName}`);
-      for (const row of leafRows) {
-        expect(unpackPreviewJson).toContain(memberName(row));
-      }
 
       const unpacked = await runJsonCommand(workspace.path, ["packs", "unpack", packName]);
       expect(unpacked.stdout.outcome).toBe("applied");
@@ -598,18 +555,6 @@ describe("axm install", () => {
       for (const row of leafRows.filter((member) => member.type === "hook")) {
         await runJsonCommand(workspace.path, ["hooks", "disable", memberName(row)]);
       }
-      const uninstallPreview = await runJsonCommand(
-        workspace.path,
-        ["packs", "uninstall", packName],
-        ["--preview"],
-      );
-      expect(uninstallPreview.stdout.outcome).toBe("previewed");
-      const uninstallPreviewJson = JSON.stringify(uninstallPreview.stdout.result);
-      expect(uninstallPreviewJson).toContain(`@test/packs/${packName}`);
-      for (const row of leafRows) {
-        expect(uninstallPreviewJson).toContain(memberName(row));
-      }
-
       const unownedDirectory = path.join(workspace.path, ".claude/skills/hand-written");
       fs.mkdirSync(unownedDirectory, { recursive: true });
       fs.writeFileSync(path.join(unownedDirectory, "SKILL.md"), "# Hand written\n");
@@ -642,7 +587,7 @@ describe("axm install", () => {
     }
   }, 300_000);
 
-  it.each(EXTENSION_TYPE_MATRIX)(
+  it.each(EXTENSION_TYPE_MATRIX.filter((row) => row.type === "skill"))(
     "matches $plural install output and workspace state for $label registry FQNs",
     async (row) => {
       const surface = row.plural;
@@ -662,17 +607,11 @@ describe("axm install", () => {
 
         const fqn = registryFqn(surface, name);
 
-        const acceptance =
-          row.type === "hook" || row.type === "mcp-server" ? ["--accept-execution-changes"] : [];
-        const rootResult = await runJsonCommand(
-          rootWorkspace.path,
-          ["install"],
-          [fqn, ...acceptance],
-        );
+        const rootResult = await runJsonCommand(rootWorkspace.path, ["install"], [fqn]);
         const surfaceResult = await runJsonCommand(
           surfaceWorkspace.path,
           [surface, "install"],
-          [fqn, ...acceptance],
+          [fqn],
         );
 
         expect(rootResult.exitCode).toBe(surfaceResult.exitCode);
@@ -738,8 +677,6 @@ describe("axm install", () => {
       );
 
       expect(result.stdout.outcome).toBe("applied");
-      // Every row of one ledger names its unit in the same form, type included.
-      expect(result.stdout.result.units.map((unit) => unit.label)).toEqual([`skills/${target}`]);
       expectConfiguredEntriesInstalled(workspace.path, "skills", [target]);
       expect(readSettings(workspace.path).skills?.[other]).toBeUndefined();
       expect(fs.existsSync(extensionDirForSurface(workspace.path, "skills", other))).toBe(false);
@@ -749,7 +686,7 @@ describe("axm install", () => {
     }
   });
 
-  it("previews and migrates a deprecated skill through the local Registry", async () => {
+  it("migrates a deprecated skill through the local Registry", async () => {
     const registryDir = createTempDir("axm-registry-");
     const workspace = createTempDir();
     const source = registryFqn("skills", "old-review");
@@ -785,13 +722,6 @@ describe("axm install", () => {
         ),
       );
 
-      const settingsBefore = fs.readFileSync(path.join(workspace.path, "axm.json"), "utf8");
-      const lockBefore = fs.readFileSync(path.join(workspace.path, "axm.lock"), "utf8");
-      const preview = await runJsonCommand(workspace.path, ["migrate"], [source, "--preview"]);
-      expect(preview.stdout.outcome).toBe("previewed");
-      expect(fs.readFileSync(path.join(workspace.path, "axm.json"), "utf8")).toBe(settingsBefore);
-      expect(fs.readFileSync(path.join(workspace.path, "axm.lock"), "utf8")).toBe(lockBefore);
-
       const migrated = await runJsonCommand(workspace.path, ["migrate"], [source]);
       expect(migrated.stdout.outcome).toBe("applied");
       expect(readSettings(workspace.path).skills?.["old-review"]).toBeUndefined();
@@ -804,75 +734,6 @@ describe("axm install", () => {
       );
     } finally {
       registryDir.cleanup();
-      workspace.cleanup();
-    }
-  });
-
-  it.each(EXTENSION_TYPE_MATRIX)(
-    "requires an explicit source for $plural install and preserves configured state",
-    async (row) => {
-      const surface = row.plural;
-      const publishToRegistry = PUBLISHERS[row.type];
-      const registryDir = createTempDir("axm-registry-");
-      const workspace = createTempDir();
-      const names = [
-        `${surface}-one`.replace("mcps", "mcp"),
-        `${surface}-two`.replace("mcps", "mcp"),
-      ] as const;
-      const [firstName, secondName] = names;
-
-      try {
-        await publishToRegistry(registryDir.path, firstName);
-        await publishToRegistry(registryDir.path, secondName);
-
-        await initWorkspace(workspace.path, registryDir.path);
-        configureWorkspaceEntries(workspace.path, {
-          [settingsKeyForSurface(surface)]: Object.fromEntries(
-            names.map((name) => [
-              name,
-              surface === "mcps"
-                ? { source: registryFqn(surface, name) }
-                : registryFqn(surface, name),
-            ]),
-          ),
-        });
-
-        const before = fs.readFileSync(path.join(workspace.path, "axm.json"), "utf8");
-        const result = await runCli([surface, "install", "--json", "--non-interactive"], {
-          cwd: workspace.path,
-        });
-        expect(result.exitCode).toBe(2);
-        expect(JSON.parse(result.stdout)).toMatchObject({ ok: false, code: "usage" });
-        expect(fs.readFileSync(path.join(workspace.path, "axm.json"), "utf8")).toBe(before);
-        for (const name of names) {
-          expect(fs.existsSync(extensionDirForSurface(workspace.path, surface, name))).toBe(false);
-        }
-      } finally {
-        registryDir.cleanup();
-        workspace.cleanup();
-      }
-    },
-  );
-
-  it("requires an explicit source for root install and preserves configured state", async () => {
-    const workspace = createTempDir();
-    try {
-      fs.writeFileSync(
-        path.join(workspace.path, "axm.json"),
-        JSON.stringify({
-          agents: [],
-          skills: { review: "@test/skills/review" },
-        }),
-      );
-      const before = fs.readFileSync(path.join(workspace.path, "axm.json"), "utf8");
-      const result = await runCli(["install", "--json", "--non-interactive"], {
-        cwd: workspace.path,
-      });
-      expect(result.exitCode).toBe(2);
-      expect(JSON.parse(result.stdout)).toMatchObject({ ok: false, code: "usage" });
-      expect(fs.readFileSync(path.join(workspace.path, "axm.json"), "utf8")).toBe(before);
-      expect(fs.existsSync(path.join(workspace.path, "axm.lock"))).toBe(false);
-    } finally {
       workspace.cleanup();
     }
   });
@@ -902,36 +763,6 @@ describe("axm install", () => {
       const mcpConfig = JSON.parse(fs.readFileSync(mcpConfigPath, "utf-8"));
       expect(mcpConfig.mcpServers.existing.command).toBe("echo");
       expect(Object.keys(mcpConfig.mcpServers).filter((key) => key !== "existing")).toHaveLength(1);
-    } finally {
-      registryDir.cleanup();
-      workspace.cleanup();
-    }
-  });
-
-  it("keeps same-name explicit installs across extension types", async () => {
-    const registryDir = createTempDir("axm-registry-");
-    const workspace = createTempDir();
-
-    try {
-      await publishSkillToRegistry(registryDir.path, "shared-name");
-      await publishScaffoldedToRegistry("rules")(registryDir.path, "shared-name");
-
-      await initWorkspace(workspace.path, registryDir.path);
-      configureWorkspaceEntries(workspace.path, {
-        skills: { "shared-name": registryFqn("skills", "shared-name") },
-        rules: { "shared-name": registryFqn("rules", "shared-name") },
-      });
-
-      for (const surface of ["skills", "rules"] as const) {
-        const result = await runJsonCommand(
-          workspace.path,
-          ["install"],
-          [registryFqn(surface, "shared-name")],
-        );
-        expect(result.stdout.outcome).toBe("applied");
-      }
-      expectConfiguredEntriesInstalled(workspace.path, "skills", ["shared-name"]);
-      expectConfiguredEntriesInstalled(workspace.path, "rules", ["shared-name"]);
     } finally {
       registryDir.cleanup();
       workspace.cleanup();

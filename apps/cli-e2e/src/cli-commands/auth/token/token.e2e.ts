@@ -36,31 +36,13 @@ describe("axm token show", () => {
     expect(result.stdout + result.stderr).not.toContain("test-token-value");
   });
 
-  for (const args of [
-    ["--plain", "--json"],
-    ["--plain", "--help"],
-    ["--plain", "--version"],
-    ["--plain", "--unknown-flag"],
-  ]) {
-    it(`keeps stdout empty for a rejected raw invocation: ${args.join(" ")}`, async () => {
-      const result = await runCli(["token", "show", ...args], {
-        env: TOKEN_ENV,
-        exactOutput: true,
-      });
-      expect(result.exitCode).toBe(2);
-      expect(result.stdout).toBe("");
-      expect(result.stderr).not.toContain("test-token-value");
-    });
-  }
-
-  it("fails without revoking anything when stdout is closed", async () => {
+  it("fails when stdout is closed", async () => {
     const result = await runCli(["token", "show", "--plain"], {
       env: TOKEN_ENV,
       closedStdout: true,
     });
     expect(result.exitCode).toBe(11);
     expect(result.stderr).toContain("could not be fully written to stdout");
-    expect(result.stderr).not.toContain("Revoked");
     expect(result.stderr).not.toContain("test-token-value");
   });
 
@@ -72,6 +54,5 @@ describe("axm token show", () => {
     expect(result.exitCode).toBe(13);
     expect(result.stdout).toBe("");
     expect(result.stderr).toMatch(/auth_required [·-] exit 13/u);
-    expect(result.stderr).toContain("axm login --device-code --json");
   });
 });

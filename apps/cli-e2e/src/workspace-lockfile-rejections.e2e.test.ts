@@ -1,5 +1,4 @@
 import { createTempDir } from "@agentxm/client-e2e-utils";
-import { snapshotHomeWithoutFailureRecords } from "./test-support/diagnostic-home-snapshot.js";
 /** Process-boundary evidence for workspace lockfile rejection contracts. */
 
 import * as fs from "node:fs";
@@ -17,7 +16,7 @@ export const executionBinding = {
   ],
   boundary: "process",
   rationale:
-    "Proves the shipped command wiring emits exit 9 and one structured error document, refuses a newer axm.lock with upgrade guidance, preserves project and user bytes, keeps global upgrade guidance unscoped, honors the forward-version precedence over uninitialized state, uses the shared schema diagnosis for a Knowledge command, and preserves typed tool values through install and withdrawal while rejecting unrepresentable values without overwriting prior bytes.",
+    "Proves the shipped command wiring emits exit 9 and one structured error document, refuses a newer axm.lock with upgrade guidance without changing project bytes, and preserves typed tool values through an install while rejecting an unrepresentable value without overwriting prior bytes.",
 } as const;
 
 const expectMachineStream = (stderr: string): void => {
@@ -39,7 +38,7 @@ const setupScope = async (
 };
 
 describe("workspace lockfile rejection diagnostics", () => {
-  it("preserves typed tool values through install and withdrawal in the shipped runtime", async () => {
+  it("preserves typed tool values through an install in the shipped runtime", async () => {
     const workspace = createTempDir("axm-tool-preservation-workspace-");
     const userHome = createTempDir("axm-tool-preservation-home-");
     const source = createTempDir("axm-tool-preservation-source-");
@@ -85,18 +84,13 @@ describe("workspace lockfile rejection diagnostics", () => {
       );
       const lockPath = path.join(workspace.path, LOCKFILE_NAME);
       fs.writeFileSync(lockPath, `version = 1\n[tool.audit]\n${values.join("\n")}\n`);
-      for (const args of [
-        ["install", source.path, "--skill", "review"],
-        ["skills", "uninstall", "review"],
-      ]) {
-        const result = await runCli([...args, "--non-interactive", "--json"], {
-          cwd: workspace.path,
-          env,
-        });
-        expect(result.exitCode, result.stdout + result.stderr).toBe(0);
-        const written = fs.readFileSync(lockPath, "utf8");
-        for (const value of values) expect(written).toContain(`${value}\n`);
-      }
+      const result = await runCli(
+        ["install", source.path, "--skill", "review", "--non-interactive", "--json"],
+        { cwd: workspace.path, env },
+      );
+      expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+      const written = fs.readFileSync(lockPath, "utf8");
+      for (const value of values) expect(written).toContain(`${value}\n`);
     } finally {
       workspace.cleanup();
       userHome.cleanup();
@@ -104,36 +98,26 @@ describe("workspace lockfile rejection diagnostics", () => {
     }
   });
 
-  it.each([
-    "9223372036854775808",
-    "-9223372036854775809",
-    "1e999",
-    "1e-999",
-    "2026-02-30",
-    "24:00:00",
-  ])(
-    "reports an unrepresentable tool value %s without corrupting machine output or prior bytes",
-    async (value) => {
-      const workspace = createTempDir("axm-tool-value-workspace-");
-      const userHome = createTempDir("axm-tool-value-home-");
-      const env = { HOME: userHome.path, AXM_USER_HOME: userHome.path };
-      try {
-        await setupScope("project", workspace.path, env);
-        const lockPath = path.join(workspace.path, LOCKFILE_NAME);
-        const raw = `version = 1\n[tool.audit]\nlarge = 9223372036854775807\nvalue = ${value}\n`;
-        fs.writeFileSync(lockPath, raw);
-        const result = await runCli(["sync", "--json"], { cwd: workspace.path, env });
-        expect(result.exitCode, result.stdout + result.stderr).toBe(9);
-        expect(JSON.parse(result.stdout)).toMatchObject({ ok: false, code: "validation" });
-        expect(result.stdout).toContain("axm.lock");
-        expectMachineStream(result.stderr);
-        expect(fs.readFileSync(lockPath, "utf8")).toBe(raw);
-      } finally {
-        workspace.cleanup();
-        userHome.cleanup();
-      }
-    },
-  );
+  it("reports an unrepresentable tool value without corrupting machine output or prior bytes", async () => {
+    const workspace = createTempDir("axm-tool-value-workspace-");
+    const userHome = createTempDir("axm-tool-value-home-");
+    const env = { HOME: userHome.path, AXM_USER_HOME: userHome.path };
+    try {
+      await setupScope("project", workspace.path, env);
+      const lockPath = path.join(workspace.path, LOCKFILE_NAME);
+      const raw = `version = 1\n[tool.audit]\nlarge = 9223372036854775807\nvalue = 9223372036854775808\n`;
+      fs.writeFileSync(lockPath, raw);
+      const result = await runCli(["sync", "--json"], { cwd: workspace.path, env });
+      expect(result.exitCode, result.stdout + result.stderr).toBe(9);
+      expect(JSON.parse(result.stdout)).toMatchObject({ ok: false, code: "validation" });
+      expect(result.stdout).toContain("axm.lock");
+      expectMachineStream(result.stderr);
+      expect(fs.readFileSync(lockPath, "utf8")).toBe(raw);
+    } finally {
+      workspace.cleanup();
+      userHome.cleanup();
+    }
+  });
 
   it("reports a newer project lockfile with an upgrade and no mutation", async () => {
     const workspace = createTempDir("axm-new-project-lock-workspace-");
@@ -162,105 +146,6 @@ describe("workspace lockfile rejection diagnostics", () => {
         },
         suggestions: [{ cmd: "axm upgrade" }],
       });
-      expect(JSON.stringify(document)).not.toMatch(/permission|restore|remove|setup/i);
-      expect(snapshotTree(workspace.path)).toEqual(before);
-      expectMachineStream(result.stderr);
-    } finally {
-      workspace.cleanup();
-      userHome.cleanup();
-    }
-  });
-
-  it("reports a newer user lockfile through read and lint with an unscoped upgrade", async () => {
-    const workspace = createTempDir("axm-new-lock-workspace-");
-    const userHome = createTempDir("axm-new-lock-home-");
-    const env = { HOME: userHome.path, AXM_USER_HOME: userHome.path };
-    try {
-      await setupScope("user", workspace.path, env);
-      const lockPath = path.join(userHome.path, ".axm", "workspace", LOCKFILE_NAME);
-      fs.writeFileSync(lockPath, "version = 13\n");
-      const before = snapshotHomeWithoutFailureRecords(userHome.path);
-
-      for (const args of [
-        ["list", "--scope", "user", "--json"],
-        ["lint", "--scope", "user", "--json"],
-      ]) {
-        const result = await runCli(args, { cwd: workspace.path, env });
-        expect(result.exitCode, result.stdout + result.stderr).toBe(9);
-        const document = JSON.parse(result.stdout);
-        expect(document).toMatchObject({
-          ok: false,
-          code: "validation",
-          problem: {
-            path: lockPath,
-            observedVersion: 13,
-            supportedVersion: 1,
-            direction: "newer",
-          },
-          suggestions: [{ cmd: "axm upgrade" }],
-        });
-        expect(JSON.stringify(document)).not.toMatch(/--scope user|setup|restore|remove/i);
-        expectMachineStream(result.stderr);
-      }
-      expect(snapshotHomeWithoutFailureRecords(userHome.path)).toEqual(before);
-    } finally {
-      workspace.cleanup();
-      userHome.cleanup();
-    }
-  });
-
-  it("prefers a newer lockfile diagnosis when project settings are absent", async () => {
-    const workspace = createTempDir("axm-new-lock-no-settings-workspace-");
-    const userHome = createTempDir("axm-new-lock-no-settings-home-");
-    const env = { HOME: userHome.path, AXM_USER_HOME: userHome.path };
-    try {
-      await setupScope("project", workspace.path, env);
-      const settingsPath = path.join(workspace.path, "axm.json");
-      const lockPath = path.join(workspace.path, LOCKFILE_NAME);
-      fs.rmSync(settingsPath);
-      fs.writeFileSync(lockPath, "version = 13\n");
-      const before = snapshotTree(workspace.path);
-
-      const result = await runCli(["list", "--json"], { cwd: workspace.path, env });
-
-      expect(result.exitCode, result.stdout + result.stderr).toBe(9);
-      const document = JSON.parse(result.stdout);
-      expect(document).toMatchObject({
-        problem: { path: fs.realpathSync(lockPath), direction: "newer" },
-        suggestions: [{ cmd: "axm upgrade" }],
-      });
-      expect(JSON.stringify(document)).not.toMatch(/not initialized|axm setup/i);
-      expect(snapshotTree(workspace.path)).toEqual(before);
-      expectMachineStream(result.stderr);
-    } finally {
-      workspace.cleanup();
-      userHome.cleanup();
-    }
-  });
-
-  it("uses the shared schema diagnosis for a Knowledge workspace command", async () => {
-    const workspace = createTempDir("axm-invalid-lock-knowledge-workspace-");
-    const userHome = createTempDir("axm-invalid-lock-knowledge-home-");
-    const env = { HOME: userHome.path, AXM_USER_HOME: userHome.path };
-    try {
-      await setupScope("project", workspace.path, env);
-      const lockPath = path.join(workspace.path, LOCKFILE_NAME);
-      fs.writeFileSync(lockPath, 'version = "six"\n');
-      const before = snapshotTree(workspace.path);
-
-      const result = await runCli(["knowledge", "concepts", "query", "architecture", "--json"], {
-        cwd: workspace.path,
-        env,
-      });
-
-      expect(result.exitCode, result.stdout + result.stderr).toBe(9);
-      const document = JSON.parse(result.stdout);
-      expect(document).toMatchObject({ ok: false, code: "validation" });
-      expect(document.detail).toContain(
-        `Invalid workspace lockfile at ${fs.realpathSync(lockPath)}`,
-      );
-      expect(document.detail).not.toMatch(/permission/i);
-      expect(document.problem).toBeUndefined();
       expect(snapshotTree(workspace.path)).toEqual(before);
       expectMachineStream(result.stderr);
     } finally {

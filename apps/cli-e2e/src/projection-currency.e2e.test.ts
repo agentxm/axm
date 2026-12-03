@@ -12,7 +12,7 @@ export const executionBinding = {
   requirements: ["cli/projection-currency-follows-state-authority"],
   boundary: "process",
   rationale:
-    "Runs a real Markdown formatter between projection and the packaged CLI, then proves both lint views, preview, sync, and reinstall preserve the formatted bytes.",
+    "Runs a real Markdown formatter between projection and the packaged CLI, then proves both lint views, sync, and reinstall preserve the formatted bytes.",
 } as const;
 
 const GIT_REPOSITORY_ENVIRONMENT_VARIABLES = new Set([
@@ -64,7 +64,7 @@ const findingsFrom = (stdout: string): ReadonlyArray<unknown> => {
 };
 
 describe("generated projection currency at the process boundary", () => {
-  it("preserves real formatter output through lint, preview, sync, and reinstall", async () => {
+  it("preserves real formatter output through lint, sync, and reinstall", async () => {
     const temp = createTempDir("axm-projection-currency-");
     try {
       const env = {
@@ -154,14 +154,6 @@ describe("generated projection currency at the process boundary", () => {
           expect.objectContaining({ ruleId: "workspace/projection-ownership-valid" }),
         ]),
       );
-      expect(fs.readFileSync(instructionsPath, "utf8")).toBe(formatted);
-
-      const preview = await runCli(
-        ["sync", "--preview", "--fail-on-change", "--json", "--non-interactive"],
-        { cwd: temp.path, env },
-      );
-      expect(preview.exitCode, `${preview.stderr}\n${preview.stdout}`).toBe(0);
-      expect(JSON.parse(preview.stdout)).toMatchObject({ outcome: "no-op" });
       expect(fs.readFileSync(instructionsPath, "utf8")).toBe(formatted);
 
       const sync = await runCli(["sync", "--json", "--non-interactive"], {

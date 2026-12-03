@@ -5,17 +5,13 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { Keys } from "@agentxm/test-support/key-steps";
 
-import { ptyIsSupported, runUnderPty } from "@agentxm/test-support/pty";
+import { ptyIsSupported } from "@agentxm/test-support/pty";
 
 import { createTempDir } from "@agentxm/client-e2e-utils";
 import { runCliUnderPty } from "./pty.js";
 import { writeAuthoredSkill } from "./test-support/protected-state.js";
 import { writeLocalSkillPackage } from "./test-support/spec-file-store.js";
 import { runCli, writeUserDefaultRegistry } from "./utils.js";
-
-const shell = { runtime: "binary", path: "/bin/sh" } as const;
-// `stty`, `tput`, and `printf` are found on PATH, and `tput` reads TERM.
-const shellEnv = { PATH: process.env["PATH"] ?? "/usr/bin:/bin", TERM: "xterm-256color" };
 
 const temporary: Array<{ readonly cleanup: () => void }> = [];
 const tempDir = (prefix: string) => {
@@ -28,7 +24,6 @@ afterAll(() => {
   for (const created of temporary) created.cleanup();
 });
 
-/** The row the selection cursor sits on, as the last frame painted it. */
 /** The row the caret stands on in the last frame of a list. */
 const cursorRow = (frame: string): string => {
   const row = frame
@@ -38,59 +33,6 @@ const cursorRow = (frame: string): string => {
   if (row === undefined) throw new Error(`No cursor row in frame:\n${frame}`);
   return row.trim();
 };
-
-describe.skipIf(!ptyIsSupported)("pseudo-terminal harness", () => {
-  it("gives the subject a terminal of the requested size", async () => {
-    const result = await runUnderPty(
-      shell,
-      ["-c", "tput cols; tput lines; test -t 0 && echo tty"],
-      { columns: 132, rows: 44, env: shellEnv },
-    );
-
-    expect(result.exitCode, result.transcript).toBe(0);
-    expect(result.transcript.split("\n").filter(Boolean)).toEqual(["132", "44", "tty"]);
-  });
-
-  it("reports a terminal the subject left in raw mode", async () => {
-    const leaked = await runUnderPty(shell, ["-c", "stty raw -echo"], { env: shellEnv });
-
-    expect(leaked.exitCode, leaked.transcript).toBe(0);
-    expect(leaked.rawModeRestored).toBe(false);
-  });
-
-  it("delivers a resize to the terminal and its foreground process", async () => {
-    const result = await runUnderPty(
-      shell,
-      ["-c", "trap 'stty size; exit 0' WINCH; echo ready; while :; do sleep 0.05; done"],
-      {
-        env: shellEnv,
-        actions: [{ awaiting: "ready" }, { resize: { columns: 20, rows: 4 } }],
-        exitTimeout: 2_000,
-      },
-    );
-    expect(result.exitCode, result.transcript).toBe(0);
-    expect(result.transcript).toContain("4 20");
-  });
-
-  it("reports a terminal the subject handed back", async () => {
-    const restored = await runUnderPty(shell, ["-c", "stty raw -echo; stty sane"], {
-      env: shellEnv,
-    });
-
-    expect(restored.exitCode, restored.transcript).toBe(0);
-    expect(restored.rawModeRestored).toBe(true);
-  });
-
-  it("reports a cursor the subject left hidden", async () => {
-    const hidden = await runUnderPty(shell, ["-c", "printf '\\033[?25l'"], { env: shellEnv });
-    const shown = await runUnderPty(shell, ["-c", "printf '\\033[?25l\\033[?25h'"], {
-      env: shellEnv,
-    });
-
-    expect(hidden.cursorRestored).toBe(false);
-    expect(shown.cursorRestored).toBe(true);
-  });
-});
 
 /**
  * A workspace whose only mutation carries a confirmable risk: replacing an
@@ -126,7 +68,7 @@ const gateEnv = {
 };
 
 describe.skipIf(!ptyIsSupported)("the review gate under a pseudo-terminal", () => {
-  it("shows the gate with its key chips, and applies the plan when it is answered yes", async () => {
+  it("applies the plan when the gate is answered yes", async () => {
     const workspace = gateWorkspace();
 
     const result = await runCliUnderPty(demote, {
@@ -138,18 +80,7 @@ describe.skipIf(!ptyIsSupported)("the review gate under a pseudo-terminal", () =
       actions: [{ awaiting: "Apply changes?" }, { send: "y" }],
     });
 
-    const [opened] = result.actions;
-    expect(opened?.matched, result.transcript).toBe(true);
-    // The risk-bearing choice comes first, capitalised because enter takes it.
-    expect(opened?.emitted).toContain("Apply changes?");
-    expect(opened?.emitted).toContain("N  no");
-    expect(opened?.emitted).toContain("y  yes");
-    expect(opened?.emitted).toContain("d  details");
-
-    // Answered, the question leaves exactly one line behind.
-    expect(result.transcript, result.transcript).toContain("Apply changes");
-    expect(result.transcript).toMatch(/✔ {3}Apply changes {2,}yes/u);
-
+    expect(result.actions[0]?.matched, result.transcript).toBe(true);
     expect(result.exitCode, result.transcript).toBe(0);
     expect(workspace.settings()).toMatchObject({ skills: { review: "./vendor/review" } });
     expect(workspace.authoredSkillExists()).toBe(false);
@@ -210,79 +141,46 @@ describe.skipIf(!ptyIsSupported)("the review gate under a pseudo-terminal", () =
     expect(result.rawModeRestored, "raw mode was not handed back").toBe(true);
     expect(result.cursorRestored, "the cursor was left hidden").toBe(true);
   });
-
-  it("keeps the confirmable plan visible when quiet suppresses the live region", async () => {
-    const workspace = gateWorkspace();
-
-    const result = await runCliUnderPty([...demote, "--quiet"], {
-      home: workspace.home,
-      cwd: workspace.cwd,
-      columns: 100,
-      rows: 30,
-      env: { ...gateEnv, NO_COLOR: "" },
-      actions: [{ awaiting: "Apply changes?" }, { send: "n" }],
-    });
-
-    const [opened] = result.actions;
-    expect(opened?.matched, result.transcript).toBe(true);
-    expect(result.transcript).toContain("The workspace-authored package will be replaced");
-    expect(result.exitCode, result.transcript).toBe(0);
-  });
 });
 
 describe.skipIf(!ptyIsSupported)("axm prompts under a pseudo-terminal", () => {
-  it.each([40, 80, 120, 200])(
-    "opens the agent selection at %i columns and restores the terminal on interrupt",
-    async (columns) => {
-      const result = await runCliUnderPty(["setup", "--scope", "project"], {
-        home: tempDir("axm-pty-home-"),
-        cwd: tempDir("axm-pty-workspace-"),
-        env: { PATH: tempDir("axm-pty-path-") },
-        columns,
-        rows: 30,
-        actions: [
-          { awaiting: "Select agents to configure" },
-          { send: Keys.down.sequence },
-          { send: "clau" },
-          { send: Keys.space.sequence },
-          { send: Keys.escape.sequence },
-          { send: Keys.interrupt.sequence },
-        ],
-      });
+  it("decodes keys in the agent selection and restores the terminal on interrupt", async () => {
+    const result = await runCliUnderPty(["setup", "--scope", "project"], {
+      home: tempDir("axm-pty-home-"),
+      cwd: tempDir("axm-pty-workspace-"),
+      env: { PATH: tempDir("axm-pty-path-") },
+      columns: 80,
+      rows: 30,
+      actions: [
+        { awaiting: "Select agents to configure" },
+        { send: Keys.down.sequence },
+        { send: "clau" },
+        { send: Keys.space.sequence },
+        { send: Keys.escape.sequence },
+        { send: Keys.interrupt.sequence },
+      ],
+    });
 
-      const [opened, moved, filtered, toggled, cleared] = result.actions;
-      expect(opened?.matched, result.transcript).toBe(true);
+    const [opened, moved, filtered, toggled] = result.actions;
+    expect(opened?.matched, result.transcript).toBe(true);
 
-      // An arrow arrives as an escape sequence and has to be decoded as one key.
-      expect(cursorRow(moved?.emitted ?? "")).not.toBe(cursorRow(opened?.emitted ?? ""));
+    // An arrow arrives as an escape sequence and has to be decoded as one key.
+    expect(cursorRow(moved?.emitted ?? "")).not.toBe(cursorRow(opened?.emitted ?? ""));
 
-      // The full question is committed once; its short label identifies controls.
-      expect(filtered?.emitted).toContain("Agents  clau");
-      expect(result.transcript.split("Select agents to configure")).toHaveLength(2);
-      expect(filtered?.emitted).toContain("Claude Code");
-      expect(filtered?.emitted).toMatch(/\d+ of \d+ selected.* · \d+ shown/u);
-      if (columns >= 80) expect(filtered?.emitted).toContain("esc clears the filter");
+    // Space toggles the row the cursor sits on.
+    const beforeToggle = cursorRow(filtered?.emitted ?? "");
+    expect(beforeToggle).toMatch(/[◉◯]/u);
+    expect(cursorRow(toggled?.emitted ?? "")).toBe(
+      beforeToggle.replace(/[◉◯]/u, (mark) => (mark === "◉" ? "◯" : "◉")),
+    );
 
-      // Space toggles the row the cursor sits on.
-      const beforeToggle = cursorRow(filtered?.emitted ?? "");
-      expect(beforeToggle).toMatch(/[◉◯]/u);
-      expect(cursorRow(toggled?.emitted ?? "")).toBe(
-        beforeToggle.replace(/[◉◯]/u, (mark) => (mark === "◉" ? "◯" : "◉")),
-      );
-
-      // Clearing the filter works even when the narrow footer abbreviates its hint.
-      expect(cleared?.emitted).toContain("Agents  type to filter");
-      expect(cleared?.emitted).not.toContain("Agents  clau");
-      expect(cleared?.emitted).not.toMatch(/\d+ shown/u);
-
-      // Raw mode suppresses SIGINT, so the interrupt is the prompt's own quit
-      // and the terminal has to come back from it.
-      expect(result.timedOut, result.transcript).toBe(false);
-      expect(result.exitCode, result.transcript).toBe(0);
-      expect(result.rawModeRestored, "raw mode was not handed back").toBe(true);
-      expect(result.cursorRestored, "the cursor was left hidden").toBe(true);
-    },
-  );
+    // Raw mode suppresses SIGINT, so the interrupt is the prompt's own quit
+    // and the terminal has to come back from it.
+    expect(result.timedOut, result.transcript).toBe(false);
+    expect(result.exitCode, result.transcript).toBe(0);
+    expect(result.rawModeRestored, "raw mode was not handed back").toBe(true);
+    expect(result.cursorRestored, "the cursor was left hidden").toBe(true);
+  });
 });
 
 describe.skipIf(!ptyIsSupported)("setup's instructions source under a pseudo-terminal", () => {

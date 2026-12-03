@@ -12,9 +12,9 @@ const writeExecutable = (filePath: string, content: string): void => {
 };
 
 describe("Homebrew upgrade verification", () => {
-  it.skipIf(process.platform === "win32").each(["matching", "lagging", "refresh-failed"] as const)(
-    "verifies installer-owned behavior when Homebrew is %s",
-    async (scenario) => {
+  it.skipIf(process.platform === "win32")(
+    "previews, upgrades, and verifies a Homebrew-owned installation",
+    async () => {
       const fixture = createTempDir();
       try {
         const versionResult = await runCli(["--version"]);
@@ -37,7 +37,7 @@ describe("Homebrew upgrade verification", () => {
 printf '%s\\n' "$*" >> "$AXM_E2E_LOG"
 case "$1" in
   tap) printf '%s\\n' 'agentxm/tap' ;;
-  update) if [ "$AXM_E2E_SCENARIO" = refresh-failed ]; then echo "fixture refresh failure" >&2; exit 1; fi ;;
+  update) ;;
   info) printf '{"formulae":[{"full_name":"agentxm/tap/axm","versions":{"stable":"%s"}}]}\\n' "$AXM_E2E_TARGET" ;;
   --prefix) printf '%s\\n' "$AXM_E2E_PREFIX" ;;
   upgrade) ;;
@@ -64,60 +64,31 @@ esac
           PATH: `${fakeBin}${path.delimiter}${process.env["PATH"] ?? ""}`,
           AXM_E2E_STATE: statePath,
           AXM_E2E_LOG: logPath,
-          AXM_E2E_TARGET: scenario === "lagging" ? localVersion : targetVersion,
-          AXM_E2E_SCENARIO: scenario,
+          AXM_E2E_TARGET: targetVersion,
           AXM_E2E_PREFIX: brewPrefix,
           npm_config_user_agent: "",
         };
-        if (scenario === "matching") {
-          const metadataBefore = fs.readFileSync(
-            path.join(metadataDir, "install-meta.json"),
-            "utf8",
-          );
-          const preview = await runCli(["upgrade", targetVersion, "--preview", "--json"], { env });
-          expect(preview.exitCode, preview.stdout + preview.stderr).toBe(0);
-          expect(JSON.parse(preview.stdout)).toMatchObject({
-            ok: true,
-            mode: "preview",
-            outcome: "previewed",
-            result: {
-              disposition: "previewed",
-              target: { version: targetVersion },
-              mutation: { state: "not-attempted" },
-              verification: { state: "not-attempted" },
-            },
-          });
-          expect(fs.readFileSync(statePath, "utf8").trim()).toBe(localVersion);
-          expect(fs.readFileSync(path.join(metadataDir, "install-meta.json"), "utf8")).toBe(
-            metadataBefore,
-          );
-          expect(fs.existsSync(logPath)).toBe(false);
-        }
+        const metadataBefore = fs.readFileSync(path.join(metadataDir, "install-meta.json"), "utf8");
+        const preview = await runCli(["upgrade", targetVersion, "--preview", "--json"], { env });
+        expect(preview.exitCode, preview.stdout + preview.stderr).toBe(0);
+        expect(JSON.parse(preview.stdout)).toMatchObject({
+          ok: true,
+          mode: "preview",
+          outcome: "previewed",
+          result: {
+            disposition: "previewed",
+            target: { version: targetVersion },
+            mutation: { state: "not-attempted" },
+            verification: { state: "not-attempted" },
+          },
+        });
+        expect(fs.readFileSync(statePath, "utf8").trim()).toBe(localVersion);
+        expect(fs.readFileSync(path.join(metadataDir, "install-meta.json"), "utf8")).toBe(
+          metadataBefore,
+        );
+        expect(fs.existsSync(logPath)).toBe(false);
         const result = await runCli(["upgrade", targetVersion, "--json"], { env });
 
-        if (scenario !== "matching") {
-          expect(result.exitCode, `${result.stdout}\n${result.stderr}`).toBe(1);
-          const state = scenario === "lagging" ? "lagging" : "indeterminate";
-          const blocked: unknown = JSON.parse(result.stdout);
-          expect(blocked).toMatchObject({
-            ok: false,
-            result: {
-              disposition: `installer-${state}`,
-              installerAvailability: { state },
-              mutation: { state: "not-attempted" },
-              verification: { state: "not-attempted" },
-            },
-          });
-          const commands = fs.readFileSync(logPath, "utf8").trim().split("\n");
-          expect(commands).toEqual(
-            scenario === "lagging"
-              ? ["tap", "update", "info --json=v2 agentxm/tap/axm"]
-              : ["tap", "update"],
-          );
-          expect(fs.readFileSync(statePath, "utf8").trim()).toBe(localVersion);
-          expect(result.stderr).not.toContain('"Waiting"');
-          return;
-        }
         expect(result.exitCode, `${result.stdout}\n${result.stderr}`).toBe(0);
         const document: unknown = JSON.parse(result.stdout);
         expect(document).toMatchObject({

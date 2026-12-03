@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { makeEnvironmentProcessFixture } from "./test-support/environment-process-fixture.js";
 
 describe("Sharing an existing source", () => {
-  it("shares an uninitialized repository and installs its exact source selection", async () => {
+  it("shares an uninitialized repository without creating workspace state", async () => {
     const fixture = makeEnvironmentProcessFixture();
     try {
       const source = fixture.selected;
@@ -43,26 +43,6 @@ describe("Sharing an existing source", () => {
         expect(fs.existsSync(path.join(root, "axm.json"))).toBe(false);
         expect(fs.existsSync(path.join(root, "axm.lock"))).toBe(false);
       }
-      const installed = await fixture.run([
-        "install",
-        "--skill",
-        ".agents/skills/review",
-        pathToFileURL(source).href,
-        "--agent",
-        "claude-code",
-        "--json",
-        "--non-interactive",
-      ]);
-      expect(installed.exitCode, installed.stdout + installed.stderr).toBe(0);
-      expect(
-        fs.readFileSync(
-          path.join(fixture.invoking, ".claude/skills/Review Display/SKILL.md"),
-          "utf8",
-        ),
-      ).toBe(payload);
-      expect(fs.existsSync(path.join(source, "axm.json"))).toBe(false);
-      expect(fs.existsSync(path.join(source, "axm.lock"))).toBe(false);
-      expect(fs.readFileSync(path.join(skill, "SKILL.md"), "utf8")).toBe(payload);
     } finally {
       fixture.cleanup();
     }

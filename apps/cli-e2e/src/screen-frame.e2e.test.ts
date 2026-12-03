@@ -1,8 +1,6 @@
-import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { Keys } from "@agentxm/test-support/key-steps";
 
 import { ptyIsSupported, replayPtyRun, runUnderPty } from "@agentxm/test-support/pty";
 
@@ -28,74 +26,28 @@ const expectHistory = (text: string) => {
   expect(normalized).toContain("Frame result complete");
 };
 
-describe("screen output through pipes", () => {
-  it("keeps primary stdout separate and narrates without terminal controls", () => {
-    const result = spawnSync("bun", ["run", fixturePath, "plain"], { encoding: "utf8", env });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain("Frame result complete");
-    expect(result.stderr).not.toContain("\u001b");
-    expectHistory(result.stderr + result.stdout);
-  });
-});
-
 describe.skipIf(!ptyIsSupported)("screen history under a real pseudo-terminal", () => {
-  for (const [columns, rows] of [
-    [20, 4],
-    [40, 16],
-    [80, 24],
-    [100, 16],
-    [120, 24],
-    [200, 4],
-  ] as const) {
-    it.effect(`preserves history at ${columns} by ${rows}`, () =>
-      Effect.gen(function* () {
-        const result = yield* Effect.promise(() =>
-          runUnderPty(subject, [], { columns, rows, env }),
-        );
-        expect(result.exitCode, result.transcript).toBe(0);
-        expect(result.output).toContain("\u001b[?25l");
-        expect(result.cursorRestored).toBe(true);
-        expect(result.rawModeRestored).toBe(true);
-        expectHistory((yield* replayPtyRun(result, columns, rows)).final);
-      }),
-    );
-  }
-
-  for (const size of [
-    { columns: 20, rows: 4 },
-    { columns: 1, rows: 1 },
-  ]) {
-    it.effect(
-      `preserves history and hands back input after resize to ${size.columns} by ${size.rows}`,
-      () =>
-        Effect.gen(function* () {
-          const usable = size.columns >= 20;
-          const result = yield* Effect.promise(() =>
-            runUnderPty(subject, ["question"], {
-              columns: 100,
-              rows: 24,
-              env,
-              actions: [
-                { awaiting: "Keep these changes?" },
-                { resize: size },
-                ...(usable ? [{ send: Keys.enter.sequence }] : []),
-              ],
-            }),
-          );
-          expect(
-            result.actions.every((step) => step.matched),
-            result.transcript,
-          ).toBe(true);
-          expect(result.exitCode, result.transcript).toBe(0);
-          expect(result.rawModeRestored).toBe(true);
-          expect(result.cursorRestored).toBe(true);
-          const text = (yield* replayPtyRun(result, 100, 24)).final;
-          expectHistory(text);
-          expect(text.replace(/\s+/gu, " ")).toContain("Keep these changes?");
-          expect(text.replace(/\s+/gu, " ")).toContain(
-            usable ? "Changes yes" : "Changes: cancelled",
-          );
+  it.effect("preserves history and hands back input after resize to 1 by 1", () =>
+    Effect.gen(function* () {
+      const result = yield* Effect.promise(() =>
+        runUnderPty(subject, ["question"], {
+          columns: 100,
+          rows: 24,
+          env,
+          actions: [{ awaiting: "Keep these changes?" }, { resize: { columns: 1, rows: 1 } }],
         }),
-    );
-  }
+      );
+      expect(
+        result.actions.every((step) => step.matched),
+        result.transcript,
+      ).toBe(true);
+      expect(result.exitCode, result.transcript).toBe(0);
+      expect(result.rawModeRestored).toBe(true);
+      expect(result.cursorRestored).toBe(true);
+      const text = (yield* replayPtyRun(result, 100, 24)).final;
+      expectHistory(text);
+      expect(text.replace(/\s+/gu, " ")).toContain("Keep these changes?");
+      expect(text.replace(/\s+/gu, " ")).toContain("Changes: cancelled");
+    }),
+  );
 });

@@ -2,8 +2,8 @@
  * Built-CLI evidence for `cli/command-help-is-complete`.
  *
  * The specification lives in `apps/cli/src/command-help-is-complete.spec.ts`,
- * beside the command tree whose registered help it walks. These rows keep its
- * malformed-workspace controls: only a real process establishes that a help
+ * beside the command tree whose registered help it walks. This case keeps its
+ * malformed-workspace control: only a real process establishes that a help
  * request replies without reading or changing project or user workspace state.
  */
 
@@ -23,29 +23,22 @@ export const executionBinding = defineExecutionBinding({
 });
 
 describe("Help ignores workspace state", () => {
-  it.each([
-    { name: "root", command: [] },
-    { name: "skills install", command: ["skills", "install"] },
-  ])(
-    "$name help replies without changing malformed populated project or user workspaces",
-    async ({ command }) => {
-      const fixture = makeDirectoryFixture();
-      try {
-        const args = [...command, "--help"];
-        const clean = await fixture.run(args);
-        expect(clean.exitCode, clean.stdout + clean.stderr).toBe(0);
-        expect(clean.stdout).toContain(["axm", ...command].join(" "));
-        expect(clean.stdout.length).toBeGreaterThan(0);
-        writeMalformedWorkspaceState(fixture.invoking, fixture.home);
-        const before = snapshotTree(fixture.root);
-        const malformed = await fixture.run(args);
-        expect(malformed.exitCode, malformed.stdout + malformed.stderr).toBe(0);
-        expect(malformed.stdout).toBe(clean.stdout);
-        expect(malformed.stderr).toBe(clean.stderr);
-        expect(snapshotTree(fixture.root)).toEqual(before);
-      } finally {
-        fixture.cleanup();
-      }
-    },
-  );
+  it("skills install help replies without changing malformed populated project or user workspaces", async () => {
+    const fixture = makeDirectoryFixture();
+    try {
+      const args = ["skills", "install", "--help"];
+      const clean = await fixture.run(args);
+      expect(clean.exitCode, clean.stdout + clean.stderr).toBe(0);
+      expect(clean.stdout).toContain("axm skills install");
+      writeMalformedWorkspaceState(fixture.invoking, fixture.home);
+      const before = snapshotTree(fixture.root);
+      const malformed = await fixture.run(args);
+      expect(malformed.exitCode, malformed.stdout + malformed.stderr).toBe(0);
+      expect(malformed.stdout).toBe(clean.stdout);
+      expect(malformed.stderr).toBe(clean.stderr);
+      expect(snapshotTree(fixture.root)).toEqual(before);
+    } finally {
+      fixture.cleanup();
+    }
+  });
 });

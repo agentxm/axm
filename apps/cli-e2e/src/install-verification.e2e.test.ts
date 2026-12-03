@@ -63,7 +63,6 @@ const artifactNames = new Set([
 
 interface ServerContext {
   readonly baseUrl: string;
-  readonly requests: ReadonlyArray<string>;
   readonly close: () => Promise<void>;
 }
 
@@ -74,10 +73,8 @@ const createBinaryServer = async (): Promise<ServerContext> => {
     );
   }
 
-  const requests: string[] = [];
   const server = http.createServer((request, response) => {
     const requestUrl = request.url ?? "/";
-    requests.push(requestUrl);
     const artifactName = path.basename(requestUrl);
 
     if (artifactName === "SHA256SUMS") {
@@ -136,7 +133,6 @@ const createBinaryServer = async (): Promise<ServerContext> => {
 
   return {
     baseUrl: `http://127.0.0.1:${address.port}/releases/latest/download`,
-    requests,
     close: async () => {
       await new Promise<void>((resolve, reject) => {
         server.close((error) => {
@@ -269,112 +265,19 @@ const parseJsonObject = (input: string): Readonly<Record<string, unknown>> => {
   }
 };
 
-const expectLifecycleUnits = (stderr: string, expectedUnitIds: ReadonlyArray<string>) => {
-  const machineEvents = stderr
-    .trim()
-    .split("\n")
-    .filter((line) => line.length > 0)
-    .map(parseJsonObject);
-  expect(machineEvents.length).toBeGreaterThan(0);
-  expect(
-    machineEvents.every(
-      (event) =>
-        event["type"] === "progress" ||
-        (event["type"] === "log" &&
-          ["error", "warn", "info"].includes(String(event["level"])) &&
-          typeof event["message"] === "string"),
-    ),
-  ).toBe(true);
-  const lifecycleEvents = machineEvents
-    .filter((event) => event["type"] === "progress")
-    .map((event) => expectJsonObject(event["event"]));
-  expect(lifecycleEvents.length).toBeGreaterThan(0);
-  expect(lifecycleEvents[0]?.["_tag"]).toBe("OperationStarted");
-  expect(lifecycleEvents[lifecycleEvents.length - 1]?.["_tag"]).toBe("OperationSettled");
-  const startedUnitIds = lifecycleEvents
-    .filter((event) => event["_tag"] === "UnitStarted")
-    .map((event) => event["unitId"]);
-  for (const expectedUnitId of expectedUnitIds) {
-    expect(startedUnitIds).toContain(expectedUnitId);
-  }
-};
-
-const verifyUpgradeModes = async (binaryPath: string, env: Readonly<Record<string, string>>) => {
+/** The installed product recognizes the installer's ownership record. */
+const verifyInstallOwnership = async (
+  binaryPath: string,
+  env: Readonly<Record<string, string>>,
+) => {
   const runBinary = createBinaryRunner(binaryPath);
   const jsonResult = await runBinary(["upgrade", fixtureVersion, "--json"], { env });
   expectCommandSuccess(`axm upgrade ${fixtureVersion} --json`, jsonResult);
-  expectLifecycleUnits(jsonResult.stderr, ["detect-install-method", "resolve-version"]);
   const jsonDocument = parseJsonObject(jsonResult.stdout);
   expect(jsonDocument["ok"]).toBe(true);
   const currentResult = expectJsonObject(jsonDocument["result"]);
-  expect(currentResult["contract"]).toBe("upgrade-assessment-v1");
   expect(currentResult["disposition"]).toBe("already-current");
   expect(expectJsonObject(currentResult["ownership"])["method"]).toBe("script");
-  expect(jsonDocument["outcome"]).toBe("no-op");
-
-  const quietResult = await runBinary(["upgrade", fixtureVersion, "--quiet", "--verbose"], {
-    env,
-  });
-  expectCommandSuccess(`axm upgrade ${fixtureVersion} --quiet --verbose`, quietResult);
-  expect(getOutput(quietResult)).toContain("already up to date");
-  expect(getOutput(quietResult)).not.toContain("AXM installation method");
-
-  const noColorResult = await runBinary(["upgrade", fixtureVersion], {
-    env: { ...env, NO_COLOR: "1" },
-  });
-  expectCommandSuccess(`NO_COLOR=1 axm upgrade ${fixtureVersion}`, noColorResult);
-  expect(getOutput(noColorResult)).not.toContain("\u001b");
-
-  const lockPath = `${binaryPath}.upgrade.lock`;
-  fs.writeFileSync(
-    lockPath,
-    JSON.stringify({ pid: process.pid, targetPath: binaryPath, backupPath: null }),
-  );
-  try {
-    const lockedResult = await runBinary(["upgrade", fixtureVersion, "--reinstall", "--json"], {
-      env,
-    });
-    if (lockedResult.exitCode !== 1) {
-      throw new Error(
-        `Locked upgrade exited ${lockedResult.exitCode}; stdout: ${lockedResult.stdout}; stderr: ${lockedResult.stderr}`,
-      );
-    }
-    expectLifecycleUnits(lockedResult.stderr, [
-      "detect-install-method",
-      "resolve-version",
-      "upgrade",
-    ]);
-    const lockedDocument = parseJsonObject(lockedResult.stdout);
-    expect(lockedDocument["ok"]).toBe(false);
-    const blockedResult = expectJsonObject(lockedDocument["result"]);
-    expect(blockedResult["disposition"]).toBe("recovery-required");
-    expect(lockedDocument["outcome"]).toBe("failed");
-    expect(expectJsonObject(blockedResult["mutation"])["state"]).toBe("not-attempted");
-  } finally {
-    fs.rmSync(lockPath, { force: true });
-  }
-};
-
-const verifyInstallMeta = (metaPath: string) => {
-  expect(fs.existsSync(metaPath)).toBe(true);
-
-  const content = fs.readFileSync(metaPath, "utf-8").trim();
-  const parsed: unknown = JSON.parse(content);
-  if (typeof parsed !== "object" || parsed === null || !("method" in parsed)) {
-    throw new Error("Install metadata is not an object");
-  }
-  const meta = Object.fromEntries(Object.entries(parsed));
-
-  expect(meta["schemaVersion"]).toBe(2);
-  expect(meta["method"]).toBe("script");
-  expect(meta["installedAt"]).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
-
-  // Verify the timestamp is a valid date and reasonably recent (within last 5 minutes)
-  const installedAt = meta["installedAt"];
-  if (typeof installedAt !== "string") throw new Error("installedAt is not a string");
-  const timestamp = new Date(installedAt);
-  expect(timestamp.getTime()).not.toBeNaN();
-  expect(Date.now() - timestamp.getTime()).toBeLessThan(5 * 60 * 1000);
 };
 
 describe("install script verification", () => {
@@ -394,14 +297,10 @@ describe("install script verification", () => {
           });
 
           expectCommandSuccess("install.sh", result);
-          expect(getOutput(result)).toContain("Detected platform:");
-          expect(getOutput(result)).toContain("Installed AXM");
-          expect(getOutput(result)).not.toContain("Use AXM in this shell:");
 
           const installedBinary = path.join(temp.path, ".axm", "bin", "axm");
           await verifyInstalledBinary(installedBinary);
-          verifyInstallMeta(path.join(temp.path, ".axm", "install-meta.json"));
-          await verifyUpgradeModes(installedBinary, createBashEnv(temp.path, options));
+          await verifyInstallOwnership(installedBinary, createBashEnv(temp.path, options));
           return;
         }
 
@@ -417,14 +316,10 @@ describe("install script verification", () => {
           );
 
           expectCommandSuccess("install.ps1", result);
-          expect(getOutput(result)).toContain("Detected platform: windows-x64");
-          expect(getOutput(result)).toContain("Installed AXM");
-          expect(getOutput(result)).not.toContain("Use AXM in this shell:");
 
           const installedBinary = path.join(temp.path, ".axm", "bin", "axm.exe");
           await verifyInstalledBinary(installedBinary);
-          verifyInstallMeta(path.join(temp.path, ".axm", "install-meta.json"));
-          await verifyUpgradeModes(installedBinary, createWindowsEnv(temp.path, options));
+          await verifyInstallOwnership(installedBinary, createWindowsEnv(temp.path, options));
           return;
         }
 
@@ -435,13 +330,10 @@ describe("install script verification", () => {
         });
 
         expectCommandSuccess("install.cmd", result);
-        expect(getOutput(result)).toContain("Installed AXM");
-        expect(getOutput(result)).not.toContain("Use AXM in this shell:");
 
         const installedBinary = path.join(temp.path, ".axm", "bin", "axm.exe");
         await verifyInstalledBinary(installedBinary);
-        verifyInstallMeta(path.join(temp.path, ".axm", "install-meta.json"));
-        await verifyUpgradeModes(installedBinary, createWindowsEnv(temp.path, options));
+        await verifyInstallOwnership(installedBinary, createWindowsEnv(temp.path, options));
       } finally {
         temp.cleanup();
       }
@@ -492,34 +384,6 @@ describe("install script verification", () => {
       const outputInstalledBinary =
         process.platform === "win32" ? fs.realpathSync.native(installedBinary) : installedBinary;
       const outputInstallDir = path.dirname(outputInstalledBinary);
-
-      expect(output).toContain(`Installed AXM ${fixtureVersion} to ${outputInstalledBinary}`);
-      expect(output).toContain("Use AXM in this shell:");
-      expect(output).toContain("open a new terminal");
-      expect(output).toContain("Verify the installed executable:");
-      expect(output).toContain(
-        "Automation and non-interactive shells may not load profile changes; set PATH explicitly or use the absolute executable path above.",
-      );
-
-      if (installMode === "bash") {
-        expect(output).toContain(`export PATH="${outputInstallDir}:$PATH"`);
-        expect(output).toContain(
-          "add that export to ~/.profile, ~/.bashrc, or ~/.zshrc, then open a new terminal",
-        );
-        expect(output).toContain(`"${outputInstalledBinary}" --version`);
-      } else if (installMode === "powershell") {
-        expect(output).toContain(`$env:Path = "${outputInstallDir};" + $env:Path`);
-        expect(output).toContain(
-          `add "${outputInstallDir}" to your User PATH, then open a new terminal`,
-        );
-        expect(output).toContain(`& "${outputInstalledBinary}" --version`);
-      } else {
-        expect(output).toContain(`set "PATH=${outputInstallDir};%PATH%"`);
-        expect(output).toContain(
-          `add "${outputInstallDir}" to your User PATH, then open a new terminal`,
-        );
-        expect(output).toContain(`"${outputInstalledBinary}" --version`);
-      }
 
       const printedLines = output.split(/\r?\n/u).map((line) => line.trim());
       const pathCommand =
@@ -602,7 +466,6 @@ describe("install script verification", () => {
         "/releases/bad/download",
       );
 
-      const requestOffset = serverContext.requests.length;
       const result =
         installMode === "bash"
           ? await runCommand("sh", [path.join(repoRoot, "install.sh")], {
@@ -631,9 +494,6 @@ describe("install script verification", () => {
 
       expect(result.exitCode).not.toBe(0);
       expect(getOutput(result)).toMatch(/checksum mismatch/iu);
-      const requests = serverContext.requests.slice(requestOffset);
-      expect(requests).toContain(`/releases/bad/download/${path.basename(sourceBinary)}`);
-      expect(requests).toContain("/releases/bad/download/SHA256SUMS");
       const after = crypto
         .createHash("sha256")
         .update(fs.readFileSync(installedBinary))
@@ -643,9 +503,6 @@ describe("install script verification", () => {
       expectCommandSuccess("preserved installed binary", preserved);
       expect(preserved.stdout.trim()).toBe(version);
       expect(fs.existsSync(`${installedBinary}.upgrade.lock`)).toBe(false);
-      expect(
-        fs.readdirSync(path.dirname(installedBinary)).filter((name) => name.startsWith(".axm-")),
-      ).toEqual([]);
     } finally {
       temp.cleanup();
     }

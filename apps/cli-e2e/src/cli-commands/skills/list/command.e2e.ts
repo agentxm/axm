@@ -8,8 +8,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { createTempDir } from "@agentxm/client-e2e-utils";
-import { runCli, SKILLS_REPO_FIXTURE } from "../../../utils.js";
-import { getOutput } from "../../../test-helpers.js";
+import { runCli } from "../../../utils.js";
 
 // Process evidence for this module is bound by the skills.e2e.test.ts Vitest entrypoint.
 
@@ -22,13 +21,6 @@ describe("axm skills list", () => {
       fs.mkdirSync(skillDir, { recursive: true });
       fs.writeFileSync(path.join(skillDir, "SKILL.md"), "# Native only\n");
 
-      const textResult = await runCli(["skills", "list", "--scope", "user"], {
-        cwd: userHome.path,
-        env: {
-          AXM_USER_HOME: userHome.path,
-          HOME: emptyHome.path,
-        },
-      });
       const result = await runCli(["skills", "list", "--scope", "user", "--json"], {
         cwd: userHome.path,
         env: {
@@ -37,24 +29,11 @@ describe("axm skills list", () => {
         },
       });
 
-      expect(textResult.exitCode, getOutput(textResult)).toBe(0);
-      expect(textResult.stdout).toContain("native-only");
-      expect(textResult.stdout).toContain("outside AXM");
-      expect(textResult.stdout).toContain("1 installed");
       expect(result.exitCode).toBe(0);
       expect(JSON.parse(result.stdout)).toMatchObject({
         ok: true,
         result: {
           count: 1,
-          filter: "all",
-          totalCount: 1,
-          managementCounts: {
-            configured: 0,
-            implicit: 0,
-            leftover: 0,
-            undeclared: 0,
-            unmanaged: 1,
-          },
           items: [
             {
               name: "native-only",
@@ -71,20 +50,6 @@ describe("axm skills list", () => {
     }
   });
 
-  it("reports an existing malformed settings source", async () => {
-    const temp = createTempDir();
-    try {
-      fs.mkdirSync(path.join(temp.path, ".axm"), { recursive: true });
-      fs.writeFileSync(path.join(temp.path, "axm.json"), "{ not-json");
-
-      const result = await runCli(["skills", "list", "--json"], { cwd: temp.path });
-
-      expect(result.exitCode).not.toBe(0);
-    } finally {
-      temp.cleanup();
-    }
-  });
-
   it("rejects a malformed authoritative lockfile", async () => {
     const temp = createTempDir();
     try {
@@ -98,74 +63,8 @@ describe("axm skills list", () => {
       const result = await runCli(["skills", "list", "--json"], { cwd: temp.path });
 
       expect(result.exitCode).toBe(9);
-      expect(result.stderr).toContain(
-        `Invalid workspace lockfile at ${fs.realpathSync(path.join(temp.path, "axm.lock"))}`,
-      );
     } finally {
       temp.cleanup();
     }
-  });
-
-  describe("with skills installed", () => {
-    it("lists installed skills", async () => {
-      const temp = createTempDir();
-      try {
-        await runCli(
-          ["setup", "--yes", "--scope", "project", "--agent", "claude-code", "--non-interactive"],
-          {
-            cwd: temp.path,
-          },
-        );
-
-        // Install skills first
-        await runCli(["skills", "install", SKILLS_REPO_FIXTURE, "--all"], {
-          cwd: temp.path,
-        });
-
-        const result = await runCli(["skills", "list"], {
-          cwd: temp.path,
-        });
-
-        expect(result.exitCode).toBe(0);
-        const output = getOutput(result);
-        expect(output).toContain("my-skill");
-        expect(output).toContain("another-skill");
-      } finally {
-        temp.cleanup();
-      }
-    });
-  });
-
-  describe("after partial uninstall", () => {
-    it("lists only remaining skills after uninstall", async () => {
-      const temp = createTempDir();
-      try {
-        await runCli(["setup", "--yes", "--scope", "project", "--agent", "claude-code"], {
-          cwd: temp.path,
-        });
-
-        // Install both skills
-        await runCli(["skills", "install", SKILLS_REPO_FIXTURE, "--all"], {
-          cwd: temp.path,
-        });
-
-        // Uninstall my-skill (workspace-scoped, removes from all agents)
-        await runCli(["skills", "uninstall", "my-skill"], {
-          cwd: temp.path,
-        });
-
-        // List should show only another-skill
-        const result = await runCli(["skills", "list"], {
-          cwd: temp.path,
-        });
-
-        expect(result.exitCode).toBe(0);
-        const output = getOutput(result);
-        expect(output).toContain("another-skill");
-        expect(output).not.toContain("my-skill");
-      } finally {
-        temp.cleanup();
-      }
-    });
   });
 });

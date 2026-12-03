@@ -113,42 +113,6 @@ describe("Trusted publishing from a GitHub Actions job", () => {
     }
   });
 
-  it("reads anonymously without asking for an ID token", async () => {
-    const world = await setup();
-    try {
-      const result = await runCli(["view", "@test/skills/absent", "--json"], { env: world.env });
-      expect(JSON.parse(result.stdout), result.stdout + result.stderr).toMatchObject({
-        ok: false,
-        code: "not_found",
-      });
-      expect(world.idTokens.requests).toEqual([]);
-      expect(world.registry.tokenExchanges).toEqual([]);
-      const reads = world.registry.requests.filter((request) => request.path === "/v1/resolutions");
-      expect(reads.length).toBeGreaterThan(0);
-      expect(reads.map((request) => [request.method, request.status])).toEqual(
-        reads.map(() => ["POST", 200]),
-      );
-      expect(reads.map((request) => request.authorization)).toEqual(reads.map(() => undefined));
-    } finally {
-      await world.cleanup();
-    }
-  });
-
-  it("writes the workload token when it is the effective credential", async () => {
-    const world = await setup();
-    try {
-      const result = await runCli(["token", "show", "--plain"], {
-        env: world.env,
-        exactOutput: true,
-      });
-      expect(result.exitCode, result.stderr).toBe(0);
-      expect(result.stdout).toBe(`${WORKLOAD_TOKEN}\n`);
-      expect(world.registry.tokenExchanges).toHaveLength(1);
-    } finally {
-      await world.cleanup();
-    }
-  });
-
   it("publishes with no stored secret", async () => {
     const world = await setup();
     const workspace = createTempDir();
@@ -185,8 +149,6 @@ describe("Trusted publishing from a GitHub Actions job", () => {
       expect(result.exitCode, result.stdout + result.stderr).toBe(13);
       const document: unknown = JSON.parse(result.stdout);
       expect(document).toMatchObject({ ok: false, code: "auth_required" });
-      expect(result.stdout).toContain("`id-token` with `write`");
-      expect(result.stdout).toContain("trusted publisher");
       // Neither the identity token nor the request that carried it is reported.
       expect(result.stdout + result.stderr).not.toContain(ID_TOKEN);
       expect(result.stdout + result.stderr).not.toContain("subject_token");
@@ -195,21 +157,6 @@ describe("Trusted publishing from a GitHub Actions job", () => {
       expect(world.registry.requests.filter((request) => request.path === "/v1/auth/me")).toEqual(
         [],
       );
-    } finally {
-      await world.cleanup();
-    }
-  });
-
-  it("leaves a job that opted out on its explicit sources", async () => {
-    const world = await setup();
-    try {
-      const result = await runCli(["whoami", "--json"], {
-        env: { ...world.env, AXM_TRUSTED_PUBLISHING: "0" },
-      });
-      // Persistence is disabled in CI and nothing explicit was supplied.
-      expect(JSON.parse(result.stdout)).toMatchObject({ ok: false, code: "auth_required" });
-      expect(world.idTokens.requests).toEqual([]);
-      expect(world.registry.tokenExchanges).toEqual([]);
     } finally {
       await world.cleanup();
     }

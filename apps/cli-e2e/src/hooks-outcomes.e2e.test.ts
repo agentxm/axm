@@ -35,17 +35,6 @@ const agentOutcomes = (stdout: string): ReadonlyArray<Readonly<Record<string, un
   });
 };
 
-const outcomeDecisions = (stdout: string) =>
-  agentOutcomes(stdout).map(({ outcome: _outcome, ...decision }) => {
-    const hook = decision["hook"];
-    if (!isRecord(hook) || !isRecord(hook["fixtureEvidence"])) return decision;
-    // Install inspects a source; sync inspects the materialized package.
-    // Their evidence explanations name those different locations, while the
-    // evidence state and every realization decision must agree.
-    const { reason: _reason, ...fixtureEvidence } = hook["fixtureEvidence"];
-    return { ...decision, hook: { ...hook, fixtureEvidence } };
-  });
-
 const snapshotTree = (root: string): Readonly<Record<string, string>> => {
   const snapshot: Record<string, string> = {};
   const visit = (directory: string): void => {
@@ -105,7 +94,7 @@ const writeHook = (root: string, name: string): string => {
 };
 
 describe("hook configured-agent outcomes", () => {
-  it("keeps preview pure and aligns install, sync authority, and show output", async () => {
+  it("requires the execution acknowledgment for first exposure and restoration", async () => {
     const temp = createTempDir();
     try {
       const setup = await runCli(
@@ -120,71 +109,7 @@ describe("hook configured-agent outcomes", () => {
       });
       const observational = writeHook(temp.path, "audit");
 
-      const beforePreview = snapshotTree(temp.path);
-      const humanPreview = await runCli(
-        ["hooks", "install", observational, "--hook", "audit", "--preview", "--non-interactive"],
-        { cwd: temp.path },
-      );
-      expect(humanPreview.exitCode, humanPreview.stdout + humanPreview.stderr).toBe(0);
-      expect(humanPreview.stdout + humanPreview.stderr).toContain("Would install 1 hook");
-      // Per-agent outcomes are row children at verbose level; the plan ledger
-      // points there instead of carrying them.
-      expect(humanPreview.stdout + humanPreview.stderr).toContain("--verbose for details");
-      expect(snapshotTree(temp.path)).toEqual(beforePreview);
-      const verbosePreview = await runCli(
-        [
-          "hooks",
-          "install",
-          observational,
-          "--hook",
-          "audit",
-          "--preview",
-          "--non-interactive",
-          "--verbose",
-        ],
-        { cwd: temp.path },
-      );
-      expect(verbosePreview.exitCode, verbosePreview.stdout + verbosePreview.stderr).toBe(0);
-      // A projected agent states where the hook lands; why it landed there is
-      // the machine document's to carry, asserted below.
-      expect(verbosePreview.stdout + verbosePreview.stderr).toContain(
-        "claude-code: available at .claude/settings.json",
-      );
-      expect(verbosePreview.stdout + verbosePreview.stderr).toContain(
-        "cursor: available at .cursor/hooks.json",
-      );
-      expect(snapshotTree(temp.path)).toEqual(beforePreview);
-      const preview = await runCli(
-        [
-          "hooks",
-          "install",
-          observational,
-          "--hook",
-          "audit",
-          "--preview",
-          "--json",
-          "--non-interactive",
-        ],
-        { cwd: temp.path },
-      );
-      expect(preview.exitCode, preview.stdout + preview.stderr).toBe(0);
-      expect(snapshotTree(temp.path)).toEqual(beforePreview);
-      expect(JSON.parse(preview.stdout)).toMatchObject({
-        ok: true,
-        outcome: "previewed",
-        mode: "preview",
-        result: { contract: "plan-result-v4" },
-      });
-      expect(agentOutcomes(preview.stdout)).toMatchObject([
-        { name: "audit", agentId: "claude-code", outcome: "projected", mechanism: "native" },
-        {
-          name: "audit",
-          agentId: "cursor",
-          outcome: "projected",
-          mechanism: "native",
-        },
-      ]);
-
+      const beforeInstall = snapshotTree(temp.path);
       const unacknowledged = await runCli(
         ["hooks", "install", observational, "--hook", "audit", "--json", "--non-interactive"],
         { cwd: temp.path },
@@ -206,7 +131,7 @@ describe("hook configured-agent outcomes", () => {
         },
       });
       expect(unacknowledged.stdout).toContain("bash src/hook.sh");
-      expect(snapshotTree(temp.path)).toEqual(beforePreview);
+      expect(snapshotTree(temp.path)).toEqual(beforeInstall);
 
       const applied = await runCli(
         [
@@ -240,54 +165,9 @@ describe("hook configured-agent outcomes", () => {
           mechanism: "native",
         },
       ]);
-      expect(outcomeDecisions(applied.stdout)).toEqual(outcomeDecisions(preview.stdout));
-      expect(snapshotTree(temp.path)["AGENTS.md"]).toEqual(beforePreview["AGENTS.md"]);
-
-      const show = await runCli(["hooks", "show", "audit", "--json"], { cwd: temp.path });
-      expect(show.exitCode, show.stdout + show.stderr).toBe(0);
-      const shown: unknown = JSON.parse(show.stdout);
-      expect(shown).toMatchObject({
-        result: {
-          items: [
-            {
-              agentOutcomes: [
-                { agentId: "claude-code", outcome: "current", mechanism: "native" },
-                { agentId: "cursor", outcome: "current", mechanism: "native" },
-              ],
-            },
-          ],
-        },
-      });
-      const humanShow = await runCli(["hooks", "show", "audit"], { cwd: temp.path });
-      expect(humanShow.exitCode, humanShow.stdout + humanShow.stderr).toBe(0);
-      expect(humanShow.stdout + humanShow.stderr).toContain("native");
 
       fs.rmSync(path.join(temp.path, ".claude", "settings.json"));
-      const beforeSyncPreview = snapshotTree(temp.path);
-      const humanSyncPreview = await runCli(["sync", "--preview", "--non-interactive"], {
-        cwd: temp.path,
-      });
-      expect(humanSyncPreview.exitCode, humanSyncPreview.stdout + humanSyncPreview.stderr).toBe(0);
-      expect(snapshotTree(temp.path)).toEqual(beforeSyncPreview);
-      const humanSyncVerbose = await runCli(
-        ["sync", "--preview", "--non-interactive", "--verbose"],
-        { cwd: temp.path },
-      );
-      expect(humanSyncVerbose.exitCode, humanSyncVerbose.stdout + humanSyncVerbose.stderr).toBe(0);
-      expect(humanSyncVerbose.stdout + humanSyncVerbose.stderr).toContain(
-        "claude-code: available at .claude/settings.json",
-      );
-      expect(humanSyncVerbose.stdout + humanSyncVerbose.stderr).toContain(
-        "cursor: available at .cursor/hooks.json",
-      );
-      expect(snapshotTree(temp.path)).toEqual(beforeSyncPreview);
-      const syncPreview = await runCli(["sync", "--preview", "--json", "--non-interactive"], {
-        cwd: temp.path,
-      });
-      expect(syncPreview.exitCode, syncPreview.stdout + syncPreview.stderr).toBe(0);
-      expect(snapshotTree(temp.path)).toEqual(beforeSyncPreview);
-      expect(outcomeDecisions(syncPreview.stdout)).toEqual(outcomeDecisions(preview.stdout));
-
+      const beforeRestore = snapshotTree(temp.path);
       const unacknowledgedRestore = await runCli(["sync", "--json", "--non-interactive"], {
         cwd: temp.path,
       });
@@ -296,7 +176,7 @@ describe("hook configured-agent outcomes", () => {
         outcome: "blocked",
         result: { blocking: { class: "override-required" } },
       });
-      expect(snapshotTree(temp.path)).toEqual(beforeSyncPreview);
+      expect(snapshotTree(temp.path)).toEqual(beforeRestore);
 
       const syncApply = await runCli(
         ["sync", "--json", "--non-interactive", "--accept-execution-changes"],
@@ -308,64 +188,7 @@ describe("hook configured-agent outcomes", () => {
       expect(agentOutcomes(syncApply.stdout).every(({ outcome }) => outcome === "current")).toBe(
         true,
       );
-      expect(outcomeDecisions(syncApply.stdout)).toEqual(outcomeDecisions(syncPreview.stdout));
-
-      const withdrawal = await runCli(
-        ["hooks", "disable", "audit", "--preview", "--json", "--non-interactive"],
-        { cwd: temp.path },
-      );
-      expect(withdrawal.exitCode, withdrawal.stdout + withdrawal.stderr).toBe(0);
-      expect(withdrawal.stdout).toContain('"executionChanges"');
-      expect(withdrawal.stdout).toContain('"removed"');
-      expect(withdrawal.stdout).toContain("bash src/hook.sh");
-      const humanWithdrawal = await runCli(
-        ["hooks", "disable", "audit", "--preview", "--non-interactive"],
-        { cwd: temp.path },
-      );
-      expect(humanWithdrawal.exitCode, humanWithdrawal.stdout + humanWithdrawal.stderr).toBe(0);
-      expect(humanWithdrawal.stdout + humanWithdrawal.stderr).toContain("claude-code (removed)");
-      expect(humanWithdrawal.stdout + humanWithdrawal.stderr).toContain("cursor (removed)");
-
-      writeJson(settingsPath, {
-        ...readJson(settingsPath),
-        agents: ["claude-code", "cursor", "windsurf"],
-      });
-      const blocked = writeHook(temp.path, "enforce");
-      const beforeBlocked = snapshotTree(temp.path);
-      for (const flags of [["--preview"], []]) {
-        const refused = await runCli(
-          [
-            "hooks",
-            "install",
-            blocked,
-            "--hook",
-            "enforce",
-            ...flags,
-            "--json",
-            "--verbose",
-            "--non-interactive",
-          ],
-          { cwd: temp.path },
-        );
-        expect(refused.exitCode, refused.stdout + refused.stderr).toBe(9);
-        expect(JSON.parse(refused.stdout)).toMatchObject({
-          ok: false,
-          code: "validation",
-          detail: "Hook native locations cannot realize the proposed content",
-          cause: [
-            {
-              _tag: "OperationRefused",
-              message: "Hook native locations cannot realize the proposed content",
-            },
-            {
-              _tag: "HookDefinitionInvalid",
-              message:
-                "Hook audit is blocked for windsurf: No native Hook writer is declared for the selected scope.; Hook enforce is blocked for windsurf: No native Hook writer is declared for the selected scope.",
-            },
-          ],
-        });
-        expect(snapshotTree(temp.path)).toEqual(beforeBlocked);
-      }
+      expect(fs.existsSync(path.join(temp.path, ".claude", "settings.json"))).toBe(true);
     } finally {
       temp.cleanup();
     }

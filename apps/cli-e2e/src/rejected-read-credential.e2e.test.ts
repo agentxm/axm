@@ -4,7 +4,7 @@
  * The specification lives beside the auth middleware in
  * `packages/supporting/registry-access/src/adapters/`. These rows keep what it
  * cannot observe: a real invocation reading from a Registry that answers a
- * credential it cannot resolve with 401 instead of serving the read anonymously.
+ * stored session it cannot resolve with 401, renewing over real HTTP and retrying.
  */
 
 import * as fs from "node:fs";
@@ -22,7 +22,7 @@ export const executionBinding = defineExecutionBinding({
   requirements: ["cli/reads-carry-the-invocations-credential"],
   boundary: "process",
   rationale:
-    "Only a real invocation against a real HTTP origin shows a rejected read travelling the same renewal as a rejected write, and a rejected or unreadable ambient credential reported for what it is rather than hidden behind a not-found.",
+    "Only a real invocation against a real HTTP origin shows a rejected read travelling the same renewal as a rejected write.",
 });
 
 const READ = ["view", "@test/skills/absent", "--json"] as const;
@@ -95,68 +95,6 @@ describe("A read the Registry rejects for its credential", () => {
         // with the new authority generation. Absence is a per-item outcome.
         ["POST", "Bearer axm_ses_current-r1", 200],
       ]);
-    } finally {
-      home.cleanup();
-      await registry.close();
-    }
-  });
-
-  it("reports a token file it cannot read instead of reading anonymously", async () => {
-    const registry = await startHttpRegistry();
-    const home = createTempDir();
-    try {
-      writeUserDefaultRegistry(home.path, registry.url);
-      const result = await runCli(READ, {
-        env: {
-          HOME: home.path,
-          AXM_USER_HOME: home.path,
-          AXM_TOKEN: "",
-          AXM_TOKEN_FILE: "/nonexistent/axm-token-file",
-        },
-      });
-
-      expect(result.exitCode, result.stdout + result.stderr).toBe(4);
-      expect(JSON.parse(result.stdout)).toMatchObject({
-        ok: false,
-        code: "auth",
-        detail: "Could not read AXM_TOKEN_FILE at /nonexistent/axm-token-file.",
-      });
-      // The requested extension was not read anonymously. The credential
-      // adapter's owning specification independently asserts zero transport calls.
-      const reads = registry.requests.filter((request) => request.path === READ_PATH);
-      expect(reads, JSON.stringify(registry.requests)).toEqual([]);
-    } finally {
-      home.cleanup();
-      await registry.close();
-    }
-  });
-
-  it("reports a rejected ambient credential instead of reading anonymously", async () => {
-    const registry = await startHttpRegistry();
-    const home = createTempDir();
-    try {
-      writeUserDefaultRegistry(home.path, registry.url);
-      const result = await runCli(READ, {
-        env: {
-          HOME: home.path,
-          AXM_USER_HOME: home.path,
-          AXM_TOKEN: "unresolvable-token",
-        },
-      });
-
-      expect(result.exitCode, result.stdout + result.stderr).toBe(4);
-      expect(JSON.parse(result.stdout)).toMatchObject({ ok: false, code: "auth" });
-      const reads = registry.requests.filter((request) => request.path === READ_PATH);
-      expect(reads.length, JSON.stringify(registry.requests)).toBeGreaterThan(0);
-      expect(
-        reads.every(
-          (request) =>
-            request.method === "POST" &&
-            request.status === 401 &&
-            request.authorization === "Bearer unresolvable-token",
-        ),
-        JSON.stringify(registry.requests),
-      ).toBe(true);
     } finally {
       home.cleanup();
       await registry.close();

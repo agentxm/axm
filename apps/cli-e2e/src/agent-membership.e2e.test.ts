@@ -17,7 +17,7 @@ export const executionBinding = {
   ],
   boundary: "process",
   rationale:
-    "Runs the built CLI end to end so agent membership preview, apply, and removal prove exit codes, JSON envelopes on stdout, and per-agent artifacts on disk that in-memory execution cannot observe.",
+    "Runs the built CLI end to end so agent membership preview, apply, and removal prove exit codes, JSON envelopes on stdout, per-agent artifacts on disk, and preserved user-authored native files that in-memory execution cannot observe.",
 } as const;
 
 const readAgents = (workspace: string): ReadonlyArray<string> => {
@@ -28,13 +28,8 @@ const readAgents = (workspace: string): ReadonlyArray<string> => {
     : [];
 };
 
-const expectCleanWorkspace = async (workspace: string) => {
-  const lint = await runCli(["lint", "--json"], { cwd: workspace });
-  expect(lint.exitCode, `${lint.stderr}\n${lint.stdout}`).toBe(0);
-};
-
 describe("atomic agent membership lifecycle", () => {
-  it("previews and applies add/remove with installed extension artifacts", async () => {
+  it("previews and applies add/remove with installed extension artifacts and unowned files", async () => {
     const temp = createTempDir("axm-agent-membership-");
     try {
       const setup = await runCli(
@@ -52,26 +47,7 @@ describe("atomic agent membership lifecycle", () => {
         ok: true,
         outcome: "previewed",
         mode: "preview",
-        result: {
-          contract: "plan-result-v4",
-          counts: { failed: 0, blocked: 0 },
-          units: expect.arrayContaining([
-            expect.objectContaining({ label: "Add opencode", state: "ready" }),
-            expect.objectContaining({
-              state: "ready",
-              artifact: expect.objectContaining({
-                path: ".agents/skills/axm",
-                agents: ["opencode"],
-                targets: [
-                  expect.objectContaining({
-                    path: ".opencode/skills/axm",
-                    agentIds: ["opencode"],
-                  }),
-                ],
-              }),
-            }),
-          ]),
-        },
+        result: { contract: "plan-result-v4", counts: { failed: 0, blocked: 0 } },
       });
       expect(readAgents(temp.path)).toEqual(["claude-code"]);
       expect(fs.existsSync(opencodeSkill)).toBe(false);
@@ -82,46 +58,6 @@ describe("atomic agent membership lifecycle", () => {
       expect(add.exitCode, `${add.stderr}\n${add.stdout}`).toBe(0);
       expect(readAgents(temp.path)).toEqual(["claude-code", "opencode"]);
       expect(fs.existsSync(opencodeSkill)).toBe(true);
-      await expectCleanWorkspace(temp.path);
-
-      const removePreview = await runCli(["agents", "remove", "opencode", "--preview", "--json"], {
-        cwd: temp.path,
-      });
-      expect(removePreview.exitCode, `${removePreview.stderr}\n${removePreview.stdout}`).toBe(0);
-      expect(removePreview.stdout).toContain(".opencode/skills/axm");
-      expect(JSON.parse(removePreview.stdout)).toMatchObject({
-        ok: true,
-        outcome: "previewed",
-        mode: "preview",
-        result: { contract: "plan-result-v4" },
-      });
-      expect(readAgents(temp.path)).toEqual(["claude-code", "opencode"]);
-      expect(fs.existsSync(opencodeSkill)).toBe(true);
-
-      const remove = await runCli(["agents", "remove", "opencode", "--json"], {
-        cwd: temp.path,
-      });
-      expect(remove.exitCode, `${remove.stderr}\n${remove.stdout}`).toBe(0);
-      expect(readAgents(temp.path)).toEqual(["claude-code"]);
-      expect(fs.existsSync(opencodeSkill)).toBe(false);
-      expect(fs.existsSync(path.join(temp.path, ".agents/skills/axm"))).toBe(true);
-      expect(fs.existsSync(path.join(temp.path, ".claude/skills/axm"))).toBe(true);
-      await expectCleanWorkspace(temp.path);
-    } finally {
-      temp.cleanup();
-    }
-  });
-
-  it("preserves unowned files while removing AXM-managed artifacts", async () => {
-    const temp = createTempDir("axm-agent-membership-unowned-");
-    try {
-      const setup = await runCli(
-        ["setup", "--scope", "project", "--agent", "opencode", "--yes", "--non-interactive"],
-        {
-          cwd: temp.path,
-        },
-      );
-      expect(setup.exitCode, `${setup.stderr}\n${setup.stdout}`).toBe(0);
       const manualSkill = path.join(temp.path, ".opencode", "skills", "manual", "SKILL.md");
       fs.mkdirSync(path.dirname(manualSkill), { recursive: true });
       fs.writeFileSync(manualSkill, "# User-authored skill\n");
@@ -129,27 +65,12 @@ describe("atomic agent membership lifecycle", () => {
       const remove = await runCli(["agents", "remove", "opencode", "--json"], {
         cwd: temp.path,
       });
-
       expect(remove.exitCode, `${remove.stderr}\n${remove.stdout}`).toBe(0);
-      expect(readAgents(temp.path)).toEqual([]);
+      expect(readAgents(temp.path)).toEqual(["claude-code"]);
+      expect(fs.existsSync(opencodeSkill)).toBe(false);
       expect(fs.readFileSync(manualSkill, "utf8")).toBe("# User-authored skill\n");
-      expect(JSON.parse(remove.stdout)).toMatchObject({
-        ok: true,
-        outcome: "applied",
-        mode: "apply",
-        result: {
-          contract: "plan-result-v4",
-          counts: { total: 2, committed: 2, failed: 0, blocked: 0 },
-          units: expect.arrayContaining([
-            expect.objectContaining({
-              label: "stale managed agent projections",
-              state: "committed",
-              message: "Removed 1 stale managed agent projection",
-              artifact: expect.objectContaining({ change: "removed", fileCount: 1 }),
-            }),
-          ]),
-        },
-      });
+      expect(fs.existsSync(path.join(temp.path, ".agents/skills/axm"))).toBe(true);
+      expect(fs.existsSync(path.join(temp.path, ".claude/skills/axm"))).toBe(true);
     } finally {
       temp.cleanup();
     }

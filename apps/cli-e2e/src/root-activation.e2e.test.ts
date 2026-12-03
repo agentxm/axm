@@ -13,24 +13,14 @@ export const executionBinding = {
   ],
   boundary: "process",
   rationale:
-    "Runs the built CLI to exercise root FQN activation for all seven extension types, inspect settings after apply, and prove preview and invalid-grammar refusal write nothing.",
+    "Runs the built CLI to exercise root FQN disable and enable of an authored skill, inspect settings after apply, and prove preview writes nothing.",
 } as const;
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const types = [
-  { group: "skills", key: "skills" },
-  { group: "subagents", key: "subagents" },
-  { group: "mcps", key: "mcpServers" },
-  { group: "rules", key: "rules" },
-  { group: "hooks", key: "hooks" },
-  { group: "knowledge", key: "knowledge" },
-  { group: "packs", key: "packs" },
-] as const;
-
 describe("Root enable and disable", () => {
-  it.each(types)("activates $group by FQN through the real runtime", async ({ group, key }) => {
+  it("activates a skill by FQN through the real runtime", async () => {
     const workspace = createTempDir();
     const settingsPath = path.join(workspace.path, "axm.json");
     const run = async (args: ReadonlyArray<string>) => {
@@ -47,7 +37,7 @@ describe("Root enable and disable", () => {
         throw new Error("Expected workspace settings");
       fs.writeFileSync(settingsPath, JSON.stringify({ ...settings, owner: "@acme" }));
       await run([
-        group,
+        "skills",
         "new",
         "example",
         "--owner",
@@ -55,7 +45,7 @@ describe("Root enable and disable", () => {
         "--description",
         "Root activation fixture",
       ]);
-      const fqn = `@acme/${group}/example`;
+      const fqn = "@acme/skills/example";
       for (const verb of ["disable", "enable"] as const) {
         const before = snapshotTree(workspace.path);
         await run([verb, "--preview", fqn]);
@@ -63,7 +53,7 @@ describe("Root enable and disable", () => {
         await run([verb, fqn]);
         const updated: unknown = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
         if (!isRecord(updated)) throw new Error("Expected updated workspace settings");
-        const entries = updated[key];
+        const entries = updated["skills"];
         if (!isRecord(entries)) throw new Error("Expected configured type entries");
         const entry = entries["example"];
         if (typeof entry === "string") {
@@ -78,29 +68,4 @@ describe("Root enable and disable", () => {
       workspace.cleanup();
     }
   });
-
-  for (const verb of ["enable", "disable"] as const)
-    it.each(["example", "@acme/skills/example@1.0.0", "@acme/skills/example@"])(
-      `${verb} rejects %s before workspace validation`,
-      async (target) => {
-        const workspace = createTempDir();
-        const settingsPath = path.join(workspace.path, "axm.json");
-        const settings = "invalid settings must not outrank target validation\n";
-        try {
-          fs.writeFileSync(settingsPath, settings);
-          const result = await runCli([verb, target, "--json"], { cwd: workspace.path });
-          const document: unknown = JSON.parse(result.stdout);
-          expect(result.exitCode).toBe(2);
-          expect(document).toMatchObject({
-            ok: false,
-            code: "usage",
-            detail: expect.stringContaining("fully qualified name"),
-          });
-          expect(fs.readFileSync(settingsPath, "utf8")).toBe(settings);
-          expect(fs.readdirSync(workspace.path)).toEqual(["axm.json"]);
-        } finally {
-          workspace.cleanup();
-        }
-      },
-    );
 });

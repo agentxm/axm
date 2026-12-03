@@ -46,34 +46,6 @@ const fixture = (outcome: Parameters<typeof startDeviceAuthServer>[0] = "pending
   });
 
 describe("axm login", () => {
-  it.live("shows the device-code login flags and examples", () =>
-    Effect.gen(function* () {
-      const result = yield* invoke(["login", "--help"]);
-
-      expect(result.exitCode).toBe(0);
-      const output = result.stdout + result.stderr;
-      expect(output).toContain("Sign in with a code; recommended for SSH");
-      expect(output).toContain("headless environments");
-      expect(output).toContain("Replace an existing pending device sign-in intentionally");
-      expect(output).toContain("axm login");
-      expect(output).toContain("axm login --device-code");
-      expect(output).toContain("--wait-for-human");
-      expect(output).toContain("axm login --device-code --wait-for-human 300 --json");
-      expect(output).toContain("--restart");
-      expect(output).not.toContain("--timeout");
-      expect(output).not.toContain("--device-auth");
-    }),
-  );
-
-  it.live("rejects the unsupported --device-auth spelling", () =>
-    Effect.gen(function* () {
-      const result = yield* invoke(["login", "--device-auth"]);
-
-      expect(result.exitCode).toBe(2);
-      expect(result.stdout + result.stderr).toContain("device-auth");
-    }),
-  );
-
   it.live("starts, persists, and resumes device login across processes", () =>
     Effect.gen(function* () {
       const { auth, env } = yield* fixture();

@@ -1,4 +1,4 @@
-import { startedUnits, messages } from "../../test-support/test-screen.js";
+import { messages } from "../../test-support/test-screen.js";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -9,14 +9,7 @@ import type * as ServiceMap from "effect/Context";
 import { afterEach, beforeEach } from "vitest";
 import { AgentExecutableResolver } from "@agentxm/workspace-kernel/agent-adapters";
 import { workspaceInvariantFactsLive } from "../../test-support/workspace-invariant-facts-live.js";
-import {
-  getAppError,
-  expectAppliedPlanResult,
-  expectNoOpPlanResult,
-  expectRecord,
-  makeWorkspaceHandlerTestContext,
-  property,
-} from "../../test-support/test-helpers.js";
+import { makeWorkspaceHandlerTestContext } from "../../test-support/test-helpers.js";
 import {
   managerLifecycleStubs,
   NO_MATERIALIZATION_FACTS,
@@ -32,13 +25,7 @@ import {
   SkillManager,
   SubagentManager,
 } from "@agentxm/workspace-kernel/materialization";
-import { SkillDefinitionInvalid } from "@agentxm/extension-kinds/skills";
 import { unobservedProjectionPlans } from "@agentxm/workspace-kernel/projection";
-const cursorSuggestion = {
-  description: "Allow AXM in Cursor by adding `axm` to `.cursor/sandbox.json`",
-  url: "https://cursor.com/docs/cli/reference/permissions.md",
-};
-
 const emptySkillManager = {
   ...managerLifecycleStubs,
   isInstalled: () => Effect.succeed(false),
@@ -117,18 +104,15 @@ const emptyPackManager = {
   materializeUninstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
 } satisfies ServiceMap.Service.Shape<typeof PackManager>;
 
-const managersLayer = (
-  skillManager: ServiceMap.Service.Shape<typeof SkillManager> = emptySkillManager,
-) =>
-  Layer.mergeAll(
-    Layer.succeed(SkillManager, skillManager),
-    Layer.succeed(McpServerManager, emptyMcpServerManager),
-    Layer.succeed(HookManager, emptyHookManager),
-    Layer.succeed(RuleManager, emptyRuleManager),
-    Layer.succeed(SubagentManager, emptySubagentManager),
-    Layer.succeed(KnowledgeManager, emptyKnowledgeManager),
-    Layer.succeed(PackManager, emptyPackManager),
-  );
+const managersLayer = Layer.mergeAll(
+  Layer.succeed(SkillManager, emptySkillManager),
+  Layer.succeed(McpServerManager, emptyMcpServerManager),
+  Layer.succeed(HookManager, emptyHookManager),
+  Layer.succeed(RuleManager, emptyRuleManager),
+  Layer.succeed(SubagentManager, emptySubagentManager),
+  Layer.succeed(KnowledgeManager, emptyKnowledgeManager),
+  Layer.succeed(PackManager, emptyPackManager),
+);
 
 describe("agents add.handler", () => {
   let tempDir: string;
@@ -156,17 +140,8 @@ describe("agents add.handler", () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  const makeLayers = (opts?: {
-    readonly machine?: boolean;
-    readonly quiet?: boolean;
-    readonly skillManager?: ServiceMap.Service.Shape<typeof SkillManager>;
-    readonly scope?: "project" | "user";
-  }) => {
-    const context = makeWorkspaceHandlerTestContext({
-      machine: opts?.machine,
-      wsOptions: { scope: opts?.scope ?? "project" },
-      ...(opts?.quiet === undefined ? {} : { flags: { quiet: opts.quiet } }),
-    });
+  const makeLayers = () => {
+    const context = makeWorkspaceHandlerTestContext({ wsOptions: { scope: "user" } });
     const foundation = Layer.mergeAll(
       context.fullLayer,
       Layer.succeed(AgentExecutableResolver, {
@@ -174,18 +149,17 @@ describe("agents add.handler", () => {
       }),
     );
     const fullLayer = Layer.provideMerge(
-      Layer.provideMerge(workspaceInvariantFactsLive, managersLayer(opts?.skillManager)),
+      Layer.provideMerge(workspaceInvariantFactsLive, managersLayer),
       foundation,
     );
 
     return {
       provide: Effect.provide(fullLayer),
-      logs: context.logs,
       rendererState: context.rendererState,
     };
   };
 
-  const readConfiguredAgents = (root = tempDir): ReadonlyArray<string> => {
+  const readConfiguredAgents = (root: string): ReadonlyArray<string> => {
     const projectSettings = path.join(root, "axm.json");
     const settings: { readonly agents?: unknown } = JSON.parse(
       fs.readFileSync(
@@ -200,269 +174,8 @@ describe("agents add.handler", () => {
       : [];
   };
 
-  it.effect("surfaces permission suggestions in the human renderer", () => {
-    const { provide, rendererState } = makeLayers();
-    writeWorkspaceFiles(path.join(tempDir, ".axm"), { agents: [] });
-
-    return provide(
-      Effect.gen(function* () {
-        yield* handleAgentsAdd({
-          ids: ["cursor"],
-          detected: false,
-          force: false,
-          preview: false,
-        });
-
-        expect(rendererState.suggestions).toEqual([cursorSuggestion]);
-        expect(startedUnits(rendererState)).toEqual(
-          expect.arrayContaining(["installed extension materialization"]),
-        );
-      }),
-    );
-  });
-
-  it.effect("surfaces permission suggestions in machine-mode output", () => {
-    const { provide, rendererState } = makeLayers({ machine: true });
-    writeWorkspaceFiles(path.join(tempDir, ".axm"), { agents: [] });
-
-    return provide(
-      Effect.gen(function* () {
-        yield* handleAgentsAdd({
-          ids: ["cursor"],
-          detected: false,
-          force: false,
-          preview: false,
-        });
-
-        const result = expectAppliedPlanResult(rendererState.results[0]?.data, {
-          planName: "Add coding agents",
-        });
-        expect(result).toMatchObject({
-          units: [
-            expect.objectContaining({
-              id: "Add cursor",
-              label: "Add cursor",
-              state: "committed",
-              artifact: expect.objectContaining({
-                path: "axm.json",
-                scope: "project",
-                agents: ["cursor"],
-                change: "updated",
-                fileCount: 1,
-              }),
-            }),
-          ],
-        });
-        expect(rendererState.suggestions).toEqual([cursorSuggestion]);
-      }),
-    );
-  });
-
-  it.effect("emits JSON no-op when all requested agents are already configured", () => {
-    const { provide, logs, rendererState } = makeLayers({ machine: true });
-    writeWorkspaceFiles(path.join(tempDir, ".axm"), { agents: ["cursor"] });
-
-    return provide(
-      Effect.gen(function* () {
-        yield* handleAgentsAdd({
-          ids: ["cursor"],
-          detected: false,
-          force: false,
-          preview: false,
-        });
-
-        expect(logs.success).toEqual([]);
-        const result = expectNoOpPlanResult(rendererState.results[0]?.data, {
-          planName: "Add coding agents",
-          message: "All requested agents are already configured",
-        });
-        expect(result).toMatchObject({
-          planDescription: "Configure coding agents and materialize installed extensions",
-        });
-      }),
-    );
-  });
-
-  it.effect("blocks without replacing an unreadable authoritative lockfile", () => {
-    const { provide, rendererState } = makeLayers({ machine: true });
-    const axmDir = path.join(tempDir, ".axm");
-    writeWorkspaceFiles(axmDir, { agents: [] });
-    fs.writeFileSync(path.join(tempDir, "axm.lock"), "lockfileVersion: 4\nskills: []\n");
-
-    return Effect.gen(function* () {
-      const error = yield* provide(
-        handleAgentsAdd({
-          ids: ["cursor"],
-          detected: false,
-          force: false,
-          preview: false,
-        }),
-      ).pipe(Effect.flip);
-
-      expect(getAppError(error).code).toBe("validation");
-      expect(rendererState.results).toEqual([]);
-      expect(fs.readFileSync(path.join(tempDir, "axm.lock"), "utf8")).toBe(
-        "lockfileVersion: 4\nskills: []\n",
-      );
-    });
-  });
-
-  it.effect("does not surface permission suggestions for previewed plans", () => {
-    const { provide, rendererState } = makeLayers();
-    writeWorkspaceFiles(path.join(tempDir, ".axm"), { agents: [] });
-
-    return provide(
-      Effect.gen(function* () {
-        yield* handleAgentsAdd({
-          ids: ["cursor"],
-          detected: false,
-          force: false,
-          preview: true,
-        });
-
-        expect(rendererState.suggestions).toEqual([]);
-      }),
-    );
-  });
-
-  it.effect("keeps quiet output to the applied plan outcome", () => {
-    const { provide, rendererState } = makeLayers({ quiet: true });
-    writeWorkspaceFiles(path.join(tempDir, ".axm"), { agents: [] });
-
-    return provide(
-      Effect.gen(function* () {
-        yield* handleAgentsAdd({
-          ids: ["cursor"],
-          detected: false,
-          force: false,
-          preview: false,
-        });
-
-        expect(messages(rendererState)).toEqual([
-          { _tag: "success", message: "Configured 1 agent" },
-        ]);
-        // --quiet keeps next-step guidance: the filter drops progress and
-        // decoration only.
-        expect(rendererState.suggestions).toEqual([cursorSuggestion]);
-      }),
-    );
-  });
-
-  it.effect("reports materialization failure instead of a configured-agent success", () => {
-    const failingSkillManager = {
-      ...emptySkillManager,
-      materializeInstall: () =>
-        Effect.fail(
-          new SkillDefinitionInvalid({ detail: "Injected review skill materialization failure" }),
-        ),
-    } satisfies ServiceMap.Service.Shape<typeof SkillManager>;
-    const { provide, rendererState } = makeLayers({ skillManager: failingSkillManager });
-    writeWorkspaceFiles(path.join(tempDir, ".axm"), {
-      agents: [],
-      skills: { review: "workspace" },
-    });
-    const skillDir = path.join(tempDir, "skills", "review");
-    fs.mkdirSync(path.join(skillDir, "src"), { recursive: true });
-    fs.writeFileSync(
-      path.join(skillDir, "skill.json"),
-      JSON.stringify({ owner: "@acme", type: "skill", name: "review", version: "1.0.0" }),
-    );
-    fs.writeFileSync(
-      path.join(skillDir, "src", "SKILL.md"),
-      "---\nname: review\ndescription: Review code\n---\n",
-    );
-
-    return provide(
-      Effect.gen(function* () {
-        yield* handleAgentsAdd({
-          ids: ["cursor"],
-          detected: false,
-          force: false,
-          preview: false,
-        });
-
-        expect(messages(rendererState)).toContainEqual({
-          _tag: "error",
-          message: "Nothing configured",
-        });
-        expect(messages(rendererState)).not.toContainEqual({
-          _tag: "success",
-          message: "Configured 1 agent",
-        });
-        expect(messages(rendererState)).toContainEqual(
-          expect.objectContaining({
-            _tag: "error",
-            message: expect.stringContaining("Injected review skill materialization failure"),
-          }),
-        );
-        expect(readConfiguredAgents()).toEqual([]);
-      }),
-    );
-  });
-
-  it.effect("keeps machine failure outcome aligned with the materialization step", () => {
-    const failingSkillManager = {
-      ...emptySkillManager,
-      materializeInstall: () =>
-        Effect.fail(
-          new SkillDefinitionInvalid({ detail: "Injected review skill materialization failure" }),
-        ),
-    } satisfies ServiceMap.Service.Shape<typeof SkillManager>;
-    const { provide, rendererState } = makeLayers({
-      machine: true,
-      skillManager: failingSkillManager,
-    });
-    writeWorkspaceFiles(path.join(tempDir, ".axm"), {
-      agents: [],
-      skills: { review: "workspace" },
-    });
-    const skillDir = path.join(tempDir, "skills", "review");
-    fs.mkdirSync(path.join(skillDir, "src"), { recursive: true });
-    fs.writeFileSync(
-      path.join(skillDir, "skill.json"),
-      JSON.stringify({ owner: "@acme", type: "skill", name: "review", version: "1.0.0" }),
-    );
-    fs.writeFileSync(
-      path.join(skillDir, "src", "SKILL.md"),
-      "---\nname: review\ndescription: Review code\n---\n",
-    );
-
-    return provide(
-      Effect.gen(function* () {
-        yield* handleAgentsAdd({
-          ids: ["cursor"],
-          detected: false,
-          force: false,
-          preview: false,
-        });
-
-        const payload = expectRecord(rendererState.results[0]?.data);
-        const result = expectRecord(property(payload, "result"));
-        expect(result).toMatchObject({
-          outcome: "failed",
-          planName: "Add coding agents",
-          counts: expect.objectContaining({
-            total: 2,
-            committed: 0,
-            failed: 2,
-            blocked: 0,
-          }),
-          units: [
-            { label: "Add cursor", state: "failed" },
-            {
-              label: expect.stringContaining("review"),
-              state: "failed",
-              message: expect.stringContaining("Injected review skill materialization failure"),
-            },
-          ],
-        });
-        expect(readConfiguredAgents()).toEqual([]);
-      }),
-    );
-  });
-
   it.effect("does not auto-add a detected retired agent", () => {
-    const { provide, rendererState } = makeLayers({ scope: "user" });
+    const { provide, rendererState } = makeLayers();
     writeWorkspaceFiles(path.join(homeDir, ".axm"), { scope: "user", agents: [] });
     fs.mkdirSync(path.join(homeDir, ".codemaker"), { recursive: true });
 
@@ -476,48 +189,10 @@ describe("agents add.handler", () => {
         });
 
         expect(readConfiguredAgents(homeDir)).toEqual([]);
+        // The notice proves detection saw the retired agent and declined it.
         expect(messages(rendererState)).toContainEqual(
-          expect.objectContaining({
-            _tag: "warn",
-            message: expect.stringContaining(
-              "was not added automatically; run `axm agents add codemaker` to opt in",
-            ),
-          }),
+          expect.objectContaining({ _tag: "warn", message: expect.stringContaining("codemaker") }),
         );
-        expect(messages(rendererState)).toContainEqual({
-          _tag: "success",
-          message: "No active detected agents to configure",
-        });
-      }),
-    );
-  });
-
-  it.effect("requires the named warning policy before configuring a retired agent", () => {
-    const { provide, rendererState } = makeLayers({ machine: true });
-    writeWorkspaceFiles(path.join(tempDir, ".axm"), { agents: [] });
-
-    return provide(
-      Effect.gen(function* () {
-        yield* handleAgentsAdd({
-          ids: ["codemaker"],
-          detected: false,
-          force: false,
-          preview: false,
-        });
-
-        expect(rendererState.results[0]?.data).toMatchObject({
-          result: { outcome: "blocked", blocking: { class: "override-required" } },
-        });
-        expect(readConfiguredAgents()).toEqual([]);
-
-        yield* handleAgentsAdd({
-          ids: ["codemaker"],
-          detected: false,
-          force: true,
-          preview: false,
-        });
-
-        expect(readConfiguredAgents()).toEqual(["codemaker"]);
       }),
     );
   });

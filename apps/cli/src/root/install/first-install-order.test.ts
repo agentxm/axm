@@ -2,7 +2,9 @@
  * Internal evidence for the executable specification
  * `cli/install/first-install-establishes-minimal-state`: a previewed first
  * install whose project names no coding agent asks for them after the person
- * has chosen what to install, and a selection that ends early never asks.
+ * has chosen what to install, and a cancelled agent question writes nothing.
+ * A selection that ends early asking nothing further is specified in
+ * `cli/install/first-install-sets-up-the-workspace`.
  */
 
 import * as fs from "node:fs";
@@ -47,33 +49,6 @@ describe("first install without detected agents", () => {
       expect(settings).not.toHaveProperty("instructionFiles");
       expect(JSON.stringify(settings)).toContain("review");
       expect(JSON.stringify(settings)).not.toContain("triage");
-    }),
-  );
-
-  it.effect("never asks for agents when the selection is cancelled", () =>
-    Effect.gen(function* () {
-      const screen = makeTestScreen({ interactive: true });
-      screen.state.script.answers.push({ _tag: "Cancel" });
-
-      const failure = yield* firstInstall(writeSource(["review", "triage"]), screen).pipe(
-        Effect.flip,
-      );
-
-      expect(failure).toMatchObject({ _tag: "InstallSelectionCancelled" });
-      expect(screen.state.script.asks.map((ask) => ask.label)).toEqual(["Skills"]);
-      expect(fs.existsSync("axm.json")).toBe(false);
-    }),
-  );
-
-  it.effect("never asks for agents when the source holds nothing to install", () =>
-    Effect.gen(function* () {
-      const screen = makeTestScreen({ interactive: true });
-
-      const failure = yield* firstInstall(writeSource([]), screen).pipe(Effect.flip);
-
-      expect(failure).toMatchObject({ _tag: "AppError" });
-      expect(screen.state.script.asks).toEqual([]);
-      expect(fs.existsSync("axm.json")).toBe(false);
     }),
   );
 

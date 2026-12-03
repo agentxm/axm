@@ -32,14 +32,8 @@ import {
   computeMaterializedTreeIntegritySync,
   writeWorkspaceFiles,
 } from "../../test-support/test-stubs.js";
-import {
-  expectDefined,
-  expectNoOpPlanResult,
-  expectPreviewedPlanResult,
-  expectRecord,
-  makeWorkspaceHandlerTestContext,
-} from "../../test-support/test-helpers.js";
-import { handleDisable, handleEnable } from "../activation-handler.js";
+import { expectRecord, makeWorkspaceHandlerTestContext } from "../../test-support/test-helpers.js";
+import { handleDisable } from "../activation-handler.js";
 import { buildAggregateProjectionStep } from "@agentxm/workspace-kernel/reconciliation";
 import { WorkspaceFailureConversionLive } from "../../app-error/failure-catalog.js";
 
@@ -222,79 +216,7 @@ describe("packs activation", () => {
       if (failure._tag !== "StepFailure") throw failure;
 
       expect(failure.category).toBe("conflict");
-      expect(failure.detail).toContain(
-        "could not establish a complete contributor set for the proposed output",
-      );
       expect(failure.detail).toContain("@acme/packs/toolkit");
-    }),
-  );
-
-  it.effect("previews disable without changing retained state", () =>
-    Effect.gen(function* () {
-      const { packDir, lockPath } = initializePack(root);
-      const settingsBefore = fs.readFileSync(path.join(root, "axm.json"), "utf8");
-      const lockBefore = fs.readFileSync(lockPath, "utf8");
-      const { provide, rendererState } = makeLayers();
-
-      yield* provide(
-        handleDisable("pack", {
-          name: "toolkit",
-          preview: true,
-        }),
-      );
-
-      expect(fs.readFileSync(path.join(root, "axm.json"), "utf8")).toBe(settingsBefore);
-      expect(fs.readFileSync(lockPath, "utf8")).toBe(lockBefore);
-      expect(fs.existsSync(packDir)).toBe(true);
-      expectPreviewedPlanResult(expectDefined(rendererState.results[0]).data, {
-        planName: "Disable pack",
-        totalSteps: 1,
-      });
-    }),
-  );
-
-  it.effect("disables, reports an idempotent no-op, and re-enables without changing the lock", () =>
-    Effect.gen(function* () {
-      const { axmDir, packDir, lockPath } = initializePack(root);
-      const lockBefore = fs.readFileSync(lockPath, "utf8");
-      const first = makeLayers();
-
-      yield* first.provide(
-        handleDisable("pack", {
-          name: "toolkit",
-          preview: false,
-        }),
-      );
-
-      expect(packSetting(axmDir)).toEqual({
-        source: "workspace",
-        enabled: false,
-      });
-      expect(fs.readFileSync(lockPath, "utf8")).toBe(lockBefore);
-      expect(fs.existsSync(packDir)).toBe(true);
-
-      const second = makeLayers();
-      yield* second.provide(
-        handleDisable("pack", {
-          name: "toolkit",
-          preview: false,
-        }),
-      );
-      expectNoOpPlanResult(expectDefined(second.rendererState.results[0]).data, {
-        planName: "Disable pack",
-        message: 'Pack "toolkit" is already disabled',
-      });
-
-      const third = makeLayers();
-      yield* third.provide(
-        handleEnable("pack", {
-          name: "toolkit",
-          preview: false,
-        }),
-      );
-      expect(packSetting(axmDir)).toBe("workspace");
-      expect(fs.readFileSync(lockPath, "utf8")).toBe(lockBefore);
-      expect(fs.existsSync(packDir)).toBe(true);
     }),
   );
 

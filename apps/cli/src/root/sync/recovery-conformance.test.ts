@@ -31,17 +31,61 @@ const makeEntry = (
   options: { readonly owner: RecoveryOwner; readonly evidence: ReadonlyArray<string> },
 ): RecoveryConformanceEntry => ({ id, recoveryOwner: options.owner, evidence: options.evidence });
 
+// Every manifest rule of every package catalog, Knowledge's envelope included,
+// has satisfied, violated, and inapplicable evidence beside its owner.
+const manifestEnvelopeEvidence =
+  "packages/core/extension-content/src/lint/catalog/manifest-envelope-conformance.test.ts";
+const knowledgeEnvelopeSuffixes = new Set([
+  "manifest-present",
+  "manifest-schema-valid",
+  "manifest-keys-recognized",
+]);
+// Knowledge diagnostic rules share one factory that turns an inspection
+// diagnostic into a finding; inspecting content produces the diagnostic.
+const knowledgeDiagnosticMappingEvidence =
+  "packages/core/workspace-features/src/linting/catalog/knowledge.test.ts";
+const knowledgeInspectionSpecCodes = new Set([
+  "missing-root-index",
+  "missing-type",
+  "invalid-frontmatter",
+  "dangerous-uri",
+  "detected-secret",
+  "invalid-index",
+  "invalid-log",
+  "escaping-resource",
+  "invalid-status",
+  "missing-frontmatter",
+  "superseded-timestamp",
+  "superseded-citations",
+  "missing-index-heading",
+  "unexpected-log-frontmatter",
+  "unordered-log-dates",
+]);
+const knowledgeInspectionTestCodes = new Set([
+  "unsupported-okf-version",
+  "case-collision",
+  "escaping-resource",
+  "invalid-sources",
+  "invalid-generated",
+  "invalid-verified",
+  "invalid-status",
+  "invalid-stale-after",
+  "invalid-attestation",
+]);
+
 const packageLintEvidence = (id: string): ReadonlyArray<string> => {
-  if (id.startsWith("skill/")) {
-    return ["packages/core/workspace-features/src/linting/catalog/skill.fixtures.test.ts"];
-  }
-  if (id.startsWith("pack/")) {
-    return ["packages/core/workspace-features/src/linting/catalog/pack.fixtures.test.ts"];
-  }
-  if (id.startsWith("knowledge/")) {
-    return ["packages/core/workspace-features/src/linting/catalog/knowledge.test.ts"];
-  }
-  return ["packages/core/extension-content/src/lint/catalog/manifest-envelope-conformance.test.ts"];
+  if (!id.startsWith("knowledge/")) return [manifestEnvelopeEvidence];
+  const code = id.slice("knowledge/".length);
+  if (knowledgeEnvelopeSuffixes.has(code)) return [manifestEnvelopeEvidence];
+  return [
+    knowledgeDiagnosticMappingEvidence,
+    ...(knowledgeInspectionSpecCodes.has(code)
+      ? ["packages/core/extension-content/src/knowledge/diagnostics-name-their-rule-set.spec.ts"]
+      : []),
+    ...(knowledgeInspectionTestCodes.has(code)
+      ? ["packages/core/extension-content/src/knowledge/okf.test.ts"]
+      : []),
+  ];
 };
 
 const packageLintErrorIds = [
@@ -112,7 +156,6 @@ const packageLintEntries = packageLintErrorIds.map((id) =>
 
 const workspaceEvidence = [
   "packages/core/workspace-features/src/linting/catalog/workspace/workspace-rule-conformance.test.ts",
-  "apps/cli/src/root/lint/handler.test.ts",
 ] as const;
 
 const aggregateCoverage = {
@@ -163,8 +206,8 @@ const workspaceLintEntries: ReadonlyArray<RecoveryConformanceEntry> = [
   makeEntry("workspace/projection-ownership-valid", {
     owner: "direct-correction",
     evidence: [
-      "apps/cli/src/root/sync/handler.test.ts",
-      "packages/core/workspace-kernel/src/projection/invariant-facts.test.ts",
+      "packages/core/workspace-features/src/linting/catalog/workspace/workspace-rule-conformance.test.ts",
+      "packages/core/workspace-features/src/sync/invalid-ownership-markers-block-reconciliation.spec.ts",
     ],
   }),
   makeEntry("workspace/skills-declarations-valid", {
@@ -213,37 +256,47 @@ const workspaceLintEntries: ReadonlyArray<RecoveryConformanceEntry> = [
   }),
 ];
 
-const syncEvidence = ["apps/cli/src/root/sync/handler.test.ts"] as const;
 const syncEntries: ReadonlyArray<RecoveryConformanceEntry> = [
   makeEntry("pack:manifest-divergence", {
     owner: "sync",
-    evidence: ["apps/cli/src/root/sync/handler.test.ts"],
+    evidence: [
+      "packages/core/workspace-features/src/sync/preserves-configuration-and-resolutions.spec.ts",
+      "packages/core/workspace-features/src/sync/reaccepts-desired-state-without-a-lockfile.spec.ts",
+    ],
   }),
   makeEntry("extension:constraint-mismatch", {
     owner: "sync",
     evidence: [
-      "packages/core/workspace-kernel/src/projection/constraint-invariant-fact.test.ts",
-      "apps/cli/src/root/sync/handler.test.ts",
+      "packages/core/workspace-kernel/src/workspace-state/workspace/effective-constraint-has-one-owner.spec.ts",
+      "packages/core/workspace-features/src/sync/preserves-configuration-and-resolutions.spec.ts",
     ],
   }),
   makeEntry(INCOMPLETE_DESIRED_STATE_BLOCKER_ID, {
     owner: "direct-correction",
     evidence: [
       "packages/core/workspace-kernel/src/projection/planning.test.ts",
-      "apps/cli/src/root/sync/handler.test.ts",
+      "packages/core/workspace-kernel/src/workspace-state/workspace/uncertainty-never-proves-absence.spec.ts",
     ],
   }),
   makeEntry("mcp-server:inline", {
     owner: "manual-preservation",
-    evidence: syncEvidence,
+    evidence: [
+      "packages/core/workspace-kernel/src/projection/mcps/native-mcp-availability.spec.ts",
+    ],
   }),
   makeEntry("hook:projections", {
     owner: "sync",
-    evidence: syncEvidence,
+    evidence: [
+      "packages/core/workspace-features/src/sync/realizes-desired-state.spec.ts",
+      "packages/core/workspace-features/src/sync/projection-currency-follows-state-authority.spec.ts",
+    ],
   }),
   makeEntry("instruction:reconcile", {
     owner: "sync",
-    evidence: syncEvidence,
+    evidence: [
+      "packages/core/workspace-features/src/sync/reports-aggregate-projection-drift-at-unit-precision.spec.ts",
+      "apps/cli/src/root/sync/handler.test.ts",
+    ],
   }),
 ];
 
@@ -269,18 +322,30 @@ const recoveryRegistry: ReadonlyArray<RecoveryConformanceEntry> = [
 ];
 
 const adversarialContracts = [
-  ["handled-failure-leaves-no-partial-closure", "apps/cli/src/root/sync/handler.test.ts"],
-  ["unrelated-invalid-closure-allows-progress", "apps/cli/src/root/sync/handler.test.ts"],
+  [
+    "handled-failure-leaves-no-partial-closure",
+    "packages/core/workspace-kernel/src/planning/plan/mutations-are-closure-atomic.spec.ts",
+  ],
+  [
+    "unrelated-invalid-closure-allows-progress",
+    "packages/core/workspace-features/src/sync/realizes-desired-state.spec.ts",
+  ],
   [
     "authored-and-unowned-content-preserved",
-    "packages/core/workspace-kernel/src/settlement/transaction.test.ts",
+    "packages/core/workspace-features/src/sync/preserves-unowned-agent-content.spec.ts",
   ],
   [
     "aggregate-contributors-survive-lifecycle",
     "packages/core/extension-kinds/src/instructions/manager.graph-projection.test.ts",
   ],
-  ["sync-preserves-intent-and-satisfying-lock", "apps/cli/src/root/sync/handler.test.ts"],
-  ["lint-fix-does-no-lifecycle-work", "apps/cli/src/root/lint/handler.test.ts"],
+  [
+    "sync-preserves-intent-and-satisfying-lock",
+    "packages/core/workspace-features/src/sync/preserves-configuration-and-resolutions.spec.ts",
+  ],
+  [
+    "lint-fix-does-no-lifecycle-work",
+    "packages/core/workspace-features/src/linting/run/fix-repairs-only-determined-state.spec.ts",
+  ],
   [
     "stale-and-concurrent-plans-do-not-interleave",
     "packages/core/workspace-kernel/src/projection/planning.test.ts",
@@ -289,9 +354,11 @@ const adversarialContracts = [
     "publication-interruption-converges",
     "packages/core/workspace-kernel/src/acquisition/canonical-directory.test.ts",
   ],
+  // A formatter rewriting a generated body leaves its inputs unchanged, so
+  // that specification reports nothing to reconcile and keeps the rewrite.
   [
     "formatter-drift-remains-projectable",
-    "packages/core/extension-kinds/src/knowledge/manager.test.ts",
+    "packages/core/workspace-features/src/sync/projection-currency-follows-state-authority.spec.ts",
   ],
   // A Registry that rebinds an accepted extension to a different publisher is
   // the divergent external replacement; the acceptance path both install and
@@ -300,14 +367,19 @@ const adversarialContracts = [
     "divergent-external-replacement-is-disclosed",
     "packages/core/workspace-features/src/lifecycle/install/preview-is-pure.spec.ts",
   ],
-  ["global-sync-reports-local-outcomes", "apps/cli/src/root/sync/handler.test.ts"],
+  // A whole-workspace sync there reports each closure's own state: the
+  // conflicting Pack closures blocked and the independent connection committed.
+  [
+    "global-sync-reports-local-outcomes",
+    "packages/core/workspace-features/src/sync/reaccepts-desired-state-without-a-lockfile.spec.ts",
+  ],
   [
     "lock-only-pack-members-do-not-create-reachability",
-    "packages/core/workspace-kernel/src/workspace-state/workspace/desired-state-graph.test.ts",
+    "packages/core/workspace-features/src/lifecycle/uninstall/lock-state-never-creates-reachability.spec.ts",
   ],
   [
     "invalid-lock-authority-is-not-reconstructed",
-    "packages/core/workspace-kernel/src/workspace-state/desired/lockfile/authority-schema.test.ts",
+    "packages/core/workspace-kernel/src/reconciliation/invalid-workspace-state-gates-operations.spec.ts",
   ],
   [
     "newer-lockfile-gate-names-upgrade",
@@ -366,17 +438,6 @@ describe("recovery-conformance registry", () => {
       ...packUninstallRecoveryIdentifiers,
     ]);
     expect(ids.filter((id) => !shipped.has(id))).toEqual([]);
-  });
-
-  it("fails completeness for a test-only injected error rule", () => {
-    expect(
-      missingRecoveryIds(
-        [...allCatalogErrorRuleIds, "workspace/test-only-injected-error"],
-        syncRecoveryIdentifiers,
-        packUninstallRecoveryIdentifiers,
-        recoveryRegistry,
-      ),
-    ).toEqual(["workspace/test-only-injected-error"]);
   });
 
   it("binds every recovery contract to executable behavior evidence", () => {

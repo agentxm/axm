@@ -6,8 +6,8 @@
  * beside the readers that refuse to construct the workspace records. The rule
  * it states is about every operation that reads or changes workspace state,
  * and only the CLI composition root can reach all five families at once, so
- * the fault-by-operation cross product runs here. Every row that ran in the
- * specification runs here.
+ * the operation-level evidence that no family bypasses the gate, and that no
+ * writer touches the faulty file, runs here.
  */
 
 import * as fs from "node:fs";
@@ -63,143 +63,69 @@ const suggestedCommands = (error: GateError): ReadonlyArray<string> | undefined 
     .flatMap((suggestion) => (suggestion.cmd === undefined ? [] : [suggestion.cmd]));
 
 /**
- * One row per invalid workspace state: how the fault is arranged and what the
- * refusal must name for it. Every row is crossed with every operation family
- * below.
+ * One row per invalid workspace state: how the fault is arranged and, for a
+ * newer lockfile, the structured problem and the only non-destructive route.
  */
 interface FaultRow {
   readonly fault: string;
-  /** Wrong content is invalid; a file that cannot be read is unavailable storage. */
-  readonly code: "validation" | "unavailable";
   /** Workspace scope the gated operation runs in. */
   readonly scope: WorkspaceScope;
   /** Writes the fault and returns the path of the faulty file. */
   readonly arrange: (workspace: SpecWorkspace) => string;
-  /** Row-specific diagnosis: the observed fault and its recovery route. */
-  readonly expectDiagnosis: (error: GateError, faultPath: string) => void;
+  readonly expectDiagnosis?: (error: GateError, faultPath: string) => void;
 }
 
-const settingsFaults = [
-  {
-    fault: "malformed JSON",
-    write: (settingsPath: string) => fs.writeFileSync(settingsPath, "{ not-json"),
-    diagnostic: "not valid JSON",
-    code: "validation",
-  },
-  {
-    fault: "schema-invalid values",
-    write: (settingsPath: string) =>
-      fs.writeFileSync(settingsPath, JSON.stringify({ agents: "claude-code" })),
-    diagnostic: "Invalid workspace settings",
-    code: "validation",
-  },
-  {
-    fault: "an unreadable file",
-    write: (settingsPath: string) => fs.mkdirSync(settingsPath, { recursive: true }),
-    diagnostic: "could not be read",
-    code: "unavailable",
-    title: "Workspace settings unreadable",
-  },
-] as const;
-
-const settingsRows: ReadonlyArray<FaultRow> = (["project", "user"] as const).flatMap((owner) =>
-  settingsFaults.map((entry): FaultRow => ({
-    fault: `${owner} settings with ${entry.fault}`,
-    code: entry.code,
-    scope: "project",
-    arrange: (workspace) =>
-      replaceFile(
-        owner === "project" ? projectSettingsPath(workspace) : userSettingsPath(workspace),
-        entry.write,
-      ),
-    expectDiagnosis: (error) => {
-      expect(error.detail).toContain(entry.diagnostic);
-      expect(error.suggestions?.[0]?.description).toMatch(/fix|repair|edit|restore/i);
-      if ("title" in entry) {
-        expect(error.title).toBe(entry.title);
-        expect(error.retryable).toBe(false);
-      }
+const newerLockfileRow = (scope: WorkspaceScope): FaultRow => {
+  const observedVersion = LOCKFILE_VERSION + 1;
+  return {
+    fault: `a newer ${scope} lockfile version`,
+    scope,
+    arrange: (workspace) => {
+      if (scope === "user") initializeUserSettings(workspace);
+      return replaceFile(lockPathFor(workspace, scope), (target) =>
+        fs.writeFileSync(target, `version = ${observedVersion}\n`),
+      );
     },
-  })),
-);
+    expectDiagnosis: (error, lockPath) => {
+      expect(error.problem).toEqual({
+        code: "workspace-lockfile-version-unsupported",
+        path: lockPath,
+        observedVersion,
+        supportedVersion: LOCKFILE_VERSION,
+        direction: "newer",
+      });
+      expect(suggestedCommands(error)).toEqual(["axm upgrade"]);
+    },
+  };
+};
 
-const lockfileVersionRows: ReadonlyArray<FaultRow> = (["project", "user"] as const).map(
-  (scope): FaultRow => {
-    const observedVersion = LOCKFILE_VERSION + 1;
-    return {
-      fault: `a newer ${scope} lockfile version`,
-      code: "validation",
-      scope,
-      arrange: (workspace) => {
-        if (scope === "user") initializeUserSettings(workspace);
-        return replaceFile(lockPathFor(workspace, scope), (target) =>
-          fs.writeFileSync(target, `version = ${observedVersion}\n`),
-        );
-      },
-      expectDiagnosis: (error, lockPath) => {
-        expect(error.title).toBe("Unsupported workspace lockfile version");
-        expect(error.detail).toContain(String(observedVersion));
-        expect(error.detail).toContain(`version ${LOCKFILE_VERSION}.`);
-        expect(error.problem).toEqual({
-          code: "workspace-lockfile-version-unsupported",
-          path: lockPath,
-          observedVersion,
-          supportedVersion: LOCKFILE_VERSION,
-          direction: "newer",
-        });
-        expect(suggestedCommands(error)).toEqual(["axm upgrade"]);
-        expect(error.detail).not.toMatch(/setup|restore|remove|regenerat/i);
-      },
-    };
-  },
-);
+const malformedProjectSettings: FaultRow = {
+  fault: "project settings with malformed JSON",
+  scope: "project",
+  arrange: (workspace) =>
+    replaceFile(projectSettingsPath(workspace), (target) => fs.writeFileSync(target, "{ not-json")),
+};
 
-const lockfileContentRows: ReadonlyArray<FaultRow> = [
-  {
-    fault: "an unreadable project lockfile",
-    write: (lockPath: string) => fs.mkdirSync(lockPath),
-    diagnostic: "could not be read",
-    recovery: /permissions|known-good/i,
-    code: "unavailable" as const,
-    title: "Workspace lockfile unreadable",
-  },
+/**
+ * The reader-level refusal of every fault kind is the specification's
+ * evidence. Here, each writing family meets each file it could overwrite with
+ * a broken or newer copy; read-only families meet one fault.
+ */
+const writerFaultRows: ReadonlyArray<FaultRow> = [
+  malformedProjectSettings,
+  newerLockfileRow("project"),
+  newerLockfileRow("user"),
   {
     fault: "a project lockfile that is not valid TOML",
-    write: (lockPath: string) => fs.writeFileSync(lockPath, "version = [\n"),
-    diagnostic: "not valid TOML",
-    recovery: /TOML syntax|known-good/i,
-    code: "validation" as const,
+    scope: "project",
+    arrange: (workspace) =>
+      replaceFile(lockPathFor(workspace, "project"), (target) =>
+        fs.writeFileSync(target, "version = [\n"),
+      ),
   },
-  {
-    fault: "a schema-invalid project lockfile",
-    write: (lockPath: string) => fs.writeFileSync(lockPath, 'version = "six"\n'),
-    diagnostic: "Invalid workspace lockfile",
-    recovery: /invalid values|supported format/i,
-    code: "validation" as const,
-  },
-].map((entry): FaultRow => ({
-  fault: entry.fault,
-  code: entry.code,
-  scope: "project",
-  arrange: (workspace) => replaceFile(lockPathFor(workspace, "project"), entry.write),
-  expectDiagnosis: (error) => {
-    expect(error.detail).toContain(entry.diagnostic);
-    expect(error.suggestions?.[0]?.description).toMatch(entry.recovery);
-    if (entry.title !== undefined) {
-      expect(error.title).toBe(entry.title);
-      expect(error.retryable).toBe(false);
-    }
-  },
-}));
-
-const faultRows: ReadonlyArray<FaultRow> = [
-  ...settingsRows,
-  ...lockfileVersionRows,
-  ...lockfileContentRows,
 ];
 
-const operationFamilies = ["read", "diagnose", "preview", "mutate", "force-mutate"] as const;
-type OperationFamily = (typeof operationFamilies)[number];
+type OperationFamily = "read" | "diagnose" | "preview" | "mutate" | "force-mutate";
 
 const invokeOperation = (
   workspace: SpecWorkspace,
@@ -268,9 +194,19 @@ const invokeOperation = (
   }
 };
 
-const decisionTable = faultRows.flatMap((row) =>
-  operationFamilies.map((family) => ({ fault: row.fault, family, row })),
-);
+const writingFamilies: ReadonlyArray<OperationFamily> = ["mutate", "force-mutate"];
+const readOnlyFamilies: ReadonlyArray<OperationFamily> = ["read", "diagnose", "preview"];
+
+const decisionTable = [
+  ...writerFaultRows.flatMap((row) =>
+    writingFamilies.map((family) => ({ fault: row.fault, family, row })),
+  ),
+  ...readOnlyFamilies.map((family) => ({
+    fault: malformedProjectSettings.fault,
+    family,
+    row: malformedProjectSettings,
+  })),
+];
 
 const workspaceStates = (workspace: SpecWorkspace) => ({
   project: snapshotTree(workspace.root),
@@ -302,81 +238,11 @@ describe("Invalid workspace state gates operations", () => {
         const failure = yield* invokeOperation(workspace, row.scope, family, packagePath);
 
         const error = getAppError(failure);
-        expect(error.code).toBe(row.code);
+        expect(error.code).toBe("validation");
         expect(error.detail).toContain(faultPath);
-        row.expectDiagnosis(error, faultPath);
+        row.expectDiagnosis?.(error, faultPath);
         expect(workspace.rendererState.results).toEqual([]);
         expect(workspaceStates(workspace)).toEqual(before);
       }),
-  );
-
-  it.effect("direct correction of project settings restores the original operation", () =>
-    Effect.gen(function* () {
-      const workspace = makeSpecWorkspace({ machine: true, flags: { json: true } });
-      cleanups.push(workspace.cleanup);
-      const packagePath = writeLocalSkillPackage(workspace.root, { name: "code-review" });
-      const settingsPath = projectSettingsPath(workspace);
-      const validSettings = fs.readFileSync(settingsPath, "utf8");
-      fs.writeFileSync(settingsPath, "{ not-json");
-
-      const install = () =>
-        handleInstall({
-          type: Option.none(),
-          source: Option.some(packagePath),
-          selectors: {},
-          all: true,
-          preview: false,
-          bind: [],
-          bindEnv: [],
-          localName: Option.none(),
-          bundled: false,
-        }).pipe(Effect.provide(workspace.layer));
-
-      const failure = yield* install().pipe(Effect.flip);
-      expect(getAppError(failure).code).toBe("validation");
-      expect(fs.readFileSync(settingsPath, "utf8")).toBe("{ not-json");
-
-      fs.writeFileSync(settingsPath, validSettings);
-      yield* install();
-
-      expect(workspace.exists(".claude/skills/code-review")).toBe(true);
-      const [entry] = workspace.rendererState.results;
-      expect(entry?.data).toMatchObject({ result: { outcome: "applied" } });
-    }),
-  );
-
-  it.effect("direct correction of user settings restores the original operation", () =>
-    Effect.gen(function* () {
-      const workspace = makeSpecWorkspace({ machine: true, flags: { json: true } });
-      cleanups.push(workspace.cleanup);
-      fs.mkdirSync(path.dirname(userSettingsPath(workspace)), { recursive: true });
-      fs.writeFileSync(userSettingsPath(workspace), "{ not-json");
-
-      const sync = () => handleSync({ preview: false }).pipe(Effect.provide(workspace.layer));
-
-      const failure = yield* sync().pipe(Effect.flip);
-      const error = getAppError(failure);
-      expect(error.code).toBe("validation");
-      expect(error.detail).toContain(userSettingsPath(workspace));
-      expect(fs.readFileSync(userSettingsPath(workspace), "utf8")).toBe("{ not-json");
-
-      fs.rmSync(userSettingsPath(workspace), { force: true });
-      yield* sync();
-
-      const [entry] = workspace.rendererState.results;
-      expect(entry?.data).toMatchObject({ result: { planName: "Sync workspace" } });
-    }),
-  );
-
-  it.effect("missing user settings keep their documented absence semantics", () =>
-    Effect.gen(function* () {
-      const workspace = makeSpecWorkspace({ machine: true, flags: { json: true } });
-      cleanups.push(workspace.cleanup);
-      expect(fs.existsSync(userSettingsPath(workspace))).toBe(false);
-
-      yield* handleSync({ preview: false }).pipe(Effect.provide(workspace.layer));
-
-      expect(fs.existsSync(userSettingsPath(workspace))).toBe(false);
-    }),
   );
 });

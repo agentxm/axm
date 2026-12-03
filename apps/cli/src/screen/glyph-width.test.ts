@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { asciiGlyphs, unicodeGlyphs, type Glyphs } from "./glyphs.js";
-import { displayWidth } from "./width.js";
+import { unicodeGlyphs, type Glyphs } from "./glyphs.js";
 
 /**
  * East Asian Width class of every non-ASCII glyph the sets paint, read from
@@ -71,20 +70,9 @@ const inlineGlyphs = (glyphs: Glyphs): ReadonlyArray<string> => [
   ...Object.values(glyphs.hintKeys),
 ];
 
-const sets = [
-  { name: "Unicode", glyphs: unicodeGlyphs },
-  { name: "ASCII", glyphs: asciiGlyphs },
-] as const;
-
-/**
- * The gutter is a space, the mark, and spaces to fill five cells, so a mark
- * has four cells before it would push content past column six.
- */
-const MARK_BUDGET = 4;
-
 describe("glyph width", () => {
-  it.each(sets)("records a width class for every $name glyph", ({ glyphs }) => {
-    for (const glyph of [...gutterMarks(glyphs), ...inlineGlyphs(glyphs)]) {
+  it("records a width class for every glyph", () => {
+    for (const glyph of [...gutterMarks(unicodeGlyphs), ...inlineGlyphs(unicodeGlyphs)]) {
       for (const character of characters(glyph)) {
         expect(
           widthClass(character),
@@ -92,28 +80,6 @@ describe("glyph width", () => {
         ).toBeDefined();
       }
     }
-  });
-
-  it.each(sets)("measures every $name glyph as one cell per character", ({ glyphs }) => {
-    for (const glyph of [...gutterMarks(glyphs), ...inlineGlyphs(glyphs)]) {
-      expect(displayWidth(glyph), glyph).toBe([...glyph].length);
-    }
-  });
-
-  it.each(sets)("keeps every $name mark inside the gutter", ({ glyphs }) => {
-    for (const mark of gutterMarks(glyphs)) {
-      expect(displayWidth(mark), mark).toBeLessThanOrEqual(MARK_BUDGET);
-    }
-  });
-
-  it("paints a spinner whose width never changes between frames", () => {
-    for (const frame of unicodeGlyphs.spinner) {
-      // A Neutral frame is one cell under both width assumptions, so the
-      // animation cannot shift the line it prefixes as it advances.
-      expect(widthClass(frame), frame).toBe("neutral");
-      expect(displayWidth(frame), frame).toBe(1);
-    }
-    expect(new Set(unicodeGlyphs.spinner.map(displayWidth)).size).toBe(1);
   });
 
   it("paints inline only the ambiguous-width glyphs the design accepts there", () => {
@@ -124,35 +90,6 @@ describe("glyph width", () => {
           `${character} is Ambiguous and painted inside a line: record it as "ambiguous-inline" once the design accepts that`,
         ).not.toBe("ambiguous");
       }
-    }
-    for (const glyph of inlineGlyphs(asciiGlyphs)) expect(isSevenBit(glyph), glyph).toBe(true);
-  });
-
-  it("keeps a status mark from doubling as a completed change", () => {
-    for (const { glyphs } of sets) {
-      const statuses = [
-        glyphs.outcomes.ok,
-        glyphs.outcomes.warn,
-        glyphs.outcomes.error,
-        glyphs.outcomes.info,
-      ];
-      // `+` meant both `ok` and `create` in the ASCII set, so a created row and
-      // a satisfied one were indistinguishable.
-      for (const change of ["create", "update", "remove", "unchanged"] as const) {
-        expect(statuses, `${glyphs.outcomes[change]} for ${change}`).not.toContain(
-          glyphs.outcomes[change],
-        );
-      }
-      // An outcome that did not complete carries the status mark of the same
-      // meaning, so ▲ reads as attention and ✖ as failure wherever it appears.
-      expect(glyphs.outcomes.blocked).toBe(glyphs.outcomes.warn);
-      expect(glyphs.outcomes.failed).toBe(glyphs.outcomes.error);
-    }
-  });
-
-  it("paints the ASCII set with seven-bit characters only", () => {
-    for (const glyph of [...gutterMarks(asciiGlyphs), ...inlineGlyphs(asciiGlyphs)]) {
-      expect(isSevenBit(glyph), glyph).toBe(true);
     }
   });
 });

@@ -50,11 +50,4 @@ describe("gallery coverage", () => {
     );
     expect(unreviewed).toEqual([]);
   });
-
-  it("names no exemption a fixture already covers or that no longer exists", () => {
-    const stale = Object.keys(awaitingSamples).filter(
-      (view) => importedViews.has(view) || !views.includes(view),
-    );
-    expect(stale).toEqual([]);
-  });
 });

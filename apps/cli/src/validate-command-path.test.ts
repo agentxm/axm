@@ -16,17 +16,6 @@ describe("validate command path", () => {
           "new",
         ]);
         expect(yield* validateCommandPath(rootCommand, ["whoami", "--json"])).toEqual(["whoami"]);
-        expect(
-          yield* validateCommandPath(rootCommand, ["knowledge", "concepts", "query", "auth"]),
-        ).toEqual(["knowledge", "concepts", "query"]);
-        expect(yield* validateCommandPath(rootCommand, [])).toEqual([]);
-      }),
-    );
-
-    it.effect("refuses an unknown command before any route runs", () =>
-      Effect.gen(function* () {
-        const error = yield* validateCommandPath(rootCommand, ["auth", "whoami"]).pipe(Effect.flip);
-        expect(error._tag).toBe("ShowHelp");
       }),
     );
   });

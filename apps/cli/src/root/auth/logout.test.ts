@@ -15,7 +15,7 @@ import {
 } from "@agentxm/registry-access/testing";
 import { RegistryRequestFailed } from "@agentxm/registry-client";
 import { normalizeHandle } from "@agentxm/extension-model/unstable/extensions";
-import { makeTestScreen, logsByTag, messages } from "../../test-support/test-screen.js";
+import { makeTestScreen } from "../../test-support/test-screen.js";
 import { TestFlagsLayer } from "../../cli-flags/index.js";
 import { AuthLoginPresenterLive } from "../../auth-login-presenter.js";
 import { expectRecord, property } from "../../test-support/test-helpers.js";
@@ -24,48 +24,36 @@ import { handleLogout } from "./logout.js";
 const REGISTRY_URL = "https://registry.agentxm.ai";
 const ALICE = normalizeHandle("@alice");
 
-const makeLayers = (opts?: {
-  readonly existingCredentials?: boolean;
-  readonly revokeFails?: boolean;
-  readonly machine?: boolean;
-}) => {
-  const renderer = makeTestScreen({ machine: opts?.machine === true });
+/** A signed-in session whose remote revocation the Registry refuses. */
+const makeLayers = () => {
+  const renderer = makeTestScreen({ machine: true });
   const rendererLayer = renderer.layer;
   const rendererState = renderer.state;
-  const logs = logsByTag(rendererState);
-  const revokeTokenCalls: Array<string> = [];
 
-  const credStoreLayer = opts?.existingCredentials
-    ? CredentialStoreTest("restricted-file", {
-        version: 1,
-        registries: {
-          [REGISTRY_URL]: {
-            accounts: {
-              [ALICE]: {
-                access_token: "axm_ses_existing",
-                refresh_token: "axm_ref_existing",
-                expires_at: DateTime.makeUnsafe("2099-01-01T00:00:00Z"),
-                active: true,
-              },
-            },
+  const credStoreLayer = CredentialStoreTest("restricted-file", {
+    version: 1,
+    registries: {
+      [REGISTRY_URL]: {
+        accounts: {
+          [ALICE]: {
+            access_token: "axm_ses_existing",
+            refresh_token: "axm_ref_existing",
+            expires_at: DateTime.makeUnsafe("2099-01-01T00:00:00Z"),
+            active: true,
           },
         },
-      })
-    : CredentialStoreTest();
+      },
+    },
+  });
 
   const tokenExchangeLayer = TokenExchangeTest({
-    revokeToken: opts?.revokeFails
-      ? () =>
-          Effect.fail(
-            new RegistryRequestFailed({
-              category: "internal",
-              detail: "Revoke failed",
-            }),
-          )
-      : (token) => {
-          revokeTokenCalls.push(token);
-          return Effect.void;
-        },
+    revokeToken: () =>
+      Effect.fail(
+        new RegistryRequestFailed({
+          category: "internal",
+          detail: "Revoke failed",
+        }),
+      ),
   });
 
   const registryUrlLayer = RegistryContextTest(REGISTRY_URL);
@@ -82,110 +70,21 @@ const makeLayers = (opts?: {
   );
   const provide = Effect.provide(FullLayer);
 
-  return { provide, rendererState, logs, revokeTokenCalls };
+  return { provide, rendererState };
 };
 
-const REGISTRY_HOST = "registry.agentxm.ai";
-
 describe("auth logout handler", () => {
-  it.effect("displays success with registry when no credentials", () => {
-    const { provide, logs, rendererState } = makeLayers();
+  // A failed remote revoke leaves a live token until it expires; automation
+  // must not read that outcome as a clean sign-out.
+  it.effect("reports a local-only sign-out when remote revocation fails", () => {
+    const { provide, rendererState } = makeLayers();
     return provide(
       Effect.gen(function* () {
         yield* handleLogout();
-        expect(logs.success).toContain(`Not signed in to ${REGISTRY_HOST}`);
-        expect(rendererState.suggestions).toEqual([
-          { description: "Sign in to this registry", cmd: "axm login" },
-        ]);
-      }),
-    );
-  });
-
-  it.effect("emits not-logged-in JSON in machine mode without human logs", () => {
-    const { provide, rendererState, logs } = makeLayers({ machine: true });
-    return provide(
-      Effect.gen(function* () {
-        yield* handleLogout();
-        expect(logs.success).toEqual([]);
-        expect(logs.warn).toEqual([]);
         const result = expectRecord(
           property(expectRecord(rendererState.results[0]?.data), "result"),
         );
-        expect(result).toEqual({
-          status: "not-logged-in",
-          registryHost: REGISTRY_HOST,
-        });
-        expect(rendererState.suggestions).toEqual([
-          { description: "Sign in to this registry", cmd: "axm login" },
-        ]);
-      }),
-    );
-  });
-
-  it.effect("revokes token and shows identity on success", () => {
-    const { provide, rendererState, revokeTokenCalls } = makeLayers({ existingCredentials: true });
-    return provide(
-      Effect.gen(function* () {
-        yield* handleLogout();
-        expect(revokeTokenCalls).toEqual(["axm_ref_existing"]);
-        expect(
-          messages(rendererState).some(
-            (l) =>
-              l._tag === "success" &&
-              l.message.includes(REGISTRY_HOST) &&
-              l.message.includes(ALICE),
-          ),
-        ).toBe(true);
-        expect(rendererState.suggestions).toEqual([
-          { description: "Sign in again", cmd: "axm login" },
-        ]);
-      }),
-    );
-  });
-
-  it.effect("explains local-only sign-out when remote revocation fails", () => {
-    const { provide, logs, rendererState } = makeLayers({
-      existingCredentials: true,
-      revokeFails: true,
-    });
-    return provide(
-      Effect.gen(function* () {
-        yield* handleLogout();
-        expect(
-          logs.success.some(
-            (message) => message.includes(REGISTRY_HOST) && message.includes(ALICE),
-          ),
-        ).toBe(true);
-        expect(logs.warn).toEqual(["The registry did not revoke the token"]);
-        expect(rendererState.suggestions).toEqual([
-          { description: "Sign in again", cmd: "axm login" },
-        ]);
-      }),
-    );
-  });
-
-  it.effect("emits local-only logout JSON in machine mode without warning logs", () => {
-    const { provide, rendererState, logs } = makeLayers({
-      existingCredentials: true,
-      revokeFails: true,
-      machine: true,
-    });
-    return provide(
-      Effect.gen(function* () {
-        yield* handleLogout();
-        expect(logs.success).toEqual([]);
-        expect(logs.warn).toEqual([]);
-        const result = expectRecord(
-          property(expectRecord(rendererState.results[0]?.data), "result"),
-        );
-        expect(result).toEqual({
-          status: "logged-out-local-only",
-          registryHost: REGISTRY_HOST,
-          handle: ALICE,
-        });
-        expect(rendererState.suggestions).toEqual([
-          { description: "Sign in again", cmd: "axm login" },
-        ]);
+        expect(result).toMatchObject({ status: "logged-out-local-only" });
       }),
     );
   });

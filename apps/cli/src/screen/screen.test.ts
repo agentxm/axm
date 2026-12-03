@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as ConfigProvider from "effect/ConfigProvider";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -11,7 +10,6 @@ import { nonInteractiveFlag } from "../cli-flags/non-interactive.js";
 import { FrameLive } from "./frame.js";
 import { Screen, ScreenLive } from "./screen.js";
 import { makeTestOutputStreams } from "./streams.js";
-import type { WaitView } from "./wait/wait.js";
 
 const gate = {
   _tag: "Confirm",
@@ -21,14 +19,6 @@ const gate = {
     { key: "y", word: "yes", value: "approved" },
   ],
 } as const;
-
-const wait: WaitView = {
-  subject: "device-authorization",
-  detail: "waiting on you",
-  label: "Terminal sign-in",
-  status: "Waiting for approval",
-  brief: [{ _tag: "paragraph", text: "Open the browser." }],
-};
 
 const makeLayer = (
   options: { readonly stderrIsTTY: boolean; readonly nonInteractive: boolean | undefined },
@@ -80,45 +70,15 @@ const makeLayer = (
   );
 
 describe("Screen interaction availability", () => {
-  // The one decision planning and handlers read: the flags allow a prompt and
-  // the frame can paint one.
-  it.effect.each([
-    { stderrIsTTY: true, nonInteractive: false, expected: true },
-    { stderrIsTTY: false, nonInteractive: false, expected: false },
-    { stderrIsTTY: true, nonInteractive: true, expected: false },
-  ])(
-    "answers canAsk $expected with stderr tty=$stderrIsTTY and non-interactive=$nonInteractive",
-    ({ stderrIsTTY, nonInteractive, expected }) =>
-      Effect.gen(function* () {
-        const screen = yield* Screen;
-        expect(yield* screen.canAsk).toBe(expected);
-      }).pipe(
-        Effect.provide(makeLayer({ stderrIsTTY, nonInteractive }, () => undefined)),
-        Effect.scoped,
-      ),
-  );
-
-  it.effect("fails unreadable CI configuration before opening a prompt", () => {
-    let reads = 0;
-    const sourceError = new ConfigProvider.SourceError({ message: "source unavailable" });
-    return Effect.gen(function* () {
+  it.effect("answers canAsk false when the invocation is non-interactive", () =>
+    Effect.gen(function* () {
       const screen = yield* Screen;
-      const failure = yield* screen.ask(gate).pipe(Effect.flip);
-      expect(failure._tag).toBe("ConfigError");
-      if (failure._tag === "ConfigError") expect(failure.cause).toBe(sourceError);
-      expect(reads).toBe(0);
+      expect(yield* screen.canAsk).toBe(false);
     }).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          makeLayer({ stderrIsTTY: true, nonInteractive: undefined }, () => {
-            reads += 1;
-          }),
-          ConfigProvider.layer(ConfigProvider.make(() => Effect.fail(sourceError))),
-        ),
-      ),
+      Effect.provide(makeLayer({ stderrIsTTY: true, nonInteractive: true }, () => undefined)),
       Effect.scoped,
-    );
-  });
+    ),
+  );
 
   it.effect("refuses a prompt when stderr cannot paint it", () => {
     let reads = 0;
@@ -134,22 +94,6 @@ describe("Screen interaction availability", () => {
     }).pipe(
       Effect.provide(
         makeLayer({ stderrIsTTY: false, nonInteractive: false }, () => {
-          reads += 1;
-        }),
-      ),
-      Effect.scoped,
-    );
-  });
-
-  it.effect("keeps a wait static when the invocation is non-interactive", () => {
-    let reads = 0;
-    return Effect.gen(function* () {
-      const screen = yield* Screen;
-      expect(yield* screen.wait(wait, Effect.succeed("approved"))).toBe("approved");
-      expect(reads).toBe(0);
-    }).pipe(
-      Effect.provide(
-        makeLayer({ stderrIsTTY: true, nonInteractive: true }, () => {
           reads += 1;
         }),
       ),

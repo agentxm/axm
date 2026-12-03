@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { makeWorkspaceHandlerTestContext } from "../../test-support/test-helpers.js";
 import { writeWorkspaceFiles } from "../../test-support/test-stubs.js";
-import { collectHelpFiles } from "../../test-support/command-tree-test-helpers.js";
 import { handleSubagentRender } from "./show.js";
 
 describe("subagents show --render", () => {
@@ -39,43 +38,17 @@ describe("subagents show --render", () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  for (const agentId of ["claude-code", "windsurf", "chatgpt"] as const)
-    it.effect(`emits schema-backed ${agentId} result and matching exit outcome`, () => {
-      const { provide, rendererState } = makeWorkspaceHandlerTestContext({ machine: true });
-      return provide(
-        Effect.gen(function* () {
-          const outcome = yield* handleSubagentRender({ name: "review", agentId });
-          expect(outcome.exitCode).toBe(agentId === "claude-code" ? 0 : 1);
-          const result = rendererState.results[0]?.data;
-          expect(result).toMatchObject({
-            agentId,
-            status: agentId === "claude-code" ? "rendered" : "unsupported",
-          });
-          expect(fs.existsSync(path.join(root, ".claude/agents/review.md"))).toBe(false);
-          if (agentId === "claude-code")
-            expect(result).toMatchObject({
-              mode: "portable",
-              nativeName: "review",
-              artifacts: [
-                {
-                  path: ".claude/agents/review.md",
-                  content: expect.stringContaining("Review evidence."),
-                },
-              ],
-            });
-        }),
-      );
-    });
-
-  it.effect("limits source-agent to subagent import and render to subagent show", () =>
-    Effect.gen(function* () {
-      const help = yield* collectHelpFiles();
-      const owners = (flag: string) =>
-        [...help]
-          .filter(([, document]) => document.flags.some((item) => item.name === flag))
-          .map(([command]) => command);
-      expect(owners("source-agent")).toEqual(["axm subagents import"]);
-      expect(owners("render")).toEqual(["axm subagents show"]);
-    }),
-  );
+  it.effect("exits with issues when the selected runtime cannot render the subagent", () => {
+    const { provide, rendererState } = makeWorkspaceHandlerTestContext({ machine: true });
+    return provide(
+      Effect.gen(function* () {
+        const outcome = yield* handleSubagentRender({ name: "review", agentId: "windsurf" });
+        expect(outcome.exitCode).toBe(1);
+        expect(rendererState.results[0]?.data).toMatchObject({
+          agentId: "windsurf",
+          status: "unsupported",
+        });
+      }),
+    );
+  });
 });

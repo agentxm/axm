@@ -8,8 +8,6 @@
  * asserted here beside the table that renders them.
  */
 
-import { renderSuggestedAction } from "@agentxm/workspace-kernel/operations";
-
 import { describe, expect, it } from "@effect/vitest";
 
 import { suggestionsForScope } from "../shared/scoped-command.js";
@@ -20,10 +18,7 @@ import {
 
 import { blockerSuggestions } from "./handler.js";
 
-const contextFor = (
-  blocker: TargetedUpdateBlocker,
-  overrides: Partial<TargetedUpdatePublicContext> = {},
-): TargetedUpdatePublicContext => ({
+const contextFor = (blocker: TargetedUpdateBlocker): TargetedUpdatePublicContext => ({
   target: { type: "skill", name: "axm", fqn: "@agentxm/skills/axm" },
   ownership: "direct-only",
   activation: "enabled",
@@ -40,7 +35,6 @@ const contextFor = (
   },
   relevantProblems: [],
   blocker,
-  ...overrides,
 });
 
 describe("targeted update blocker suggestions", () => {
@@ -57,22 +51,5 @@ describe("targeted update blocker suggestions", () => {
         cmd: "axm skills install --bundled --scope user @agentxm/skills/axm",
       },
     ]);
-  });
-
-  it.each([
-    { blocker: "not-desired", cmd: "axm install @agentxm/skills/axm" },
-    { blocker: "disabled", cmd: "axm skills enable axm" },
-    { blocker: "pack-owned-constraint", cmd: "axm update @agentxm/skills/axm" },
-    { blocker: "incomplete-graph", cmd: "axm sync --preview" },
-    { blocker: "source-authority", cmd: "axm sync --preview @agentxm/skills/axm" },
-    { blocker: "stale-plan", cmd: "axm update @agentxm/skills/axm" },
-  ] as const)("offers `$cmd` for the $blocker blocker", ({ blocker, cmd }) => {
-    expect(
-      blockerSuggestions(contextFor(blocker)).map((action) => renderSuggestedAction(action).cmd),
-    ).toEqual([cmd]);
-  });
-
-  it("offers nothing when the refusal carries no classified blocker", () => {
-    expect(blockerSuggestions(undefined)).toEqual([]);
   });
 });

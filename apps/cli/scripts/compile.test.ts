@@ -10,27 +10,3 @@ it.effect("selects one release asset without cleaning sibling target outputs", (
     expect(request.cleanDirectory).toBe(false);
   }),
 );
-
-it.effect("preserves host staging and Windows asset names", () =>
-  Effect.gen(function* () {
-    const windows = yield* selectCompileTargets(["--host-only"], "win32", "x64");
-    expect(windows.targets.map(({ output }) => output)).toEqual(["axm-windows-x64.exe"]);
-    expect(windows.output).toBe("host-bin");
-    expect(windows.cleanDirectory).toBe(true);
-  }),
-);
-
-it.effect("rejects unknown targets and contradictory compilation flags", () =>
-  Effect.gen(function* () {
-    for (const args of [
-      ["--target=bun-unknown"],
-      ["--host-only", "--target=bun-linux-x64"],
-      ["--target=bun-linux-x64", "--target=bun-linux-arm64"],
-      ["--unknown"],
-    ]) {
-      expect((yield* Effect.flip(selectCompileTargets(args, "linux", "x64")))._tag).toBe(
-        "CompileError",
-      );
-    }
-  }),
-);

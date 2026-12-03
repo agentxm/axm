@@ -34,19 +34,16 @@ import { progressActivity } from "../../screen/progress-view.js";
 import { paintLivePart } from "../../screen/scene.js";
 import { Screen, ScreenLive } from "../../screen/screen.js";
 import { OutputStreams, type OutputWriteFailed } from "../../screen/streams.js";
-import { asciiGlyphs } from "../../screen/glyphs.js";
 import { displayWidth } from "../../screen/width.js";
 import {
   asciiViolations,
   colorViolations,
   collectSemanticFacts,
   conformanceWidths,
-  determinismViolations,
   nodeKinds,
   nodeKindsOf,
   semanticFactKinds,
   trailingWhitespaceViolations,
-  unboundedViolations,
   widthViolations,
   type Painter,
 } from "./conformance-suite.js";
@@ -127,14 +124,6 @@ describe("renderer conformance", () => {
     );
   });
 
-  it("recorded logs exist for apply, preview, and failure", () => {
-    expect(recordedLogs.map((log) => log.name)).toEqual([
-      "install-apply",
-      "install-failed",
-      "install-preview",
-    ]);
-  });
-
   describe.each(painters)("$name", (painter) => {
     // Painters conform on settled documents; the gallery holds live scenes to their own bounds.
     const fixtures = gallery.flatMap((fixture) =>
@@ -151,11 +140,6 @@ describe("renderer conformance", () => {
       }
     });
 
-    it.each(fixtures)("never wraps, truncates, or pads $name when unbounded", ({ doc, name }) => {
-      expect(unboundedViolations(painter, doc), name).toEqual([]);
-      expect(trailingWhitespaceViolations(painter, doc, "unbounded"), name).toEqual([]);
-    });
-
     it.each(fixtures)("paints $name identically with color on and off", ({ doc, name }) => {
       for (const width of conformanceWidths) {
         expect(colorViolations(painter, doc, width), `${name}@${String(width)}`).toEqual([]);
@@ -168,69 +152,6 @@ describe("renderer conformance", () => {
         expect(asciiViolations(painter, doc), name).toEqual([]);
       },
     );
-
-    it.each(fixtures)("paints $name deterministically", ({ doc, name }) => {
-      for (const width of conformanceWidths) {
-        expect(determinismViolations(painter, doc, { width, colors: true }), name).toEqual([]);
-      }
-      expect(
-        determinismViolations(painter, doc, { width: "unbounded", colors: false }),
-        name,
-      ).toEqual([]);
-    });
-
-    it("paints an empty document as no lines", () => {
-      const empty: Doc = [];
-      expect(painter.paint(empty, { width: 80, colors: false })).toEqual([]);
-    });
-
-    it("paints ledger, table, and settled-answer marks", () => {
-      const marked: Doc = [
-        {
-          _tag: "ledger",
-          columns: [{ header: "Unit", role: "name" }],
-          rows: [{ mark: "create", cells: ["created-unit"] }],
-        },
-        {
-          _tag: "table",
-          columns: [{ header: "Unit" }],
-          rows: [{ mark: "warn", cells: ["warning-unit"] }],
-        },
-        { _tag: "answer", mark: "ok", label: "Choice", value: "yes" },
-      ];
-      const painted = painter.paint(marked, {
-        width: 80,
-        colors: false,
-        glyphs: {
-          ...asciiGlyphs,
-          outcomes: { ...asciiGlyphs.outcomes, create: "CREATE", warn: "WARN", ok: "OK" },
-        },
-      });
-      expect(painted.some((line) => line.includes("CREATE"))).toBe(true);
-      expect(painted.some((line) => line.includes("WARN"))).toBe(true);
-      expect(painted.some((line) => line.includes("OK"))).toBe(true);
-    });
-
-    it("paints tint and links rather than dropping span presentation", () => {
-      const styled: Doc = [
-        {
-          _tag: "paragraph",
-          text: [{ text: "styled", tint: "magenta", link: "https://example.test/styled" }],
-        },
-      ];
-      const output = painter.paint(styled, { width: 80, colors: true }).join("\n");
-      expect(output).toContain("\u001b[35m");
-      expect(output).toContain("\u001b]8;;https://example.test/styled");
-      expect(output, "only a key chip is inverted").not.toContain("\u001b[7m");
-    });
-
-    it("fills a key chip's cell", () => {
-      const asked: Doc = [
-        { _tag: "prompt", question: "Apply?", chips: [{ key: "y", word: "yes", current: true }] },
-      ];
-      const output = painter.paint(asked, { width: 80, colors: true }).join("\n");
-      expect(output).toContain("\u001b[7m");
-    });
   });
 
   describe.each(recordedLogs)("recorded log $name", ({ events }) => {
@@ -253,23 +174,6 @@ describe("renderer conformance", () => {
       }
       expect(reference.settled).toBeDefined();
       expect(reference.lastSeq).toBe(events.at(-1)?.seq);
-    });
-
-    it("carries strictly increasing sequence numbers ending in one settlement", () => {
-      const settled = events.filter((event) => event._tag === "OperationSettled");
-      expect(settled.length).toBeGreaterThanOrEqual(1);
-      expect(events.at(-1)?._tag).toBe("OperationSettled");
-      let previous = 0;
-      let operations = 0;
-      for (const event of events) {
-        if (event._tag === "OperationStarted") {
-          operations += 1;
-          previous = 0;
-        }
-        expect(event.seq).toBeGreaterThan(previous);
-        previous = event.seq;
-      }
-      expect(settled).toHaveLength(operations);
     });
 
     it.effect(

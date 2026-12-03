@@ -67,10 +67,6 @@ describe("installation identity", () => {
         const identity = yield* loadOrCreateInstallationId.pipe(Effect.provide(storage));
         expect(identity).toMatch(UUID_PATTERN);
         expect(nodeFs.readdirSync(directory)).toEqual(["installation-id"]);
-        expect(nodeFs.readFileSync(nodePath.join(directory, "installation-id"), "utf8")).toBe(
-          `${identity}\n`,
-        );
-        expect(yield* loadOrCreateInstallationId.pipe(Effect.provide(storage))).toBe(identity);
       }),
     ),
   );

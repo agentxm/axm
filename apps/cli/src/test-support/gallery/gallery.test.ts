@@ -8,7 +8,12 @@ import { stripTerminalFormatting } from "../../screen/width.js";
 import { paintText } from "../../screen/paint-text.js";
 import { asciiGlyphs } from "../../screen/glyphs.js";
 import { displayWidth } from "../../screen/width.js";
-import { copyableValues, verbatimLines } from "../conformance/conformance-suite.js";
+import {
+  copyableValues,
+  unboundedViolations,
+  verbatimLines,
+  type Painter,
+} from "../conformance/conformance-suite.js";
 import { loadGallery } from "./discover.js";
 import {
   checkWidthsOf,
@@ -20,6 +25,7 @@ import {
 } from "./fixture.js";
 
 const gallery = await loadGallery();
+const painter: Painter = { name: "paintText", paint: paintText };
 
 /** Every size a fixture is checked at, and whether that size also has a snapshot. */
 const cases = gallery.flatMap((fixture) => {
@@ -89,17 +95,6 @@ describe("terminal design gallery", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it("preserves every committed line when an active transcript exceeds the viewport", () => {
-    for (const fixture of gallery) {
-      if (fixture._tag !== "transcript") continue;
-      const terminal = { columns: 40, rows: 4 };
-      const history = paintText(fixture.history, { width: terminal.columns, colors: false });
-      const lines = paintFixture(fixture, terminal, { colors: false });
-      expect(lines.slice(0, history.length)).toEqual(history);
-      expect(lines.length - history.length).toBeLessThanOrEqual(2);
-    }
-  });
-
   it.each(gallery)("paints $name identically with color on and off", (fixture) => {
     for (const terminal of sizesAt(fixture, checkWidthsOf(fixture))) {
       const plain = paintFixture(fixture, terminal, { colors: false }).join("\n");
@@ -121,15 +116,13 @@ describe("terminal design gallery", () => {
     }
   });
 
-  it("paints natural widths when unbounded", () => {
+  it("never wraps, truncates, or pads a settled document when unbounded", () => {
     // A live scene exists only on a terminal; unbounded output is settled documents.
     for (const fixture of gallery) {
       if (fixture._tag !== "document") continue;
+      expect(unboundedViolations(painter, fixture.doc), fixture.name).toEqual([]);
       const lines = paintText(fixture.doc, { width: "unbounded", colors: false });
-      expect(lines.length).toBeLessThanOrEqual(
-        paintText(fixture.doc, { width: 200, colors: false }).length,
-      );
-      for (const line of lines) expect(line).not.toMatch(/\s$/u);
+      for (const line of lines) expect(line, fixture.name).not.toMatch(/\s$/u);
     }
   });
 });

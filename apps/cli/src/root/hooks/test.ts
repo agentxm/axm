@@ -15,7 +15,7 @@ import {
 } from "../shared/command-capabilities.js";
 import { parseHookConfiguration } from "./configuration-input.js";
 
-export const handleHookTest = Effect.fn("Hooks.test")(function* (args: {
+const handleHookTest = Effect.fn("Hooks.test")(function* (args: {
   readonly directory: string;
   readonly configuration: string;
   readonly fixture: ReadonlyArray<string>;

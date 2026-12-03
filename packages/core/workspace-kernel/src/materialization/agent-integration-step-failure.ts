@@ -52,9 +52,7 @@ const transientBackupDetail = (error: TransientBackupFailed): string => {
 };
 
 /** Translate one agent-integration failure. */
-export const agentIntegrationFailureToStepFailure = (
-  error: AgentIntegrationFailure,
-): StepFailure => {
+const agentIntegrationFailureToStepFailure = (error: AgentIntegrationFailure): StepFailure => {
   switch (error._tag) {
     case "AgentDetectionFailed":
     case "HookIoFailed":

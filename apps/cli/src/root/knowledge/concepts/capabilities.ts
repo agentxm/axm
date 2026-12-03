@@ -19,7 +19,7 @@ import { scopeConfig } from "../flags.js";
 import { knowledgeCorpusFailures } from "../knowledge-errors.js";
 import { failKnowledgeCorpusChanging } from "./failures.js";
 
-export const handleKnowledgeConceptCapabilities = Effect.fnUntraced(function* () {
+const handleKnowledgeConceptCapabilities = Effect.fnUntraced(function* () {
   const result = yield* withLiveOperation(
     {
       name: "Inspect knowledge discovery",

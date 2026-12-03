@@ -77,5 +77,3 @@ export { parseCheckSelection, type LocalCheckRequest } from "./check/check-selec
 export { decideCheckVerdict, type CheckAssessment } from "./check/check-assessment.js";
 export { expandCheckScope, type CheckSubject } from "./check/check-scope.js";
 export { assessCheckOwnership } from "./check/ownership-assessment.js";
-export { captureLocalCheck } from "./check/local-check.js";
-export { assessCapturedCheck } from "./check/check-result.js";

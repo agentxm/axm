@@ -34,7 +34,7 @@ export type AxmEnvironmentContractViolation = {
 const isForbiddenControlByte = (byte: number): boolean =>
   byte < 0x20 && !ALLOWED_CONTROL_BYTES.has(byte);
 
-export const findControlBytes = (
+const findControlBytes = (
   filePath: string,
   contents: Buffer,
 ): ReadonlyArray<ControlByteViolation> => {

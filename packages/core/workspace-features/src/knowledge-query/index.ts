@@ -1,8 +1,3 @@
-export {
-  KNOWLEDGE_DISCOVERY_OPERATIONS,
-  KNOWLEDGE_QUERY_OPERATORS,
-  KNOWLEDGE_SEARCHABLE_FIELDS,
-} from "./knowledge-query.js";
 // Typed failures, outcome documents, and the read-only application API.
 export {
   KnowledgeConceptNotFound,

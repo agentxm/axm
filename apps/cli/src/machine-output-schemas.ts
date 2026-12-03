@@ -75,7 +75,7 @@ import {
   standaloneSchema,
 } from "./root/schema/json-schema.js";
 
-export const NAMED_MACHINE_OUTPUT_SCHEMAS: Readonly<Record<string, Schema.Top>> = {
+const NAMED_MACHINE_OUTPUT_SCHEMAS: Readonly<Record<string, Schema.Top>> = {
   AgentCapabilitiesOutputSchema,
   JsonSchemaDocumentSchema,
   AgentsListOutputSchema,

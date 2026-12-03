@@ -47,7 +47,7 @@ const InstructionsColumns = [
   { header: "Target", value: (row: InstructionStatusRow) => row.targetFile },
 ] satisfies ReadonlyArray<ViewColumn<InstructionStatusRow>>;
 
-export const handleInstructionsStatus = Effect.fn("Instructions.inspect")(function* () {
+const handleInstructionsStatus = Effect.fn("Instructions.inspect")(function* () {
   const status = yield* withLiveOperation(
     {
       name: "Inspect instruction-file management",
@@ -102,7 +102,7 @@ const handleInstructionsEnable = (args: {
     }),
   );
 
-export const handleInstructionsDisable = (args?: { readonly preview?: boolean }) =>
+const handleInstructionsDisable = (args?: { readonly preview?: boolean }) =>
   withOperationLifecycle(
     {
       mode: args?.preview === true ? "preview" : "apply",

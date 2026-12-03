@@ -85,11 +85,9 @@
   },
   "devDependencies": {
     "@agentxm/test-reporting": "workspace:*",
-    "@agentxm/test-support": "workspace:^",
     "@effect/vitest": "catalog:",
     "@types/semver": "catalog:",
     "@typescript/native": "catalog:",
-    "@fast-check/vitest": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "@agentxm/specification-metadata": "workspace:^",

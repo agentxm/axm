@@ -91,7 +91,7 @@ export interface GetExtensionsByOwnerArgs {
  * download. A retried download restarts its count, so the attempt is what
  * tells an observer why the same bytes arrive twice.
  */
-export interface ArchiveDownloadProgress {
+interface ArchiveDownloadProgress {
   readonly done: number;
   readonly total?: number | undefined;
   readonly attempt?: { readonly n: number; readonly of: number } | undefined;

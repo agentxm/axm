@@ -27,7 +27,7 @@ export interface ChooseState {
   readonly index: number;
 }
 
-export type ChooseAction<A> = AskReducerAction<ChooseState, ChooseOption<A>>;
+type ChooseAction<A> = AskReducerAction<ChooseState, ChooseOption<A>>;
 
 /** The question opens on its selected option, else on its first. */
 export const initialChooseState = <A>(ask: ChooseAsk<A>): ChooseState => ({
@@ -48,11 +48,7 @@ const moved = <A>(ask: ChooseAsk<A>, index: number, step: number): ChooseAction<
  * takes the option under the caret; escape and an interrupt cancel. Any other
  * key leaves the list as it stood.
  */
-export const reduceChoose = <A>(
-  ask: ChooseAsk<A>,
-  state: ChooseState,
-  key: AskKey,
-): ChooseAction<A> => {
+const reduceChoose = <A>(ask: ChooseAsk<A>, state: ChooseState, key: AskKey): ChooseAction<A> => {
   if (isQuitKey(key) || key.name === "escape") return { _tag: "Cancel" };
   if (isSubmitKey(key)) {
     const option = ask.options[state.index];

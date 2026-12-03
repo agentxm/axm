@@ -170,11 +170,11 @@ const count = (n: number, singular: string, plural?: string): string =>
 // Projection-fact queries
 // -----------------------------------------------------------------------------
 
-export const projectionFactsNeedReconciliation = (
+const projectionFactsNeedReconciliation = (
   facts: ReadonlyArray<ProjectionInvariantFact>,
 ): boolean => facts.some(projectionFactRequiresReconciliation);
 
-export const projectionDivergenceLabel = (
+const projectionDivergenceLabel = (
   label: string,
   facts: ReadonlyArray<ProjectionInvariantFact>,
 ): string => {

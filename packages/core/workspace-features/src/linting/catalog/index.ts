@@ -11,7 +11,7 @@ import {
 } from "@agentxm/extension-content/lint";
 import { workspaceRules } from "./workspace.js";
 import { repositoryWorkspaceRules } from "./workspace.js";
-export { liveOnlyWorkspaceRules, repositoryWorkspaceRules, workspaceRules } from "./workspace.js";
+export { repositoryWorkspaceRules, workspaceRules } from "./workspace.js";
 // Workspace read-model builder helpers.
 export { buildLintWorkspace } from "./workspace-read-model/lint-workspace.js";
 const repositoryViews = Object.freeze(["filesystem", "git-index"] as const);

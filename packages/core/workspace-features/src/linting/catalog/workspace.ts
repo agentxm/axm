@@ -100,33 +100,6 @@ export const repositoryWorkspaceRules: ReadonlyArray<
   packsDependenciesResolvedRule,
 ];
 
-/** Rules whose evidence exists only in the live managed workspace. */
-export const liveOnlyWorkspaceRules: ReadonlyArray<
-  LintRule<WorkspaceRuleContext, Config.ConfigError>
-> = [
-  agentsDetectedDeclaredRule,
-  agentsProjectionsStaleRule,
-  instructionsTargetCurrentRule,
-  instructionsTargetUnownedRule,
-  instructionsTargetStaleRule,
-  projectionOwnershipValidRule,
-  projectionContributorsRenderedRule,
-  projectionModifiedRule,
-  unknownAxmFenceRule,
-  managedFileUnownedRule,
-  installedButNotConfiguredRule,
-  authoredPackageDeclaredRule,
-  installRootEntriesRecognizedRule,
-  projectOutputsNotShadowedRule,
-  exposedAxmSkillCompatibleRule,
-  nativeOutputLinksResolveRule,
-  nativeOutputsReadableRule,
-  userOutputsHaveSettingsRule,
-  agentContentHasSettingsRule,
-  mcpServerAgentDriftRule,
-  skillsArtifactsCorrectRule,
-];
-
 /** Complete workspace-view catalog, retained as the public catalog surface. */
 export const workspaceRules: ReadonlyArray<LintRule<WorkspaceRuleContext, Config.ConfigError>> = [
   initializedRule,

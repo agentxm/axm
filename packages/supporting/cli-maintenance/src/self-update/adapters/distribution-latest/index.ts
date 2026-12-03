@@ -5,7 +5,7 @@ import type * as HttpClient from "effect/http/HttpClient";
 import { normalizeExactVersion } from "../../domain/index.js";
 
 export const RELEASE_ORIGIN = "https://releases.axm.sh";
-export const LATEST_RELEASE_URL = `${RELEASE_ORIGIN}/latest.txt`;
+const LATEST_RELEASE_URL = `${RELEASE_ORIGIN}/latest.txt`;
 
 const REQUEST_TIMEOUT = "10 seconds";
 
@@ -27,7 +27,7 @@ export class LatestReleaseError extends Schema.TaggedError<LatestReleaseError>()
   },
 ) {}
 
-export const parseLatestReleaseVersion = (content: string): string | null =>
+const parseLatestReleaseVersion = (content: string): string | null =>
   normalizeExactVersion(content.trim());
 
 /** Resolve the production distribution's stable version before fetching immutable assets. */

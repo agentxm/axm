@@ -55,8 +55,6 @@ export {
   collectInstructionStep,
   collectKnowledgeStep,
   makeSyncPlan,
-  projectionDivergenceLabel,
-  projectionFactsNeedReconciliation,
   SYNC_PLAN_DESCRIPTION,
   SYNC_PLAN_NAME,
   SYNC_PRESENTATION,

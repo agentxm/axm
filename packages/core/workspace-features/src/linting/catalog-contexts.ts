@@ -38,11 +38,7 @@ import {
   type SubagentContent,
   type LintRule,
 } from "@agentxm/extension-content/lint";
-import {
-  liveOnlyWorkspaceRules,
-  repositoryWorkspaceRules,
-  workspaceRules,
-} from "./catalog/index.js";
+import { repositoryWorkspaceRules, workspaceRules } from "./catalog/index.js";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions/common";
 import type { WorkspaceRuleContext } from "./workspace-context.js";
 
@@ -98,7 +94,7 @@ export type CatalogContext<K extends CatalogGroup> = CatalogRuleContexts[K][numb
  *
  * @experimental This API is unstable and may change without notice.
  */
-export const REPOSITORY_LINT_CATALOGS: {
+const REPOSITORY_LINT_CATALOGS: {
   readonly [K in CatalogGroup]: ReadonlyArray<LintRule<CatalogContext<K>, CatalogError<K>>>;
 } = {
   skill: skillRules,
@@ -109,13 +105,6 @@ export const REPOSITORY_LINT_CATALOGS: {
   hook: hookRules,
   knowledge: knowledgeRules,
   workspace: repositoryWorkspaceRules,
-};
-
-/** Positive catalog of rules that require live operational state. */
-export const LIVE_ONLY_LINT_CATALOGS = {
-  workspace: liveOnlyWorkspaceRules,
-} satisfies {
-  readonly workspace: ReadonlyArray<LintRule<WorkspaceRuleContext, Config.ConfigError>>;
 };
 
 /** Select positive rule catalogs for a view without an exclusion list. */

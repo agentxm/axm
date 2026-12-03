@@ -229,7 +229,7 @@ const SkillsLockMapSchema = Schema.Record(
  *
  * @experimental This API is unstable and may change without notice.
  */
-export const SubagentLockEntrySchema = makeSourceLockUnion(HandleSchema, {});
+const SubagentLockEntrySchema = makeSourceLockUnion(HandleSchema, {});
 
 /**
  * Inferred type for SubagentLockEntry schema.

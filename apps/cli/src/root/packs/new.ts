@@ -4,7 +4,7 @@ import {
   type NewExtensionArgs,
 } from "../shared/create-extension-command.js";
 
-export const handlePacksNew = (args: NewExtensionArgs) =>
+const handlePacksNew = (args: NewExtensionArgs) =>
   runCreateExtensionCommand({
     preview: args.preview,
     request: { type: "pack", name: args.name, owner: args.owner, description: args.description },

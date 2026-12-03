@@ -14,7 +14,7 @@ import type { PackageUrlParts } from "@agentxm/extension-model/unstable/packagin
  *
  * @experimental This API is unstable and may change without notice.
  */
-export const purlIdentityMatch = (a: PackageUrlParts, b: PackageUrlParts): boolean =>
+const purlIdentityMatch = (a: PackageUrlParts, b: PackageUrlParts): boolean =>
   a.type === b.type && a.namespace === b.namespace && a.name === b.name;
 
 /**

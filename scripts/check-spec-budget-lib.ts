@@ -13,7 +13,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 /** Maximum sum of reported specification-file seconds under the existing binding. */
-export const SPECIFICATION_SUITE_BUDGET_SECONDS = 360;
+const SPECIFICATION_SUITE_BUDGET_SECONDS = 360;
 
 export type BudgetResult =
   | { readonly kind: "within-budget"; readonly message: string }
@@ -23,7 +23,7 @@ export type BudgetResult =
 const TESTSUITE_PATTERN = /<testsuite\b[^>]*\bname="([^"]*)"[^>]*\btime="([0-9.]+)"/g;
 
 /** Total reported seconds of every `<testsuite>` whose name is a specification file. */
-export const readSpecificationSeconds = (junitXml: string): number => {
+const readSpecificationSeconds = (junitXml: string): number => {
   let total = 0;
   for (const match of junitXml.matchAll(TESTSUITE_PATTERN)) {
     const [, name, time] = match;

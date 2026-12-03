@@ -106,7 +106,7 @@ const DEFAULT_BASE_URL = "https://t.agentxm.ai";
  * The most an invocation waits, in total, for its pending telemetry when it
  * ends. Whatever is still pending then is interrupted.
  */
-export const TELEMETRY_SHUTDOWN_BUDGET = "250 millis";
+const TELEMETRY_SHUTDOWN_BUDGET = "250 millis";
 
 const isTest = (options: TelemetryClientOptions) =>
   Effect.gen(function* () {

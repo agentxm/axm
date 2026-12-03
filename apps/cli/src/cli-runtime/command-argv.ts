@@ -26,7 +26,7 @@ const isParam = (value: unknown): value is { readonly kind: "argument" | "flag" 
   "kind" in value &&
   (value.kind === "argument" || value.kind === "flag");
 
-export const extractParamKinds = (
+const extractParamKinds = (
   config: Record<string, unknown>,
 ): Record<string, "argument" | "flag"> => {
   const result: Record<string, "argument" | "flag"> = {};

@@ -22,7 +22,7 @@ export const rememberLatestRelease = (version: string) =>
   }).pipe(Effect.catchTag("UpdateCheckUnavailable", () => Effect.void));
 
 /** Refresh preserves the old snapshot unless discovery confirms a valid replacement. */
-export const refreshStartupUpdate = (_snapshot: Option.Option<CachedLatestRelease>) =>
+const refreshStartupUpdate = (_snapshot: Option.Option<CachedLatestRelease>) =>
   Effect.gen(function* () {
     const latest = yield* LatestReleaseCheck;
     yield* rememberLatestRelease(yield* latest.check());

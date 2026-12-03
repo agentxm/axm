@@ -42,7 +42,7 @@ const assertWireExit = (result: CliResult, output: Readonly<Record<string, unkno
 };
 
 /** Cross-channel facts are checked independently of the stdout shape validator. */
-export const assertWireCompletion = (
+const assertWireCompletion = (
   result: CliResult,
   output: Readonly<Record<string, unknown>>,
 ): "observed" | "not-observed" => {

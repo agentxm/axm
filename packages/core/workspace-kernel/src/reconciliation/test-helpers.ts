@@ -10,18 +10,12 @@ import {
   LockfileWriteError,
 } from "../workspace-state/index.js";
 import type { ExtensionManagerFailure } from "../materialization/index.js";
-import {
-  decodeExtensionNameSync,
-  ExtensionFqnSchema,
-} from "@agentxm/extension-model/unstable/extensions";
+import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions";
 import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions/handle";
 import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
-import { PackageUrlSchema } from "@agentxm/extension-model/unstable/packaging/package-url";
 export const handle = decodeHandleSync;
 export const extensionName = decodeExtensionNameSync;
 export const exactVersion = decodeVersionSync;
-export const fullyQualifiedName = Schema.decodeUnknownSync(ExtensionFqnSchema);
-export const packageUrl = Schema.decodeUnknownSync(PackageUrlSchema);
 
 export interface RecipeWriteFaults {
   readonly setEntry?: () => Effect.Effect<unknown, ExtensionManagerFailure>;

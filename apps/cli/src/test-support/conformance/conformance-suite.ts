@@ -477,19 +477,6 @@ export const asciiViolations = (painter: Painter, doc: Doc): ReadonlyArray<strin
   );
 };
 
-/** Painting the same document twice yields identical lines. */
-export const determinismViolations = (
-  painter: Painter,
-  doc: Doc,
-  style: PaintStyle,
-): ReadonlyArray<string> => {
-  const first = painter.paint(doc, style);
-  const second = painter.paint(doc, style);
-  return first.length === second.length && first.every((line, index) => line === second[index])
-    ? []
-    : ["painting twice differs"];
-};
-
 /** Every node kind a painter must handle; the vocabulary fixtures exercise them all. */
 export const nodeKinds: ReadonlyArray<DocNode["_tag"]> = [
   "headline",

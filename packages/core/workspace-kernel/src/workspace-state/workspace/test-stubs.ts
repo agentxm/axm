@@ -115,7 +115,7 @@ export const configuredRow = (args: {
 });
 
 /** No-op stubs for read-model record getters. */
-export const readModelRecordStubs = {
+const readModelRecordStubs = {
   getInventory: () =>
     Effect.succeed({
       items: [],

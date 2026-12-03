@@ -8,7 +8,7 @@ import {
   type NewExtensionArgs,
 } from "../shared/create-extension-command.js";
 
-export const handleMcpServersNew = (args: NewExtensionArgs) =>
+const handleMcpServersNew = (args: NewExtensionArgs) =>
   Effect.gen(function* () {
     const nonInteractive = !(yield* (yield* Screen).canAsk);
     return yield* runCreateExtensionCommand({

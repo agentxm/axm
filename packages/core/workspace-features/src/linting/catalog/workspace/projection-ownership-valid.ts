@@ -26,7 +26,7 @@ export const projectionOwnershipValidRule: AdvisoryRule<WorkspaceRuleContext> = 
     }),
 };
 
-export const findingsForProjectionOwnership = (
+const findingsForProjectionOwnership = (
   facts: ReadonlyArray<ProjectionInvariantFact>,
 ): ReadonlyArray<LintFinding> =>
   facts.filter(projectionFactHasInvalidOwnership).map((fact) => ({

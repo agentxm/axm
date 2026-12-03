@@ -17,7 +17,6 @@ export { plain } from "./doc.js";
 export { paintText } from "./paint-text.js";
 export { asciiGlyphs, unicodeGlyphs } from "./glyphs.js";
 export {
-  promptRequired,
   yesNo,
   askFailureFields,
   type Ask,
@@ -104,7 +103,7 @@ export {
   moment,
   versionMove,
 } from "./grammar.js";
-export { displayWidth, stripTerminalFormatting } from "./width.js";
+export { displayWidth } from "./width.js";
 export { fieldsDoc, inventoryDoc, tableDoc, type ViewColumn } from "./view.js";
 export {
   errorDoc,

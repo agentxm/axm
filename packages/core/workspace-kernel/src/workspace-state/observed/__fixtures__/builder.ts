@@ -45,10 +45,7 @@ import { storedLockfileFixture } from "./decoders.js";
 import { emitLockfileToml } from "../../desired/lockfile/toml.js";
 import { LOCK_FILENAME } from "../../workspace/constants.js";
 import { LOCKFILE_VERSION } from "../../desired/lockfile/schema.js";
-import {
-  resolveProjectWorkspaceLayout,
-  resolveUserWorkspaceLayout,
-} from "../../workspace/layout.js";
+import { resolveProjectWorkspaceLayout } from "../../workspace/layout.js";
 
 // ---------------------------------------------------------------------------
 // Public spec shape
@@ -60,7 +57,7 @@ import {
  * absent, valid (parses + decodes), byte-corrupt (parser rejects), and
  * schema-invalid (parser accepts but decoder rejects).
  */
-export type FileSpec =
+type FileSpec =
   | { readonly _tag: "absent" }
   | {
       readonly _tag: "valid";
@@ -137,11 +134,6 @@ export interface FixtureTestDeps {
 export const resolveFixtureProjectLayout = (deps: FixtureTestDeps, settings: Settings = {}) =>
   resolveProjectWorkspaceLayout(makeAbsolutePath(deps.path, deps.workspaceRoot), settings).pipe(
     Effect.provideService(FileSystem.FileSystem, deps.fs),
-    Effect.provideService(Path.Path, deps.path),
-  );
-
-export const resolveFixtureUserLayout = (deps: FixtureTestDeps, settings: Settings = {}) =>
-  resolveUserWorkspaceLayout(makeAbsolutePath(deps.path, deps.userHome), settings).pipe(
     Effect.provideService(Path.Path, deps.path),
   );
 
@@ -566,16 +558,6 @@ const validLockfileContents = {
 };
 
 /**
- * No source files materialize. Both scopes return absent for every cell.
- */
-export const absentAll = (workspaceRoot: string, userHome: string): FixtureSpec => ({
-  workspaceRoot,
-  userHome,
-  project: { settings: { _tag: "absent" }, lockfile: { _tag: "absent" } },
-  user: { settings: { _tag: "absent" } },
-});
-
-/**
  * Both project sources present and decodable; user scope settings present.
  */
 export const validAll = (workspaceRoot: string, userHome: string): FixtureSpec => ({
@@ -587,200 +569,6 @@ export const validAll = (workspaceRoot: string, userHome: string): FixtureSpec =
   },
   user: {
     settings: { _tag: "valid", contents: { owner: "@user" } },
-  },
-});
-
-/**
- * Settings is valid; the lockfile is byte-corrupt.
- */
-export const lockfileInvalidOnly = (workspaceRoot: string, userHome: string): FixtureSpec => ({
-  workspaceRoot,
-  userHome,
-  project: {
-    settings: { _tag: "valid", contents: validSettingsContents },
-    lockfile: {
-      _tag: "byteCorrupt",
-      bytes: "skills:\n  - bad\n - mismatched: indent\n   bad: !!!@@@",
-    },
-  },
-});
-
-/**
- * Lockfile is valid; settings is byte-corrupt.
- */
-export const settingsInvalidOnly = (workspaceRoot: string, userHome: string): FixtureSpec => ({
-  workspaceRoot,
-  userHome,
-  project: {
-    settings: { _tag: "byteCorrupt", bytes: "{ this is not json" },
-    lockfile: { _tag: "valid", contents: validLockfileContents },
-  },
-});
-
-/**
- * Both project sources are byte-corrupt.
- */
-export const bothInvalid = (workspaceRoot: string, userHome: string): FixtureSpec => ({
-  workspaceRoot,
-  userHome,
-  project: {
-    settings: { _tag: "byteCorrupt", bytes: "{ this is not json" },
-    lockfile: { _tag: "byteCorrupt", bytes: "lockfile: [bogus" },
-  },
-});
-
-/**
- * Project state present; user scope absent.
- */
-export const projectOnly = (workspaceRoot: string, userHome: string): FixtureSpec => ({
-  workspaceRoot,
-  userHome,
-  project: {
-    settings: { _tag: "valid", contents: validSettingsContents },
-    lockfile: { _tag: "valid", contents: validLockfileContents },
-  },
-  user: { settings: { _tag: "absent" } },
-});
-
-/**
- * User scope settings present; project state absent.
- */
-export const userOnly = (workspaceRoot: string, userHome: string): FixtureSpec => ({
-  workspaceRoot,
-  userHome,
-  project: { settings: { _tag: "absent" }, lockfile: { _tag: "absent" } },
-  user: { settings: { _tag: "valid", contents: { owner: "@user" } } },
-});
-
-/**
- * Both scopes declare a source-host with the same name. Phase 9 verifies that
- * the WorkspaceReadModel exposes both scope reads independently and does not
- * implicitly merge them.
- */
-export const projectUserShadowing = (workspaceRoot: string, userHome: string): FixtureSpec => ({
-  workspaceRoot,
-  userHome,
-  project: {
-    settings: {
-      _tag: "valid",
-      contents: {
-        owner: "@team",
-        sources: [{ name: "shared", type: "registry", location: "https://team.registry.example" }],
-      },
-    },
-  },
-  user: {
-    settings: {
-      _tag: "valid",
-      contents: {
-        owner: "@user",
-        sources: [{ name: "shared", type: "registry", location: "https://user.registry.example" }],
-      },
-    },
-  },
-});
-
-/**
- * Agent dir exists on disk but settings does not declare the agent. Phase 9
- * verifies the `agents.detected` projection surfaces a mismatch.
- */
-export const agentPresentNoDeclaration = (
-  workspaceRoot: string,
-  userHome: string,
-): FixtureSpec => ({
-  workspaceRoot,
-  userHome,
-  project: {
-    settings: { _tag: "valid", contents: { owner: "@team" } },
-    agentDirs: {
-      "claude-code": {
-        "skills/some-skill/SKILL.md": "# some-skill\n",
-      },
-    },
-  },
-});
-
-/**
- * Settings declares an agent whose directory does not exist.
- */
-export const agentDeclaredNotInstalled = (
-  workspaceRoot: string,
-  userHome: string,
-): FixtureSpec => ({
-  workspaceRoot,
-  userHome,
-  project: {
-    settings: {
-      _tag: "valid",
-      contents: { owner: "@team", agents: ["claude-code"] },
-    },
-  },
-});
-
-/**
- * Settings disagrees with `.mcp.json`: the keys differ between the two
- * surfaces. Phase 9 verifies the MCP-server projection exposes both views
- * without silently reconciling them.
- */
-export const mcpConfigDrift = (workspaceRoot: string, userHome: string): FixtureSpec => ({
-  workspaceRoot,
-  userHome,
-  project: {
-    settings: {
-      _tag: "valid",
-      contents: {
-        owner: "@team",
-        mcpServers: { declared: { source: "github:owner/repo" } },
-      },
-    },
-    mcpJson: {
-      _tag: "valid",
-      contents: { mcpServers: { drifted: { command: "echo" } } },
-    },
-  },
-});
-
-/**
- * Same skill name across agent skill dirs (`.claude/skills/`, `.agents/skills/`)
- * and canonical AXM storage.
- */
-export const sameNameAcrossOrigins = (workspaceRoot: string, userHome: string): FixtureSpec => ({
-  workspaceRoot,
-  userHome,
-  project: {
-    agentDirs: {
-      "claude-code": {
-        "skills/some-skill/SKILL.md": "# claude-code\n",
-      },
-      codex: {
-        "skills/some-skill/SKILL.md": "# codex\n",
-      },
-    },
-    axmExtensions: {
-      "registry.agentxm.ai/@owner/skills/some-skill/skill.json": JSON.stringify({
-        owner: "@owner",
-        type: "skill",
-        name: "some-skill",
-        version: "1.0.0",
-      }),
-      "registry.agentxm.ai/@owner/skills/some-skill/src/SKILL.md":
-        "---\nname: some-skill\ndescription: Canonical\n---\n# canonical\n",
-    },
-  },
-});
-
-/**
- * Spec containing a `..` segment so callers can verify the builder rejects it.
- * The fixture intentionally returns an unbuildable spec; consumers invoke
- * `buildFixture` to assert the rejection path.
- */
-export const pathEscapeAttempt = (workspaceRoot: string, userHome: string): FixtureSpec => ({
-  workspaceRoot,
-  userHome,
-  project: {
-    axmExtensions: {
-      "../../etc/passwd": "evil\n",
-    },
   },
 });
 

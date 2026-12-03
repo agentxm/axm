@@ -73,11 +73,8 @@ export type LoginOutcome =
 
 const usage = (detail: string) => new RegistryAccessFailed({ category: "usage", detail });
 
-/**
- * The device-login options one sign-in request means. Exported so the option
- * shaping is provable without substituting the flow it is handed to.
- */
-export const deviceLoginOptions = (
+/** The device-login options one sign-in request means. */
+const deviceLoginOptions = (
   request: Pick<LoginRequest, "restart" | "waitForHumanSeconds">,
   openBrowser: boolean,
 ): RunDeviceLoginOptions => ({
@@ -95,7 +92,7 @@ export const deviceLoginOptions = (
  * expired replacement wait or a rejected callback is terminal and leaves
  * credentials untouched.
  */
-export const classifyLoopbackFailure = (
+const classifyLoopbackFailure = (
   error: LoopbackLoginFallback | LoopbackCallbackRejected,
 ): RegistryAccessFailed =>
   error._tag === "LoopbackLoginFallback"

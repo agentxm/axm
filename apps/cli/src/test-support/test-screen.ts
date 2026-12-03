@@ -110,10 +110,6 @@ export const tables = (
     ),
   }));
 
-/** Every markdown body, verbatim. */
-export const markdown = (state: TestScreenState): ReadonlyArray<string> =>
-  nodesOf(state, "markdown").map((node) => node.content);
-
 const nodeText = (node: DocNode): string => {
   switch (node._tag) {
     case "headline":
@@ -278,18 +274,6 @@ export const rendered = (
   state: TestScreenState,
   style: PaintStyle = { width: 80, colors: false },
 ): string => state.docs.flatMap((entry) => paintText(entry.doc, style)).join("\n");
-
-/** Labels of the units observed operations started, in order. */
-export const startedUnits = (state: TestScreenState): ReadonlyArray<string> =>
-  state.events.flatMap((event) => (event._tag === "UnitStarted" ? [event.label] : []));
-
-/** Terminal states of the units observed operations resolved, keyed by label, in order. */
-export const resolvedUnits = (
-  state: TestScreenState,
-): ReadonlyArray<{ readonly label: string; readonly state: string }> =>
-  state.events.flatMap((event) =>
-    event._tag === "UnitResolved" ? [{ label: event.label, state: event.state }] : [],
-  );
 
 export interface TestScreenOptions {
   /**

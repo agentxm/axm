@@ -35,7 +35,7 @@ import { axmBooleanEnabled, ciEnabled } from "@agentxm/host-primitives";
 /**
  * Detect whether the command being run is `axm upgrade` from raw argv.
  */
-export const isUpgradeCommand = (args: ReadonlyArray<string>): boolean => {
+const isUpgradeCommand = (args: ReadonlyArray<string>): boolean => {
   const terminatorIndex = args.indexOf("--");
   const commandTokens = args.slice(0, terminatorIndex === -1 ? args.length : terminatorIndex);
   return commandTokens.includes("upgrade");
@@ -95,10 +95,7 @@ const skipContext = (inputs: UpdateCheckContextInputs) =>
 
 export type NotificationPrinter = (message: string) => Effect.Effect<void>;
 
-export const notificationMessage = (
-  update: AvailableUpdate,
-  audience: "human" | "agent",
-): string =>
+const notificationMessage = (update: AvailableUpdate, audience: "human" | "agent"): string =>
   audience === "agent"
     ? `AXM_UPDATE_AVAILABLE current=${update.current} latest=${update.latest} command="axm upgrade"`
     : `axm ${update.latest} is available (you have ${update.current}), run axm upgrade`;

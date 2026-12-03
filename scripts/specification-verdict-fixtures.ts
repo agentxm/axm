@@ -55,7 +55,7 @@ export const fixtureInputs = {
   revision: "recorded-revision",
   runtimeResolved: true,
 } as const;
-export const fixtureSourceInputs = {
+const fixtureSourceInputs = {
   ...fixtureInputs,
   runtimeDigest: fixtureInputs.sourceDigest,
   runtimeMode: "source",

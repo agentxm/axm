@@ -4,7 +4,7 @@ import {
   type NewExtensionArgs,
 } from "../shared/create-extension-command.js";
 
-export const handleSkillsNew = (args: NewExtensionArgs) =>
+const handleSkillsNew = (args: NewExtensionArgs) =>
   runCreateExtensionCommand({
     preview: args.preview,
     request: { type: "skill", name: args.name, owner: args.owner, description: args.description },

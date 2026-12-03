@@ -25,7 +25,7 @@ export interface RowWithKey {
  * Build a name-indexed read-only map from a row array. First row with a given
  * `key.name` wins; subsequent rows with the same name are dropped.
  */
-export const indexByName = <Row extends RowWithKey>(
+const indexByName = <Row extends RowWithKey>(
   rows: ReadonlyArray<Row>,
 ): ReadonlyMap<string, Row> => {
   const map = new Map<string, Row>();

@@ -74,7 +74,7 @@ export type SubagentWriteDecision =
   | { readonly _tag: "conflict"; readonly reason: string };
 
 /** Whether a Subagent file being withdrawn may be deleted. */
-export type SubagentRemovalDecision =
+type SubagentRemovalDecision =
   { readonly _tag: "delete" } | { readonly _tag: "retain"; readonly reason: string };
 
 /**

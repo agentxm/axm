@@ -211,35 +211,3 @@ export const InstallMetaLive = Layer.effect(
     return { read, write } satisfies InstallMetaService;
   }),
 );
-
-// -----------------------------------------------------------------------------
-// Test layer factory
-// -----------------------------------------------------------------------------
-
-/**
- * Create an `InstallMeta` layer for testing with a configurable data directory.
- *
- * @experimental This API is unstable and may change without notice.
- */
-export const InstallMetaTest = (dataDir: string) =>
-  Layer.effect(
-    InstallMeta,
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const pathService = yield* Path.Path;
-
-      const read: InstallMetaService["read"] = () =>
-        readInstallMeta(dataDir).pipe(
-          Effect.provideService(FileSystem.FileSystem, fs),
-          Effect.provideService(Path.Path, pathService),
-        );
-
-      const write: InstallMetaService["write"] = (data) =>
-        writeInstallMeta(dataDir, data).pipe(
-          Effect.provideService(FileSystem.FileSystem, fs),
-          Effect.provideService(Path.Path, pathService),
-        );
-
-      return { read, write } satisfies InstallMetaService;
-    }),
-  );

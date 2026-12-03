@@ -33,11 +33,7 @@ export {
   detectAgentsForScope,
   type AgentScopeDetection,
 } from "./detection.js";
-export {
-  AgentPresenceProbe,
-  AgentPresenceUnavailable,
-  type AgentPresenceProbeService,
-} from "./agent-presence.js";
+export { AgentPresenceProbe, type AgentPresenceProbeService } from "./agent-presence.js";
 
 // Failure vocabulary
 export {
@@ -180,9 +176,6 @@ export {
   type HookNativeDeclaration,
 } from "./hooks/managed-groups.js";
 export { readHookSettingsObservation } from "./hooks/managed-groups.js";
-
-// Codec wrappers used by the native writers
-export { readYamlEntry } from "./yaml.js";
 
 // Transient backup for native rewrites
 export { TransientBackupFailed } from "./transient-backup.js";

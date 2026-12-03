@@ -428,7 +428,7 @@ export const resolveIdentifier = (args: ResolveIdentifierArgs) =>
     }
   });
 
-export const resolveInstalledIdentifier = (args: {
+const resolveInstalledIdentifier = (args: {
   readonly input: string;
   readonly resourceType: IdentifierResourceType;
 }) =>

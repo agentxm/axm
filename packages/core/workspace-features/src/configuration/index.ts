@@ -13,7 +13,6 @@ export { configurationRefused } from "./errors.js";
 // Setup
 // -----------------------------------------------------------------------------
 
-export { bootstrapWorkspace } from "./setup/initialization.js";
 export { undetectedAgentOffer } from "./setup/agent-selection.js";
 
 export type {

@@ -77,7 +77,7 @@ const CLIENT_ID = "axm-cli";
  * session is limited only by their permissions, so there is no registry scope
  * to request and no caller may vary this list.
  */
-export const LOGIN_SCOPE = ["openid", "profile", "email", "offline_access"].join(" ");
+const LOGIN_SCOPE = ["openid", "profile", "email", "offline_access"].join(" ");
 /** Skew before expiry at which a session is renewed rather than spent. */
 export const REFRESH_SKEW_SECONDS = 300;
 const DEVICE_CODE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code";
@@ -490,23 +490,6 @@ const pollOnceInternal = (
 
       return Effect.fail(registryAccessFailure(endpoint, "Token exchange failed", error.cause));
     }),
-  );
-
-/**
- * Execute a single device token poll (exported for testing).
- *
- * Transient HTTP failures are collapsed into AUTH_LOGIN_FAILED; this seam does
- * not retry on its own. For the retrying variant, use `pollDeviceToken`.
- */
-export const pollOnce = (
-  httpClient: HttpClient.HttpClient,
-  endpoint: HttpRegistryEndpoint,
-  deviceCode: string,
-): Effect.Effect<PollResult, AuthError> =>
-  pollOnceInternal(httpClient, endpoint, deviceCode).pipe(
-    Effect.catchTag("RetryableDevicePollError", (e) =>
-      Effect.fail(registryAccessFailure(endpoint, "Device token exchange failed", e.cause)),
-    ),
   );
 
 // -----------------------------------------------------------------------------

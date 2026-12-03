@@ -26,10 +26,8 @@ import {
 import { NO_MATERIALIZATION_OBSERVATION } from "@agentxm/workspace-kernel/materialization";
 
 import {
-  ExtensionDependencyConstraintMapSchema,
   PackMemberConstraintMapSchema,
   decodeExtensionNameSync,
-  type ExtensionDependencyConstraintMap,
   type ExtensionName,
   type Handle,
   normalizeHandle,
@@ -122,9 +120,6 @@ export const makeWorkspaceLocationMock = (
 
 const TEST_TREE_INTEGRITY = Schema.decodeUnknownSync(TreeIntegritySchema)(
   `sha256-tree-v2:${"0".repeat(64)}`,
-);
-const decodeExtensionDependencyConstraintMapSync = Schema.decodeUnknownSync(
-  ExtensionDependencyConstraintMapSchema,
 );
 
 const hasEntries = (
@@ -263,10 +258,6 @@ export const exactVersion = (value: string): Version => decodeVersionSync(value)
 export const extensionName = (value: string): ExtensionName => decodeExtensionNameSync(value);
 
 export const handle = (value: string): Handle => normalizeHandle(value);
-
-export const dependencyConstraintMap = (
-  entries: Readonly<Record<string, string>>,
-): ExtensionDependencyConstraintMap => decodeExtensionDependencyConstraintMapSync(entries);
 
 export interface WriteWorkspaceFilesOptions {
   readonly scope?: "project" | "user" | undefined;
@@ -414,31 +405,6 @@ export const computePackageContentHashSync = (packageDir: string): string =>
 /** Compute the strict v7 lock identity for a materialized test package tree. */
 export const computeMaterializedTreeIntegritySync = (root: string): TreeIntegrity =>
   Effect.runSync(treeIntegrityOf(root));
-
-/**
- * Write a project-authored OKF knowledge package under the default
- * `<projectRoot>/knowledge` authoring root, resolvable from source `workspace`.
- */
-export const writeKnowledgeExtension = (runtimeDir: string, name: string): void => {
-  const projectRoot = path.basename(runtimeDir) === ".axm" ? path.dirname(runtimeDir) : runtimeDir;
-  const root = path.join(projectRoot, "knowledge", name);
-  fs.mkdirSync(path.join(root, "src"), { recursive: true });
-  fs.writeFileSync(
-    path.join(root, "knowledge.json"),
-    JSON.stringify({
-      owner: "@acme",
-      type: "knowledge",
-      name,
-      version: "1.0.0",
-      format: { name: "okf", version: "0.2" },
-      bundleRoot: "src",
-    }),
-  );
-  fs.writeFileSync(
-    path.join(root, "src", "index.md"),
-    '---\nokf_version: "0.2"\n---\n# Knowledge\n',
-  );
-};
 
 export const ensureWorkspaceFiles = (runtimeDir: string): void => {
   const projectRoot = path.basename(runtimeDir) === ".axm" ? path.dirname(runtimeDir) : runtimeDir;

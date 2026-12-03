@@ -59,7 +59,6 @@
   "devDependencies": {
     "@agentxm/specification-metadata": "workspace:^",
     "@agentxm/test-reporting": "workspace:*",
-    "@agentxm/test-support": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/proper-lockfile": "^4.1.4",

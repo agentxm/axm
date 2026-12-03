@@ -31,10 +31,6 @@ export const publicRecoveryValue = (value: string): CommandInvocationValue => ({
 
 export const protectedRecoveryValue = (): CommandInvocationValue => ({ _tag: "Protected" });
 
-export const unclassifiedRecoveryValue = (): CommandInvocationValue => ({
-  _tag: "Unclassified",
-});
-
 export const credentialFreeLocatorRecoveryValue = (value: string): CommandInvocationValue => {
   try {
     const parsed = new URL(value);

@@ -15,7 +15,7 @@ import type { HttpRegistryEndpoint } from "@agentxm/extension-model/unstable/ext
 // Credential Entry
 // -----------------------------------------------------------------------------
 
-export const CredentialEntrySchema = Schema.Struct({
+const CredentialEntrySchema = Schema.Struct({
   access_token: Schema.String.pipe(
     Schema.annotateKey({ messageMissingKey: "access_token is required" }),
   ),
@@ -38,7 +38,7 @@ export type CredentialEntry = Schema.Schema.Type<typeof CredentialEntrySchema>;
 // Registry Accounts
 // -----------------------------------------------------------------------------
 
-export const RegistryAccountsSchema = Schema.Struct({
+const RegistryAccountsSchema = Schema.Struct({
   accounts: Schema.Record(HandleSchema, CredentialEntrySchema).pipe(
     Schema.annotateKey({ messageMissingKey: "accounts is required" }),
   ),

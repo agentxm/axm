@@ -23,7 +23,7 @@ import {
 
 const instructionRoot = "/workspace";
 
-export const baseInstructionStatus: InstructionsStatus = {
+const baseInstructionStatus: InstructionsStatus = {
   enabled: true,
   sourceFileName: "AGENTS.md",
   gitignoreAliases: true,
@@ -33,7 +33,7 @@ export const baseInstructionStatus: InstructionsStatus = {
   staleTargets: [],
 };
 
-export const currentGitignore: InstructionsGitignoreStatus = {
+const currentGitignore: InstructionsGitignoreStatus = {
   file: `${instructionRoot}/.gitignore`,
   present: true,
   managed: true,
@@ -42,7 +42,7 @@ export const currentGitignore: InstructionsGitignoreStatus = {
   trackedAliases: [],
 };
 
-export const claudeInstructionItem = (
+const claudeInstructionItem = (
   overrides: Partial<InstructionStatusItem>,
 ): InstructionStatusItem => ({
   root: instructionRoot,
@@ -58,7 +58,7 @@ export const claudeInstructionItem = (
   ...overrides,
 });
 
-export const instructionContext = (args: {
+const instructionContext = (args: {
   readonly status?: Option.Option<InstructionsStatus>;
   readonly gitignore?: InstructionsGitignoreStatus;
 }): Effect.Effect<WorkspaceRuleContext> => {

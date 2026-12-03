@@ -49,7 +49,7 @@ import type { PublishRequest } from "./publish/model.js";
 import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
 
 /** The owner handle every authored fixture package declares. */
-export const FIXTURE_OWNER = "@acme";
+const FIXTURE_OWNER = "@acme";
 
 export interface PublishTarget {
   /** Absolute directory the Registry's files land in. */

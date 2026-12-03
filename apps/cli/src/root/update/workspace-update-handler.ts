@@ -55,7 +55,7 @@ interface WorkspaceUpdateFlags {
  * name selection and repeats the whole sweep, while a typed route is narrowed to
  * the units that are still waiting.
  */
-export const updateSuggestions =
+const updateSuggestions =
   (args: {
     readonly type: Option.Option<WorkspaceUpdatableType>;
     readonly recovery: CommandInvocation;

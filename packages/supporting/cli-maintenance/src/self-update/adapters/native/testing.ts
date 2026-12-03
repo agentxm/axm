@@ -45,8 +45,6 @@ import {
 } from "../../application/index.js";
 import { toUpgradeAssessment, type UpgradeAssessmentResult } from "../cli/index.js";
 
-export { makeUpdateCheckCacheLayer } from "../../composition/native/update-cache.js";
-
 /** The local version every trial reports unless the caller states another. */
 export const LOCAL_VERSION = "1.0.0";
 /** A target the local version is always behind, so the upgrade path is taken. */

@@ -438,7 +438,7 @@ export const effectiveDesiredConstraint = (
  * A node's origins apart from the excluded Packs, named by fully qualified
  * name: an authored Pack and a Registry Pack of that name are one Pack.
  */
-export const originsOutsidePacks = (
+const originsOutsidePacks = (
   node: Pick<DesiredExtensionNode, "origins">,
   excluding: Iterable<string>,
 ): ReadonlyArray<DesiredExtensionOrigin> => {

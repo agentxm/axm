@@ -25,7 +25,7 @@ import { localShowConfig, selectLocalInspection } from "../show/command.js";
 import { localCheckDoc } from "./view.js";
 import { localCheckOwners } from "./owners.js";
 
-export const handleLocalCheck = Effect.fn("Check.handle")(function* (request: LocalCheckRequest) {
+const handleLocalCheck = Effect.fn("Check.handle")(function* (request: LocalCheckRequest) {
   const userHome = yield* resolveUserHome();
   const result = yield* withLiveOperation(
     { name: "Assess local subjects", mode: "query" },

@@ -83,7 +83,7 @@ export const inputDoc = <A>(ask: InputAsk<A>, state: InputState): Doc => [
 ];
 
 /** The one transcript line an answered input leaves behind: what was typed. */
-export const inputAnswer = <A>(ask: InputAsk<A>, raw: string): Doc => answerDoc(ask, raw);
+const inputAnswer = <A>(ask: InputAsk<A>, raw: string): Doc => answerDoc(ask, raw);
 
 /** An `Input` as the `Screen` runs it. */
 export const inputKind = <A>(ask: InputAsk<A>): AskKind<InputState, A> => ({

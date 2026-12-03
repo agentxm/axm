@@ -168,7 +168,7 @@ export interface AgentSettingsOccurrence {
  * subject discriminator — extension type for extension occurrences, agent id
  * for agent occurrences.
  */
-export interface OccurrenceIdentity {
+interface OccurrenceIdentity {
   readonly scope: Scope;
   readonly subjectKey: string;
   readonly origin: string;
@@ -187,7 +187,7 @@ export type ScannerOccurrence =
  * the same physical occurrence produce equal identities; distinct physical
  * paths under the same name produce different identities.
  */
-export const occurrenceIdentity = (occurrence: ScannerOccurrence): OccurrenceIdentity => {
+const occurrenceIdentity = (occurrence: ScannerOccurrence): OccurrenceIdentity => {
   switch (occurrence._tag) {
     case "canonical-extension":
       return {
@@ -233,7 +233,7 @@ export const occurrenceIdentity = (occurrence: ScannerOccurrence): OccurrenceIde
  * tuple field produce different strings. The encoding uses a delimiter that
  * cannot appear in a relative path or origin tag.
  */
-export const occurrenceIdentityKey = (id: OccurrenceIdentity): string =>
+const occurrenceIdentityKey = (id: OccurrenceIdentity): string =>
   `${id.scope}\u0000${id.subjectKey}\u0000${id.origin}\u0000${id.contentLocation}`;
 
 /**

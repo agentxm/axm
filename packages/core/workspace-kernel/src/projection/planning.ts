@@ -33,7 +33,7 @@ const ProjectionPlanTypeId: unique symbol = Symbol.for(
 
 // Projection observation and application use the same local filesystem as the
 // workspace scanners. Their measured allowance is sixteen concurrent reads.
-export const PROJECTION_IO_CONCURRENCY = 16;
+const PROJECTION_IO_CONCURRENCY = 16;
 
 /** The whole-graph decision a Pack transition makes before it is exposed. */
 export type DesiredStateGraphPlanningDecision =

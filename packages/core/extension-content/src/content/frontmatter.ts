@@ -50,7 +50,7 @@ const parserReason = (error: YAMLParseError): string => {
 };
 
 /** Normalize a foreign YAML failure without retaining its raw cause or parser code. */
-export const normalizeFrontmatterParseFailure = (
+const normalizeFrontmatterParseFailure = (
   error: unknown,
   documentLineOffset: number,
 ): FrontmatterParseFailure => {

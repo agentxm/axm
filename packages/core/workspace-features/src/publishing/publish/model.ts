@@ -1101,10 +1101,6 @@ export const prepareCandidateForAssessment = Effect.fn("axm.publish.prepareCandi
   };
 });
 
-/** Prepare one candidate. */
-export const prepareCandidate = (...args: Parameters<typeof prepareCandidateForAssessment>) =>
-  prepareCandidateForAssessment(...args).pipe(Effect.map(({ candidate }) => candidate));
-
 /**
  * Per-type publish selection: a bare name means "this type's package with
  * that name", and a fully qualified selector must name the same type the

@@ -345,7 +345,7 @@ export class CurrentOperationUnit extends ServiceMap.Service<
  * download publishes tens of events, never one per chunk. No-op without a
  * broadcast or without a current unit.
  */
-export const publishUnitProgress = (progress: {
+const publishUnitProgress = (progress: {
   readonly done: number;
   readonly total?: number | undefined;
   readonly unit: ProgressUnit;

@@ -299,7 +299,7 @@ export interface FileRegistry {
 export const FIXTURE_PUBLISHED_AT = "1960-01-01T00:00:00Z";
 
 /** The owner handle every fixture extension is published under. */
-export const FIXTURE_OWNER = "@acme";
+const FIXTURE_OWNER = "@acme";
 
 // ZIP stores a local-time DOS timestamp and admits only 1980-2099. Building
 // the fixed instant from local components keeps the encoded fields identical

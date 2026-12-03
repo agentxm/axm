@@ -107,7 +107,7 @@ const RegistrySourceHostConfigSchema = Schema.Struct({
  *
  * @experimental This API is unstable and may change without notice.
  */
-export const SourceHostConfigSchema = RegistrySourceHostConfigSchema.annotate({
+const SourceHostConfigSchema = RegistrySourceHostConfigSchema.annotate({
   identifier: "SourceHostConfig",
   title: "Source Host Config",
   description: "A named package registry source. Git clone URLs need no configuration.",
@@ -516,7 +516,7 @@ const memberEntryObjectSchema = (
  *
  * @experimental This API is unstable and may change without notice.
  */
-export const SkillEntryObjectSchema = Schema.Struct({
+const SkillEntryObjectSchema = Schema.Struct({
   source: Schema.optionalKey(entrySourceFieldSchema("skill", "skills")),
   enabled: enabledFieldSchema,
   distribute: distributeFieldSchema,
@@ -928,7 +928,7 @@ const mcpPreferences = {
   auth: Schema.optionalKey(McpAuthSchema),
 };
 
-export const McpServerEntryObjectSchema = Schema.Union([
+const McpServerEntryObjectSchema = Schema.Union([
   Schema.Struct({
     ...forbiddenFlatMcpFields,
     source: entrySourceFieldSchema("MCP server", "mcps"),
@@ -1015,7 +1015,7 @@ const McpServerCanonicalSchema = Schema.Union([
 type McpServerObject = typeof McpServerEntryObjectSchema.Type;
 type CanonicalMcpServerEntry = typeof McpServerCanonicalSchema.Type;
 
-export const McpServerEntrySchema = McpServerEntryObjectSchema.pipe(
+const McpServerEntrySchema = McpServerEntryObjectSchema.pipe(
   Schema.decodeTo(
     McpServerCanonicalSchema,
     SchemaTransformation.transform<CanonicalMcpServerEntry, McpServerObject>({
@@ -1053,7 +1053,7 @@ export const isSourcedMcpServerEntry = (
  *
  * @experimental This API is unstable and may change without notice.
  */
-export const McpServersMapSchema = Schema.Record(Schema.String, McpServerEntrySchema)
+const McpServersMapSchema = Schema.Record(Schema.String, McpServerEntrySchema)
   .check(Schema.isPropertyNames(ExtensionMapKeySchema))
   .check(mcpWorkspaceEntriesMatch)
   .annotate({
@@ -1071,7 +1071,7 @@ export const McpServersMapSchema = Schema.Record(Schema.String, McpServerEntrySc
  *
  * @experimental This API is unstable and may change without notice.
  */
-export const SubagentEntryObjectSchema = memberEntryObjectSchema("subagent", "subagents", {
+const SubagentEntryObjectSchema = memberEntryObjectSchema("subagent", "subagents", {
   title: "Subagent Entry Object",
   description:
     "A subagent entry with source and optional enabled and distribution state, or a source-less Pack-member configuration.",
@@ -1085,7 +1085,7 @@ export const SubagentEntryObjectSchema = memberEntryObjectSchema("subagent", "su
  *
  * @experimental This API is unstable and may change without notice.
  */
-export const SubagentEntrySchema = compactEnabledEntry(SubagentEntryObjectSchema, {
+const SubagentEntrySchema = compactEnabledEntry(SubagentEntryObjectSchema, {
   identifier: "SubagentEntry",
   title: "Subagent Entry",
   description:
@@ -1116,7 +1116,7 @@ export type SubagentEntry = Schema.Schema.Type<typeof SubagentEntrySchema>;
  *
  * @experimental This API is unstable and may change without notice.
  */
-export const SubagentsMapSchema = Schema.Record(Schema.String, SubagentEntrySchema)
+const SubagentsMapSchema = Schema.Record(Schema.String, SubagentEntrySchema)
   .check(Schema.isPropertyNames(ExtensionMapKeySchema))
   .check(entrySourcesMatch("subagent", "subagents"))
   .check(workspaceEntriesMatch("subagents"))
@@ -1135,7 +1135,7 @@ export const SubagentsMapSchema = Schema.Record(Schema.String, SubagentEntrySche
  *
  * @experimental This API is unstable and may change without notice.
  */
-export const PackEntryObjectSchema = Schema.Struct({
+const PackEntryObjectSchema = Schema.Struct({
   source: entrySourceFieldSchema("pack", "packs"),
   enabled: enabledFieldSchema,
   distribute: distributeFieldSchema,
@@ -1151,7 +1151,7 @@ export const PackEntryObjectSchema = Schema.Struct({
  *
  * @experimental This API is unstable and may change without notice.
  */
-export const PackEntrySchema = compactSourcedEntry(PackEntryObjectSchema, {
+const PackEntrySchema = compactSourcedEntry(PackEntryObjectSchema, {
   identifier: "PackEntry",
   title: "Pack Entry",
   description: "A pack entry: a source string, or an object with source plus optional flags.",
@@ -1180,7 +1180,7 @@ export type PackEntry = Schema.Schema.Type<typeof PackEntrySchema>;
  *
  * @experimental This API is unstable and may change without notice.
  */
-export const PacksMapSchema = Schema.Record(Schema.String, PackEntrySchema)
+const PacksMapSchema = Schema.Record(Schema.String, PackEntrySchema)
   .check(Schema.isPropertyNames(ExtensionMapKeySchema))
   .check(entrySourcesMatch("pack", "packs"))
   .check(workspaceEntriesMatch("packs"))
@@ -1253,7 +1253,7 @@ const McpServersConfigSchema = authoredDirectoryConfigSchema(
 );
 const PacksConfigSchema = authoredDirectoryConfigSchema("PacksConfig", "Packs Config");
 
-export const KnowledgeConfigSchema = Schema.Struct({
+const KnowledgeConfigSchema = Schema.Struct({
   dir: authoredDirectoryFieldSchema,
   instructions: Schema.optionalKey(
     Schema.Boolean.annotate({

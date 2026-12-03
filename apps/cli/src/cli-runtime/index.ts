@@ -1,6 +1,6 @@
 export type { OutputFormat } from "./output-mode.js";
 export { LogEventSchema } from "../screen/machine-events.js";
-export { JsonErrorEnvelopeSchema, makeJsonErrorEnvelopeFromAppError } from "./json-envelope.js";
+export { JsonErrorEnvelopeSchema } from "./json-envelope.js";
 export {
   JsonHelpDocSchema,
   JsonVersionDocSchema,
@@ -31,7 +31,6 @@ export {
   setCommandSemanticProperties,
   getCommandSemanticProperties,
   observeLifecycleForTelemetry,
-  CommandSemanticPropertiesLive,
   startProductActivity,
   type ProductActivityIntent,
 } from "./telemetry.js";
@@ -55,11 +54,5 @@ export {
   traceSpanIdsSha256,
   traceAggregateEventsSha256,
 } from "./local-trace-receipt.js";
-export {
-  inspectLocalTrace,
-  traceRetrievalColumns,
-  type TraceExpectation,
-} from "./local-trace-inspection.js";
 export { observedFileSystem } from "./observed-filesystem.js";
-export { observedProcessSpawner } from "./observed-process.js";
 export { observedTransport } from "./observed-transport.js";

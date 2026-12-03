@@ -37,12 +37,12 @@ import {
 import { authoringRefused } from "../errors.js";
 
 /** Limits apply independently to stdin, expected files, and each output stream. */
-export const HOOK_TEST_MAX_BYTES = 1024 * 1024;
+const HOOK_TEST_MAX_BYTES = 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_TIMEOUT_MS = 60_000;
 const failed = (detail: string) => authoringRefused({ category: "validation", detail });
 
-export const collectBounded = <E>(stream: Stream.Stream<Uint8Array, E>) =>
+const collectBounded = <E>(stream: Stream.Stream<Uint8Array, E>) =>
   Effect.gen(function* () {
     const decoder = new TextDecoder();
     const output = yield* Stream.runFoldEffect(

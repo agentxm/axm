@@ -5,7 +5,7 @@ import { galleryModule } from "./fixture.js";
  * The painter's whole vocabulary, split into screens a person could meet so
  * each reads as one result rather than an inventory of nodes. Together the
  * `vocabulary--` fixtures carry every node kind and non-text painter fact,
- * which the renderer conformance suite requires. `markdown` and `raw` content
+ * so the gallery's invariants reach each of them. `markdown` and `raw` content
  * is verbatim by contract and kept short.
  */
 

@@ -3,7 +3,7 @@ import { SourceHashSchema } from "@agentxm/extension-model/unstable/sources/sour
 import { ProjectionDigestSchema } from "./desired/lockfile/projections.js";
 
 /** Independent bytes for pure fixture setup; never runs the instrumented hash owner. */
-export const sourceHashFixture = (bytes: string) =>
+const sourceHashFixture = (bytes: string) =>
   SourceHashSchema.make(createHash("sha256").update(bytes).digest("hex"));
 
 /** A recorded projection row constructed independently from the production owner. */

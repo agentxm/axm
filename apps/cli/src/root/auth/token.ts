@@ -211,7 +211,7 @@ export const handleListTokens = Effect.fn("AuthTokenList.handle")(
   Effect.asVoid,
 );
 
-export const handleRevokeToken = Effect.fn("AuthTokenRevoke.handle")(
+const handleRevokeToken = Effect.fn("AuthTokenRevoke.handle")(
   function* (tokenId: string) {
     const registry = yield* selectedRegistry("Revoking a token");
     yield* withLiveOperation(

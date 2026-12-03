@@ -66,7 +66,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * scan honours string and template literals so a `//` inside a URL never opens
  * a comment.
  */
-export const withoutComments = (source: string): string => {
+const withoutComments = (source: string): string => {
   const out: string[] = [];
   let index = 0;
   const blank = (length: number): string => " ".repeat(length);
@@ -122,7 +122,7 @@ const SPECIFIER_PATTERNS: ReadonlyArray<RegExp> = [
 ];
 
 /** A bare specifier's owning package name, or undefined when it is relative. */
-export const owningPackage = (specifier: string): string | undefined => {
+const owningPackage = (specifier: string): string | undefined => {
   if (specifier.startsWith(".") || specifier.startsWith("#") || specifier.startsWith("/")) {
     return undefined;
   }

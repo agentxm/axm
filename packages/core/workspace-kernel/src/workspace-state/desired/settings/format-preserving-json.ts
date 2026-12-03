@@ -15,7 +15,7 @@ import type * as Schema from "effect/Schema";
 import { applyEdits, modify, type ModificationOptions } from "jsonc-parser";
 import { isStructuralInsertion } from "../../../locations/index.js";
 
-export type JsonPointerPathResult =
+type JsonPointerPathResult =
   | {
       readonly _tag: "Success";
       readonly path: ReadonlyArray<string | number>;
@@ -47,10 +47,7 @@ const arrayIndexPattern = /^(0|[1-9][0-9]*)$/;
 
 const isJsonArray = (value: Schema.Json): value is Schema.JsonArray => Array.isArray(value);
 
-export const jsonPointerToJsonPath = (
-  pointer: string,
-  document: Schema.Json,
-): JsonPointerPathResult => {
+const jsonPointerToJsonPath = (pointer: string, document: Schema.Json): JsonPointerPathResult => {
   if (pointer === "") return { _tag: "Success", path: [] };
   if (!pointer.startsWith("/")) return { _tag: "Failure", reason: "invalid_pointer" };
 

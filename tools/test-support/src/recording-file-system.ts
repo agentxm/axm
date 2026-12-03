@@ -8,7 +8,7 @@ import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 
 /** A primitive `FileSystem` call, or a `file.*` call on a handle obtained through `open`. */
-export type RecordedFileSystemMethod =
+type RecordedFileSystemMethod =
   | "access"
   | "chmod"
   | "chown"
@@ -49,7 +49,7 @@ export type RecordedFileSystemMethod =
  * them; temporary-path methods record the created path, or the requested
  * directory (empty when unspecified) when creation does not succeed.
  */
-export interface RecordedFileSystemCall {
+interface RecordedFileSystemCall {
   readonly method: RecordedFileSystemMethod;
   readonly path: string;
   /** Second operand of `copy`, `copyFile`, `link`, `rename`, and `symlink`. */

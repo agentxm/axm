@@ -127,10 +127,7 @@ export interface ObservabilityScenario {
 }
 
 /** The refusal fixture has one native entry even though shared and Codex policy both select it. */
-export const observeAdoptionNativePreparation = (
-  fixture: WorkspaceTemplate,
-  acquiredRelative: string,
-) =>
+const observeAdoptionNativePreparation = (fixture: WorkspaceTemplate, acquiredRelative: string) =>
   Effect.try(() => {
     const configuration = Schema.decodeUnknownSync(
       Schema.fromJsonString(Schema.Struct({ agents: Schema.Array(Schema.String) })),
@@ -178,7 +175,7 @@ export const observeAdoptionNativePreparation = (
   });
 
 /** The expected adoption refusal creates one fresh, invocation-bound diagnostic. */
-export const verifyAdoptionFailureDiagnostic: NonNullable<ObservabilityScenario["verify"]> = ({
+const verifyAdoptionFailureDiagnostic: NonNullable<ObservabilityScenario["verify"]> = ({
   fixture,
   artifacts,
   stdout,

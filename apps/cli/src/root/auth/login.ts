@@ -66,7 +66,7 @@ const loginCompletion = (outcome: LoginOutcome): ResultCompletion => ({
 });
 
 /** Deliver one terminal result after the login operation has settled. */
-export const emitLoginOutcome = (outcome: LoginOutcome, webOrigin: string) =>
+const emitLoginOutcome = (outcome: LoginOutcome, webOrigin: string) =>
   Effect.gen(function* () {
     if (outcome._tag === "SignedIn") {
       return yield* emitResult(

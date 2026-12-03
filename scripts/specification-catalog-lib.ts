@@ -314,7 +314,7 @@ export const parseSpecificationFile = (
   };
 };
 
-export const parseProductGoalRegistry = (
+const parseProductGoalRegistry = (
   sourceText: string,
   relativePath: string,
 ): { readonly registry?: ProductGoalRegistry; readonly issues: CatalogIssue[] } => {

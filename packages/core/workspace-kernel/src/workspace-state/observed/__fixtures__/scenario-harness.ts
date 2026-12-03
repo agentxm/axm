@@ -7,19 +7,12 @@
  *   {@link makeWorkspaceReadModel} against the in-memory fixture FS, exposes
  *   them through a thin `ctx.scope(scope)` selector so scenarios can yield
  *   from either scope, and runs `body` with the result.
- * - `expectFirst(arr)` asserts the array is non-empty and returns its first
- *   element, replacing the silent `if (entry === undefined) return` pattern.
- * - `tagsOf(cause)` extracts the tagged-error `_tag` set from an `Effect.Cause`
- *   so the ≤3-tag assertion in 10.2 stays compact.
  *
  * The harness is a leading-underscore module so vitest does not pick it up as
  * a test file.
  */
 
-import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
-import * as Result from "effect/Result";
 import type { WorkspaceReadModelTestOptions } from "./test-layer.js";
 import { WorkspaceReadModelTest } from "./test-layer.js";
 import type { FixtureSpec, PathEscapeError } from "./builder.js";
@@ -69,66 +62,3 @@ export const runScenario = <A, E = never>(
     };
     return yield* body(ctx);
   }).pipe(Effect.provide(WorkspaceReadModelTest(spec, options)));
-
-/**
- * Assert that `arr` is non-empty and return its first element. Replaces the
- * silent `if (entry === undefined) return` pattern that lets a misshapen
- * array silently pass a test.
- */
-export const expectFirst = <T>(arr: ReadonlyArray<T>, message?: string): T => {
-  const value = arr[0];
-  if (value === undefined) {
-    throw new Error(message ?? "expectFirst: array is empty");
-  }
-  return value;
-};
-
-/**
- * Assert that `option` is `Option.Some` and return its inner value. Replaces
- * the `expect(Option.isSome(opt)).toBe(true); if (!Option.isSome(opt)) return;`
- * pattern that loses the failure message and lets misshapen values silently
- * pass a test.
- */
-export const expectSome = <T>(option: Option.Option<T>, message?: string): T => {
-  if (!Option.isSome(option)) {
-    throw new Error(message ?? "expectSome: option is None");
-  }
-  return option.value;
-};
-
-/**
- * Assert that `result` is a `Result.Success` and return its success value.
- * Replaces `expect(result._tag).toBe("Success"); if (result._tag === ...)`
- * narrowing chains.
- */
-export const expectSuccess = <A, E>(result: Result.Result<A, E>, message?: string): A => {
-  if (!Result.isSuccess(result)) {
-    throw new Error(message ?? `expectSuccess: result is Failure`);
-  }
-  return result.success;
-};
-
-const hasStringTag = (value: unknown): value is { readonly _tag: string } => {
-  if (typeof value !== "object" || value === null) return false;
-  if (!("_tag" in value)) return false;
-  // After the `in` narrowing, `value._tag` exists with type `unknown`.
-  // Compare its dynamic type without an assertion.
-  const tagValue: unknown = value._tag;
-  return typeof tagValue === "string";
-};
-
-/**
- * Extract the set of tagged-error `_tag` values reachable inside a `Cause`.
- * Used for the ≤3-tag-per-cell quality constraint assertion.
- */
-export const tagsOf = <E>(cause: Cause.Cause<E>): ReadonlySet<string> => {
-  const tags = new Set<string>();
-  for (const reason of cause.reasons) {
-    if (!Cause.isFailReason(reason)) continue;
-    const candidate: unknown = reason.error;
-    if (hasStringTag(candidate)) {
-      tags.add(candidate._tag);
-    }
-  }
-  return tags;
-};

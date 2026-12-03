@@ -1,7 +1,7 @@
 import * as path from "node:path";
 
-export const AXM_LOCAL_DEFAULT_TELEMETRY = "0";
-export const AXM_SOURCE_CONDITION_ARGUMENT = "--conditions=axm-source";
+const AXM_LOCAL_DEFAULT_TELEMETRY = "0";
+const AXM_SOURCE_CONDITION_ARGUMENT = "--conditions=axm-source";
 
 export interface AxmLocalInvocation {
   readonly command: string;
@@ -16,7 +16,7 @@ const readEnv = (value: string | undefined): string | undefined =>
 const withDefault = (value: string | undefined, fallback: string): string =>
   readEnv(value) ?? fallback;
 
-export const resolveAxmLocalRepoRoot = (scriptPath: string): string =>
+const resolveAxmLocalRepoRoot = (scriptPath: string): string =>
   path.resolve(path.dirname(scriptPath), "..");
 
 export const createAxmLocalInvocation = (input: {

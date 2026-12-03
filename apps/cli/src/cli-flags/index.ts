@@ -7,7 +7,7 @@ import { Flag, GlobalFlag } from "effect/cli";
 // Global flag definitions (parsed by Effect CLI at the root command level)
 // ---------------------------------------------------------------------------
 
-export { isNonInteractive, nonInteractiveFlag } from "./non-interactive.js";
+export { nonInteractiveFlag } from "./non-interactive.js";
 import { nonInteractiveFlag } from "./non-interactive.js";
 
 export { jsonFlag } from "./json-flag.js";

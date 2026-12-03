@@ -19,7 +19,7 @@ const CallerSchema = Schema.Literals([...AGENT_IDS, "unknown"]);
 export type CallerAgent = typeof CallerSchema.Type;
 
 /** The detector's metadata never crosses the adapter; an IDE terminal is insufficient. */
-export const normalizeCallerAgent = (
+const normalizeCallerAgent = (
   name: string | undefined,
   environment: Readonly<Record<string, string | undefined>>,
 ): CallerAgent => {

@@ -30,8 +30,6 @@ export {
   type InstallSubject,
   installSelectorsFor,
 } from "./install/install-extensions.js";
-export { selectInstallRefs } from "./install/selection.js";
-export { perTypeInstallPluralSegments } from "./install/per-type-install.js";
 
 // Uninstall: withdrawing extensions, as one use case behind every spelling.
 export { MigrateDeprecated } from "./migrate-deprecated.js";

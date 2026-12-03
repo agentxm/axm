@@ -285,14 +285,14 @@ export type InstructionTargetResolution =
     }
   | { readonly action: "skip"; readonly reason: InstructionSkipReason };
 
-export type InstructionTargetShape =
+type InstructionTargetShape =
   | {
       readonly action: "native" | "write" | "adapter";
       readonly relativeTarget: string;
     }
   | { readonly action: "skip"; readonly reason: InstructionSkipReason };
 
-export const resolveInstructionTargetShape = (args: {
+const resolveInstructionTargetShape = (args: {
   readonly instructions: AgentInstructionsDescriptor | undefined;
   readonly sourceFileName: string;
   readonly scope?: WorkspaceScope;
@@ -1045,12 +1045,12 @@ type PlannedInstructionItem =
       readonly instructions: AgentInstructionsDescriptor;
     };
 
-export interface InstructionProjectionPlan {
+interface InstructionProjectionPlan {
   readonly roots: ReadonlyArray<string>;
   readonly items: ReadonlyArray<PlannedInstructionItem>;
 }
 
-export const buildInstructionProjectionPlan = (args: {
+const buildInstructionProjectionPlan = (args: {
   readonly roots: ReadonlyArray<string>;
   readonly scope?: WorkspaceScope;
   readonly nativeDirectoryInputs?: NativeDirectoryInputs;

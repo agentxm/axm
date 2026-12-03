@@ -21,7 +21,7 @@ import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace
 import { detectAgentsForScope } from "./detection.js";
 
 /** Presence detection failed; the read model degrades to an empty set. */
-export class AgentPresenceUnavailable extends Data.TaggedError("AgentPresenceUnavailable")<{
+class AgentPresenceUnavailable extends Data.TaggedError("AgentPresenceUnavailable")<{
   readonly message: string;
 }> {}
 

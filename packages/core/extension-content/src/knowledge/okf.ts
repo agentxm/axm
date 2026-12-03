@@ -346,7 +346,7 @@ const fileBaseName = (relativePath: string): string =>
  * index reports the failure against the index structure of §8 and a reserved
  * log, which §9 gives no frontmatter, against the profile.
  */
-export const frontmatterParseDiagnostic = (
+const frontmatterParseDiagnostic = (
   relativePath: string,
   failure: FrontmatterParseFailure,
 ): KnowledgeDiagnostic => {

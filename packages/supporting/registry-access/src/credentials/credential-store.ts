@@ -672,7 +672,7 @@ const detectEnvironment = Effect.gen(function* () {
  * keychain access is unavailable. Whether persistence is allowed is a separate
  * policy decision.
  */
-export const selectTier = (env: EnvironmentInfo): StorageTier =>
+const selectTier = (env: EnvironmentInfo): StorageTier =>
   env.isContainer || env.isCI || env.isSSH || env.isGenericBunExecutable
     ? "restricted-file"
     : "keychain";

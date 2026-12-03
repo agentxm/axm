@@ -77,7 +77,7 @@ export const ExecutionChangeSchema = Schema.Struct({
 });
 export type ExecutionChange = typeof ExecutionChangeSchema.Type;
 
-export const PlanPolicyIds = ["accept-warnings", "accept-execution-changes"] as const;
+const PlanPolicyIds = ["accept-warnings", "accept-execution-changes"] as const;
 
 const PlanPolicyIdSchema = Schema.Literals(PlanPolicyIds);
 export type PlanPolicyId = typeof PlanPolicyIdSchema.Type;

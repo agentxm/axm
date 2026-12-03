@@ -131,22 +131,22 @@ const registrySourceFromEntry = (
     };
   });
 
-export function lockEntrySource(
+function lockEntrySource(
   entry: Extract<LockEntry, { readonly source: { readonly type: "http" } }>,
 ): HttpSource;
-export function lockEntrySource(
+function lockEntrySource(
   entry: Extract<LockEntry, { readonly source: { readonly type: "registry" } }>,
 ): RegistrySource;
-export function lockEntrySource(
+function lockEntrySource(
   entry: Extract<LockEntry, { readonly source: { readonly type: "git" } }>,
 ): GitBasedSource;
-export function lockEntrySource(
+function lockEntrySource(
   entry: Extract<LockEntry, { readonly source: { readonly type: "path" } }>,
 ): LocalSource;
-export function lockEntrySource(
+function lockEntrySource(
   entry: LockEntry,
 ): RegistrySource | GitBasedSource | LocalSource | HttpSource;
-export function lockEntrySource(
+function lockEntrySource(
   entry: LockEntry,
 ): RegistrySource | GitBasedSource | LocalSource | HttpSource {
   if (isRegistryLockEntry(entry))

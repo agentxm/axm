@@ -220,7 +220,7 @@ export const physicalWorkMethod = {
     "Opens, stats, access, readlinks, namespace changes and mkdir use the requested path resolved against its annotated directory descriptor or, for relative paths of AT_FDCWD and legacy calls, against the calling process's working directory: its latest AT_FDCWD annotation or successful chdir/fchdir, and the recorded working directory only for the invoked process before either. A relative path of a process whose working directory is not yet known counts in unresolvedPaths. Reads, writes, directory reads and copy_file_range use the kernel's descriptor path. Calls on non-path descriptors (pipes, sockets, anonymous inodes) count only in syscall totals.",
 };
 
-export interface PhysicalWorkRoot {
+interface PhysicalWorkRoot {
   readonly token: string;
   readonly directory: string;
 }
@@ -262,10 +262,7 @@ const randomSuffixPatterns = [
  * Project one absolute path: process-relative /proc entries, fixture and host
  * roots (most specific first), then per-invocation random names.
  */
-export const projectPhysicalPath = (
-  absolute: string,
-  roots: ReadonlyArray<PhysicalWorkRoot>,
-): string => {
+const projectPhysicalPath = (absolute: string, roots: ReadonlyArray<PhysicalWorkRoot>): string => {
   const proc = absolute.replace(
     /^\/proc\/(?:self|thread-self|\d+)(?:\/task\/\d+)?(?=\/|$)/u,
     "/proc/<pid>",
@@ -615,7 +612,7 @@ const unfinishedSuffix = " <unfinished ...>";
  * directory, so a chdir in one thread reaches a sibling thread only at that
  * sibling's next annotated call.
  */
-export const reducePhysicalWork = (
+const reducePhysicalWork = (
   lines: Iterable<string>,
   context: PhysicalWorkContext,
 ): PhysicalWorkReduction => {
@@ -739,12 +736,11 @@ export const reducePhysicalWork = (
 };
 
 /** Digest of the comparable content: syscall totals and per-path counters. */
-export const physicalWorkDigest = (
-  reduction: Pick<PhysicalWorkReduction, "syscalls" | "paths">,
-): string => digest(JSON.stringify({ syscalls: reduction.syscalls, paths: reduction.paths }));
+const physicalWorkDigest = (reduction: Pick<PhysicalWorkReduction, "syscalls" | "paths">): string =>
+  digest(JSON.stringify({ syscalls: reduction.syscalls, paths: reduction.paths }));
 
 /** Every differing (path, counter) and syscall total, sorted; absent counts compare as zero. */
-export const comparePhysicalWork = (
+const comparePhysicalWork = (
   baseline: Pick<PhysicalWorkReduction, "syscalls" | "paths">,
   candidate: Pick<PhysicalWorkReduction, "syscalls" | "paths">,
 ) => {

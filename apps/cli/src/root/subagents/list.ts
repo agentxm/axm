@@ -23,11 +23,10 @@ const SubagentListColumns = [
   },
 ] satisfies ReadonlyArray<ViewColumn<TypeListRow>>;
 
-const { handler, command } = makePerTypeListCommand({
+const { command } = makePerTypeListCommand({
   type: "subagent",
   ...inventoryList("subagent", (agents) => listSubagents({ agents })),
   columns: SubagentListColumns,
 });
 
-export const handleList = handler;
 export const listCommand = command;

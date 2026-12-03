@@ -53,7 +53,7 @@ const BundleColumns = [
   },
 ] satisfies ReadonlyArray<ViewColumn<KnowledgeListRow>>;
 
-const { handler, command } = makePerTypeListCommand({
+const { command } = makePerTypeListCommand({
   type: "knowledge",
   query: (agents) =>
     ListKnowledge.query({ agents }).pipe(Effect.mapError(inspectionFailureToAppError)),
@@ -62,5 +62,4 @@ const { handler, command } = makePerTypeListCommand({
   summary: (_document, rows) => [count(rows.length, "knowledge bundle")],
 });
 
-export const handleList = handler;
 export const listCommand = command;

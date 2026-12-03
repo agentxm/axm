@@ -27,7 +27,6 @@ export {
   ArtifactMechanismSchema,
   PackMembershipDeltaSchema,
   OperationPreconditionSchema,
-  PlanPolicyIds,
   PlanRiskConditionSchema,
   ExecutionChangeSchema,
 } from "./plan.js";

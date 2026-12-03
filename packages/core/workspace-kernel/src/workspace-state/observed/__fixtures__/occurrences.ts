@@ -25,7 +25,6 @@ import {
 import type {
   AgentDirOccurrence,
   AgentDirSubjectType,
-  AgentSettingsOccurrence,
   CanonicalExtensionOccurrence,
   CanonicalExtensionOriginKind,
   McpConfigOccurrence,
@@ -235,23 +234,4 @@ export const makeAgentMcpConfigOccurrence = (
   name: decodeExtensionNameSync(input.name),
   contentLocation: decodeFixtureAbsolutePath(input.contentLocation),
   config: input.config ?? {},
-});
-
-// ---------------------------------------------------------------------------
-// Agent-settings occurrence factory
-// ---------------------------------------------------------------------------
-
-export interface MakeAgentSettingsOccurrenceInput {
-  readonly scope: Scope;
-  readonly agentId: ConfigurableAgentId;
-  readonly contentLocation: string;
-}
-
-export const makeAgentSettingsOccurrence = (
-  input: MakeAgentSettingsOccurrenceInput,
-): AgentSettingsOccurrence => ({
-  _tag: "agent-settings",
-  scope: input.scope,
-  agentId: input.agentId,
-  contentLocation: decodeFixtureAbsolutePath(input.contentLocation),
 });

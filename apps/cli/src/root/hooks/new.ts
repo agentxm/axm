@@ -16,7 +16,7 @@ import { HOOK_PROTOCOLS } from "./protocols.js";
 
 const HOOK_RUNTIMES = ["bash", "node", "python"] as const satisfies readonly HookRuntime[];
 
-export const handleHooksNew = (
+const handleHooksNew = (
   args: NewExtensionArgs & {
     readonly runtime: HookRuntime;
     readonly protocol: HookImplementation["protocol"];

@@ -29,7 +29,7 @@ import {
  * A rule reported at this many locations folds into one row with a location
  * count; `--verbose` lists every location instead.
  */
-export const FOLD_THRESHOLD = 3;
+const FOLD_THRESHOLD = 3;
 
 /** How many of a folded rule's locations its child line names before counting the rest. */
 const FOLD_PREVIEW = 2;

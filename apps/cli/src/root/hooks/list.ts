@@ -3,7 +3,7 @@ import { listHooks, type SourcedListRow } from "@agentxm/workspace-features/insp
 import { sourcedListColumns } from "../inventory-view.js";
 import { inventoryList, makePerTypeListCommand } from "../shared/list-command.js";
 
-const { handler, command } = makePerTypeListCommand({
+const { command } = makePerTypeListCommand({
   type: "hook",
   ...inventoryList("hook", (agents) => listHooks({ agents })),
   columns: [
@@ -30,5 +30,4 @@ const { handler, command } = makePerTypeListCommand({
   ],
 });
 
-export const handleList = handler;
 export const listCommand = command;

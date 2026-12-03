@@ -214,7 +214,7 @@ export const withCommandRoute =
   <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
     Effect.provideService(effect, CommandRoute, route);
 
-export const expectDefined = <T>(
+const expectDefined = <T>(
   value: T | null | undefined,
   message = "Expected value to be defined",
 ): T => {
@@ -305,67 +305,6 @@ export const expectAppliedPlanResult = (
   return result;
 };
 
-export const expectPublishResult = (
-  value: unknown,
-  options: {
-    readonly mode: "preview" | "apply";
-    readonly count?: number;
-  },
-): Readonly<Record<string, unknown>> => {
-  const payload = expectRecord(value);
-  if (property(payload, "contract") !== "publish-result-v3") {
-    throw new Error("Expected publish-result-v3 contract");
-  }
-  const mode = property(payload, "mode");
-  if (mode !== options.mode) {
-    throw new Error(`Expected publish result mode to be ${options.mode}`);
-  }
-
-  const execution = expectRecord(property(payload, "execution"));
-  const results = property(execution, "outcomes");
-  if (!Array.isArray(results)) {
-    throw new Error("Expected publish result results array");
-  }
-
-  if (options.count !== undefined && results.length !== options.count) {
-    throw new Error(`Expected publish result to contain ${String(options.count)} results`);
-  }
-
-  return { ...payload, results };
-};
-
-export const expectNoOpPlanResult = (
-  value: unknown,
-  options: {
-    readonly planName: string;
-    readonly totalSteps?: number;
-    readonly message?: string;
-  },
-): Readonly<Record<string, unknown>> => {
-  const payload = expectRecord(value);
-  const result = expectRecord(property(payload, "result"));
-  const total = options.totalSteps ?? 0;
-  expectPlanContract(result);
-  if (property(result, "outcome") !== "no-op") {
-    throw new Error(`Expected plan result outcome to be no-op`);
-  }
-  if (property(result, "planName") !== options.planName) {
-    throw new Error(`Expected plan result planName to be ${options.planName}`);
-  }
-  expectPlanCounts(result, { total, committed: 0, failed: 0, blocked: 0 });
-
-  if (options.message !== undefined && property(result, "message") !== options.message) {
-    throw new Error(`Expected no-op plan result message to be ${options.message}`);
-  }
-
-  const units = planResultUnits(result);
-  if (units.length !== total) {
-    throw new Error(`Expected no-op plan result to contain ${String(total)} units`);
-  }
-
-  return result;
-};
-
 export const expectPreviewedPlanResult = (
   value: unknown,
   options: {
@@ -399,17 +338,6 @@ export const expectPreviewedPlanResult = (
   }
 
   return result;
-};
-
-export const expectNoPlanEnvelope = (value: unknown): void => {
-  const record = expectRecord(value);
-  const planFields = ["result", "outcome", "planName", "units"];
-
-  for (const field of planFields) {
-    if (field in record) {
-      throw new Error(`Expected read/query output without plan field ${field}`);
-    }
-  }
 };
 
 export const getAppError = (error: unknown): AppError => {
@@ -723,7 +651,7 @@ export const makeWorkspaceHandlerTestContext = (opts?: {
  * Individual per-kind services composed as they are in the runtime. Tests of
  * workflows that dispatch across kinds provide this over their workspace layer.
  */
-export const AllExtensionManagersLive = Layer.provideMerge(
+const AllExtensionManagersLive = Layer.provideMerge(
   ConfiguredAgentOutcomesProviderLive,
   ExtensionKindsLive,
 );

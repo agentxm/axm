@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 
-export type { CredentialStoreService } from "./credential-store.js";
 export { CredentialStore } from "./credential-store.js";
 
 export {

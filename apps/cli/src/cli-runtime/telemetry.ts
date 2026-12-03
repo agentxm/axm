@@ -118,7 +118,7 @@ const currentProductActivity = Effect.gen(function* () {
 // command_completed
 // ---------------------------------------------------------------------------
 
-export interface CliCommandCompletedOptions {
+interface CliCommandCompletedOptions {
   readonly command: string;
   readonly result: "success" | "error" | "cancelled" | "defect";
   readonly durationMs: number;
@@ -127,7 +127,7 @@ export interface CliCommandCompletedOptions {
   readonly semanticProperties?: TelemetryProperties;
 }
 
-export const trackCliCommandCompleted = (
+const trackCliCommandCompleted = (
   options: CliCommandCompletedOptions,
 ): Effect.Effect<void, never, TelemetryClient> =>
   Effect.gen(function* () {
@@ -285,7 +285,7 @@ const reportTerminalFailure = <E>(
  * process renders it. A cancellation, or help that exits successfully,
  * reports nothing.
  */
-export const reportProcessFailure = <E>(
+const reportProcessFailure = <E>(
   cause: Cause.Cause<E>,
 ): Effect.Effect<void, never, TelemetryClient> =>
   reportTerminalFailure(cause, { phase: "bootstrap" });

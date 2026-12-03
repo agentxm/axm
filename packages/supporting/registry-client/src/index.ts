@@ -112,7 +112,6 @@ export {
 // Discovery results refined from the generated transport
 export {
   DiscoveryResolvedExtensionSchema,
-  type DiscoverPackagesResponse,
   type DiscoveryExtensionResult,
   type DiscoveryResolvedExtension,
 } from "./discovery-response.js";

@@ -12,15 +12,11 @@ import {
   LOCKFILE_VERSION,
   LockfileSchema,
   LockfileViewSchema,
-  type Lockfile,
 } from "../../desired/lockfile/schema.js";
 import { SettingsSchema, type Settings } from "../../desired/settings/schema.js";
 
 export const decodedSettings = (input: unknown): Effect.Effect<Settings, Schema.SchemaError> =>
   Schema.decodeUnknownEffect(SettingsSchema)(input);
-
-export const decodedLockfile = (input: unknown): Effect.Effect<Lockfile, Schema.SchemaError> =>
-  Schema.decodeUnknownEffect(LockfileViewSchema)(input);
 
 /** A decoded Registry endpoint serializes as the location it names. */
 const storedRegistryEndpoint = (_key: string, value: unknown): unknown =>

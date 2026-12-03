@@ -141,7 +141,7 @@ interface DeclaredSettingsShape {
 // Projectors
 // ---------------------------------------------------------------------------
 
-export const declaredAgent = (
+const declaredAgent = (
   agentId: ConfigurableAgentId,
   scope: Scope,
   settings: Option.Option<DeclaredSettingsShape>,
@@ -152,7 +152,7 @@ export const declaredAgent = (
   return Option.some({ scope, agentId });
 };
 
-export const actualAgent = (
+const actualAgent = (
   agentId: ConfigurableAgentId,
   scope: Scope,
   observations: AgentScannerObservations,
@@ -178,7 +178,7 @@ export const actualAgent = (
   });
 };
 
-export const detectedAgent = (
+const detectedAgent = (
   agentId: ConfigurableAgentId,
   scope: Scope,
   declared: Option.Option<DeclaredAgent>,

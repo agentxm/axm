@@ -187,7 +187,7 @@ const hasRequiredPayload = (
 };
 
 /** Every contributor the graph's effective constraint for the node names. */
-export const desiredConstraintContributors = (
+const desiredConstraintContributors = (
   desired: Pick<DesiredExtensionNode, "constraint">,
 ): ReadonlyArray<DesiredConstraintContributor> =>
   Result.isSuccess(desired.constraint)

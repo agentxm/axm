@@ -4,7 +4,7 @@ import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions
  * Publish policy, total over every extension type: a new type cannot be added
  * without deciding whether it publishes.
  */
-export const PUBLISHABLE_TYPES = {
+const PUBLISHABLE_TYPES = {
   skill: true,
   "mcp-server": true,
   subagent: true,

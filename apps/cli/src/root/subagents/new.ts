@@ -4,7 +4,7 @@ import {
   type NewExtensionArgs,
 } from "../shared/create-extension-command.js";
 
-export const handleSubagentsNew = (args: NewExtensionArgs) =>
+const handleSubagentsNew = (args: NewExtensionArgs) =>
   runCreateExtensionCommand({
     preview: args.preview,
     request: {

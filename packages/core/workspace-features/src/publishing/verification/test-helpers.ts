@@ -42,7 +42,6 @@ import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-con
 import {
   RegistryAuthorityContext,
   RegistryClientFactory,
-  RegistryRequestFailed,
   type RegistryClient,
   type RegistryClientFactoryService,
   type RegistryClientFailure,
@@ -72,7 +71,7 @@ export const sri = (bytes: Uint8Array): string =>
 export const digestOf = (label: string): string => sri(new TextEncoder().encode(label));
 
 /** Parse references the way the application does before it builds a request. */
-export const references = (...inputs: ReadonlyArray<string>): ReadonlyArray<ReleaseReference> =>
+const references = (...inputs: ReadonlyArray<string>): ReadonlyArray<ReleaseReference> =>
   inputs.map((input) =>
     Result.getOrThrowWith(parseReleaseReference(input), (issue) => new Error(issue.detail)),
   );
@@ -257,10 +256,6 @@ interface MemoryWorldOptions {
   readonly extensions?: Readonly<Record<string, ReadonlyArray<MemoryVersion>>>;
   /** A per-identity selection failure, by `@owner/<plural-type>/<name>`. */
   readonly selectionFailure?: (fqn: string) => RegistryClientFailure | undefined;
-  /** A per-identity admission refusal, by `@owner/<plural-type>/<name>`. */
-  readonly admissionFailure?: (fqn: string) => RegistryClientFailure | undefined;
-  /** A failure of the whole admission scope, as when credentials change during admission. */
-  readonly admissionScopeFailure?: RegistryClientFailure;
   /** Saved files by absolute path. */
   readonly files?: Readonly<Record<string, string>>;
 }
@@ -323,15 +318,8 @@ export const makeMemoryWorld = (options: MemoryWorldOptions = {}) => {
     withAccessibleContent: (args, use) =>
       Effect.gen(function* () {
         calls.push({ operation: "withAccessibleContent", subjects: args.map(subjectOf) });
-        if (options.admissionScopeFailure !== undefined)
-          return yield* options.admissionScopeFailure;
         return yield* use({
-          results: args.map((entry) => {
-            const failure = options.admissionFailure?.(
-              subjectOf({ owner: entry.owner, type: entry.type, name: entry.name }),
-            );
-            return failure === undefined ? Result.succeed(undefined) : Result.fail(failure);
-          }),
+          results: args.map(() => Result.succeed(undefined)),
           read: (entry) =>
             Effect.sync(() => {
               calls.push({ operation: "read", subjects: [subjectOf(entry)] });
@@ -435,8 +423,6 @@ export interface HttpWorldOptions {
   readonly dropSelection?: (names: ReadonlyArray<string>) => boolean;
   /** Replace one admission outcome, by extension name. */
   readonly admission?: (name: string) => Readonly<Record<string, unknown>> | undefined;
-  /** Refuse every request before dispatch, as `--offline` does. */
-  readonly offline?: boolean;
 }
 
 const observedAt = "2026-11-14T10:00:00Z";
@@ -462,21 +448,6 @@ export const makeHttpWorld = (options: HttpWorldOptions) => {
   const httpClient = HttpClient.make((request) =>
     Effect.gen(function* () {
       const path = new URL(request.url).pathname;
-      if (options.offline === true) {
-        requests.push({ method: request.method, path, names: [] });
-        return yield* new HttpClientError.HttpClientError({
-          reason: new HttpClientError.TransportError({
-            request,
-            cause: new RegistryRequestFailed({
-              reason: "network-required",
-              category: "network",
-              detail:
-                "network-required: This operation requires network access, which --offline prohibits.",
-            }),
-            description: "Network access is disabled.",
-          }),
-        });
-      }
       if (path === "/v1/resolutions" && request.body._tag === "Uint8Array") {
         const decoded = decodeResolutionRequestBody(request.body.body);
         if (Result.isFailure(decoded)) return yield* Effect.die(decoded.failure.detail);

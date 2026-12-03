@@ -1,5 +1,5 @@
 /**
- * Local reader and editor for the `axm.lock` document the built CLI writes.
+ * Local reader for the `axm.lock` document the built CLI writes.
  *
  * An end-to-end project observes only shipped artifacts, so it may not import
  * the application's lockfile codec. This decoder declares the TOML data model
@@ -10,7 +10,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as Schema from "effect/Schema";
-import { parse, stringify } from "smol-toml";
+import { parse } from "smol-toml";
 
 /** The workspace lockfile's file name. */
 export const LOCKFILE_NAME = "axm.lock";
@@ -109,46 +109,4 @@ export const boundPackage = (
   const binding = lock[table]?.[alias];
   if (binding === undefined) throw new Error(`Expected a ${table} binding for ${alias}`);
   return lockPackage(lock, binding.package);
-};
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const referencedPackageIds = (document: Record<string, unknown>): ReadonlySet<string> => {
-  const ids = new Set<string>();
-  const add = (binding: unknown) => {
-    if (isRecord(binding) && typeof binding["package"] === "string") ids.add(binding["package"]);
-  };
-  for (const table of ["skills", "subagents", "rules", "hooks", "knowledge", "packs"]) {
-    const bindings = document[table];
-    if (isRecord(bindings)) Object.values(bindings).forEach(add);
-  }
-  const mcp = document["mcp"];
-  if (Array.isArray(mcp)) mcp.forEach(add);
-  return ids;
-};
-
-/**
- * Hand-withdraw one binding from the lockfile at `file`, together with any
- * retained package record no remaining binding references, so the edited file
- * stays a valid lockfile. Every other key is kept as parsed.
- */
-export const withdrawLockBinding = (file: string, table: LockBindingTable, alias: string): void => {
-  const document = parse(fs.readFileSync(file, "utf8"));
-  const bindings = document[table];
-  if (isRecord(bindings)) {
-    delete bindings[alias];
-    if (Object.keys(bindings).length === 0) delete document[table];
-  }
-  const records = document["package"];
-  if (Array.isArray(records)) {
-    const referenced = referencedPackageIds(document);
-    const retained = records.filter(
-      (record) =>
-        isRecord(record) && typeof record["id"] === "string" && referenced.has(record["id"]),
-    );
-    if (retained.length === 0) delete document["package"];
-    else document["package"] = retained;
-  }
-  fs.writeFileSync(file, stringify(document));
 };

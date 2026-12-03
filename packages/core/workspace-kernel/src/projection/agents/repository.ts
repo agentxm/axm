@@ -28,7 +28,7 @@ import {
 const configuredAgentIds = () =>
   SettingsReader.pipe(Effect.flatMap((settings) => settings.configuredAgents));
 
-export const makeCodingAgentRepositoryService = (
+const makeCodingAgentRepositoryService = (
   inputs: NativeDirectoryInputs,
 ): CodingAgentRepositoryService => ({
   get: (id: ConfigurableAgentId): Effect.Effect<CodingAgent> =>

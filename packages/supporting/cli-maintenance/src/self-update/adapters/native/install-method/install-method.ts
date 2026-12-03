@@ -326,19 +326,3 @@ export const InstallMethodLive = Layer.effect(
     } satisfies InstallMethodService;
   }),
 );
-
-export const InstallMethodTest = (inputs: InstallMethodInputs) =>
-  Layer.effect(
-    InstallMethod,
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const pathService = yield* Path.Path;
-      return {
-        detect: () =>
-          detectFromInputs(inputs).pipe(
-            Effect.provideService(FileSystem.FileSystem, fs),
-            Effect.provideService(Path.Path, pathService),
-          ),
-      } satisfies InstallMethodService;
-    }),
-  );

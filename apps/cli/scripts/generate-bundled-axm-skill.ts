@@ -82,8 +82,6 @@ export const AXM_SKILL_CLI_VERSION_RANGE = ${JSON.stringify(compatibility.cliVer
 export const AXM_SKILL_JSON = ${JSON.stringify(skillJsonRaw)};
 
 export const AXM_SKILL_SOURCE_FILES = ${JSON.stringify(sourceFiles)};
-
-export const AXM_SKILL_MD = ${JSON.stringify(skillMd)};
 `;
 
 fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });

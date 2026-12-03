@@ -38,23 +38,6 @@ import { mojoDetector, mojoReader } from "./mojo.js";
 
 import type { PackageDetector, PackageReader } from "./types.js";
 
-export {
-  // Tier 1
-  npmDetector,
-  golangDetector,
-
-  // Tier 2
-  mavenDetector,
-  nugetDetector,
-
-  // Tier 3
-  composerDetector,
-
-  // Tier 4
-
-  // Tier 5
-};
-
 /**
  * All registered package detectors.
  *

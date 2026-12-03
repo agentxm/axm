@@ -187,7 +187,7 @@ export const extensionFromStepKey = (
  *
  * Examples: `pkg:npm/react`, `pkg:npm/@angular/core@18.0.0`
  */
-export const formatPackageUrlParts = (parts: PackageUrlParts): string => {
+const formatPackageUrlParts = (parts: PackageUrlParts): string => {
   const ns = parts.namespace !== undefined ? `${parts.namespace}/` : "";
   const ver = parts.version !== undefined ? `@${parts.version}` : "";
   return `pkg:${parts.type}/${ns}${parts.name}${ver}`;

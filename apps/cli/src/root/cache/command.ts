@@ -42,7 +42,7 @@ const CachePruneSchema = Schema.Struct({
 
 export const CachePruneOutputSchema = Schema.Struct({ result: CachePruneSchema });
 
-export const handleCacheStatus = Effect.fn("Cache.status")(function* () {
+const handleCacheStatus = Effect.fn("Cache.status")(function* () {
   const cache = yield* makeUserArchiveCache();
   const status = yield* withLiveOperation(
     { name: "Inspect archive cache", mode: "query" },
@@ -51,7 +51,7 @@ export const handleCacheStatus = Effect.fn("Cache.status")(function* () {
   yield* emitResult(status, CacheStatusOutputSchema, () => cacheStatusDoc(status));
 });
 
-export const handleCacheVerify = Effect.fn("Cache.verify")(function* () {
+const handleCacheVerify = Effect.fn("Cache.verify")(function* () {
   const cache = yield* makeUserArchiveCache();
   const result = yield* withLiveOperation(
     { name: "Verify archive cache", mode: "apply" },
@@ -71,7 +71,7 @@ export const handleCacheVerify = Effect.fn("Cache.verify")(function* () {
   });
 });
 
-export const handleCachePrune = Effect.fn("Cache.prune")(function* () {
+const handleCachePrune = Effect.fn("Cache.prune")(function* () {
   const cache = yield* makeUserArchiveCache();
   const result = yield* withLiveOperation(
     { name: "Prune archive cache", mode: "apply" },

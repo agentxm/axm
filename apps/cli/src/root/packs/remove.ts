@@ -18,7 +18,7 @@ export interface PacksRemoveHandlerArgs {
   readonly preview: boolean;
 }
 
-export const handlePacksRemove = (args: PacksRemoveHandlerArgs) =>
+const handlePacksRemove = (args: PacksRemoveHandlerArgs) =>
   runPackMembershipCommand({
     preview: args.preview,
     request: { change: "remove", pack: args.pack, selector: args.extension },

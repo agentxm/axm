@@ -45,7 +45,7 @@ const installedDemo = (args: {
   actual: [args.actual],
 });
 
-export const mcpAgentDriftContext = (
+const mcpAgentDriftContext = (
   args: {
     readonly activation?: "enabled" | "disabled";
     readonly agentIds?: ReadonlyArray<ConfigurableAgentId>;

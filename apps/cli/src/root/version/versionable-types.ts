@@ -6,7 +6,7 @@ import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions
  * are capability gaps the parity program closes deliberately, not catalog
  * data.
  */
-export const VERSIONABLE_TYPES = {
+const VERSIONABLE_TYPES = {
   skill: true,
   "mcp-server": true,
   subagent: true,

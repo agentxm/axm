@@ -1019,24 +1019,3 @@ export const MACHINE_OUTPUT_CONTRACT_ROWS: ReadonlyArray<MachineOutputContractRo
   ...rowsFor(releaseVerificationFamily, ["axm verify"]),
   ...rowsFor(visibilityEvaluationFamily, ["axm visibility status"]),
 ];
-
-export const FORMATTER_VERSION_CONTRACT = {
-  path: "axm --version",
-  family: {
-    id: "formatter-version",
-    assessment: discoveryAssessment,
-    modes: ["query"],
-    effects: "No persistent changes.",
-    completionOwner: "formatter",
-    promotedResultFields: [],
-    outputClass: "formatter-help",
-    humanOutputKind: "orientation",
-    liveness: "immediate",
-    schemaNames: ["JsonVersionDocSchema"],
-    requiredEnvelopeKeys: ["type", "name", "version"],
-    requiredTopLevelKeys: ["type", "name", "version"],
-    optionalTopLevelKeys: [],
-    rationale: "Effect CLI owns built-in version rendering before a command handler runs.",
-  },
-  helpSchemaName: "JsonHelpDocSchema",
-} satisfies MachineOutputContractRow;

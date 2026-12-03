@@ -80,7 +80,7 @@ export const getCurrentUserHandle = (
  * Resolve a token from the credential store only: the stored session kept
  * under the Registry's credential key. Does not check ambient sources.
  */
-export const resolveStoredToken = (
+const resolveStoredToken = (
   endpoint: HttpRegistryEndpoint,
 ): Effect.Effect<
   Option.Option<CredentialStoreTokenSource>,

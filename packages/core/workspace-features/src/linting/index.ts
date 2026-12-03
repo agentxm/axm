@@ -10,7 +10,6 @@ export {
   LintJsonFindingSchema,
   type LintJsonDocument,
 } from "./json-schema.js";
-export { findingsForProjectionOwnership } from "./catalog/workspace/projection-ownership-valid.js";
 // Lint runner (Phase 5) — reusable primitives the `axm lint` CLI composes
 // over. Keeps the CLI command file a thin surface over flag parsing and
 // rendering per task 5.11.
@@ -23,7 +22,6 @@ export { allCatalogErrorRuleIds, allCatalogRuleIds } from "./catalog/index.js";
 // Lint-run policy: root resolution, settings-derived configuration,
 // determined repairs, staged Git-index input, and path remapping.
 export { LintStagingFailed } from "./run/errors.js";
-export { remapLintSummaryPaths, resolveLintRoot } from "./run/settings.js";
 
 // The lint application API: admit a request, then report the workspace's
 // facts (or repair the determined ones first).

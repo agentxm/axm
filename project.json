@@ -308,7 +308,6 @@
         "toolchain",
         {
           "externalDependencies": [
-            "@boundaries/elements",
             "@effect/eslint-plugin",
             "@effect/language-service",
             "@effect/platform-node",

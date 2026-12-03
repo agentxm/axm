@@ -64,7 +64,7 @@ type ProjectionObservationStatus =
   "current" | "missing" | "incomplete" | "stale" | "obsolete" | "unavailable";
 
 /** Why an owned unit could not be observed at all. */
-export type ProjectionUnavailableReasonCode = "invalid-ownership" | "unavailable";
+type ProjectionUnavailableReasonCode = "invalid-ownership" | "unavailable";
 
 /** Adapter readback from one independently owned output unit. */
 export interface ProjectionInvariantFact {
@@ -112,7 +112,7 @@ export interface ProjectionInvariantFact {
  * sync branch on. Malformed region fences block reconciliation; every other
  * failure is reported but does not claim the unit is unowned.
  */
-export const projectionUnavailabilityReason = (
+const projectionUnavailabilityReason = (
   failure: ProjectionParticipantFailure,
 ): ProjectionUnavailableReasonCode =>
   failure._tag !== "ManagedRegionViolation" ? "unavailable" : "invalid-ownership";
@@ -130,7 +130,7 @@ const uniqueSorted = (values: ReadonlyArray<string>): ReadonlyArray<string> =>
   Array.from(new Set(values)).sort((left, right) => left.localeCompare(right));
 
 /** The fact for a unit its owner could not plan or observe. */
-export const makeUnavailableProjectionFact = (args: {
+const makeUnavailableProjectionFact = (args: {
   readonly unitId: OwnershipUnitId;
   readonly path: string;
   readonly scope: WorkspaceScope;
@@ -209,7 +209,7 @@ export const makeProjectionInvariantFact = (
   };
 };
 
-export const projectionFactIsViolation = (fact: ProjectionInvariantFact): boolean =>
+const projectionFactIsViolation = (fact: ProjectionInvariantFact): boolean =>
   fact.observation.status !== "current" && fact.observation.status !== "unavailable";
 
 /** Whether reconciliation is blocked by malformed region fences. */

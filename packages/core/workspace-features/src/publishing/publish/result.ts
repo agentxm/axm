@@ -364,7 +364,7 @@ export interface PublishResultInput {
   readonly interruption?: PublishResult["interruption"];
 }
 
-export const classifyPublishResults = (
+const classifyPublishResults = (
   results: ReadonlyArray<PublishResultItem>,
 ): PublishResult["counts"] => {
   const published = results.filter(

@@ -133,7 +133,7 @@ const normalizeMarkdown = (content: string): string =>
     .join("\n")
     .trim();
 
-export const ruleMaterializationObservation = (
+const ruleMaterializationObservation = (
   managedTarget: string,
   instructionItems: ReadonlyArray<{
     readonly agentId: string;

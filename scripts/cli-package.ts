@@ -42,7 +42,7 @@ const compatibleExactReference = (left: string, right: string): string | undefin
  * the implementation package, and npm consequently installs empty nested
  * dependency directories.
  */
-export const composeBundledPackageManifest = (
+const composeBundledPackageManifest = (
   manifest: Readonly<Record<string, unknown>>,
 ): Readonly<Record<string, unknown>> => {
   const {

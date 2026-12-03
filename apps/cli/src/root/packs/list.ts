@@ -16,11 +16,10 @@ const PackListColumns = [
   },
 ] satisfies ReadonlyArray<ViewColumn<PackListRow>>;
 
-const { handler, command } = makePerTypeListCommand({
+const { command } = makePerTypeListCommand({
   type: "pack",
   ...inventoryList("pack", (agents) => listPacks({ agents })),
   columns: PackListColumns,
 });
 
-export const handleList = handler;
 export const listCommand = command;

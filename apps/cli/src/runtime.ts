@@ -144,7 +144,7 @@ import { AGENTXM_REGISTRY_URL } from "@agentxm/extension-model/unstable/recommen
 // -- Runtime layers --
 const LATEST_RELEASE_URL = "https://releases.axm.sh/latest.txt";
 
-export const withAxmUserAgent = (httpClient: HttpClient.HttpClient, version: string) =>
+const withAxmUserAgent = (httpClient: HttpClient.HttpClient, version: string) =>
   httpClient.pipe(
     HttpClient.mapRequest(HttpClientRequest.setHeader("user-agent", `axm-cli/${version}`)),
   );
@@ -423,7 +423,7 @@ export const selfUpdateLayer = Layer.provideMerge(
 );
 
 /** Route Effect diagnostics through the Screen's serialized transcript writer. */
-export const makeCliLoggerLayer = (level: VerbosityLevel) => ScreenLoggerLive(level);
+const makeCliLoggerLayer = (level: VerbosityLevel) => ScreenLoggerLive(level);
 
 const makeRuntimeLoggerLayer = Layer.unwrap(
   Effect.map(Verbosity, (verbosity) => makeCliLoggerLayer(verbosity.level)),
@@ -434,7 +434,7 @@ interface RuntimeEnvConfig {
   readonly debug: Option.Option<string>;
 }
 
-export const getBuiltInSources = (): ReadonlyArray<SourceHostConfig> => [
+const getBuiltInSources = (): ReadonlyArray<SourceHostConfig> => [
   { name: "agentxm", type: "registry", location: decodeRegistryEndpointSync(AGENTXM_REGISTRY_URL) },
 ];
 
@@ -605,7 +605,7 @@ export const withProjectionOutputPosture =
  * Resolve the selected directory to the existing, traversable directory a
  * command runs from, spelled as the filesystem names it.
  */
-export const resolveExecutionDirectory = (selected: string) =>
+const resolveExecutionDirectory = (selected: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;

@@ -30,7 +30,7 @@ import type { TableColumnPriority } from "./doc.js";
  * 8. Stack.
  */
 
-export const STACKED_THRESHOLD = 40;
+const STACKED_THRESHOLD = 40;
 const DEFAULT_MIN_WIDTH = 6;
 /** Widest soft floor: prose columns may wrap more than twice once they reach it. */
 const SOFT_FLOOR_CAP = 32;

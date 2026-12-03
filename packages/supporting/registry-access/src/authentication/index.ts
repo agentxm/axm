@@ -40,7 +40,7 @@ export { AuthLoginPresenter, handoffUrl } from "./login-presenter.js";
 
 export { selectedRegistry } from "./selected-registry.js";
 
-export { classifyLoopbackFailure, deviceLoginOptions, login, type LoginOutcome } from "./login.js";
+export { login, type LoginOutcome } from "./login.js";
 export { logout } from "./logout.js";
 export { currentIdentity, currentToken, isSignedIn } from "./identity.js";
 export { listTokens, revokeToken } from "./tokens.js";
@@ -50,8 +50,6 @@ export {
   describeTokenPermissions,
   readTokenPermissions,
 } from "./tokens/permissions.js";
-
-export { LoopbackCallbackRejected, LoopbackLoginFallback } from "../adapters/loopback-server.js";
 
 export { PendingDeviceLoginStore } from "./pending-device-login-store.js";
 

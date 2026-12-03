@@ -121,7 +121,7 @@ export const isSchemaError = (e: unknown): boolean =>
  * Build user-facing suggestions for network errors.
  * Detects localhost+HTTPS mismatches and provides targeted guidance.
  */
-export const buildNetworkSuggestions = (baseUrl: string): ReadonlyArray<SuggestedAction> => {
+const buildNetworkSuggestions = (baseUrl: string): ReadonlyArray<SuggestedAction> => {
   const fallback = "Check registry URL/network connectivity and retry.";
 
   try {

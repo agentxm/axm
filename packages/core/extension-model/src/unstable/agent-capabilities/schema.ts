@@ -1515,7 +1515,7 @@ const HooksExtensionCapabilityStruct = Schema.Struct({
 });
 
 /** @experimental This API is unstable and may change without notice. */
-export const HooksExtensionCapabilitySchema = HooksExtensionCapabilityStruct.pipe(
+const HooksExtensionCapabilitySchema = HooksExtensionCapabilityStruct.pipe(
   Schema.check(
     Schema.makeFilter((capability: Schema.Schema.Type<typeof HooksExtensionCapabilityStruct>) => {
       const issues: Array<Schema.FilterIssue> = [];

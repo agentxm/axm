@@ -69,7 +69,7 @@ export type EvidenceFile = typeof FileEvidence.Type;
 export type EvidenceInputs = typeof InputSnapshot.Type;
 export type ReceiptPurpose = EvidenceFile["purpose"];
 
-export const parseEvidenceRun = (text: string): EvidenceRun | undefined => {
+const parseEvidenceRun = (text: string): EvidenceRun | undefined => {
   let value: unknown;
   try {
     value = JSON.parse(text);

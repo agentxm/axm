@@ -6,7 +6,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-export type { SubagentRenderInput, SubagentRenderOutcome, SubagentRenderer } from "./types.js";
+export type { SubagentRenderInput, SubagentRenderOutcome } from "./types.js";
 
 import { renderMarkdownYaml } from "./adapters/markdown-yaml.js";
 import { renderToml } from "./adapters/toml.js";
@@ -55,7 +55,7 @@ const rendererMap: Readonly<Record<string, SubagentRenderer>> = {
  *
  * @experimental This API is unstable and may change without notice.
  */
-export const selectSubagentRenderer = (agentId: string): SubagentRenderer | undefined =>
+const selectSubagentRenderer = (agentId: string): SubagentRenderer | undefined =>
   rendererMap[agentId];
 
 /**

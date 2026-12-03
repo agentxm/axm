@@ -206,7 +206,7 @@ const isPeriodicMaintenance = (row: TraceWorkSummary): boolean => {
 };
 
 /** Exact observations retained alongside the deterministic comparison, never rewritten. */
-export const periodicMaintenanceWork = (work: ReadonlyArray<TraceWorkSummary>) =>
+const periodicMaintenanceWork = (work: ReadonlyArray<TraceWorkSummary>) =>
   work.filter(isPeriodicMaintenance);
 
 const automaticCacheMaintenanceComparison = {
@@ -220,7 +220,7 @@ const automaticCacheMaintenanceComparison = {
 };
 
 /** Validate scan attribution before separating scheduling-dependent inventory work. */
-export const automaticCacheMaintenanceWork = (
+const automaticCacheMaintenanceWork = (
   inspected: Pick<
     Effect.Success<ReturnType<typeof inspectLocalTrace>>,
     "work" | "cacheMaintenance"
@@ -431,11 +431,11 @@ const workComparisonFacts = (work: ReadonlyArray<TraceWorkSummary>, scenario?: s
 };
 
 /** The original complete quantitative digest is retained even when byte equivalence is unproven. */
-export const workDigest = (work: ReadonlyArray<TraceWorkSummary>): string =>
+const workDigest = (work: ReadonlyArray<TraceWorkSummary>): string =>
   workComparisonFacts(work).digest;
 
 /** Also usable against retained inspections; it neither recaptures work nor changes raw records. */
-export const documentSerializationWork = (
+const documentSerializationWork = (
   scenario: string,
   work: ReadonlyArray<TraceWorkSummary>,
   receipt: DocumentSerialization | undefined,

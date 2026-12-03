@@ -282,7 +282,6 @@ export {
   ExtensionInventoryLifecycleSchema,
   ExtensionInventoryRowSchema,
   ExtensionInventorySchema,
-  countExtensionInventory,
   type ExtensionInventory,
   type ExtensionInventoryLifecycle,
   type ExtensionInventoryRow,

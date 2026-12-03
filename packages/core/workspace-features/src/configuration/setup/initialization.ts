@@ -283,7 +283,7 @@ const readRecordedInstructions = (workspaceRoot: string) =>
  * The rows a plan read, for its own apply: an independent copy, so the apply
  * shares no map or row with the plan's observation.
  */
-export const transferredInstructionRows = (recorded: RecordedInstructions) =>
+const transferredInstructionRows = (recorded: RecordedInstructions) =>
   instructionRowsOf(recorded === undefined ? undefined : structuredClone(recorded));
 
 const instructionPlanRows = (args: {

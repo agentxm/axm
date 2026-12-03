@@ -265,7 +265,7 @@ const discoverExecutionBindingProjects = (workspace: Workspace): readonly Worksp
  * process), whose authored source is the automation under `scripts/`. Other
  * tooling projects verify the product and do not state requirements.
  */
-export const isSanctionedSpecificationOwner = (project: WorkspaceProject): boolean =>
+const isSanctionedSpecificationOwner = (project: WorkspaceProject): boolean =>
   hasDomain(project) ||
   hasTag(project, "role:application") ||
   hasTag(project, "role:e2e") ||

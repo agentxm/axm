@@ -32,7 +32,6 @@ export {
   PackLockEntrySchema,
   RulesLockMapSchema,
   SkillLockEntrySchema,
-  StoredLockfileSchema,
 } from "./schema.js";
 export type {
   ProjectionDigest,

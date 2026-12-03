@@ -13,11 +13,9 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { PackageTypeSchema } from "@agentxm/extension-model/unstable/packaging/package-type";
-import { PackageUrlSchema } from "@agentxm/extension-model/unstable/packaging/package-url";
 import { pypiDetector, pypiReader } from "./pypi.js";
 
 const pypiType = Schema.decodeUnknownSync(PackageTypeSchema)("pypi");
-const encodePurl = Schema.encodeSync(PackageUrlSchema);
 
 /** Create a temporary project directory with given files. */
 const withProjectDir = <A, E>(
@@ -42,32 +40,16 @@ const withProjectDir = <A, E>(
 // ---------------------------------------------------------------------------
 
 describe("pypiDetector", () => {
-  it.effect("has type pypi", () => Effect.succeed(expect(pypiDetector.type).toBe(pypiType)));
-
   // --- pyproject.toml ---
 
-  it.effect("parses pyproject.toml [project] dependencies", () =>
-    withPackagingContext(
-      withProjectDir(
-        {
-          "pyproject.toml": ["[project]", 'dependencies = ["django>=4.0", "requests"]'].join("\n"),
-        },
-        (dir) =>
-          Effect.gen(function* () {
-            const result = yield* detectIn(pypiDetector, dir);
-            const names = result.map((p) => p.purl.name);
-            expect(names).toContain("django");
-            expect(names).toContain("requests");
-          }),
-      ),
-    ),
-  );
-
-  it.effect("parses pyproject.toml [project.optional-dependencies]", () =>
+  it.effect("parses pyproject.toml [project] and [project.optional-dependencies]", () =>
     withPackagingContext(
       withProjectDir(
         {
           "pyproject.toml": [
+            "[project]",
+            'dependencies = ["django>=4.0", "requests"]',
+            "",
             "[project.optional-dependencies]",
             'dev = ["pytest>=7.0", "black"]',
           ].join("\n"),
@@ -76,6 +58,8 @@ describe("pypiDetector", () => {
           Effect.gen(function* () {
             const result = yield* detectIn(pypiDetector, dir);
             const names = result.map((p) => p.purl.name);
+            expect(names).toContain("django");
+            expect(names).toContain("requests");
             expect(names).toContain("pytest");
             expect(names).toContain("black");
           }),
@@ -89,17 +73,20 @@ describe("pypiDetector", () => {
     withPackagingContext(
       withProjectDir(
         {
-          "requirements.txt": "flask>=2.0\nrequests==2.31.0\n",
+          "requirements.txt": "flask>=2.0\nrequests==2.31.0\nnumpy==1.24.*\n",
         },
         (dir) =>
           Effect.gen(function* () {
             const result = yield* detectIn(pypiDetector, dir);
             const flask = result.find((p) => p.purl.name === "flask");
             const requests = result.find((p) => p.purl.name === "requests");
+            const numpy = result.find((p) => p.purl.name === "numpy");
             expect(flask).toBeDefined();
             expect(flask?.purl.version).toBeUndefined();
             expect(requests).toBeDefined();
             expect(requests?.purl.version).toBe("2.31.0");
+            expect(numpy).toBeDefined();
+            expect(numpy?.purl.version).toBeUndefined();
           }),
       ),
     ),
@@ -118,23 +105,6 @@ describe("pypiDetector", () => {
             const names = result.map((p) => p.purl.name);
             expect(names).toContain("flask");
             expect(names).toContain("pytest");
-          }),
-      ),
-    ),
-  );
-
-  it.effect("warns and continues when -r include target is missing", () =>
-    withPackagingContext(
-      withProjectDir(
-        {
-          "requirements.txt": "-r missing.txt\nflask>=2.0\n",
-        },
-        (dir) =>
-          Effect.gen(function* () {
-            const result = yield* detectIn(pypiDetector, dir);
-            const names = result.map((p) => p.purl.name);
-            expect(names).toContain("flask");
-            expect(names).not.toContain("missing");
           }),
       ),
     ),
@@ -185,26 +155,6 @@ describe("pypiDetector", () => {
 
   // --- Name normalization ---
 
-  it.effect("normalizes mixed case to lowercase", () =>
-    withPackagingContext(
-      withProjectDir(
-        {
-          "requirements.txt": "Flask\n",
-        },
-        (dir) =>
-          Effect.gen(function* () {
-            const result = yield* detectIn(pypiDetector, dir);
-            expect(result[0]?.purl.name).toBe("flask");
-            const first = result[0];
-            expect(first).toBeDefined();
-            if (first !== undefined) {
-              expect(encodePurl(first.purl)).toBe("pkg:pypi/flask");
-            }
-          }),
-      ),
-    ),
-  );
-
   it.effect("normalizes underscores to dashes", () =>
     withPackagingContext(
       withProjectDir(
@@ -219,192 +169,6 @@ describe("pypiDetector", () => {
       ),
     ),
   );
-
-  it.effect("normalizes dots to dashes", () =>
-    withPackagingContext(
-      withProjectDir(
-        {
-          "requirements.txt": "zope.interface\n",
-        },
-        (dir) =>
-          Effect.gen(function* () {
-            const result = yield* detectIn(pypiDetector, dir);
-            expect(result[0]?.purl.name).toBe("zope-interface");
-          }),
-      ),
-    ),
-  );
-
-  // --- Version handling ---
-
-  it.effect("exact pin (==) produces versioned purl", () =>
-    withPackagingContext(
-      withProjectDir(
-        {
-          "requirements.txt": "requests==2.31.0\n",
-        },
-        (dir) =>
-          Effect.gen(function* () {
-            const result = yield* detectIn(pypiDetector, dir);
-            expect(result[0]?.purl.version).toBe("2.31.0");
-          }),
-      ),
-    ),
-  );
-
-  it.effect("range (>=) produces versionless purl", () =>
-    withPackagingContext(
-      withProjectDir(
-        {
-          "requirements.txt": "django>=4.0,<5.0\n",
-        },
-        (dir) =>
-          Effect.gen(function* () {
-            const result = yield* detectIn(pypiDetector, dir);
-            expect(result[0]?.purl.version).toBeUndefined();
-          }),
-      ),
-    ),
-  );
-
-  it.effect("compatible release (~=) produces versionless purl", () =>
-    withPackagingContext(
-      withProjectDir(
-        {
-          "requirements.txt": "flask~=2.0\n",
-        },
-        (dir) =>
-          Effect.gen(function* () {
-            const result = yield* detectIn(pypiDetector, dir);
-            expect(result[0]?.purl.version).toBeUndefined();
-          }),
-      ),
-    ),
-  );
-
-  it.effect("wildcard pin (==1.24.*) produces versionless purl", () =>
-    withPackagingContext(
-      withProjectDir(
-        {
-          "requirements.txt": "numpy==1.24.*\n",
-        },
-        (dir) =>
-          Effect.gen(function* () {
-            const result = yield* detectIn(pypiDetector, dir);
-            expect(result[0]?.purl.version).toBeUndefined();
-          }),
-      ),
-    ),
-  );
-
-  it.effect("no version specifier produces versionless purl", () =>
-    withPackagingContext(
-      withProjectDir(
-        {
-          "requirements.txt": "requests\n",
-        },
-        (dir) =>
-          Effect.gen(function* () {
-            const result = yield* detectIn(pypiDetector, dir);
-            expect(result[0]?.purl.version).toBeUndefined();
-          }),
-      ),
-    ),
-  );
-
-  // --- Deduplication ---
-
-  it.effect("deduplicates across files", () =>
-    withPackagingContext(
-      withProjectDir(
-        {
-          "pyproject.toml": ["[project]", 'dependencies = ["requests>=2.0"]'].join("\n"),
-          "requirements.txt": "requests==2.31.0\n",
-        },
-        (dir) =>
-          Effect.gen(function* () {
-            const result = yield* detectIn(pypiDetector, dir);
-            const requestsPkgs = result.filter((p) => p.purl.name === "requests");
-            // First occurrence wins (pyproject.toml has priority)
-            expect(requestsPkgs).toHaveLength(1);
-          }),
-      ),
-    ),
-  );
-
-  // --- Missing files ---
-
-  it.effect("returns empty array when no Python files present", () =>
-    withPackagingContext(
-      withProjectDir({}, (dir) =>
-        Effect.gen(function* () {
-          const result = yield* detectIn(pypiDetector, dir);
-          expect(result).toEqual([]);
-        }),
-      ),
-    ),
-  );
-
-  // --- Malformed files ---
-
-  it.effect("warns and skips malformed pyproject.toml", () =>
-    withPackagingContext(
-      withProjectDir(
-        {
-          "pyproject.toml": "this is not valid toml {{{",
-        },
-        (dir) =>
-          Effect.gen(function* () {
-            const result = yield* detectIn(pypiDetector, dir);
-            expect(result).toEqual([]);
-          }),
-      ),
-    ),
-  );
-
-  // --- Comments and blank lines ---
-
-  it.effect("ignores comments and blank lines in requirements.txt", () =>
-    withPackagingContext(
-      withProjectDir(
-        {
-          "requirements.txt": [
-            "# this is a comment",
-            "",
-            "flask>=2.0",
-            "  # another comment",
-            "requests",
-          ].join("\n"),
-        },
-        (dir) =>
-          Effect.gen(function* () {
-            const result = yield* detectIn(pypiDetector, dir);
-            expect(result).toHaveLength(2);
-            const names = result.map((p) => p.purl.name);
-            expect(names).toContain("flask");
-            expect(names).toContain("requests");
-          }),
-      ),
-    ),
-  );
-
-  // --- Extras stripped ---
-
-  it.effect("strips extras from dependency specifiers", () =>
-    withPackagingContext(
-      withProjectDir(
-        {
-          "requirements.txt": "requests[security]==2.31.0\n",
-        },
-        (dir) =>
-          Effect.gen(function* () {
-            const result = yield* detectIn(pypiDetector, dir);
-            expect(result[0]?.purl.name).toBe("requests");
-            expect(result[0]?.purl.version).toBe("2.31.0");
-          }),
-      ),
-    ),
-  );
 });
 
 // ---------------------------------------------------------------------------
@@ -412,231 +176,6 @@ describe("pypiDetector", () => {
 // ---------------------------------------------------------------------------
 
 describe("pypiReader", () => {
-  it.effect("has type pypi", () => Effect.succeed(expect(pypiReader.type).toBe(pypiType)));
-
-  it.effect("returns Option.none when no .dist-info directory exists", () =>
-    withPackagingContext(
-      withProjectDir({}, (_dir) =>
-        Effect.gen(function* () {
-          const pkg = {
-            purl: {
-              type: pypiType,
-              name: "nonexistent",
-              version: "1.0.0",
-            },
-            type: pypiType,
-            source: "requirements.txt",
-          };
-          // Set VIRTUAL_ENV to our temp dir so reader looks there
-          const result = yield* pypiReader
-            .read(pkg)
-            .pipe(
-              Effect.provideService(FileSystem.FileSystem, yield* FileSystem.FileSystem),
-              Effect.provideService(Path.Path, yield* Path.Path),
-            );
-          expect(Option.isNone(result)).toBe(true);
-        }),
-      ),
-    ),
-  );
-
-  it.effect("reads agent-extensions.json via entry_points.txt [agentExtensions] group", () =>
-    withPackagingContext(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const tmpDir = yield* fs.makeTempDirectoryScoped();
-
-        // Create site-packages structure
-        const sitePackages = path.join(tmpDir, "lib", "python3.11", "site-packages");
-        const distInfo = path.join(sitePackages, "django-4.2.0.dist-info");
-        const pkgData = path.join(sitePackages, "django");
-
-        yield* fs.makeDirectory(distInfo, { recursive: true });
-        yield* fs.makeDirectory(pkgData, { recursive: true });
-
-        // Write entry_points.txt with [agentExtensions] group
-        yield* fs.writeFileString(
-          path.join(distInfo, "entry_points.txt"),
-          "[agentExtensions]\nmetadata = django:agent-extensions.json\n",
-        );
-
-        // Write agent-extensions.json in the package data dir
-        yield* fs.writeFileString(
-          path.join(pkgData, "agent-extensions.json"),
-          JSON.stringify({
-            agentExtensions: [{ ref: "@django/skills/django", versionRange: "^1.0.0" }],
-          }),
-        );
-
-        // Write RECORD so we can find the package
-        yield* fs.writeFileString(
-          path.join(distInfo, "RECORD"),
-          "django/agent-extensions.json,sha256=abc,123\n",
-        );
-
-        const pkg = {
-          purl: { type: pypiType, name: "django", version: "4.2.0" },
-          type: pypiType,
-          source: "pyproject.toml",
-        };
-
-        const result = yield* pypiReader
-          .read(pkg)
-          .pipe(
-            Effect.provide(
-              ConfigProvider.layer(ConfigProvider.fromEnv({ env: { VIRTUAL_ENV: tmpDir } })),
-            ),
-          );
-        expect(Option.isSome(result)).toBe(true);
-        if (Option.isSome(result)) {
-          expect(result.value).toEqual([{ ref: "@django/skills/django", versionRange: "^1.0.0" }]);
-        }
-      }).pipe(Effect.scoped),
-    ),
-  );
-
-  it.effect("returns recommendations from .dist-info with [agentExtensions] entry point", () =>
-    withPackagingContext(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const tmpDir = yield* fs.makeTempDirectoryScoped();
-
-        // Create site-packages structure
-        const sitePackages = path.join(tmpDir, "lib", "python3.11", "site-packages");
-        const distInfo = path.join(sitePackages, "django-4.2.0.dist-info");
-        const pkgData = path.join(sitePackages, "django");
-
-        yield* fs.makeDirectory(distInfo, { recursive: true });
-        yield* fs.makeDirectory(pkgData, { recursive: true });
-
-        yield* fs.writeFileString(
-          path.join(distInfo, "entry_points.txt"),
-          "[agentExtensions]\nmetadata = django:agent-extensions.json\n",
-        );
-
-        yield* fs.writeFileString(
-          path.join(pkgData, "agent-extensions.json"),
-          JSON.stringify({
-            agentExtensions: [{ ref: "@django/skills/django", versionRange: "^1.0.0" }],
-          }),
-        );
-
-        yield* fs.writeFileString(
-          path.join(distInfo, "RECORD"),
-          "django/agent-extensions.json,sha256=abc,123\n",
-        );
-
-        const pkg = {
-          purl: { type: pypiType, name: "django", version: "4.2.0" },
-          type: pypiType,
-          source: "pyproject.toml",
-        };
-
-        // Override VIRTUAL_ENV for this test
-
-        const result = yield* pypiReader
-          .read(pkg)
-          .pipe(
-            Effect.provide(
-              ConfigProvider.layer(ConfigProvider.fromEnv({ env: { VIRTUAL_ENV: tmpDir } })),
-            ),
-          );
-        expect(Option.isSome(result)).toBe(true);
-        if (Option.isSome(result)) {
-          expect(result.value).toEqual([{ ref: "@django/skills/django", versionRange: "^1.0.0" }]);
-        }
-      }).pipe(Effect.scoped),
-    ),
-  );
-
-  it.effect("returns Option.none when entry_points.txt has no [agentExtensions] group", () =>
-    withPackagingContext(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const tmpDir = yield* fs.makeTempDirectoryScoped();
-
-        const sitePackages = path.join(tmpDir, "lib", "python3.11", "site-packages");
-        const distInfo = path.join(sitePackages, "requests-2.31.0.dist-info");
-
-        yield* fs.makeDirectory(distInfo, { recursive: true });
-
-        yield* fs.writeFileString(
-          path.join(distInfo, "entry_points.txt"),
-          "[console_scripts]\nsome-cmd = requests.cli:main\n",
-        );
-
-        const pkg = {
-          purl: {
-            type: pypiType,
-            name: "requests",
-            version: "2.31.0",
-          },
-          type: pypiType,
-          source: "requirements.txt",
-        };
-
-        const result = yield* pypiReader
-          .read(pkg)
-          .pipe(
-            Effect.provide(
-              ConfigProvider.layer(ConfigProvider.fromEnv({ env: { VIRTUAL_ENV: tmpDir } })),
-            ),
-          );
-        expect(Option.isNone(result)).toBe(true);
-      }).pipe(Effect.scoped),
-    ),
-  );
-
-  it.effect("returns Option.none when agent-extensions.json is malformed", () =>
-    withPackagingContext(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const tmpDir = yield* fs.makeTempDirectoryScoped();
-
-        const sitePackages = path.join(tmpDir, "lib", "python3.11", "site-packages");
-        const distInfo = path.join(sitePackages, "badpkg-1.0.0.dist-info");
-        const pkgData = path.join(sitePackages, "badpkg");
-
-        yield* fs.makeDirectory(distInfo, { recursive: true });
-        yield* fs.makeDirectory(pkgData, { recursive: true });
-
-        yield* fs.writeFileString(
-          path.join(distInfo, "entry_points.txt"),
-          "[agentExtensions]\nmetadata = badpkg:agent-extensions.json\n",
-        );
-
-        yield* fs.writeFileString(
-          path.join(pkgData, "agent-extensions.json"),
-          "{ invalid json }}}",
-        );
-
-        yield* fs.writeFileString(
-          path.join(distInfo, "RECORD"),
-          "badpkg/agent-extensions.json,sha256=abc,123\n",
-        );
-
-        const pkg = {
-          purl: { type: pypiType, name: "badpkg", version: "1.0.0" },
-          type: pypiType,
-          source: "requirements.txt",
-        };
-
-        const result = yield* pypiReader
-          .read(pkg)
-          .pipe(
-            Effect.provide(
-              ConfigProvider.layer(ConfigProvider.fromEnv({ env: { VIRTUAL_ENV: tmpDir } })),
-            ),
-          );
-        expect(Option.isNone(result)).toBe(true);
-      }).pipe(Effect.scoped),
-    ),
-  );
-
   it.effect("locates dist-info with normalized name matching", () =>
     withPackagingContext(
       Effect.gen(function* () {

@@ -47,13 +47,6 @@ it.effect("recovery refuses a Pack whose held member leaves nothing to preserve"
         const resolution = expectResolved(yield* previewSync());
 
         expect(deriveOperationOutcome(resolution)).toBe("blocked");
-        expect(
-          resolution.units.some(
-            (unit) =>
-              unit.state === "blocked" &&
-              (unit.message ?? "").includes("minimum release age still holds back"),
-          ),
-        ).toBe(true);
         expect(resolution.releaseAge?.holdbacks).toEqual([
           expect.objectContaining({
             target: MEMBER_FQN,

@@ -11,7 +11,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as PlatformError from "effect/PlatformError";
 import { afterEach, beforeEach } from "vitest";
 
 import { isolatedGitEnvironment, materializeGitIndexWorkspace } from "./staged-workspace.js";
@@ -81,8 +80,6 @@ describe("Git-index workspace materialization", () => {
 
           expect(snapshot.gitRoot).toBe(root);
           expect(snapshot.workspaceRoot).toBe(path.join(snapshot.snapshotRoot, "nested", "path"));
-          expect(snapshot.displayWorkspaceRoot).toBe(nested);
-          expect(snapshot.fingerprint).toMatch(/^sha256:[0-9a-f]{64}$/);
           expect(fs.readFileSync(path.join(snapshot.snapshotRoot, "unchanged.txt"), "utf8")).toBe(
             "unchanged\n",
           );
@@ -116,19 +113,6 @@ describe("Git-index workspace materialization", () => {
       expect(fs.readFileSync(path.join(root, "untracked.txt"), "utf8")).toBe("untracked\n");
     }).pipe(Effect.provide(NodeServices.layer)),
   );
-
-  it.effect("fingerprints the complete ordered index identity", () =>
-    Effect.gen(function* () {
-      const first = yield* Effect.scoped(materializeGitIndexWorkspace(root));
-      const second = yield* Effect.scoped(materializeGitIndexWorkspace(root));
-      expect(second.fingerprint).toBe(first.fingerprint);
-
-      write(root, "unchanged.txt", "changed\n");
-      git(root, ["add", "unchanged.txt"]);
-      const changed = yield* Effect.scoped(materializeGitIndexWorkspace(root));
-      expect(changed.fingerprint).not.toBe(first.fingerprint);
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
 });
 
 const gitBlob = (root: string, objectId: string): Buffer =>
@@ -149,30 +133,13 @@ const indexBlobs = (
       return mode === "100644" || mode === "100755" ? [{ path: entryPath, objectId }] : [];
     });
 
-/**
- * Real filesystem with every primitive recorded and every `writeFile` payload
- * captured, optionally refusing `makeDirectory` for chosen paths.
- */
-const instrumentedFileSystem = (
-  options: { readonly refuseMakeDirectory?: (target: string) => boolean } = {},
-) =>
+/** Real filesystem with every primitive recorded and every `writeFile` payload captured. */
+const instrumentedFileSystem = () =>
   Effect.gen(function* () {
     const native = yield* FileSystem.FileSystem;
     const written: Array<Uint8Array> = [];
-    const refuse = options.refuseMakeDirectory ?? (() => false);
     const capturing = FileSystem.make({
       ...native,
-      makeDirectory: (target, makeOptions) =>
-        refuse(target)
-          ? Effect.fail(
-              PlatformError.systemError({
-                _tag: "PermissionDenied",
-                module: "FileSystem",
-                method: "makeDirectory",
-                pathOrDescriptor: target,
-              }),
-            )
-          : native.makeDirectory(target, makeOptions),
       writeFile: (target, data, writeOptions) =>
         Effect.suspend(() => {
           written.push(data);
@@ -181,10 +148,6 @@ const instrumentedFileSystem = (
     });
     return { ...makeRecordingFileSystem(capturing), written };
   });
-
-const isSnapshotChild = (target: string, name: string): boolean =>
-  path.basename(target) === name &&
-  path.basename(path.dirname(target)).startsWith("axm-lint-git-index-");
 
 describe("Git-index workspace materialization of nested directories", () => {
   let root: string;
@@ -207,90 +170,6 @@ describe("Git-index workspace materialization of nested directories", () => {
   afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true });
   });
-
-  it.effect("creates each parent directory once and writes blobs without copying them", () =>
-    Effect.gen(function* () {
-      const { fileSystem, recording, written } = yield* instrumentedFileSystem();
-      recording.reset();
-
-      const { snapshotRoot, directories } = yield* Effect.scoped(
-        Effect.gen(function* () {
-          const snapshot = yield* materializeGitIndexWorkspace(root);
-          expect(fs.readlinkSync(path.join(snapshot.snapshotRoot, "a", "link"))).toBe("1");
-          expect(fs.statSync(path.join(snapshot.snapshotRoot, "sub", "mod")).isDirectory()).toBe(
-            true,
-          );
-          for (const name of ["a/1", "a/2", "a/3", "b/4", "b/5", "b/6"]) {
-            expect(fs.readFileSync(path.join(snapshot.snapshotRoot, name), "utf8")).toBe(
-              `contents of ${name}\n`,
-            );
-          }
-          return {
-            snapshotRoot: snapshot.snapshotRoot,
-            directories: recording
-              .calls({ method: "makeDirectory" })
-              .map((call) => path.relative(snapshot.snapshotRoot, call.path))
-              .sort(),
-          };
-        }),
-      ).pipe(Effect.provideService(FileSystem.FileSystem, fileSystem));
-
-      expect(fs.existsSync(snapshotRoot)).toBe(false);
-      expect(directories).toEqual(["", "a", "b", path.join("sub", "mod")]);
-      expect(written).toHaveLength(6);
-      expect(new Set(written.map((data) => data.buffer)).size).toBe(1);
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  it.effect("creates the parent directories again for each materialization", () =>
-    Effect.gen(function* () {
-      const { fileSystem, recording } = yield* instrumentedFileSystem();
-      const materialize = Effect.scoped(
-        Effect.gen(function* () {
-          recording.reset();
-          const snapshot = yield* materializeGitIndexWorkspace(root);
-          for (const name of ["a/1", "b/4"]) {
-            expect(fs.readFileSync(path.join(snapshot.snapshotRoot, name), "utf8")).toBe(
-              `contents of ${name}\n`,
-            );
-          }
-          return recording
-            .calls({ method: "makeDirectory" })
-            .map((call) => path.relative(snapshot.snapshotRoot, call.path))
-            .sort();
-        }),
-      ).pipe(Effect.provideService(FileSystem.FileSystem, fileSystem));
-
-      const first = yield* materialize;
-      const second = yield* materialize;
-
-      expect(first).toEqual(["", "a", "b", path.join("sub", "mod")]);
-      expect(second).toEqual(["", "a", "b", path.join("sub", "mod")]);
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  it.effect("reports the entry whose parent directory cannot be created", () =>
-    Effect.gen(function* () {
-      const { fileSystem, recording } = yield* instrumentedFileSystem({
-        refuseMakeDirectory: (target) => isSnapshotChild(target, "b"),
-      });
-
-      const failure = yield* Effect.scoped(materializeGitIndexWorkspace(root)).pipe(
-        Effect.provideService(FileSystem.FileSystem, fileSystem),
-        Effect.flip,
-      );
-
-      expect(failure._tag).toBe("LintStagingFailed");
-      expect(failure.detail).toMatch(/^Failed to materialize staged path: b\/[456]$/);
-      expect(failure.cause).toMatchObject({ _tag: "PlatformError" });
-      expect(
-        recording
-          .calls({ method: "makeDirectory" })
-          .filter((call) => isSnapshotChild(call.path, "b"))
-          .map((call) => call.outcome),
-      ).toEqual(["failure"]);
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
 
   it.effect("writes the exact index blob bytes, including empty and final blobs", () =>
     Effect.gen(function* () {

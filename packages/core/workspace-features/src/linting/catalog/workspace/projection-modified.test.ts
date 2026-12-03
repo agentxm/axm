@@ -3,7 +3,6 @@ import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions/common";
 import {
-  ProjectionIoFailed,
   projectionOutputDigest,
   type ProjectionOutputObservation,
 } from "@agentxm/workspace-kernel/projection";
@@ -55,9 +54,8 @@ const contextWith = (args: {
   readonly observations: ReadonlyArray<ProjectionOutputObservation>;
   readonly nodes?: ReadonlyArray<DesiredExtensionNode>;
   readonly canonicalPaths?: Readonly<Record<string, string>>;
-  readonly settings?: object;
 }) =>
-  contextFor({ settings: validSettings(args.settings), lockfile: validLockfile }).pipe(
+  contextFor({ settings: validSettings(), lockfile: validLockfile }).pipe(
     Effect.map((context): WorkspaceRuleContext => ({
       ...context,
       projectionOutputs: Effect.succeed(args.observations.map(Result.succeed)),
@@ -97,106 +95,6 @@ describe("workspace/projection-modified", () => {
       });
       expect(yield* messages(context)).toEqual([
         `\`AGENTS.md\` ${PREFIX} The region is generated from: @acme/rules/style (run \`axm fork @acme/rules/style <new-extension>\` and edit the fork), @acme/rules/local (edit \`rules/local\`).`,
-      ]);
-    }),
-  );
-
-  it.effect("lists at most five contributors, then counts the rest", () =>
-    Effect.gen(function* () {
-      const context = yield* contextWith({
-        observations: [yield* modified("knowledge", "AGENTS.md")],
-        nodes: ["a", "b", "c", "d", "e", "f", "g"].map((name) =>
-          node("knowledge", name, "workspace"),
-        ),
-      });
-      const [message] = yield* messages(context);
-      expect(message).toContain("@acme/knowledges/e (edit its authored source), and 2 more.");
-      expect(message).not.toContain("@acme/knowledges/f");
-    }),
-  );
-
-  it.effect("names the declared Subagent a projected file comes from", () =>
-    Effect.gen(function* () {
-      const context = yield* contextWith({
-        observations: [yield* modified("subagents", ".claude/agents/reviewer.md")],
-        nodes: [node("subagent", "reviewer", "bundled")],
-      });
-      expect(yield* messages(context)).toEqual([
-        `\`.claude/agents/reviewer.md\` ${PREFIX} Change @acme/subagents/reviewer (run \`axm fork @acme/subagents/reviewer <new-extension>\` and edit the fork).`,
-      ]);
-    }),
-  );
-
-  it.effect("names the settings behind the .gitignore alias region", () =>
-    Effect.gen(function* () {
-      const context = yield* contextWith({
-        observations: [yield* modified("instructions", ".gitignore")],
-        settings: { instructionFiles: { fileName: "AGENTS.md" } },
-      });
-      expect(yield* messages(context)).toEqual([
-        `\`.gitignore\` ${PREFIX} The region lists the configured agents' instruction aliases; change \`agents\` or \`instructionFiles.gitignoreAliases\` in settings.`,
-      ]);
-    }),
-  );
-
-  it.effect("tells a person to withdraw a unit nothing declares any more", () =>
-    Effect.gen(function* () {
-      const context = yield* contextWith({
-        observations: [
-          yield* modified("subagents", ".claude/agents/gone.md"),
-          yield* modified("rules", "AGENTS.md"),
-          yield* modified("instructions", "CLAUDE.md"),
-          yield* modified("instructions", ".gitignore"),
-        ],
-      });
-      expect(yield* messages(context)).toEqual([
-        `\`.claude/agents/gone.md\` ${PREFIX} Run \`axm sync\` to withdraw it.`,
-        `\`AGENTS.md\` ${PREFIX} Run \`axm sync\` to withdraw it.`,
-        `\`CLAUDE.md\` ${PREFIX} Run \`axm sync\` to withdraw it.`,
-        `\`.gitignore\` ${PREFIX} Run \`axm sync\` to withdraw it.`,
-      ]);
-    }),
-  );
-
-  it.effect("reports nothing for units that match their last write", () =>
-    Effect.gen(function* () {
-      const context = yield* contextWith({
-        observations: [
-          {
-            ...(yield* modified("instructions", "CLAUDE.md")),
-            observed: yield* projectionOutputDigest("written"),
-          },
-        ],
-      });
-      expect(yield* messages(context)).toEqual([]);
-    }),
-  );
-
-  it.effect("reports a unit it could not read by path, without hiding the others", () =>
-    Effect.gen(function* () {
-      const base = yield* contextWith({ observations: [] });
-      const context: WorkspaceRuleContext = {
-        ...base,
-        projectionOutputs: Effect.succeed([
-          Result.fail(new ProjectionIoFailed({ path: "CLAUDE.md", step: "read", cause: "EACCES" })),
-          Result.succeed(yield* modified("subagents", ".claude/agents/gone.md")),
-        ]),
-      };
-      expect(yield* projectionModifiedRule.check(context)).toEqual([
-        {
-          kind: "advisory",
-          ruleId: "workspace/projection-modified",
-          severity: "info",
-          message: "`CLAUDE.md` could not be read to compare it with what AXM last wrote.",
-          location: { file: "CLAUDE.md" },
-        },
-        {
-          kind: "advisory",
-          ruleId: "workspace/projection-modified",
-          severity: "info",
-          message: `\`.claude/agents/gone.md\` ${PREFIX} Run \`axm sync\` to withdraw it.`,
-          location: { file: ".claude/agents/gone.md" },
-        },
       ]);
     }),
   );

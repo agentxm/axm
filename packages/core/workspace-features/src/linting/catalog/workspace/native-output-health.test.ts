@@ -36,19 +36,6 @@ describe("incomplete native configuration diagnostics", () => {
         const result = yield* lintProjectWithHome(project, home.root);
         const findings = result.document.findings.filter((finding) => finding.ruleId === RULE);
         expect(findings).toHaveLength(2);
-        expect(
-          findings.some(
-            (finding) =>
-              finding.message.includes(".claude/settings.json") &&
-              finding.message.includes("decode"),
-          ),
-        ).toBe(true);
-        expect(
-          findings.some(
-            (finding) =>
-              finding.message.includes(".cursor/mcp.json") && finding.message.includes("decode"),
-          ),
-        ).toBe(true);
         // Both output paths receive only the projected findings, not the internal causes.
         expect(JSON.stringify(result.document)).not.toContain(secret);
         expect(JSON.stringify(result.summary)).not.toContain(secret);

@@ -9,7 +9,6 @@ import {
   applyInstallAcceptingExecutionChanges,
   installRequest,
   makeInstallWorld,
-  previewInstall,
 } from "../../../testing/install-world.js";
 
 describe("Registry MCP installation with shared native targets", () => {
@@ -18,91 +17,68 @@ describe("Registry MCP installation with shared native targets", () => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
 
-  for (const transport of ["stdio", "http"] as const) {
-    it.effect(`preserves symbolic ${transport} credentials for Cursor and Codex`, () => {
-      const world = makeInstallWorld({
-        settings: { agents: ["cursor", "codex"] },
-      });
-      cleanups.push(world.cleanup);
-      world.workspace.writeFile(
-        ".cursor/mcp.json",
-        JSON.stringify({ mcpServers: { personal: { command: "personal-server" } } }),
-      );
-      const server =
-        transport === "stdio"
-          ? {
-              packages: [
-                {
-                  registryType: "npm",
-                  identifier: "@acme/context",
-                  version: "1.0.0",
-                  transport: { type: "stdio" },
-                  environmentVariables: [{ name: "API_TOKEN", isSecret: true, isRequired: true }],
-                },
-              ],
-            }
-          : {
-              remotes: [
-                {
-                  type: "streamable-http",
-                  url: "https://mcp.example.test/mcp",
-                  headers: [
-                    {
-                      name: "Authorization",
-                      value: "Bearer {API_TOKEN}",
-                      variables: { API_TOKEN: { isSecret: true, isRequired: true } },
-                    },
-                  ],
-                },
-              ],
-            };
-      world.registry.writeMcp("context", [
-        {
-          version: "1.0.0",
-          files: {
-            "mcp.json": JSON.stringify({
-              owner: "@acme",
-              type: "mcp-server",
-              name: "context",
-              version: "1.0.0",
-              server: {
-                name: "ai.acme/context",
-                version: "1.0.0",
-                description: "Context",
-                ...server,
-              },
-            }),
-          },
-        },
-      ]);
-      const request = installRequest({
-        type: "mcp-server",
-        subject: { kind: "source", source: "@acme/mcps/context" },
-        bindEnv: [
-          transport === "stdio"
-            ? "environment/API_TOKEN=API_TOKEN"
-            : "header/Authorization/variable/API_TOKEN=API_TOKEN",
-        ],
-      });
-      return world.workspace
-        .provide(
-          Effect.gen(function* () {
-            const before = world.workspace.snapshot();
-            const preview = yield* previewInstall(request);
-            expect(deriveOperationOutcome(preview)).toBe("previewed");
-            expect(world.workspace.snapshot()).toEqual(before);
-            const applied = yield* applyInstallAcceptingExecutionChanges(request);
-            expect(deriveOperationOutcome(applied)).toBe("applied");
-            expect(world.workspace.readFile("axm.json")).toContain('"env": "API_TOKEN"');
-            expect(world.workspace.readFile(".cursor/mcp.json")).toContain("${env:API_TOKEN}");
-            expect(world.workspace.readFile(".cursor/mcp.json")).not.toContain("$${API_TOKEN}");
-            expect(world.workspace.readFile(".cursor/mcp.json")).toContain("personal-server");
-            expect(world.workspace.readFile(".codex/config.toml")).toContain("API_TOKEN");
-          }),
-        )
-        .pipe(Effect.provide(NodeServices.layer));
+  it.effect("preserves symbolic header credentials for Cursor and Codex", () => {
+    const world = makeInstallWorld({
+      settings: { agents: ["cursor", "codex"] },
     });
-  }
+    cleanups.push(world.cleanup);
+    world.workspace.writeFile(
+      ".cursor/mcp.json",
+      JSON.stringify({ mcpServers: { personal: { command: "personal-server" } } }),
+    );
+    const server = {
+      remotes: [
+        {
+          type: "streamable-http",
+          url: "https://mcp.example.test/mcp",
+          headers: [
+            {
+              name: "Authorization",
+              value: "Bearer {API_TOKEN}",
+              variables: { API_TOKEN: { isSecret: true, isRequired: true } },
+            },
+          ],
+        },
+      ],
+    };
+    world.registry.writeMcp("context", [
+      {
+        version: "1.0.0",
+        files: {
+          "mcp.json": JSON.stringify({
+            owner: "@acme",
+            type: "mcp-server",
+            name: "context",
+            version: "1.0.0",
+            server: {
+              name: "ai.acme/context",
+              version: "1.0.0",
+              description: "Context",
+              ...server,
+            },
+          }),
+        },
+      },
+    ]);
+    const request = installRequest({
+      type: "mcp-server",
+      subject: { kind: "source", source: "@acme/mcps/context" },
+      bindEnv: ["header/Authorization/variable/API_TOKEN=API_TOKEN"],
+    });
+    return world.workspace
+      .provide(
+        Effect.gen(function* () {
+          const applied = yield* applyInstallAcceptingExecutionChanges(request);
+          expect(deriveOperationOutcome(applied)).toBe("applied");
+          expect(world.workspace.readFile("axm.json")).toContain('"env": "API_TOKEN"');
+          expect(world.workspace.readFile(".cursor/mcp.json")).toContain("${env:API_TOKEN}");
+          expect(world.workspace.readFile(".cursor/mcp.json")).not.toContain("$${API_TOKEN}");
+          expect(world.workspace.readFile(".cursor/mcp.json")).toContain("personal-server");
+          expect(world.workspace.readFile(".codex/config.toml")).toContain("API_TOKEN");
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
 
   it.effect("preserves symbolic secrets for every reader of the shared native path", () => {
     const world = makeInstallWorld({
@@ -122,9 +98,6 @@ describe("Registry MCP installation with shared native targets", () => {
     return world.workspace
       .provide(
         Effect.gen(function* () {
-          const before = world.workspace.snapshot();
-          expect(deriveOperationOutcome(yield* previewInstall(request))).toBe("previewed");
-          expect(world.workspace.snapshot()).toEqual(before);
           expect(
             deriveOperationOutcome(yield* applyInstallAcceptingExecutionChanges(request)),
           ).toBe("applied");

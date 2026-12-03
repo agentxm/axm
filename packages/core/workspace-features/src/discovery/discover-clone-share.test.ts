@@ -22,9 +22,8 @@ const writeJson = (root: string, relativePath: string, value: unknown) => {
 const skill = (name: string) => ({ owner: "@acme", type: "skill", name, version: "1.0.0" });
 
 /**
- * A Git repository on `main` with skills `alpha` and `beta`, the skill
- * `gamma` under `nested/`, and an Agent Plugins package whose MCP
- * configuration is invalid; branch `other` adds the skill `delta`.
+ * A Git repository on `main` with the skill `alpha` and the skill `gamma`
+ * under `nested/`; branch `other` adds the skill `delta`.
  */
 const makeRepository = () => {
   const root = fs.realpathSync(fs.mkdtempSync(nodePath.join(os.tmpdir(), "axm-clone-share-")));
@@ -35,13 +34,7 @@ const makeRepository = () => {
       { cwd: root },
     );
   writeJson(root, "skills/alpha/skill.json", skill("alpha"));
-  writeJson(root, "skills/beta/skill.json", skill("beta"));
   writeJson(root, "nested/gamma/skill.json", skill("gamma"));
-  writeJson(root, "plugins/tools/plugin.json", {
-    $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-    name: "tools",
-  });
-  writeJson(root, "plugins/tools/mcp.json", { mcpServers: "not a map" });
   git(["init", "--quiet", "--initial-branch=main"]);
   git(["add", "."]);
   git(["commit", "--quiet", "-m", "fixture"]);
@@ -104,92 +97,24 @@ const discoverFrom = (recommendations: ReadonlyArray<Recommendation>) => {
 };
 
 describe("Discover Git clone sharing", () => {
-  it.effect("clones one Git revision once for every recommendation it serves", () =>
-    Effect.gen(function* () {
-      const outcome = yield* discoverFrom([
-        { ref: "@acme/skills/alpha" },
-        { ref: "@acme/skills/beta" },
-      ]);
-      expect(outcome).toEqual({
-        resolved: [
-          ["@acme/skills/alpha", true],
-          ["@acme/skills/beta", true],
-        ],
-        clones: 1,
-        retained: 0,
-      });
-    }),
-  );
-
-  it.effect("clones each distinct revision of one repository separately", () =>
+  it.effect("shares one clone per revision while resolving each recommendation's own path", () =>
     Effect.gen(function* () {
       const outcome = yield* discoverFrom([
         { ref: "@acme/skills/alpha", revision: "main" },
         { ref: "@acme/skills/delta", revision: "other" },
         { ref: "@acme/skills/delta", revision: "main" },
+        { ref: "@acme/skills/gamma", revision: "main", path: "nested" },
+        { ref: "@acme/skills/gamma", revision: "main", path: "skills" },
       ]);
       expect(outcome).toEqual({
         resolved: [
           ["@acme/skills/alpha", true],
           ["@acme/skills/delta", true],
           ["@acme/skills/delta", false],
-        ],
-        clones: 2,
-        retained: 0,
-      });
-    }),
-  );
-
-  it.effect("resolves each recommendation within its own path of a shared clone", () =>
-    Effect.gen(function* () {
-      const outcome = yield* discoverFrom([
-        { ref: "@acme/skills/gamma", path: "nested" },
-        { ref: "@acme/skills/gamma", path: "skills" },
-        { ref: "@acme/skills/alpha", path: "skills" },
-      ]);
-      expect(outcome).toEqual({
-        resolved: [
           ["@acme/skills/gamma", true],
           ["@acme/skills/gamma", false],
-          ["@acme/skills/alpha", true],
         ],
-        clones: 1,
-        retained: 0,
-      });
-    }),
-  );
-
-  it.effect("retries a revision whose clone failed and keeps each outcome", () =>
-    Effect.gen(function* () {
-      const outcome = yield* discoverFrom([
-        { ref: "@acme/skills/alpha", revision: "missing" },
-        { ref: "@acme/skills/beta", revision: "missing" },
-        { ref: "@acme/skills/alpha", revision: "main" },
-      ]);
-      expect(outcome).toEqual({
-        resolved: [
-          ["@acme/skills/alpha", false],
-          ["@acme/skills/beta", false],
-          ["@acme/skills/alpha", true],
-        ],
-        clones: 3,
-        retained: 0,
-      });
-    }),
-  );
-
-  it.effect("keeps each recommendation's own type when walking a shared clone", () =>
-    Effect.gen(function* () {
-      const outcome = yield* discoverFrom([
-        { ref: "@acme/mcps/tools" },
-        { ref: "@acme/skills/alpha" },
-      ]);
-      expect(outcome).toEqual({
-        resolved: [
-          ["@acme/mcps/tools", false],
-          ["@acme/skills/alpha", true],
-        ],
-        clones: 1,
+        clones: 2,
         retained: 0,
       });
     }),

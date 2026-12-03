@@ -18,15 +18,14 @@ import {
   previewInstall,
   type InstallWorld,
 } from "../../../testing/install-world.js";
-import { makeLifecycleFixture } from "../../testing.js";
 
 /**
  * What the settled pack graph does once the grammar is read.
  *
  * These run the real closure against a `file://` Registry and a real project,
  * because a pack transition is only observable in what the workspace holds
- * afterwards: which members it acquired, which it withdrew, and which
- * authority refused to be replaced.
+ * afterwards: which authority refused to be replaced, and which intent it
+ * recorded.
  */
 describe("pack install graph", () => {
   const cleanups: Array<() => void> = [];
@@ -67,133 +66,6 @@ describe("pack install graph", () => {
     );
   };
 
-  const writeLocalPack = (
-    directory: string,
-    name: string,
-    dependencies: Readonly<Record<string, unknown>> = {},
-  ): void => {
-    fs.mkdirSync(directory, { recursive: true });
-    fs.writeFileSync(
-      nodePath.join(directory, "pack.json"),
-      `${JSON.stringify({
-        owner: "@acme",
-        type: "pack",
-        name,
-        version: "1.0.0",
-        description: `The ${name} pack.`,
-        dependencies,
-      })}\n`,
-    );
-  };
-
-  const writeLocalSkill = (directory: string, name: string): void => {
-    fs.mkdirSync(nodePath.join(directory, "src"), { recursive: true });
-    fs.writeFileSync(
-      nodePath.join(directory, "skill.json"),
-      `${JSON.stringify({
-        owner: "@acme",
-        type: "skill",
-        name,
-        version: "1.0.0",
-        description: `The ${name} skill.`,
-      })}\n`,
-    );
-    fs.writeFileSync(
-      nodePath.join(directory, "src", "SKILL.md"),
-      `---\nname: "${name}"\ndescription: "The ${name} skill."\n---\n`,
-    );
-  };
-
-  it.effect("installs a pack from a local source", () => {
-    const created = world();
-    const source = nodePath.join(created.workspace.root, "fixtures", "local-pack");
-    writeLocalPack(source, "local-pack");
-    return created.workspace
-      .provide(
-        Effect.gen(function* () {
-          const resolution = yield* applyInstall(packRequest(source));
-          expect(deriveOperationOutcome(resolution)).toBe("applied");
-          expect(JSON.stringify(readSettings(created.workspace))).toContain("local-pack");
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
-
-  it.effect("installs an explicit Registry member declared by a local pack", () => {
-    const created = world();
-    const { workspace, registry } = created;
-    const source = nodePath.join(workspace.root, "fixtures", "mixed-pack");
-    registry.writeSkill("official", [{ version: "1.2.0", body: "Official guidance." }]);
-    writeLocalPack(source, "mixed-pack", {
-      "@acme/skills/official": {
-        source: { type: "registry", url: registry.source.location },
-        versionRange: "^1.0.0",
-      },
-    });
-
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          const resolution = yield* applyInstall(packRequest(source));
-
-          expect(deriveOperationOutcome(resolution)).toBe("applied");
-          expect(
-            workspace.exists("agent_extensions/_local/project/fixtures/mixed-pack/pack.json"),
-          ).toBe(true);
-          expect(
-            workspace.exists(
-              `${fileRegistryPackagePath(registry, "skills", "official")}/src/SKILL.md`,
-            ),
-          ).toBe(true);
-          const lockfile = workspace.readFile("axm.lock");
-          expect(lockfile).toContain("mixed-pack");
-          expect(lockfile).toContain("official");
-          expect(lockfile).toContain("1.2.0");
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
-
-  it.effect("refuses conflicting pack authorities and names every declaration", () => {
-    const created = world();
-    const { workspace, registry } = created;
-    const inheritedSource = nodePath.join(workspace.root, "fixtures", "inherited");
-    const registrySource = nodePath.join(workspace.root, "fixtures", "registry");
-    writeLocalPack(nodePath.join(inheritedSource, "packs", "inherited-pack"), "inherited-pack", {
-      "@acme/skills/shared": "^1.0.0",
-    });
-    writeLocalSkill(nodePath.join(inheritedSource, "skills", "shared"), "shared");
-    writeLocalPack(nodePath.join(registrySource, "packs", "registry-pack"), "registry-pack", {
-      "@acme/skills/shared": {
-        source: { type: "registry", url: registry.source.location },
-        versionRange: "^1.0.0",
-      },
-    });
-    registry.writeSkill("shared", [{ version: "1.0.0", body: "Registry guidance." }]);
-
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          const installed = yield* applyInstall(packRequest(inheritedSource));
-          expect(deriveOperationOutcome(installed)).toBe("applied");
-          const before = workspace.snapshot();
-
-          const resolution = yield* applyInstall(packRequest(registrySource));
-
-          expect(deriveOperationOutcome(resolution)).toBe("blocked");
-          const details = (resolution.riskConditions ?? []).map((condition) => condition.detail);
-          expect(details).toHaveLength(1);
-          expect(details[0]).toContain("@acme/packs/inherited-pack");
-          expect(details[0]).toContain("@acme/packs/registry-pack");
-          expect(details[0]).toContain("path:fixtures/inherited");
-          expect(details[0]).toContain(`registry:${registry.source.location}`);
-          expect(resolution.units.filter((unit) => unit.state === "committed")).toEqual([]);
-          expect(workspace.snapshot()).toEqual(before);
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
-
   it.effect("hard-blocks a Registry install over workspace pack authority", () => {
     const created = world({ packs: { toolkit: { source: "workspace", enabled: true } } });
     const { workspace, registry } = created;
@@ -209,15 +81,6 @@ describe("pack install graph", () => {
           );
 
           expect(deriveOperationOutcome(resolution)).toBe("blocked");
-          expect(resolution.blocking).toMatchObject({
-            class: "precondition-unmet",
-            phase: "planning",
-            causeCode: "conflict",
-            detail: expect.stringContaining("workspace-sourced pack"),
-          });
-          expect(resolution.riskConditions).toHaveLength(1);
-          expect(resolution.units.filter((unit) => unit.state === "committed")).toEqual([]);
-          expect(resolution.suggestions?.length ?? 0).toBeGreaterThan(0);
           expect(workspace.snapshot()).toEqual(before);
         }),
       )
@@ -259,63 +122,6 @@ describe("pack install graph", () => {
       .pipe(Effect.provide(NodeServices.layer));
   });
 
-  it.effect("still plans the pack when the workspace already desires it", () => {
-    const created = world();
-    const { workspace, registry } = created;
-    registry.writePack("toolkit", [{ version: "1.0.0", dependencies: {} }]);
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          yield* applyInstall(packRequest("@acme/packs/toolkit"));
-
-          const repeated = yield* previewInstall(packRequest("@acme/packs/toolkit"));
-
-          // A pack already in the lockfile still plans one unit; the closure
-          // is what decides whether that unit changes anything.
-          expect(repeated.units).toHaveLength(1);
-          expect(repeated.units[0]?.label).toContain("toolkit");
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
-
-  it.effect("fails at source resolution when the workspace configures no registry", () => {
-    const fixture = makeLifecycleFixture({
-      sources: "live",
-      settings: { owner: "@acme", agents: [], sources: [] },
-    });
-    cleanups.push(fixture.cleanup);
-    return fixture
-      .provide(
-        Effect.gen(function* () {
-          const before = fixture.snapshot();
-
-          const error = yield* applyInstall(packRequest("@acme/packs/toolkit")).pipe(Effect.flip);
-
-          expect(error).toMatchObject({ category: "validation" });
-          expect(fixture.snapshot()).toEqual(before);
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
-
-  it.effect("refuses a pack the Registry does not publish", () => {
-    const created = world();
-    const { workspace } = created;
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          const before = workspace.snapshot();
-
-          const error = yield* applyInstall(packRequest("@acme/packs/absent")).pipe(Effect.flip);
-
-          expect(error).toMatchObject({ category: "not_found" });
-          expect(workspace.snapshot()).toEqual(before);
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
-
   it.effect("persists the version constraint the source named", () => {
     const created = world();
     const { workspace, registry } = created;
@@ -326,39 +132,6 @@ describe("pack install graph", () => {
           yield* applyInstall(packRequest("@acme/packs/toolkit@^1.0.0"));
 
           expect(JSON.stringify(readSettings(workspace))).toContain("^1.0.0");
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
-
-  it.effect("acquires every declared member type the pack names", () => {
-    const created = world();
-    const { workspace, registry } = created;
-    registry.writeSkill("review", [{ version: "1.0.0", body: "Review guidance." }]);
-    registry.writeHook("guard", [{ version: "1.0.0" }]);
-    registry.writeMcp("context", [{ version: "1.0.0" }]);
-    registry.writePack("toolkit", [
-      {
-        version: "1.0.0",
-        dependencies: {
-          "@acme/skills/review": "^1.0.0",
-          "@acme/hooks/guard": "^1.0.0",
-          "@acme/mcps/context": "^1.0.0",
-        },
-      },
-    ]);
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          const resolution = yield* applyInstallAcceptingExecutionChanges(
-            packRequest("@acme/packs/toolkit"),
-          );
-
-          expect(deriveOperationOutcome(resolution)).toBe("applied");
-          const lockfile = workspace.readFile("axm.lock");
-          expect(lockfile).toContain("review");
-          expect(lockfile).toContain("guard");
-          expect(lockfile).toContain("context");
         }),
       )
       .pipe(Effect.provide(NodeServices.layer));

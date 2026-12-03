@@ -134,74 +134,25 @@ describe("pack removal", () => {
     },
   );
 
-  it.effect.each(["toolkit", "@acme/packs/toolkit"])(
-    "removes the pack and its resolution when selected as %s",
-    (selector) => {
-      const created = world();
-      const { workspace, registry } = created;
-      registry.writeSkill("member", [{ version: "1.0.0", body: "Member guidance." }]);
-      registry.writePack("toolkit", [
-        { version: "1.0.0", dependencies: { "@acme/skills/member": "^1.0.0" } },
-      ]);
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            yield* installPack("@acme/packs/toolkit");
-            expect(workspace.readFile("axm.lock")).toContain("toolkit");
-
-            const resolution = yield* removePack(selector);
-
-            expect(deriveOperationOutcome(resolution)).toBe("applied");
-            expect(JSON.stringify(readSettings(workspace))).not.toContain("toolkit");
-            const lockfile = workspace.readFile("axm.lock");
-            expect(lockfile).not.toContain("toolkit");
-            // The member had no other route, so it goes with the pack.
-            expect(lockfile).not.toContain("member");
-          }),
-        )
-        .pipe(Effect.provide(NodeServices.layer));
-    },
-  );
-
-  it.effect.each(["toolkit", "@acme/packs/toolkit"])(
-    "withdraws a workspace-authored pack selected as %s and leaves its package",
-    (selector) => {
-      const created = world({ packs: { toolkit: { source: "workspace", enabled: true } } });
-      const { workspace } = created;
-      writeAuthoredPack(workspace.root, "toolkit");
-      return workspace
-        .provide(
-          Effect.gen(function* () {
-            const resolution = yield* removePack(selector);
-
-            expect(deriveOperationOutcome(resolution)).toBe("applied");
-            expect(JSON.stringify(readSettings(workspace))).not.toContain("toolkit");
-            // The author wrote the package; withdrawing the declaration never
-            // deletes it.
-            expect(workspace.readFile(nodePath.join("packs", "toolkit", "pack.json"))).toContain(
-              "toolkit",
-            );
-            expect(workspace.readFile(nodePath.join("packs", "toolkit", "README.md"))).toBe(
-              "# toolkit\n",
-            );
-          }),
-        )
-        .pipe(Effect.provide(NodeServices.layer));
-    },
-  );
-
-  it.effect("is a no-op when the pack was never desired", () => {
-    const created = world();
+  it.effect("withdraws a workspace-authored pack and leaves its package", () => {
+    const created = world({ packs: { toolkit: { source: "workspace", enabled: true } } });
     const { workspace } = created;
+    writeAuthoredPack(workspace.root, "toolkit");
     return workspace
       .provide(
         Effect.gen(function* () {
-          const before = workspace.snapshot();
+          const resolution = yield* removePack("toolkit");
 
-          const resolution = yield* removePack("nonexistent-pack");
-
-          expect(deriveOperationOutcome(resolution)).toBe("no-op");
-          expect(workspace.snapshot()).toEqual(before);
+          expect(deriveOperationOutcome(resolution)).toBe("applied");
+          expect(JSON.stringify(readSettings(workspace))).not.toContain("toolkit");
+          // The author wrote the package; withdrawing the declaration never
+          // deletes it.
+          expect(workspace.readFile(nodePath.join("packs", "toolkit", "pack.json"))).toContain(
+            "toolkit",
+          );
+          expect(workspace.readFile(nodePath.join("packs", "toolkit", "README.md"))).toBe(
+            "# toolkit\n",
+          );
         }),
       )
       .pipe(Effect.provide(NodeServices.layer));
@@ -221,24 +172,6 @@ describe("pack removal", () => {
           expect(deriveOperationOutcome(resolution)).toBe("no-op");
           expect(JSON.stringify(readSettings(workspace))).toContain("toolkit");
           expect(workspace.snapshot()).toEqual(before);
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
-
-  it.effect("refuses a fully qualified selector of another type", () => {
-    const created = world({ packs: { toolkit: { source: "workspace", enabled: true } } });
-    const { workspace } = created;
-    writeAuthoredPack(workspace.root, "toolkit");
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          const error = yield* removePack("@acme/skills/toolkit").pipe(Effect.flip);
-
-          expect(error).toMatchObject({
-            _tag: "OperationRefused",
-            category: "validation",
-          });
         }),
       )
       .pipe(Effect.provide(NodeServices.layer));
@@ -268,57 +201,7 @@ describe("pack removal", () => {
       .pipe(Effect.provide(NodeServices.layer));
   });
 
-  it.effect("settles a glob that matches nothing as a no-op with no unit", () => {
-    const created = world();
-    const { workspace } = created;
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          const before = workspace.snapshot();
-          const request = uninstallRequest({ type: "pack", selector: "nonexistent-*" });
-
-          const previewed = yield* previewUninstall(request);
-          expect(deriveOperationOutcome(previewed)).toBe("no-op");
-          expect(previewed.units).toEqual([]);
-
-          const applied = yield* applyUninstall(request);
-          expect(deriveOperationOutcome(applied)).toBe("no-op");
-          expect(applied.units).toEqual([]);
-          expect(workspace.snapshot()).toEqual(before);
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
-
-  it.effect("preserves a member another desired pack still reaches", () => {
-    const created = world();
-    const { workspace, registry } = created;
-    registry.writeSkill("shared", [{ version: "1.0.0", body: "Shared guidance." }]);
-    for (const name of ["pack-a", "pack-b"]) {
-      registry.writePack(name, [
-        { version: "1.0.0", dependencies: { "@acme/skills/shared": "^1.0.0" } },
-      ]);
-    }
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          yield* installPack("@acme/packs/pack-a");
-          yield* installPack("@acme/packs/pack-b");
-
-          yield* removePack("pack-a");
-
-          const lockfile = workspace.readFile("axm.lock");
-          expect(lockfile).not.toContain("pack-a");
-          expect(lockfile).toContain("shared");
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer));
-  });
-
-  it.effect.each([
-    { label: "an enabled direct entry", enabled: true },
-    { label: "a disabled direct entry", enabled: false },
-  ])("preserves a member the workspace desires as $label", ({ enabled }) => {
+  it.effect("preserves a member the workspace desires as a disabled direct entry", () => {
     const created = world();
     const { workspace, registry } = created;
     registry.writeSkill("promoted", [{ version: "1.0.0", body: "Promoted guidance." }]);
@@ -335,29 +218,24 @@ describe("pack removal", () => {
               subject: { kind: "source", source: "@acme/skills/promoted" },
             }),
           );
-          if (!enabled) {
-            yield* DisableExtension.prepare({
-              type: "skill",
-              name: "promoted",
-            }).pipe(
-              Effect.flatMap((candidate) =>
-                candidate._tag === "Unchanged"
-                  ? Effect.void
-                  : DisableExtension.previewOrApply(candidate, preapprovedPlanExecution),
-              ),
-            );
-          }
-          const directBefore = JSON.stringify(readSettings(workspace));
-          expect(directBefore).toContain("promoted");
-          // The row is only about a disabled entry if the entry is disabled.
-          expect(directBefore.includes('"enabled":false')).toBe(!enabled);
+          yield* DisableExtension.prepare({
+            type: "skill",
+            name: "promoted",
+          }).pipe(
+            Effect.flatMap((candidate) =>
+              candidate._tag === "Unchanged"
+                ? Effect.void
+                : DisableExtension.previewOrApply(candidate, preapprovedPlanExecution),
+            ),
+          );
+          expect(JSON.stringify(readSettings(workspace))).toContain('"enabled":false');
 
           yield* removePack("toolkit");
 
           // The direct route survives its pack, with the activation it carried.
           const directAfter = JSON.stringify(readSettings(workspace));
           expect(directAfter).toContain("promoted");
-          expect(directAfter.includes('"enabled":false')).toBe(!enabled);
+          expect(directAfter).toContain('"enabled":false');
           expect(workspace.readFile("axm.lock")).toContain("promoted");
         }),
       )

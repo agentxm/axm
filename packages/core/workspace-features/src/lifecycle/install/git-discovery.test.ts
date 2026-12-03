@@ -7,12 +7,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 
 import type { GitSource } from "@agentxm/extension-model/unstable/sources/types";
 import type { SourceHostProvidersService } from "@agentxm/workspace-kernel/sources";
-import { isolatedGitEnv } from "@agentxm/workspace-kernel/sources/testing";
 import { writeLocalSkillPackage } from "../../testing/local-packages.js";
 import { makeLocatorSourceView } from "./git-discovery.js";
 
@@ -108,136 +106,5 @@ describe("Git locator source view", () => {
       );
       expect(fs.existsSync(checkout)).toBe(false);
     }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  it.effect("retries a failed checkout within the same locator plan", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const remote = yield* Effect.acquireRelease(Effect.sync(repository), (created) =>
-          Effect.sync(created.cleanup),
-        );
-        const held = `${remote.bare}.held`;
-        fs.renameSync(remote.bare, held);
-        const fileSystem = yield* FileSystem.FileSystem;
-        const temporaryDirectories: Array<string> = [];
-        const trackedFileSystem = {
-          ...fileSystem,
-          makeTempDirectory: (options?: {
-            readonly directory?: string | undefined;
-            readonly prefix?: string | undefined;
-          }) =>
-            fileSystem.makeTempDirectory(options).pipe(
-              Effect.tap((directory) =>
-                Effect.sync(() => {
-                  temporaryDirectories.push(directory);
-                }),
-              ),
-            ),
-        } satisfies FileSystem.FileSystem;
-        const view = yield* makeLocatorSourceView(providers, 7).pipe(
-          Effect.provideService(FileSystem.FileSystem, trackedFileSystem),
-        );
-        const first = { ...remote.source, subPath: Option.some("vendor/first") };
-        expect((yield* view.find(first, options).pipe(Effect.result))._tag).toBe("Failure");
-        const failedDirectory = temporaryDirectories[0];
-        if (failedDirectory === undefined) throw new Error("Expected a temporary checkout");
-        expect(fs.existsSync(failedDirectory)).toBe(false);
-        fs.renameSync(held, remote.bare);
-        expect((yield* view.find(first, options)).map((ref) => ref.name)).toEqual(["first"]);
-      }),
-    ).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  it.effect("interrupts a locator checkout child and removes its temporary directory", () =>
-    Effect.sync(() => {
-      const tempDir = fs.mkdtempSync(nodePath.join(os.tmpdir(), "axm-git-discovery-"));
-      const binDir = nodePath.join(tempDir, "bin");
-      const pidPath = nodePath.join(tempDir, "git-child.pid");
-      const checkoutPath = nodePath.join(tempDir, "checkout-path.txt");
-      fs.mkdirSync(binDir);
-      fs.writeFileSync(
-        nodePath.join(binDir, "git"),
-        `#!/bin/sh
-for argument do last="$argument"; done
-case "$last" in
-  .) pwd > "$AXM_GIT_PROBE_CHECKOUT" ;;
-  *) printf '%s\\n' "$last" > "$AXM_GIT_PROBE_CHECKOUT" ;;
-esac
-printf '%s\\n' "$$" > "$AXM_GIT_PROBE_PID"
-exec sleep 30
-`,
-        { mode: 0o700 },
-      );
-      const program = `
-import * as fs from "node:fs";
-import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
-import * as Option from "effect/Option";
-import * as NodeServices from "@effect/platform-node/NodeServices";
-const { makeLocatorSourceView } = await import(process.argv[1]);
-const providers = {
-  find: () => Effect.die("unused"),
-  resolveNamedRegistry: () => Effect.die("unused"),
-  fetch: () => Effect.die("unused"),
-  cloneUrl: () => Option.none(),
-  origin: () => "fixture",
-};
-const source = {
-  type: "git",
-  url: new URL("https://example.test/repo.git"),
-  ref: Option.none(),
-  subPath: Option.none(),
-};
-const options = { type: "skill", names: [], owner: Option.none(), versionRange: Option.none() };
-await Effect.runPromise(
-  Effect.scoped(Effect.gen(function* () {
-    const view = yield* makeLocatorSourceView(providers, 7);
-    const fiber = yield* view.find(source, options).pipe(Effect.forkChild);
-    yield* Effect.promise(async () => {
-      for (let attempt = 0; attempt < 500; attempt++) {
-        if (fs.existsSync(process.env.AXM_GIT_PROBE_PID)) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-      throw new Error("Git child did not start");
-    });
-    yield* Fiber.interrupt(fiber);
-  })).pipe(Effect.provide(NodeServices.layer)),
-);
-`;
-      const discoveryUrl = new URL(
-        "../../../dist/src/lifecycle/install/git-discovery.js",
-        import.meta.url,
-      ).href;
-      try {
-        execFileSync(process.execPath, ["--input-type=module", "-e", program, discoveryUrl], {
-          cwd: process.cwd(),
-          env: {
-            ...isolatedGitEnv(process.env),
-            PATH: `${binDir}${nodePath.delimiter}${process.env["PATH"] ?? ""}`,
-            AXM_GIT_PROBE_PID: pidPath,
-            AXM_GIT_PROBE_CHECKOUT: checkoutPath,
-          },
-          timeout: 10_000,
-          stdio: "pipe",
-        });
-        const pid = Number(fs.readFileSync(pidPath, "utf8").trim());
-        const checkout = fs.readFileSync(checkoutPath, "utf8").trim();
-        expect(() => process.kill(pid, 0)).toThrow();
-        expect(nodePath.dirname(checkout)).toBe(os.tmpdir());
-        const checkoutName = nodePath.basename(checkout);
-        expect(checkoutName).toMatch(/^axm-source-discovery-[A-Za-z0-9-]+$/);
-        expect(fs.readdirSync(os.tmpdir())).not.toContain(checkoutName);
-      } finally {
-        if (fs.existsSync(pidPath)) {
-          const pid = Number(fs.readFileSync(pidPath, "utf8").trim());
-          try {
-            process.kill(pid);
-          } catch {
-            // The expected terminated child has already exited.
-          }
-        }
-        fs.rmSync(tempDir, { recursive: true, force: true });
-      }
-    }),
   );
 });

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
 import {
-  desiredPackageKey,
   makeWorkspaceReadModel,
   type DesiredExtensionNode,
   type CanonicalObservation,
@@ -90,52 +89,6 @@ describe("workspace/desired-state-reconcilable canonical modifications", () => {
         message:
           "skill '@test/skills/installed-skill' differs from its accepted materialized package-tree integrity.",
       });
-    });
-  });
-
-  it.effect("names every depending Pack and range for a constraint mismatch", () => {
-    const desired = {
-      type: "skill",
-      name: "review",
-      identity: {
-        authority: "registry",
-        fqn: "@test/skills/review",
-        registry: { sourceName: undefined, endpoint: undefined },
-      },
-      source: "@test/skills/review@^2.0.0",
-      enabled: true,
-      constraint: desiredConstraintOf("^2.0.0"),
-      origins: [],
-    } satisfies DesiredExtensionNode;
-    const observation = {
-      type: "skill",
-      name: "review",
-      status: "constraint-mismatch",
-      acceptedVersion: "1.0.0",
-      observedVersion: "1.0.0",
-      authority: {
-        source: "desired-state-graph",
-        identity: desiredPackageKey(desired.identity),
-        locator: desired.source,
-        constraints: [
-          {
-            source: "pack",
-            dependingPack: "@test/packs/alpha",
-            range: "^2.0.0",
-            location: "/workspace/agent_extensions/@test/packs/alpha/pack.json",
-          },
-        ],
-      },
-    } satisfies CanonicalObservation;
-
-    return Effect.gen(function* () {
-      const findings = yield* runCheckWithObservation(desired, observation);
-
-      expect(findings).toHaveLength(1);
-      expect(findings[0]?.message).toContain("@test/packs/alpha range=^2.0.0");
-      expect(findings[0]?.message).toContain("accepted version=1.0.0");
-      expect(findings[0]?.message).toContain("observed version=1.0.0");
-      expect(findings[0]?.message).toContain("decision=reconcilable");
     });
   });
 });

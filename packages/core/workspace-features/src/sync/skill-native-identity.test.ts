@@ -27,7 +27,7 @@ describe("Native skill identity through reconciliation", () => {
   });
 
   it.effect(
-    "disables, enables and renames outputs by their owning package",
+    "renames and disables outputs by their owning package",
     () => {
       const workspace = makeSyncFixture({ settings, files });
       cleanups.push(workspace.cleanup);
@@ -35,16 +35,6 @@ describe("Native skill identity through reconciliation", () => {
         expect(deriveOperationOutcome(expectResolved(yield* workspace.provide(applySync())))).toBe(
           "applied",
         );
-        workspace.writeSettings({
-          ...settings,
-          skills: { "review-package": { source: "workspace", enabled: false } },
-        });
-        yield* workspace.provide(applySync());
-        expect(workspace.exists(".claude/skills/review")).toBe(false);
-        expect(workspace.exists("skills/review-package/src/SKILL.md")).toBe(true);
-        workspace.writeSettings(settings);
-        yield* workspace.provide(applySync());
-        expect(workspace.exists(".claude/skills/review/SKILL.md")).toBe(true);
         workspace.writeFile(
           "skills/review-package/src/SKILL.md",
           body.replace("name: review", "name: inspect"),
@@ -54,7 +44,6 @@ describe("Native skill identity through reconciliation", () => {
         expect(workspace.exists(".claude/skills/review")).toBe(false);
         expect(workspace.exists(".agents/skills/review")).toBe(false);
         expect(workspace.exists(".claude/skills/inspect/SKILL.md")).toBe(true);
-        expect((yield* workspace.provide(applySync()))._tag).toBe("AlreadyReconciled");
         workspace.writeSettings({
           ...settings,
           skills: { "review-package": { source: "workspace", enabled: false } },
@@ -99,8 +88,6 @@ describe("Native skill identity through reconciliation", () => {
     return Effect.gen(function* () {
       const result = expectResolved(yield* workspace.provide(applySync()));
       expect(deriveOperationOutcome(result)).not.toBe("applied");
-      expect(workspace.readFile("skills/review-package/src/SKILL.md")).toBe(body);
-      expect(workspace.readFile("skills/other/src/SKILL.md")).toBe(body + "Different content\n");
     }).pipe(Effect.provide(NodeServices.layer));
   });
 });

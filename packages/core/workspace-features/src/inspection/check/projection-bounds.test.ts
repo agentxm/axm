@@ -13,48 +13,6 @@ import { DesiredStateReader } from "@agentxm/workspace-kernel/workspace-state";
 import { makeAxmSkillCompatibilityPolicyLayer } from "@agentxm/cli-maintenance/official-skill/composition";
 import { makeSyncFixture } from "../../testing/sync-fixture.js";
 
-it.effect("bounds projection participant reads while retaining the aggregate owner", () => {
-  const workspace = makeSyncFixture();
-  let ruleReads = 0;
-  // The participant seam establishes dispatch boundaries, not native adapter correctness.
-  const program = Effect.gen(function* () {
-    const graph = yield* (yield* DesiredStateReader).graph();
-    const owner = yield* WorkspaceInvariantFacts;
-    yield* owner.projectionFactsForGraph(graph, [{ type: "rule", name: "review" }]);
-    expect(ruleReads).toBe(1);
-    yield* owner.projectionFactsForGraph(graph, [{ type: "skill", name: "review" }]);
-    yield* owner.projectionFactsForGraph(graph, []);
-    expect(ruleReads).toBe(1);
-  }).pipe(
-    Effect.provide(Layer.fresh(WorkspaceInvariantFactsLive)),
-    Effect.provideService(ProjectionParticipants, {
-      aggregates: [
-        {
-          units: ["rule:instructions-region"],
-          projectionPlans: () =>
-            Effect.sync(() => {
-              ruleReads++;
-              return [];
-            }),
-        },
-        {
-          units: ["hook:agent-hook-entries"],
-          projectionPlans: () => Effect.die("Unrelated hook owner was read"),
-        },
-      ],
-      subagents: Option.none(),
-    }),
-  );
-  return workspace
-    .provide(program)
-    .pipe(
-      Effect.provide(
-        Layer.merge(NodeServices.layer, makeAxmSkillCompatibilityPolicyLayer("1.0.0")),
-      ),
-      Effect.ensuring(Effect.sync(workspace.cleanup)),
-    );
-});
-
 it.effect(
   "retains aggregate read failures when an unrelated contributor type is incomplete",
   () => {

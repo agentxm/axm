@@ -14,362 +14,93 @@ const cpanType = Schema.decodeUnknownSync(PackageTypeSchema)("cpan");
 const makePurl = Schema.decodeUnknownSync(PackageUrlPartsSchema);
 
 /** Create a temp dir, write cpan files, run detector, clean up. */
-const detectInTempDir = (files?: Record<string, string>) =>
+const detectInTempDir = (files: Record<string, string>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const tmpDir = yield* fs.makeTempDirectoryScoped();
-    if (files !== undefined) {
-      for (const [name, content] of Object.entries(files)) {
-        yield* fs.writeFileString(path.join(tmpDir, name), content);
-      }
+    for (const [name, content] of Object.entries(files)) {
+      yield* fs.writeFileString(path.join(tmpDir, name), content);
     }
     return yield* detectIn(cpanDetector, tmpDir);
   }).pipe(Effect.scoped);
 
 describe("cpanDetector", () => {
-  it("has type cpan", () => {
-    expect(cpanDetector.type).toBe(cpanType);
-  });
+  it.effect("extracts cpanfile requires as distribution purls", () =>
+    withPackagingContext(
+      Effect.gen(function* () {
+        const content = [
+          "requires 'Moose', '2.2014';",
+          "requires 'DBI';",
+          "requires 'JSON::XS', '3.04';",
+        ].join("\n");
+        const result = yield* detectInTempDir({ cpanfile: content });
+        expect(result.map((r) => r.purl)).toEqual([
+          makePurl({ type: "cpan", name: "Moose", version: "2.2014" }),
+          makePurl({ type: "cpan", name: "DBI" }),
+          makePurl({ type: "cpan", name: "JSON-XS", version: "3.04" }),
+        ]);
+      }),
+    ),
+  );
 
-  describe("cpanfile parsing", () => {
-    it.effect("extracts requires from cpanfile", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const content = [
-            "requires 'Moose', '2.2014';",
-            "requires 'DBI';",
-            "requires 'JSON::XS', '3.04';",
-          ].join("\n");
-          const result = yield* detectInTempDir({ cpanfile: content });
-          expect(result).toHaveLength(3);
-          const names = result.map((r) => r.purl.name);
-          expect(names).toContain("Moose");
-          expect(names).toContain("DBI");
-          expect(names).toContain("JSON-XS");
-        }),
-      ),
-    );
-
-    it.effect("converts :: to - in module names", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const content = "requires 'Moose::Util::TypeConstraints';";
-          const result = yield* detectInTempDir({ cpanfile: content });
-          expect(result).toHaveLength(1);
-          expect(result[0]?.purl.name).toBe("Moose-Util-TypeConstraints");
-        }),
-      ),
-    );
-
-    it.effect("exact version included in purl", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const content = "requires 'Moose', '2.2014';";
-          const result = yield* detectInTempDir({ cpanfile: content });
-          expect(result).toHaveLength(1);
-          expect(result[0]?.purl).toEqual(
-            makePurl({ type: "cpan", name: "Moose", version: "2.2014" }),
-          );
-        }),
-      ),
-    );
-
-    it.effect("versionless requires produces versionless purl", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const content = "requires 'DBI';";
-          const result = yield* detectInTempDir({ cpanfile: content });
-          expect(result).toHaveLength(1);
-          expect(result[0]?.purl).toEqual(makePurl({ type: "cpan", name: "DBI" }));
-        }),
-      ),
-    );
-
-    it.effect("handles double-quoted strings", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const content = 'requires "Moose", "2.2014";';
-          const result = yield* detectInTempDir({ cpanfile: content });
-          expect(result).toHaveLength(1);
-          expect(result[0]?.purl.name).toBe("Moose");
-        }),
-      ),
-    );
-  });
-
-  describe("Makefile.PL PREREQ_PM", () => {
-    it.effect("extracts dependencies from PREREQ_PM", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const content = [
-            "use ExtUtils::MakeMaker;",
-            "WriteMakefile(",
-            "    NAME => 'My::Module',",
-            "    PREREQ_PM => {",
-            "        'Moose' => '2.2014',",
-            "        'DBI' => '0',",
-            "    },",
-            ");",
-          ].join("\n");
-          const result = yield* detectInTempDir({ "Makefile.PL": content });
-          expect(result).toHaveLength(2);
-          const names = result.map((r) => r.purl.name);
-          expect(names).toContain("Moose");
-          expect(names).toContain("DBI");
-        }),
-      ),
-    );
-
-    it.effect("version 0 treated as versionless", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const content = [
-            "WriteMakefile(",
-            "    PREREQ_PM => {",
-            "        'DBI' => 0,",
-            "    },",
-            ");",
-          ].join("\n");
-          const result = yield* detectInTempDir({ "Makefile.PL": content });
-          expect(result).toHaveLength(1);
-          // "0" is a valid version string per our regex
-          expect(result[0]?.purl.name).toBe("DBI");
-        }),
-      ),
-    );
-
-    it.effect("converts :: to - in Makefile.PL module names", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const content = [
-            "WriteMakefile(",
-            "    PREREQ_PM => {",
-            "        'JSON::XS' => '3.04',",
-            "    },",
-            ");",
-          ].join("\n");
-          const result = yield* detectInTempDir({ "Makefile.PL": content });
-          expect(result).toHaveLength(1);
-          expect(result[0]?.purl.name).toBe("JSON-XS");
-        }),
-      ),
-    );
-  });
-
-  describe("deduplication across files", () => {
-    it.effect("deduplicates packages found in both cpanfile and Makefile.PL", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const cpanfile = "requires 'Moose', '2.2014';";
-          const makefile = [
-            "WriteMakefile(",
-            "    PREREQ_PM => {",
-            "        'Moose' => '2.2014',",
-            "    },",
-            ");",
-          ].join("\n");
-          const result = yield* detectInTempDir({
-            cpanfile,
-            "Makefile.PL": makefile,
-          });
-          expect(result).toHaveLength(1);
-          expect(result[0]?.purl.name).toBe("Moose");
-        }),
-      ),
-    );
-  });
-
-  describe("missing files", () => {
-    it.effect("returns empty array when no cpan files exist", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const result = yield* detectInTempDir();
-          expect(result).toEqual([]);
-        }),
-      ),
-    );
-  });
-
-  describe("malformed content", () => {
-    it.effect("returns empty array for cpanfile without requires", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const content = "# just a comment\n";
-          const result = yield* detectInTempDir({ cpanfile: content });
-          expect(result).toEqual([]);
-        }),
-      ),
-    );
-
-    it.effect("returns empty array for Makefile.PL without PREREQ_PM", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const content = "use ExtUtils::MakeMaker;\nWriteMakefile(NAME => 'My::Module');\n";
-          const result = yield* detectInTempDir({ "Makefile.PL": content });
-          expect(result).toEqual([]);
-        }),
-      ),
-    );
-  });
+  it.effect("extracts dependencies from Makefile.PL PREREQ_PM", () =>
+    withPackagingContext(
+      Effect.gen(function* () {
+        const content = [
+          "use ExtUtils::MakeMaker;",
+          "WriteMakefile(",
+          "    NAME => 'My::Module',",
+          "    PREREQ_PM => {",
+          "        'Moose' => '2.2014',",
+          "        'DBI' => '0',",
+          "    },",
+          ");",
+        ].join("\n");
+        const result = yield* detectInTempDir({ "Makefile.PL": content });
+        expect(result).toHaveLength(2);
+        const names = result.map((r) => r.purl.name);
+        expect(names).toContain("Moose");
+        expect(names).toContain("DBI");
+      }),
+    ),
+  );
 });
 
-// ──────────────────────────────────────────────────────────────────
-// cpan Reader tests
-// ──────────────────────────────────────────────────────────────────
-
-/** Helper to set up a temp Perl lib for reader tests. */
-const readInTempLib = (
-  pkgPurl: Schema.Schema.Type<typeof PackageUrlPartsSchema>,
-  mymetaContent?: string,
-) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const tmpDir = yield* fs.makeTempDirectoryScoped();
-
-    const libPath = path.join(tmpDir, "perl5");
-
-    if (mymetaContent !== undefined) {
-      const distName = pkgPurl.name;
-      const version = pkgPurl.version;
-      const metaDir = version !== undefined ? `${distName}-${version}` : distName;
-      const metaDirPath = path.join(libPath, ".meta", metaDir);
-      yield* fs.makeDirectory(metaDirPath, { recursive: true });
-      yield* fs.writeFileString(path.join(metaDirPath, "MYMETA.json"), mymetaContent);
-    }
-
-    // Create a source directory
-    const sourceDir = path.join(tmpDir, "project");
-    yield* fs.makeDirectory(sourceDir, { recursive: true });
-    yield* fs.writeFileString(path.join(sourceDir, "cpanfile"), "");
-
-    const detected = {
-      purl: pkgPurl,
-      type: cpanType,
-      source: path.join(sourceDir, "cpanfile"),
-    };
-
-    return yield* cpanReader
-      .read(detected)
-      .pipe(
-        Effect.provide(
-          ConfigProvider.layer(ConfigProvider.fromEnv({ env: { PERL5LIB: libPath } })),
-        ),
-      );
-  }).pipe(Effect.scoped);
-
 describe("cpanReader", () => {
-  it("has type cpan", () => {
-    expect(cpanReader.type).toBe(cpanType);
-  });
-
-  describe("valid x_agent_extensions in MYMETA.json", () => {
-    it.effect("extracts extensions from x_agent_extensions", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const purl = makePurl({ type: "cpan", name: "Moose", version: "2.2014" });
-          const mymeta = JSON.stringify({
+  it.effect("extracts extensions from x_agent_extensions in MYMETA.json", () =>
+    withPackagingContext(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const tmpDir = yield* fs.makeTempDirectoryScoped();
+        const libPath = path.join(tmpDir, "perl5");
+        const metaDirPath = path.join(libPath, ".meta", "Moose-2.2014");
+        yield* fs.makeDirectory(metaDirPath, { recursive: true });
+        yield* fs.writeFileString(
+          path.join(metaDirPath, "MYMETA.json"),
+          JSON.stringify({
             name: "Moose",
             version: "2.2014",
             x_agent_extensions: [{ ref: "@perl/skills/moose", versionRange: "^1.0.0" }],
-          });
-          const result = yield* readInTempLib(purl, mymeta);
-          expect(Option.isSome(result)).toBe(true);
-          if (Option.isSome(result)) {
-            expect(result.value).toEqual([{ ref: "@perl/skills/moose", versionRange: "^1.0.0" }]);
-          }
-        }),
-      ),
-    );
+          }),
+        );
 
-    it.effect("returns empty array from empty extensions", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const purl = makePurl({ type: "cpan", name: "DBI", version: "1.643" });
-          const mymeta = JSON.stringify({
-            name: "DBI",
-            x_agent_extensions: [],
-          });
-          const result = yield* readInTempLib(purl, mymeta);
-          expect(Option.isSome(result)).toBe(true);
-          if (Option.isSome(result)) {
-            expect(result.value).toEqual([]);
-          }
-        }),
-      ),
-    );
-  });
-
-  describe("missing x_agent_extensions field", () => {
-    it.effect("returns Option.none when no x_agent_extensions field", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const purl = makePurl({ type: "cpan", name: "Moose", version: "2.2014" });
-          const mymeta = JSON.stringify({ name: "Moose", version: "2.2014" });
-          const result = yield* readInTempLib(purl, mymeta);
-          expect(Option.isNone(result)).toBe(true);
-        }),
-      ),
-    );
-  });
-
-  describe("missing MYMETA.json", () => {
-    it.effect("returns Option.none when MYMETA.json does not exist", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const purl = makePurl({ type: "cpan", name: "Moose", version: "2.2014" });
-          const result = yield* readInTempLib(purl);
-          expect(Option.isNone(result)).toBe(true);
-        }),
-      ),
-    );
-  });
-
-  describe("malformed MYMETA.json", () => {
-    it.effect("returns Option.none on invalid JSON", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const purl = makePurl({ type: "cpan", name: "Moose", version: "2.2014" });
-          const result = yield* readInTempLib(purl, "{ not valid json }");
-          expect(Option.isNone(result)).toBe(true);
-        }),
-      ),
-    );
-  });
-
-  describe("invalid x_agent_extensions metadata", () => {
-    it.effect("returns Option.none when x_agent_extensions fails schema validation", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const purl = makePurl({ type: "cpan", name: "Moose", version: "2.2014" });
-          const mymeta = JSON.stringify({
-            name: "Moose",
-            x_agent_extensions: "not-an-array",
-          });
-          const result = yield* readInTempLib(purl, mymeta);
-          expect(Option.isNone(result)).toBe(true);
-        }),
-      ),
-    );
-  });
-
-  describe("extra fields tolerated", () => {
-    it.effect("ignores extra fields in x_agent_extensions", () =>
-      withPackagingContext(
-        Effect.gen(function* () {
-          const purl = makePurl({ type: "cpan", name: "Moose", version: "2.2014" });
-          const mymeta = JSON.stringify({
-            name: "Moose",
-            x_agent_extensions: [{ ref: "@perl/skills/moose", versionRange: "^1.0.0" }],
-          });
-          const result = yield* readInTempLib(purl, mymeta);
-          expect(Option.isSome(result)).toBe(true);
-          if (Option.isSome(result)) {
-            expect(result.value).toEqual([{ ref: "@perl/skills/moose", versionRange: "^1.0.0" }]);
-          }
-        }),
-      ),
-    );
-  });
+        const result = yield* cpanReader
+          .read({
+            purl: makePurl({ type: "cpan", name: "Moose", version: "2.2014" }),
+            type: cpanType,
+            source: path.join(tmpDir, "project", "cpanfile"),
+          })
+          .pipe(
+            Effect.provide(
+              ConfigProvider.layer(ConfigProvider.fromEnv({ env: { PERL5LIB: libPath } })),
+            ),
+          );
+        expect(result).toEqual(
+          Option.some([{ ref: "@perl/skills/moose", versionRange: "^1.0.0" }]),
+        );
+      }).pipe(Effect.scoped),
+    ),
+  );
 });

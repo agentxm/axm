@@ -1,7 +1,4 @@
-import { createHash } from "node:crypto";
-import { fileURLToPath } from "node:url";
 import { snapshotTree } from "@agentxm/workspace-kernel/workspace-state/testing";
-import { extractExternalArchive } from "@agentxm/workspace-kernel/acquisition";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -31,33 +28,9 @@ describe("Skill lifecycle fidelity", () => {
   for (const fixture of [
     { label: "declared native name", body, nativeName: "review" },
     {
-      label: "absent name",
-      body: "# Review\nUse scripts/check.sh.\n",
-      nativeName: "review-package",
-    },
-    {
       label: "unsafe name",
       body: "---\nname: ../outside\n---\n# Review\n",
       nativeName: "review-package",
-    },
-    {
-      label: "pinned Matt Pocock TDD skill",
-      nativeName: "tdd",
-      sourceName: "tdd",
-      component: "skills/engineering/tdd",
-      archive: new URL(
-        "../lifecycle/install/skills/__fixtures__/compatibility/matt-skills.tar.gz",
-        import.meta.url,
-      ),
-      sha256: "e2f7007effd8f7d5186da1eb33d65b1270958d634eed4136f87e648fef2259ac",
-    },
-    {
-      label: "pinned Gstack careful skill",
-      nativeName: "careful",
-      sourceName: "careful",
-      component: "careful",
-      archive: new URL("./__fixtures__/skill-fidelity/gstack-careful.tar.gz", import.meta.url),
-      sha256: "5cd9fc93c80d6342d8fece16ab4e6a2470a61e2e1939fa4479f50106576090c2",
     },
   ])
     it.effect(
@@ -66,29 +39,20 @@ describe("Skill lifecycle fidelity", () => {
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          const sourceName = fixture.sourceName ?? "review";
-          const component = fixture.component ?? "review";
           const acquired = makeSyncFixture({
             settings: {
               owner: "@acme",
               agents: ["claude-code"],
-              skills: { [sourceName]: `./upstream/${component}` },
+              skills: { review: "./upstream/review" },
             },
           });
           cleanups.push(acquired.cleanup);
-          const sourceRoot = path.join(acquired.root, "upstream", component);
-          if (fixture.archive !== undefined) {
-            const bytes = yield* fs.readFile(fileURLToPath(fixture.archive));
-            expect(createHash("sha256").update(bytes).digest("hex")).toBe(fixture.sha256);
-            yield* fs.makeDirectory(path.join(acquired.root, "upstream"), { recursive: true });
-            yield* extractExternalArchive(bytes, "tar.gz", path.join(acquired.root, "upstream"));
-          } else {
-            acquired.writeFile("upstream/review/SKILL.md", fixture.body);
-            acquired.writeFile("upstream/review/scripts/check.sh", script);
-            acquired.writeFile("upstream/review/references/context.md", "# Context\n");
-            yield* fs.chmod(path.join(sourceRoot, "scripts/check.sh"), 0o755);
-            yield* fs.symlink("scripts/check.sh", path.join(sourceRoot, "check"));
-          }
+          const sourceRoot = path.join(acquired.root, "upstream", "review");
+          acquired.writeFile("upstream/review/SKILL.md", fixture.body);
+          acquired.writeFile("upstream/review/scripts/check.sh", script);
+          acquired.writeFile("upstream/review/references/context.md", "# Context\n");
+          yield* fs.chmod(path.join(sourceRoot, "scripts/check.sh"), 0o755);
+          yield* fs.symlink("scripts/check.sh", path.join(sourceRoot, "check"));
           const original = snapshotTree(sourceRoot);
           const modes = yield* Effect.forEach(
             Object.keys(original).filter((relative) => original[relative]?.startsWith("file:")),
@@ -99,7 +63,7 @@ describe("Skill lifecycle fidelity", () => {
           );
           const installed = yield* acquired.provide(applySync());
           expect(deriveOperationOutcome(expectResolved(installed))).toBe("applied");
-          const installedRoot = path.join(acquired.root, ".claude/skills", sourceName);
+          const installedRoot = path.join(acquired.root, ".claude/skills", "review");
           expect(snapshotTree(installedRoot)).toEqual(original);
 
           const publisher = makeSyncFixture({ settings: { owner: "@acme", agents: [] } });

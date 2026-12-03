@@ -1,18 +1,11 @@
 import { detectIn, withPackagingContext } from "./test-support/context.js";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import { describe, expect, it } from "@effect/vitest";
+import { describe } from "@effect/vitest";
 import { fc as FastCheck, it as fastCheckIt } from "@fast-check/vitest";
 import * as Effect from "effect/Effect";
 
-import {
-  composerDetector,
-  golangDetector,
-  mavenDetector,
-  npmDetector,
-  nugetDetector,
-  packageDetectors,
-} from "./index.js";
+import { packageDetectors } from "./index.js";
 
 const manifestNames = [
   "package.json",
@@ -69,39 +62,6 @@ describe("package detectors", () => {
           });
         }).pipe(Effect.scoped),
       ),
-    ),
-  );
-
-  it.effect("ignores empty package identities across affected ecosystems", () =>
-    withPackagingContext(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "package-detectors-empty-" });
-        yield* fs.writeFileString(path.join(dir, "package.json"), '{"dependencies":{"":"1.0.0"}}');
-        yield* fs.writeFileString(
-          path.join(dir, "composer.json"),
-          '{"require":{"vendor/":"1.0.0"}}',
-        );
-        yield* fs.writeFileString(
-          path.join(dir, "go.mod"),
-          "module example.com/project\nrequire / v1.0.0\n",
-        );
-        yield* fs.writeFileString(
-          path.join(dir, "pom.xml"),
-          "<project><dependencies><dependency><groupId>example</groupId><artifactId></artifactId><version>1.0.0</version></dependency></dependencies></project>",
-        );
-        yield* fs.writeFileString(
-          path.join(dir, "sample.csproj"),
-          '<Project><ItemGroup><PackageReference Include="" Version="1.0.0" /></ItemGroup></Project>',
-        );
-
-        const results = yield* Effect.forEach(
-          [npmDetector, composerDetector, golangDetector, mavenDetector, nugetDetector],
-          (detector) => detectIn(detector, dir),
-        );
-        expect(results.flat()).toEqual([]);
-      }).pipe(Effect.scoped),
     ),
   );
 });

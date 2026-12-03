@@ -42,4 +42,4 @@ The requirement record governs the rule unless the project explicitly gives
 the specification text that authority. For readable examples, automation
 bindings, and evidence from each run, see the optional *Executable
 specifications* pattern at
-[Executable specifications](../../software-testing/patterns/executable-specifications.md).
+[Executable specifications](../../testing/patterns/executable-specifications.md).

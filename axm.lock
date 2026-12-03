@@ -29,10 +29,10 @@ tree = "sha256-tree-v2:f8f71249829afb9e6f343bfee884f0ad2cb4794627e135dd755de1cac
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/knowledge/sdlc"
 source = { registry = "https://registry.agentxm.ai" }
-version = "1.0.0"
-archive = "sha512-CGGxH3QIbAK3EDVUut1JQ02oAoS9nIZhpTyrJYYm4x++zQTIe4uWuFI7N217YekG9z5vtd25qcXmYKxsP2Kfvw=="
+version = "2.0.1"
+archive = "sha512-usUz66hZhz6tue7iHytiE7unxuPQGLE1NaAMuPLFNM+uTqdS3chciSltc3B/m3HM4xi1uq7U6VHF4EFLjMehxA=="
 publisher = "hbnd_01ks5vvdf0fx08m9gcaq7y2wv7"
-tree = "sha256-tree-v2:a7016c001ccf4c9dd8bad9cb709d373606fb78460206655a7fa018aad656f922"
+tree = "sha256-tree-v2:6556f8bef54c81132e64cc220efd2eb8eba293009458345ebf7d7b17a867ac36"
 
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/packs/docs"
@@ -74,20 +74,6 @@ manifest-identity = "4c7933dedfdad9df2f1a8b1ba1ddc44852463e4d30d7d8665fc6b281819
 dependencies = [
   { name = "@craigsmitham/skills/research", range = ">=3.0.1" },
   { name = "@craigsmitham/subagents/researcher", range = ">=0.2.0" },
-]
-
-[[package]]
-id = "registry.agentxm.ai/@craigsmitham/packs/sdlc"
-source = { registry = "https://registry.agentxm.ai" }
-version = "1.0.1"
-archive = "sha512-e57d+dA+SNG9Lkfx+VjO/5WxdrXPNU+b20/1AFblwcPLjBKLJ4vwYl2y/rF4xghszDaEuqQIq226a16wqTgFcA=="
-publisher = "hbnd_01ks5vvdf0fx08m9gcaq7y2wv7"
-tree = "sha256-tree-v2:c8d7f55927fbcc79f4df0d287a9ab3e1debd24cca463cfd1c9ca2821dc09e651"
-manifest-version = "1.0.1"
-manifest-identity = "2ac63b4680ecea25b2a96023640b54e2fb795d67feb983d38652c9042ee2998b"
-dependencies = [
-  { name = "@craigsmitham/knowledge/sdlc", range = "^1.0.0" },
-  { name = "@craigsmitham/skills/delivery", range = "^0.3.0" },
 ]
 
 [[package]]
@@ -260,7 +246,6 @@ sdlc = { package = "registry.agentxm.ai/@craigsmitham/knowledge/sdlc", name = "@
 docs = { package = "registry.agentxm.ai/@craigsmitham/packs/docs", name = "@craigsmitham/packs/docs" }
 effect = { package = "registry.agentxm.ai/@craigsmitham/packs/effect", name = "@craigsmitham/packs/effect" }
 research = { package = "registry.agentxm.ai/@craigsmitham/packs/research", name = "@craigsmitham/packs/research" }
-sdlc = { package = "registry.agentxm.ai/@craigsmitham/packs/sdlc", name = "@craigsmitham/packs/sdlc" }
 software-maintenance = { package = "registry.agentxm.ai/@craigsmitham/packs/software-maintenance", name = "@craigsmitham/packs/software-maintenance" }
 
 [projections.rules]

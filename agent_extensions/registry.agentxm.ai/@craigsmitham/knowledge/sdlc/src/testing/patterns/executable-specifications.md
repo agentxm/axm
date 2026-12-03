@@ -177,7 +177,7 @@ Bind at the lowest layer that still exercises the rule. Driving every
 specification through a browser adds slowness and brittleness.[^cucumber-antipatterns]
 Use [Evidence-matched test world](evidence-matched-test-world.md) to choose
 the boundaries needed to detect a violation. If the outcome depends on
-rendering or interaction, [Browser test evidence](../writing-browser-test-evidence.md)
+rendering or interaction, [Browser test evidence](../browser-test-evidence.md)
 identifies which observations need a browser.
 
 Organize domain actions by domain concept, reuse established phrasing, and

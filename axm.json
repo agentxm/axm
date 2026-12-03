@@ -14,18 +14,19 @@
     "okf": "agentxm:@craigsmitham/skills/okf",
     "testing": "workspace",
     "agent-extension-engineering": "workspace",
-    "seq-search-and-query": "workspace"
+    "seq-search-and-query": "workspace",
+    "delivery": "@craigsmitham/skills/delivery@^0.3.0"
   },
   "knowledge": {
     "agentxm": "agentxm:@agentxm/knowledge/agentxm@1.6.1",
-    "agent-extension-engineering": "workspace"
+    "agent-extension-engineering": "workspace",
+    "sdlc": "agentxm:@craigsmitham/knowledge/sdlc@^2.0.1"
   },
   "packs": {
     "docs": "agentxm:@craigsmitham/packs/docs",
     "effect": "agentxm:@craigsmitham/packs/effect@^4.0.0",
     "agent-extension-engineering": "workspace",
     "software-maintenance": "agentxm:@craigsmitham/packs/software-maintenance",
-    "research": "agentxm:@craigsmitham/packs/research",
-    "sdlc": "agentxm:@craigsmitham/packs/sdlc"
+    "research": "agentxm:@craigsmitham/packs/research"
   }
 }

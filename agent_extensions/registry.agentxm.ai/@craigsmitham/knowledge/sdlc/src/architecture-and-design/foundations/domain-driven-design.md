@@ -590,7 +590,7 @@ independent areas are reasons to investigate. They are symptoms, not proof of
 one predetermined refactoring.
 
 Executable examples can keep important rules visible during evolution.
-[Executable specifications](../../software-testing/patterns/executable-specifications.md)
+[Executable specifications](../../testing/patterns/executable-specifications.md)
 connects readable rules to automation and the continuing maintenance of their
 authority and evidence.
 
@@ -666,7 +666,7 @@ comparisons. Those adaptations are not statements of endorsement by Evans.
 
 - [Wardley mapping](../../business-analysis/foundations/wardley-mapping.md)
   distinguishes component evolution from subdomain importance and model boundaries.
-- [Executable specifications](../../software-testing/patterns/executable-specifications.md)
+- [Executable specifications](../../testing/patterns/executable-specifications.md)
   connects selected domain rules to readable statements and executable evidence.
 
 [^evans-reference]: Eric Evans, [Domain-Driven Design Reference](https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf), definitions and parts I–V.

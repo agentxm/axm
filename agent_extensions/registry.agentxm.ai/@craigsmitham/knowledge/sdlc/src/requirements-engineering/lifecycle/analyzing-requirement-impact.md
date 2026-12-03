@@ -68,4 +68,4 @@ the plan. Mark any forecast that depends on a pending decision.
   [Glen Alleman's performance-based project management: capabilities, credible plans, and evidence of progress](../../project-management/foundations/alleman-performance-based-project-management.md).
 - If automated examples express or verify the changed rule, the *Executable
   specifications* pattern explains how to check their authority and evidence.
-  See [Executable specifications](../../software-testing/patterns/executable-specifications.md).
+  See [Executable specifications](../../testing/patterns/executable-specifications.md).

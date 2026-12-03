@@ -15,7 +15,9 @@ AGENTS.md, CLAUDE.md, and SKILL.md instructions stay brief and scoped.
   entries. Package placement, exports, and dependency direction satisfy the
   repository's architecture checks.
 - Use the `testing` skill when choosing, writing, reviewing, removing, or
-  optimizing tests. The [specification contract](contributing/guides/executable-specifications.md)
+  optimizing tests. For a pruning review, pair it with the installed SDLC guide
+  `axm knowledge concepts get '@craigsmitham/knowledge/sdlc#testing/pruning-a-test-suite'`.
+  The [specification contract](contributing/guides/executable-specifications.md)
   owns local acceptance, source conventions, and execution bindings.
 - Types are validated or inferred, not asserted; compiler and ESLint diagnostics
   are resolved. The

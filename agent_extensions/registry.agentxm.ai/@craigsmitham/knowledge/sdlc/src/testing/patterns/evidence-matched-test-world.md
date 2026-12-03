@@ -243,7 +243,7 @@ runtime, and flakiness for lost or redundant evidence. A test whose claim has
 disappeared or can no longer be discriminated has no coverage value merely by
 remaining in the suite.
 
-[Browser test evidence](../writing-browser-test-evidence.md) distinguishes
+[Browser test evidence](../browser-test-evidence.md) distinguishes
 browser capability from subject scope. [Owned test worlds](owned-test-world.md)
 helps decide who can restore a run when the selected world depends on shared
 services or persistent state.

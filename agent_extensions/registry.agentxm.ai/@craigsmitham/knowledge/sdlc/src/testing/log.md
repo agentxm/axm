@@ -1,5 +1,13 @@
 # Log
 
+## 2026-12-02
+
+- Expanded [Pruning a test suite](pruning-a-test-suite.md) with its objective, desired outcomes, six guiding principles, a stopping rule, and the evidence to include in a pruning PR.
+
+- Renamed the [Browser test evidence](browser-test-evidence.md) reference to match its title.
+
+- Added [Pruning a test suite](pruning-a-test-suite.md) with removal checklists and a worked example of verifying the retained refund-boundary cases.
+
 ## 2026-11-22
 
 - Revised the testing collection around three design decisions: who owns a rule, what must run to expose a failure, and who can recover a test. Distinguished documented testing practices from the collection’s syntheses and worked illustrations.

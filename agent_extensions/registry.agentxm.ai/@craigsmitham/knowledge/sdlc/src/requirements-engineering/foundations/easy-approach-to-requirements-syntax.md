@@ -363,7 +363,7 @@ rather than a grammar error.
 different jobs. An EARS requirement states a rule for every situation matching
 its conditions. A Given–When–Then scenario illustrates one path with concrete
 data. Northbank's `NB-REPLACE-01` witness is one example of the rule, not the
-rule. [Executable specifications](../../software-testing/patterns/executable-specifications.md)
+rule. [Executable specifications](../../testing/patterns/executable-specifications.md)
 owns when a rule earns an executable witness.
 
 **User stories and use cases.** Stories and use cases express actor goals and

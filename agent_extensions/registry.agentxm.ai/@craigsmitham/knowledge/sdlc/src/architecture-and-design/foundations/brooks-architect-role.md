@@ -145,7 +145,7 @@ discussable:
 > reservation; it does not silently turn confirmation back into a request.
 
 Examples can then become witnesses to the accepted rule through
-[Executable specifications](../../software-testing/patterns/executable-specifications.md).
+[Executable specifications](../../testing/patterns/executable-specifications.md).
 A passing example establishes only what it observes. The wider design still
 needs examination for gaps and contradictions, and the relationship between
 the examples and the authoritative statement must survive change.

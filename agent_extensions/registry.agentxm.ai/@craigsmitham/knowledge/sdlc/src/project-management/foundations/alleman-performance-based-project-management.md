@@ -311,7 +311,7 @@ A project can gather evidence at several points between accepting a
 requirement and putting the capability into service. Consider what each
 result tells the people funding the work.[^overview]
 
-[Executable specifications](../../software-testing/patterns/executable-specifications.md)
+[Executable specifications](../../testing/patterns/executable-specifications.md)
 can supply part of the evidence of accomplishment. Work items
 coordinate the changes that travel toward delivery. Neither a passing example
 nor a closed ticket automatically establishes the whole project capability.

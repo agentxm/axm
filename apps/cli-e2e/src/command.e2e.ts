@@ -21,33 +21,6 @@ function getOutput(result: { stdout: string; stderr: string }): string {
 const terminalControlPattern = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007]*(?:\u0007|\u001b\\))/u;
 
 describe("axm (root command)", () => {
-  describe("without arguments", () => {
-    it("exits with code 0", async () => {
-      const result = await runCli([]);
-
-      expect(result.exitCode).toBe(0);
-    });
-
-    it("displays available commands", async () => {
-      const result = await runCli([]);
-      const output = getOutput(result);
-
-      expect(output).toContain("setup");
-      expect(output).toContain("skills");
-    });
-  });
-
-  describe("--help", () => {
-    it("displays the same help information as running without arguments", async () => {
-      const resultNoArgs = await runCli([]);
-      const resultWithHelp = await runCli(["--help"]);
-
-      expect(resultWithHelp.exitCode).toBe(0);
-      // Both should display the same help content
-      expect(getOutput(resultWithHelp)).toBe(getOutput(resultNoArgs));
-    });
-  });
-
   describe("help", () => {
     it("lists help topics without top-level command help", async () => {
       const resultWithHelp = await runCli(["help"]);
@@ -119,8 +92,6 @@ describe("axm (root command)", () => {
 
 describe("global text-output policy", () => {
   it.each([
-    { name: "non-TTY stdout", env: {} },
-    { name: "NO_COLOR", env: { NO_COLOR: "1" } },
     { name: "FORCE_COLOR=0", env: { FORCE_COLOR: "0" } },
     { name: "CI", env: { CI: "1" } },
     { name: "TERM=dumb", env: { TERM: "dumb" } },
@@ -342,11 +313,12 @@ describe("axm instructions", () => {
 });
 
 describe("main CLI help", () => {
-  it("shows the extended root help surface", async () => {
+  it("shows the same plain root help with no arguments and with --help", async () => {
     const result = await runCli([]);
     const output = getOutput(result);
 
     expect(result.exitCode).toBe(0);
+    expect(output).toContain("setup");
     expect(output).toContain("Agent Extension Manager");
     expect(output).toContain("START HERE");
     expect(output).toContain("EXTENSION TYPES");
@@ -361,6 +333,13 @@ describe("main CLI help", () => {
     expect(output).toContain("packs");
     expect(output).toContain("mcps");
     expect(output).toContain("agents");
+
+    // The default runner pipes both streams and sets NO_COLOR=1.
+    const help = await runCli(["--help"]);
+    expect(help.exitCode).toBe(0);
+    expect(getOutput(help)).toBe(output);
+    expect(help.stdout).not.toMatch(terminalControlPattern);
+    expect(help.stderr).not.toMatch(terminalControlPattern);
   });
 
   it.each([

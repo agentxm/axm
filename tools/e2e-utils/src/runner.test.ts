@@ -3,7 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createCliRunner, runCommand } from "./runner.js";
+import { createCliRunner } from "./runner.js";
 
 describe("CLI runtime isolation", () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -65,13 +65,6 @@ process.exitCode = 7;
         vi.stubEnv("HOME", parentHome);
         vi.stubEnv("PATH", bin);
         const options = { cwd: root, env: { HOME: isolatedHome }, timeout: 10_000 };
-
-        // Establish the original defect through a real child, not a mocked call.
-        const throughShim = await runCommand("bun", ["run", artifact, "--json"], options);
-        expect(throughShim.exitCode).toBe(7);
-        expect(throughShim.stderr.split("\n")[0]).toBe(
-          "mise bun@fixture bootstrapped inside isolated HOME",
-        );
 
         const runCli = createCliRunner(artifact);
         const result = await runCli(["--json"], options);

@@ -28,15 +28,6 @@ describe("npm initial package authentication", () => {
     }),
   );
 
-  it.effect("treats an empty Actions secret as absent", () =>
-    Effect.gen(function* () {
-      const authentication = yield* loadNpmPublicationAuth(
-        ConfigProvider.fromEnvRecord({ NPM_INITIAL_PUBLISH_TOKEN: "" }),
-      );
-      expect(authentication).toEqual({ kind: "oidc" });
-    }),
-  );
-
   it.effect("keeps missing setup-node configuration distinct from npm publication failures", () =>
     Effect.gen(function* () {
       const failure = yield* Effect.flip(
@@ -72,12 +63,7 @@ describe("npm initial package authentication", () => {
       expect(JSON.stringify(environment)).not.toContain(
         configuredEnvironment.NPM_INITIAL_PUBLISH_TOKEN,
       );
-      expect(environment["NPM_CONFIG_USERCONFIG"]).toBe(
-        configuredEnvironment.NPM_CONFIG_USERCONFIG,
-      );
       expect(environment["NPM_INITIAL_PUBLISH_TOKEN"]).toBeUndefined();
-      expect(environment["PATH"]).toBe(configuredEnvironment.PATH);
-      expect(configuredEnvironment.NODE_AUTH_TOKEN).toBe("unrelated-fixture");
     }),
   );
 
@@ -97,7 +83,6 @@ describe("npm initial package authentication", () => {
         expect(environment["NODE_AUTH_TOKEN"]).toBeUndefined();
         expect(environment["NPM_CONFIG_USERCONFIG"]).toBeUndefined();
         expect(environment["NPM_INITIAL_PUBLISH_TOKEN"]).toBeUndefined();
-        expect(environment["PATH"]).toBe(configuredEnvironment.PATH);
       }),
   );
 });

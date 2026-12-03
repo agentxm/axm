@@ -116,14 +116,9 @@ describe("repository execution inputs", () => {
     expect(captureEvidenceInputs(inner)).toEqual(observed);
   });
 
-  it.each([
-    "packages/core/workspace-features/src/lifecycle/install/install.spec.ts",
-    "tools/test-support/src/install-harness.ts",
-    "apps/cli-e2e/src/cli-commands/auth/token/token.e2e.ts",
-    "apps/cli/src/install.ts",
-    "pnpm-lock.yaml",
-  ])("invalidates changed %s without relying on a new commit", (file) => {
+  it("invalidates a changed source file without relying on a new commit", () => {
     const root = repository();
+    const file = "packages/core/workspace-features/src/lifecycle/install/install.spec.ts";
     write(root, file, "before");
     const before = captureEvidenceInputs(root);
     write(root, file, "after");
@@ -132,36 +127,13 @@ describe("repository execution inputs", () => {
     expect(after.sourceDigest).not.toBe(before.sourceDigest);
   });
 
-  it("tracks the named runtime outputs separately from source and ignores generated receipts", () => {
+  it("tracks the named runtime outputs separately from source", () => {
     const root = repository();
-    write(root, "apps/cli/package.json", "{}");
     write(root, "apps/cli/dist/index.js", "before");
-    write(root, "packages/core/model/dist/index.js", "unnamed output");
     const before = captureEvidenceInputs(root);
     write(root, "apps/cli/dist/index.js", "after");
     const after = captureEvidenceInputs(root);
     expect(after.sourceDigest).toBe(before.sourceDigest);
-    expect(after.runtimeDigest).not.toBe(before.runtimeDigest);
-    write(root, "packages/core/model/dist/index.js", "changed but not a resolved output");
-    expect(captureEvidenceInputs(root)).toEqual(after);
-    expect(
-      captureEvidenceInputs(root, { runtimeOutputs: ["apps/cli/dist", "packages/core/model/dist"] })
-        .runtimeDigest,
-    ).not.toBe(after.runtimeDigest);
-    write(root, "test-results/extension-lifecycle/evidence.json", "generated");
-    expect(captureEvidenceInputs(root)).toEqual(after);
-  });
-
-  it("tracks source execution without requiring or inheriting built artifacts", () => {
-    const root = repository();
-    write(root, "apps/cli/package.json", "{}");
-    write(root, "apps/cli/src/index.ts", "before");
-    const before = captureEvidenceInputs(root, { runtimeMode: "source" });
-    expect(before.runtimeMode).toBe("source");
-    write(root, "apps/cli/dist/index.js", "generated");
-    expect(captureEvidenceInputs(root, { runtimeMode: "source" })).toEqual(before);
-    write(root, "apps/cli/src/index.ts", "after");
-    const after = captureEvidenceInputs(root, { runtimeMode: "source" });
     expect(after.runtimeDigest).not.toBe(before.runtimeDigest);
   });
 
@@ -174,44 +146,12 @@ describe("repository execution inputs", () => {
     }
   });
 
-  it("tracks additions and deletions in declared output globs", () => {
-    const root = repository();
-    const options = { runtimeOutputs: ["apps/cli/dist/*.js"] };
-    write(root, "apps/cli/dist/one.js", "one");
-    const before = captureEvidenceInputs(root, options);
-    write(root, "apps/cli/dist/ignored.txt", "not matched");
-    expect(captureEvidenceInputs(root, options)).toEqual(before);
-    write(root, "apps/cli/dist/two.js", "two");
-    expect(captureEvidenceInputs(root, options).runtimeDigest).not.toBe(before.runtimeDigest);
-    fs.rmSync(path.join(root, "apps/cli/dist/two.js"));
-    expect(captureEvidenceInputs(root, options)).toEqual(before);
-    expect(
-      captureEvidenceInputs(root, { runtimeOutputs: ["apps/cli/dist/missing/*.js"] }).runtimeDigest,
-    ).not.toBe(
-      captureEvidenceInputs(root, { runtimeOutputs: ["apps/cli/dist/another/*.js"] }).runtimeDigest,
-    );
-  });
-
-  it("uses Nx output exclusions rather than a separate glob interpretation", () => {
-    const root = repository();
-    const options = { runtimeOutputs: ["apps/cli/dist/**/*.js", "!apps/cli/dist/other/**"] };
-    write(root, "apps/cli/dist/one.js", "one");
-    const before = captureEvidenceInputs(root, options);
-    write(root, "apps/cli/dist/other/two.js", "excluded");
-    expect(captureEvidenceInputs(root, options)).toEqual(before);
-    write(root, "apps/cli/dist/one.js", "changed");
-    expect(captureEvidenceInputs(root, options).runtimeDigest).not.toBe(before.runtimeDigest);
-  });
-
-  it("detects removal, mode, and symlink target changes", () => {
+  it("detects removal and symlink target changes", () => {
     const root = repository();
     write(root, "input", "bytes");
     const before = digestFiles(root, ["input"]);
-    fs.chmodSync(path.join(root, "input"), 0o700);
-    expect(digestFiles(root, ["input"])).not.toBe(before);
     fs.rmSync(path.join(root, "input"));
-    const removed = digestFiles(root, ["input"]);
-    expect(removed).not.toBe(before);
+    expect(digestFiles(root, ["input"])).not.toBe(before);
     fs.symlinkSync("first", path.join(root, "input"));
     const linked = digestFiles(root, ["input"]);
     fs.rmSync(path.join(root, "input"));

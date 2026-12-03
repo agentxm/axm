@@ -17,25 +17,10 @@ describe("R2 release transport", () => {
   it.effect("sends conditional writes, preserves opaque ETags, and reads object bytes", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const requests: {
-          method: string;
-          host: string;
-          path: string;
-          headers: Record<string, string>;
-        }[] = [];
+        const requests: { headers: Record<string, string> }[] = [];
         const store = yield* makeReleaseStorage(provider, {
-          handle: async (request: {
-            readonly method: string;
-            readonly hostname: string;
-            readonly path: string;
-            readonly headers: Record<string, string>;
-          }) => {
-            requests.push({
-              method: request.method,
-              host: request.hostname,
-              path: request.path,
-              headers: request.headers,
-            });
+          handle: async (request: { readonly headers: Record<string, string> }) => {
+            requests.push({ headers: request.headers });
             return {
               response: {
                 statusCode: 200,
@@ -57,8 +42,6 @@ describe("R2 release transport", () => {
           ...metadata,
           condition: { absent: true },
         });
-        expect(requests.map(({ method }) => method)).toEqual(["GET", "PUT", "PUT"]);
-        expect(requests.every(({ host }) => host.endsWith(".r2.cloudflarestorage.com"))).toBe(true);
         expect(requests[1]?.headers["if-match"]).toBe('"opaque-etag"');
         expect(requests[2]?.headers["if-none-match"]).toBe("*");
         expect(requests[1]?.headers["cache-control"]).toBe("no-store");

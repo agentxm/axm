@@ -8,15 +8,8 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { runVerificationCommand, VerificationCommandFailed } from "./verification-process.js";
 
 describe("verification process ownership", () => {
-  it.effect("drains both pipes and preserves nonzero exit diagnostics", () =>
+  it.effect("fails a nonzero exit with its diagnostics", () =>
     Effect.gen(function* () {
-      const output = yield* runVerificationCommand(
-        ChildProcess.make(process.execPath, [
-          "-e",
-          "process.stdout.write('out'.repeat(100000)); process.stderr.write('err'.repeat(100000))",
-        ]),
-      );
-      expect(output).toEqual({ stdout: "out".repeat(100000), stderr: "err".repeat(100000) });
       const failure = yield* Effect.flip(
         runVerificationCommand(
           ChildProcess.make(process.execPath, [

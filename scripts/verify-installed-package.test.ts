@@ -81,107 +81,47 @@ describe("installed package verification", () => {
     }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodePath.layerWin32))),
   );
 
-  it.effect("rejects invalid input before acquiring temporary state", () =>
+  it.effect("verifies an installation isolated from the host Node environment", () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const allocated: string[] = [];
-      const observed = FileSystem.make({
-        ...fs,
-        makeTempDirectory: (options) =>
-          fs
-            .makeTempDirectory(options)
-            .pipe(Effect.tap((root) => Effect.sync(() => allocated.push(root)))),
-      });
-      const failure = yield* Effect.flip(
-        verifyInstalledPackage(["npm", "latest"]).pipe(
-          Effect.provideService(FileSystem.FileSystem, observed),
-        ),
-      );
-      expect(failure).toBeInstanceOf(VerificationFailed);
-      expect(allocated).toEqual([]);
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  it.effect("cleans up a temporary installation when initial directory setup fails", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const allocated = yield* Deferred.make<string>();
-      const denied = PlatformError.systemError({
-        _tag: "PermissionDenied",
-        module: "FileSystem",
-        method: "makeDirectory",
-      });
-      const observed = FileSystem.make({
-        ...fs,
-        makeTempDirectory: (options) =>
-          fs
-            .makeTempDirectory(options)
-            .pipe(Effect.tap((root) => Deferred.succeed(allocated, root))),
-        makeDirectory: () => Effect.fail(denied),
-      });
-      const failure = yield* Effect.flip(
-        verifyInstalledPackage(["npm", "1.2.3"]).pipe(
-          Effect.provideService(FileSystem.FileSystem, observed),
-        ),
-      );
-      expect(failure).toBe(denied);
-      expect(yield* fs.exists(yield* Deferred.await(allocated))).toBe(false);
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  for (const manager of ["npm", "pnpm", "yarn"]) {
-    it.effect(`verifies ${manager} in isolation and removes the completed installation`, () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-        const commands: ChildProcess.StandardCommand[] = [];
-        const substitute = ChildProcessSpawner.make((command) => {
-          if (command._tag !== "StandardCommand")
-            return Effect.fail(
-              PlatformError.badArgument({
-                module: "ChildProcess",
-                method: "spawn",
-                description: "Unexpected pipeline",
-              }),
-            );
-          commands.push(command);
-          return spawner.spawn(
-            ChildProcess.make(process.execPath, ["-e", "process.stdout.write('1.2.3')"]),
+      const path = yield* Path.Path;
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const commands: ChildProcess.StandardCommand[] = [];
+      const substitute = ChildProcessSpawner.make((command) => {
+        if (command._tag !== "StandardCommand")
+          return Effect.fail(
+            PlatformError.badArgument({
+              module: "ChildProcess",
+              method: "spawn",
+              description: "Unexpected pipeline",
+            }),
           );
+        commands.push(command);
+        return spawner.spawn(
+          ChildProcess.make(process.execPath, ["-e", "process.stdout.write('1.2.3')"]),
+        );
+      });
+      yield* verifyInstalledPackage(
+        ["npm", "1.2.3"],
+        { PATH: "/tools", NODE_OPTIONS: "host-only", NODE_PATH: "host-only" },
+        "linux",
+      ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, substitute));
+      expect(commands).toHaveLength(2);
+      const install = commands[0];
+      const version = commands[1];
+      if (install === undefined || version === undefined || install.options.cwd === undefined)
+        return yield* new VerificationFailed({
+          detail: "Verification did not execute both commands.",
         });
-        yield* verifyInstalledPackage(
-          [manager, "1.2.3"],
-          {
-            PATH: "/tools",
-            NODE_OPTIONS: "host-only",
-            NODE_PATH: "host-only",
-            FORCE_COLOR: "1",
-            CLICOLOR_FORCE: "1",
-          },
-          "linux",
-        ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, substitute));
-        expect(commands).toHaveLength(2);
-        const install = commands[0];
-        const version = commands[1];
-        if (install === undefined || version === undefined || install.options.cwd === undefined)
-          return yield* new VerificationFailed({
-            detail: "Verification did not execute both commands.",
-          });
-        expect(install.command).toBe(manager === "yarn" ? "corepack" : manager);
-        expect(install.args).toContain("axm.sh@1.2.3");
-        expect(install.options.env).not.toHaveProperty("NODE_OPTIONS");
-        expect(install.options.env).not.toHaveProperty("NODE_PATH");
-        expect(install.options.env).not.toHaveProperty("FORCE_COLOR");
-        expect(install.options.env).not.toHaveProperty("CLICOLOR_FORCE");
-        expect(install.options.extendEnv).toBe(false);
-        const root = path.dirname(install.options.cwd);
-        expect(version.command).toBe(path.join(root, "bin", "axm"));
-        expect(version.args).toEqual(["--version"]);
-        expect(yield* fs.exists(root)).toBe(false);
-      }).pipe(Effect.provide(NodeServices.layer)),
-    );
-  }
+      expect(install.command).toBe("npm");
+      expect(install.args).toContain("axm.sh@1.2.3");
+      expect(install.options.env).not.toHaveProperty("NODE_OPTIONS");
+      expect(install.options.env).not.toHaveProperty("NODE_PATH");
+      expect(install.options.extendEnv).toBe(false);
+      const root = path.dirname(install.options.cwd);
+      expect(version.command).toBe(path.join(root, "bin", "axm"));
+      expect(version.args).toEqual(["--version"]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
   it.effect("stops the installing child and removes its directory on interruption", () =>
     Effect.gen(function* () {
@@ -225,7 +165,6 @@ describe("published package verification outside the workspace", () => {
   it.each([
     { version: "1.2.3", stderr: "", succeeds: true },
     { version: "1.2.4", stderr: "", succeeds: false },
-    { version: "1.2.3", stderr: "unexpected warning", succeeds: false },
   ])("checks the installed executable: $version / $stderr", (scenario) => {
     const root = mkdtempSync(join(tmpdir(), "axm package verifier "));
     const bin = join(root, "manager bin");

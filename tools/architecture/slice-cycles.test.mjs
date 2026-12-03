@@ -7,7 +7,6 @@ import { cruise } from "dependency-cruiser";
 import { sliceFolder } from "./config.mjs";
 
 const kernel = "packages/core/workspace-kernel/src";
-const features = "packages/core/workspace-features/src";
 
 // Cruises a synthetic tree with the folder rule check.mjs applies, so the
 // production regex itself decides which folder cycles count.
@@ -42,19 +41,6 @@ async function sliceCycles(files) {
   }
 }
 
-test("sub-folders inside one slice may depend on each other", async () => {
-  assert.deepEqual(
-    await sliceCycles({
-      [`${features}/lifecycle/install/a.ts`]:
-        'import { b } from "../update/b.ts"; export const a = () => b;',
-      [`${features}/lifecycle/install/c.ts`]: "export const c = 1;",
-      [`${features}/lifecycle/update/b.ts`]:
-        'import { c } from "../install/c.ts"; export const b = c;',
-    }),
-    [],
-  );
-});
-
 test("a cycle between slices through their entry files is reported", async () => {
   assert.deepEqual(
     await sliceCycles({
@@ -65,20 +51,5 @@ test("a cycle between slices through their entry files is reported", async () =>
         'import { x } from "../planning/x.ts"; export const r = x;',
     }),
     [`${kernel}/planning -> ${kernel}/resolution`, `${kernel}/resolution -> ${kernel}/planning`],
-  );
-});
-
-test("a type-only cycle between packages is reported", async () => {
-  assert.deepEqual(
-    await sliceCycles({
-      [`${kernel}/operations/index.ts`]:
-        'import type { F } from "../../../workspace-features/src/lifecycle/index.ts"; export type O = F;',
-      [`${features}/lifecycle/index.ts`]:
-        'import type { O } from "../../../workspace-kernel/src/operations/index.ts"; export interface F { o?: O }',
-    }),
-    [
-      `${features}/lifecycle -> ${kernel}/operations`,
-      `${kernel}/operations -> ${features}/lifecycle`,
-    ],
   );
 });

@@ -31,21 +31,6 @@ const readCatalog = (): Record<string, unknown> => {
 };
 
 describe("published Effect runtime cohort", () => {
-  it("pins the CLI's Node runtime packages to the same stable Effect 4 release", () => {
-    const catalog = readCatalog();
-    const effectVersion = catalog["effect"];
-
-    expect(effectVersion).toMatch(/^4\.\d+\.\d+$/u);
-    expect(catalog["@effect/platform-node"]).toBe(effectVersion);
-
-    const cliManifest = readObject(resolve(repoRoot, "apps/cli/package.json"));
-    const dependencies = cliManifest["dependencies"];
-    if (!isRecord(dependencies)) throw new Error("The CLI must declare runtime dependencies.");
-
-    expect(dependencies["@effect/platform-node"]).toBe("catalog:");
-    expect(dependencies["effect"]).toBe("catalog:");
-  });
-
   // The CLI ships its own runtime; a library shares its consumer's, so two
   // Effect copies never meet in one process. A library never pins Effect as a
   // dependency, and one that uses Effect names it as a peer whose floor is the

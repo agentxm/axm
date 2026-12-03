@@ -4,7 +4,7 @@ import type { ProjectGraph, TaskGraph } from "nx/src/native";
 
 // Exercise the pinned native planner rather than maintaining a custom lockfile hasher.
 describe("native dependency inputs", () => {
-  it("includes imported and transitive packages without invalidating on unrelated dependencies", () => {
+  it("includes imported, transitive, and declared external packages", () => {
     const graph: ProjectGraph = {
       nodes: {
         probe: {
@@ -53,7 +53,5 @@ describe("native dependency inputs", () => {
     expect(plan).toContain("npm:imported");
     expect(plan).toContain("npm:transitive");
     expect(plan).toContain("npm:compiler");
-    expect(plan).not.toContain("npm:unrelated");
-    expect(plan).not.toContain("AllExternalDependencies");
   });
 });

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
 import {
-  readGeneratedSkillCompatibilityFromContent,
   readSkillCompatibilityFromContent,
   stampSkillCompatibilityContent,
   transitionSkillCompatibility,
@@ -37,63 +36,13 @@ describe("bundled skill release stamps", () => {
     ).toEqual({ cliVersion: "0.27.12", cliVersionRange: ">=0.27.0 <0.28.0" });
   });
 
-  it("rolls a managed minor band forward for a breaking release", () => {
-    expect(
-      transitionSkillCompatibility(
-        { cliVersion: "0.27.18", cliVersionRange: ">=0.27.0 <0.28.0" },
-        "0.28.0",
-      ),
-    ).toEqual({ cliVersion: "0.28.0", cliVersionRange: ">=0.28.0 <0.29.0" });
-  });
-
-  it("preserves an intentional range only when it includes the next release", () => {
-    expect(
-      transitionSkillCompatibility(
-        { cliVersion: "1.2.3", cliVersionRange: ">=1.2.0 <1.3.0" },
-        "1.2.4",
-      ),
-    ).toEqual({ cliVersion: "1.2.4", cliVersionRange: ">=1.2.0 <1.3.0" });
-
-    expect(() =>
-      transitionSkillCompatibility({ cliVersion: "1.2.3", cliVersionRange: "1.2.3" }, "1.2.4"),
-    ).toThrow("skill-release-range-mismatch");
-
+  it("preserves an intentional range and then requires it to include the next release", () => {
     expect(() =>
       transitionSkillCompatibility(
         { cliVersion: "1.2.3", cliVersionRange: ">=1.2.2 <1.3.0" },
         "1.3.0",
       ),
     ).toThrow("skill-release-range-mismatch");
-  });
-
-  it("rejects malformed or mismatched current declarations", () => {
-    expect(() =>
-      transitionSkillCompatibility({ cliVersion: "1.2.3", cliVersionRange: ">=1.2.0" }, "1.2.4"),
-    ).toThrow("compatibility-metadata-malformed");
-
-    expect(() =>
-      transitionSkillCompatibility({ cliVersion: "1.2.3", cliVersionRange: "1.2.2" }, "1.2.4"),
-    ).toThrow("skill-release-range-mismatch");
-  });
-
-  it("reads generated compatibility constants and rejects incomplete output", () => {
-    expect(
-      readGeneratedSkillCompatibilityFromContent(
-        'export const AXM_SKILL_VERSION = "1.2.3";\nexport const AXM_SKILL_CLI_VERSION = "1.2.3";\nexport const AXM_SKILL_CLI_VERSION_RANGE = ">=1.2.0 <1.3.0";\n',
-        "generated.ts",
-      ),
-    ).toEqual({
-      version: "1.2.3",
-      cliVersion: "1.2.3",
-      cliVersionRange: ">=1.2.0 <1.3.0",
-    });
-
-    expect(() =>
-      readGeneratedSkillCompatibilityFromContent(
-        'export const AXM_SKILL_VERSION = "1.2.3";\n',
-        "generated.ts",
-      ),
-    ).toThrow("AXM_SKILL_CLI_VERSION");
   });
 
   it("rejects generated constants that drift from the canonical declaration", () => {

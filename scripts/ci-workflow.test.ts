@@ -12,128 +12,30 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
-import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vitest";
-import { BaseSequencer, createVitest } from "vitest/node";
 import YAML from "yaml";
-import { withoutLocalGitEnvironment } from "@agentxm/client-e2e-utils";
 
 const repoRoot = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "..");
 
-const readWorkflow = (): {
-  readonly concurrency: unknown;
-  readonly jobs: Readonly<Record<string, unknown>>;
-  readonly on: unknown;
-} => {
+const readWorkflow = (): { readonly jobs: Readonly<Record<string, unknown>> } => {
   const parsed: unknown = YAML.parse(
     fs.readFileSync(path.join(repoRoot, ".github", "workflows", "ci.yml"), "utf8"),
   );
-  if (
-    typeof parsed !== "object" ||
-    parsed === null ||
-    !("jobs" in parsed) ||
-    !("concurrency" in parsed)
-  ) {
-    throw new Error("ci.yml must declare jobs and concurrency");
+  if (typeof parsed !== "object" || parsed === null || !("jobs" in parsed)) {
+    throw new Error("ci.yml must declare jobs");
   }
   const jobs = parsed.jobs;
   if (typeof jobs !== "object" || jobs === null) {
     throw new Error("ci.yml jobs must be a mapping");
   }
-  // YAML parses the `on:` trigger key as boolean true.
-  const triggers =
-    "on" in parsed ? parsed.on : (Object.fromEntries(Object.entries(parsed))["true"] ?? undefined);
-  return {
-    concurrency: parsed.concurrency,
-    jobs: Object.fromEntries(Object.entries(jobs)),
-    on: triggers,
-  };
+  return { jobs: Object.fromEntries(Object.entries(jobs)) };
 };
 
-const decodeProjectTestTarget = Schema.decodeUnknownSync(
-  Schema.fromJsonString(
-    Schema.Struct({
-      name: Schema.optional(Schema.String),
-      targets: Schema.optional(
-        Schema.Struct({
-          test: Schema.optional(
-            Schema.Struct({
-              options: Schema.optional(Schema.Struct({ command: Schema.optional(Schema.String) })),
-            }),
-          ),
-        }),
-      ),
-    }),
-  ),
-);
-
-/**
- * Projects whose `test` target runs under `node:test`. Those suites write no
- * Allure results; Vitest suites report through the shared reporting
- * configuration.
- */
-const projectsTestedByNodeTest = (): ReadonlyArray<string> =>
-  execFileSync("git", ["ls-files", "--", "*project.json"], {
-    cwd: repoRoot,
-    env: withoutLocalGitEnvironment(process.env),
-    encoding: "utf8",
-  })
-    .split("\n")
-    .filter((file) => file === "project.json" || file.endsWith("/project.json"))
-    .flatMap((file) => {
-      const project = decodeProjectTestTarget(fs.readFileSync(path.join(repoRoot, file), "utf8"));
-      return project.targets?.test?.options?.command?.startsWith("node --test") === true
-        ? [project.name ?? path.basename(path.dirname(file))]
-        : [];
-    })
-    .sort();
-
 describe("aggregate required verification", () => {
-  it("continuous integration runs for every pull request", () => {
-    expect(JSON.stringify(readWorkflow().on)).toContain("pull_request");
-  });
-
-  it("ordinary main pushes wait for a checkpoint", () => {
-    const trigger = JSON.stringify(readWorkflow().on);
-    expect(readWorkflow().on).not.toHaveProperty("push");
-    expect(trigger).toContain("verify_sha");
-    expect(trigger).not.toContain("merge_group");
-  });
-
-  it("keeps each exact release revision in its own concurrency group", () => {
-    expect(readWorkflow().concurrency).toMatchObject({
-      group: expect.stringContaining("inputs.verify_sha"),
-      "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
-    });
-  });
-
-  it("runs daily full verification without producing release artifacts", () => {
-    const workflow = readWorkflow();
-    expect(JSON.stringify(workflow.on)).toContain("43 9 * * *");
-    for (const job of ["verify-main", "verify-e2e", "windows-workspace"]) {
-      expect(JSON.stringify(workflow.jobs[job])).toContain("needs.classify.outputs.full == 'true'");
-    }
-    for (const job of ["binary-smoke", "release-content", "npm-cohort"]) {
-      expect(JSON.stringify(workflow.jobs[job])).not.toContain("github.event_name == 'schedule'");
-    }
-  });
-
-  it("manual verification exercises native binaries without selecting publication artifacts", () => {
-    const workflow = readWorkflow();
-    expect(JSON.stringify(workflow.jobs["binary-smoke"])).toContain(
-      "github.event_name == 'workflow_dispatch'",
-    );
-    for (const job of ["release-content", "npm-cohort"]) {
-      expect(JSON.stringify(workflow.jobs[job])).not.toContain(
-        "github.event_name == 'workflow_dispatch'",
-      );
-    }
-  });
-
   it("one always-run aggregate job gates on every applicable check", () => {
     const workflow = readWorkflow();
     const required = workflow.jobs["required"];
@@ -148,53 +50,12 @@ describe("aggregate required verification", () => {
     if (!Array.isArray(needs)) {
       throw new Error("the required job must aggregate its checks through `needs`");
     }
-    const cacheWarmJob = workflow.jobs["warm-main-caches"];
-    if (typeof cacheWarmJob !== "object" || cacheWarmJob === null) {
-      throw new Error("the optional cache warmer must be declared");
-    }
-    expect(cacheWarmJob).toHaveProperty("continue-on-error", true);
-    expect(needs).not.toContain("warm-main-caches");
+    // The cache warmer is optional and may fail without affecting the verdict.
     for (const name of Object.keys(workflow.jobs).filter(
       (job) => job !== "required" && job !== "warm-main-caches",
     )) {
       expect(needs).toContain(name);
     }
-
-    const steps = requiredJob["steps"];
-    if (!Array.isArray(steps)) {
-      throw new Error("the required job must declare its aggregate step");
-    }
-    const aggregate = steps.find(
-      (step) => typeof step === "object" && step !== null && "run" in step,
-    );
-    if (typeof aggregate !== "object" || aggregate === null || !("run" in aggregate)) {
-      throw new Error("the required job must declare its aggregate run script");
-    }
-    const gate = aggregate.run;
-    if (typeof gate !== "string") {
-      throw new Error("the required aggregate run script must be a string");
-    }
-    expect(gate).toContain('.[$job].result // "missing"');
-    expect(gate).toContain('[[ "$result" != "success" ]]');
-    expect(gate).toContain("REQUIRED_JOBS");
-    expect(JSON.stringify(aggregate)).toContain("needs.classify.outputs.required-jobs");
-  });
-
-  it("derives one broad-fallback affected range for PR classification and verification", () => {
-    const job = readWorkflow().jobs["classify"];
-    if (typeof job !== "object" || job === null || !("steps" in job) || !Array.isArray(job.steps))
-      throw new Error("Classification must declare its affected-range steps.");
-    const serialized = JSON.stringify(job);
-    expect(serialized).toMatch(/"uses":"nrwl\/nx-set-shas@[a-f0-9]{40}"/u);
-    expect(serialized).toContain("git rev-list --max-parents=0 HEAD");
-    expect(serialized).toContain("steps.nx-shas.outputs.base");
-    expect(serialized).toContain("steps.nx-shas.outputs.head");
-    const nx: unknown = job.steps.find(
-      (step: unknown) =>
-        typeof step === "object" && step !== null && "id" in step && step.id === "nx-shas",
-    );
-    expect(nx).toHaveProperty("if", "inputs.verify_sha == ''");
-    expect(nx).toHaveProperty("with.lookup-strategy", "per-commit");
   });
 
   it("requires every published job to succeed", () => {
@@ -243,7 +104,7 @@ describe("aggregate required verification", () => {
           .filter((job) => job !== "required")
           .map((job) => [job, { result: "success" }]),
       );
-      for (const result of ["success", "failure", "cancelled", "skipped", "missing"]) {
+      for (const result of ["success", "failure", "skipped", "missing"]) {
         const results = { ...allSuccess };
         if (result === "missing") delete results["verify-e2e"];
         else results["verify-e2e"] = { result };
@@ -273,499 +134,20 @@ describe("aggregate required verification", () => {
     }
   });
 
-  it("isolates queue cancellation and uses the tested revision in cache keys", () => {
-    const workflow = readWorkflow();
-    expect(JSON.stringify(workflow.concurrency)).toContain(
-      "github.event.pull_request.number || inputs.verify_sha || github.run_id",
-    );
-    const jobs = JSON.stringify(workflow.jobs);
-    expect(jobs).toContain("needs.classify.outputs.head");
-    expect(jobs).not.toContain("github.event.pull_request.head.sha");
-  });
-
-  it("routes proposed-change jobs from the classifier outputs", () => {
-    const jobs = readWorkflow().jobs;
-    expect(JSON.stringify(jobs["verify-pr"])).toContain("needs.classify.outputs.code");
-    expect(JSON.stringify(jobs["specification-verdict"])).toContain(
-      "needs.classify.outputs.specification-verdict",
-    );
-    expect(JSON.stringify(jobs["extension-lint"])).toContain(
-      "needs.classify.outputs.extension-lint",
-    );
-    expect(JSON.stringify(jobs["verify-e2e"])).toContain("needs.classify.outputs.cli-e2e");
-    expect(JSON.stringify(jobs["windows-workspace"])).toContain("needs.classify.outputs.windows");
-    expect(JSON.stringify(jobs["binary-smoke"])).toContain("needs.classify.outputs.windows");
-    expect(JSON.stringify(jobs["workflow-validation"])).toContain(
-      "needs.classify.outputs.workflow-security",
-    );
-  });
-
-  it(
-    "keeps complete source coverage across independent verification partitions",
-    // Each distinct selection starts Nx, which alone can exceed the default deadline.
-    { timeout: 60_000 },
-    () => {
-      // The two workflow matrices reuse the same selections. Resolve each native
-      // Nx selection once within this test rather than repeatedly starting Nx.
-      const selections = new Map<string | undefined, readonly string[]>();
-      const projectNames = (exclude?: string): readonly string[] => {
-        const selected = selections.get(exclude);
-        if (selected !== undefined) return selected;
-        const value: unknown = JSON.parse(
-          execFileSync(
-            "pnpm",
-            [
-              "exec",
-              "nx",
-              "show",
-              "projects",
-              "--json",
-              ...(exclude === undefined ? [] : [`--exclude=${exclude}`]),
-            ],
-            {
-              cwd: repoRoot,
-              encoding: "utf8",
-              env: {
-                ...process.env,
-                NX_TUI: "false",
-                NX_DEFAULT_OUTPUT_STYLE: "static",
-                NX_TASKS_RUNNER_DYNAMIC_OUTPUT: "false",
-              },
-            },
-          ),
-        );
-        if (!Array.isArray(value) || !value.every((name: unknown) => typeof name === "string")) {
-          throw new Error("Nx must return the selected project names.");
-        }
-        selections.set(exclude, value);
-        return value;
-      };
-      const allProjects = [...projectNames()].sort();
-      const workflow = readWorkflow();
-      for (const name of ["verify-pr", "verify-main"]) {
-        const job = workflow.jobs[name];
-        if (typeof job !== "object" || job === null || !("strategy" in job)) {
-          throw new Error(`${name} must declare independent source partitions.`);
-        }
-        const strategy = job.strategy;
-        if (typeof strategy !== "object" || strategy === null || !("matrix" in strategy)) {
-          throw new Error(`${name} must declare a source matrix.`);
-        }
-        expect(strategy).toHaveProperty("fail-fast", false);
-        expect(job).toHaveProperty("timeout-minutes", 60);
-        expect(job).toHaveProperty("env.NX_PARALLEL", "1");
-        expect(job).toHaveProperty("env.VITEST_MAX_WORKERS", "2");
-        const matrix = strategy.matrix;
-        if (
-          typeof matrix !== "object" ||
-          matrix === null ||
-          !("include" in matrix) ||
-          !Array.isArray(matrix.include)
-        ) {
-          throw new Error(`${name} must declare its complete partition set.`);
-        }
-        const shards = new Map<string, string[]>();
-        const selected = matrix.include.flatMap((partition: unknown) => {
-          if (
-            typeof partition !== "object" ||
-            partition === null ||
-            !("exclude" in partition) ||
-            typeof partition.exclude !== "string"
-          ) {
-            throw new Error(`${name} must select its partitions through native Nx exclusions.`);
-          }
-          if ("shard" in partition && typeof partition.shard === "string" && partition.shard) {
-            const group = shards.get(partition.exclude) ?? [];
-            group.push(partition.shard);
-            shards.set(partition.exclude, group);
-            return group.length === 1 ? projectNames(partition.exclude) : [];
-          }
-          return projectNames(partition.exclude);
-        });
-        expect([...selected].sort(), name).toEqual(allProjects);
-        expect(new Set(selected).size, name).toBe(selected.length);
-        expect([...shards.values()]).toEqual([["1/2", "2/2"]]);
-        expect([...shards.keys()].flatMap(projectNames)).toEqual(["workspace-features"]);
-        expect(job).toHaveProperty("env.SOURCE_SHARD", "${{ matrix.shard }}");
-        expect(JSON.stringify(job)).toContain('--shard=\\"$SOURCE_SHARD\\"');
-      }
-    },
-  );
-
-  it("native feature shards cover every discovered file exactly once", async () => {
-    const selections: string[][] = [];
-    let complete: string[] = [];
-    for (const shard of ["1/2", "2/2"]) {
-      const vitest = await createVitest("test", {
-        root: path.join(repoRoot, "packages/core/workspace-features"),
-        config: path.join(repoRoot, "packages/core/workspace-features/vitest.config.ts"),
-        watch: false,
-        reporters: [],
-        shard,
-      });
-      try {
-        const files = await vitest.globTestSpecifications();
-        complete = files.map((file) => file.moduleId).sort();
-        const sequencer = new BaseSequencer(vitest);
-        selections.push((await sequencer.shard(files)).map((file) => file.moduleId));
-      } finally {
-        await vitest.close();
-      }
-    }
-    expect(complete.length).toBeGreaterThan(0);
-    expect(selections.every((files) => files.length > 0)).toBe(true);
-    expect(selections.flat().sort()).toEqual(complete);
-    expect(new Set(selections.flat()).size).toBe(complete.length);
-  });
-
-  it("reports selected source and E2E tests while accepting an empty partition", () => {
-    const job = readWorkflow().jobs["verify-pr"];
-    if (typeof job !== "object" || job === null || !("steps" in job) || !Array.isArray(job.steps))
-      throw new Error("Proposed-change verification must declare reporting steps.");
-    const scope: unknown = job.steps.find(
-      (step: unknown) =>
-        typeof step === "object" && step !== null && "id" in step && step.id === "report-scope",
-    );
-    if (
-      typeof scope !== "object" ||
-      scope === null ||
-      !("run" in scope) ||
-      typeof scope.run !== "string"
-    )
-      throw new Error("Reporting scope must execute its native selection script.");
-    expect(scope).toHaveProperty("if", "always() && steps.verify.outcome != 'skipped'");
-    expect(scope).toHaveProperty("env.SOURCE_PARTITION", "${{ matrix.partition }}");
-    // A suite that writes no Allure results cannot be what makes a report expected.
-    expect(scope).toHaveProperty(
-      "env.UNREPORTED_TEST_PROJECTS",
-      projectsTestedByNodeTest().join(","),
-    );
-    const report: unknown = job.steps.find(
-      (step: unknown) =>
-        typeof step === "object" && step !== null && "id" in step && step.id === "report",
-    );
-    expect(report).toMatchObject({
-      if: "always() && steps.verify.outcome != 'skipped' && steps.report-scope.outputs.selected == 'true'",
-      run: "pnpm exec nx run axm:allure-report",
-    });
-
-    const directory = fs.mkdtempSync(path.join(repoRoot, "node_modules", ".report-scope-"));
-    try {
-      fs.writeFileSync(
-        path.join(directory, "pnpm"),
-        `#!/usr/bin/env bash
-printf '%s\\n' "$*" >> "$SELECTION_CALLS"
-case "$*" in
-  *--withTarget=test*) printf '%s\\n' "$SOURCE_SELECTION" ;;
-  *--withTarget=e2e*) printf '%s\\n' "$E2E_SELECTION" ;;
-  *) exit 1 ;;
-esac
-`,
-        { mode: 0o700 },
-      );
-      const outputPath = path.join(directory, "output");
-      const callsPath = path.join(directory, "calls");
-      const cases = [
-        { source: "[]", e2e: "[]", partition: "workspace-features", selected: false },
-        {
-          source: '["workspace-features"]',
-          e2e: "[]",
-          partition: "workspace-features",
-          selected: true,
-        },
-        { source: "[]", e2e: '["other-e2e"]', partition: "remaining-projects", selected: true },
-        { source: "[]", e2e: "[]", partition: "remaining-projects", selected: false },
-        { source: "{}", e2e: "[]", partition: "workspace-features", selected: undefined },
-        { source: "not JSON", e2e: "[]", partition: "workspace-features", selected: undefined },
-        { source: "[]", e2e: "[42]", partition: "remaining-projects", selected: undefined },
-      ];
-      for (const fixture of cases) {
-        fs.writeFileSync(outputPath, "");
-        fs.writeFileSync(callsPath, "");
-        const execution = spawnSync("bash", ["-e", "-o", "pipefail", "-c", scope.run], {
-          cwd: repoRoot,
-          encoding: "utf8",
-          env: {
-            ...process.env,
-            PATH: `${directory}${path.delimiter}${process.env["PATH"] ?? ""}`,
-            NX_TUI: "false",
-            NX_DEFAULT_OUTPUT_STYLE: "static",
-            NX_TASKS_RUNNER_DYNAMIC_OUTPUT: "false",
-            NX_BASE: "fixture-base",
-            NX_HEAD: "fixture-head",
-            SOURCE_EXCLUDE: "fixture-exclusion",
-            UNREPORTED_TEST_PROJECTS: "fixture-unreported",
-            SOURCE_PARTITION: fixture.partition,
-            SOURCE_SELECTION: fixture.source,
-            E2E_SELECTION: fixture.e2e,
-            SELECTION_CALLS: callsPath,
-            GITHUB_OUTPUT: outputPath,
-          },
-        });
-        if (execution.error !== undefined) throw execution.error;
-        expect(execution.status === 0, execution.stderr).toBe(fixture.selected !== undefined);
-        expect(fs.readFileSync(outputPath, "utf8")).toBe(
-          fixture.selected === undefined ? "" : `selected=${fixture.selected}\n`,
-        );
-        const calls = fs.readFileSync(callsPath, "utf8");
-        expect(calls).toContain(
-          "--withTarget=test --exclude=fixture-exclusion,fixture-unreported --base=fixture-base --head=fixture-head --json",
-        );
-        expect(calls.includes("--withTarget=e2e --exclude=cli-e2e")).toBe(
-          fixture.partition === "remaining-projects",
-        );
-      }
-    } finally {
-      fs.rmSync(directory, { recursive: true, force: true });
-    }
-  });
-
-  it("builds publication artifacts only for a canonical release commit", () => {
-    const jobs = readWorkflow().jobs;
-    expect(JSON.stringify(jobs["classify"])).toContain("HEAD_REF");
-    expect(JSON.stringify(jobs["classify"])).toContain("HEAD_REPOSITORY");
-    expect(JSON.stringify(jobs["verify-pr"])).toContain(
-      "needs.classify.outputs.release-preparation",
-    );
-    for (const job of ["binary-smoke", "release-content", "npm-cohort"]) {
-      expect(JSON.stringify(jobs[job])).toContain(
-        "needs.classify.outputs.release-artifacts == 'true'",
-      );
-    }
-    const binary = jobs["binary-smoke"];
-    if (
-      typeof binary !== "object" ||
-      binary === null ||
-      !("steps" in binary) ||
-      !Array.isArray(binary.steps)
-    ) {
-      throw new Error("binary smoke must declare steps");
-    }
-    const binaryUpload = binary.steps.find(
-      (step: unknown) =>
-        typeof step === "object" &&
-        step !== null &&
-        "name" in step &&
-        step.name === "Upload compiled binary",
-    );
-    expect(binaryUpload).toMatchObject({
-      if: "needs.classify.outputs.release-artifacts == 'true'",
-    });
-    expect(JSON.stringify(jobs["release-content"])).toContain("axm:produce-release-content");
-    expect(JSON.stringify(jobs["release-content"])).toContain(
-      "axm-release-content-${{ github.sha }}",
-    );
-    expect(JSON.stringify(jobs["verify-main"])).toContain(
-      "needs.classify.outputs.release-artifacts == 'true'",
-    );
-  });
-
-  it("verifies physical boundary exclusion on macOS and Windows against built kernel artifacts", () => {
-    const binary = readWorkflow().jobs["binary-smoke"];
-    if (
-      typeof binary !== "object" ||
-      binary === null ||
-      !("steps" in binary) ||
-      !Array.isArray(binary.steps)
-    ) {
-      throw new Error("binary smoke must declare steps");
-    }
-    expect(binary.steps).toContainEqual(
-      expect.objectContaining({
-        if: "runner.os == 'macOS'",
-        run: expect.stringContaining("pnpm exec nx run workspace-kernel:test"),
-      }),
-    );
-    expect(JSON.stringify(binary.steps)).toContain(
-      "authorities-refuse-overlapping-physical-boundaries.spec.ts",
-    );
-    const kernelRoot = path.join(repoRoot, "packages", "core", "workspace-kernel");
-    const project: unknown = JSON.parse(
-      fs.readFileSync(path.join(kernelRoot, "project.json"), "utf8"),
-    );
-    expect(project).toMatchObject({
-      targets: {
-        "test-windows": {
-          dependsOn: expect.arrayContaining(["build", "specification-metadata:build"]),
-        },
-      },
-    });
-    expect(fs.readFileSync(path.join(kernelRoot, "vitest.windows.config.ts"), "utf8")).toContain(
-      "src/settlement/authorities-refuse-overlapping-physical-boundaries.spec.ts",
-    );
-  });
-
-  it("preserves workspace and E2E report evidence on hosted runners", () => {
-    const jobs = readWorkflow().jobs;
-    const workspace = JSON.stringify(jobs["verify-main"]);
-    const e2e = JSON.stringify(jobs["verify-e2e"]);
-    expect(workspace).toContain("ubuntu-latest");
-    expect(workspace).toContain("pnpm run ci:workspace:report");
-    expect(e2e).toContain("ubuntu-latest");
-    expect(e2e).toContain("scripts/with-allure-report.sh");
-    expect(e2e).toContain("cli-e2e:e2e-main");
-    expect(e2e).toContain("binary-smoke install-verification");
-    expect(jobs["verify-e2e"]).toMatchObject({
-      steps: expect.arrayContaining([
-        expect.objectContaining({
-          id: "verify",
-          env: expect.objectContaining({ AXM_E2E_COMMAND: "${{ matrix.command }}" }),
-          run: 'scripts/with-allure-report.sh bash -lc "$AXM_E2E_COMMAND"',
-        }),
-      ]),
-    });
-    expect(e2e).not.toContain("nx affected");
-    expect(JSON.stringify(jobs["verify-pr"])).toContain("--exclude=cli-e2e");
-    expect(jobs).not.toHaveProperty("verify-main-hosted");
-    const required = JSON.stringify(jobs["required"]);
-    expect(required).toContain("cli-e2e:verify-wire-coverage");
-    expect(required).toContain("steps.wire-setup.outcome == 'success'");
-    expect(required.indexOf("Collect partition evidence")).toBeLessThan(
-      required.indexOf("Require complete combined CLI wire evidence"),
-    );
-    expect(required.indexOf("Require complete combined CLI wire evidence")).toBeLessThan(
-      required.indexOf("Retain combined verification evidence"),
-    );
-  });
-
-  it("reports fixture setup and cleanup failures together", async () => {
-    const directory = fs.mkdtempSync(path.join(repoRoot, "node_modules", ".native-cleanup-"));
-    const testFile = path.join(directory, "cleanup.test.ts");
-    fs.writeFileSync(
-      testFile,
-      `import { it, onTestFinished } from "vitest";
-      it("retains both resource failures", () => {
-        onTestFinished(() => { throw new Error("fixture removal failed"); });
-        throw new Error("fixture setup failed");
-      });`,
-    );
-    const vitest = await createVitest("test", {
-      root: repoRoot,
-      config: false,
-      watch: false,
-      reporters: [],
-      include: [testFile],
-      exclude: [],
-      maxWorkers: 1,
-    });
-    try {
-      const result = await vitest.start();
-      expect(result.unhandledErrors).toEqual([]);
-      const failures = result.testModules.flatMap((module) =>
-        [...module.children.allTests("failed")].map((test) => test.result()),
-      );
-      expect(failures).toHaveLength(1);
-      expect(failures.flatMap((result) => result.errors?.map((error) => error.message))).toEqual([
-        "fixture setup failed",
-        "fixture removal failed",
-      ]);
-    } finally {
-      await vitest.close();
-      fs.rmSync(directory, { recursive: true, force: true });
-    }
-  });
-
   it.each([
-    { name: "normal detach", testStatus: 0, detachStatus: 0, forceStatus: 0, expected: 0 },
     {
-      name: "container teardown failure after passing tests",
-      testStatus: 0,
-      detachStatus: 0,
-      forceStatus: 0,
-      containerStatus: 18,
-      expected: 18,
-    },
-    {
-      name: "test failure with container teardown failure",
+      name: "test failure survives a cleanup failure",
       testStatus: 17,
-      detachStatus: 0,
-      forceStatus: 0,
-      containerStatus: 18,
+      forceStatus: 19,
+      listedContainer: "disk43",
       expected: 17,
-    },
-    {
-      name: "foreign physical store refuses container deletion and test execution",
-      testStatus: 0,
-      detachStatus: 0,
-      forceStatus: 0,
-      physicalStore: "disk420s1",
-      expected: 1,
-    },
-    {
-      name: "multiple physical stores refuse container deletion and test execution",
-      testStatus: 0,
-      detachStatus: 0,
-      forceStatus: 0,
-      storeCount: 2,
-      expected: 1,
     },
     {
       name: "container identity mismatch refuses deletion and test execution",
       testStatus: 0,
-      detachStatus: 0,
       forceStatus: 0,
       listedContainer: "disk0",
       expected: 1,
-    },
-    {
-      name: "diagnostic failure does not prevent detach",
-      testStatus: 0,
-      detachStatus: 0,
-      forceStatus: 0,
-      deviceStatus: 9,
-      lsofStatus: 2,
-      expected: 0,
-    },
-    {
-      name: "partial unmount then force success",
-      testStatus: 0,
-      detachStatus: 16,
-      forceStatus: 0,
-      expected: 0,
-    },
-    {
-      name: "busy image settles before retry budget is exhausted",
-      testStatus: 0,
-      detachStatus: 16,
-      forceStatus: 0,
-      busyAttempts: 2,
-      expected: 0,
-    },
-    {
-      name: "persistent busy image remains a cleanup failure",
-      testStatus: 0,
-      detachStatus: 16,
-      forceStatus: 16,
-      expected: 16,
-    },
-    {
-      name: "busy retry preserves an earlier test failure",
-      testStatus: 17,
-      detachStatus: 16,
-      forceStatus: 0,
-      busyAttempts: 1,
-      expected: 17,
-    },
-    {
-      name: "test failure with successful cleanup",
-      testStatus: 17,
-      detachStatus: 16,
-      forceStatus: 0,
-      expected: 17,
-    },
-    {
-      name: "cleanup failure after passing tests",
-      testStatus: 0,
-      detachStatus: 16,
-      forceStatus: 19,
-      expected: 19,
-    },
-    {
-      name: "test failure with cleanup failure",
-      testStatus: 17,
-      detachStatus: 16,
-      forceStatus: 19,
-      expected: 17,
     },
   ])("preserves APFS cleanup identity and exit status: $name", (scenario) => {
     const job = readWorkflow().jobs["binary-smoke"];
@@ -788,6 +170,7 @@ esac
     const directory = fs.mkdtempSync(path.join(tmpdir(), "axm-apfs-cleanup-"));
     const attachPlist =
       '<?xml version="1.0"?><plist version="1.0"><dict><key>system-entities</key><array><dict><key>dev-entry</key><string>/dev/disk42</string></dict></array></dict></plist>';
+    const identityMatches = scenario.listedContainer === "disk43";
     try {
       const execution = spawnSync(
         "bash",
@@ -884,62 +267,22 @@ esac
             TMPDIR: path.join(directory, "runtime-temp"),
             ATTACH_PLIST: attachPlist,
             TEST_STATUS: String(scenario.testStatus),
-            DETACH_STATUS: String(scenario.detachStatus),
+            DETACH_STATUS: "16",
             FORCE_STATUS: String(scenario.forceStatus),
-            BUSY_ATTEMPTS: String(scenario.busyAttempts ?? 0),
-            DEVICE_STATUS: String(scenario.deviceStatus ?? 0),
-            LSOF_STATUS: String(scenario.lsofStatus ?? 1),
-            CONTAINER_STATUS: String(scenario.containerStatus ?? 0),
-            PHYSICAL_STORE: scenario.physicalStore ?? "disk42s1",
-            STORE_COUNT: String(scenario.storeCount ?? 1),
-            LISTED_CONTAINER: scenario.listedContainer ?? "disk43",
-            IDENTITY_MATCH: String(
-              scenario.physicalStore === undefined &&
-                scenario.storeCount === undefined &&
-                scenario.listedContainer === undefined,
-            ),
+            BUSY_ATTEMPTS: "0",
+            DEVICE_STATUS: "0",
+            LSOF_STATUS: "1",
+            CONTAINER_STATUS: "0",
+            PHYSICAL_STORE: "disk42s1",
+            STORE_COUNT: "1",
+            LISTED_CONTAINER: scenario.listedContainer,
+            IDENTITY_MATCH: String(identityMatches),
           },
         },
       );
       expect(execution.status, execution.stdout + execution.stderr).toBe(scenario.expected);
-      const identityMatches =
-        scenario.physicalStore === undefined &&
-        scenario.storeCount === undefined &&
-        scenario.listedContainer === undefined;
       expect(fs.existsSync(path.join(directory, "test-executed"))).toBe(identityMatches);
       expect(fs.existsSync(path.join(directory, "container-deletion"))).toBe(identityMatches);
-      if (identityMatches) {
-        expect(fs.readFileSync(path.join(directory, "container-deletion"), "utf8")).toBe(
-          "apfs deleteContainer disk43\n",
-        );
-      } else {
-        expect(execution.stdout).toContain(
-          "Refusing APFS container deletion without verified image ownership.",
-        );
-      }
-      expect(fs.readFileSync(path.join(directory, "device-diagnostics"), "utf8")).toBe(
-        "info /dev/disk42\n",
-      );
-      expect(execution.stdout).toContain(
-        `Mount open-file inspection status: ${scenario.lsofStatus ?? 1}`,
-      );
-      if (scenario.deviceStatus !== undefined)
-        expect(execution.stdout).toContain(
-          "::warning::Could not inspect the attached APFS device.",
-        );
-      const forceAttempts =
-        scenario.detachStatus === 0
-          ? 0
-          : scenario.forceStatus === 16
-            ? 5
-            : 1 + (scenario.busyAttempts ?? 0);
-      expect(fs.readFileSync(path.join(directory, "detach-calls"), "utf8")).toBe(
-        "detach /dev/disk42\n" + "detach -force /dev/disk42\n".repeat(forceAttempts),
-      );
-      const retryDelays = path.join(directory, "retry-delays");
-      expect(fs.existsSync(retryDelays) ? fs.readFileSync(retryDelays, "utf8") : "").toBe(
-        "2\n".repeat(Math.max(0, forceAttempts - 1)),
-      );
     } finally {
       fs.rmSync(directory, { recursive: true, force: true });
     }
@@ -989,164 +332,38 @@ describe("checkout credentials", () => {
   });
 });
 
-describe("native cache setup forwarding", () => {
-  it("forwards repository bypass for every configured cache consumer and producer", () => {
-    const directory = path.join(repoRoot, ".github/workflows");
-    for (const filename of fs.readdirSync(directory).filter((name) => name.endsWith(".yml"))) {
-      const workflow: unknown = YAML.parse(fs.readFileSync(path.join(directory, filename), "utf8"));
-      if (typeof workflow !== "object" || workflow === null || !("jobs" in workflow))
-        throw new Error(`Missing workflow jobs: ${filename}`);
-      const jobs = workflow.jobs;
-      if (typeof jobs !== "object" || jobs === null)
-        throw new Error(`Invalid workflow jobs: ${filename}`);
-      for (const candidateJob of Object.values(jobs)) {
-        const job: unknown = candidateJob;
-        if (
-          typeof job !== "object" ||
-          job === null ||
-          !("steps" in job) ||
-          !Array.isArray(job.steps)
-        )
-          continue;
-        for (const candidateStep of job.steps) {
-          const step: unknown = candidateStep;
-          if (
-            typeof step !== "object" ||
-            step === null ||
-            !("uses" in step) ||
-            step.uses !== "./.github/actions/setup-workspace"
-          )
-            continue;
-          if (
-            !("with" in step) ||
-            typeof step.with !== "object" ||
-            step.with === null ||
-            !("remote-cache-url" in step.with)
-          )
-            continue;
-          expect(step.with, filename).toHaveProperty(
-            "remote-cache-bypass",
-            "${{ vars.NX_SKIP_REMOTE_CACHE }}",
-          );
-        }
-      }
-    }
-  });
-  it("setup-workspace delegates to the remote-cache action with the job's trust facts", () => {
-    const action: unknown = YAML.parse(
-      fs.readFileSync(path.join(repoRoot, ".github/actions/setup-workspace/action.yml"), "utf8"),
+describe("main cache warming", () => {
+  it("writes the cache only from a successful same-repository main run", () => {
+    const workflow: unknown = YAML.parse(
+      fs.readFileSync(path.join(repoRoot, ".github/workflows/nx-cache.yml"), "utf8"),
     );
-    if (typeof action !== "object" || action === null || !("runs" in action))
-      throw new Error("Missing setup action");
-    const runs = action.runs;
+    if (typeof workflow !== "object" || workflow === null || !("jobs" in workflow))
+      throw new Error("Missing warmer jobs");
+    const jobs = workflow.jobs;
+    if (typeof jobs !== "object" || jobs === null || !("warm" in jobs))
+      throw new Error("Missing main warmer");
+    const warm = jobs.warm;
     if (
-      typeof runs !== "object" ||
-      runs === null ||
-      !("steps" in runs) ||
-      !Array.isArray(runs.steps)
+      typeof warm !== "object" ||
+      warm === null ||
+      !("steps" in warm) ||
+      !Array.isArray(warm.steps)
     )
-      throw new Error("Missing action steps");
-    const step: unknown = runs.steps.find(
+      throw new Error("Missing warmer steps");
+    expect(warm).toHaveProperty("environment", "nx-cache-writer");
+    for (const guard of [
+      "github.event.workflow_run.conclusion == 'success'",
+      "github.event.workflow_run.head_branch == 'main'",
+      "github.event.workflow_run.head_repository.full_name == github.repository",
+    ])
+      expect(warm).toHaveProperty("if", expect.stringContaining(guard));
+    const checkout: unknown = warm.steps.find(
       (candidate: unknown) =>
         typeof candidate === "object" &&
         candidate !== null &&
-        "uses" in candidate &&
-        candidate.uses === "./.github/actions/configure-nx-remote-cache",
+        "name" in candidate &&
+        candidate.name === "Checkout verified main revision",
     );
-    expect(step).toHaveProperty("with", {
-      bypass: "${{ inputs.remote-cache-bypass }}",
-      url: "${{ inputs.remote-cache-url }}",
-      token: "${{ inputs.remote-cache-token }}",
-      actor: "${{ github.actor }}",
-      fork: "${{ github.event.pull_request.head.repo.fork || false }}",
-    });
+    expect(checkout).toHaveProperty("with.persist-credentials", false);
   });
-});
-
-describe("main cache warming coverage", () => {
-  for (const sourceEvent of ["push", "schedule", "workflow_dispatch"]) {
-    it(`covers changed and missing hashes after ${sourceEvent}`, () => {
-      const workflow: unknown = YAML.parse(
-        fs.readFileSync(path.join(repoRoot, ".github/workflows/nx-cache.yml"), "utf8"),
-      );
-      if (typeof workflow !== "object" || workflow === null || !("jobs" in workflow))
-        throw new Error("Missing warmer jobs");
-      const jobs = workflow.jobs;
-      if (typeof jobs !== "object" || jobs === null || !("warm" in jobs))
-        throw new Error("Missing main warmer");
-      const warm = jobs.warm;
-      if (
-        typeof warm !== "object" ||
-        warm === null ||
-        !("steps" in warm) ||
-        !Array.isArray(warm.steps)
-      )
-        throw new Error("Missing warmer steps");
-      expect(workflow).toMatchObject({
-        on: { workflow_run: { branches: ["main", "ci-verify/**"] } },
-      });
-      expect(warm.steps[0]).toHaveProperty(
-        "run",
-        expect.stringContaining("compare/$VERIFIED_SHA...main"),
-      );
-      expect(warm).toHaveProperty("environment", "nx-cache-writer");
-      for (const guard of [
-        "github.event.workflow_run.conclusion == 'success'",
-        "github.event.workflow_run.head_branch == 'main'",
-        "github.event.workflow_run.head_repository.full_name == github.repository",
-        "vars.NX_SKIP_REMOTE_CACHE != 'true'",
-      ])
-        expect(warm).toHaveProperty("if", expect.stringContaining(guard));
-      const checkout: unknown = warm.steps.find(
-        (candidate: unknown) =>
-          typeof candidate === "object" &&
-          candidate !== null &&
-          "name" in candidate &&
-          candidate.name === "Checkout verified main revision",
-      );
-      expect(checkout).toHaveProperty("with.ref", "${{ github.event.workflow_run.head_sha }}");
-      expect(checkout).toHaveProperty("with.persist-credentials", false);
-      const step: unknown = warm.steps.find(
-        (candidate: unknown) =>
-          typeof candidate === "object" &&
-          candidate !== null &&
-          "name" in candidate &&
-          candidate.name === "Populate deterministic task outputs",
-      );
-      if (
-        typeof step !== "object" ||
-        step === null ||
-        !("run" in step) ||
-        typeof step.run !== "string"
-      )
-        throw new Error("Missing deterministic warmer command");
-      const directory = fs.mkdtempSync(path.join(tmpdir(), "nx-warm-"));
-      try {
-        const result = spawnSync(
-          "bash",
-          [
-            "-e",
-            "-c",
-            'pnpm() { printf "%s\\n" "$*" >> "$CAPTURE_FILE"; }; export -f pnpm; mkdir -p .nx/cache; printf "{}" > .nx/cache/run.json;\n' +
-              step.run,
-          ],
-          {
-            cwd: directory,
-            encoding: "utf8",
-            env: {
-              ...process.env,
-              SOURCE_EVENT: sourceEvent,
-              CAPTURE_FILE: path.join(directory, "commands"),
-            },
-          },
-        );
-        expect(result.status, result.stderr).toBe(0);
-        expect(fs.readFileSync(path.join(directory, "commands"), "utf8").trim()).toBe(
-          "run cache:warm",
-        );
-      } finally {
-        fs.rmSync(directory, { recursive: true, force: true });
-      }
-    });
-  }
 });

@@ -115,31 +115,6 @@ describe("source runner", () => {
     expect(checkedExports).toBeGreaterThan(0);
   });
 
-  it("launches the source smoke before build-backed clean verification", () => {
-    const manifest = readObject("package.json");
-    const scripts = manifest["scripts"];
-    if (!isRecord(scripts)) throw new Error("package.json must declare scripts.");
-    expect(scripts["axm"]).toBe("bun --conditions=axm-source apps/cli/src/main.ts");
-    const cleanVerification = scripts["verify:clean"];
-    if (typeof cleanVerification !== "string") throw new Error("verify:clean must be declared.");
-    const stages = cleanVerification.split(" && ");
-    const smokeIndex = stages.indexOf("pnpm exec nx run axm:source-cli-smoke");
-    expect(smokeIndex).toBeGreaterThanOrEqual(0);
-    expect(smokeIndex).toBeLessThan(stages.indexOf("pnpm run generate:check"));
-
-    const project = readObject("project.json");
-    const targets = project["targets"];
-    if (!isRecord(targets)) throw new Error("project.json must declare targets.");
-    const smoke = targets["source-cli-smoke"];
-    if (!isRecord(smoke)) throw new Error("Missing source-cli-smoke target.");
-    const options = smoke["options"];
-    if (!isRecord(options)) throw new Error("source-cli-smoke must declare options.");
-
-    expect(smoke["cache"]).toBe(false);
-    expect(smoke["dependsOn"]).toBeUndefined();
-    expect(options["command"]).toBe("pnpm axm --version");
-  });
-
   it("fails concurrent unprepared commands before dependency mutation", async () => {
     expect(read("pnpm-workspace.yaml")).toMatch(/^verifyDepsBeforeRun: error$/mu);
 

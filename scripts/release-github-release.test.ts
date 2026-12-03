@@ -55,15 +55,6 @@ const hostWith = (
 };
 
 describe("GitHub Release lifecycle", () => {
-  it.effect("creates a missing draft once and reuses exact state", () =>
-    Effect.gen(function* () {
-      const fixture = hostWith({ tagSha: null, release: null });
-      expect(yield* ensureExactDraftRelease(fixture.host, sha)).toBe("created-draft");
-      expect(yield* ensureExactDraftRelease(fixture.host, sha)).toBe("reused-draft");
-      expect(fixture.creates()).toBe(1);
-    }),
-  );
-
   it.effect("settles lost create and publish responses through readback without replay", () =>
     Effect.gen(function* () {
       const fixture = hostWith(
@@ -71,6 +62,7 @@ describe("GitHub Release lifecycle", () => {
         { createFails: true, publishFails: true },
       );
       expect(yield* ensureExactDraftRelease(fixture.host, sha)).toBe("created-draft");
+      expect(yield* ensureExactDraftRelease(fixture.host, sha)).toBe("reused-draft");
       expect(yield* publishExactDraftRelease(fixture.host, sha)).toBe("published");
       expect(yield* publishExactDraftRelease(fixture.host, sha)).toBe("already-published");
       expect(fixture.creates()).toBe(1);

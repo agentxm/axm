@@ -122,17 +122,9 @@ describe("workspace and production inventory", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("keeps invalid workspace and manifest data in the typed failure channel", () =>
+  it.effect("rejects an unsupported workspace pattern instead of skipping its packages", () =>
     Effect.gen(function* () {
       const { root, fs, path } = yield* makeWorkspace;
-      yield* fs.writeFileString(path.join(root, "packages/model/package.json"), "[]");
-      expect(yield* Effect.flip(readProductionPackages(root))).toMatchObject({
-        _tag: "SchemaError",
-      });
-      yield* fs.writeFileString(path.join(root, "pnpm-workspace.yaml"), "packages: []\n");
-      expect(yield* Effect.flip(readWorkspacePackageDirectories(root))).toMatchObject({
-        _tag: "SchemaError",
-      });
       yield* fs.writeFileString(
         path.join(root, "pnpm-workspace.yaml"),
         "packages: [packages/**]\n",

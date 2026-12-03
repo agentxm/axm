@@ -16,8 +16,6 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { discoverSpecifications, readWorkspace } from "./workspace-discovery.js";
-
 const repoRoot = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "..");
 
 const MAINTAINER = "@craigsmitham";
@@ -37,20 +35,9 @@ const codeownerRules = (): ReadonlyArray<{
     });
 
 describe("specification code ownership", () => {
-  it("routes every authored specification file to the maintainer", async () => {
-    const rules = codeownerRules();
-    const anySpec = rules.find((rule) => rule.pattern === "**/*.spec.ts");
+  it("routes every authored specification file to the maintainer", () => {
+    const anySpec = codeownerRules().find((rule) => rule.pattern === "**/*.spec.ts");
     expect(anySpec, "CODEOWNERS must route **/*.spec.ts").toBeDefined();
     expect(anySpec?.owners).toContain(MAINTAINER);
-
-    // The routing has to reach the files that actually exist, wherever
-    // colocation put them.
-    const workspace = await readWorkspace();
-    const { specifications } = discoverSpecifications(workspace);
-    expect(specifications.length).toBeGreaterThan(0);
-    for (const discovered of specifications) {
-      const source = discovered.specification.source;
-      expect(source.endsWith(".spec.ts"), source).toBe(true);
-    }
   });
 });

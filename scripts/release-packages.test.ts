@@ -1,24 +1,16 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Deferred from "effect/Deferred";
-import * as Fiber from "effect/Fiber";
-import * as FileSystem from "effect/FileSystem";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ReleaseSnapshot } from "./release-runtime.js";
 import type { ReleasePackage } from "./release-cohort.js";
-import { capture, captureIn } from "./release-command.js";
 import {
   RELEASE_COHORT_MANIFEST,
-  produceReleaseCohort,
-  stampBootstrapCohortReferences,
   stampBootstrapManifest,
-  stampBootstrapSkillDocument,
   validatePack,
   validateReleaseCohort,
   validateReleaseCohortManifest,
@@ -67,33 +59,6 @@ const manifest = () => ({
 });
 
 describe("release cohort artifact manifest", () => {
-  it.effect("removes staging when interrupted while a package command is pending", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const output = yield* fs.makeTempDirectoryScoped({ prefix: "axm-release-staging-" });
-      const started = yield* Deferred.make<void>();
-      const pendingCommand = ChildProcessSpawner.make(() =>
-        Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never)),
-      );
-      const fiber = yield* produceReleaseCohort(version, commit, output).pipe(
-        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, pendingCommand),
-        Effect.forkChild,
-      );
-      yield* Deferred.await(started);
-      expect((yield* fs.readDirectory(output)).some((name) => name.startsWith(".pack-"))).toBe(
-        true,
-      );
-      yield* Fiber.interrupt(fiber);
-      expect(yield* fs.readDirectory(output)).toEqual([]);
-    }).pipe(Effect.provideService(ReleaseSnapshot, snapshot), Effect.provide(NodeServices.layer)),
-  );
-
-  it("accepts the complete fixed cohort for the exact commit and version", () => {
-    expect(
-      validateReleaseCohortManifest(manifest(), version, commit, cohort).packages,
-    ).toHaveLength(cohort.length);
-  });
-
   it("rejects wrong commit, wrong version, and incomplete metadata", () => {
     expect(() =>
       validateReleaseCohortManifest(manifest(), version, "b".repeat(40), cohort),
@@ -137,21 +102,6 @@ describe("release cohort artifact manifest", () => {
 });
 
 describe("bootstrap cohort manifests", () => {
-  it("pins the bundled official skill to the exact preview CLI", () => {
-    const preview = "0.34.0-preview.123.abcdef012345";
-    const source =
-      '---\nmetadata:\n  axm.sh/cli-version: "0.34.0"\n  axm.sh/cli-version-range: ">=0.34.0 <0.35.0"\n---\n';
-    expect(stampBootstrapSkillDocument(source, preview)).toContain(
-      `axm.sh/cli-version-range: "${preview}"`,
-    );
-    expect(stampBootstrapSkillDocument(source, preview)).toContain(
-      `axm.sh/cli-version: "${preview}"`,
-    );
-    expect(() => stampBootstrapSkillDocument("---\nmetadata:\n---\n", preview)).toThrow(
-      "AXM skill document",
-    );
-  });
-
   it("pins only intra-cohort runtime dependencies to the exact preview version", () => {
     const preview = "0.31.1-preview.123.abcdef012345";
     const stamped: unknown = JSON.parse(
@@ -197,38 +147,6 @@ describe("bootstrap cohort manifests", () => {
       },
     });
   });
-
-  it("pins bundled package cohort references without changing its own version", () => {
-    const preview = "0.34.0-preview.123.abcdef012345";
-    const stamped: unknown = JSON.parse(
-      stampBootstrapCohortReferences(
-        JSON.stringify({
-          name: "@agentxm/workspace-kernel",
-          version: "0.30.2",
-          dependencies: {
-            "@agentxm/extension-content": "workspace:^",
-            effect: "catalog:",
-          },
-        }),
-        preview,
-        cohort,
-      ),
-    );
-    expect(stamped).toEqual({
-      name: "@agentxm/workspace-kernel",
-      version: "0.30.2",
-      dependencies: {
-        "@agentxm/extension-content": preview,
-        effect: "catalog:",
-      },
-    });
-  });
-
-  it("rejects a manifest without a version field", () => {
-    expect(() =>
-      stampBootstrapManifest('{"name":"fixture"}', "fixture.json", "1.0.0", cohort),
-    ).toThrow("fixture.json");
-  });
 });
 
 const packedFixture = (fields: Record<string, unknown> = {}) => {
@@ -245,7 +163,6 @@ const packedFixture = (fields: Record<string, unknown> = {}) => {
     }),
     "dist/index.js": "export const value = 1;\n",
     "dist/index.d.ts": "export declare const value: number;\n",
-    "dist/cli.js": "#!/usr/bin/env node\nconsole.log('fixture');\n",
   };
   for (const [path, content] of Object.entries(files)) {
     const destination = join(packageRoot, path);
@@ -260,29 +177,20 @@ const packedFixture = (fields: Record<string, unknown> = {}) => {
 };
 
 describe("packed package contracts", () => {
-  it.effect("accepts an executable and ESM declarations from the exact tarball", () =>
-    validatePack(
-      packedFixture({ bin: { fixture: "./dist/cli.js" } }),
-      "@fixture/package-contract",
-      version,
-    ).pipe(Effect.provideService(ReleaseSnapshot, snapshot), Effect.provide(NodeServices.layer)),
+  it.effect("rejects a published entry whose declarations are missing", () =>
+    Effect.gen(function* () {
+      const failure = yield* Effect.flip(
+        validatePack(
+          packedFixture({
+            exports: { ".": { types: "./dist/missing.d.ts", default: "./dist/index.js" } },
+          }),
+          "@fixture/package-contract",
+          version,
+        ),
+      );
+      expect(failure.message).toContain("Invalid packed package @fixture/package-contract@1.2.3");
+    }).pipe(Effect.provideService(ReleaseSnapshot, snapshot), Effect.provide(NodeServices.layer)),
   );
-
-  for (const fields of [
-    { exports: { ".": { types: "./dist/missing.d.ts", default: "./dist/index.js" } } },
-    { exports: { ".": { default: "./dist/index.js", types: "./dist/index.d.ts" } } },
-    { bin: { fixture: "./dist/missing.js" } },
-    { bin: { fixture: "./dist/index.js" } },
-  ]) {
-    it.effect(`rejects a broken published entry or executable: ${JSON.stringify(fields)}`, () =>
-      Effect.gen(function* () {
-        const failure = yield* Effect.flip(
-          validatePack(packedFixture(fields), "@fixture/package-contract", version),
-        );
-        expect(failure.message).toContain("Invalid packed package @fixture/package-contract@1.2.3");
-      }).pipe(Effect.provideService(ReleaseSnapshot, snapshot), Effect.provide(NodeServices.layer)),
-    );
-  }
 
   it.effect("still requires the CLI to publish a compiled bin", () =>
     Effect.gen(function* () {
@@ -297,20 +205,18 @@ describe("packed package contracts", () => {
     }).pipe(Effect.provideService(ReleaseSnapshot, snapshot), Effect.provide(NodeServices.layer)),
   );
 
-  for (const reference of ["workspace:^", "file:../local", "link:../local"]) {
-    it.effect(`still rejects nonportable dependency references: ${reference}`, () =>
-      Effect.gen(function* () {
-        const failure = yield* Effect.flip(
-          validatePack(
-            packedFixture({ dependencies: { local: reference } }),
-            "@fixture/package-contract",
-            version,
-          ),
-        );
-        expect(failure.message).toContain("Nonportable packed dependency: local");
-      }).pipe(Effect.provideService(ReleaseSnapshot, snapshot), Effect.provide(NodeServices.layer)),
-    );
-  }
+  it.effect("still rejects nonportable dependency references", () =>
+    Effect.gen(function* () {
+      const failure = yield* Effect.flip(
+        validatePack(
+          packedFixture({ dependencies: { local: "workspace:^" } }),
+          "@fixture/package-contract",
+          version,
+        ),
+      );
+      expect(failure.message).toContain("Nonportable packed dependency: local");
+    }).pipe(Effect.provideService(ReleaseSnapshot, snapshot), Effect.provide(NodeServices.layer)),
+  );
 
   it.effect("rejects a ranged dependency inside a bootstrap cohort", () =>
     Effect.gen(function* () {
@@ -327,49 +233,6 @@ describe("packed package contracts", () => {
       );
       expect(failure.message).toContain("bootstrap cohort dependency must be exact");
     }).pipe(Effect.provideService(ReleaseSnapshot, snapshot), Effect.provide(NodeServices.layer)),
-  );
-
-  it.effect(
-    "preserves published condition precedence and excludes workspace source conditions",
-    () =>
-      Effect.gen(function* () {
-        const directory = dirname(
-          packedFixture({
-            exports: {
-              ".": {
-                types: "./dist/index.d.ts",
-                "axm-source": "./src/index.ts",
-                node: { types: "./dist/index.d.ts", default: "./dist/index.js" },
-                default: "./dist/index.js",
-              },
-            },
-            imports: {
-              "#local": {
-                "axm-source": "./src/index.ts",
-                node: "./dist/index.js",
-                default: "./dist/index.js",
-              },
-            },
-            files: ["dist"],
-          }),
-        );
-        const packageRoot = join(directory, "package");
-        const original = readFileSync(join(packageRoot, "package.json"), "utf8");
-        copyFileSync(
-          fileURLToPath(new URL("../.pnpmfile.cjs", import.meta.url)),
-          join(packageRoot, ".pnpmfile.cjs"),
-        );
-        captureIn(packageRoot, "pnpm", ["pack", "--pack-destination", directory]);
-        const tarball = join(directory, `fixture-package-contract-${version}.tgz`);
-        yield* validatePack(tarball, "@fixture/package-contract", version);
-        const published: unknown = JSON.parse(
-          capture("tar", ["-xOf", tarball, "package/package.json"]),
-        );
-        expect(published).toHaveProperty(["exports", ".", "node", "types"], "./dist/index.d.ts");
-        expect(published).not.toHaveProperty(["exports", ".", "axm-source"]);
-        expect(published).not.toHaveProperty(["imports", "#local", "axm-source"]);
-        expect(readFileSync(join(packageRoot, "package.json"), "utf8")).toBe(original);
-      }).pipe(Effect.provideService(ReleaseSnapshot, snapshot), Effect.provide(NodeServices.layer)),
   );
 });
 

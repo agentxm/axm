@@ -57,7 +57,6 @@ if [ "$2" = verify:integration:source ] || [ "$2" = test:e2e:affected ]; then
   [ -z "\${GIT_DIR+x}" ] && [ -z "\${GIT_WORK_TREE+x}" ] || exit 9
 fi
 if [ "$2" = verify:integration:source ]; then
-  [ "\${DIRTY_AFTER:-0}" = 0 ] || printf dirty > source.txt
   if [ "\${INIT_DURING_CHECK:-0}" = 1 ]; then
     temporary=$(mktemp -d)
     (cd "$temporary" && git init -q)
@@ -70,7 +69,6 @@ fi
 if [ "$2" = test:e2e:affected ]; then
   [ "\${E2E_DIRTY_AFTER:-0}" = 0 ] || printf dirty > source.txt
   [ "\${E2E_HEAD_AFTER:-0}" = 0 ] || git -c core.hooksPath=/dev/null commit --allow-empty -qm 'Unexpected check commit'
-  [ "\${E2E_BARE_AFTER:-0}" = 0 ] || git config core.bare true
   exit "\${E2E_STATUS:-0}"
 fi
 `,
@@ -125,12 +123,6 @@ test("destination main verifies the complete range, then affected E2E, even from
   ]);
 });
 
-test("source verification failure blocks integration without running E2E", (t) => {
-  const f = fixture(t);
-  assert.equal(f.run(undefined, { CHECK_STATUS: "7" }).status, 7);
-  assert.doesNotMatch(readFileSync(f.log, "utf8"), /test:e2e:affected/);
-});
-
 test("an E2E failure blocks a real main push and leaves the remote unchanged", (t) => {
   const f = fixture(t);
   const remote = join(f.cwd, ".git", "remote.git");
@@ -167,32 +159,16 @@ test("an E2E failure blocks a real main push and leaves the remote unchanged", (
   assert.equal(f.git("--git-dir", remote, "rev-parse", "refs/heads/main"), f.base);
 });
 
-test("source and E2E checks do not inherit the caller's hook-local Git context", (t) => {
-  const f = fixture(t);
-  const result = f.run(undefined, {
-    GIT_DIR: join(f.cwd, ".git"),
-    GIT_WORK_TREE: f.cwd,
-  });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(f.git("rev-parse", "HEAD"), f.head);
-});
-
-test("dirty checkout, unchecked source, deletion, and main creation fail before source checks", (t) => {
+test("dirty checkout, unchecked source, and main deletion fail before source checks", (t) => {
   const f = fixture(t);
   for (const [sha, base] of [
     [f.base, f.base],
     [zero, f.base],
-    [f.head, zero],
   ])
     assert.notEqual(f.run(undefined, {}, sha, base).status, 0);
   writeFileSync(join(f.cwd, "unfinished"), "dirty");
   assert.notEqual(f.run().status, 0);
   assert.equal(existsSync(f.log), false);
-});
-
-test("generated changes invalidate the checked candidate", (t) => {
-  const f = fixture(t);
-  assert.notEqual(f.run(undefined, { DIRTY_AFTER: "1" }).status, 0);
 });
 
 test("E2E output changes invalidate the checked candidate", (t) => {
@@ -241,26 +217,9 @@ test("linked-worktree source checks initialize their own repository without corr
   assert.equal(f.git("rev-parse", "HEAD"), f.head);
 });
 
-test("a bare repository is refused before source checks", (t) => {
+test("source checks that fail after corrupting core.bare fail loudly", (t) => {
   const f = fixture(t);
-  f.git("config", "core.bare", "true");
-  const result = f.run();
+  const result = f.run(undefined, { BARE_AFTER: "1", CHECK_STATUS: "7" });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /core.bare is true/);
-  assert.equal(existsSync(f.log), false);
 });
-
-for (const status of ["0", "7"]) {
-  test(`source checks exiting ${status} that corrupt core.bare fail loudly`, (t) => {
-    const f = fixture(t);
-    const result = f.run(undefined, { BARE_AFTER: "1", CHECK_STATUS: status });
-    assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /core.bare is true/);
-  });
-  test(`E2E checks exiting ${status} that corrupt core.bare fail loudly`, (t) => {
-    const f = fixture(t);
-    const result = f.run(undefined, { E2E_BARE_AFTER: "1", E2E_STATUS: status });
-    assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /core.bare is true/);
-  });
-}

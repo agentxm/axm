@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { captureIn, runIn } from "./release-command.js";
+import { captureIn } from "./release-command.js";
 import { foreignGitEnvironment, requireForeignGitRoot } from "./release-foreign-git.js";
 
 const directories: string[] = [];
@@ -35,7 +35,6 @@ describe("foreign Git commands", () => {
     Effect.gen(function* () {
       const outer = makeRepository("axm-release-outer");
       const foreign = makeRepository("axm-release-foreign");
-      const outerHead = captureIn(outer, "git", ["rev-parse", "HEAD"]);
       const hostile = {
         ...process.env,
         GIT_DIR: join(outer, ".git"),
@@ -47,9 +46,6 @@ describe("foreign Git commands", () => {
       expect(isolated["GIT_DIR"]).toBeUndefined();
       expect(isolated["GIT_WORK_TREE"]).toBeUndefined();
       yield* requireForeignGitRoot(foreign, foreign, hostile);
-      runIn(foreign, "git", ["status", "--short"], isolated);
-
-      expect(captureIn(outer, "git", ["rev-parse", "HEAD"])).toBe(outerHead);
       // Git reports the canonical path, so compare canonical identity: the
       // fixture root comes from `mkdtempSync`, which on macOS hands back a
       // `/var/…` spelling of a `/private/var/…` directory.

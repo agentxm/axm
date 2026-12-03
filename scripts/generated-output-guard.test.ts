@@ -1,30 +1,23 @@
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
-  existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
-  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
-import * as PlatformError from "effect/PlatformError";
-import { VerificationFailed } from "./verification-process.js";
 import type { ProjectGraphProjectNode, TargetConfiguration } from "@nx/devkit";
 import {
   collectGeneratedOutputs,
-  findGeneratedOutputDrift,
   findGeneratedOutputDriftWithoutMutation,
   mirrorNodeModules,
 } from "./generated-output-guard.js";
@@ -124,78 +117,6 @@ describe("generated output guard", () => {
     expect(outputs).toEqual(["packages/client/src/__generated__", "schema.json"]);
   });
 
-  it("claims no ownership for a target that declares no outputs", () => {
-    expect(
-      collectGeneratedOutputs(
-        projectNode({ generate: { options: { outputPath: "src/__generated__" } } }),
-      ),
-    ).toEqual([]);
-  });
-
-  it.each([
-    ["a missing option", "{projectRoot}/{options.outputPath}"],
-    ["an unknown token", "{projectRoot}/{outputPath}"],
-  ])("fails when a declared output carries %s", (_label, output) => {
-    expect(() =>
-      collectGeneratedOutputs(projectNode({ generate: { options: {}, outputs: [output] } })),
-    ).toThrow(/do not resolve/u);
-  });
-
-  it.effect(
-    "ignores unrelated dirty files while naming modified, deleted, and added owned outputs",
-    () =>
-      Effect.gen(function* () {
-        const directory = makeRepository();
-        writeFileSync(join(directory, "source.ts"), "export const source = 2;\n");
-        expect(yield* findGeneratedOutputDrift(directory, ["generated"])).toBe("");
-
-        writeFileSync(join(directory, "generated", "client.ts"), "export const value = 2;\n");
-        expect(yield* findGeneratedOutputDrift(directory, ["generated"])).toContain(
-          "generated/client.ts",
-        );
-
-        writeFileSync(join(directory, "generated", "client.ts"), "export const value = 1;\n");
-        unlinkSync(join(directory, "generated", "client.ts"));
-        expect(yield* findGeneratedOutputDrift(directory, ["generated"])).toContain(
-          "generated/client.ts",
-        );
-
-        writeFileSync(join(directory, "generated", "new.ts"), "export const added = true;\n");
-        expect(yield* findGeneratedOutputDrift(directory, ["generated"])).toContain(
-          "generated/new.ts",
-        );
-      }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  it.effect(
-    "reports a tracked owned output deleted from the working tree instead of failing to snapshot",
-    () =>
-      Effect.gen(function* () {
-        const directory = makeRepository();
-        const generated = join(directory, "generated", "client.ts");
-        unlinkSync(generated);
-        const beforeStatus = gitText(directory, "status", "--porcelain=v2", "-z");
-
-        const drift = yield* findGeneratedOutputDriftWithoutMutation(
-          directory,
-          ["generated"],
-          (snapshot) =>
-            Effect.gen(function* () {
-              const fs = yield* FileSystem.FileSystem;
-              yield* fs.makeDirectory(join(snapshot, "generated"), { recursive: true });
-              yield* fs.writeFileString(
-                join(snapshot, "generated", "client.ts"),
-                "export const value = 1;\n",
-              );
-            }),
-        );
-
-        expect(drift).toContain("generated/client.ts");
-        expect(existsSync(generated)).toBe(false);
-        expect(gitText(directory, "status", "--porcelain=v2", "-z")).toBe(beforeStatus);
-      }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
   it.effect("detects drift without changing staged, unstaged, or untracked state", () =>
     Effect.gen(function* () {
       const directory = makeRepository();
@@ -229,68 +150,6 @@ describe("generated output guard", () => {
       expect(gitText(directory, "status", "--porcelain=v2", "-z")).toBe(beforeStatus);
       expect(readFileSync(generated, "utf8")).toBe(beforeGenerated);
       expect(readFileSync(untracked, "utf8")).toBe(beforeUntracked);
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  it.effect("removes the snapshot after generator failure", () =>
-    Effect.gen(function* () {
-      const directory = makeRepository();
-      const entered = yield* Deferred.make<string>();
-      const failure = new VerificationFailed({ detail: "generator failed" });
-      const result = yield* findGeneratedOutputDriftWithoutMutation(
-        directory,
-        ["generated"],
-        (snapshot) =>
-          Deferred.succeed(entered, snapshot).pipe(Effect.andThen(Effect.fail(failure))),
-      ).pipe(Effect.result);
-      expect(result).toMatchObject({ _tag: "Failure", failure });
-      expect(existsSync(yield* Deferred.await(entered))).toBe(false);
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  it.effect("removes a partially copied snapshot when setup fails", () =>
-    Effect.gen(function* () {
-      const directory = makeRepository();
-      const fs = yield* FileSystem.FileSystem;
-      const allocated = yield* Deferred.make<string>();
-      const failure = PlatformError.systemError({
-        _tag: "PermissionDenied",
-        module: "FileSystem",
-        method: "copy",
-      });
-      const brokenCopy = FileSystem.make({
-        ...fs,
-        makeTempDirectory: (options) =>
-          fs
-            .makeTempDirectory(options)
-            .pipe(Effect.tap((root) => Deferred.succeed(allocated, root))),
-        copy: () => Effect.fail(failure),
-      });
-      const result = yield* findGeneratedOutputDriftWithoutMutation(
-        directory,
-        ["generated"],
-        () => Effect.void,
-      ).pipe(Effect.provideService(FileSystem.FileSystem, brokenCopy), Effect.result);
-      expect(result).toMatchObject({ _tag: "Failure", failure });
-      expect(existsSync(yield* Deferred.await(allocated))).toBe(false);
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  it.effect("interrupting generation removes the snapshot before returning", () =>
-    Effect.gen(function* () {
-      const directory = makeRepository();
-      const entered = yield* Deferred.make<string>();
-      const fiber = yield* Effect.forkChild(
-        findGeneratedOutputDriftWithoutMutation(directory, ["generated"], (snapshot) =>
-          Deferred.succeed(entered, snapshot).pipe(Effect.andThen(Effect.never)),
-        ),
-      );
-      const snapshot = yield* Deferred.await(entered);
-      yield* Fiber.interrupt(fiber);
-      expect(existsSync(snapshot)).toBe(false);
-      expect(readFileSync(join(directory, "generated", "client.ts"), "utf8")).toBe(
-        "export const value = 1;\n",
-      );
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

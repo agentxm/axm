@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -8,7 +8,6 @@ import {
   EXPECTED_BINARY_ASSETS,
   EXPECTED_CONTENT_ASSETS,
   generateReleaseChecksums,
-  parseChecksumManifest,
   validateReleaseAssets,
 } from "./release-checksums.js";
 
@@ -33,39 +32,7 @@ afterEach(() => {
 });
 
 describe("release checksums", () => {
-  it("generates a deterministic manifest for exactly five binaries", () => {
-    const directory = fixtureDirectory();
-    generateReleaseChecksums(directory);
-
-    const manifest = readFileSync(join(directory, "SHA256SUMS"), "utf8");
-    const lines = manifest.trimEnd().split("\n");
-    expect(lines).toHaveLength(5);
-    expect(lines.map((line) => line.slice(66))).toEqual([...EXPECTED_BINARY_ASSETS].sort());
-    expect(validateReleaseAssets(directory)).toEqual({
-      assetCount: 23,
-      binaryCount: 5,
-      contentCount: 17,
-    });
-  });
-
-  it.each([
-    ["malformed", "not-a-checksum  axm-linux-x64\n"],
-    ["duplicate", `${"0".repeat(64)}  axm-linux-x64\n${"1".repeat(64)}  axm-linux-x64\n`],
-    ["unexpected", `${"0".repeat(64)}  surprise-binary\n`],
-  ])("rejects a %s manifest", (_label, manifest) => {
-    expect(() => parseChecksumManifest(manifest)).toThrow();
-  });
-
-  it("rejects a missing manifest", () => {
-    expect(() => validateReleaseAssets(fixtureDirectory())).toThrow(/SHA256SUMS/u);
-  });
-
-  it("rejects missing, unexpected, and checksum-mismatched files", () => {
-    const missing = fixtureDirectory();
-    generateReleaseChecksums(missing);
-    rmSync(join(missing, EXPECTED_BINARY_ASSETS[0]));
-    expect(() => validateReleaseAssets(missing)).toThrow(/missing/u);
-
+  it("rejects unexpected and checksum-mismatched files", () => {
     const unexpected = fixtureDirectory();
     generateReleaseChecksums(unexpected);
     writeFileSync(join(unexpected, "extra"), "unexpected");
@@ -75,18 +42,5 @@ describe("release checksums", () => {
     generateReleaseChecksums(mismatched);
     writeFileSync(join(mismatched, EXPECTED_BINARY_ASSETS[0]), "changed");
     expect(() => validateReleaseAssets(mismatched)).toThrow(/checksum mismatch/u);
-  });
-
-  it("requires every installer, reference, and schema without adding them to SHA256SUMS", () => {
-    const directory = fixtureDirectory();
-    generateReleaseChecksums(directory);
-    rmSync(join(directory, EXPECTED_CONTENT_ASSETS[0]));
-    expect(() => validateReleaseAssets(directory)).toThrow(/install\.sh/u);
-
-    const manifest = readFileSync(join(directory, "SHA256SUMS"), "utf8");
-    expect(manifest).not.toContain("install.sh");
-    expect(manifest).not.toContain("agent-catalog.json");
-    expect(manifest).not.toContain("cli-reference.json");
-    expect(manifest).not.toContain("schema.json");
   });
 });

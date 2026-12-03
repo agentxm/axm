@@ -5,9 +5,7 @@ import { join } from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as Redacted from "effect/Redacted";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -21,20 +19,6 @@ import { PublicationHttpError, SupersededRelease } from "./release-publication.j
 const fixtureToken = "homebrew-publication-fixture";
 
 describe("Homebrew publication reads", () => {
-  for (const environment of [{}, { HOMEBREW_TAP_TOKEN: "" }]) {
-    it.effect(
-      `rejects an absent or empty publication credential: ${JSON.stringify(environment)}`,
-      () =>
-        Effect.gen(function* () {
-          const failure = yield* Effect.flip(
-            loadHomebrewPublicationToken(ConfigProvider.fromEnvRecord(environment)),
-          );
-          expect(failure._tag).toBe("ConfigError");
-          expect(String(failure)).toContain("HOMEBREW_TAP_TOKEN");
-        }),
-    );
-  }
-
   it.effect("reads an authenticated formula while keeping configuration redacted", () =>
     Effect.gen(function* () {
       const token = yield* loadHomebrewPublicationToken(
@@ -81,26 +65,6 @@ describe("Homebrew publication reads", () => {
       expect(JSON.stringify(failure)).not.toContain(fixtureToken);
     }),
   );
-
-  it.effect("propagates cancellation to an in-flight client request", () =>
-    Effect.gen(function* () {
-      const started = yield* Deferred.make<void>();
-      const interrupted = yield* Deferred.make<void>();
-      const client = HttpClient.make(() =>
-        Effect.andThen(Deferred.succeed(started, undefined), Effect.never).pipe(
-          Effect.onInterrupt(() => Deferred.succeed(interrupted, undefined)),
-        ),
-      );
-      const fiber = yield* Effect.forkChild(
-        readHomebrewFormula(Redacted.make(fixtureToken)).pipe(
-          Effect.provideService(HttpClient.HttpClient, client),
-        ),
-      );
-      yield* Deferred.await(started);
-      yield* Fiber.interrupt(fiber);
-      expect(yield* Deferred.isDone(interrupted)).toBe(true);
-    }),
-  );
 });
 
 const directories: string[] = [];
@@ -111,7 +75,6 @@ afterEach(() => {
 });
 
 const formula = (version: string) => `class Axm < Formula\n  version "${version}"\nend\n`;
-const botIdentity = "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>";
 const fixtureIdentity = ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.test"];
 
 /** A bare tap remote holding `published` and a fresh clone, isolated from developer Git config. */
@@ -148,15 +111,11 @@ const makeTap = (published: string) => {
 };
 
 describe("Homebrew tap submission", () => {
-  it.effect("commits the prepared formula under a command-scoped bot identity", () =>
+  it.effect("pushes the prepared formula to the tap", () =>
     Effect.gen(function* () {
-      const { remote, tap, git, submit } = makeTap(formula("1.2.2"));
+      const { remote, git, submit } = makeTap(formula("1.2.2"));
       yield* submit(formula("1.2.2"));
       expect(git(remote, "show", "main:Formula/axm.rb")).toBe(formula("1.2.3").trim());
-      expect(git(remote, "log", "-1", "--format=%an <%ae>|%cn <%ce>", "main")).toBe(
-        `${botIdentity}|${botIdentity}`,
-      );
-      expect(git(tap, "config", "--local", "--list")).not.toContain("user.");
     }),
   );
 

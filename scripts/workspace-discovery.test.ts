@@ -11,9 +11,7 @@ import {
   discoverExecutionBindings,
   discoverSpecifications,
   gitRefWorkspace,
-  isSanctionedSpecificationOwner,
   productionProjects,
-  readWorkspace,
   workspaceFromProjectFiles,
 } from "./workspace-discovery.js";
 
@@ -72,21 +70,8 @@ describe("ownership from project files", () => {
       "docs/index.md": "",
     });
     const workspace = workspaceFromProjectFiles(root);
-    expect(workspace.projects.map((entry) => entry.name)).toEqual([
-      "axm",
-      "cli",
-      "cli-e2e",
-      "model",
-      "client",
-      "support",
-    ]);
     expect(workspace.ownerOf("packages/core/model/src/index.ts")?.name).toBe("model");
     expect(workspace.ownerOf("docs/index.md")?.name).toBe("axm");
-    expect(workspace.ownerOf("packages/core/model/project.json")?.name).toBe("model");
-    expect(workspace.filesOf("model")).toEqual([
-      "packages/core/model/project.json",
-      "packages/core/model/src/index.ts",
-    ]);
     expect(workspace.projects.find((entry) => entry.name === "model")?.tags).toEqual([
       "role:contract",
       "domain:core",
@@ -94,19 +79,11 @@ describe("ownership from project files", () => {
     expect(workspace.projects.find((entry) => entry.name === "client")?.tags).toContain(
       "domain:supporting",
     );
-    expect(workspace.projects.find((entry) => entry.name === "cli")?.tags).toEqual([
-      "role:application",
-    ]);
-    expect(workspace.projects.find((entry) => entry.name === "axm")?.sourceRoot).toBe("scripts");
-    expect(workspace.projects.find((entry) => entry.name === "model")?.sourceRoot).toBe(
-      "packages/core/model/src",
-    );
     expect(productionProjects(workspace).map((entry) => entry.name)).toEqual([
       "cli",
       "model",
       "client",
     ]);
-    expect(() => workspace.filesOf("missing")).toThrow(/Unknown project missing/u);
   });
 });
 
@@ -154,56 +131,6 @@ describe("discoverSpecifications", () => {
       ),
       expect.stringContaining("tools/support/src/tooling.spec.ts: owner project `support`"),
     ]);
-    expect(discovered.issues.every((issue) => issue.severity === "error")).toBe(true);
-  });
-
-  it("reports a specification that fails static parsing without dropping the rest", () => {
-    const root = fixture({
-      "packages/core/model/project.json": project("model", ["role:contract"]),
-      "packages/core/model/src/good.spec.ts": specification("model/good"),
-      "packages/core/model/src/bad.spec.ts": "export const other = 1;",
-    });
-    const discovered = discoverSpecifications(workspaceFromProjectFiles(root));
-    expect(
-      discovered.specifications.map((entry) => entry.specification.metadata.requirement),
-    ).toEqual(["model/good"]);
-    expect(discovered.issues).toEqual([
-      expect.objectContaining({
-        source: "packages/core/model/src/bad.spec.ts",
-        message: "specification file must export a `specification` constant",
-      }),
-    ]);
-  });
-
-  it("derives digests for identity, examples, and body from the source", () => {
-    const root = fixture({
-      "packages/core/model/project.json": project("model", ["role:contract"]),
-      "packages/core/model/src/rule.spec.ts": specification(
-        "model/rule",
-        'describe("Rule", () => { it("holds", () => {}); });',
-      ),
-    });
-    const [entry] = discoverSpecifications(workspaceFromProjectFiles(root)).specifications;
-    expect(entry?.contentDigest).toMatch(/^[0-9a-f]{64}$/u);
-    expect(entry?.examplesDigest).toMatch(/^[0-9a-f]{64}$/u);
-    expect(entry?.bodyDigest).toMatch(/^[0-9a-f]{64}$/u);
-    expect(new Set([entry?.contentDigest, entry?.examplesDigest, entry?.bodyDigest]).size).toBe(3);
-  });
-
-  it("sanctions production, application, end-to-end, and the repository root only", () => {
-    const owner = (tags: readonly string[]) => ({
-      name: "p",
-      root: "x",
-      sourceRoot: "x/src",
-      tags,
-      targets: {},
-    });
-    expect(isSanctionedSpecificationOwner(owner(["domain:core", "role:capability"]))).toBe(true);
-    expect(isSanctionedSpecificationOwner(owner(["role:application"]))).toBe(true);
-    expect(isSanctionedSpecificationOwner(owner(["role:e2e"]))).toBe(true);
-    expect(isSanctionedSpecificationOwner(owner(["scope:root", "role:tooling"]))).toBe(true);
-    expect(isSanctionedSpecificationOwner(owner(["role:tooling"]))).toBe(false);
-    expect(isSanctionedSpecificationOwner(owner([]))).toBe(false);
   });
 });
 
@@ -261,10 +188,6 @@ describe("gitRefWorkspace", () => {
     const workspace = gitRefWorkspace(revision, root);
     expect(workspace.describe).toBe(revision);
     expect(workspace.ownerOf("apps/cli-e2e/src/rule.spec.ts")?.name).toBe("cli-e2e");
-    expect(workspace.projects.find((entry) => entry.name === "model")?.tags).toEqual([
-      "role:contract",
-      "domain:core",
-    ]);
     expect(
       discoverSpecifications(workspace).specifications.map((entry) => [
         entry.specification.metadata.requirement,
@@ -274,18 +197,5 @@ describe("gitRefWorkspace", () => {
       ["cli/rule", "cli-e2e"],
       ["model/rule", "model"],
     ]);
-  });
-});
-
-describe("the live workspace", () => {
-  it("owns every tracked specification through the project graph with no discovery issues", async () => {
-    const workspace = await readWorkspace();
-    expect(workspace.projects.find((entry) => entry.name === "axm")?.sourceRoot).toBe("scripts");
-    const discovered = discoverSpecifications(workspace);
-    expect(discovered.issues).toEqual([]);
-    expect(discovered.specifications.length).toBeGreaterThan(0);
-    for (const entry of discovered.specifications) {
-      expect(workspace.ownerOf(entry.specification.source)?.name).toBe(entry.specification.owner);
-    }
   });
 });

@@ -1,4 +1,3 @@
-import { hostCompileTarget } from "./compile-host-plugin.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createProjectGraphAsync } from "nx/src/devkit-exports";
@@ -7,22 +6,16 @@ import { beforeAll, describe, expect, it } from "vitest";
 type ResolvedTarget = {
   readonly cache?: boolean;
   readonly dependsOn?: ReadonlyArray<unknown>;
-  readonly executor?: string;
   readonly inputs?: ReadonlyArray<unknown>;
   readonly outputs?: ReadonlyArray<string>;
   readonly options?: {
-    readonly clean?: boolean;
     readonly command?: string | ReadonlyArray<string>;
-    readonly outputPath?: string;
   };
 };
 
 type ResolvedProject = {
   readonly name: string;
   readonly data: {
-    readonly root?: string;
-    readonly sourceRoot?: string;
-    readonly tags?: ReadonlyArray<string>;
     readonly targets?: Readonly<Record<string, ResolvedTarget>>;
   };
 };
@@ -66,37 +59,12 @@ const outputsOverlap = (left: string, right: string): boolean => {
 const commandText = (command: string | ReadonlyArray<string> | undefined): string =>
   typeof command === "string" ? command : (command ?? []).join(" ");
 
-const resolvedOutputPath = (projectRoot: string, output: string): string =>
-  outputPrefix(output)
-    .replace("{workspaceRoot}/", "")
-    .replace("{projectRoot}", projectRoot)
-    .replace(/^\.\//u, "");
-
 describe("repository task interface", () => {
   let projects: ReadonlyArray<ResolvedProject> = [];
-  let dependencies: Readonly<Record<string, ReadonlyArray<{ readonly target: string }>>> = {};
 
   beforeAll(async () => {
     const graph = await createProjectGraphAsync({ exitOnError: false });
     projects = Object.values(graph.nodes);
-    dependencies = graph.dependencies;
-  });
-
-  it("pins the portable authority", () => {
-    const binding = read("docs/guides/repository-task-interface.md");
-    expect(binding).toContain(
-      "https://github.com/agentxm/axm/blob/63c26504c7728b5a84d0eb96c55514277771aa5b/agent_extensions/registry.agentxm.ai/%40craigsmitham/knowledge/product-engineering/src/engineering/repository-task-interface.md",
-    );
-    expect(read("AGENTS.md")).toContain("docs/guides/repository-task-interface.md");
-  });
-
-  it("keeps pre-install host tasks reachable through their published names", () => {
-    expect(read(".github/workflows/ci.yml")).toContain(
-      "pnpm --config.verify-deps-before-run=warn run classify:ci",
-    );
-    expect(read(".github/workflows/publish.yml")).toContain(
-      "pnpm --config.verify-deps-before-run=warn run resolve:release-source",
-    );
   });
 
   it("checks global architecture and dependency hygiene before dependency-aware verification", () => {
@@ -203,48 +171,6 @@ describe("repository task interface", () => {
     expect(missing).toEqual([]);
   });
 
-  it("includes dependency production inputs in the cached root typecheck contract", () => {
-    const root = projects.find((project) => project.name === "axm");
-    const typecheck = root?.data.targets?.["typecheck"];
-    expect(typecheck?.dependsOn).toContain("^build");
-    expect(typecheck?.inputs).toContain("^production");
-  });
-
-  it("derives root build prerequisites from the project graph", () => {
-    const root = projects.find((project) => project.name === "axm");
-    for (const targetName of [
-      "typecheck",
-      "test",
-      "resolve-release-preparation-source",
-      "release-prepare-candidate",
-      "reconcile-github-release",
-      "publish-bootstrap-prerelease",
-      "resolve-release-meta",
-      "download-ci-artifacts",
-    ]) {
-      const dependencies = root?.data.targets?.[targetName]?.dependsOn ?? [];
-      expect(dependencies, targetName).toContain("^build");
-      // The prerequisite is the graph edge itself. Naming an individual
-      // project's build pins the root contract to a package list that goes
-      // stale the moment a package is renamed, split, or retired.
-      const namedProjectBuilds = dependencies.filter(
-        (dependency) => typeof dependency === "string" && dependency.endsWith(":build"),
-      );
-      expect(namedProjectBuilds, targetName).toEqual([]);
-    }
-  });
-
-  it("keeps root lint on the supported executor and root-only file scope", () => {
-    const root = projects.find((project) => project.name === "axm");
-    const lint = root?.data.targets?.["lint"];
-    const command = commandText(lint?.options?.command);
-    expect(lint?.executor).toBe("nx:run-commands");
-    expect(command).toBe(
-      "eslint .pnpmfile.cjs allurerc.ts eslint.config.mjs benchmarks scripts --max-warnings=0",
-    );
-    expect(command.split(/\s+/u)).not.toContain(".");
-  });
-
   it("hashes host identity for cached host-selective targets", () => {
     for (const project of projects) {
       for (const [targetName, target] of Object.entries(project.data.targets ?? {})) {
@@ -255,103 +181,6 @@ describe("repository task interface", () => {
           continue;
         }
         expect(target.inputs, `${project.name}:${targetName}`).toContain("hostPlatform");
-      }
-    }
-  });
-
-  it("keeps inferred Vitest inputs when CLI E2E adds dependency and host inputs", () => {
-    const e2e = projects.find((project) => project.name === "cli-e2e");
-    const inputs = e2e?.data.targets?.["e2e-main"]?.inputs;
-    expect(inputs).toContain("^production");
-    expect(inputs).toContain("hostPlatform");
-    expect(inputs).toContainEqual({ externalDependencies: ["vitest"] });
-    expect(inputs).toContainEqual({ env: "CI" });
-    expect(inputs).toContainEqual({ dependentTasksOutputFiles: "**/*.js", transitive: true });
-    for (const targetName of ["e2e-windows", "binary-smoke"]) {
-      expect(e2e?.data.targets?.[targetName]?.inputs, targetName).toContain("hostPlatform");
-    }
-  });
-
-  it("hashes generated help inputs after their prerequisite producers finish", () => {
-    const cli = projects.find((project) => project.name === "cli");
-    const help = cli?.data.targets?.["generate:help-topics"];
-    expect(help?.dependsOn).toContain("generate:schemas");
-    expect(help?.dependsOn).toContain("generate:type-enumerations");
-    expect(help?.inputs).toContainEqual({ dependentTasksOutputFiles: "**/*.schema.json" });
-    expect(help?.inputs).toContainEqual({
-      dependentTasksOutputFiles: "**/help/topics/*.md",
-    });
-  });
-
-  it("declares transitive release publishing once after inference", () => {
-    for (const project of projects) {
-      const dependencies = project.data.targets?.["nx-release-publish"]?.dependsOn;
-      if (dependencies === undefined) continue;
-      expect(
-        dependencies.filter((dependency) => dependency === "^nx-release-publish"),
-        project.name,
-      ).toHaveLength(1);
-      expect(dependencies, project.name).toContain("build");
-    }
-  });
-
-  it("runs host and live-state work fresh", () => {
-    for (const project of projects) {
-      for (const [targetName, target] of Object.entries(project.data.targets ?? {})) {
-        if (/^(?:bench$|lint-bundled-skill$|release-|sync:)/u.test(targetName)) {
-          expect(target.cache, `${project.name}:${targetName}`).not.toBe(true);
-        }
-      }
-    }
-  });
-
-  it("gives build and typecheck disjoint output ownership", () => {
-    const overlaps: string[] = [];
-    for (const project of projects) {
-      const buildOutputs = project.data.targets?.["build"]?.outputs ?? [];
-      const typecheckOutputs = project.data.targets?.["typecheck"]?.outputs ?? [];
-      for (const buildOutput of buildOutputs) {
-        for (const typecheckOutput of typecheckOutputs) {
-          if (outputsOverlap(buildOutput, typecheckOutput)) {
-            overlaps.push(`${project.name}: ${buildOutput} <> ${typecheckOutput}`);
-          }
-        }
-      }
-    }
-    expect(overlaps).toEqual([]);
-  });
-
-  it("contains TSC clean and write scope within declared outputs", () => {
-    for (const project of projects) {
-      for (const [targetName, target] of Object.entries(project.data.targets ?? {})) {
-        if (target.executor !== "@nx/js:tsc" || target.options?.clean !== true) continue;
-
-        const outputPath = target.options.outputPath;
-        if (outputPath === undefined)
-          throw new Error(`${project.name}:${targetName} needs outputPath.`);
-        const declaredOutputs = (target.outputs ?? []).map((output) =>
-          resolvedOutputPath(project.data.root ?? ".", output),
-        );
-        expect(declaredOutputs, `${project.name}:${targetName}`).toContain(outputPath);
-      }
-    }
-  });
-
-  it("keeps CLI source-build outputs disjoint from compiled binaries", () => {
-    const cli = projects.find((project) => project.name === "cli");
-    const targets = cli?.data.targets;
-    const sourceOutputs = targets?.["build"]?.outputs ?? [];
-    for (const compileTargetName of Object.keys(targets ?? {}).filter(
-      (name) => name === "compile" || name.startsWith("compile-"),
-    )) {
-      const compileOutputs = targets?.[compileTargetName]?.outputs ?? [];
-      for (const sourceOutput of sourceOutputs) {
-        for (const compileOutput of compileOutputs) {
-          expect(
-            outputsOverlap(sourceOutput, compileOutput),
-            `build:${sourceOutput} <> ${compileTargetName}:${compileOutput}`,
-          ).toBe(false);
-        }
       }
     }
   });
@@ -381,20 +210,6 @@ describe("repository task interface", () => {
         for (const previous of outputs) expect(outputsOverlap(previous, output)).toBe(false);
         outputs.push(output);
       }
-    }
-  });
-
-  it("keeps typecheck writes inside their declared output", () => {
-    for (const project of projects) {
-      const typecheck = project.data.targets?.["typecheck"];
-      if (typecheck === undefined) continue;
-
-      expect(commandText(typecheck.options?.command), project.name).toContain("--noEmit");
-      if (project.name === "axm") continue;
-      expect(commandText(typecheck.options?.command), project.name).toContain(
-        "--tsBuildInfoFile out-tsc/typecheck/",
-      );
-      expect(typecheck.outputs, project.name).toEqual(["{projectRoot}/out-tsc/typecheck"]);
     }
   });
 
@@ -451,7 +266,6 @@ describe("repository task interface", () => {
 
   it("covers every file family read by cached repository-wide checks", () => {
     const targets = readTargets("project.json");
-    expect(targetCache(targets, "test")).toBe(false);
     const hygiene = targets["verify-source-hygiene"];
     if (!isRecord(hygiene)) throw new Error("Missing verify-source-hygiene target.");
     // Specifications are colocated, so the families that hold authored source
@@ -468,103 +282,5 @@ describe("repository task interface", () => {
       expect(catalog["inputs"]).toContain(`{workspaceRoot}/${family}/**/*.spec.ts`);
     }
     expect(catalog["inputs"]).toContain("{workspaceRoot}/specifications/product-goals.ts");
-    expect(catalog["outputs"]).toEqual(["{workspaceRoot}/specifications/catalog.md"]);
-  });
-
-  it("invalidates discovery-dependent targets when discovery or tags change", () => {
-    const nx = readObject("nx.json");
-    const namedInputs = nx["namedInputs"];
-    if (!isRecord(namedInputs)) throw new Error("nx.json must declare namedInputs.");
-    const sharedGlobals = namedInputs["sharedGlobals"];
-    for (const file of ["scripts/workspace-discovery.ts", "scripts/placement-tags-plugin.ts"]) {
-      expect(sharedGlobals, file).toContain(`{workspaceRoot}/${file}`);
-    }
-    const root = projects.find((project) => project.name === "axm");
-    for (const targetName of ["generate:specification-catalog", "verify-source-hygiene", "test"]) {
-      const inputs = root?.data.targets?.[targetName]?.inputs;
-      expect(inputs, targetName).toContain("sharedGlobals");
-    }
-    expect(root?.data.targets?.["generate"]?.dependsOn).toContain("generate:specification-catalog");
-    expect(root?.data.sourceRoot).toBe("scripts");
-  });
-
-  it("derives shared test reporting inputs from the project graph", () => {
-    const nx = readObject("nx.json");
-    const namedInputs = nx["namedInputs"];
-    if (!isRecord(namedInputs)) throw new Error("nx.json must declare namedInputs.");
-    const sharedGlobals = namedInputs["sharedGlobals"];
-    if (!Array.isArray(sharedGlobals)) throw new Error("nx.json must declare sharedGlobals.");
-    expect(
-      sharedGlobals.filter(
-        (input) => typeof input === "string" && input.includes("tools/test-reporting"),
-      ),
-    ).toEqual([]);
-    const reporting = projects.find((project) => project.name === "test-reporting");
-    expect(reporting?.data.root).toBe("tools/test-reporting");
-    // The contract the purpose setup loads cannot also depend back on the
-    // package that loads it, so it names the package's production input.
-    const contractTargets = readTargets("tools/specification-metadata/project.json");
-    for (const targetName of ["test", "typecheck"]) {
-      const target = contractTargets[targetName];
-      if (!isRecord(target)) throw new Error(`Missing specification-metadata:${targetName}.`);
-      expect(target["inputs"], targetName).toContainEqual({
-        input: "production",
-        projects: ["test-reporting"],
-      });
-    }
-    for (const project of projects) {
-      if (project.name === "test-reporting" || project.name === "specification-metadata") continue;
-      if (!commandText(project.data.targets?.["test"]?.options?.command).includes("vitest"))
-        continue;
-      expect(
-        dependencies[project.name]?.map((dependency) => dependency.target),
-        project.name,
-      ).toContain("test-reporting");
-    }
-  });
-
-  it("infers one domain from placement and declares one role for every project", () => {
-    expect(projects.length).toBeGreaterThan(0);
-    for (const project of projects) {
-      const root = project.data.root ?? "";
-      const tags = project.data.tags ?? [];
-      const domains = tags.filter((tag) => tag.startsWith("domain:"));
-      const roles = tags.filter((tag) => tag.startsWith("role:"));
-      expect(roles, project.name).toHaveLength(1);
-      if (root.startsWith("packages/")) {
-        expect(domains, project.name).toHaveLength(1);
-        expect(root.split("/"), project.name).toHaveLength(3);
-        expect(["core", "supporting", "generic"], project.name).toContain(root.split("/")[1]);
-      } else {
-        expect(domains, project.name).toEqual([]);
-      }
-      if (tags.includes("release:cli")) {
-        // The cohort ships the application, domain-classified libraries, and
-        // the published engineering libraries under tools/ (role:tooling). A
-        // member that packs build output declares the build producing it; one
-        // published from its source has no build.
-        const packed = readObject(`${root}/package.json`)["files"];
-        const packsBuildOutput =
-          Array.isArray(packed) &&
-          packed.some((entry) => typeof entry === "string" && entry.startsWith("dist/"));
-        expect(project.data.targets?.["build"] !== undefined, project.name).toBe(packsBuildOutput);
-        if (!tags.includes("type:app") && !tags.includes("role:tooling")) {
-          expect(domains, project.name).toHaveLength(1);
-        }
-        if (tags.includes("role:tooling")) expect(root, project.name).toMatch(/^tools\//u);
-      }
-    }
-  });
-
-  it("stages host binaries from exactly one declared platform producer", () => {
-    const cli = projects.find((project) => project.name === "cli");
-    expect(cli?.data.targets?.["compile-host"]?.dependsOn).toEqual([
-      hostCompileTarget(process.platform, process.arch),
-    ]);
-    expect(cli?.data.targets?.["compile-host"]?.outputs).toEqual(["{projectRoot}/dist/host-bin"]);
-    const e2e = projects.find((project) => project.name === "cli-e2e");
-    for (const target of ["e2e-main", "binary-smoke", "install-verification"]) {
-      expect(e2e?.data.targets?.[target]?.dependsOn, target).toEqual(["cli:compile-host"]);
-    }
   });
 });

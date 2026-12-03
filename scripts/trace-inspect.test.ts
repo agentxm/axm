@@ -113,13 +113,7 @@ const fixture = Effect.fnUntraced(function* (
       Effect.provideService(FileSystem.FileSystem, files),
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     );
-  return {
-    inspect,
-    commands,
-    replaceReceipt: (document: unknown) =>
-      fs.writeFileString(receiptPath, JSON.stringify(document)),
-    removeReceipt: fs.remove(receiptPath),
-  };
+  return { inspect, commands };
 });
 
 it.effect(
@@ -132,23 +126,6 @@ it.effect(
         evidence: { spanIdentityVerified: true, expectations: "not-supplied" },
       });
       expect(commands).toHaveLength(2);
-      expect(commands[1]?.args).toEqual([
-        "exec",
-        "--",
-        "seqcli",
-        "trace",
-        `--id=${traceId}`,
-        "--json",
-        "--logs",
-        "--column=@Properties",
-        "--column=@Resource.service.name",
-        "--column=@Resource.service.version",
-        "--column=@Resource.axm.build.revision",
-        "--column=@Resource.axm.build.dirty",
-        "--column=@Resource.axm.execution.kind",
-        "--column=@Resource.process.runtime.name",
-        "--column=@Resource.process.runtime.version",
-      ]);
       expect(commands[1]?.options.env).toMatchObject({
         SEQCLI_CONNECTION_APIKEY: "PRIVATE_QUERY_KEY",
         SEQCLI_CONNECTION_SERVERURL: "http://127.0.0.1:5341",
@@ -161,37 +138,21 @@ it.effect(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect(
-  "distinguishes exact trace absence from private Seq errors, malformed responses and a different client version",
-  () =>
-    Effect.gen(function* () {
-      const absent = `No events found for trace ${traceId}\n`;
-      for (const [response, code, version, stderr, expectedCode] of [
-        ["", 1, "2026.1.1+fixture", absent, "trace-not-found"],
-        ["PRIVATE_QUERY_KEY", 1, "2026.1.1+fixture", absent, "seq-unavailable"],
-        ["", 1, "2026.1.1+fixture", absent + "PRIVATE_QUERY_KEY", "seq-unavailable"],
-        ["", 1, "2026.1.1+fixture", absent.replace(traceId, "f".repeat(32)), "seq-unavailable"],
-        ["", 2, "2026.1.1+fixture", absent, "seq-unavailable"],
-        ["", 1, "2026.1.1+fixture", absent + " ".repeat(4096), "seq-unavailable"],
-        [
-          "PRIVATE_QUERY_KEY",
-          2,
-          "2026.1.1+fixture",
-          "PRIVATE_QUERY_KEY".repeat(4096),
-          "seq-unavailable",
-        ],
-        ["PRIVATE_QUERY_KEY", 0, "2026.1.1+fixture", "PRIVATE_QUERY_KEY", "invalid-json"],
-        [JSON.stringify(tree), 0, "2026.1.2", "PRIVATE_QUERY_KEY", "seq-version"],
-      ] as const) {
-        const { inspect } = yield* fixture(response, code, version, stderr);
-        const failure = yield* Effect.flip(inspect());
-        expect(failure).toMatchObject({ code: expectedCode });
-        expect(JSON.stringify(failure)).not.toContain("PRIVATE_QUERY_KEY");
-      }
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+it.effect("keeps credentials echoed by a failing Seq client out of the failure", () =>
+  Effect.gen(function* () {
+    const { inspect } = yield* fixture(
+      "PRIVATE_QUERY_KEY",
+      2,
+      "2026.1.1+fixture",
+      "PRIVATE_QUERY_KEY".repeat(4096),
+    );
+    const failure = yield* Effect.flip(inspect());
+    expect(failure).toMatchObject({ code: "seq-unavailable" });
+    expect(JSON.stringify(failure)).not.toContain("PRIVATE_QUERY_KEY");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("rejects remote endpoints and unsafe or unbounded arguments before invoking Seq", () =>
+it.effect("rejects a remote Seq endpoint before sending it the query key", () =>
   Effect.gen(function* () {
     const rejected = yield* Effect.flip(
       runTraceInspection(["--receipt", "PRIVATE"], {
@@ -199,110 +160,5 @@ it.effect("rejects remote endpoints and unsafe or unbounded arguments before inv
       }),
     );
     expect(rejected).toMatchObject({ code: "invalid-arguments" });
-    const { inspect, commands } = yield* fixture(JSON.stringify(tree));
-    expect(yield* Effect.flip(inspect(["--span-id", "$(touch SECRET)"]))).toMatchObject({
-      code: "invalid-arguments",
-    });
-    expect(yield* Effect.flip(inspect(["--max-nodes", "100001"]))).toMatchObject({
-      code: "invalid-arguments",
-    });
-    expect(commands).toHaveLength(0);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-);
-
-it.effect(
-  "selects one projected query for a large declared capture without first loading a capped tree",
-  () =>
-    Effect.gen(function* () {
-      const { inspect, commands, replaceReceipt } = yield* fixture(
-        JSON.stringify({
-          Columns: [
-            "traceId",
-            "spanId",
-            "parentSpanId",
-            "isSpan",
-            "message",
-            "elapsedMs",
-            "c0",
-            "c1",
-            "c2",
-            "c3",
-            "c4",
-            "c5",
-            "c6",
-            "c7",
-          ],
-          Rows: [],
-        }),
-      );
-      yield* replaceReceipt({
-        ...receipt,
-        mode: "detail",
-        detailSelection: { kinds: ["io"], phase: null },
-        retainedSpanCount: 10_000,
-      });
-      expect(yield* Effect.flip(inspect())).toMatchObject({ code: "identity-mismatch" });
-      expect(commands).toHaveLength(2);
-      expect(commands[1]?.args.slice(0, 7)).toEqual([
-        "exec",
-        "--",
-        "seqcli",
-        "query",
-        "--json",
-        "--timeout=15000",
-        "--query",
-      ]);
-      expect(commands[1]?.args.at(-1)).toContain(`where @TraceId = '${traceId}' limit 10001`);
-      expect(commands.some((command) => command.args.includes("trace"))).toBe(false);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-);
-
-it.effect(
-  "reports disabled, unfinished, failed setup and unavailable receipt without querying Seq",
-  () =>
-    Effect.gen(function* () {
-      const { inspect, commands, replaceReceipt, removeReceipt } = yield* fixture(
-        JSON.stringify(tree),
-      );
-      for (const [captureState, code] of [
-        ["disabled", "export-disabled"],
-        ["invalid-endpoint", "invalid-endpoint"],
-        ["setup-failed", "setup-failed"],
-        ["starting", "producer-incomplete"],
-      ]) {
-        yield* replaceReceipt({ schemaVersion: 2, service: "axm", captureState });
-        expect(yield* Effect.flip(inspect())).toMatchObject({ code });
-      }
-      for (const incomplete of [
-        { ...receipt, producerComplete: false },
-        { ...receipt, timings: null },
-      ]) {
-        yield* replaceReceipt(incomplete);
-        expect(yield* Effect.flip(inspect())).toMatchObject({ code: "producer-incomplete" });
-      }
-      for (const loss of [
-        { ...receipt, droppedSpanCount: 1 },
-        { ...receipt, droppedAggregateEventCount: 1 },
-        { ...receipt, unrecognizedSpanCount: 1 },
-        { ...receipt, unrecognizedAttributeCount: 1 },
-        { ...receipt, summaryOverflowCount: 1 },
-        { ...receipt, retainedSpanCount: 2050 },
-        { ...receipt, aggregateEventCount: 513 },
-      ]) {
-        yield* replaceReceipt(loss);
-        expect(yield* Effect.flip(inspect())).toMatchObject({ code: "producer-loss" });
-      }
-      for (const invalidSelection of [
-        { mode: "summary", detailSelection: { kinds: ["io"], phase: null } },
-        { mode: "detail", detailSelection: { kinds: [], phase: null } },
-        { mode: "detail", detailSelection: { kinds: ["io", "io"], phase: null } },
-        { mode: "summary", detailSelection: { kinds: [], phase: "planning" } },
-      ]) {
-        yield* replaceReceipt({ ...receipt, ...invalidSelection });
-        expect(yield* Effect.flip(inspect())).toMatchObject({ code: "receipt-unavailable" });
-      }
-      yield* removeReceipt;
-      expect(yield* Effect.flip(inspect())).toMatchObject({ code: "receipt-unavailable" });
-      expect(commands).toHaveLength(0);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

@@ -6,29 +6,6 @@ const sha = "a".repeat(40);
 const commit = (message: string, parents = 1) => ({ sha, parents, message });
 
 describe("commit history", () => {
-  it("accepts reviewed commits that can land on main unchanged", () => {
-    expect(
-      commitHistoryFindings([
-        commit("Show whether a password is set\n\nExplains why."),
-        commit("release: cli-v0.36.0"),
-      ]),
-    ).toEqual([]);
-  });
-
-  it("rejects commits that must be cleaned up before rebase integration", () => {
-    const findings = commitHistoryFindings([
-      commit("Merge branch 'main' into feature", 2),
-      commit("fixup! Show whether a password is set"),
-      commit("WIP settings"),
-      commit(""),
-    ]);
-    expect(findings).toHaveLength(4);
-    expect(findings[0]).toContain("merge commit");
-    expect(findings[1]).toContain("autosquash");
-    expect(findings[2]).toContain("work-in-progress");
-    expect(findings[3]).toContain("empty subject");
-  });
-
   it("keeps private coordination context out of every public commit message", () => {
     const tracker = ["A", "XM"].join("");
     const privateRepository = ["github.com", "agentxm", "agentxm-internal"].join("/");

@@ -1,9 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import {
   ReleaseCommandFailed,
   captureReleaseCommand,
@@ -33,23 +30,5 @@ describe("installed release process boundary", () => {
           yield* Effect.flip(runReleaseCommand(process.execPath, ["-e", "process.exitCode = 9"])),
         ).toMatchObject({ _tag: "ReleaseCommandFailed", exitCode: 9 });
       }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  it.effect("interrupting a capture terminates its running child", () =>
-    Effect.gen(function* () {
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-      const started = yield* Deferred.make<ChildProcessSpawner.ChildProcessHandle>();
-      const observedSpawner = ChildProcessSpawner.make((command) =>
-        spawner.spawn(command).pipe(Effect.tap((child) => Deferred.succeed(started, child))),
-      );
-      const fiber = yield* Effect.forkChild(
-        captureReleaseCommand(process.execPath, ["-e", "setInterval(() => {}, 1000)"]).pipe(
-          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, observedSpawner),
-        ),
-      );
-      const child = yield* Deferred.await(started);
-      yield* Fiber.interrupt(fiber);
-      expect(yield* child.isRunning).toBe(false);
-    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

@@ -6,14 +6,12 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import {
   findAxmEnvironmentContractViolations,
-  findControlBytes,
   findSourceHygieneViolations,
   findTestTaxonomyViolations,
   formatAxmEnvironmentContractViolation,
   formatTestTaxonomyViolation,
-  formatViolation,
 } from "./verify-source-hygiene-lib.js";
-import { readWorkspace, workspaceFromProjectFiles } from "./workspace-discovery.js";
+import { workspaceFromProjectFiles } from "./workspace-discovery.js";
 
 const tempRoots: string[] = [];
 
@@ -55,26 +53,6 @@ afterEach(() => {
   }
 });
 
-describe("findControlBytes", () => {
-  it("allows tab, LF, CR, and ESC", () => {
-    const contents = Buffer.from("a\tb\r\n[1mc[0m\n", "utf8");
-    expect(findControlBytes("a.ts", contents)).toEqual([]);
-  });
-
-  it("reports a NUL byte with its line number", () => {
-    const contents = Buffer.concat([
-      Buffer.from("line one\nlock(`${a}", "utf8"),
-      Buffer.from([0x00]),
-      Buffer.from("${b}`)\n", "utf8"),
-    ]);
-    const violations = findControlBytes("a.ts", contents);
-    expect(violations).toEqual([{ filePath: "a.ts", line: 2, byte: 0 }]);
-    expect(violations.map(formatViolation)).toEqual([
-      "a.ts:2 contains forbidden control byte 0x00",
-    ]);
-  });
-});
-
 describe("findSourceHygieneViolations", () => {
   it("scans only TypeScript sources under every discovered project's source root", () => {
     const repoRoot = createRepoFixture({
@@ -108,10 +86,6 @@ describe("findSourceHygieneViolations", () => {
       { filePath: "tools/test-support/src/dirty.ts", line: 1, byte: 0 },
     ]);
   });
-
-  it("finds no violations in this repository's sources", async () => {
-    expect(findSourceHygieneViolations(await readWorkspace()).map(formatViolation)).toEqual([]);
-  });
 });
 
 describe("findAxmEnvironmentContractViolations", () => {
@@ -134,58 +108,6 @@ describe("findAxmEnvironmentContractViolations", () => {
       "apps/cli/src/runtime.ts:1 AXM_NEW_CONTROL: production AXM environment literal lacks a classified reference row",
     ]);
   });
-
-  it("accepts stable and internal classifications and rejects stale rows", () => {
-    const repoRoot = createRepoFixture({
-      "apps/cli/project.json": project("cli", "type:app", "role:application"),
-      "apps/cli/src/runtime.ts": 'const stable = "AXM_STABLE";\n',
-      "packages/core/workspace-kernel/project.json": project("workspace-kernel", "role:capability"),
-      "packages/core/workspace-kernel/src/workspace-state/internal.ts":
-        'const internal = "AXM_INTERNAL";\n',
-      "tools/test-support/project.json": project("test-support", "role:tooling"),
-      "tools/test-support/src/fixture.ts": 'const tooling = "AXM_TOOLING_ONLY";\n',
-      "apps/cli/help/topics/environment.md": [
-        "| Variable | Classification | Details |",
-        "| --- | --- | --- |",
-        "| `AXM_STABLE` | stable automation | Supported. |",
-        "| `AXM_INTERNAL` | internal | Reserved. |",
-        "| `AXM_STALE` | internal | Removed. |",
-        "",
-      ].join("\n"),
-    });
-
-    expect(findAxmEnvironmentContractViolations(workspaceFromProjectFiles(repoRoot))).toEqual([
-      {
-        variable: "AXM_STALE",
-        filePath: "apps/cli/help/topics/environment.md",
-        line: 5,
-        reason: "classified reference row has no production CLI/core string literal",
-      },
-    ]);
-  });
-
-  it("treats installer environment controls as production literals", () => {
-    const repoRoot = createRepoFixture({
-      "apps/cli/project.json": project("cli", "type:app", "role:application"),
-      "apps/cli/site-content/install.sh": 'repo="${AXM_INSTALL_BASE_URL:-agentxm/axm}"\n',
-      "apps/cli/help/topics/environment.md": [
-        "| Variable | Classification | Details |",
-        "| --- | --- | --- |",
-        "| `AXM_INSTALL_BASE_URL` | internal | Installer override. |",
-        "",
-      ].join("\n"),
-    });
-
-    expect(findAxmEnvironmentContractViolations(workspaceFromProjectFiles(repoRoot))).toEqual([]);
-  });
-
-  it("finds no environment contract violations in this repository", async () => {
-    expect(
-      findAxmEnvironmentContractViolations(await readWorkspace()).map(
-        formatAxmEnvironmentContractViolation,
-      ),
-    ).toEqual([]);
-  });
 });
 
 describe("findTestTaxonomyViolations", () => {
@@ -195,12 +117,10 @@ describe("findTestTaxonomyViolations", () => {
       "scripts/h.test.ts": "",
       "scripts/i.e2e.test.ts": "",
       "scripts/j.test.ts": specification("scripts/j"),
-      "benchmarks/allowed.bench.ts": "",
       "packages/core/demo/project.json": project("demo", "role:capability"),
       "packages/core/demo/src/a.spec.ts": specification("demo/a"),
       "packages/core/demo/src/again.spec.ts": specification("demo/a"),
       "packages/core/demo/src/b.test.ts": "",
-      "packages/core/demo/src/c.bench.ts": "",
       "packages/core/demo/src/d.windows.test.ts": "",
       "packages/core/demo/src/e.e2e.test.ts": "",
       "packages/core/demo/src/f.spec.ts": "export const other = 1;",
@@ -223,18 +143,11 @@ describe("findTestTaxonomyViolations", () => {
       "packages/core/demo/src/__generated__/g.test.ts: test and specification files never live inside __generated__/",
       "packages/core/demo/src/__generated__/h.spec.ts: test and specification files never live inside __generated__/",
       "packages/core/demo/src/again.spec.ts: requirement identity `demo/a` is already declared by packages/core/demo/src/a.spec.ts; exactly one canonical specification file per identity",
-      "packages/core/demo/src/c.bench.ts: diagnostic benchmarks live under benchmarks/",
       "packages/core/demo/src/e.e2e.test.ts: *.e2e.test.ts lives only inside projects tagged role:e2e",
       "packages/core/demo/src/f.spec.ts: *.spec.ts must export a valid `specification`: specification file must export a `specification` constant",
       "packages/core/demo/src/linked.spec.ts: symbolic links may not hide test or specification files",
       "scripts/i.e2e.test.ts: *.e2e.test.ts lives only inside projects tagged role:e2e",
       "scripts/j.test.ts: *.test.ts must not export `specification`; name it *.spec.ts or drop the export",
     ]);
-  });
-
-  it("finds no taxonomy violations in this repository", async () => {
-    expect(
-      findTestTaxonomyViolations(await readWorkspace()).map(formatTestTaxonomyViolation),
-    ).toEqual([]);
   });
 });

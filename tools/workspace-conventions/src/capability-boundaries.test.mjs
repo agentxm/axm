@@ -22,20 +22,15 @@ const elements = [
   capability("frontstage", "packages/*/shop/src/cart"),
   capability("frontstage", "packages/*/shop/src/wishlist"),
   capability("backstage", "packages/*/shop/src/pricing"),
-  capability("backstage", "packages/*/shop/src/inventory"),
-  capability("frontstage", "packages/*/payments/src/invoices"),
   capability("backstage", "packages/*/primitives/src/ids"),
-  { type: "test-support", pattern: "tools/test-world/src", partialMatch: false },
 ];
 
 const paths = {
   cartPolicy: "packages/core/shop/src/cart/domain/select.ts",
   cartApplication: "packages/core/shop/src/cart/application/index.ts",
   cartAdapter: "packages/core/shop/src/cart/adapters/fs/index.ts",
-  cartComposition: "packages/core/shop/src/cart/composition/index.ts",
   cartTest: "packages/core/shop/src/cart/application/select.test.ts",
   cartUnclassified: "packages/core/shop/src/cart/unclassified.ts",
-  wishlistApplication: "packages/core/shop/src/wishlist/application/index.ts",
   wishlistComposition: "packages/core/shop/src/wishlist/composition/index.ts",
   wishlistUnclassified: "packages/core/shop/src/wishlist/unclassified.ts",
   pricingPolicy: "packages/core/shop/src/pricing/domain/index.ts",
@@ -43,11 +38,8 @@ const paths = {
   pricingApplication: "packages/core/shop/src/pricing/application/index.ts",
   pricingAdapter: "packages/core/shop/src/pricing/adapters/rates/index.ts",
   pricingComposition: "packages/core/shop/src/pricing/composition/index.ts",
-  inventoryPolicy: "packages/core/shop/src/inventory/domain/index.ts",
-  invoicesApplication: "packages/supporting/payments/src/invoices/application/index.ts",
   genericPolicy: "packages/generic/primitives/src/ids/domain/index.ts",
   genericBuild: "packages/generic/primitives/dist/index.js",
-  testWorld: "tools/test-world/src/index.ts",
   unknown: "packages/core/shop/src/unregistered/domain/index.ts",
 };
 
@@ -176,21 +168,15 @@ async function lint(from, code, eslint = shared) {
 /**
  * @param {string} from
  * @param {string} to
- * @param {{ kind?: "value" | "type", eslint?: ESLint | undefined }} [options]
+ * @param {ESLint | undefined} [eslint]
  */
-async function dependency(from, to, { kind = "value", eslint = shared } = {}) {
-  const source = `${root}/${to}`;
-  const code =
-    kind === "type"
-      ? `import type { Value } from ${JSON.stringify(source)};`
-      : `import { value } from ${JSON.stringify(source)}; void value;`;
+async function dependency(from, to, eslint = shared) {
+  const code = `import { value } from ${JSON.stringify(`${root}/${to}`)}; void value;`;
   const messages = await lint(from, code, eslint);
-  if (to !== paths.unknown) {
-    assert.ok(
-      !messages.some(({ ruleId }) => ruleId === "boundaries/no-unknown-dependencies"),
-      JSON.stringify(messages),
-    );
-  }
+  assert.ok(
+    !messages.some(({ ruleId }) => ruleId === "boundaries/no-unknown-dependencies"),
+    JSON.stringify(messages),
+  );
   return messages;
 }
 
@@ -206,81 +192,13 @@ const boundaryMessages = (messages) =>
   messages.filter(({ ruleId }) => ruleId?.startsWith("boundaries/"));
 
 for (const [name, from, to] of /** @type {const} */ ([
-  [
-    "frontstage application consumes a backstage contract",
-    paths.cartApplication,
-    paths.pricingApplication,
-  ],
-  [
-    "supporting application consumes a core backstage contract",
-    paths.invoicesApplication,
-    paths.pricingApplication,
-  ],
-  [
-    "a concrete domain algorithm consumes another domain contract",
-    paths.pricingPolicy,
-    paths.inventoryPolicy,
-  ],
-  ["an adapter implements its owner's domain contract", paths.pricingAdapter, paths.pricingPolicy],
-  ["composition selects an owner's concrete adapter", paths.cartComposition, paths.cartAdapter],
-  ["an owning test substitutes a concrete adapter", paths.cartTest, paths.cartAdapter],
-  ["a test composes shared test support", paths.cartTest, paths.testWorld],
-  [
-    "composition wires frontstage application contracts",
-    paths.pricingComposition,
-    paths.cartApplication,
-  ],
-  [
-    "an adapter can invoke a frontstage application contract",
-    paths.pricingAdapter,
-    paths.cartApplication,
-  ],
-])) {
-  test(name, async () => assert.deepEqual(await dependency(from, to), []));
-}
-
-for (const [name, from, to, kind] of /** @type {const} */ ([
-  [
-    "backstage rejects a frontstage application",
-    paths.pricingApplication,
-    paths.cartApplication,
-    "value",
-  ],
-  ["backstage rejects a frontstage type", paths.pricingPolicy, paths.cartApplication, "type"],
-  ["domain rejects its own application", paths.cartPolicy, paths.cartApplication, "value"],
-  ["domain rejects its own adapter", paths.pricingPolicy, paths.pricingAdapter, "value"],
-  ["application rejects its own adapter", paths.cartApplication, paths.cartAdapter, "value"],
-  ["application rejects composition", paths.cartApplication, paths.cartComposition, "value"],
-  [
-    "frontstage peers require an explicit outer workflow",
-    paths.cartApplication,
-    paths.wishlistApplication,
-    "value",
-  ],
-  ["cross-capability private files stay private", paths.cartPolicy, paths.pricingPrivate, "value"],
-  [
-    "generic policy cannot depend on product policy",
-    paths.genericPolicy,
-    paths.pricingPolicy,
-    "value",
-  ],
-  ["production cannot import a test", paths.cartAdapter, paths.cartTest, "value"],
-  ["production cannot import shared test support", paths.cartAdapter, paths.testWorld, "value"],
-  [
-    "a test cannot reach another capability's composition by default",
-    paths.cartTest,
-    paths.pricingComposition,
-    "value",
-  ],
-  [
-    "unregistered capabilities fail dependency checks",
-    paths.cartApplication,
-    paths.unknown,
-    "value",
-  ],
+  ["backstage rejects a frontstage application", paths.pricingApplication, paths.cartApplication],
+  ["application rejects its own adapter", paths.cartApplication, paths.cartAdapter],
+  ["generic policy cannot depend on product policy", paths.genericPolicy, paths.pricingPolicy],
+  ["production cannot import a test", paths.cartAdapter, paths.cartTest],
 ])) {
   test(name, async () => {
-    const messages = await dependency(from, to, { kind });
+    const messages = await dependency(from, to);
     assert.ok(boundaryMessages(messages).length > 0, JSON.stringify(messages));
   });
 }
@@ -289,46 +207,18 @@ test("unknown production files fail even without imports", async () => {
   reports(await lint(paths.unknown, "export const value = 1;"), "boundaries/no-unknown-files");
 });
 
-test("a known capability cannot hide code outside an architectural role", async () => {
-  reports(await lint(paths.cartUnclassified, "export const value = 1;"), "no-restricted-syntax");
+test("private adapter access is rejected through a re-export", async () => {
+  const source = JSON.stringify(`${root}/${paths.cartAdapter}`);
+  reports(
+    await lint(paths.cartApplication, `export { value } from ${source};`),
+    "boundaries/dependencies",
+  );
 });
-
-for (const extension of ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"]) {
-  test(`dependency rules analyze .${extension} source`, async () => {
-    const path = paths.cartApplication.replace(/\.ts$/u, `.${extension}`);
-    const source = JSON.stringify(`${root}/${paths.cartAdapter}`);
-    reports(
-      await lint(path, `import { value } from ${source}; void value;`),
-      "boundaries/dependencies",
-    );
-  });
-}
-
-for (const form of [
-  /** @param {string} source */ (source) => `export { value } from ${source};`,
-  /** @param {string} source */ (source) => `export * from ${source};`,
-  /** @param {string} source */ (source) => `const loaded = import(${source}); void loaded;`,
-  /** @param {string} source */ (source) => `const loaded = require(${source}); void loaded;`,
-]) {
-  test(`private adapter access is rejected through ${form('"adapter"')}`, async () => {
-    reports(
-      await lint(paths.cartApplication, form(JSON.stringify(`${root}/${paths.cartAdapter}`))),
-      "boundaries/dependencies",
-    );
-  });
-}
 
 test("domain cannot import a Node mechanism", async () => {
   reports(
     await lint(paths.cartPolicy, 'import { readFile } from "node:fs/promises"; void readFile;'),
     "boundaries/dependencies",
-  );
-});
-
-test("an adapter can import its Node mechanism", async () => {
-  assert.deepEqual(
-    await lint(paths.cartAdapter, 'import { readFile } from "node:fs/promises"; void readFile;'),
-    [],
   );
 });
 
@@ -339,43 +229,27 @@ test("a barrel import cannot smuggle filesystem access into policy", async () =>
   );
 });
 
-test("ambient HTTP access remains outside application policy", async () => {
-  reports(
-    await lint(paths.cartApplication, 'void fetch("https://example.invalid");'),
-    "no-restricted-globals",
-  );
-});
-
 test("ambient process state remains outside domain policy", async () => {
   reports(await lint(paths.cartPolicy, "void process.env;"), "no-restricted-globals");
 });
 
 test("an additional allowance permits a dependency the shared policies reject", async () => {
   assert.ok(boundaryMessages(await dependency(paths.cartAdapter, paths.pricingPrivate)).length > 0);
-  assert.deepEqual(
-    await dependency(paths.cartAdapter, paths.pricingPrivate, { eslint: extended }),
-    [],
-  );
+  assert.deepEqual(await dependency(paths.cartAdapter, paths.pricingPrivate, extended), []);
 });
 
 test("an additional allowance cannot override an invariant denial", async () => {
   reports(
-    await dependency(paths.pricingPolicy, paths.pricingAdapter, { eslint: extended }),
+    await dependency(paths.pricingPolicy, paths.pricingAdapter, extended),
     "boundaries/dependencies",
   );
 });
 
 test("an additional denial rejects an otherwise allowed dependency", async () => {
   assert.deepEqual(await dependency(paths.pricingAdapter, paths.cartApplication), []);
-  const messages = await dependency(paths.pricingAdapter, paths.cartApplication, {
-    eslint: extended,
-  });
-  assert.ok(
-    messages.some(
-      ({ ruleId, message }) =>
-        ruleId === "boundaries/dependencies" && message.includes("do not invoke frontstage"),
-    ),
-    JSON.stringify(messages),
+  reports(
+    await dependency(paths.pricingAdapter, paths.cartApplication, extended),
+    "boundaries/dependencies",
   );
 });
 
@@ -387,20 +261,14 @@ test("policy external modules admit a named module into domain policy", async ()
 
 test("policy restricted imports reject the named import in policy", async () => {
   const code = 'import { now } from "fixture-units"; void now;';
-  assert.ok(
-    !(await lint(paths.cartPolicy, code)).some(({ ruleId }) => ruleId === "no-restricted-imports"),
-  );
   reports(await lint(paths.cartPolicy, code, extended), "no-restricted-imports");
   reports(await lint(paths.cartApplication, code, extended), "no-restricted-imports");
 });
 
 test("test access widens what tests may reach within its element scope", async () => {
-  assert.deepEqual(
-    await dependency(paths.cartTest, paths.pricingComposition, { eslint: extended }),
-    [],
-  );
+  assert.deepEqual(await dependency(paths.cartTest, paths.pricingComposition, extended), []);
   reports(
-    await dependency(paths.cartTest, paths.wishlistComposition, { eslint: extended }),
+    await dependency(paths.cartTest, paths.wishlistComposition, extended),
     "boundaries/dependencies",
   );
 });

@@ -114,3 +114,22 @@ A review finding should let a maintainer locate the candidate, see the proposed 
 - **Reproducible comparison.** Give the base and candidate revisions, commands, workload, and relevant runner or cache conditions. For a timing claim, alternate comparable runs and report sample count, median, and spread. For maintenance effort, replay a representative edit and count the expectations or baselines it touches. Label inconclusive differences.
 - **Retained protection.** Name the failure, the boundary where it appears, and the surviving check or retirement decision. Show how you verified that conclusion and report the final checks on the candidate. Identify any open question or accepted loss of protection.
 - **Post-merge follow-up.** Say where to check the predicted saving on comparable runs or future edits. Record any restored test or missed regression attributable to the cut. Where verification itself was expensive, include the observed cost so the next reviewer can judge the payback.
+
+## Track suite speed and runner usage
+
+Use existing CI history to answer two weekly questions. How long did developers wait for a test verdict? How much runner time did those verdicts consume? Parallel shards can finish sooner individually while another shard still determines when developers can proceed.
+
+| Weekly measure | Calculation |
+| --- | --- |
+| Time to a passing test verdict | For comparable passing first attempts, measure from workflow creation until the last required test check finishes. Report median, p90, sample count, and which shard finished last. Record its queue time when available. |
+| Runner-minutes per tested revision | Sum execution seconds across the test jobs and divide by 60. Include setup, retries, and work consumed before cancellation. Divide by the count of distinct tested head revisions. Show the total minutes, revision count, and retry share alongside the ratio. |
+| Concentration of work | Rank the three test jobs or shards consuming the most minutes. Give their execution counts and the affected target’s actual executions and cache hits where observable. A job containing compilation and tests consumes time for both. Label its scope. |
+| Billed usage | Split raw runner-minutes by operating system and runner class. Where billing access permits, report the repository’s billed usage and net Actions spend for the period, with the scope of included workflows. GitHub rounds billable time per job, and the rate depends on the runner. [GitHub job execution time](https://docs.github.com/en/actions/how-tos/monitor-workflows/view-job-execution-time) · [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
+
+Record the date window, workflow, required test jobs, and links or query used. Compare PR, main, and scheduled runs separately. Count each executed job attempt once, including jobs in reusable workflows. For skipped jobs count zero execution time. Report missing timestamps, inaccessible billing, or unknown cache status as unavailable. Flag small samples and changes in runner class, cache policy, or sharding that affect comparison.
+
+**Choosing and verifying a cut.** For the candidate target, use the preceding 28 days to count actual executions and how often its shard finished last. In the PR, give the affected target and shard, frequency, and retained protection. When timing the change, alternate base and head on the same runner class, workload, and cache condition. Give the median paired difference, spread, and number of pairs. If all the evidence establishes is fewer operations, report suite speedup and billed savings as “not established.”
+
+**Estimating payback.** Multiply the credible seconds saved per job execution by comparable executions per week and divide by 60 for estimated weekly runner-minutes saved. For example, a measured 12 seconds across 100 uncached executions per week projects to 20 runner-minutes per week. Record extra hosted minutes spent benchmarking and retrying the PR. At 40 extra runner-minutes, that example takes about two weeks to recover its verification cost.
+
+**After merge.** In the next weekly review, compare the affected shard and the overall test verdict with the recorded pre-merge baseline. Include the number of comparable runs and any changes to workload or CI configuration. Carry the observation forward if too few comparable runs have finished. Record any lost detection alongside the observed savings.

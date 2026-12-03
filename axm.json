@@ -20,7 +20,7 @@
   "knowledge": {
     "agentxm": "agentxm:@agentxm/knowledge/agentxm@1.6.1",
     "agent-extension-engineering": "workspace",
-    "sdlc": "agentxm:@craigsmitham/knowledge/sdlc@^2.0.1"
+    "sdlc": "agentxm:@craigsmitham/knowledge/sdlc@^2.0.2"
   },
   "packs": {
     "docs": "agentxm:@craigsmitham/packs/docs",

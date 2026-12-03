@@ -29,10 +29,10 @@ tree = "sha256-tree-v2:f8f71249829afb9e6f343bfee884f0ad2cb4794627e135dd755de1cac
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/knowledge/sdlc"
 source = { registry = "https://registry.agentxm.ai" }
-version = "2.0.1"
-archive = "sha512-usUz66hZhz6tue7iHytiE7unxuPQGLE1NaAMuPLFNM+uTqdS3chciSltc3B/m3HM4xi1uq7U6VHF4EFLjMehxA=="
+version = "2.0.2"
+archive = "sha512-KG9EF3QRCO1+6anFMPRz/8fXcrranm4vV1A/2uA245iqUwegbBkBzC+cJSnX8gVbjJaikTlZKVQvyB4yEgEwzg=="
 publisher = "hbnd_01ks5vvdf0fx08m9gcaq7y2wv7"
-tree = "sha256-tree-v2:6556f8bef54c81132e64cc220efd2eb8eba293009458345ebf7d7b17a867ac36"
+tree = "sha256-tree-v2:e1a3988b23b676c63321c8e6ef0bce19e716d49c4eefb4ba93e36f84362dacc7"
 
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/packs/docs"

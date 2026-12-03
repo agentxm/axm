@@ -1,5 +1,9 @@
 # Log
 
+## 2026-12-03
+
+- Added weekly CI measures, pruning payback estimates, and post-merge comparisons to [Pruning a test suite](pruning-a-test-suite.md).
+
 ## 2026-12-02
 
 - Expanded [Pruning a test suite](pruning-a-test-suite.md) with its objective, desired outcomes, six guiding principles, a stopping rule, and the evidence to include in a pruning PR.

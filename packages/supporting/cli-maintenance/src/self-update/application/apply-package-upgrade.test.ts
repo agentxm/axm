@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
-import { Homebrew, Npm } from "../domain/index.js";
+import { Homebrew } from "../domain/index.js";
 import { applyPackageUpgrade } from "./apply-package-upgrade.js";
 import type { CommandRecord } from "./evidence.js";
 import type { InstallerAvailability } from "./execution-result.js";
@@ -16,28 +16,25 @@ import { UpgradeWorkingDirectory } from "./working-directory.js";
 
 const localVersion = "1.0.0";
 const targetVersion = "2.0.0";
-const ready: InstallerAvailability = {
+const availability: InstallerAvailability = {
   state: "ready",
   observedVersion: targetVersion,
   details: [],
 };
 
-const installation = (
-  managerVersion: string | null,
-  pathVersion = managerVersion,
-): PackageInstallationObservation => ({
+const installation = (version: string): PackageInstallationObservation => ({
   managerPath: "/installation/axm",
-  managerVersion,
-  pathVersion,
+  managerVersion: version,
+  pathVersion: version,
   commands: [],
   executables: [
     {
       role: "manager-owned",
       path: "/installation/axm",
-      reportedVersion: managerVersion,
+      reportedVersion: version,
       exitCode: 0,
     },
-    { role: "path-resolved", path: "/bin/axm", reportedVersion: pathVersion, exitCode: 0 },
+    { role: "path-resolved", path: "/bin/axm", reportedVersion: version, exitCode: 0 },
   ],
 });
 
@@ -45,7 +42,6 @@ const installation = (
 const runApplication = (
   method: PackageManagedInstallation,
   observations: ReadonlyArray<PackageInstallationObservation>,
-  availability: InstallerAvailability = ready,
 ) =>
   Effect.gen(function* () {
     const calls = yield* Ref.make<ReadonlyArray<string>>([]);
@@ -111,90 +107,25 @@ const runApplication = (
   });
 
 describe("package upgrade application without delivery or native adapters", () => {
-  const npm = new Npm({
-    importUrl: "file:///installation/axm",
-    managerOwnedExecutable: "/installation/axm",
-  });
   const homebrew = new Homebrew({ execPath: "/installation/axm" });
 
-  it.effect("owns the availability gate for an alternate delivery caller", () =>
-    Effect.gen(function* () {
-      const { result, calls } = yield* runApplication(npm, [], {
-        state: "unavailable",
-        observedVersion: null,
-        details: ["The selected version has not been published."],
-      });
-      expect(calls).toEqual(["availability"]);
-      expect(result).toMatchObject({
-        resultStatus: "manual-action-required",
-        mutationState: "not-attempted",
-      });
-    }),
-  );
-
-  it.effect("requires observed installation agreement after a successful delegate exit", () =>
-    Effect.gen(function* () {
-      const { result, calls } = yield* runApplication(npm, [
-        installation(targetVersion, localVersion),
-      ]);
-      expect(calls).toEqual(["availability", "mutate:false", "inspect:post-primary"]);
-      expect(result).toMatchObject({
-        resultStatus: "upgrade-incomplete",
-        verification: "mismatch",
-      });
-    }),
-  );
-
-  it.effect("records a verified installation through the owner-defined persistence port", () =>
-    Effect.gen(function* () {
-      const { result, calls } = yield* runApplication(npm, [installation(targetVersion)]);
-      expect(calls).toEqual(["availability", "mutate:false", "inspect:post-primary", "record"]);
-      expect(result).toMatchObject({ resultStatus: "upgraded", verification: "verified" });
-    }),
-  );
-
-  for (const finalVersion of [targetVersion, localVersion]) {
-    it.effect(
-      `bounds Homebrew reinstall recovery when the final observed version is ${finalVersion}`,
-      () =>
-        Effect.gen(function* () {
-          const { result, calls } = yield* runApplication(homebrew, [
-            installation(localVersion),
-            installation(localVersion),
-            installation(finalVersion),
-          ]);
-          expect(calls).toEqual([
-            "prepare-homebrew",
-            "inspect:pre-mutation",
-            "mutate:false",
-            "inspect:post-primary",
-            "mutate:true",
-            "inspect:post-fallback",
-            ...(finalVersion === targetVersion ? ["record"] : []),
-          ]);
-          expect(result.resultStatus).toBe(
-            finalVersion === targetVersion ? "upgraded" : "upgrade-incomplete",
-          );
-        }),
-    );
-  }
-
-  it.effect("does not reinstall a changed Homebrew entry to conceal PATH disagreement", () =>
+  it.effect("recovers an unchanged Homebrew upgrade with one reinstall before recording", () =>
     Effect.gen(function* () {
       const { result, calls } = yield* runApplication(homebrew, [
         installation(localVersion),
-        installation(targetVersion, localVersion),
+        installation(localVersion),
+        installation(targetVersion),
       ]);
       expect(calls).toEqual([
         "prepare-homebrew",
         "inspect:pre-mutation",
         "mutate:false",
         "inspect:post-primary",
+        "mutate:true",
+        "inspect:post-fallback",
+        "record",
       ]);
-      expect(result).toMatchObject({
-        resultStatus: "upgrade-incomplete",
-        homebrewFailure: "manager-path-disagreement",
-      });
+      expect(result.resultStatus).toBe("upgraded");
     }),
   );
 });

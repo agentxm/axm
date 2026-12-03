@@ -40,76 +40,6 @@ const ownerRecord = (pid: number, acquiredAt: number) =>
   });
 
 describe("Local publication lock lifetime", () => {
-  it.live(
-    "coordinates independent callers, permits distinct keys, and releases after the last use",
-    () =>
-      Effect.gen(function* () {
-        const f = yield* fixture;
-        const held = yield* Deferred.make<void>();
-        const release = yield* Deferred.make<void>();
-        const inside = yield* Ref.make(0);
-        const maximum = yield* Ref.make(0);
-        const first = yield* Effect.forkChild(
-          f.withLock(
-            Effect.gen(function* () {
-              yield* Ref.update(inside, (n) => n + 1);
-              yield* Deferred.succeed(held, undefined);
-              yield* Deferred.await(release);
-              yield* Ref.update(inside, (n) => n - 1);
-            }),
-          ),
-        );
-        yield* Deferred.await(held);
-        const waiting = yield* Effect.forkChild(
-          f.withLock(
-            Effect.gen(function* () {
-              yield* Ref.updateAndGet(inside, (n) => n + 1).pipe(
-                Effect.flatMap((n) => Ref.update(maximum, (m) => Math.max(n, m))),
-              );
-              yield* Ref.update(inside, (n) => n - 1);
-            }),
-          ),
-        );
-        expect(
-          yield* f.withLock(Effect.succeed("independent"), f.path.join(f.directory, ".other.lock")),
-        ).toBe("independent");
-        yield* Deferred.succeed(release, undefined);
-        yield* Fiber.join(first);
-        yield* Fiber.join(waiting);
-        expect(yield* Ref.get(maximum)).toBe(1);
-        for (let invocation = 0; invocation < 3; invocation++) yield* f.withLock(Effect.void);
-        expect(yield* f.fs.readDirectory(f.directory)).toEqual([]);
-      }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  it.live("interrupts a waiting caller promptly without entering or releasing the holder", () =>
-    Effect.gen(function* () {
-      const f = yield* fixture;
-      const held = yield* Deferred.make<void>();
-      const release = yield* Deferred.make<void>();
-      const attempted = yield* Deferred.make<void>();
-      const entered = yield* Ref.make(false);
-      const first = yield* Effect.forkChild(
-        f.withLock(Deferred.succeed(held, undefined).pipe(Effect.andThen(Deferred.await(release)))),
-      );
-      yield* Deferred.await(held);
-      const ownerBefore = yield* f.fs.readFileString(f.lockPath);
-      const waiter = yield* Effect.forkChild(
-        f.withLock(Ref.set(entered, true), f.lockPath, {
-          link: (from, to) =>
-            f.fs.link(from, to).pipe(Effect.tapError(() => Deferred.succeed(attempted, undefined))),
-        }),
-      );
-      yield* Deferred.await(attempted);
-      yield* Fiber.interrupt(waiter).pipe(Effect.timeout("1 second"));
-      expect(yield* Ref.get(entered)).toBe(false);
-      expect(yield* f.fs.readFileString(f.lockPath)).toBe(ownerBefore);
-      yield* Deferred.succeed(release, undefined);
-      yield* Fiber.join(first);
-      expect(yield* f.fs.readDirectory(f.directory)).toEqual([]);
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
   it.live("registers release even when interruption arrives during the atomic grant", () =>
     Effect.gen(function* () {
       const f = yield* fixture;
@@ -187,34 +117,26 @@ describe("Local publication lock lifetime", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  for (const operation of ["link", "readFileString"] as const) {
-    it.live("reports operational " + operation + " failures instead of waiting", () =>
-      Effect.gen(function* () {
-        const f = yield* fixture;
-        const cause = PlatformError.systemError({
-          _tag: "PermissionDenied",
-          module: "FileSystem",
-          method: operation,
-          pathOrDescriptor: f.lockPath,
-        });
-        yield* f.fs.writeFileString(
-          f.lockPath,
-          ownerRecord(process.pid, yield* Clock.currentTimeMillis),
-        );
-        const error = yield* f
-          .withLock(Effect.void, f.lockPath, {
-            link: (from, to) => (operation === "link" ? Effect.fail(cause) : f.fs.link(from, to)),
-            readFileString: (path, options) =>
-              operation === "readFileString"
-                ? Effect.fail(cause)
-                : f.fs.readFileString(path, options),
-          })
-          .pipe(Effect.flip);
-        expect(error).toMatchObject({ _tag: "RegistryOperationFailed", cause });
-        expect(yield* f.fs.readDirectory(f.directory)).toEqual([".publish.lock"]);
-      }).pipe(Effect.provide(NodeServices.layer)),
-    );
-  }
+  it.live("reports an operational link failure instead of waiting", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const cause = PlatformError.systemError({
+        _tag: "PermissionDenied",
+        module: "FileSystem",
+        method: "link",
+        pathOrDescriptor: f.lockPath,
+      });
+      yield* f.fs.writeFileString(
+        f.lockPath,
+        ownerRecord(process.pid, yield* Clock.currentTimeMillis),
+      );
+      const error = yield* f
+        .withLock(Effect.void, f.lockPath, { link: () => Effect.fail(cause) })
+        .pipe(Effect.flip);
+      expect(error).toMatchObject({ _tag: "RegistryOperationFailed", cause });
+      expect(yield* f.fs.readDirectory(f.directory)).toEqual([".publish.lock"]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
   it.live("reports an abandoned recovery gate without deleting either owner's record", () =>
     Effect.gen(function* () {

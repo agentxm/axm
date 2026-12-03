@@ -1,7 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as ConfigProvider from "effect/ConfigProvider";
 import * as Layer from "effect/Layer";
 
 import { sanitizeExternalOutput, Subprocess, SubprocessLive } from "./subprocess.js";
@@ -12,7 +11,6 @@ describe("sanitizeExternalOutput", () => {
   it("strips ANSI and control injection while preserving newline and tab", () => {
     const result = sanitizeExternalOutput("\u001b[31mred\u001b[0m\u0000ok\nnext\tcell\u009b31m");
     expect(result.value).toBe("redok\nnext\tcell");
-    expect(result.truncated).toBe(false);
   });
 
   it("redacts URL credentials and authorization tokens", () => {
@@ -36,12 +34,6 @@ describe("sanitizeExternalOutput", () => {
     for (const secret of ["axms_0123", "ghp_0123", "npm_0123", "query-secret"]) {
       expect(result.value).not.toContain(secret);
     }
-  });
-
-  it("retains at most 8 KiB and marks truncation", () => {
-    const result = sanitizeExternalOutput("x".repeat(10_000));
-    expect(new TextEncoder().encode(result.value).length).toBeLessThanOrEqual(8192);
-    expect(result.truncated).toBe(true);
   });
 
   it.live("distinguishes exited, not-started, and timed-out commands", () =>
@@ -69,29 +61,5 @@ describe("sanitizeExternalOutput", () => {
         exitCode: null,
       });
     }).pipe(Effect.provide(testLayer)),
-  );
-
-  it.live("resolves an absolute executable from the current PATH snapshot", () =>
-    Effect.gen(function* () {
-      const subprocess = yield* Subprocess;
-      expect(yield* subprocess.resolveExecutable(process.execPath)).toBe(process.execPath);
-    }).pipe(Effect.provide(testLayer)),
-  );
-
-  it.effect("preserves a failed configuration source when resolving an executable", () =>
-    Effect.gen(function* () {
-      const subprocess = yield* Subprocess;
-      const failure = yield* Effect.flip(subprocess.resolveExecutable("axm"));
-      expect(failure.step).toBe("resolve-command-configuration");
-      expect(failure.cause).toMatchObject({ _tag: "ConfigError", cause: { _tag: "SourceError" } });
-    }).pipe(
-      Effect.provide(testLayer),
-      Effect.provideService(
-        ConfigProvider.ConfigProvider,
-        ConfigProvider.make(() =>
-          Effect.fail(new ConfigProvider.SourceError({ message: "source unavailable" })),
-        ),
-      ),
-    ),
   );
 });

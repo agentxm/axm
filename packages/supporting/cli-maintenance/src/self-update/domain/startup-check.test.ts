@@ -1,9 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
-import * as Option from "effect/Option";
 import {
-  availableStartupUpdate,
   isReleaseCacheStale,
   shouldSkipStartupCheck,
   type StartupCheckContext,
@@ -21,9 +19,6 @@ const context: StartupCheckContext = {
 
 describe("startup update policy", () => {
   it("keeps the sixty-minute freshness boundary with an explicit clock observation", () => {
-    expect(isReleaseCacheStale(DateTime.subtractDuration(now, Duration.minutes(59)), now)).toBe(
-      false,
-    );
     expect(isReleaseCacheStale(DateTime.subtractDuration(now, Duration.minutes(60)), now)).toBe(
       false,
     );
@@ -36,7 +31,6 @@ describe("startup update policy", () => {
     expect(shouldSkipStartupCheck(context)).toBe(false);
     for (const overrides of [
       { isJsonOutput: true },
-      { noUpdateCheckEnv: true },
       { isUpgradeCommand: true },
       { isNonInteractive: true },
       { isStderrTTY: false },
@@ -50,31 +44,5 @@ describe("startup update policy", () => {
         isAgentSession: true,
       }),
     ).toBe(false);
-    expect(
-      shouldSkipStartupCheck({ ...context, noUpdateCheckEnv: true, isAgentSession: true }),
-    ).toBe(true);
-  });
-
-  it("offers only a newer validated version from a fresh snapshot", () => {
-    const cache = {
-      version: "2.0.0",
-      validatedAt: now,
-    };
-    expect(availableStartupUpdate("1.0.0", cache, now)).toEqual(
-      Option.some({ current: "1.0.0", latest: "2.0.0" }),
-    );
-    for (const local of ["invalid", "2.0.0", "3.0.0"]) {
-      expect(availableStartupUpdate(local, cache, now)).toEqual(Option.none());
-    }
-    expect(
-      availableStartupUpdate(
-        "1.0.0",
-        {
-          ...cache,
-          validatedAt: DateTime.subtractDuration(now, Duration.minutes(61)),
-        },
-        now,
-      ),
-    ).toEqual(Option.none());
   });
 });

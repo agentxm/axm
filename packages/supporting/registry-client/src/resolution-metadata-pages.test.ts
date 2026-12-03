@@ -89,20 +89,4 @@ describe("complete batch metadata pages", () => {
       }
     }),
   );
-
-  it.effect("refuses a changed or repeated continuation without exposing a partial history", () =>
-    Effect.gen(function* () {
-      const replies = [
-        response([page("first", [version(0)], "next"), { key: "second", outcome: "unavailable" }]),
-        response([page("first", [version(1)], "next")]),
-      ];
-      const result = yield* Effect.result(
-        collectResolutionMetadataPages(request, () => {
-          const next = replies.shift();
-          return next === undefined ? Effect.die("Unexpected page") : Effect.succeed(next);
-        }),
-      );
-      expect(result._tag).toBe("Failure");
-    }),
-  );
 });

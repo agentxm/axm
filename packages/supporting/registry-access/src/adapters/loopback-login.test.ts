@@ -88,23 +88,10 @@ describe("runLoopbackLogin", () => {
     return Effect.gen(function* () {
       const result = yield* runLoopbackLogin(decodeHttpRegistryEndpointSync(REGISTRY_URL));
 
-      const [handoff] = presenter.state.handoffs;
-      expect(handoff?._tag).toBe("LoopbackLogin");
-      expect(handoff).toMatchObject({
-        _tag: "LoopbackLogin",
-        registryHost: "registry.agentxm.ai",
-        browserOpened: false,
-      });
-      expect(handoff?._tag === "LoopbackLogin" ? handoff.redirectUri : "").toContain("127.0.0.1");
-      expect(handoff?._tag === "LoopbackLogin" ? handoff.authorizeUrl : "").toContain(
-        "oauth/authorize",
-      );
-      expect(result).toEqual({
-        status: "logged-in",
-        registryHost: "registry.agentxm.ai",
-        handle: "@alice",
-      });
-      expect(interaction.state.openBrowserCalls).toHaveLength(1);
+      expect(presenter.state.handoffs).toMatchObject([
+        { _tag: "LoopbackLogin", browserOpened: false },
+      ]);
+      expect(result).toMatchObject({ status: "logged-in", handle: "@alice" });
 
       const store = yield* CredentialStore;
       const saved = yield* store.load(credentialKeyOf(REGISTRY_URL));

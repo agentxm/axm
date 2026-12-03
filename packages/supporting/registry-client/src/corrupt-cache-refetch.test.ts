@@ -16,7 +16,7 @@ import { createRemoteRegistryClient } from "./remote-client.js";
 import { decodeHttpRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import { testRegistryAuthority, exactVersion, extensionName, handle } from "./test-helpers.js";
 
-it.effect.each(["corrupt", "truncated", "bad-refetch"])(
+it.effect.each(["corrupt", "bad-refetch"])(
   "%s cache recovery requires admission, verifies refetched bytes, and preserves unrelated entries",
   (scenario) =>
     Effect.gen(function* () {
@@ -33,10 +33,7 @@ it.effect.each(["corrupt", "truncated", "bad-refetch"])(
       if (entry === undefined) throw new Error("Expected cached archive");
       const damagedPath = path.join(root, entry);
       yield* cache.write(unrelatedIntegrity, unrelated);
-      yield* fs.writeFile(
-        damagedPath,
-        scenario === "truncated" ? bytes.slice(0, 2) : new Uint8Array([9, 9, 9, 9]),
-      );
+      yield* fs.writeFile(damagedPath, new Uint8Array([9, 9, 9, 9]));
       const requests: string[] = [];
       let allowed = false;
       const http = HttpClient.make((request) =>

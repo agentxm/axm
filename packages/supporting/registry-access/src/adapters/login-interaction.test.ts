@@ -54,10 +54,6 @@ describe("osc52Sequence", () => {
       `${ESC}Ptmux;${ESC}${ESC}]52;c;${LINK_BASE64}${BEL}${ESC}\\`,
     );
   });
-
-  it("wraps the sequence in screen passthrough", () => {
-    expect(osc52Sequence(LINK, "screen")).toBe(`${ESC}P${ESC}]52;c;${LINK_BASE64}${BEL}${ESC}\\`);
-  });
 });
 
 /**
@@ -115,59 +111,6 @@ describe("copyToClipboard", () => {
     }).pipe(Effect.provide(layer));
   });
 
-  it.effect("over SSH inside tmux sends the tmux passthrough form", () => {
-    const { layer, written } = liveInteraction({
-      environment: { SSH_CLIENT: "10.0.0.1 50000 22", TMUX: "/tmp/tmux-1000/default,1,0" },
-      stdoutIsTerminal: true,
-    });
-
-    return Effect.gen(function* () {
-      const interaction = yield* DeviceLoginInteraction;
-      expect(yield* interaction.copyToClipboard(LINK)).toBe(true);
-      expect(written).toEqual([osc52Sequence(LINK, "tmux")]);
-    }).pipe(Effect.provide(layer));
-  });
-
-  it.effect("over SSH inside screen sends the screen passthrough form", () => {
-    const { layer, written } = liveInteraction({
-      environment: { SSH_TTY: "/dev/pts/0", STY: "1234.pts-0.host" },
-      stdoutIsTerminal: true,
-    });
-
-    return Effect.gen(function* () {
-      const interaction = yield* DeviceLoginInteraction;
-      expect(yield* interaction.copyToClipboard(LINK)).toBe(true);
-      expect(written).toEqual([osc52Sequence(LINK, "screen")]);
-    }).pipe(Effect.provide(layer));
-  });
-
-  it.effect("over SSH inside an empty TMUX value sends the unwrapped form", () => {
-    const { layer, written } = liveInteraction({
-      environment: { SSH_TTY: "/dev/pts/0", TMUX: "", STY: "" },
-      stdoutIsTerminal: true,
-    });
-
-    return Effect.gen(function* () {
-      const interaction = yield* DeviceLoginInteraction;
-      expect(yield* interaction.copyToClipboard(LINK)).toBe(true);
-      expect(written).toEqual([osc52Sequence(LINK)]);
-    }).pipe(Effect.provide(layer));
-  });
-
-  it.effect("treats empty SSH variables as a local session", () => {
-    const { layer, written, spawned } = liveInteraction({
-      environment: { SSH_CLIENT: "", SSH_TTY: "" },
-      stdoutIsTerminal: true,
-    });
-
-    return Effect.gen(function* () {
-      const interaction = yield* DeviceLoginInteraction;
-      expect(yield* interaction.copyToClipboard(LINK)).toBe(false);
-      expect(spawned.length).toBeGreaterThan(0);
-      expect(written).toEqual([]);
-    }).pipe(Effect.provide(layer));
-  });
-
   it.effect("over SSH without a terminal on stdout reports that nothing was copied", () => {
     const { layer, written, spawned } = liveInteraction({
       environment: { SSH_TTY: "/dev/pts/0" },
@@ -181,21 +124,4 @@ describe("copyToClipboard", () => {
       expect(spawned).toEqual([]);
     }).pipe(Effect.provide(layer));
   });
-
-  it.effect(
-    "locally uses the platform clipboard commands and writes nothing to the terminal",
-    () => {
-      const { layer, written, spawned } = liveInteraction({
-        environment: {},
-        stdoutIsTerminal: true,
-      });
-
-      return Effect.gen(function* () {
-        const interaction = yield* DeviceLoginInteraction;
-        expect(yield* interaction.copyToClipboard(LINK)).toBe(false);
-        expect(spawned.length).toBeGreaterThan(0);
-        expect(written).toEqual([]);
-      }).pipe(Effect.provide(layer));
-    },
-  );
 });

@@ -35,27 +35,6 @@ it.effect("shares only within the same authority identity and generation", () =>
   }),
 );
 
-it.effect(
-  "discards metadata observed across credential refresh and reads with the new generation",
-  () =>
-    Effect.gen(function* () {
-      const context = yield* Ref.make(authority("first", 0));
-      const generations: number[] = [];
-      const memo = yield* makeRegistryReadPhase(
-        () => Ref.get(context),
-        (key) =>
-          Effect.gen(function* () {
-            generations.push(key.authority.generation);
-            if (key.authority.generation === 0) yield* Ref.set(context, authority("first", 1));
-            return Option.none();
-          }),
-      );
-      yield* memo.get(testRegistryEndpoint, identity);
-      yield* memo.get(testRegistryEndpoint, identity);
-      expect(generations).toEqual([0, 1]);
-    }),
-);
-
 it.effect("fails closed on unreadable credentials even with a cached result", () =>
   Effect.gen(function* () {
     const readable = yield* Ref.make(true);

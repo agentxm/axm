@@ -204,7 +204,12 @@ export const writeFileAtomic = <E, PublicationError = never, R = never>(
               );
         yield* Effect.gen(function* () {
           if (options.removeTargetBeforeRename === true) {
-            yield* fs.remove(targetPath).pipe(Effect.ignore);
+            // A filesystem can remove an empty directory without recursive mode.
+            // Keep replacement limited to file entries and leave directories intact.
+            const target = yield* fs.lstat(targetPath).pipe(Effect.option);
+            if (Option.isSome(target) && target.value.type !== "Directory") {
+              yield* fs.remove(targetPath).pipe(Effect.ignore);
+            }
           }
           yield* fs.rename(tempPath, targetPath).pipe(Effect.mapError(fail("rename")));
           yield* Ref.set(renamed, true);

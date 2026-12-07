@@ -62,7 +62,7 @@
   "nx": {
     "includedScripts": []
   },
-  "packageManager": "pnpm@12.18.0",
+  "packageManager": "pnpm@12.26.0",
   "devDependencies": {
     "@agentxm/cli-maintenance": "workspace:^",
     "@agentxm/client-e2e-utils": "workspace:*",

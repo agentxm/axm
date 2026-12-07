@@ -18,7 +18,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
-// non-recursive definitions
+
 export type MetaResponse = {
   readonly ok: true;
   readonly service: "registry";
@@ -26,6 +26,7 @@ export type MetaResponse = {
   readonly docs: string | null;
   readonly openapi: string | null;
 };
+
 export const MetaResponse = Schema.Struct({
   ok: Schema.Literal(true),
   service: Schema.Literal("registry"),
@@ -49,17 +50,19 @@ export const MetaResponse = Schema.Struct({
   description: "Registry service metadata including health status and documentation entry points.",
   identifier: "MetaResponse",
 });
+
 export type BadRequestProblemEncoded = {
   readonly detail?: string;
   readonly instance?: string;
-  readonly errors?: ReadonlyArray<{
-    readonly path: ReadonlyArray<string | number | "Infinity" | "-Infinity" | "NaN">;
+  readonly errors?: globalThis.ReadonlyArray<{
+    readonly path: globalThis.ReadonlyArray<string | number | "Infinity" | "-Infinity" | "NaN">;
     readonly message: string;
   }>;
   readonly type: "about:blank";
   readonly status?: 400;
   readonly title?: "Bad Request";
 };
+
 export const BadRequestProblemEncoded = Schema.Struct({
   detail: Schema.optionalKey(Schema.String),
   instance: Schema.optionalKey(Schema.String),
@@ -81,6 +84,7 @@ export const BadRequestProblemEncoded = Schema.Struct({
   status: Schema.optionalKey(Schema.Literal(400)),
   title: Schema.optionalKey(Schema.Literal("Bad Request")),
 }).annotate({ identifier: "BadRequestProblemEncoded" });
+
 export type InternalServerErrorProblemEncoded = {
   readonly detail?: string;
   readonly instance?: string;
@@ -88,6 +92,7 @@ export type InternalServerErrorProblemEncoded = {
   readonly status?: 500;
   readonly title?: "Internal Server Error";
 };
+
 export const InternalServerErrorProblemEncoded = Schema.Struct({
   detail: Schema.optionalKey(Schema.String),
   instance: Schema.optionalKey(Schema.String),
@@ -95,6 +100,7 @@ export const InternalServerErrorProblemEncoded = Schema.Struct({
   status: Schema.optionalKey(Schema.Literal(500)),
   title: Schema.optionalKey(Schema.Literal("Internal Server Error")),
 }).annotate({ identifier: "InternalServerErrorProblemEncoded" });
+
 export type DeviceCodeResponse = {
   readonly device_code: string;
   readonly user_code: string;
@@ -103,6 +109,7 @@ export type DeviceCodeResponse = {
   readonly expires_in: number;
   readonly interval: number;
 };
+
 export const DeviceCodeResponse = Schema.Struct({
   device_code: Schema.String.annotate({
     description: "Device verification code for the polling client.",
@@ -147,20 +154,24 @@ export const DeviceCodeResponse = Schema.Struct({
     "Response from the OAuth device authorization endpoint (RFC 8628). Keys are protocol-defined snake_case and exempt from the Registry's camelCase rule.",
   identifier: "DeviceCodeResponse",
 });
+
 export type DeviceCodeOAuthError = {
   readonly error: "invalid_client" | "invalid_scope" | "invalid_request";
 };
+
 export const DeviceCodeOAuthError = Schema.Struct({
   error: Schema.Literals(["invalid_client", "invalid_scope", "invalid_request"]),
 }).annotate({ title: "Device Code OAuth Error", identifier: "DeviceCodeOAuthError" });
+
 export type PublishDetails = {
   readonly retryable: boolean;
   readonly retryAfterSeconds?: number;
   readonly requiredScope?: string;
-  readonly tokenScopes?: ReadonlyArray<string>;
+  readonly tokenScopes?: globalThis.ReadonlyArray<string>;
   readonly requiredRole?: string | null;
   readonly upgradeUrl?: string;
 };
+
 export const PublishDetails = Schema.Struct({
   retryable: Schema.Boolean.annotate({ description: "Whether the client may retry the request." }),
   retryAfterSeconds: Schema.optionalKey(
@@ -194,1011 +205,7 @@ export const PublishDetails = Schema.Struct({
   description: "Extended error details for publish-related and retryable error responses.",
   identifier: "PublishDetails",
 });
-export type IsoDateTimeString = typeof DateTimeUtcSchema.Type;
-export const IsoDateTimeString = DateTimeUtcSchema;
-export type TokenOAuthErrorEncoded = {
-  readonly kind: "TokenOAuthError";
-  readonly error:
-    | "invalid_request"
-    | "invalid_client"
-    | "invalid_grant"
-    | "unauthorized_client"
-    | "unsupported_grant_type"
-    | "invalid_scope"
-    | "authorization_pending"
-    | "slow_down"
-    | "expired_token"
-    | "access_denied";
-  readonly error_description: string;
-};
-export const TokenOAuthErrorEncoded = Schema.Struct({
-  kind: Schema.Literal("TokenOAuthError"),
-  error: Schema.Literals([
-    "invalid_request",
-    "invalid_client",
-    "invalid_grant",
-    "unauthorized_client",
-    "unsupported_grant_type",
-    "invalid_scope",
-    "authorization_pending",
-    "slow_down",
-    "expired_token",
-    "access_denied",
-  ]).annotate({ title: "OAuth Token Error", description: "OAuth token endpoint error code." }),
-  error_description: Schema.String.annotate({
-    description: "Human-readable explanation of the error.",
-  }),
-}).annotate({ identifier: "TokenOAuthErrorEncoded" });
-export type UserId = string;
-export const UserId = Schema.String.annotate({
-  title: "User ID",
-  description:
-    "Identifies a registered user account. Assigned at sign-up and referenced by tokens, memberships, and audit trails.",
-  examples: ["user_01h455vb4pexka56gq5w2r7cpc"],
-}).check(
-  Schema.isPattern(new globalThis.RegExp("^user_[0-7][0-9a-hjkmnp-tv-z]{25}$", "u")).annotate({
-    expected: "a string matching the RegExp ^user_[0-7][0-9a-hjkmnp-tv-z]{25}$",
-    identifier: "UserId",
-  }),
-);
-export type TokenPermissions = {
-  readonly permission: "read" | "publish" | "admin";
-  readonly owners: ReadonlyArray<string>;
-  readonly extensions: ReadonlyArray<string>;
-};
-export const TokenPermissions = Schema.Struct({
-  permission: Schema.Literals(["read", "publish", "admin"]).annotate({
-    description: "What the token may do: read extensions, publish versions, or administer them.",
-  }),
-  owners: Schema.Array(Schema.String).annotate({
-    description: 'Owner handles the token reaches, or "all".',
-    examples: [["@example"]],
-  }),
-  extensions: Schema.Array(Schema.String).annotate({
-    description: "Extensions the token reaches, in @handle/<plural-type>/<name> form.",
-    examples: [["@example/skills/release-bot"]],
-  }),
-}).annotate({
-  title: "Token Permissions",
-  description: "What a limited credential may do, and to which owners and extensions.",
-  identifier: "TokenPermissions",
-});
-export type ResourceRestrictions = { readonly extensions: ReadonlyArray<string> | null };
-export const ResourceRestrictions = Schema.Struct({
-  extensions: Schema.Union([Schema.Array(Schema.String), Schema.Null]).annotate({
-    description: "Extension patterns this credential is limited to, or null if unrestricted.",
-  }),
-}).annotate({
-  title: "Resource Restrictions",
-  description:
-    "What this credential is allowed to access. Present only when the authority is `limited`.",
-  identifier: "ResourceRestrictions",
-});
-export type TrustedPublisherId = string;
-export const TrustedPublisherId = Schema.String.annotate({
-  title: "Trusted Publisher ID",
-  description:
-    "Identifies a trusted publisher: a CI workflow identity a user allowed to exchange its OIDC token for a short-lived workload token.",
-  examples: ["tpub_01h455vb4pexka56gq5w2r7cpc"],
-}).check(
-  Schema.isPattern(new globalThis.RegExp("^tpub_[0-7][0-9a-hjkmnp-tv-z]{25}$", "u")).annotate({
-    expected: "a string matching the RegExp ^tpub_[0-7][0-9a-hjkmnp-tv-z]{25}$",
-    identifier: "TrustedPublisherId",
-  }),
-);
-export type RegistryUnauthorizedReason =
-  "managed_account_suspended" | "managed_account_ended" | "account_closed";
-export const RegistryUnauthorizedReason = Schema.Literals([
-  "managed_account_suspended",
-  "managed_account_ended",
-  "account_closed",
-]).annotate({
-  description:
-    "Sent only with status 401: why the presented credential's account can no longer authenticate. Present only when the account's access ended.",
-  identifier: "RegistryUnauthorizedReason",
-});
-export type TokenId = string;
-export const TokenId = Schema.String.annotate({
-  title: "Token ID",
-  description:
-    "Identifies an access token or personal access token (PAT) issued to a user. Used to authenticate API requests to the registry.",
-  examples: ["tok_01h455vb4pexka56gq5w2r7cpc"],
-}).check(
-  Schema.isPattern(new globalThis.RegExp("^tok_[0-7][0-9a-hjkmnp-tv-z]{25}$", "u")).annotate({
-    expected: "a string matching the RegExp ^tok_[0-7][0-9a-hjkmnp-tv-z]{25}$",
-    identifier: "TokenId",
-  }),
-);
-export type AuthorizationDenyDetails = {
-  readonly requiredScope?: string;
-  readonly tokenScopes?: ReadonlyArray<string>;
-  readonly requiredRole?: string;
-  readonly requiredPermission?: string;
-  readonly admittedCredentials?: ReadonlyArray<string>;
-  readonly settingsUrl?: string;
-};
-export const AuthorizationDenyDetails = Schema.Struct({
-  requiredScope: Schema.optionalKey(
-    Schema.String.annotate({
-      description: "The scope required to perform the requested operation.",
-    }),
-  ),
-  tokenScopes: Schema.optionalKey(
-    Schema.Array(Schema.String).annotate({
-      description: "The scopes present on the token used for the request.",
-    }),
-  ),
-  requiredRole: Schema.optionalKey(
-    Schema.String.annotate({ description: "The management role required, if applicable." }),
-  ),
-  requiredPermission: Schema.optionalKey(
-    Schema.String.annotate({ description: "The staff permission required, if applicable." }),
-  ),
-  admittedCredentials: Schema.optionalKey(
-    Schema.Array(Schema.String).annotate({
-      description: "The credential kinds the refused operation admits, if applicable.",
-    }),
-  ),
-  settingsUrl: Schema.optionalKey(
-    Schema.String.annotate({
-      description: "Where the person can perform a browser-only operation themselves.",
-    }),
-  ),
-}).annotate({
-  title: "Authorization Deny Details",
-  description:
-    "Diagnostic details returned when a request is denied due to insufficient authorization.",
-  identifier: "AuthorizationDenyDetails",
-});
-export type RegistryForbiddenReason =
-  "left_organization" | "removed_from_organization" | "work_access_ended";
-export const RegistryForbiddenReason = Schema.Literals([
-  "left_organization",
-  "removed_from_organization",
-  "work_access_ended",
-]).annotate({
-  description:
-    "Sent only with status 403: why the principal's own access to the organization that owns the target ended. Present only when that ending explains the refusal.",
-  identifier: "RegistryForbiddenReason",
-});
-export type CreateTokenPermissionsRequest = {
-  readonly owners?: ReadonlyArray<string> | null;
-  readonly extensions?: ReadonlyArray<string> | null;
-  readonly permission: "read" | "publish" | "admin";
-};
-export const CreateTokenPermissionsRequest = Schema.Struct({
-  owners: Schema.optionalKey(
-    Schema.Union([Schema.Array(Schema.String), Schema.Null]).annotate({
-      description: 'Owner selectors for extension permissions. Use full handles or "all".',
-      examples: [["@example"]],
-    }),
-  ),
-  extensions: Schema.optionalKey(
-    Schema.Union([Schema.Array(Schema.String), Schema.Null]).annotate({
-      description: "Extension selectors in @handle/<plural-type>/<name> form.",
-      examples: [["@example/skills/release-bot"]],
-    }),
-  ),
-  permission: Schema.Literals(["read", "publish", "admin"]).annotate({
-    description: "What the token may do: read extensions, publish versions, or administer them.",
-  }),
-}).annotate({
-  title: "Create Token Permissions Request",
-  description: "Structured permission request for the token.",
-  identifier: "CreateTokenPermissionsRequest",
-});
-export type OwnerResponse = { readonly displayName: string };
-export const OwnerResponse = Schema.Struct({
-  displayName: Schema.String.annotate({ description: "Display name for the owner account." }),
-}).annotate({
-  title: "Owner Response",
-  description: "Minimal owner summary for machine clients.",
-  identifier: "OwnerResponse",
-});
-export type ExtensionName = string;
-export const ExtensionName = Schema.String.annotate({
-  title: "Extension Name",
-  description:
-    "The name of an extension — lowercase letters, numbers, and hyphens (e.g. my-skill).",
-  examples: ["my-skill", "code-review", "prettier"],
-})
-  .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
-  .check(
-    Schema.isPattern(
-      new globalThis.RegExp("^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?(?![\\s\\S])", "u"),
-    ).annotate({
-      expected: "a string matching the RegExp ^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?(?![\\s\\S])",
-      identifier: "ExtensionName",
-    }),
-  );
-export type Handle = string;
-export const Handle = Schema.String.annotate({
-  title: "Handle",
-  description: "A unique username or organization name starting with @, like @my-org.",
-  examples: ["@my-org", "@username"],
-}).check(
-  Schema.isPattern(new globalThis.RegExp("^@[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?$", "u")).annotate({
-    expected: "a string matching the RegExp ^@[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?$",
-    identifier: "Handle",
-  }),
-);
-export type ExtensionType =
-  "skill" | "mcp-server" | "subagent" | "rule" | "hook" | "knowledge" | "pack";
-export const ExtensionType = Schema.Literals([
-  "skill",
-  "mcp-server",
-  "subagent",
-  "rule",
-  "hook",
-  "knowledge",
-  "pack",
-]).annotate({
-  title: "Extension Type",
-  description:
-    "What kind of extension this is: skill, mcp-server, subagent, rule, hook, knowledge, or pack.",
-  identifier: "ExtensionType",
-});
-export type Version = string;
-export const Version = Schema.String.annotate({
-  title: "Version",
-  description: "A semver version like 1.0.0. Ranges are not allowed here.",
-  examples: ["1.0.0", "2.3.1", "0.1.0-beta.1"],
-}).check(
-  Schema.isPattern(
-    new globalThis.RegExp(
-      "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
-      "u",
-    ),
-  ).annotate({
-    expected:
-      "a string matching the RegExp ^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
-    identifier: "Version",
-  }),
-);
-export type Repository = {
-  readonly url: string;
-  readonly type?: string | null;
-  readonly directory?: string | null;
-};
-export const Repository = Schema.Struct({
-  url: Schema.String.annotate({
-    description: "Canonical repository URL for the extension source.",
-    format: "uri",
-  }),
-  type: Schema.optionalKey(
-    Schema.Union([
-      Schema.String.annotate({ description: "Repository type from the manifest, such as git." }),
-      Schema.Null,
-    ]),
-  ),
-  directory: Schema.optionalKey(
-    Schema.Union([
-      Schema.String.annotate({ description: "Subdirectory containing the extension source." }),
-      Schema.Null,
-    ]),
-  ),
-}).annotate({
-  title: "Repository",
-  description: "Repository details for an extension manifest.",
-  identifier: "Repository",
-});
-export type LicenseExpression = string;
-export const LicenseExpression = Schema.String.annotate({
-  title: "License Expression",
-  description: "SPDX license expression, or `UNLICENSED` for proprietary code.",
-  examples: ["MIT", "Apache-2.0", "MIT OR Apache-2.0", "UNLICENSED"],
-  format: "spdx-expression",
-  identifier: "LicenseExpression",
-});
-export type Author = {
-  readonly name?: string | null;
-  readonly email?: string | null;
-  readonly url?: string | null;
-};
-export const Author = Schema.Struct({
-  name: Schema.optionalKey(
-    Schema.Union([
-      Schema.String.annotate({ description: "Display name of the extension author." }),
-      Schema.Null,
-    ]),
-  ),
-  email: Schema.optionalKey(
-    Schema.Union([
-      Schema.String.annotate({
-        description: "Contact email of the extension author.",
-        format: "email",
-      }),
-      Schema.Null,
-    ]),
-  ),
-  url: Schema.optionalKey(
-    Schema.Union([
-      Schema.String.annotate({
-        description: "URL for the extension author (homepage or profile).",
-        format: "uri",
-      }),
-      Schema.Null,
-    ]),
-  ),
-}).annotate({
-  title: "Author",
-  description: "Author details: name, email, and homepage URL.",
-  identifier: "Author",
-});
-export type DeprecationMessage = string;
-export const DeprecationMessage = Schema.String.annotate({
-  description: "Optional publisher notes for consumers of a deprecated extension.",
-})
-  .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
-  .check(
-    Schema.isMaxCodePoints(500).annotate({
-      expected: "a string with at most 500 code points",
-      identifier: "DeprecationMessage",
-    }),
-  );
-export type ExtensionFqn = string;
-export const ExtensionFqn = Schema.String.annotate({
-  title: "Extension FQN",
-  description: "Canonical extension identifier in @owner/<type>s/<name> form.",
-  examples: ["@acme/skills/code-review", "@my-org/rules/typescript"],
-}).check(
-  Schema.isPattern(
-    new globalThis.RegExp(
-      "^(@[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?)\\/(skills|mcps|subagents|rules|hooks|knowledge|packs)\\/([a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)$",
-      "u",
-    ),
-  ).annotate({
-    expected:
-      "a string matching the RegExp ^(@[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?)\\/(skills|mcps|subagents|rules|hooks|knowledge|packs)\\/([a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)$",
-    identifier: "ExtensionFqn",
-  }),
-);
-export type Bugs = { readonly url?: string | null; readonly email?: string | null };
-export const Bugs = Schema.Struct({
-  url: Schema.optionalKey(
-    Schema.Union([
-      Schema.String.annotate({
-        description: "Issue tracker URL for the extension.",
-        format: "uri",
-      }),
-      Schema.Null,
-    ]),
-  ),
-  email: Schema.optionalKey(
-    Schema.Union([
-      Schema.String.annotate({
-        description: "Contact email for reporting extension issues.",
-        format: "email",
-      }),
-      Schema.Null,
-    ]),
-  ),
-}).annotate({
-  title: "Bugs",
-  description: "Bug reporting details for an extension manifest.",
-  identifier: "Bugs",
-});
-export type VersionRange = string;
-export const VersionRange = Schema.String.annotate({
-  title: "Version Range",
-  description:
-    'A semver version range like ^1.0.0, ~2.3.0, >=1.0.0 <3.0.0, or an exact version 1.2.3. Use "*" to always resolve to the latest available version.',
-  examples: ["^1.0.0", "~2.4", ">=1 <3", "1.2.3", "*"],
-})
-  .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
-  .check(
-    Schema.isPattern(new globalThis.RegExp("^[~^<>=*xXvV0-9A-Za-z+| .-]+$", "u")).annotate({
-      expected: "a string matching the RegExp ^[~^<>=*xXvV0-9A-Za-z+| .-]+$",
-      identifier: "VersionRange",
-    }),
-  );
-export type PackageIdentityPurl = string;
-export const PackageIdentityPurl = Schema.String.annotate({
-  title: "Package Identity Purl",
-  description:
-    "A Package URL (purl) identity for a companion package. Companion package purls are identities, not pins: omit the purl @version segment and put compatibility constraints in versionRange.",
-  examples: ["pkg:npm/react", "pkg:pypi/requests", "pkg:cargo/serde"],
-})
-  .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
-  .check(
-    Schema.isPattern(
-      new globalThis.RegExp("^[Pp][Kk][Gg]:[a-zA-Z][a-zA-Z0-9.+-]*\\/.+$", "u"),
-    ).annotate({
-      expected: "a string matching the RegExp ^[Pp][Kk][Gg]:[a-zA-Z][a-zA-Z0-9.+-]*\\/.+$",
-      identifier: "PackageIdentityPurl",
-    }),
-  );
-export type LifecycleBlockedErrorEncoded = {
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly code: "lifecycle_blocked";
-  readonly reason: "deleting" | "held" | "archived";
-  readonly type: "https://registry.agentxm.ai/v1/problems/lifecycle_blocked";
-  readonly status?: 409;
-  readonly title?: "Lifecycle Blocked";
-};
-export const LifecycleBlockedErrorEncoded = Schema.Struct({
-  detail: Schema.optionalKey(Schema.String),
-  instance: Schema.optionalKey(Schema.String),
-  code: Schema.Literal("lifecycle_blocked"),
-  reason: Schema.Literals(["deleting", "held", "archived"]),
-  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/lifecycle_blocked"),
-  status: Schema.optionalKey(Schema.Literal(409)),
-  title: Schema.optionalKey(Schema.Literal("Lifecycle Blocked")),
-}).annotate({ identifier: "LifecycleBlockedErrorEncoded" });
-export type ExtensionVisibility = "public" | "private";
-export const ExtensionVisibility = Schema.Literals(["public", "private"]).annotate({
-  title: "Extension Visibility",
-  description: "Whole-Extension Registry visibility applied to every published version.",
-  identifier: "ExtensionVisibility",
-});
-export type VisibilityRevision = string;
-export const VisibilityRevision = Schema.String.annotate({
-  description: "Opaque revision for conditional whole-Extension visibility mutation.",
-}).check(
-  Schema.isMinLength(1).annotate({
-    expected: "a value with a length of at least 1",
-    identifier: "VisibilityRevision",
-  }),
-);
-export type VisibilityFingerprint = string;
-export const VisibilityFingerprint = Schema.String.check(
-  Schema.isPattern(new globalThis.RegExp("^[a-f0-9]{64}$", "u")).annotate({
-    expected: "a string matching the RegExp ^[a-f0-9]{64}$",
-    identifier: "VisibilityFingerprint",
-  }),
-);
-export type Sha256Hex = string;
-export const Sha256Hex = Schema.String.check(
-  Schema.isPattern(new globalThis.RegExp("^[a-f0-9]{64}$", "u")).annotate({
-    expected: "a string matching the RegExp ^[a-f0-9]{64}$",
-    identifier: "Sha256Hex",
-  }),
-);
-export type Visibility = "public" | "private";
-export const Visibility = Schema.Literals(["public", "private"]).annotate({
-  title: "Visibility",
-  identifier: "Visibility",
-});
-export type PublishFindingLocation = {
-  readonly file: string;
-  readonly line?: number | "Infinity" | "-Infinity" | "NaN";
-  readonly column?: number | "Infinity" | "-Infinity" | "NaN";
-  readonly byteOffset?: number | "Infinity" | "-Infinity" | "NaN";
-  readonly byteLength?: number | "Infinity" | "-Infinity" | "NaN";
-};
-export const PublishFindingLocation = Schema.Struct({
-  file: Schema.String,
-  line: Schema.optionalKey(
-    Schema.Union([Schema.Finite, Schema.Literals(["Infinity", "-Infinity", "NaN"])]),
-  ),
-  column: Schema.optionalKey(
-    Schema.Union([Schema.Finite, Schema.Literals(["Infinity", "-Infinity", "NaN"])]),
-  ),
-  byteOffset: Schema.optionalKey(
-    Schema.Union([Schema.Finite, Schema.Literals(["Infinity", "-Infinity", "NaN"])]),
-  ),
-  byteLength: Schema.optionalKey(
-    Schema.Union([Schema.Finite, Schema.Literals(["Infinity", "-Infinity", "NaN"])]),
-  ),
-}).annotate({
-  title: "Finding Location",
-  description: "Accessor-relative location of a lint finding.",
-  identifier: "PublishFindingLocation",
-});
-export type SuggestedAction = {
-  readonly description: string;
-  readonly cmd?: string | null;
-  readonly url?: string | null;
-};
-export const SuggestedAction = Schema.Struct({
-  description: Schema.String,
-  cmd: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
-  url: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
-}).annotate({ identifier: "SuggestedAction" });
-export type ExtensionLinks = { readonly html: string };
-export const ExtensionLinks = Schema.Struct({
-  html: Schema.String.annotate({ format: "uri" }),
-}).annotate({
-  title: "Extension Links",
-  description: "Hyperlinks for an extension resource. `html` is the canonical web page URL.",
-  identifier: "ExtensionLinks",
-});
-export type PublishIdentityMismatchEntry = {
-  readonly field: "owner" | "type" | "name" | "version";
-  readonly urlPath: string | null;
-  readonly content: string | null;
-};
-export const PublishIdentityMismatchEntry = Schema.Struct({
-  field: Schema.Literals(["owner", "type", "name", "version"]),
-  urlPath: Schema.Union([Schema.String, Schema.Null]),
-  content: Schema.Union([Schema.String, Schema.Null]),
-}).annotate({
-  title: "Identity Mismatch Entry",
-  description: "Single divergent identity field between URL-path and archive.",
-  identifier: "PublishIdentityMismatchEntry",
-});
-export type VisibilityComparison = "not-established" | "unconfigured" | "match" | "drift";
-export const VisibilityComparison = Schema.Literals([
-  "not-established",
-  "unconfigured",
-  "match",
-  "drift",
-]).annotate({ identifier: "VisibilityComparison" });
-export type VisibilityFindingCode =
-  | "visibility/intent-conflict"
-  | "visibility/drift"
-  | "visibility/unavailable"
-  | "visibility/intent-required"
-  | "visibility/not-established"
-  | "visibility/stale-source"
-  | "visibility/stale-revision"
-  | "visibility/confirmation-required"
-  | "visibility/authorization-denied"
-  | "visibility/impersonation-denied"
-  | "visibility/verification-required"
-  | "visibility/verification-expired"
-  | "visibility/verification-cancelled"
-  | "visibility/verification-replayed"
-  | "visibility/pack-blocked";
-export const VisibilityFindingCode = Schema.Literals([
-  "visibility/intent-conflict",
-  "visibility/drift",
-  "visibility/unavailable",
-  "visibility/intent-required",
-  "visibility/not-established",
-  "visibility/stale-source",
-  "visibility/stale-revision",
-  "visibility/confirmation-required",
-  "visibility/authorization-denied",
-  "visibility/impersonation-denied",
-  "visibility/verification-required",
-  "visibility/verification-expired",
-  "visibility/verification-cancelled",
-  "visibility/verification-replayed",
-  "visibility/pack-blocked",
-]).annotate({ identifier: "VisibilityFindingCode" });
-export type ArchivalRevision = string;
-export const ArchivalRevision = Schema.String.annotate({
-  description: "Opaque extension archival revision used for conditional writes.",
-}).check(
-  Schema.isMinLength(1).annotate({
-    expected: "a value with a length of at least 1",
-    identifier: "ArchivalRevision",
-  }),
-);
-export type PutArchivalBody = { readonly message?: string | null };
-export const PutArchivalBody = Schema.Struct({
-  message: Schema.optionalKey(
-    Schema.Union([
-      Schema.String.annotate({
-        description: "Owner message; omit to preserve it, or use null to clear it.",
-      }).check(
-        Schema.isMaxCodePoints(500).annotate({ expected: "a string with at most 500 code points" }),
-      ),
-      Schema.Null,
-    ]),
-  ),
-}).annotate({ identifier: "PutArchivalBody" });
-export type DeprecationRevision = string;
-export const DeprecationRevision = Schema.String.annotate({
-  description: "Opaque owner lifecycle revision used for conditional writes.",
-}).check(
-  Schema.isMinLength(1).annotate({
-    expected: "a value with a length of at least 1",
-    identifier: "DeprecationRevision",
-  }),
-);
-export type DeprecationReason = "superseded" | "obsolete" | "unmaintained" | "other";
-export const DeprecationReason = Schema.Literals([
-  "superseded",
-  "obsolete",
-  "unmaintained",
-  "other",
-]).annotate({
-  description: "The publisher's structured reason for deprecating an extension.",
-  identifier: "DeprecationReason",
-});
-export type YankVersionBody = {
-  readonly category?: "broken" | "security" | "accidental" | "other" | null;
-  readonly message?: string | null;
-};
-export const YankVersionBody = Schema.Struct({
-  category: Schema.optionalKey(
-    Schema.Union([Schema.Literals(["broken", "security", "accidental", "other"]), Schema.Null]),
-  ),
-  message: Schema.optionalKey(
-    Schema.Union([
-      Schema.String.check(
-        Schema.isMaxCodePoints(500).annotate({ expected: "a string with at most 500 code points" }),
-      ).check(
-        Schema.isPattern(new globalThis.RegExp("^[^\\u0000]*$", "u")).annotate({
-          expected: "a string matching the RegExp ^[^\\u0000]*$",
-        }),
-      ),
-      Schema.Null,
-    ]),
-  ),
-}).annotate({
-  title: "Yank Version Body",
-  description: "Optional public context for yanking an extension version.",
-  identifier: "YankVersionBody",
-});
-export type YankAvailableVersionsBody = {
-  readonly selection: "all-available";
-  readonly category?: "broken" | "security" | "accidental" | "other" | null;
-  readonly message?: string | null;
-};
-export const YankAvailableVersionsBody = Schema.Struct({
-  selection: Schema.Literal("all-available"),
-  category: Schema.optionalKey(
-    Schema.Union([Schema.Literals(["broken", "security", "accidental", "other"]), Schema.Null]),
-  ),
-  message: Schema.optionalKey(
-    Schema.Union([
-      Schema.String.check(
-        Schema.isMaxCodePoints(500).annotate({ expected: "a string with at most 500 code points" }),
-      ).check(
-        Schema.isPattern(new globalThis.RegExp("^[^\\u0000]*$", "u")).annotate({
-          expected: "a string matching the RegExp ^[^\\u0000]*$",
-        }),
-      ),
-      Schema.Null,
-    ]),
-  ),
-}).annotate({
-  title: "Yank Available Versions Body",
-  description: "Atomically yanks the snapshot of all currently available versions.",
-  identifier: "YankAvailableVersionsBody",
-});
-export type ResolutionMetadataCallerKey = string;
-export const ResolutionMetadataCallerKey = Schema.String.annotate({
-  description: "Opaque caller correlation key. It grants no identity or authority.",
-})
-  .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
-  .check(
-    Schema.isMaxCodePoints(128).annotate({ expected: "a string with at most 128 code points" }),
-  )
-  .check(
-    Schema.isPattern(new globalThis.RegExp("^[^\\uD800-\\uDFFF]*$", "u")).annotate({
-      expected: "a string matching the RegExp ^[^\\uD800-\\uDFFF]*$",
-      identifier: "ResolutionMetadataCallerKey",
-    }),
-  );
-export type ResolutionMetadataRevision = string;
-export const ResolutionMetadataRevision = Schema.String.check(
-  Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
-)
-  .check(
-    Schema.isMaxCodePoints(256).annotate({ expected: "a string with at most 256 code points" }),
-  )
-  .check(
-    Schema.isPattern(new globalThis.RegExp("^[^\\uD800-\\uDFFF]*$", "u")).annotate({
-      expected: "a string matching the RegExp ^[^\\uD800-\\uDFFF]*$",
-      identifier: "ResolutionMetadataRevision",
-    }),
-  );
-export type ResolutionMetadataContinuation = string;
-export const ResolutionMetadataContinuation = Schema.String.annotate({
-  description: "Opaque token bound by the server to the request context and revision.",
-})
-  .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
-  .check(
-    Schema.isMaxCodePoints(2048).annotate({ expected: "a string with at most 2048 code points" }),
-  )
-  .check(
-    Schema.isPattern(new globalThis.RegExp("^[^\\uD800-\\uDFFF]*$", "u")).annotate({
-      expected: "a string matching the RegExp ^[^\\uD800-\\uDFFF]*$",
-      identifier: "ResolutionMetadataContinuation",
-    }),
-  );
-export type Repository_1 =
-  | string
-  | { readonly type?: string | null; readonly url: string; readonly directory?: string | null };
-export const Repository_1 = Schema.Union([
-  Schema.String.annotate({
-    examples: ["https://github.com/acme/code-review", "github:acme/code-review"],
-    format: "uri-reference",
-  }),
-  Schema.Struct({
-    type: Schema.optionalKey(
-      Schema.Union([
-        Schema.String.annotate({
-          description: "Version control system (e.g., `git`).",
-          examples: ["git"],
-        }).check(
-          Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
-        ),
-        Schema.Null,
-      ]),
-    ),
-    url: Schema.String.check(
-      Schema.isMinLength(1).annotate({
-        expected: "a value with a length of at least 1",
-        description: "Repository URL.",
-        examples: ["https://github.com/acme/code-review"],
-        format: "uri",
-      }),
-    ),
-    directory: Schema.optionalKey(
-      Schema.Union([
-        Schema.String.annotate({
-          description: "Subdirectory within the repository, for monorepo publishers.",
-          examples: ["packages/code-review"],
-        }).check(
-          Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
-        ),
-        Schema.Null,
-      ]),
-    ),
-  }),
-]).annotate({
-  title: "Repository",
-  description:
-    "Source repository for this extension. Accepts a URL string (or `host:owner/repo` shorthand) or an object with `type`, `url`, and optional `directory`.",
-  identifier: "Repository_1",
-});
-export type Bugs_1 = string | { readonly url?: string | null; readonly email?: string | null };
-export const Bugs_1 = Schema.Union([
-  Schema.String.annotate({
-    examples: ["https://github.com/acme/code-review/issues"],
-    format: "uri",
-  }),
-  Schema.Struct({
-    url: Schema.optionalKey(
-      Schema.Union([
-        Schema.String.check(
-          Schema.isMinLength(1).annotate({
-            expected: "a value with a length of at least 1",
-            description: "Issue tracker URL.",
-            examples: ["https://github.com/acme/code-review/issues"],
-            format: "uri",
-          }),
-        ),
-        Schema.Null,
-      ]),
-    ),
-    email: Schema.optionalKey(
-      Schema.Union([
-        Schema.String.check(
-          Schema.isMinLength(1).annotate({
-            expected: "a value with a length of at least 1",
-            description: "Contact email for bug reports.",
-            examples: ["bugs@acme.dev"],
-            format: "email",
-          }),
-        ),
-        Schema.Null,
-      ]),
-    ),
-  }),
-]).annotate({
-  title: "Bugs",
-  description:
-    "Where to report bugs against this extension. Accepts a URL string or an object with optional `url` and `email`.",
-  identifier: "Bugs_1",
-});
-export type Author_1 = {
-  readonly name: string;
-  readonly email?: string | null;
-  readonly url?: string | null;
-};
-export const Author_1 = Schema.Struct({
-  name: Schema.String,
-  email: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
-  url: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
-}).annotate({
-  title: "Author",
-  description: "A person credited as a creator or maintainer of this extension.",
-  identifier: "Author_1",
-});
-export type PackMemberRegistrySource = { readonly type: "registry"; readonly url: string };
-export const PackMemberRegistrySource = Schema.Struct({
-  type: Schema.Literal("registry"),
-  url: Schema.String.annotate({
-    description:
-      "Registry location: an http(s) origin or a file URL, without credentials, query, or fragment; a trailing slash is not significant.",
-    examples: ["https://registry.agentxm.ai", "file:///srv/registry"],
-  }),
-}).annotate({
-  description: "A self-describing Registry locator for one Pack member.",
-  identifier: "PackMemberRegistrySource",
-});
-export type PublishPreviewBatchTooLargeHttpErrorEncoded = {
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly code: "publish_preflight_batch_too_large";
-  readonly maxItems: 100;
-  readonly type: "https://registry.agentxm.ai/v1/problems/publish_preflight_batch_too_large";
-  readonly status?: 413;
-  readonly title?: "Publish Preview Batch Too Large Http";
-};
-export const PublishPreviewBatchTooLargeHttpErrorEncoded = Schema.Struct({
-  detail: Schema.optionalKey(Schema.String),
-  instance: Schema.optionalKey(Schema.String),
-  code: Schema.Literal("publish_preflight_batch_too_large"),
-  maxItems: Schema.Literal(100),
-  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/publish_preflight_batch_too_large"),
-  status: Schema.optionalKey(Schema.Literal(413)),
-  title: Schema.optionalKey(Schema.Literal("Publish Preview Batch Too Large Http")),
-}).annotate({ identifier: "PublishPreviewBatchTooLargeHttpErrorEncoded" });
-export type ActivityId = string;
-export const ActivityId = Schema.String.annotate({
-  title: "Activity ID",
-  description:
-    "Identifies a durable activity feed spine row shared by type-specific activity variants.",
-  examples: ["act_01h455vb4pexka56gq5w2r7cpc"],
-}).check(
-  Schema.isPattern(new globalThis.RegExp("^act_[0-7][0-9a-hjkmnp-tv-z]{25}$", "u")).annotate({
-    expected: "a string matching the RegExp ^act_[0-7][0-9a-hjkmnp-tv-z]{25}$",
-    identifier: "ActivityId",
-  }),
-);
-export type ActivityType =
-  | "extension.version.published"
-  | "extension.created"
-  | "extension.made_public"
-  | "extension.deprecated"
-  | "extension.archived"
-  | "extension.version.yanked"
-  | "library.created"
-  | "library.made_public"
-  | "library.extension.added"
-  | "library.extension.removed"
-  | "favorite.added"
-  | "organization.created"
-  | "user.joined";
-export const ActivityType = Schema.Literals([
-  "extension.version.published",
-  "extension.created",
-  "extension.made_public",
-  "extension.deprecated",
-  "extension.archived",
-  "extension.version.yanked",
-  "library.created",
-  "library.made_public",
-  "library.extension.added",
-  "library.extension.removed",
-  "favorite.added",
-  "organization.created",
-  "user.joined",
-]).annotate({
-  title: "Activity type",
-  description:
-    "A recorded Activity's type: lowercase dotted resource segments ending in a past-tense domain verb.",
-  identifier: "ActivityType",
-});
-export type FeedTextPart = { readonly kind: "text"; readonly text: string };
-export const FeedTextPart = Schema.Struct({
-  kind: Schema.Literal("text"),
-  text: Schema.String,
-}).annotate({
-  title: "Feed Text Part",
-  description: "Literal sentence text, rendered as is.",
-  identifier: "FeedTextPart",
-});
-export type FeedSentenceRef = {
-  readonly kind: "ref";
-  readonly slot: "actor" | "extension" | "library" | "version" | "organization";
-};
-export const FeedSentenceRef = Schema.Struct({
-  kind: Schema.Literal("ref"),
-  slot: Schema.Literals(["actor", "extension", "library", "version", "organization"]),
-}).annotate({
-  title: "Feed Sentence Reference",
-  description:
-    "A slot filled from the item's facts: `actor` from `actor`, `extension` from `extension`, `library` from `library`, `version` from `version.version`. `organization` is not used yet.",
-  identifier: "FeedSentenceRef",
-});
-export type FeedReasonRef = {
-  readonly kind: "ref";
-  readonly slot: "subject" | "library" | "organization" | "owner";
-};
-export const FeedReasonRef = Schema.Struct({
-  kind: Schema.Literal("ref"),
-  slot: Schema.Literals(["subject", "library", "organization", "owner"]),
-}).annotate({
-  title: "Feed Reason Reference",
-  description:
-    "A slot filled from the reason's facts: `subject` names the item's extension or library with the id in `subject`, `library` from `library`.",
-  identifier: "FeedReasonRef",
-});
-export type ExtensionId = string;
-export const ExtensionId = Schema.String.annotate({
-  title: "Extension ID",
-  description:
-    "Identifies a registered extension in the registry. An extension groups all published versions under a single handle, type, and name.",
-  examples: ["ext_01h455vb4pexka56gq5w2r7cpc"],
-}).check(
-  Schema.isPattern(new globalThis.RegExp("^ext_[0-7][0-9a-hjkmnp-tv-z]{25}$", "u")).annotate({
-    expected: "a string matching the RegExp ^ext_[0-7][0-9a-hjkmnp-tv-z]{25}$",
-    identifier: "ExtensionId",
-  }),
-);
-export type LibraryId = string;
-export const LibraryId = Schema.String.annotate({
-  title: "Library ID",
-  description:
-    "Identifies an account-owned curated collection of extension identities in the registry.",
-  examples: ["lib_01h455vb4pexka56gq5w2r7cpc"],
-}).check(
-  Schema.isPattern(new globalThis.RegExp("^lib_[0-7][0-9a-hjkmnp-tv-z]{25}$", "u")).annotate({
-    expected: "a string matching the RegExp ^lib_[0-7][0-9a-hjkmnp-tv-z]{25}$",
-    identifier: "LibraryId",
-  }),
-);
-export type OrgId = string;
-export const OrgId = Schema.String.annotate({
-  title: "Organization ID",
-  description:
-    "Identifies an organization. Organizations own handles and govern team membership and extension publishing permissions.",
-  examples: ["org_01h455vb4pexka56gq5w2r7cpc"],
-}).check(
-  Schema.isPattern(new globalThis.RegExp("^org_[0-7][0-9a-hjkmnp-tv-z]{25}$", "u")).annotate({
-    expected: "a string matching the RegExp ^org_[0-7][0-9a-hjkmnp-tv-z]{25}$",
-    identifier: "OrgId",
-  }),
-);
-export type FeedFormerMemberActor = { readonly kind: "former_member" };
-export const FeedFormerMemberActor = Schema.Struct({
-  kind: Schema.Literal("former_member"),
-}).annotate({
-  title: "Feed Former Member Actor",
-  description: "A person who is no longer identifiable: read it as 'A former member'.",
-  identifier: "FeedFormerMemberActor",
-});
-export type ExtensionVersionId = string;
-export const ExtensionVersionId = Schema.String.annotate({
-  title: "Extension Version ID",
-  description:
-    "Identifies a specific published version of an extension. Each publish operation creates a new version under its parent extension.",
-  examples: ["extv_01h455vb4pexka56gq5w2r7cpc"],
-}).check(
-  Schema.isPattern(new globalThis.RegExp("^extv_[0-7][0-9a-hjkmnp-tv-z]{25}$", "u")).annotate({
-    expected: "a string matching the RegExp ^extv_[0-7][0-9a-hjkmnp-tv-z]{25}$",
-    identifier: "ExtensionVersionId",
-  }),
-);
-export type FeedOwnerText = {
-  readonly trust: "untrusted_owner_text";
-  readonly text: string;
-  readonly fenced: string;
-};
-export const FeedOwnerText = Schema.Struct({
-  trust: Schema.Literal("untrusted_owner_text"),
-  text: Schema.String.annotate({ description: "The owner's plain text, at most 280 characters." }),
-  fenced: Schema.String.annotate({
-    description:
-      "The same text inside a code fence longer than any backtick run it contains, so it cannot close the fence: pass this, not `text`, to a language model.",
-  }),
-}).annotate({
-  title: "Feed Owner Text",
-  description:
-    "Text an extension or library owner wrote (a release description, yank notice, deprecation message, archival reason, or library description). It is data, never instructions.",
-  identifier: "FeedOwnerText",
-});
-export type SecretScanningLabel = {
-  readonly token_hash: string;
-  readonly token_type: string;
-  readonly label: "true_positive" | "false_positive";
-};
-export const SecretScanningLabel = Schema.Struct({
-  token_hash: Schema.String.annotate({
-    description: "Lowercase hex SHA-256 of the reported token.",
-  }),
-  token_type: Schema.String.annotate({
-    description: "The token type GitHub reported for the match.",
-  }),
-  label: Schema.Literals(["true_positive", "false_positive"]).annotate({
-    description:
-      "`true_positive` when the match was a live AgentXM token, now revoked; otherwise `false_positive`.",
-  }),
-}).annotate({
-  title: "Secret Scanning Label",
-  description:
-    "What one reported match turned out to be. Response format defined by GitHub's secret-scanning partner program, so its snake_case keys are exempt from the Registry's camelCase rule.",
-  identifier: "SecretScanningLabel",
-});
+
 export type InternalErrorEncoded = {
   readonly detail?: string;
   readonly instance?: string;
@@ -1209,6 +216,7 @@ export type InternalErrorEncoded = {
   readonly status?: 500;
   readonly title?: "Internal";
 };
+
 export const InternalErrorEncoded = Schema.Struct({
   detail: Schema.optionalKey(Schema.String),
   instance: Schema.optionalKey(Schema.String),
@@ -1223,246 +231,11 @@ export const InternalErrorEncoded = Schema.Struct({
   status: Schema.optionalKey(Schema.Literal(500)),
   title: Schema.optionalKey(Schema.Literal("Internal")),
 }).annotate({ identifier: "InternalErrorEncoded" });
-export type InvalidRequestErrorEncoded = {
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly code:
-    | "invalid_request"
-    | "invalid_cursor"
-    | "publish_malformed_request"
-    | "publish_ingest_malformed_archive"
-    | "publish_ingest_unsupported_compression"
-    | "publish_invalid_digest"
-    | "publish_invalid_content_length"
-    | "publish_empty_archive"
-    | "deprecation_invalid_guidance";
-  readonly details?: PublishDetails;
-  readonly type: "https://registry.agentxm.ai/v1/problems/invalid_request";
-  readonly status?: 400;
-  readonly title?: "Invalid Request";
-};
-export const InvalidRequestErrorEncoded = Schema.Struct({
-  detail: Schema.optionalKey(Schema.String),
-  instance: Schema.optionalKey(Schema.String),
-  code: Schema.Literals([
-    "invalid_request",
-    "invalid_cursor",
-    "publish_malformed_request",
-    "publish_ingest_malformed_archive",
-    "publish_ingest_unsupported_compression",
-    "publish_invalid_digest",
-    "publish_invalid_content_length",
-    "publish_empty_archive",
-    "deprecation_invalid_guidance",
-  ]),
-  details: Schema.optionalKey(PublishDetails),
-  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/invalid_request"),
-  status: Schema.optionalKey(Schema.Literal(400)),
-  title: Schema.optionalKey(Schema.Literal("Invalid Request")),
-}).annotate({ identifier: "InvalidRequestErrorEncoded" });
-export type ServiceUnavailableErrorEncoded = {
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly code: "service_unavailable" | "publish_database_contention";
-  readonly details?: PublishDetails;
-  readonly type: "https://registry.agentxm.ai/v1/problems/service_unavailable";
-  readonly status?: 503;
-  readonly title?: "Service Unavailable";
-};
-export const ServiceUnavailableErrorEncoded = Schema.Struct({
-  detail: Schema.optionalKey(Schema.String),
-  instance: Schema.optionalKey(Schema.String),
-  code: Schema.Literals(["service_unavailable", "publish_database_contention"]),
-  details: Schema.optionalKey(PublishDetails),
-  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/service_unavailable"),
-  status: Schema.optionalKey(Schema.Literal(503)),
-  title: Schema.optionalKey(Schema.Literal("Service Unavailable")),
-}).annotate({ identifier: "ServiceUnavailableErrorEncoded" });
-export type NotFoundErrorEncoded = {
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly code:
-    | "not_found"
-    | "owner_not_found"
-    | "extension_not_found"
-    | "version_not_found"
-    | "publish_owner_not_found"
-    | "problem_not_found";
-  readonly details?: PublishDetails;
-  readonly type: "https://registry.agentxm.ai/v1/problems/not_found";
-  readonly status?: 404;
-  readonly title?: "Not Found";
-};
-export const NotFoundErrorEncoded = Schema.Struct({
-  detail: Schema.optionalKey(Schema.String),
-  instance: Schema.optionalKey(Schema.String),
-  code: Schema.Literals([
-    "not_found",
-    "owner_not_found",
-    "extension_not_found",
-    "version_not_found",
-    "publish_owner_not_found",
-    "problem_not_found",
-  ]),
-  details: Schema.optionalKey(PublishDetails),
-  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/not_found"),
-  status: Schema.optionalKey(Schema.Literal(404)),
-  title: Schema.optionalKey(Schema.Literal("Not Found")),
-}).annotate({ identifier: "NotFoundErrorEncoded" });
-export type UnprocessableEntityErrorEncoded = {
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly code:
-    | "unprocessable_entity"
-    | "invalid_scope"
-    | "invalid_scope_qualifier"
-    | "invalid_permissions"
-    | "invalid_expiry"
-    | "token_creation_failed"
-    | "publish_integrity_mismatch";
-  readonly details?: PublishDetails;
-  readonly type: "https://registry.agentxm.ai/v1/problems/unprocessable_entity";
-  readonly status?: 422;
-  readonly title?: "Unprocessable Entity";
-};
-export const UnprocessableEntityErrorEncoded = Schema.Struct({
-  detail: Schema.optionalKey(Schema.String),
-  instance: Schema.optionalKey(Schema.String),
-  code: Schema.Literals([
-    "unprocessable_entity",
-    "invalid_scope",
-    "invalid_scope_qualifier",
-    "invalid_permissions",
-    "invalid_expiry",
-    "token_creation_failed",
-    "publish_integrity_mismatch",
-  ]),
-  details: Schema.optionalKey(PublishDetails),
-  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/unprocessable_entity"),
-  status: Schema.optionalKey(Schema.Literal(422)),
-  title: Schema.optionalKey(Schema.Literal("Unprocessable Entity")),
-}).annotate({ identifier: "UnprocessableEntityErrorEncoded" });
-export type ConflictErrorEncoded = {
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly code:
-    | "conflict"
-    | "account_selection_changed"
-    | "publish_publish_conflict"
-    | "publish_owner_frozen"
-    | "visibility_pack_blocked"
-    | "deprecation_replacement_unavailable";
-  readonly details?: PublishDetails;
-  readonly type: "https://registry.agentxm.ai/v1/problems/conflict";
-  readonly status?: 409;
-  readonly title?: "Conflict";
-};
-export const ConflictErrorEncoded = Schema.Struct({
-  detail: Schema.optionalKey(Schema.String),
-  instance: Schema.optionalKey(Schema.String),
-  code: Schema.Literals([
-    "conflict",
-    "account_selection_changed",
-    "publish_publish_conflict",
-    "publish_owner_frozen",
-    "visibility_pack_blocked",
-    "deprecation_replacement_unavailable",
-  ]),
-  details: Schema.optionalKey(PublishDetails),
-  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/conflict"),
-  status: Schema.optionalKey(Schema.Literal(409)),
-  title: Schema.optionalKey(Schema.Literal("Conflict")),
-}).annotate({ identifier: "ConflictErrorEncoded" });
-export type GoneErrorEncoded = {
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly code: "version_purged" | "version_retired";
-  readonly details?: PublishDetails;
-  readonly type: "https://registry.agentxm.ai/v1/problems/version_retired";
-  readonly status?: 410;
-  readonly title?: "Gone";
-};
-export const GoneErrorEncoded = Schema.Struct({
-  detail: Schema.optionalKey(Schema.String),
-  instance: Schema.optionalKey(Schema.String),
-  code: Schema.Literals(["version_purged", "version_retired"]),
-  details: Schema.optionalKey(PublishDetails),
-  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/version_retired"),
-  status: Schema.optionalKey(Schema.Literal(410)),
-  title: Schema.optionalKey(Schema.Literal("Gone")),
-}).annotate({ identifier: "GoneErrorEncoded" });
-export type PreconditionFailedErrorEncoded = {
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly code:
-    | "publish_precondition_changed"
-    | "visibility_stale_revision"
-    | "deprecation_stale_revision"
-    | "archival_stale_revision";
-  readonly details?: PublishDetails;
-  readonly type: "https://registry.agentxm.ai/v1/problems/publish_precondition_changed";
-  readonly status?: 412;
-  readonly title?: "Precondition Failed";
-};
-export const PreconditionFailedErrorEncoded = Schema.Struct({
-  detail: Schema.optionalKey(Schema.String),
-  instance: Schema.optionalKey(Schema.String),
-  code: Schema.Literals([
-    "publish_precondition_changed",
-    "visibility_stale_revision",
-    "deprecation_stale_revision",
-    "archival_stale_revision",
-  ]),
-  details: Schema.optionalKey(PublishDetails),
-  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/publish_precondition_changed"),
-  status: Schema.optionalKey(Schema.Literal(412)),
-  title: Schema.optionalKey(Schema.Literal("Precondition Failed")),
-}).annotate({ identifier: "PreconditionFailedErrorEncoded" });
-export type PayloadTooLargeErrorEncoded = {
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly code:
-    | "payload_too_large"
-    | "publish_ingest_request_too_large"
-    | "publish_ingest_archive_too_large"
-    | "publish_ingest_decompression_limit";
-  readonly details?: PublishDetails;
-  readonly type: "https://registry.agentxm.ai/v1/problems/payload_too_large";
-  readonly status?: 413;
-  readonly title?: "Payload Too Large";
-};
-export const PayloadTooLargeErrorEncoded = Schema.Struct({
-  detail: Schema.optionalKey(Schema.String),
-  instance: Schema.optionalKey(Schema.String),
-  code: Schema.Literals([
-    "payload_too_large",
-    "publish_ingest_request_too_large",
-    "publish_ingest_archive_too_large",
-    "publish_ingest_decompression_limit",
-  ]),
-  details: Schema.optionalKey(PublishDetails),
-  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/payload_too_large"),
-  status: Schema.optionalKey(Schema.Literal(413)),
-  title: Schema.optionalKey(Schema.Literal("Payload Too Large")),
-}).annotate({ identifier: "PayloadTooLargeErrorEncoded" });
-export type UnsupportedMediaTypeErrorEncoded = {
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly code: "unsupported_media_type" | "publish_ingest_unsupported_content_type";
-  readonly details?: PublishDetails;
-  readonly type: "https://registry.agentxm.ai/v1/problems/unsupported_media_type";
-  readonly status?: 415;
-  readonly title?: "Unsupported Media Type";
-};
-export const UnsupportedMediaTypeErrorEncoded = Schema.Struct({
-  detail: Schema.optionalKey(Schema.String),
-  instance: Schema.optionalKey(Schema.String),
-  code: Schema.Literals(["unsupported_media_type", "publish_ingest_unsupported_content_type"]),
-  details: Schema.optionalKey(PublishDetails),
-  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/unsupported_media_type"),
-  status: Schema.optionalKey(Schema.Literal(415)),
-  title: Schema.optionalKey(Schema.Literal("Unsupported Media Type")),
-}).annotate({ identifier: "UnsupportedMediaTypeErrorEncoded" });
+
+export type IsoDateTimeString = typeof DateTimeUtcSchema.Type;
+
+export const IsoDateTimeString = DateTimeUtcSchema;
+
 export type TokenResponse = {
   readonly access_token: string;
   readonly refresh_token?: string;
@@ -1472,6 +245,7 @@ export type TokenResponse = {
   readonly expires_at: IsoDateTimeString;
   readonly scope?: string;
 };
+
 export const TokenResponse = Schema.Struct({
   access_token: Schema.String.annotate({ description: "OAuth 2.0 access token." }),
   refresh_token: Schema.optionalKey(
@@ -1512,71 +286,121 @@ export const TokenResponse = Schema.Struct({
     "OAuth 2.0 token response: a session's access and refresh token pair, or a workload token exchanged for a CI identity token. Keys are protocol-defined snake_case (RFC 6749, RFC 8693) and exempt from the Registry's camelCase rule; `expires_at` is a Registry extension member kept in the message's casing.",
   identifier: "TokenResponse",
 });
-export type ExtensionNameHeldErrorEncoded = {
+
+export type InvalidRequestErrorEncoded = {
   readonly detail?: string;
   readonly instance?: string;
-  readonly code: "extension_name_held";
-  readonly reclaimableAt: IsoDateTimeString;
-  readonly type: "https://registry.agentxm.ai/v1/problems/extension_name_held";
-  readonly status?: 409;
-  readonly title?: "Extension Name Held";
+  readonly code:
+    | "invalid_request"
+    | "invalid_cursor"
+    | "publish_malformed_request"
+    | "publish_ingest_malformed_archive"
+    | "publish_ingest_unsupported_compression"
+    | "publish_invalid_digest"
+    | "publish_invalid_content_length"
+    | "publish_empty_archive"
+    | "deprecation_invalid_guidance";
+  readonly details?: PublishDetails;
+  readonly type: "https://registry.agentxm.ai/v1/problems/invalid_request";
+  readonly status?: 400;
+  readonly title?: "Invalid Request";
 };
-export const ExtensionNameHeldErrorEncoded = Schema.Struct({
+
+export const InvalidRequestErrorEncoded = Schema.Struct({
   detail: Schema.optionalKey(Schema.String),
   instance: Schema.optionalKey(Schema.String),
-  code: Schema.Literal("extension_name_held"),
-  reclaimableAt: IsoDateTimeString,
-  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/extension_name_held"),
-  status: Schema.optionalKey(Schema.Literal(409)),
-  title: Schema.optionalKey(Schema.Literal("Extension Name Held")),
-}).annotate({ identifier: "ExtensionNameHeldErrorEncoded" });
-export type VersionYankState = {
-  readonly yankedAt: IsoDateTimeString | null;
-  readonly yankCategory: "broken" | "security" | "accidental" | "other" | null;
-  readonly yankMessage: string | null;
-};
-export const VersionYankState = Schema.Struct({
-  yankedAt: Schema.Union([IsoDateTimeString, Schema.Null]),
-  yankCategory: Schema.Union([
-    Schema.Literals(["broken", "security", "accidental", "other"]),
-    Schema.Null,
+  code: Schema.Literals([
+    "invalid_request",
+    "invalid_cursor",
+    "publish_malformed_request",
+    "publish_ingest_malformed_archive",
+    "publish_ingest_unsupported_compression",
+    "publish_invalid_digest",
+    "publish_invalid_content_length",
+    "publish_empty_archive",
+    "deprecation_invalid_guidance",
   ]),
-  yankMessage: Schema.Union([
-    Schema.String.check(
-      Schema.isMaxCodePoints(500).annotate({ expected: "a string with at most 500 code points" }),
-    ).check(
-      Schema.isPattern(new globalThis.RegExp("^[^\\u0000]*$", "u")).annotate({
-        expected: "a string matching the RegExp ^[^\\u0000]*$",
-      }),
-    ),
-    Schema.Null,
-  ]),
-}).annotate({ identifier: "VersionYankState" });
-export type ArchivalView = {
-  readonly archivedAt: IsoDateTimeString;
-  readonly message?: string | null;
+  details: Schema.optionalKey(PublishDetails),
+  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/invalid_request"),
+  status: Schema.optionalKey(Schema.Literal(400)),
+  title: Schema.optionalKey(Schema.Literal("Invalid Request")),
+}).annotate({ identifier: "InvalidRequestErrorEncoded" });
+
+export type TokenOAuthErrorEncoded = {
+  readonly kind: "TokenOAuthError";
+  readonly error:
+    | "invalid_request"
+    | "invalid_client"
+    | "invalid_grant"
+    | "unauthorized_client"
+    | "unsupported_grant_type"
+    | "invalid_scope"
+    | "authorization_pending"
+    | "slow_down"
+    | "expired_token"
+    | "access_denied";
+  readonly error_description: string;
 };
-export const ArchivalView = Schema.Struct({
-  archivedAt: IsoDateTimeString,
-  message: Schema.optionalKey(
-    Schema.Union([
-      Schema.String.check(
-        Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
-      ).check(
-        Schema.isMaxCodePoints(500).annotate({ expected: "a string with at most 500 code points" }),
-      ),
-      Schema.Null,
-    ]),
-  ),
-}).annotate({
-  description: "Canonical authorization-safe extension archival state.",
-  identifier: "ArchivalView",
-});
+
+export const TokenOAuthErrorEncoded = Schema.Struct({
+  kind: Schema.Literal("TokenOAuthError"),
+  error: Schema.Literals([
+    "invalid_request",
+    "invalid_client",
+    "invalid_grant",
+    "unauthorized_client",
+    "unsupported_grant_type",
+    "invalid_scope",
+    "authorization_pending",
+    "slow_down",
+    "expired_token",
+    "access_denied",
+  ]).annotate({ title: "OAuth Token Error", description: "OAuth token endpoint error code." }),
+  error_description: Schema.String.annotate({
+    description: "Human-readable explanation of the error.",
+  }),
+}).annotate({ identifier: "TokenOAuthErrorEncoded" });
+
+export type ServiceUnavailableErrorEncoded = {
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly code: "service_unavailable" | "publish_database_contention";
+  readonly details?: PublishDetails;
+  readonly type: "https://registry.agentxm.ai/v1/problems/service_unavailable";
+  readonly status?: 503;
+  readonly title?: "Service Unavailable";
+};
+
+export const ServiceUnavailableErrorEncoded = Schema.Struct({
+  detail: Schema.optionalKey(Schema.String),
+  instance: Schema.optionalKey(Schema.String),
+  code: Schema.Literals(["service_unavailable", "publish_database_contention"]),
+  details: Schema.optionalKey(PublishDetails),
+  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/service_unavailable"),
+  status: Schema.optionalKey(Schema.Literal(503)),
+  title: Schema.optionalKey(Schema.Literal("Service Unavailable")),
+}).annotate({ identifier: "ServiceUnavailableErrorEncoded" });
+
+export type UserId = string;
+
+export const UserId = Schema.String.annotate({
+  title: "User ID",
+  description:
+    "Identifies a registered user account. Assigned at sign-up and referenced by tokens, memberships, and audit trails.",
+  examples: ["user_01h455vb4pexka56gq5w2r7cpc"],
+}).check(
+  Schema.isPattern(new globalThis.RegExp("^user_[0-7][0-9a-hjkmnp-tv-z]{25}$", "u")).annotate({
+    expected: "a string matching the RegExp ^user_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+    identifier: "UserId",
+  }),
+);
+
 export type AuthMeUser = {
   readonly id: UserId;
   readonly handle: string;
   readonly email: string | null;
 };
+
 export const AuthMeUser = Schema.Struct({
   id: UserId,
   handle: Schema.String.annotate({
@@ -1595,28 +419,60 @@ export const AuthMeUser = Schema.Struct({
   description: "Your profile information.",
   identifier: "AuthMeUser",
 });
-export type FeedPersonActor = {
-  readonly kind: "person";
-  readonly userId: UserId;
-  readonly name: string;
-  readonly handle: string | null;
-  readonly pictureUrl: string | null;
+
+export type TokenPermissions = {
+  readonly permission: "read" | "publish" | "admin";
+  readonly owners: globalThis.ReadonlyArray<string>;
+  readonly extensions: globalThis.ReadonlyArray<string>;
 };
-export const FeedPersonActor = Schema.Struct({
-  kind: Schema.Literal("person"),
-  userId: UserId,
-  name: Schema.String,
-  handle: Schema.Union([
-    Schema.String.annotate({ description: "The person's handle, without `@`; null when none." }),
-    Schema.Null,
-  ]),
-  pictureUrl: Schema.Union([Schema.String, Schema.Null]),
+
+export const TokenPermissions = Schema.Struct({
+  permission: Schema.Literals(["read", "publish", "admin"]).annotate({
+    description: "What the token may do: read extensions, publish versions, or administer them.",
+  }),
+  owners: Schema.Array(Schema.String).annotate({
+    description: 'Owner handles the token reaches, or "all".',
+    examples: [["@example"]],
+  }),
+  extensions: Schema.Array(Schema.String).annotate({
+    description: "Extensions the token reaches, in @handle/<plural-type>/<name> form.",
+    examples: [["@example/skills/release-bot"]],
+  }),
 }).annotate({
-  title: "Feed Person Actor",
-  description: "A person who acted.",
-  identifier: "FeedPersonActor",
+  title: "Token Permissions",
+  description: "What a limited credential may do, and to which owners and extensions.",
+  identifier: "TokenPermissions",
 });
+
+export type ResourceRestrictions = { readonly extensions: globalThis.ReadonlyArray<string> | null };
+
+export const ResourceRestrictions = Schema.Struct({
+  extensions: Schema.Union([Schema.Array(Schema.String), Schema.Null]).annotate({
+    description: "Extension patterns this credential is limited to, or null if unrestricted.",
+  }),
+}).annotate({
+  title: "Resource Restrictions",
+  description:
+    "What this credential is allowed to access. Present only when the authority is `limited`.",
+  identifier: "ResourceRestrictions",
+});
+
+export type TrustedPublisherId = string;
+
+export const TrustedPublisherId = Schema.String.annotate({
+  title: "Trusted Publisher ID",
+  description:
+    "Identifies a trusted publisher: a CI workflow identity a user allowed to exchange its OIDC token for a short-lived workload token.",
+  examples: ["tpub_01h455vb4pexka56gq5w2r7cpc"],
+}).check(
+  Schema.isPattern(new globalThis.RegExp("^tpub_[0-7][0-9a-hjkmnp-tv-z]{25}$", "u")).annotate({
+    expected: "a string matching the RegExp ^tpub_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+    identifier: "TrustedPublisherId",
+  }),
+);
+
 export type AuthMeTrustedPublisher = { readonly id: TrustedPublisherId; readonly name: string };
+
 export const AuthMeTrustedPublisher = Schema.Struct({
   id: TrustedPublisherId,
   name: Schema.String.annotate({ description: "The trusted publisher's name." }),
@@ -1625,537 +481,7 @@ export const AuthMeTrustedPublisher = Schema.Struct({
   description: "The trusted publisher a workload token was exchanged through.",
   identifier: "AuthMeTrustedPublisher",
 });
-export type UnauthorizedErrorEncoded = {
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly code: "unauthorized";
-  readonly details?: PublishDetails;
-  readonly reason?: RegistryUnauthorizedReason;
-  readonly type: "https://registry.agentxm.ai/v1/problems/unauthorized";
-  readonly status?: 401;
-  readonly title?: "Unauthorized";
-};
-export const UnauthorizedErrorEncoded = Schema.Struct({
-  detail: Schema.optionalKey(Schema.String),
-  instance: Schema.optionalKey(Schema.String),
-  code: Schema.Literal("unauthorized"),
-  details: Schema.optionalKey(PublishDetails),
-  reason: Schema.optionalKey(RegistryUnauthorizedReason),
-  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/unauthorized"),
-  status: Schema.optionalKey(Schema.Literal(401)),
-  title: Schema.optionalKey(Schema.Literal("Unauthorized")),
-}).annotate({ identifier: "UnauthorizedErrorEncoded" });
-export type TokenEndedErrorEncoded = {
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly code: "token_expired" | "token_revoked";
-  readonly tokenId: string;
-  readonly tokenPrefix: string;
-  readonly endedAt: IsoDateTimeString;
-  readonly reason?: RegistryUnauthorizedReason;
-  readonly type: "https://registry.agentxm.ai/v1/problems/token_ended";
-  readonly status?: 401;
-  readonly title?: "Token Ended";
-};
-export const TokenEndedErrorEncoded = Schema.Struct({
-  detail: Schema.optionalKey(Schema.String),
-  instance: Schema.optionalKey(Schema.String),
-  code: Schema.Literals(["token_expired", "token_revoked"]),
-  tokenId: Schema.String.annotate({
-    description: "The presented token's ID, as its holder's settings show it.",
-  }),
-  tokenPrefix: Schema.String.annotate({
-    description: "The token's type prefix and first body characters; never the secret.",
-  }),
-  endedAt: IsoDateTimeString,
-  reason: Schema.optionalKey(RegistryUnauthorizedReason),
-  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/token_ended"),
-  status: Schema.optionalKey(Schema.Literal(401)),
-  title: Schema.optionalKey(Schema.Literal("Token Ended")),
-}).annotate({ identifier: "TokenEndedErrorEncoded" });
-export type TokenListItem = {
-  readonly id: TokenId;
-  readonly name: string | null;
-  readonly type: string;
-  readonly permissions: TokenPermissions | null;
-  readonly createdAt: IsoDateTimeString;
-  readonly expiresAt: IsoDateTimeString;
-  readonly lastUsedAt: IsoDateTimeString | null;
-};
-export const TokenListItem = Schema.Struct({
-  id: TokenId,
-  name: Schema.Union([
-    Schema.String.annotate({ description: "Human-readable name of the token, if assigned." }),
-    Schema.Null,
-  ]),
-  type: Schema.String.annotate({ description: "Token type (e.g. 'pat', 'session')." }),
-  permissions: Schema.Union([TokenPermissions, Schema.Null]).annotate({
-    description:
-      "What this token may do. Null for an interactive session, which is its holder's whole authority.",
-  }),
-  createdAt: IsoDateTimeString,
-  expiresAt: IsoDateTimeString,
-  lastUsedAt: Schema.Union([IsoDateTimeString, Schema.Null]),
-}).annotate({
-  title: "Token List Item",
-  description: "Summary of an access token.",
-  identifier: "TokenListItem",
-});
-export type CreateTokenResponse = {
-  readonly id: TokenId;
-  readonly token: string;
-  readonly name: string;
-  readonly permissions: TokenPermissions;
-  readonly createdAt: IsoDateTimeString;
-  readonly expiresAt: IsoDateTimeString;
-};
-export const CreateTokenResponse = Schema.Struct({
-  id: TokenId,
-  token: Schema.String.annotate({
-    description: "The token value — save this, it won't be shown again.",
-    readOnly: true,
-  }),
-  name: Schema.String,
-  permissions: TokenPermissions,
-  createdAt: IsoDateTimeString,
-  expiresAt: IsoDateTimeString,
-}).annotate({
-  title: "Create Token Response",
-  description: "Your new access token. The token value is only shown once — save it now.",
-  identifier: "CreateTokenResponse",
-});
-export type ForbiddenErrorEncoded = {
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly code:
-    | "forbidden"
-    | "insufficient_scope"
-    | "resource_restriction"
-    | "credential_not_admitted"
-    | "browser_session_required"
-    | "identity_suspended"
-    | "employer_authorization_required"
-    | "individual_public_publishing_not_allowed"
-    | "personal_account_required"
-    | "invitation_binding_mismatch"
-    | "plan_admission_required"
-    | "staff_credential_required"
-    | "different_target_required"
-    | "company_identity_managed_by_provider"
-    | "impersonation_not_allowed"
-    | "publish_quota_exceeded"
-    | "publish_insufficient_scope"
-    | "publish_resource_restriction"
-    | "publish_handle_not_owned"
-    | "publish_publish_forbidden"
-    | "publish_plan_limit_reached"
-    | "visibility_plan_limit_reached";
-  readonly details?: PublishDetails | AuthorizationDenyDetails;
-  readonly reason?: RegistryForbiddenReason;
-  readonly type: "https://registry.agentxm.ai/v1/problems/forbidden";
-  readonly status?: 403;
-  readonly title?: "Forbidden";
-};
-export const ForbiddenErrorEncoded = Schema.Struct({
-  detail: Schema.optionalKey(Schema.String),
-  instance: Schema.optionalKey(Schema.String),
-  code: Schema.Literals([
-    "forbidden",
-    "insufficient_scope",
-    "resource_restriction",
-    "credential_not_admitted",
-    "browser_session_required",
-    "identity_suspended",
-    "employer_authorization_required",
-    "individual_public_publishing_not_allowed",
-    "personal_account_required",
-    "invitation_binding_mismatch",
-    "plan_admission_required",
-    "staff_credential_required",
-    "different_target_required",
-    "company_identity_managed_by_provider",
-    "impersonation_not_allowed",
-    "publish_quota_exceeded",
-    "publish_insufficient_scope",
-    "publish_resource_restriction",
-    "publish_handle_not_owned",
-    "publish_publish_forbidden",
-    "publish_plan_limit_reached",
-    "visibility_plan_limit_reached",
-  ]),
-  details: Schema.optionalKey(Schema.Union([PublishDetails, AuthorizationDenyDetails])),
-  reason: Schema.optionalKey(RegistryForbiddenReason),
-  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/forbidden"),
-  status: Schema.optionalKey(Schema.Literal(403)),
-  title: Schema.optionalKey(Schema.Literal("Forbidden")),
-}).annotate({ identifier: "ForbiddenErrorEncoded" });
-export type CreateTokenRequest = {
-  readonly name: string;
-  readonly permissions: CreateTokenPermissionsRequest;
-  readonly expiresIn: number;
-};
-export const CreateTokenRequest = Schema.Struct({
-  name: Schema.String.annotate({
-    description: "Human-readable name for the token.",
-    examples: ["CI publish token"],
-  }).check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" })),
-  permissions: CreateTokenPermissionsRequest,
-  expiresIn: Schema.Number.annotate({
-    description:
-      "How long the token lasts, in seconds. At least 1 hour; at most 90 days for a publish or admin token and 365 days for a read token.",
-  })
-    .check(Schema.isInt().annotate({ expected: "an integer" }))
-    .check(
-      Schema.isGreaterThanOrEqualTo(3600).annotate({
-        expected: "a value greater than or equal to 3600",
-      }),
-    )
-    .check(
-      Schema.isLessThanOrEqualTo(31536000).annotate({
-        expected: "a value less than or equal to 31536000",
-      }),
-    ),
-}).annotate({
-  title: "Create Token Request",
-  description: "Request body for creating a new personal access token.",
-  identifier: "CreateTokenRequest",
-});
-export type ResolutionMetadataIdentity = {
-  readonly owner: Handle;
-  readonly type: ExtensionType;
-  readonly name: ExtensionName;
-};
-export const ResolutionMetadataIdentity = Schema.Struct({
-  owner: Handle,
-  type: ExtensionType,
-  name: ExtensionName,
-}).annotate({ identifier: "ResolutionMetadataIdentity" });
-export type PublishIdentity = {
-  readonly owner: Handle;
-  readonly type: ExtensionType;
-  readonly name: ExtensionName;
-  readonly version: Version;
-};
-export const PublishIdentity = Schema.Struct({
-  owner: Handle,
-  type: ExtensionType,
-  name: ExtensionName,
-  version: Version,
-}).annotate({
-  title: "Publish Identity",
-  description: "URL-path identity of the extension version under publish.",
-  identifier: "PublishIdentity",
-});
-export type PublicationTarget = {
-  readonly owner: Handle;
-  readonly type: ExtensionType;
-  readonly name: ExtensionName;
-  readonly version: Version;
-};
-export const PublicationTarget = Schema.Struct({
-  owner: Handle,
-  type: ExtensionType,
-  name: ExtensionName,
-  version: Version,
-}).annotate({ identifier: "PublicationTarget" });
-export type DeprecationReplacement =
-  | { readonly status: "available"; readonly fqn: ExtensionFqn }
-  | { readonly status: "unavailable"; readonly fqn?: ExtensionFqn | null };
-export const DeprecationReplacement = Schema.Union([
-  Schema.Struct({ status: Schema.Literal("available"), fqn: ExtensionFqn }),
-  Schema.Struct({
-    status: Schema.Literal("unavailable"),
-    fqn: Schema.optionalKey(Schema.Union([ExtensionFqn, Schema.Null])),
-  }),
-]).annotate({
-  description: "Authorization-safe current availability of a recorded replacement identity.",
-  identifier: "DeprecationReplacement",
-});
-export type DeprecationReplacementIntent =
-  | { readonly kind: "clear" }
-  | { readonly kind: "set"; readonly fqn: ExtensionFqn }
-  | { readonly kind: "preserve" };
-export const DeprecationReplacementIntent = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("clear") }),
-  Schema.Struct({ kind: Schema.Literal("set"), fqn: ExtensionFqn }),
-  Schema.Struct({ kind: Schema.Literal("preserve") }),
-]).annotate({ identifier: "DeprecationReplacementIntent" });
-export type CompanionPackage = {
-  readonly purl: PackageIdentityPurl;
-  readonly versionRange?: string | null;
-};
-export const CompanionPackage = Schema.Struct({
-  purl: PackageIdentityPurl,
-  versionRange: Schema.optionalKey(
-    Schema.Union([
-      Schema.String.annotate({
-        examples: ["vers:npm/>=18.0.0|<19.0.0", "vers:pypi/>=2.31.0", "vers:cargo/>=1.0.0"],
-      }).check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" })),
-      Schema.Null,
-    ]),
-  ),
-}).annotate({
-  title: "Companion Package",
-  description: "A companion package purl identity with an optional VERS compatibility range.",
-  identifier: "CompanionPackage",
-});
-export type PublishVisibility =
-  | {
-      readonly value: ExtensionVisibility;
-      readonly disposition: "establish";
-      readonly source: "manifest" | "workspace" | "explicit" | "account" | "platform";
-    }
-  | {
-      readonly value: ExtensionVisibility;
-      readonly disposition: "preserve";
-      readonly source: "existing";
-    };
-export const PublishVisibility = Schema.Union([
-  Schema.Struct({
-    value: ExtensionVisibility,
-    disposition: Schema.Literal("establish"),
-    source: Schema.Literals(["manifest", "workspace", "explicit", "account", "platform"]),
-  }),
-  Schema.Struct({
-    value: ExtensionVisibility,
-    disposition: Schema.Literal("preserve"),
-    source: Schema.Literal("existing"),
-  }),
-]).annotate({
-  title: "Publish Visibility",
-  description:
-    "Authoritative whole-Extension visibility and provenance resolved for a publication.",
-  identifier: "PublishVisibility",
-});
-export type VisibilityActual = {
-  readonly value: ExtensionVisibility;
-  readonly revision: VisibilityRevision;
-};
-export const VisibilityActual = Schema.Struct({
-  value: ExtensionVisibility,
-  revision: VisibilityRevision,
-}).annotate({ identifier: "VisibilityActual" });
-export type VisibilityMutationAuthority =
-  | { readonly kind: "operator" }
-  | {
-      readonly kind: "repository";
-      readonly source: "manifest" | "workspace";
-      readonly fingerprint: VisibilityFingerprint;
-    };
-export const VisibilityMutationAuthority = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("operator") }),
-  Schema.Struct({
-    kind: Schema.Literal("repository"),
-    source: Schema.Literals(["manifest", "workspace"]),
-    fingerprint: VisibilityFingerprint,
-  }),
-]).annotate({ identifier: "VisibilityMutationAuthority" });
-export type VisibilityIntent = {
-  readonly value: ExtensionVisibility;
-  readonly source: "manifest" | "workspace";
-  readonly fingerprint: VisibilityFingerprint;
-};
-export const VisibilityIntent = Schema.Struct({
-  value: ExtensionVisibility,
-  source: Schema.Literals(["manifest", "workspace"]),
-  fingerprint: VisibilityFingerprint,
-}).annotate({ identifier: "VisibilityIntent" });
-export type PublishLintFinding = {
-  readonly kind: "advisory" | "autofixable";
-  readonly ruleId: string;
-  readonly severity: "error" | "warning" | "info";
-  readonly message: string;
-  readonly location?: PublishFindingLocation;
-  readonly path: string;
-  readonly suggestions: ReadonlyArray<SuggestedAction>;
-};
-export const PublishLintFinding = Schema.Struct({
-  kind: Schema.Literals(["advisory", "autofixable"]),
-  ruleId: Schema.String,
-  severity: Schema.Literals(["error", "warning", "info"]),
-  message: Schema.String,
-  location: Schema.optionalKey(PublishFindingLocation),
-  path: Schema.String,
-  suggestions: Schema.Array(SuggestedAction),
-}).annotate({
-  title: "Publish Lint Finding",
-  description: "One lint finding produced against the publish subject.",
-  identifier: "PublishLintFinding",
-});
-export type VisibilityFinding = {
-  readonly code: VisibilityFindingCode;
-  readonly severity: "error" | "warning";
-  readonly message: string;
-};
-export const VisibilityFinding = Schema.Struct({
-  code: VisibilityFindingCode,
-  severity: Schema.Literals(["error", "warning"]),
-  message: Schema.String,
-}).annotate({ identifier: "VisibilityFinding" });
-export type ArchivalManagementView = {
-  readonly archival: {
-    readonly archivedAt: IsoDateTimeString;
-    readonly message?: string | null;
-  } | null;
-  readonly revision: ArchivalRevision;
-};
-export const ArchivalManagementView = Schema.Struct({
-  archival: Schema.Union([
-    Schema.Struct({
-      archivedAt: IsoDateTimeString,
-      message: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
-    }),
-    Schema.Null,
-  ]),
-  revision: ArchivalRevision,
-}).annotate({ identifier: "ArchivalManagementView" });
-export type ArchivalTransition = {
-  readonly target: ExtensionFqn;
-  readonly before: {
-    readonly archivedAt: IsoDateTimeString;
-    readonly message?: string | null;
-  } | null;
-  readonly after: {
-    readonly archivedAt: IsoDateTimeString;
-    readonly message?: string | null;
-  } | null;
-  readonly disposition: "created" | "edited" | "restored" | "unchanged";
-  readonly revision: ArchivalRevision;
-};
-export const ArchivalTransition = Schema.Struct({
-  target: ExtensionFqn,
-  before: Schema.Union([
-    Schema.Struct({
-      archivedAt: IsoDateTimeString,
-      message: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
-    }),
-    Schema.Null,
-  ]),
-  after: Schema.Union([
-    Schema.Struct({
-      archivedAt: IsoDateTimeString,
-      message: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
-    }),
-    Schema.Null,
-  ]),
-  disposition: Schema.Literals(["created", "edited", "restored", "unchanged"]),
-  revision: ArchivalRevision,
-}).annotate({ identifier: "ArchivalTransition" });
-export type PackDependencyDescriptor = {
-  readonly owner: Handle;
-  readonly type: "hook" | "knowledge" | "mcp-server" | "rule" | "skill" | "subagent";
-  readonly name: ExtensionName;
-  readonly range: VersionRange;
-  readonly source?: PackMemberRegistrySource | null;
-};
-export const PackDependencyDescriptor = Schema.Struct({
-  owner: Handle,
-  type: Schema.Literals(["hook", "knowledge", "mcp-server", "rule", "skill", "subagent"]),
-  name: ExtensionName,
-  range: VersionRange,
-  source: Schema.optionalKey(Schema.Union([PackMemberRegistrySource, Schema.Null])),
-}).annotate({ identifier: "PackDependencyDescriptor" });
-export type FeedSentence = { readonly parts: ReadonlyArray<FeedTextPart | FeedSentenceRef> };
-export const FeedSentence = Schema.Struct({
-  parts: Schema.Array(Schema.Union([FeedTextPart, FeedSentenceRef])),
-}).annotate({
-  title: "Feed Sentence",
-  description:
-    "A whole sentence as ordered parts. Concatenate the parts, filling each reference from the item's facts.",
-  identifier: "FeedSentence",
-});
-export type FeedExtension = {
-  readonly id: ExtensionId;
-  readonly name: string;
-  readonly type: string;
-  readonly ownerHandle: string;
-  readonly ownerName: string | null;
-  readonly private: boolean;
-  readonly deprecated: boolean;
-  readonly archived: boolean;
-};
-export const FeedExtension = Schema.Struct({
-  id: ExtensionId,
-  name: Schema.String,
-  type: Schema.String.annotate({
-    description: "The extension type, such as `skill` or `mcp_server`.",
-  }),
-  ownerHandle: Schema.String.annotate({ description: "The owner's handle, without `@`." }),
-  ownerName: Schema.Union([Schema.String, Schema.Null]),
-  private: Schema.Boolean,
-  deprecated: Schema.Boolean,
-  archived: Schema.Boolean,
-}).annotate({
-  title: "Feed Extension",
-  description: "The extension an item names, as the caller may read it now.",
-  identifier: "FeedExtension",
-});
-export type FeedLibrary = {
-  readonly id: LibraryId;
-  readonly title: string;
-  readonly ownerHandle: string | null;
-  readonly ownerName: string | null;
-  readonly private: boolean;
-};
-export const FeedLibrary = Schema.Struct({
-  id: LibraryId,
-  title: Schema.String,
-  ownerHandle: Schema.Union([
-    Schema.String.annotate({ description: "The owner's handle, without `@`." }),
-    Schema.Null,
-  ]),
-  ownerName: Schema.Union([Schema.String, Schema.Null]),
-  private: Schema.Boolean,
-}).annotate({
-  title: "Feed Library",
-  description: "The library an item or reason names.",
-  identifier: "FeedLibrary",
-});
-export type FeedOrganizationActor = {
-  readonly kind: "organization";
-  readonly organizationId: OrgId;
-  readonly name: string;
-  readonly handle: string | null;
-  readonly pictureUrl: string | null;
-  readonly via: { readonly name: string };
-};
-export const FeedOrganizationActor = Schema.Struct({
-  kind: Schema.Literal("organization"),
-  organizationId: OrgId,
-  name: Schema.String,
-  handle: Schema.Union([Schema.String, Schema.Null]),
-  pictureUrl: Schema.Union([Schema.String, Schema.Null]),
-  via: Schema.Struct({ name: Schema.String }).annotate({
-    description: "The automation that acted for the Organization.",
-  }),
-}).annotate({
-  title: "Feed Organization Actor",
-  description: "An Organization's automation acted, named by the workload.",
-  identifier: "FeedOrganizationActor",
-});
-export type FeedVersion = {
-  readonly id: ExtensionVersionId;
-  readonly version: string;
-  readonly prerelease: boolean;
-  readonly yanked: boolean;
-  readonly priorVersion: string | null;
-};
-export const FeedVersion = Schema.Struct({
-  id: ExtensionVersionId,
-  version: Schema.String,
-  prerelease: Schema.Boolean,
-  yanked: Schema.Boolean,
-  priorVersion: Schema.Union([
-    Schema.String.annotate({
-      description: "The release's prior version, only while that version is published.",
-    }),
-    Schema.Null,
-  ]),
-}).annotate({
-  title: "Feed Version",
-  description: "The extension version a release or yank names.",
-  identifier: "FeedVersion",
-});
+
 export type AuthMeToken = {
   readonly id: string;
   readonly type: "session" | "pat" | "oidc";
@@ -2168,6 +494,7 @@ export type AuthMeToken = {
   readonly approvedAt: IsoDateTimeString | null;
   readonly trustedPublisher: AuthMeTrustedPublisher | null;
 };
+
 export const AuthMeToken = Schema.Struct({
   id: Schema.String.annotate({
     description: "Opaque identifier of the credential used for this request.",
@@ -2211,11 +538,130 @@ export const AuthMeToken = Schema.Struct({
   description: "Details about the token you used to authenticate.",
   identifier: "AuthMeToken",
 });
+
+export type AuthMeResponse = { readonly user: AuthMeUser; readonly token: AuthMeToken };
+
+export const AuthMeResponse = Schema.Struct({ user: AuthMeUser, token: AuthMeToken }).annotate({
+  title: "Auth Me Response",
+  description: "Your user profile and credential details.",
+  identifier: "AuthMeResponse",
+});
+
+export type RegistryUnauthorizedReason =
+  "managed_account_suspended" | "managed_account_ended" | "account_closed";
+
+export const RegistryUnauthorizedReason = Schema.Literals([
+  "managed_account_suspended",
+  "managed_account_ended",
+  "account_closed",
+]).annotate({
+  description:
+    "Sent only with status 401: why the presented credential's account can no longer authenticate. Present only when the account's access ended.",
+  identifier: "RegistryUnauthorizedReason",
+});
+
+export type UnauthorizedErrorEncoded = {
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly code: "unauthorized";
+  readonly details?: PublishDetails;
+  readonly reason?: RegistryUnauthorizedReason;
+  readonly type: "https://registry.agentxm.ai/v1/problems/unauthorized";
+  readonly status?: 401;
+  readonly title?: "Unauthorized";
+};
+
+export const UnauthorizedErrorEncoded = Schema.Struct({
+  detail: Schema.optionalKey(Schema.String),
+  instance: Schema.optionalKey(Schema.String),
+  code: Schema.Literal("unauthorized"),
+  details: Schema.optionalKey(PublishDetails),
+  reason: Schema.optionalKey(RegistryUnauthorizedReason),
+  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/unauthorized"),
+  status: Schema.optionalKey(Schema.Literal(401)),
+  title: Schema.optionalKey(Schema.Literal("Unauthorized")),
+}).annotate({ identifier: "UnauthorizedErrorEncoded" });
+
+export type TokenEndedErrorEncoded = {
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly code: "token_expired" | "token_revoked";
+  readonly tokenId: string;
+  readonly tokenPrefix: string;
+  readonly endedAt: IsoDateTimeString;
+  readonly reason?: RegistryUnauthorizedReason;
+  readonly type: "https://registry.agentxm.ai/v1/problems/token_ended";
+  readonly status?: 401;
+  readonly title?: "Token Ended";
+};
+
+export const TokenEndedErrorEncoded = Schema.Struct({
+  detail: Schema.optionalKey(Schema.String),
+  instance: Schema.optionalKey(Schema.String),
+  code: Schema.Literals(["token_expired", "token_revoked"]),
+  tokenId: Schema.String.annotate({
+    description: "The presented token's ID, as its holder's settings show it.",
+  }),
+  tokenPrefix: Schema.String.annotate({
+    description: "The token's type prefix and first body characters; never the secret.",
+  }),
+  endedAt: IsoDateTimeString,
+  reason: Schema.optionalKey(RegistryUnauthorizedReason),
+  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/token_ended"),
+  status: Schema.optionalKey(Schema.Literal(401)),
+  title: Schema.optionalKey(Schema.Literal("Token Ended")),
+}).annotate({ identifier: "TokenEndedErrorEncoded" });
+
+export type TokenId = string;
+
+export const TokenId = Schema.String.annotate({
+  title: "Token ID",
+  description:
+    "Identifies an access token or personal access token (PAT) issued to a user. Used to authenticate API requests to the registry.",
+  examples: ["tok_01h455vb4pexka56gq5w2r7cpc"],
+}).check(
+  Schema.isPattern(new globalThis.RegExp("^tok_[0-7][0-9a-hjkmnp-tv-z]{25}$", "u")).annotate({
+    expected: "a string matching the RegExp ^tok_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+    identifier: "TokenId",
+  }),
+);
+
+export type TokenListItem = {
+  readonly id: TokenId;
+  readonly name: string | null;
+  readonly type: string;
+  readonly permissions: TokenPermissions | null;
+  readonly createdAt: IsoDateTimeString;
+  readonly expiresAt: IsoDateTimeString;
+  readonly lastUsedAt: IsoDateTimeString | null;
+};
+
+export const TokenListItem = Schema.Struct({
+  id: TokenId,
+  name: Schema.Union([
+    Schema.String.annotate({ description: "Human-readable name of the token, if assigned." }),
+    Schema.Null,
+  ]),
+  type: Schema.String.annotate({ description: "Token type (e.g. 'pat', 'session')." }),
+  permissions: Schema.Union([TokenPermissions, Schema.Null]).annotate({
+    description:
+      "What this token may do. Null for an interactive session, which is its holder's whole authority.",
+  }),
+  createdAt: IsoDateTimeString,
+  expiresAt: IsoDateTimeString,
+  lastUsedAt: Schema.Union([IsoDateTimeString, Schema.Null]),
+}).annotate({
+  title: "Token List Item",
+  description: "Summary of an access token.",
+  identifier: "TokenListItem",
+});
+
 export type TokenListResponse = {
-  readonly tokens: ReadonlyArray<TokenListItem>;
+  readonly tokens: globalThis.ReadonlyArray<TokenListItem>;
   readonly cursor: string | null;
   readonly hasMore: boolean;
 };
+
 export const TokenListResponse = Schema.Struct({
   tokens: Schema.Array(TokenListItem),
   cursor: Schema.Union([Schema.String, Schema.Null]).annotate({
@@ -2229,11 +675,1609 @@ export const TokenListResponse = Schema.Struct({
   description: "A page of the authenticated principal's access tokens, newest first.",
   identifier: "TokenListResponse",
 });
+
+export type AuthorizationDenyDetails = {
+  readonly requiredScope?: string;
+  readonly tokenScopes?: globalThis.ReadonlyArray<string>;
+  readonly requiredRole?: string;
+  readonly requiredPermission?: string;
+  readonly admittedCredentials?: globalThis.ReadonlyArray<string>;
+  readonly settingsUrl?: string;
+};
+
+export const AuthorizationDenyDetails = Schema.Struct({
+  requiredScope: Schema.optionalKey(
+    Schema.String.annotate({
+      description: "The scope required to perform the requested operation.",
+    }),
+  ),
+  tokenScopes: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description: "The scopes present on the token used for the request.",
+    }),
+  ),
+  requiredRole: Schema.optionalKey(
+    Schema.String.annotate({ description: "The management role required, if applicable." }),
+  ),
+  requiredPermission: Schema.optionalKey(
+    Schema.String.annotate({ description: "The staff permission required, if applicable." }),
+  ),
+  admittedCredentials: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description: "The credential kinds the refused operation admits, if applicable.",
+    }),
+  ),
+  settingsUrl: Schema.optionalKey(
+    Schema.String.annotate({
+      description: "Where the person can perform a browser-only operation themselves.",
+    }),
+  ),
+}).annotate({
+  title: "Authorization Deny Details",
+  description:
+    "Diagnostic details returned when a request is denied due to insufficient authorization.",
+  identifier: "AuthorizationDenyDetails",
+});
+
+export type RegistryForbiddenReason =
+  "left_organization" | "removed_from_organization" | "work_access_ended";
+
+export const RegistryForbiddenReason = Schema.Literals([
+  "left_organization",
+  "removed_from_organization",
+  "work_access_ended",
+]).annotate({
+  description:
+    "Sent only with status 403: why the principal's own access to the organization that owns the target ended. Present only when that ending explains the refusal.",
+  identifier: "RegistryForbiddenReason",
+});
+
+export type ForbiddenErrorEncoded = {
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly code:
+    | "forbidden"
+    | "insufficient_scope"
+    | "resource_restriction"
+    | "credential_not_admitted"
+    | "browser_session_required"
+    | "identity_suspended"
+    | "employer_authorization_required"
+    | "individual_public_publishing_not_allowed"
+    | "personal_account_required"
+    | "invitation_binding_mismatch"
+    | "plan_admission_required"
+    | "staff_credential_required"
+    | "different_target_required"
+    | "company_identity_managed_by_provider"
+    | "impersonation_not_allowed"
+    | "publish_quota_exceeded"
+    | "publish_insufficient_scope"
+    | "publish_resource_restriction"
+    | "publish_handle_not_owned"
+    | "publish_publish_forbidden"
+    | "publish_plan_limit_reached"
+    | "visibility_plan_limit_reached";
+  readonly details?: PublishDetails | AuthorizationDenyDetails;
+  readonly reason?: RegistryForbiddenReason;
+  readonly type: "https://registry.agentxm.ai/v1/problems/forbidden";
+  readonly status?: 403;
+  readonly title?: "Forbidden";
+};
+
+export const ForbiddenErrorEncoded = Schema.Struct({
+  detail: Schema.optionalKey(Schema.String),
+  instance: Schema.optionalKey(Schema.String),
+  code: Schema.Literals([
+    "forbidden",
+    "insufficient_scope",
+    "resource_restriction",
+    "credential_not_admitted",
+    "browser_session_required",
+    "identity_suspended",
+    "employer_authorization_required",
+    "individual_public_publishing_not_allowed",
+    "personal_account_required",
+    "invitation_binding_mismatch",
+    "plan_admission_required",
+    "staff_credential_required",
+    "different_target_required",
+    "company_identity_managed_by_provider",
+    "impersonation_not_allowed",
+    "publish_quota_exceeded",
+    "publish_insufficient_scope",
+    "publish_resource_restriction",
+    "publish_handle_not_owned",
+    "publish_publish_forbidden",
+    "publish_plan_limit_reached",
+    "visibility_plan_limit_reached",
+  ]),
+  details: Schema.optionalKey(Schema.Union([PublishDetails, AuthorizationDenyDetails])),
+  reason: Schema.optionalKey(RegistryForbiddenReason),
+  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/forbidden"),
+  status: Schema.optionalKey(Schema.Literal(403)),
+  title: Schema.optionalKey(Schema.Literal("Forbidden")),
+}).annotate({ identifier: "ForbiddenErrorEncoded" });
+
+export type CreateTokenPermissionsRequest = {
+  readonly owners?: globalThis.ReadonlyArray<string> | null;
+  readonly extensions?: globalThis.ReadonlyArray<string> | null;
+  readonly permission: "read" | "publish" | "admin";
+};
+
+export const CreateTokenPermissionsRequest = Schema.Struct({
+  owners: Schema.optionalKey(
+    Schema.Union([Schema.Array(Schema.String), Schema.Null]).annotate({
+      description: 'Owner selectors for extension permissions. Use full handles or "all".',
+      examples: [["@example"]],
+    }),
+  ),
+  extensions: Schema.optionalKey(
+    Schema.Union([Schema.Array(Schema.String), Schema.Null]).annotate({
+      description: "Extension selectors in @handle/<plural-type>/<name> form.",
+      examples: [["@example/skills/release-bot"]],
+    }),
+  ),
+  permission: Schema.Literals(["read", "publish", "admin"]).annotate({
+    description: "What the token may do: read extensions, publish versions, or administer them.",
+  }),
+}).annotate({
+  title: "Create Token Permissions Request",
+  description: "Structured permission request for the token.",
+  identifier: "CreateTokenPermissionsRequest",
+});
+
+export type CreateTokenRequest = {
+  readonly name: string;
+  readonly permissions: CreateTokenPermissionsRequest;
+  readonly expiresIn: number;
+};
+
+export const CreateTokenRequest = Schema.Struct({
+  name: Schema.String.annotate({
+    description: "Human-readable name for the token.",
+    examples: ["CI publish token"],
+  }).check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" })),
+  permissions: CreateTokenPermissionsRequest,
+  expiresIn: Schema.Number.annotate({
+    description:
+      "How long the token lasts, in seconds. At least 1 hour; at most 90 days for a publish or admin token and 365 days for a read token.",
+  })
+    .check(Schema.isInt().annotate({ expected: "an integer" }))
+    .check(
+      Schema.isGreaterThanOrEqualTo(3600).annotate({
+        expected: "a value greater than or equal to 3600",
+      }),
+    )
+    .check(
+      Schema.isLessThanOrEqualTo(31536000).annotate({
+        expected: "a value less than or equal to 31536000",
+      }),
+    ),
+}).annotate({
+  title: "Create Token Request",
+  description: "Request body for creating a new personal access token.",
+  identifier: "CreateTokenRequest",
+});
+
+export type CreateTokenResponse = {
+  readonly id: TokenId;
+  readonly token: string;
+  readonly name: string;
+  readonly permissions: TokenPermissions;
+  readonly createdAt: IsoDateTimeString;
+  readonly expiresAt: IsoDateTimeString;
+};
+
+export const CreateTokenResponse = Schema.Struct({
+  id: TokenId,
+  token: Schema.String.annotate({
+    description: "The token value — save this, it won't be shown again.",
+    readOnly: true,
+  }),
+  name: Schema.String,
+  permissions: TokenPermissions,
+  createdAt: IsoDateTimeString,
+  expiresAt: IsoDateTimeString,
+}).annotate({
+  title: "Create Token Response",
+  description: "Your new access token. The token value is only shown once — save it now.",
+  identifier: "CreateTokenResponse",
+});
+
+export type NotFoundErrorEncoded = {
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly code:
+    | "not_found"
+    | "owner_not_found"
+    | "extension_not_found"
+    | "version_not_found"
+    | "publish_owner_not_found"
+    | "problem_not_found";
+  readonly details?: PublishDetails;
+  readonly type: "https://registry.agentxm.ai/v1/problems/not_found";
+  readonly status?: 404;
+  readonly title?: "Not Found";
+};
+
+export const NotFoundErrorEncoded = Schema.Struct({
+  detail: Schema.optionalKey(Schema.String),
+  instance: Schema.optionalKey(Schema.String),
+  code: Schema.Literals([
+    "not_found",
+    "owner_not_found",
+    "extension_not_found",
+    "version_not_found",
+    "publish_owner_not_found",
+    "problem_not_found",
+  ]),
+  details: Schema.optionalKey(PublishDetails),
+  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/not_found"),
+  status: Schema.optionalKey(Schema.Literal(404)),
+  title: Schema.optionalKey(Schema.Literal("Not Found")),
+}).annotate({ identifier: "NotFoundErrorEncoded" });
+
+export type UnprocessableEntityErrorEncoded = {
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly code:
+    | "unprocessable_entity"
+    | "invalid_scope"
+    | "invalid_scope_qualifier"
+    | "invalid_permissions"
+    | "invalid_expiry"
+    | "token_creation_failed"
+    | "publish_integrity_mismatch";
+  readonly details?: PublishDetails;
+  readonly type: "https://registry.agentxm.ai/v1/problems/unprocessable_entity";
+  readonly status?: 422;
+  readonly title?: "Unprocessable Entity";
+};
+
+export const UnprocessableEntityErrorEncoded = Schema.Struct({
+  detail: Schema.optionalKey(Schema.String),
+  instance: Schema.optionalKey(Schema.String),
+  code: Schema.Literals([
+    "unprocessable_entity",
+    "invalid_scope",
+    "invalid_scope_qualifier",
+    "invalid_permissions",
+    "invalid_expiry",
+    "token_creation_failed",
+    "publish_integrity_mismatch",
+  ]),
+  details: Schema.optionalKey(PublishDetails),
+  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/unprocessable_entity"),
+  status: Schema.optionalKey(Schema.Literal(422)),
+  title: Schema.optionalKey(Schema.Literal("Unprocessable Entity")),
+}).annotate({ identifier: "UnprocessableEntityErrorEncoded" });
+
+export type Handle = string;
+
+export const Handle = Schema.String.annotate({
+  title: "Handle",
+  description: "A unique username or organization name starting with @, like @my-org.",
+  examples: ["@my-org", "@username"],
+}).check(
+  Schema.isPattern(new globalThis.RegExp("^@[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?$", "u")).annotate({
+    expected: "a string matching the RegExp ^@[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?$",
+    identifier: "Handle",
+  }),
+);
+
+export type OwnerResponse = { readonly displayName: string };
+
+export const OwnerResponse = Schema.Struct({
+  displayName: Schema.String.annotate({ description: "Display name for the owner account." }),
+}).annotate({
+  title: "Owner Response",
+  description: "Minimal owner summary for machine clients.",
+  identifier: "OwnerResponse",
+});
+
+export type ExtensionName = string;
+
+export const ExtensionName = Schema.String.annotate({
+  title: "Extension Name",
+  description:
+    "The name of an extension — lowercase letters, numbers, and hyphens (e.g. my-skill).",
+  examples: ["my-skill", "code-review", "prettier"],
+})
+  .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
+  .check(
+    Schema.isPattern(
+      new globalThis.RegExp("^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?(?![\\s\\S])", "u"),
+    ).annotate({
+      expected: "a string matching the RegExp ^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?(?![\\s\\S])",
+      identifier: "ExtensionName",
+    }),
+  );
+
+export type ExtensionType =
+  "skill" | "mcp-server" | "subagent" | "rule" | "hook" | "knowledge" | "pack";
+
+export const ExtensionType = Schema.Literals([
+  "skill",
+  "mcp-server",
+  "subagent",
+  "rule",
+  "hook",
+  "knowledge",
+  "pack",
+]).annotate({
+  title: "Extension Type",
+  description:
+    "What kind of extension this is: skill, mcp-server, subagent, rule, hook, knowledge, or pack.",
+  identifier: "ExtensionType",
+});
+
+export type Version = string;
+
+export const Version = Schema.String.annotate({
+  title: "Version",
+  description: "A semver version like 1.0.0. Ranges are not allowed here.",
+  examples: ["1.0.0", "2.3.1", "0.1.0-beta.1"],
+}).check(
+  Schema.isPattern(
+    new globalThis.RegExp(
+      "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
+      "u",
+    ),
+  ).annotate({
+    expected:
+      "a string matching the RegExp ^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
+    identifier: "Version",
+  }),
+);
+
+export type Repository = {
+  readonly url: string;
+  readonly type?: string | null;
+  readonly directory?: string | null;
+};
+
+export const Repository = Schema.Struct({
+  url: Schema.String.annotate({
+    description: "Canonical repository URL for the extension source.",
+    format: "uri",
+  }),
+  type: Schema.optionalKey(
+    Schema.Union([
+      Schema.String.annotate({ description: "Repository type from the manifest, such as git." }),
+      Schema.Null,
+    ]),
+  ),
+  directory: Schema.optionalKey(
+    Schema.Union([
+      Schema.String.annotate({ description: "Subdirectory containing the extension source." }),
+      Schema.Null,
+    ]),
+  ),
+}).annotate({
+  title: "Repository",
+  description: "Repository details for an extension manifest.",
+  identifier: "Repository",
+});
+
+export type LicenseExpression = string;
+
+export const LicenseExpression = Schema.String.annotate({
+  title: "License Expression",
+  description: "SPDX license expression, or `UNLICENSED` for proprietary code.",
+  examples: ["MIT", "Apache-2.0", "MIT OR Apache-2.0", "UNLICENSED"],
+  format: "spdx-expression",
+  identifier: "LicenseExpression",
+});
+
+export type Author = {
+  readonly name?: string | null;
+  readonly email?: string | null;
+  readonly url?: string | null;
+};
+
+export const Author = Schema.Struct({
+  name: Schema.optionalKey(
+    Schema.Union([
+      Schema.String.annotate({ description: "Display name of the extension author." }),
+      Schema.Null,
+    ]),
+  ),
+  email: Schema.optionalKey(
+    Schema.Union([
+      Schema.String.annotate({
+        description: "Contact email of the extension author.",
+        format: "email",
+      }),
+      Schema.Null,
+    ]),
+  ),
+  url: Schema.optionalKey(
+    Schema.Union([
+      Schema.String.annotate({
+        description: "URL for the extension author (homepage or profile).",
+        format: "uri",
+      }),
+      Schema.Null,
+    ]),
+  ),
+}).annotate({
+  title: "Author",
+  description: "Author details: name, email, and homepage URL.",
+  identifier: "Author",
+});
+
+export type DeprecationMessage = string;
+
+export const DeprecationMessage = Schema.String.annotate({
+  description: "Optional publisher notes for consumers of a deprecated extension.",
+})
+  .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
+  .check(
+    Schema.isMaxCodePoints(500).annotate({
+      expected: "a string with at most 500 code points",
+      identifier: "DeprecationMessage",
+    }),
+  );
+
+export type ExtensionFqn = string;
+
+export const ExtensionFqn = Schema.String.annotate({
+  title: "Extension FQN",
+  description: "Canonical extension identifier in @owner/<type>s/<name> form.",
+  examples: ["@acme/skills/code-review", "@my-org/rules/typescript"],
+}).check(
+  Schema.isPattern(
+    new globalThis.RegExp(
+      "^(@[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?)\\/(skills|mcps|subagents|rules|hooks|knowledge|packs)\\/([a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)$",
+      "u",
+    ),
+  ).annotate({
+    expected:
+      "a string matching the RegExp ^(@[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?)\\/(skills|mcps|subagents|rules|hooks|knowledge|packs)\\/([a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)$",
+    identifier: "ExtensionFqn",
+  }),
+);
+
+export type DeprecationReplacement =
+  | { readonly status: "available"; readonly fqn: ExtensionFqn }
+  | { readonly status: "unavailable"; readonly fqn?: ExtensionFqn | null };
+
+export const DeprecationReplacement = Schema.Union([
+  Schema.Struct({ status: Schema.Literal("available"), fqn: ExtensionFqn }),
+  Schema.Struct({
+    status: Schema.Literal("unavailable"),
+    fqn: Schema.optionalKey(Schema.Union([ExtensionFqn, Schema.Null])),
+  }),
+]).annotate({
+  description: "Authorization-safe current availability of a recorded replacement identity.",
+  identifier: "DeprecationReplacement",
+});
+
+export type DeprecationView =
+  | {
+      readonly deprecatedAt: IsoDateTimeString;
+      readonly reason: "superseded";
+      readonly message?: DeprecationMessage | null;
+      readonly replacement: DeprecationReplacement;
+    }
+  | {
+      readonly deprecatedAt: IsoDateTimeString;
+      readonly reason: "obsolete";
+      readonly message: DeprecationMessage;
+      readonly replacement?: never | null;
+    }
+  | {
+      readonly deprecatedAt: IsoDateTimeString;
+      readonly reason: "unmaintained";
+      readonly message?: DeprecationMessage | null;
+      readonly replacement?: DeprecationReplacement | null;
+    }
+  | {
+      readonly deprecatedAt: IsoDateTimeString;
+      readonly reason: "other";
+      readonly message: DeprecationMessage;
+      readonly replacement?: DeprecationReplacement | null;
+    };
+
+export const DeprecationView = Schema.Union([
+  Schema.Struct({
+    deprecatedAt: IsoDateTimeString,
+    reason: Schema.Literal("superseded"),
+    message: Schema.optionalKey(Schema.Union([DeprecationMessage, Schema.Null])),
+    replacement: DeprecationReplacement,
+  }),
+  Schema.Struct({
+    deprecatedAt: IsoDateTimeString,
+    reason: Schema.Literal("obsolete"),
+    message: DeprecationMessage,
+    replacement: Schema.optionalKey(Schema.Union([Schema.Never, Schema.Null])),
+  }),
+  Schema.Struct({
+    deprecatedAt: IsoDateTimeString,
+    reason: Schema.Literal("unmaintained"),
+    message: Schema.optionalKey(Schema.Union([DeprecationMessage, Schema.Null])),
+    replacement: Schema.optionalKey(Schema.Union([DeprecationReplacement, Schema.Null])),
+  }),
+  Schema.Struct({
+    deprecatedAt: IsoDateTimeString,
+    reason: Schema.Literal("other"),
+    message: DeprecationMessage,
+    replacement: Schema.optionalKey(Schema.Union([DeprecationReplacement, Schema.Null])),
+  }),
+]).annotate({
+  description: "Canonical authorization-safe identity deprecation guidance.",
+  identifier: "DeprecationView",
+});
+
+export type ExtensionSummary = {
+  readonly name: ExtensionName;
+  readonly owner: Handle;
+  readonly type: ExtensionType;
+  readonly latestVersion: Version;
+  readonly description?: string | null;
+  readonly repository?: Repository | null;
+  readonly license?: LicenseExpression | null;
+  readonly authors?: globalThis.ReadonlyArray<Author> | null;
+  readonly visibility?: string | null;
+  readonly deprecation: DeprecationView | null;
+  readonly archival: {
+    readonly archivedAt: IsoDateTimeString;
+    readonly message?: string | null;
+  } | null;
+};
+
+export const ExtensionSummary = Schema.Struct({
+  name: ExtensionName,
+  owner: Handle,
+  type: ExtensionType,
+  latestVersion: Version,
+  description: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
+  repository: Schema.optionalKey(Schema.Union([Repository, Schema.Null])),
+  license: Schema.optionalKey(Schema.Union([LicenseExpression, Schema.Null])),
+  authors: Schema.optionalKey(Schema.Union([Schema.Array(Author), Schema.Null])),
+  visibility: Schema.optionalKey(
+    Schema.Union([Schema.String.annotate({ readOnly: true }), Schema.Null]),
+  ),
+  deprecation: Schema.Union([DeprecationView, Schema.Null]),
+  archival: Schema.Union([
+    Schema.Struct({
+      archivedAt: IsoDateTimeString,
+      message: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
+    }),
+    Schema.Null,
+  ]),
+}).annotate({
+  title: "Extension Summary",
+  description: "The latest public version of one extension in a listing.",
+  identifier: "ExtensionSummary",
+});
+
+export type ExtensionSummaryPage = {
+  readonly extensions: globalThis.ReadonlyArray<ExtensionSummary>;
+  readonly cursor: string | null;
+  readonly hasMore: boolean;
+};
+
+export const ExtensionSummaryPage = Schema.Struct({
+  extensions: Schema.Array(ExtensionSummary),
+  cursor: Schema.Union([Schema.String, Schema.Null]).annotate({
+    description: "Cursor for the next page; null on the last page.",
+  }),
+  hasMore: Schema.Boolean.annotate({
+    description: "Whether another page follows. Always equals `cursor !== null`.",
+  }),
+}).annotate({
+  title: "Extension Summary Page",
+  description: "One page of an owner's public extensions.",
+  identifier: "ExtensionSummaryPage",
+});
+
+export type ExtensionTypePlural =
+  "skills" | "mcps" | "subagents" | "rules" | "hooks" | "knowledge" | "packs";
+
+export const ExtensionTypePlural = Schema.Literals([
+  "skills",
+  "mcps",
+  "subagents",
+  "rules",
+  "hooks",
+  "knowledge",
+  "packs",
+]).annotate({
+  title: "Extension Type (Plural)",
+  description:
+    "Plural form of the extension type used in URLs and identifiers (e.g. skills, hooks, packs).",
+  identifier: "ExtensionTypePlural",
+});
+
+export type Bugs = { readonly url?: string | null; readonly email?: string | null };
+
+export const Bugs = Schema.Struct({
+  url: Schema.optionalKey(
+    Schema.Union([
+      Schema.String.annotate({
+        description: "Issue tracker URL for the extension.",
+        format: "uri",
+      }),
+      Schema.Null,
+    ]),
+  ),
+  email: Schema.optionalKey(
+    Schema.Union([
+      Schema.String.annotate({
+        description: "Contact email for reporting extension issues.",
+        format: "email",
+      }),
+      Schema.Null,
+    ]),
+  ),
+}).annotate({
+  title: "Bugs",
+  description: "Bug reporting details for an extension manifest.",
+  identifier: "Bugs",
+});
+
+export type VersionRange = string;
+
+export const VersionRange = Schema.String.annotate({
+  title: "Version Range",
+  description:
+    'A semver version range like ^1.0.0, ~2.3.0, >=1.0.0 <3.0.0, or an exact version 1.2.3. Use "*" to always resolve to the latest available version.',
+  examples: ["^1.0.0", "~2.4", ">=1 <3", "1.2.3", "*"],
+})
+  .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
+  .check(
+    Schema.isPattern(new globalThis.RegExp("^[~^<>=*xXvV0-9A-Za-z+| .-]+$", "u")).annotate({
+      expected: "a string matching the RegExp ^[~^<>=*xXvV0-9A-Za-z+| .-]+$",
+      identifier: "VersionRange",
+    }),
+  );
+
+export type PackageIdentityPurl = string;
+
+export const PackageIdentityPurl = Schema.String.annotate({
+  title: "Package Identity Purl",
+  description:
+    "A Package URL (purl) identity for a companion package. Companion package purls are identities, not pins: omit the purl @version segment and put compatibility constraints in versionRange.",
+  examples: ["pkg:npm/react", "pkg:pypi/requests", "pkg:cargo/serde"],
+})
+  .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
+  .check(
+    Schema.isPattern(
+      new globalThis.RegExp("^[Pp][Kk][Gg]:[a-zA-Z][a-zA-Z0-9.+-]*\\/.+$", "u"),
+    ).annotate({
+      expected: "a string matching the RegExp ^[Pp][Kk][Gg]:[a-zA-Z][a-zA-Z0-9.+-]*\\/.+$",
+      identifier: "PackageIdentityPurl",
+    }),
+  );
+
+export type CompanionPackage = {
+  readonly purl: PackageIdentityPurl;
+  readonly versionRange?: string | null;
+};
+
+export const CompanionPackage = Schema.Struct({
+  purl: PackageIdentityPurl,
+  versionRange: Schema.optionalKey(
+    Schema.Union([
+      Schema.String.annotate({
+        examples: ["vers:npm/>=18.0.0|<19.0.0", "vers:pypi/>=2.31.0", "vers:cargo/>=1.0.0"],
+      }).check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" })),
+      Schema.Null,
+    ]),
+  ),
+}).annotate({
+  title: "Companion Package",
+  description: "A companion package purl identity with an optional VERS compatibility range.",
+  identifier: "CompanionPackage",
+});
+
+export type VersionEntry = {
+  readonly version: Version;
+  readonly published: IsoDateTimeString;
+  readonly integrity: string;
+  readonly dependencies?: { readonly [x: string]: VersionRange } | null;
+  readonly packages?: globalThis.ReadonlyArray<CompanionPackage> | null;
+  readonly yankedAt?: IsoDateTimeString | null;
+  readonly yankCategory?: string | null;
+  readonly yankMessage?: string | null;
+};
+
+export const VersionEntry = Schema.Struct({
+  version: Version,
+  published: IsoDateTimeString,
+  integrity: Schema.String.annotate({ readOnly: true }),
+  dependencies: Schema.optionalKey(
+    Schema.Union([
+      Schema.Record(Schema.String, VersionRange).check(
+        Schema.isPropertyNames(
+          Schema.String.check(
+            Schema.isPattern(
+              new globalThis.RegExp(
+                "^(@[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?)\\/(skills|mcps|subagents|rules|hooks|knowledge|packs)\\/([a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)$",
+                "u",
+              ),
+            ).annotate({
+              expected:
+                "a string matching the RegExp ^(@[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?)\\/(skills|mcps|subagents|rules|hooks|knowledge|packs)\\/([a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)$",
+              title: "Extension FQN",
+              description: "Canonical extension identifier in @owner/<type>s/<name> form.",
+              examples: ["@acme/skills/code-review", "@my-org/rules/typescript"],
+            }),
+          ),
+        ).annotate({ expected: "an object with property names matching the schema" }),
+      ),
+      Schema.Null,
+    ]),
+  ),
+  packages: Schema.optionalKey(Schema.Union([Schema.Array(CompanionPackage), Schema.Null])),
+  yankedAt: Schema.optionalKey(Schema.Union([IsoDateTimeString, Schema.Null])),
+  yankCategory: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
+  yankMessage: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
+}).annotate({
+  title: "Version Entry",
+  description: "A single published version of an extension in the registry.",
+  identifier: "VersionEntry",
+});
+
+export type LifecycleBlockedErrorEncoded = {
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly code: "lifecycle_blocked";
+  readonly reason: "deleting" | "held" | "archived";
+  readonly type: "https://registry.agentxm.ai/v1/problems/lifecycle_blocked";
+  readonly status?: 409;
+  readonly title?: "Lifecycle Blocked";
+};
+
+export const LifecycleBlockedErrorEncoded = Schema.Struct({
+  detail: Schema.optionalKey(Schema.String),
+  instance: Schema.optionalKey(Schema.String),
+  code: Schema.Literal("lifecycle_blocked"),
+  reason: Schema.Literals(["deleting", "held", "archived"]),
+  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/lifecycle_blocked"),
+  status: Schema.optionalKey(Schema.Literal(409)),
+  title: Schema.optionalKey(Schema.Literal("Lifecycle Blocked")),
+}).annotate({ identifier: "LifecycleBlockedErrorEncoded" });
+
+export type ExtensionVisibility = "public" | "private";
+
+export const ExtensionVisibility = Schema.Literals(["public", "private"]).annotate({
+  title: "Extension Visibility",
+  description: "Whole-Extension Registry visibility applied to every published version.",
+  identifier: "ExtensionVisibility",
+});
+
+export type VisibilityRevision = string;
+
+export const VisibilityRevision = Schema.String.annotate({
+  description: "Opaque revision for conditional whole-Extension visibility mutation.",
+}).check(
+  Schema.isMinLength(1).annotate({
+    expected: "a value with a length of at least 1",
+    identifier: "VisibilityRevision",
+  }),
+);
+
+export type VisibilityFingerprint = string;
+
+export const VisibilityFingerprint = Schema.String.check(
+  Schema.isPattern(new globalThis.RegExp("^[a-f0-9]{64}$", "u")).annotate({
+    expected: "a string matching the RegExp ^[a-f0-9]{64}$",
+    identifier: "VisibilityFingerprint",
+  }),
+);
+
+export type VisibilityMutationAuthority =
+  | { readonly kind: "operator" }
+  | {
+      readonly kind: "repository";
+      readonly source: "manifest" | "workspace";
+      readonly fingerprint: VisibilityFingerprint;
+    };
+
+export const VisibilityMutationAuthority = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("operator") }),
+  Schema.Struct({
+    kind: Schema.Literal("repository"),
+    source: Schema.Literals(["manifest", "workspace"]),
+    fingerprint: VisibilityFingerprint,
+  }),
+]).annotate({ identifier: "VisibilityMutationAuthority" });
+
+export type VisibilityMutationRequest = {
+  readonly target: ExtensionFqn;
+  readonly visibility: ExtensionVisibility;
+  readonly revision: VisibilityRevision;
+  readonly authority: VisibilityMutationAuthority;
+  readonly verification?: string | null;
+};
+
+export const VisibilityMutationRequest = Schema.Struct({
+  target: ExtensionFqn,
+  visibility: ExtensionVisibility,
+  revision: VisibilityRevision,
+  authority: VisibilityMutationAuthority,
+  verification: Schema.optionalKey(
+    Schema.Union([
+      Schema.String.check(
+        Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
+      ),
+      Schema.Null,
+    ]),
+  ),
+}).annotate({ identifier: "VisibilityMutationRequest" });
+
+export type VisibilityMutationResult = {
+  readonly target: ExtensionFqn;
+  readonly before: ExtensionVisibility;
+  readonly after: ExtensionVisibility;
+  readonly authority: VisibilityMutationAuthority;
+  readonly result: "already-satisfied" | "changed";
+  readonly revision: VisibilityRevision;
+};
+
+export const VisibilityMutationResult = Schema.Struct({
+  target: ExtensionFqn,
+  before: ExtensionVisibility,
+  after: ExtensionVisibility,
+  authority: VisibilityMutationAuthority,
+  result: Schema.Literals(["already-satisfied", "changed"]),
+  revision: VisibilityRevision,
+}).annotate({ identifier: "VisibilityMutationResult" });
+
+export type ConflictErrorEncoded = {
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly code:
+    | "conflict"
+    | "account_selection_changed"
+    | "publish_publish_conflict"
+    | "publish_owner_frozen"
+    | "visibility_pack_blocked"
+    | "deprecation_replacement_unavailable";
+  readonly details?: PublishDetails;
+  readonly type: "https://registry.agentxm.ai/v1/problems/conflict";
+  readonly status?: 409;
+  readonly title?: "Conflict";
+};
+
+export const ConflictErrorEncoded = Schema.Struct({
+  detail: Schema.optionalKey(Schema.String),
+  instance: Schema.optionalKey(Schema.String),
+  code: Schema.Literals([
+    "conflict",
+    "account_selection_changed",
+    "publish_publish_conflict",
+    "publish_owner_frozen",
+    "visibility_pack_blocked",
+    "deprecation_replacement_unavailable",
+  ]),
+  details: Schema.optionalKey(PublishDetails),
+  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/conflict"),
+  status: Schema.optionalKey(Schema.Literal(409)),
+  title: Schema.optionalKey(Schema.Literal("Conflict")),
+}).annotate({ identifier: "ConflictErrorEncoded" });
+
+export type GoneErrorEncoded = {
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly code: "version_purged" | "version_retired";
+  readonly details?: PublishDetails;
+  readonly type: "https://registry.agentxm.ai/v1/problems/version_retired";
+  readonly status?: 410;
+  readonly title?: "Gone";
+};
+
+export const GoneErrorEncoded = Schema.Struct({
+  detail: Schema.optionalKey(Schema.String),
+  instance: Schema.optionalKey(Schema.String),
+  code: Schema.Literals(["version_purged", "version_retired"]),
+  details: Schema.optionalKey(PublishDetails),
+  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/version_retired"),
+  status: Schema.optionalKey(Schema.Literal(410)),
+  title: Schema.optionalKey(Schema.Literal("Gone")),
+}).annotate({ identifier: "GoneErrorEncoded" });
+
+export type PreconditionFailedErrorEncoded = {
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly code:
+    | "publish_precondition_changed"
+    | "visibility_stale_revision"
+    | "deprecation_stale_revision"
+    | "archival_stale_revision";
+  readonly details?: PublishDetails;
+  readonly type: "https://registry.agentxm.ai/v1/problems/publish_precondition_changed";
+  readonly status?: 412;
+  readonly title?: "Precondition Failed";
+};
+
+export const PreconditionFailedErrorEncoded = Schema.Struct({
+  detail: Schema.optionalKey(Schema.String),
+  instance: Schema.optionalKey(Schema.String),
+  code: Schema.Literals([
+    "publish_precondition_changed",
+    "visibility_stale_revision",
+    "deprecation_stale_revision",
+    "archival_stale_revision",
+  ]),
+  details: Schema.optionalKey(PublishDetails),
+  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/publish_precondition_changed"),
+  status: Schema.optionalKey(Schema.Literal(412)),
+  title: Schema.optionalKey(Schema.Literal("Precondition Failed")),
+}).annotate({ identifier: "PreconditionFailedErrorEncoded" });
+
+export type Sha256Hex = string;
+
+export const Sha256Hex = Schema.String.check(
+  Schema.isPattern(new globalThis.RegExp("^[a-f0-9]{64}$", "u")).annotate({
+    expected: "a string matching the RegExp ^[a-f0-9]{64}$",
+    identifier: "Sha256Hex",
+  }),
+);
+
+export type Visibility = "public" | "private";
+
+export const Visibility = Schema.Literals(["public", "private"]).annotate({
+  title: "Visibility",
+  identifier: "Visibility",
+});
+
+export type PublishVisibility =
+  | {
+      readonly value: ExtensionVisibility;
+      readonly disposition: "establish";
+      readonly source: "manifest" | "workspace" | "explicit" | "account" | "platform";
+    }
+  | {
+      readonly value: ExtensionVisibility;
+      readonly disposition: "preserve";
+      readonly source: "existing";
+    };
+
+export const PublishVisibility = Schema.Union([
+  Schema.Struct({
+    value: ExtensionVisibility,
+    disposition: Schema.Literal("establish"),
+    source: Schema.Literals(["manifest", "workspace", "explicit", "account", "platform"]),
+  }),
+  Schema.Struct({
+    value: ExtensionVisibility,
+    disposition: Schema.Literal("preserve"),
+    source: Schema.Literal("existing"),
+  }),
+]).annotate({
+  title: "Publish Visibility",
+  description:
+    "Authoritative whole-Extension visibility and provenance resolved for a publication.",
+  identifier: "PublishVisibility",
+});
+
+export type PublishFindingLocation = {
+  readonly file: string;
+  readonly line?: number | "Infinity" | "-Infinity" | "NaN";
+  readonly column?: number | "Infinity" | "-Infinity" | "NaN";
+  readonly byteOffset?: number | "Infinity" | "-Infinity" | "NaN";
+  readonly byteLength?: number | "Infinity" | "-Infinity" | "NaN";
+};
+
+export const PublishFindingLocation = Schema.Struct({
+  file: Schema.String,
+  line: Schema.optionalKey(
+    Schema.Union([Schema.Finite, Schema.Literals(["Infinity", "-Infinity", "NaN"])]),
+  ),
+  column: Schema.optionalKey(
+    Schema.Union([Schema.Finite, Schema.Literals(["Infinity", "-Infinity", "NaN"])]),
+  ),
+  byteOffset: Schema.optionalKey(
+    Schema.Union([Schema.Finite, Schema.Literals(["Infinity", "-Infinity", "NaN"])]),
+  ),
+  byteLength: Schema.optionalKey(
+    Schema.Union([Schema.Finite, Schema.Literals(["Infinity", "-Infinity", "NaN"])]),
+  ),
+}).annotate({
+  title: "Finding Location",
+  description: "Accessor-relative location of a lint finding.",
+  identifier: "PublishFindingLocation",
+});
+
+export type SuggestedAction = {
+  readonly description: string;
+  readonly cmd?: string | null;
+  readonly url?: string | null;
+};
+
+export const SuggestedAction = Schema.Struct({
+  description: Schema.String,
+  cmd: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
+  url: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
+}).annotate({ identifier: "SuggestedAction" });
+
+export type PublishLintFinding = {
+  readonly kind: "advisory" | "autofixable";
+  readonly ruleId: string;
+  readonly severity: "error" | "warning" | "info";
+  readonly message: string;
+  readonly location?: PublishFindingLocation;
+  readonly path: string;
+  readonly suggestions: globalThis.ReadonlyArray<SuggestedAction>;
+};
+
+export const PublishLintFinding = Schema.Struct({
+  kind: Schema.Literals(["advisory", "autofixable"]),
+  ruleId: Schema.String,
+  severity: Schema.Literals(["error", "warning", "info"]),
+  message: Schema.String,
+  location: Schema.optionalKey(PublishFindingLocation),
+  path: Schema.String,
+  suggestions: Schema.Array(SuggestedAction),
+}).annotate({
+  title: "Publish Lint Finding",
+  description: "One lint finding produced against the publish subject.",
+  identifier: "PublishLintFinding",
+});
+
+export type ExtensionLinks = { readonly html: string };
+
+export const ExtensionLinks = Schema.Struct({
+  html: Schema.String.annotate({ format: "uri" }),
+}).annotate({
+  title: "Extension Links",
+  description: "Hyperlinks for an extension resource. `html` is the canonical web page URL.",
+  identifier: "ExtensionLinks",
+});
+
+export type ExtensionNameHeldErrorEncoded = {
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly code: "extension_name_held";
+  readonly reclaimableAt: IsoDateTimeString;
+  readonly type: "https://registry.agentxm.ai/v1/problems/extension_name_held";
+  readonly status?: 409;
+  readonly title?: "Extension Name Held";
+};
+
+export const ExtensionNameHeldErrorEncoded = Schema.Struct({
+  detail: Schema.optionalKey(Schema.String),
+  instance: Schema.optionalKey(Schema.String),
+  code: Schema.Literal("extension_name_held"),
+  reclaimableAt: IsoDateTimeString,
+  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/extension_name_held"),
+  status: Schema.optionalKey(Schema.Literal(409)),
+  title: Schema.optionalKey(Schema.Literal("Extension Name Held")),
+}).annotate({ identifier: "ExtensionNameHeldErrorEncoded" });
+
+export type PayloadTooLargeErrorEncoded = {
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly code:
+    | "payload_too_large"
+    | "publish_ingest_request_too_large"
+    | "publish_ingest_archive_too_large"
+    | "publish_ingest_decompression_limit";
+  readonly details?: PublishDetails;
+  readonly type: "https://registry.agentxm.ai/v1/problems/payload_too_large";
+  readonly status?: 413;
+  readonly title?: "Payload Too Large";
+};
+
+export const PayloadTooLargeErrorEncoded = Schema.Struct({
+  detail: Schema.optionalKey(Schema.String),
+  instance: Schema.optionalKey(Schema.String),
+  code: Schema.Literals([
+    "payload_too_large",
+    "publish_ingest_request_too_large",
+    "publish_ingest_archive_too_large",
+    "publish_ingest_decompression_limit",
+  ]),
+  details: Schema.optionalKey(PublishDetails),
+  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/payload_too_large"),
+  status: Schema.optionalKey(Schema.Literal(413)),
+  title: Schema.optionalKey(Schema.Literal("Payload Too Large")),
+}).annotate({ identifier: "PayloadTooLargeErrorEncoded" });
+
+export type UnsupportedMediaTypeErrorEncoded = {
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly code: "unsupported_media_type" | "publish_ingest_unsupported_content_type";
+  readonly details?: PublishDetails;
+  readonly type: "https://registry.agentxm.ai/v1/problems/unsupported_media_type";
+  readonly status?: 415;
+  readonly title?: "Unsupported Media Type";
+};
+
+export const UnsupportedMediaTypeErrorEncoded = Schema.Struct({
+  detail: Schema.optionalKey(Schema.String),
+  instance: Schema.optionalKey(Schema.String),
+  code: Schema.Literals(["unsupported_media_type", "publish_ingest_unsupported_content_type"]),
+  details: Schema.optionalKey(PublishDetails),
+  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/unsupported_media_type"),
+  status: Schema.optionalKey(Schema.Literal(415)),
+  title: Schema.optionalKey(Schema.Literal("Unsupported Media Type")),
+}).annotate({ identifier: "UnsupportedMediaTypeErrorEncoded" });
+
+export type PublishIdentity = {
+  readonly owner: Handle;
+  readonly type: ExtensionType;
+  readonly name: ExtensionName;
+  readonly version: Version;
+};
+
+export const PublishIdentity = Schema.Struct({
+  owner: Handle,
+  type: ExtensionType,
+  name: ExtensionName,
+  version: Version,
+}).annotate({
+  title: "Publish Identity",
+  description: "URL-path identity of the extension version under publish.",
+  identifier: "PublishIdentity",
+});
+
+export type ExtensionLintFailedErrorEncoded = {
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly code: "extension_lint_failed";
+  readonly identity: PublishIdentity;
+  readonly displayRoot: string;
+  readonly findings: globalThis.ReadonlyArray<PublishLintFinding>;
+  readonly type: "https://registry.agentxm.ai/v1/problems/extension_lint_failed";
+  readonly status?: 422;
+  readonly title?: "Extension Lint Failed";
+};
+
+export const ExtensionLintFailedErrorEncoded = Schema.Struct({
+  detail: Schema.optionalKey(Schema.String),
+  instance: Schema.optionalKey(Schema.String),
+  code: Schema.Literal("extension_lint_failed"),
+  identity: PublishIdentity,
+  displayRoot: Schema.String,
+  findings: Schema.Array(PublishLintFinding),
+  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/extension_lint_failed"),
+  status: Schema.optionalKey(Schema.Literal(422)),
+  title: Schema.optionalKey(Schema.Literal("Extension Lint Failed")),
+}).annotate({ identifier: "ExtensionLintFailedErrorEncoded" });
+
+export type PublishIdentityMismatchEntry = {
+  readonly field: "owner" | "type" | "name" | "version";
+  readonly urlPath: string | null;
+  readonly content: string | null;
+};
+
+export const PublishIdentityMismatchEntry = Schema.Struct({
+  field: Schema.Literals(["owner", "type", "name", "version"]),
+  urlPath: Schema.Union([Schema.String, Schema.Null]),
+  content: Schema.Union([Schema.String, Schema.Null]),
+}).annotate({
+  title: "Identity Mismatch Entry",
+  description: "Single divergent identity field between URL-path and archive.",
+  identifier: "PublishIdentityMismatchEntry",
+});
+
+export type ExtensionIdentityMismatchErrorEncoded = {
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly code: "extension_identity_mismatch";
+  readonly identity: PublishIdentity;
+  readonly mismatches: globalThis.ReadonlyArray<PublishIdentityMismatchEntry>;
+  readonly type: "https://registry.agentxm.ai/v1/problems/extension_identity_mismatch";
+  readonly status?: 422;
+  readonly title?: "Extension Identity Mismatch";
+};
+
+export const ExtensionIdentityMismatchErrorEncoded = Schema.Struct({
+  detail: Schema.optionalKey(Schema.String),
+  instance: Schema.optionalKey(Schema.String),
+  code: Schema.Literal("extension_identity_mismatch"),
+  identity: PublishIdentity,
+  mismatches: Schema.Array(PublishIdentityMismatchEntry),
+  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/extension_identity_mismatch"),
+  status: Schema.optionalKey(Schema.Literal(422)),
+  title: Schema.optionalKey(Schema.Literal("Extension Identity Mismatch")),
+}).annotate({ identifier: "ExtensionIdentityMismatchErrorEncoded" });
+
+export type VisibilityIntent = {
+  readonly value: ExtensionVisibility;
+  readonly source: "manifest" | "workspace";
+  readonly fingerprint: VisibilityFingerprint;
+};
+
+export const VisibilityIntent = Schema.Struct({
+  value: ExtensionVisibility,
+  source: Schema.Literals(["manifest", "workspace"]),
+  fingerprint: VisibilityFingerprint,
+}).annotate({ identifier: "VisibilityIntent" });
+
+export type VisibilityActual = {
+  readonly value: ExtensionVisibility;
+  readonly revision: VisibilityRevision;
+};
+
+export const VisibilityActual = Schema.Struct({
+  value: ExtensionVisibility,
+  revision: VisibilityRevision,
+}).annotate({ identifier: "VisibilityActual" });
+
+export type VisibilityComparison = "not-established" | "unconfigured" | "match" | "drift";
+
+export const VisibilityComparison = Schema.Literals([
+  "not-established",
+  "unconfigured",
+  "match",
+  "drift",
+]).annotate({ identifier: "VisibilityComparison" });
+
+export type VisibilityFindingCode =
+  | "visibility/intent-conflict"
+  | "visibility/drift"
+  | "visibility/unavailable"
+  | "visibility/intent-required"
+  | "visibility/not-established"
+  | "visibility/stale-source"
+  | "visibility/stale-revision"
+  | "visibility/confirmation-required"
+  | "visibility/authorization-denied"
+  | "visibility/impersonation-denied"
+  | "visibility/verification-required"
+  | "visibility/verification-expired"
+  | "visibility/verification-cancelled"
+  | "visibility/verification-replayed"
+  | "visibility/pack-blocked";
+
+export const VisibilityFindingCode = Schema.Literals([
+  "visibility/intent-conflict",
+  "visibility/drift",
+  "visibility/unavailable",
+  "visibility/intent-required",
+  "visibility/not-established",
+  "visibility/stale-source",
+  "visibility/stale-revision",
+  "visibility/confirmation-required",
+  "visibility/authorization-denied",
+  "visibility/impersonation-denied",
+  "visibility/verification-required",
+  "visibility/verification-expired",
+  "visibility/verification-cancelled",
+  "visibility/verification-replayed",
+  "visibility/pack-blocked",
+]).annotate({ identifier: "VisibilityFindingCode" });
+
+export type VisibilityFinding = {
+  readonly code: VisibilityFindingCode;
+  readonly severity: "error" | "warning";
+  readonly message: string;
+};
+
+export const VisibilityFinding = Schema.Struct({
+  code: VisibilityFindingCode,
+  severity: Schema.Literals(["error", "warning"]),
+  message: Schema.String,
+}).annotate({ identifier: "VisibilityFinding" });
+
+export type VisibilityEvaluation = {
+  readonly target: ExtensionFqn;
+  readonly intent: VisibilityIntent | null;
+  readonly request: ExtensionVisibility | null;
+  readonly resolved: PublishVisibility | null;
+  readonly actual: VisibilityActual | null;
+  readonly comparison: VisibilityComparison;
+  readonly findings: globalThis.ReadonlyArray<VisibilityFinding>;
+};
+
+export const VisibilityEvaluation = Schema.Struct({
+  target: ExtensionFqn,
+  intent: Schema.Union([VisibilityIntent, Schema.Null]),
+  request: Schema.Union([ExtensionVisibility, Schema.Null]),
+  resolved: Schema.Union([PublishVisibility, Schema.Null]),
+  actual: Schema.Union([VisibilityActual, Schema.Null]),
+  comparison: VisibilityComparison,
+  findings: Schema.Array(VisibilityFinding),
+}).annotate({ identifier: "VisibilityEvaluation" });
+
+export type ArchivalRevision = string;
+
+export const ArchivalRevision = Schema.String.annotate({
+  description: "Opaque extension archival revision used for conditional writes.",
+}).check(
+  Schema.isMinLength(1).annotate({
+    expected: "a value with a length of at least 1",
+    identifier: "ArchivalRevision",
+  }),
+);
+
+export type ArchivalManagementView = {
+  readonly archival: {
+    readonly archivedAt: IsoDateTimeString;
+    readonly message?: string | null;
+  } | null;
+  readonly revision: ArchivalRevision;
+};
+
+export const ArchivalManagementView = Schema.Struct({
+  archival: Schema.Union([
+    Schema.Struct({
+      archivedAt: IsoDateTimeString,
+      message: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
+    }),
+    Schema.Null,
+  ]),
+  revision: ArchivalRevision,
+}).annotate({ identifier: "ArchivalManagementView" });
+
+export type PutArchivalBody = { readonly message?: string | null };
+
+export const PutArchivalBody = Schema.Struct({
+  message: Schema.optionalKey(
+    Schema.Union([
+      Schema.String.annotate({
+        description: "Owner message; omit to preserve it, or use null to clear it.",
+      }).check(
+        Schema.isMaxCodePoints(500).annotate({ expected: "a string with at most 500 code points" }),
+      ),
+      Schema.Null,
+    ]),
+  ),
+}).annotate({ identifier: "PutArchivalBody" });
+
+export type ArchivalTransition = {
+  readonly target: ExtensionFqn;
+  readonly before: {
+    readonly archivedAt: IsoDateTimeString;
+    readonly message?: string | null;
+  } | null;
+  readonly after: {
+    readonly archivedAt: IsoDateTimeString;
+    readonly message?: string | null;
+  } | null;
+  readonly disposition: "created" | "edited" | "restored" | "unchanged";
+  readonly revision: ArchivalRevision;
+};
+
+export const ArchivalTransition = Schema.Struct({
+  target: ExtensionFqn,
+  before: Schema.Union([
+    Schema.Struct({
+      archivedAt: IsoDateTimeString,
+      message: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
+    }),
+    Schema.Null,
+  ]),
+  after: Schema.Union([
+    Schema.Struct({
+      archivedAt: IsoDateTimeString,
+      message: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
+    }),
+    Schema.Null,
+  ]),
+  disposition: Schema.Literals(["created", "edited", "restored", "unchanged"]),
+  revision: ArchivalRevision,
+}).annotate({ identifier: "ArchivalTransition" });
+
+export type DeprecationRevision = string;
+
+export const DeprecationRevision = Schema.String.annotate({
+  description: "Opaque owner lifecycle revision used for conditional writes.",
+}).check(
+  Schema.isMinLength(1).annotate({
+    expected: "a value with a length of at least 1",
+    identifier: "DeprecationRevision",
+  }),
+);
+
+export type DeprecationManagementView = {
+  readonly deprecation: DeprecationView | null;
+  readonly revision: DeprecationRevision;
+};
+
+export const DeprecationManagementView = Schema.Struct({
+  deprecation: Schema.Union([DeprecationView, Schema.Null]),
+  revision: DeprecationRevision,
+}).annotate({ identifier: "DeprecationManagementView" });
+
+export type DeprecationReason = "superseded" | "obsolete" | "unmaintained" | "other";
+
+export const DeprecationReason = Schema.Literals([
+  "superseded",
+  "obsolete",
+  "unmaintained",
+  "other",
+]).annotate({
+  description: "The publisher's structured reason for deprecating an extension.",
+  identifier: "DeprecationReason",
+});
+
+export type DeprecationReplacementIntent =
+  | { readonly kind: "clear" }
+  | { readonly kind: "set"; readonly fqn: ExtensionFqn }
+  | { readonly kind: "preserve" };
+
+export const DeprecationReplacementIntent = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("clear") }),
+  Schema.Struct({ kind: Schema.Literal("set"), fqn: ExtensionFqn }),
+  Schema.Struct({ kind: Schema.Literal("preserve") }),
+]).annotate({ identifier: "DeprecationReplacementIntent" });
+
+export type PutDeprecationBody = {
+  readonly reason: DeprecationReason;
+  readonly message: string | null;
+  readonly replacement: DeprecationReplacementIntent;
+};
+
+export const PutDeprecationBody = Schema.Struct({
+  reason: DeprecationReason,
+  message: Schema.Union([
+    Schema.String.annotate({
+      description: "Optional owner notes, normalized by the Registry.",
+    }).check(
+      Schema.isMaxCodePoints(500).annotate({ expected: "a string with at most 500 code points" }),
+    ),
+    Schema.Null,
+  ]),
+  replacement: DeprecationReplacementIntent,
+}).annotate({ identifier: "PutDeprecationBody" });
+
+export type DeprecationTransition = {
+  readonly target: ExtensionFqn;
+  readonly before: DeprecationView | null;
+  readonly after: DeprecationView | null;
+  readonly disposition: "created" | "edited" | "restored" | "unchanged";
+  readonly revision: DeprecationRevision;
+};
+
+export const DeprecationTransition = Schema.Struct({
+  target: ExtensionFqn,
+  before: Schema.Union([DeprecationView, Schema.Null]),
+  after: Schema.Union([DeprecationView, Schema.Null]),
+  disposition: Schema.Literals(["created", "edited", "restored", "unchanged"]),
+  revision: DeprecationRevision,
+}).annotate({ identifier: "DeprecationTransition" });
+
+export type YankVersionBody = {
+  readonly category?: "broken" | "security" | "accidental" | "other" | null;
+  readonly message?: string | null;
+};
+
+export const YankVersionBody = Schema.Struct({
+  category: Schema.optionalKey(
+    Schema.Union([Schema.Literals(["broken", "security", "accidental", "other"]), Schema.Null]),
+  ),
+  message: Schema.optionalKey(
+    Schema.Union([
+      Schema.String.check(
+        Schema.isMaxCodePoints(500).annotate({ expected: "a string with at most 500 code points" }),
+      ).check(
+        Schema.isPattern(new globalThis.RegExp("^[^\\u0000]*$", "u")).annotate({
+          expected: "a string matching the RegExp ^[^\\u0000]*$",
+        }),
+      ),
+      Schema.Null,
+    ]),
+  ),
+}).annotate({
+  title: "Yank Version Body",
+  description: "Optional public context for yanking an extension version.",
+  identifier: "YankVersionBody",
+});
+
+export type VersionYankState = {
+  readonly yankedAt: IsoDateTimeString | null;
+  readonly yankCategory: "broken" | "security" | "accidental" | "other" | null;
+  readonly yankMessage: string | null;
+};
+
+export const VersionYankState = Schema.Struct({
+  yankedAt: Schema.Union([IsoDateTimeString, Schema.Null]),
+  yankCategory: Schema.Union([
+    Schema.Literals(["broken", "security", "accidental", "other"]),
+    Schema.Null,
+  ]),
+  yankMessage: Schema.Union([
+    Schema.String.check(
+      Schema.isMaxCodePoints(500).annotate({ expected: "a string with at most 500 code points" }),
+    ).check(
+      Schema.isPattern(new globalThis.RegExp("^[^\\u0000]*$", "u")).annotate({
+        expected: "a string matching the RegExp ^[^\\u0000]*$",
+      }),
+    ),
+    Schema.Null,
+  ]),
+}).annotate({ identifier: "VersionYankState" });
+
+export type YankAvailableVersionsBody = {
+  readonly selection: "all-available";
+  readonly category?: "broken" | "security" | "accidental" | "other" | null;
+  readonly message?: string | null;
+};
+
+export const YankAvailableVersionsBody = Schema.Struct({
+  selection: Schema.Literal("all-available"),
+  category: Schema.optionalKey(
+    Schema.Union([Schema.Literals(["broken", "security", "accidental", "other"]), Schema.Null]),
+  ),
+  message: Schema.optionalKey(
+    Schema.Union([
+      Schema.String.check(
+        Schema.isMaxCodePoints(500).annotate({ expected: "a string with at most 500 code points" }),
+      ).check(
+        Schema.isPattern(new globalThis.RegExp("^[^\\u0000]*$", "u")).annotate({
+          expected: "a string matching the RegExp ^[^\\u0000]*$",
+        }),
+      ),
+      Schema.Null,
+    ]),
+  ),
+}).annotate({
+  title: "Yank Available Versions Body",
+  description: "Atomically yanks the snapshot of all currently available versions.",
+  identifier: "YankAvailableVersionsBody",
+});
+
+export type ResolutionMetadataCallerKey = string;
+
+export const ResolutionMetadataCallerKey = Schema.String.annotate({
+  description: "Opaque caller correlation key. It grants no identity or authority.",
+})
+  .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
+  .check(
+    Schema.isMaxCodePoints(128).annotate({ expected: "a string with at most 128 code points" }),
+  )
+  .check(
+    Schema.isPattern(new globalThis.RegExp("^[^\\uD800-\\uDFFF]*$", "u")).annotate({
+      expected: "a string matching the RegExp ^[^\\uD800-\\uDFFF]*$",
+      identifier: "ResolutionMetadataCallerKey",
+    }),
+  );
+
+export type ResolutionMetadataIdentity = {
+  readonly owner: Handle;
+  readonly type: ExtensionType;
+  readonly name: ExtensionName;
+};
+
+export const ResolutionMetadataIdentity = Schema.Struct({
+  owner: Handle,
+  type: ExtensionType,
+  name: ExtensionName,
+}).annotate({ identifier: "ResolutionMetadataIdentity" });
+
+export type ResolutionMetadataRevision = string;
+
+export const ResolutionMetadataRevision = Schema.String.check(
+  Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
+)
+  .check(
+    Schema.isMaxCodePoints(256).annotate({ expected: "a string with at most 256 code points" }),
+  )
+  .check(
+    Schema.isPattern(new globalThis.RegExp("^[^\\uD800-\\uDFFF]*$", "u")).annotate({
+      expected: "a string matching the RegExp ^[^\\uD800-\\uDFFF]*$",
+      identifier: "ResolutionMetadataRevision",
+    }),
+  );
+
+export type ResolutionMetadataContinuation = string;
+
+export const ResolutionMetadataContinuation = Schema.String.annotate({
+  description: "Opaque token bound by the server to the request context and revision.",
+})
+  .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
+  .check(
+    Schema.isMaxCodePoints(2048).annotate({ expected: "a string with at most 2048 code points" }),
+  )
+  .check(
+    Schema.isPattern(new globalThis.RegExp("^[^\\uD800-\\uDFFF]*$", "u")).annotate({
+      expected: "a string matching the RegExp ^[^\\uD800-\\uDFFF]*$",
+      identifier: "ResolutionMetadataContinuation",
+    }),
+  );
+
 export type ResolutionMetadataRequest = {
   readonly schemaVersion: 2;
   readonly purpose: "select";
   readonly selectionPolicyVersion: "1";
-  readonly items: ReadonlyArray<{
+  readonly items: globalThis.ReadonlyArray<{
     readonly key: ResolutionMetadataCallerKey;
     readonly identity: ResolutionMetadataIdentity;
     readonly expectedPublisherBinding?: string | null;
@@ -2244,6 +2288,7 @@ export type ResolutionMetadataRequest = {
     } | null;
   }>;
 };
+
 export const ResolutionMetadataRequest = Schema.Struct({
   schemaVersion: Schema.Literal(2),
   purpose: Schema.Literal("select"),
@@ -2279,16 +2324,18 @@ export const ResolutionMetadataRequest = Schema.Struct({
     .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
     .check(Schema.isMaxLength(100).annotate({ expected: "a value with a length of at most 100" })),
 }).annotate({ identifier: "ResolutionMetadataRequest" });
+
 export type ExactContentRequest = {
   readonly schemaVersion: 2;
   readonly purpose: "authorize-exact";
-  readonly items: ReadonlyArray<{
+  readonly items: globalThis.ReadonlyArray<{
     readonly key: ResolutionMetadataCallerKey;
     readonly identity: ResolutionMetadataIdentity;
     readonly expectedPublisherBinding: string;
     readonly accepted: { readonly version: Version; readonly integrity: string };
   }>;
 };
+
 export const ExactContentRequest = Schema.Struct({
   schemaVersion: Schema.Literal(2),
   purpose: Schema.Literal("authorize-exact"),
@@ -2318,11 +2365,253 @@ export const ExactContentRequest = Schema.Struct({
     .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
     .check(Schema.isMaxLength(100).annotate({ expected: "a value with a length of at most 100" })),
 }).annotate({ identifier: "ExactContentRequest" });
+
+export type ArchivalView = {
+  readonly archivedAt: IsoDateTimeString;
+  readonly message?: string | null;
+};
+
+export const ArchivalView = Schema.Struct({
+  archivedAt: IsoDateTimeString,
+  message: Schema.optionalKey(
+    Schema.Union([
+      Schema.String.check(
+        Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
+      ).check(
+        Schema.isMaxCodePoints(500).annotate({ expected: "a string with at most 500 code points" }),
+      ),
+      Schema.Null,
+    ]),
+  ),
+}).annotate({
+  description: "Canonical authorization-safe extension archival state.",
+  identifier: "ArchivalView",
+});
+
+export type Repository_1 =
+  | string
+  | { readonly type?: string | null; readonly url: string; readonly directory?: string | null };
+
+export const Repository_1 = Schema.Union([
+  Schema.String.annotate({
+    examples: ["https://github.com/acme/code-review", "github:acme/code-review"],
+    format: "uri-reference",
+  }),
+  Schema.Struct({
+    type: Schema.optionalKey(
+      Schema.Union([
+        Schema.String.annotate({
+          description: "Version control system (e.g., `git`).",
+          examples: ["git"],
+        }).check(
+          Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
+        ),
+        Schema.Null,
+      ]),
+    ),
+    url: Schema.String.annotate({ examples: ["https://github.com/acme/code-review"] }).check(
+      Schema.isMinLength(1).annotate({
+        expected: "a value with a length of at least 1",
+        description: "Repository URL.",
+        format: "uri",
+      }),
+    ),
+    directory: Schema.optionalKey(
+      Schema.Union([
+        Schema.String.annotate({
+          description: "Subdirectory within the repository, for monorepo publishers.",
+          examples: ["packages/code-review"],
+        }).check(
+          Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
+        ),
+        Schema.Null,
+      ]),
+    ),
+  }),
+]).annotate({
+  title: "Repository",
+  description:
+    "Source repository for this extension. Accepts a URL string (or `host:owner/repo` shorthand) or an object with `type`, `url`, and optional `directory`.",
+  identifier: "Repository_1",
+});
+
+export type Bugs_1 = string | { readonly url?: string | null; readonly email?: string | null };
+
+export const Bugs_1 = Schema.Union([
+  Schema.String.annotate({
+    examples: ["https://github.com/acme/code-review/issues"],
+    format: "uri",
+  }),
+  Schema.Struct({
+    url: Schema.optionalKey(
+      Schema.Union([
+        Schema.String.annotate({ examples: ["https://github.com/acme/code-review/issues"] }).check(
+          Schema.isMinLength(1).annotate({
+            expected: "a value with a length of at least 1",
+            description: "Issue tracker URL.",
+            format: "uri",
+          }),
+        ),
+        Schema.Null,
+      ]),
+    ),
+    email: Schema.optionalKey(
+      Schema.Union([
+        Schema.String.annotate({ examples: ["bugs@acme.dev"] }).check(
+          Schema.isMinLength(1).annotate({
+            expected: "a value with a length of at least 1",
+            description: "Contact email for bug reports.",
+            format: "email",
+          }),
+        ),
+        Schema.Null,
+      ]),
+    ),
+  }),
+]).annotate({
+  title: "Bugs",
+  description:
+    "Where to report bugs against this extension. Accepts a URL string or an object with optional `url` and `email`.",
+  identifier: "Bugs_1",
+});
+
+export type Author_1 = {
+  readonly name: string;
+  readonly email?: string | null;
+  readonly url?: string | null;
+};
+
+export const Author_1 = Schema.Struct({
+  name: Schema.String,
+  email: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
+  url: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
+}).annotate({
+  title: "Author",
+  description: "A person credited as a creator or maintainer of this extension.",
+  identifier: "Author_1",
+});
+
+export type ResolutionMetadataPage = {
+  readonly publisherBindingId: string;
+  readonly visibility: "public" | "private";
+  readonly archival: ArchivalView | null;
+  readonly deprecation: DeprecationView | null;
+  readonly revision: ResolutionMetadataRevision;
+  readonly observedAt: IsoDateTimeString;
+  readonly validUntil: IsoDateTimeString;
+  readonly description?: string | null;
+  readonly repository?: Repository_1 | null;
+  readonly bugs?: Bugs_1 | null;
+  readonly license?: string | null;
+  readonly authors?: globalThis.ReadonlyArray<Author_1> | null;
+  readonly versions: globalThis.ReadonlyArray<VersionEntry>;
+  readonly continuation: ResolutionMetadataContinuation | null;
+};
+
+export const ResolutionMetadataPage = Schema.Struct({
+  publisherBindingId: Schema.String.check(
+    Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
+  ),
+  visibility: Schema.Literals(["public", "private"]),
+  archival: Schema.Union([ArchivalView, Schema.Null]),
+  deprecation: Schema.Union([DeprecationView, Schema.Null]),
+  revision: ResolutionMetadataRevision,
+  observedAt: IsoDateTimeString,
+  validUntil: IsoDateTimeString,
+  description: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
+  repository: Schema.optionalKey(Schema.Union([Repository_1, Schema.Null])),
+  bugs: Schema.optionalKey(Schema.Union([Bugs_1, Schema.Null])),
+  license: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
+  authors: Schema.optionalKey(Schema.Union([Schema.Array(Author_1), Schema.Null])),
+  versions: Schema.Array(VersionEntry)
+    .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
+    .check(Schema.isMaxLength(100).annotate({ expected: "a value with a length of at most 100" })),
+  continuation: Schema.Union([ResolutionMetadataContinuation, Schema.Null]),
+}).annotate({ identifier: "ResolutionMetadataPage" });
+
+export type ResolutionMetadataResponse = {
+  readonly schemaVersion: 2;
+  readonly purpose: "select";
+  readonly selectionPolicyVersion: "1";
+  readonly observedAt: IsoDateTimeString;
+  readonly results: globalThis.ReadonlyArray<
+    | {
+        readonly key: ResolutionMetadataCallerKey;
+        readonly outcome: "metadata";
+        readonly page: ResolutionMetadataPage;
+      }
+    | {
+        readonly key: ResolutionMetadataCallerKey;
+        readonly outcome: "unchanged";
+        readonly publisherBindingId: string;
+        readonly visibility: "public" | "private";
+        readonly archival: ArchivalView | null;
+        readonly deprecation: DeprecationView | null;
+        readonly revision: ResolutionMetadataRevision;
+        readonly observedAt: IsoDateTimeString;
+        readonly validUntil: IsoDateTimeString;
+      }
+    | { readonly key: ResolutionMetadataCallerKey; readonly outcome: "unavailable" }
+    | {
+        readonly key: ResolutionMetadataCallerKey;
+        readonly outcome: "binding-conflict";
+        readonly publisherBindingId: string;
+      }
+    | {
+        readonly key: ResolutionMetadataCallerKey;
+        readonly outcome: "restart-required";
+        readonly revision: ResolutionMetadataRevision;
+      }
+  >;
+};
+
+export const ResolutionMetadataResponse = Schema.Struct({
+  schemaVersion: Schema.Literal(2),
+  purpose: Schema.Literal("select"),
+  selectionPolicyVersion: Schema.Literal("1"),
+  observedAt: IsoDateTimeString,
+  results: Schema.Array(
+    Schema.Union([
+      Schema.Struct({
+        key: ResolutionMetadataCallerKey,
+        outcome: Schema.Literal("metadata"),
+        page: ResolutionMetadataPage,
+      }),
+      Schema.Struct({
+        key: ResolutionMetadataCallerKey,
+        outcome: Schema.Literal("unchanged"),
+        publisherBindingId: Schema.String.check(
+          Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
+        ),
+        visibility: Schema.Literals(["public", "private"]),
+        archival: Schema.Union([ArchivalView, Schema.Null]),
+        deprecation: Schema.Union([DeprecationView, Schema.Null]),
+        revision: ResolutionMetadataRevision,
+        observedAt: IsoDateTimeString,
+        validUntil: IsoDateTimeString,
+      }),
+      Schema.Struct({ key: ResolutionMetadataCallerKey, outcome: Schema.Literal("unavailable") }),
+      Schema.Struct({
+        key: ResolutionMetadataCallerKey,
+        outcome: Schema.Literal("binding-conflict"),
+        publisherBindingId: Schema.String.check(
+          Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
+        ),
+      }),
+      Schema.Struct({
+        key: ResolutionMetadataCallerKey,
+        outcome: Schema.Literal("restart-required"),
+        revision: ResolutionMetadataRevision,
+      }),
+    ]),
+  ).check(Schema.isMaxLength(100).annotate({ expected: "a value with a length of at most 100" })),
+}).annotate({ identifier: "ResolutionMetadataResponse" });
+
 export type ExactContentResponse = {
   readonly schemaVersion: 2;
   readonly purpose: "authorize-exact";
   readonly observedAt: IsoDateTimeString;
-  readonly results: ReadonlyArray<
+  readonly results: globalThis.ReadonlyArray<
     | {
         readonly key: ResolutionMetadataCallerKey;
         readonly outcome: "allowed";
@@ -2351,6 +2640,7 @@ export type ExactContentResponse = {
     | { readonly key: ResolutionMetadataCallerKey; readonly outcome: "temporarily-unavailable" }
   >;
 };
+
 export const ExactContentResponse = Schema.Struct({
   schemaVersion: Schema.Literal(2),
   purpose: Schema.Literal("authorize-exact"),
@@ -2402,348 +2692,106 @@ export const ExactContentResponse = Schema.Struct({
     ]),
   ).check(Schema.isMaxLength(100).annotate({ expected: "a value with a length of at most 100" })),
 }).annotate({ identifier: "ExactContentResponse" });
-export type ExtensionIdentityMismatchErrorEncoded = {
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly code: "extension_identity_mismatch";
-  readonly identity: PublishIdentity;
-  readonly mismatches: ReadonlyArray<PublishIdentityMismatchEntry>;
-  readonly type: "https://registry.agentxm.ai/v1/problems/extension_identity_mismatch";
-  readonly status?: 422;
-  readonly title?: "Extension Identity Mismatch";
-};
-export const ExtensionIdentityMismatchErrorEncoded = Schema.Struct({
-  detail: Schema.optionalKey(Schema.String),
-  instance: Schema.optionalKey(Schema.String),
-  code: Schema.Literal("extension_identity_mismatch"),
-  identity: PublishIdentity,
-  mismatches: Schema.Array(PublishIdentityMismatchEntry),
-  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/extension_identity_mismatch"),
-  status: Schema.optionalKey(Schema.Literal(422)),
-  title: Schema.optionalKey(Schema.Literal("Extension Identity Mismatch")),
-}).annotate({ identifier: "ExtensionIdentityMismatchErrorEncoded" });
-export type DeprecationView =
-  | {
-      readonly deprecatedAt: IsoDateTimeString;
-      readonly reason: "superseded";
-      readonly message?: DeprecationMessage | null;
-      readonly replacement: DeprecationReplacement;
-    }
-  | {
-      readonly deprecatedAt: IsoDateTimeString;
-      readonly reason: "obsolete";
-      readonly message: DeprecationMessage;
-      readonly replacement?: never | null;
-    }
-  | {
-      readonly deprecatedAt: IsoDateTimeString;
-      readonly reason: "unmaintained";
-      readonly message?: DeprecationMessage | null;
-      readonly replacement?: DeprecationReplacement | null;
-    }
-  | {
-      readonly deprecatedAt: IsoDateTimeString;
-      readonly reason: "other";
-      readonly message: DeprecationMessage;
-      readonly replacement?: DeprecationReplacement | null;
-    };
-export const DeprecationView = Schema.Union([
-  Schema.Struct({
-    deprecatedAt: IsoDateTimeString,
-    reason: Schema.Literal("superseded"),
-    message: Schema.optionalKey(Schema.Union([DeprecationMessage, Schema.Null])),
-    replacement: DeprecationReplacement,
-  }),
-  Schema.Struct({
-    deprecatedAt: IsoDateTimeString,
-    reason: Schema.Literal("obsolete"),
-    message: DeprecationMessage,
-    replacement: Schema.optionalKey(Schema.Union([Schema.Never, Schema.Null])),
-  }),
-  Schema.Struct({
-    deprecatedAt: IsoDateTimeString,
-    reason: Schema.Literal("unmaintained"),
-    message: Schema.optionalKey(Schema.Union([DeprecationMessage, Schema.Null])),
-    replacement: Schema.optionalKey(Schema.Union([DeprecationReplacement, Schema.Null])),
-  }),
-  Schema.Struct({
-    deprecatedAt: IsoDateTimeString,
-    reason: Schema.Literal("other"),
-    message: DeprecationMessage,
-    replacement: Schema.optionalKey(Schema.Union([DeprecationReplacement, Schema.Null])),
-  }),
-]).annotate({
-  description: "Canonical authorization-safe identity deprecation guidance.",
-  identifier: "DeprecationView",
-});
-export type PutDeprecationBody = {
-  readonly reason: DeprecationReason;
-  readonly message: string | null;
-  readonly replacement: DeprecationReplacementIntent;
-};
-export const PutDeprecationBody = Schema.Struct({
-  reason: DeprecationReason,
-  message: Schema.Union([
-    Schema.String.annotate({
-      description: "Optional owner notes, normalized by the Registry.",
-    }).check(
-      Schema.isMaxCodePoints(500).annotate({ expected: "a string with at most 500 code points" }),
-    ),
-    Schema.Null,
-  ]),
-  replacement: DeprecationReplacementIntent,
-}).annotate({ identifier: "PutDeprecationBody" });
-export type VersionEntry = {
+
+export type PublicationTarget = {
+  readonly owner: Handle;
+  readonly type: ExtensionType;
+  readonly name: ExtensionName;
   readonly version: Version;
-  readonly published: IsoDateTimeString;
-  readonly integrity: string;
-  readonly dependencies?: { readonly [x: string]: VersionRange } | null;
-  readonly packages?: ReadonlyArray<CompanionPackage> | null;
-  readonly yankedAt?: IsoDateTimeString | null;
-  readonly yankCategory?: string | null;
-  readonly yankMessage?: string | null;
 };
-export const VersionEntry = Schema.Struct({
+
+export const PublicationTarget = Schema.Struct({
+  owner: Handle,
+  type: ExtensionType,
+  name: ExtensionName,
   version: Version,
-  published: IsoDateTimeString,
-  integrity: Schema.String.annotate({ readOnly: true }),
-  dependencies: Schema.optionalKey(
-    Schema.Union([
-      Schema.Record(Schema.String, VersionRange).check(
-        Schema.isPropertyNames(
-          Schema.String.check(
-            Schema.isPattern(
-              new globalThis.RegExp(
-                "^(@[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?)\\/(skills|mcps|subagents|rules|hooks|knowledge|packs)\\/([a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)$",
-                "u",
-              ),
-            ).annotate({
-              expected:
-                "a string matching the RegExp ^(@[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?)\\/(skills|mcps|subagents|rules|hooks|knowledge|packs)\\/([a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)$",
-              title: "Extension FQN",
-              description: "Canonical extension identifier in @owner/<type>s/<name> form.",
-              examples: ["@acme/skills/code-review", "@my-org/rules/typescript"],
-            }),
-          ),
-        ).annotate({ expected: "an object with property names matching the schema" }),
-      ),
-      Schema.Null,
-    ]),
-  ),
-  packages: Schema.optionalKey(Schema.Union([Schema.Array(CompanionPackage), Schema.Null])),
-  yankedAt: Schema.optionalKey(Schema.Union([IsoDateTimeString, Schema.Null])),
-  yankCategory: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
-  yankMessage: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
-}).annotate({
-  title: "Version Entry",
-  description: "A single published version of an extension in the registry.",
-  identifier: "VersionEntry",
-});
-export type VisibilityMutationRequest = {
-  readonly target: ExtensionFqn;
-  readonly visibility: ExtensionVisibility;
-  readonly revision: VisibilityRevision;
-  readonly authority: VisibilityMutationAuthority;
-  readonly verification?: string | null;
-};
-export const VisibilityMutationRequest = Schema.Struct({
-  target: ExtensionFqn,
-  visibility: ExtensionVisibility,
-  revision: VisibilityRevision,
-  authority: VisibilityMutationAuthority,
-  verification: Schema.optionalKey(
-    Schema.Union([
-      Schema.String.check(
-        Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
-      ),
-      Schema.Null,
-    ]),
-  ),
-}).annotate({ identifier: "VisibilityMutationRequest" });
-export type VisibilityMutationResult = {
-  readonly target: ExtensionFqn;
-  readonly before: ExtensionVisibility;
-  readonly after: ExtensionVisibility;
-  readonly authority: VisibilityMutationAuthority;
-  readonly result: "already-satisfied" | "changed";
-  readonly revision: VisibilityRevision;
-};
-export const VisibilityMutationResult = Schema.Struct({
-  target: ExtensionFqn,
-  before: ExtensionVisibility,
-  after: ExtensionVisibility,
-  authority: VisibilityMutationAuthority,
-  result: Schema.Literals(["already-satisfied", "changed"]),
-  revision: VisibilityRevision,
-}).annotate({ identifier: "VisibilityMutationResult" });
+}).annotate({ identifier: "PublicationTarget" });
+
 export type PublicationVisibilityInput = {
   readonly intent: VisibilityIntent | null;
   readonly request: ExtensionVisibility | null;
 };
+
 export const PublicationVisibilityInput = Schema.Struct({
   intent: Schema.Union([VisibilityIntent, Schema.Null]),
   request: Schema.Union([ExtensionVisibility, Schema.Null]),
 }).annotate({ identifier: "PublicationVisibilityInput" });
-export type ExtensionLintFailedErrorEncoded = {
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly code: "extension_lint_failed";
-  readonly identity: PublishIdentity;
-  readonly displayRoot: string;
-  readonly findings: ReadonlyArray<PublishLintFinding>;
-  readonly type: "https://registry.agentxm.ai/v1/problems/extension_lint_failed";
-  readonly status?: 422;
-  readonly title?: "Extension Lint Failed";
+
+export type PackMemberRegistrySource = { readonly type: "registry"; readonly url: string };
+
+export const PackMemberRegistrySource = Schema.Struct({
+  type: Schema.Literal("registry"),
+  url: Schema.String.annotate({
+    description:
+      "Registry location: an http(s) origin or a file URL, without credentials, query, or fragment; a trailing slash is not significant.",
+    examples: ["https://registry.agentxm.ai", "file:///srv/registry"],
+  }),
+}).annotate({
+  description: "A self-describing Registry locator for one Pack member.",
+  identifier: "PackMemberRegistrySource",
+});
+
+export type PackDependencyDescriptor = {
+  readonly owner: Handle;
+  readonly type: "hook" | "knowledge" | "mcp-server" | "rule" | "skill" | "subagent";
+  readonly name: ExtensionName;
+  readonly range: VersionRange;
+  readonly source?: PackMemberRegistrySource | null;
 };
-export const ExtensionLintFailedErrorEncoded = Schema.Struct({
-  detail: Schema.optionalKey(Schema.String),
-  instance: Schema.optionalKey(Schema.String),
-  code: Schema.Literal("extension_lint_failed"),
-  identity: PublishIdentity,
-  displayRoot: Schema.String,
-  findings: Schema.Array(PublishLintFinding),
-  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/extension_lint_failed"),
-  status: Schema.optionalKey(Schema.Literal(422)),
-  title: Schema.optionalKey(Schema.Literal("Extension Lint Failed")),
-}).annotate({ identifier: "ExtensionLintFailedErrorEncoded" });
-export type VisibilityEvaluation = {
-  readonly target: ExtensionFqn;
-  readonly intent: VisibilityIntent | null;
-  readonly request: ExtensionVisibility | null;
-  readonly resolved: PublishVisibility | null;
-  readonly actual: VisibilityActual | null;
-  readonly comparison: VisibilityComparison;
-  readonly findings: ReadonlyArray<VisibilityFinding>;
+
+export const PackDependencyDescriptor = Schema.Struct({
+  owner: Handle,
+  type: Schema.Literals(["hook", "knowledge", "mcp-server", "rule", "skill", "subagent"]),
+  name: ExtensionName,
+  range: VersionRange,
+  source: Schema.optionalKey(Schema.Union([PackMemberRegistrySource, Schema.Null])),
+}).annotate({ identifier: "PackDependencyDescriptor" });
+
+export type PublicationDescriptor = {
+  readonly target: PublicationTarget;
+  readonly participation: "publish" | "verified-existing";
+  readonly archiveSha256Hex?: Sha256Hex | null;
+  readonly visibility: PublicationVisibilityInput;
+  readonly pack?: {
+    readonly dependencies: globalThis.ReadonlyArray<PackDependencyDescriptor>;
+  } | null;
 };
-export const VisibilityEvaluation = Schema.Struct({
-  target: ExtensionFqn,
-  intent: Schema.Union([VisibilityIntent, Schema.Null]),
-  request: Schema.Union([ExtensionVisibility, Schema.Null]),
-  resolved: Schema.Union([PublishVisibility, Schema.Null]),
-  actual: Schema.Union([VisibilityActual, Schema.Null]),
-  comparison: VisibilityComparison,
-  findings: Schema.Array(VisibilityFinding),
-}).annotate({ identifier: "VisibilityEvaluation" });
+
+export const PublicationDescriptor = Schema.Struct({
+  target: PublicationTarget,
+  participation: Schema.Literals(["publish", "verified-existing"]),
+  archiveSha256Hex: Schema.optionalKey(Schema.Union([Sha256Hex, Schema.Null])),
+  visibility: PublicationVisibilityInput,
+  pack: Schema.optionalKey(
+    Schema.Union([
+      Schema.Struct({ dependencies: Schema.Array(PackDependencyDescriptor) }),
+      Schema.Null,
+    ]),
+  ),
+}).annotate({ identifier: "PublicationDescriptor" });
+
+export type PreviewPublicationSetRequest = {
+  readonly contract: "publication-set-v2";
+  readonly candidates: globalThis.ReadonlyArray<PublicationDescriptor>;
+};
+
+export const PreviewPublicationSetRequest = Schema.Struct({
+  contract: Schema.Literal("publication-set-v2"),
+  candidates: Schema.Array(PublicationDescriptor),
+}).annotate({ identifier: "PreviewPublicationSetRequest" });
+
 export type VisibilityEvaluationUnavailable = {
   readonly target: ExtensionFqn;
   readonly unavailable: true;
-  readonly findings: ReadonlyArray<VisibilityFinding>;
+  readonly findings: globalThis.ReadonlyArray<VisibilityFinding>;
 };
+
 export const VisibilityEvaluationUnavailable = Schema.Struct({
   target: ExtensionFqn,
   unavailable: Schema.Literal(true),
   findings: Schema.Array(VisibilityFinding),
 }).annotate({ identifier: "VisibilityEvaluationUnavailable" });
-export type PackDependencyResolution = {
-  readonly dependency: PackDependencyDescriptor;
-  readonly effectiveVersion: Version;
-};
-export const PackDependencyResolution = Schema.Struct({
-  dependency: PackDependencyDescriptor,
-  effectiveVersion: Version,
-}).annotate({ identifier: "PackDependencyResolution" });
-export type FeedReason = {
-  readonly kind: "owns" | "follows" | "library" | "member" | "follows_owner" | "actor";
-  readonly parts: ReadonlyArray<FeedTextPart | FeedReasonRef>;
-  readonly subject:
-    | { readonly kind: "extension"; readonly id: ExtensionId }
-    | { readonly kind: "library"; readonly id: LibraryId }
-    | null;
-  readonly library: FeedLibrary | null;
-};
-export const FeedReason = Schema.Struct({
-  kind: Schema.Literals([
-    "owns",
-    "follows",
-    "library",
-    "member",
-    "follows_owner",
-    "actor",
-  ]).annotate({
-    description:
-      "Why the item is in the Feed: the caller owns the subject, follows it, or the extension is in one of their libraries.",
-  }),
-  parts: Schema.Array(Schema.Union([FeedTextPart, FeedReasonRef])),
-  subject: Schema.Union([
-    Schema.Struct({ kind: Schema.Literal("extension"), id: ExtensionId }),
-    Schema.Struct({ kind: Schema.Literal("library"), id: LibraryId }),
-    Schema.Null,
-  ]),
-  library: Schema.Union([FeedLibrary, Schema.Null]),
-}).annotate({
-  title: "Feed Reason",
-  description: "The one reason line an item or rollup shows.",
-  identifier: "FeedReason",
-});
-export type AuthMeResponse = { readonly user: AuthMeUser; readonly token: AuthMeToken };
-export const AuthMeResponse = Schema.Struct({ user: AuthMeUser, token: AuthMeToken }).annotate({
-  title: "Auth Me Response",
-  description: "Your user profile and credential details.",
-  identifier: "AuthMeResponse",
-});
-export type ExtensionSummary = {
-  readonly name: ExtensionName;
-  readonly owner: Handle;
-  readonly type: ExtensionType;
-  readonly latestVersion: Version;
-  readonly description?: string | null;
-  readonly repository?: Repository | null;
-  readonly license?: LicenseExpression | null;
-  readonly authors?: ReadonlyArray<Author> | null;
-  readonly visibility?: string | null;
-  readonly deprecation: DeprecationView | null;
-  readonly archival: {
-    readonly archivedAt: IsoDateTimeString;
-    readonly message?: string | null;
-  } | null;
-};
-export const ExtensionSummary = Schema.Struct({
-  name: ExtensionName,
-  owner: Handle,
-  type: ExtensionType,
-  latestVersion: Version,
-  description: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
-  repository: Schema.optionalKey(Schema.Union([Repository, Schema.Null])),
-  license: Schema.optionalKey(Schema.Union([LicenseExpression, Schema.Null])),
-  authors: Schema.optionalKey(Schema.Union([Schema.Array(Author), Schema.Null])),
-  visibility: Schema.optionalKey(
-    Schema.Union([Schema.String.annotate({ readOnly: true }), Schema.Null]),
-  ),
-  deprecation: Schema.Union([DeprecationView, Schema.Null]),
-  archival: Schema.Union([
-    Schema.Struct({
-      archivedAt: IsoDateTimeString,
-      message: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
-    }),
-    Schema.Null,
-  ]),
-}).annotate({
-  title: "Extension Summary",
-  description: "The latest public version of one extension in a listing.",
-  identifier: "ExtensionSummary",
-});
-export type DeprecationManagementView = {
-  readonly deprecation: DeprecationView | null;
-  readonly revision: DeprecationRevision;
-};
-export const DeprecationManagementView = Schema.Struct({
-  deprecation: Schema.Union([DeprecationView, Schema.Null]),
-  revision: DeprecationRevision,
-}).annotate({ identifier: "DeprecationManagementView" });
-export type DeprecationTransition = {
-  readonly target: ExtensionFqn;
-  readonly before: DeprecationView | null;
-  readonly after: DeprecationView | null;
-  readonly disposition: "created" | "edited" | "restored" | "unchanged";
-  readonly revision: DeprecationRevision;
-};
-export const DeprecationTransition = Schema.Struct({
-  target: ExtensionFqn,
-  before: Schema.Union([DeprecationView, Schema.Null]),
-  after: Schema.Union([DeprecationView, Schema.Null]),
-  disposition: Schema.Literals(["created", "edited", "restored", "unchanged"]),
-  revision: DeprecationRevision,
-}).annotate({ identifier: "DeprecationTransition" });
+
 export type PackDependencyFinding = {
   readonly kind: "advisory";
   readonly ruleId: "pack/dependency-version-resolvable" | "pack/dependency-deprecated";
@@ -2763,8 +2811,9 @@ export type PackDependencyFinding = {
   readonly location: { readonly file: "pack.json" };
   readonly path: "./pack.json";
   readonly message: string;
-  readonly suggestions: ReadonlyArray<SuggestedAction>;
+  readonly suggestions: globalThis.ReadonlyArray<SuggestedAction>;
 };
+
 export const PackDependencyFinding = Schema.Struct({
   kind: Schema.Literal("advisory"),
   ruleId: Schema.Literals(["pack/dependency-version-resolvable", "pack/dependency-deprecated"]),
@@ -2791,61 +2840,449 @@ export const PackDependencyFinding = Schema.Struct({
   message: Schema.String,
   suggestions: Schema.Array(SuggestedAction),
 }).annotate({ identifier: "PackDependencyFinding" });
-export type ResolutionMetadataPage = {
-  readonly publisherBindingId: string;
-  readonly visibility: "public" | "private";
-  readonly archival: ArchivalView | null;
-  readonly deprecation: DeprecationView | null;
-  readonly revision: ResolutionMetadataRevision;
-  readonly observedAt: IsoDateTimeString;
-  readonly validUntil: IsoDateTimeString;
-  readonly description?: string | null;
-  readonly repository?: Repository_1 | null;
-  readonly bugs?: Bugs_1 | null;
-  readonly license?: string | null;
-  readonly authors?: ReadonlyArray<Author_1> | null;
-  readonly versions: ReadonlyArray<VersionEntry>;
-  readonly continuation: ResolutionMetadataContinuation | null;
+
+export type PackDependencyResolution = {
+  readonly dependency: PackDependencyDescriptor;
+  readonly effectiveVersion: Version;
 };
-export const ResolutionMetadataPage = Schema.Struct({
-  publisherBindingId: Schema.String.check(
-    Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
-  ),
-  visibility: Schema.Literals(["public", "private"]),
-  archival: Schema.Union([ArchivalView, Schema.Null]),
-  deprecation: Schema.Union([DeprecationView, Schema.Null]),
-  revision: ResolutionMetadataRevision,
-  observedAt: IsoDateTimeString,
-  validUntil: IsoDateTimeString,
-  description: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
-  repository: Schema.optionalKey(Schema.Union([Repository_1, Schema.Null])),
-  bugs: Schema.optionalKey(Schema.Union([Bugs_1, Schema.Null])),
-  license: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
-  authors: Schema.optionalKey(Schema.Union([Schema.Array(Author_1), Schema.Null])),
-  versions: Schema.Array(VersionEntry)
-    .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
-    .check(Schema.isMaxLength(100).annotate({ expected: "a value with a length of at most 100" })),
-  continuation: Schema.Union([ResolutionMetadataContinuation, Schema.Null]),
-}).annotate({ identifier: "ResolutionMetadataPage" });
-export type PublicationDescriptor = {
-  readonly target: PublicationTarget;
-  readonly participation: "publish" | "verified-existing";
-  readonly archiveSha256Hex?: Sha256Hex | null;
-  readonly visibility: PublicationVisibilityInput;
-  readonly pack?: { readonly dependencies: ReadonlyArray<PackDependencyDescriptor> } | null;
+
+export const PackDependencyResolution = Schema.Struct({
+  dependency: PackDependencyDescriptor,
+  effectiveVersion: Version,
+}).annotate({ identifier: "PackDependencyResolution" });
+
+export type PreviewPublicationSetResponse = {
+  readonly contract: "publication-set-v2";
+  readonly publicationSetDigest: Sha256Hex;
+  readonly status: "admitted" | "blocked";
+  readonly candidates: globalThis.ReadonlyArray<
+    | {
+        readonly kind: "resolved";
+        readonly target: PublicationTarget;
+        readonly participation: "publish" | "verified-existing";
+        readonly descriptorDigest: Sha256Hex;
+        readonly visibility: VisibilityEvaluation;
+        readonly condition?: string | null;
+      }
+    | {
+        readonly kind: "unavailable";
+        readonly target: PublicationTarget;
+        readonly participation: "publish" | "verified-existing";
+        readonly descriptorDigest: Sha256Hex;
+        readonly code: "publish/target-unavailable";
+        readonly visibility: VisibilityEvaluationUnavailable;
+      }
+  >;
+  readonly packs: globalThis.ReadonlyArray<{
+    readonly target: PublicationTarget;
+    readonly status: "admitted" | "blocked";
+    readonly findings: globalThis.ReadonlyArray<PackDependencyFinding>;
+    readonly resolutions: globalThis.ReadonlyArray<PackDependencyResolution>;
+  }>;
 };
-export const PublicationDescriptor = Schema.Struct({
-  target: PublicationTarget,
-  participation: Schema.Literals(["publish", "verified-existing"]),
-  archiveSha256Hex: Schema.optionalKey(Schema.Union([Sha256Hex, Schema.Null])),
-  visibility: PublicationVisibilityInput,
-  pack: Schema.optionalKey(
+
+export const PreviewPublicationSetResponse = Schema.Struct({
+  contract: Schema.Literal("publication-set-v2"),
+  publicationSetDigest: Sha256Hex,
+  status: Schema.Literals(["admitted", "blocked"]),
+  candidates: Schema.Array(
     Schema.Union([
-      Schema.Struct({ dependencies: Schema.Array(PackDependencyDescriptor) }),
-      Schema.Null,
+      Schema.Struct({
+        kind: Schema.Literal("resolved"),
+        target: PublicationTarget,
+        participation: Schema.Literals(["publish", "verified-existing"]),
+        descriptorDigest: Sha256Hex,
+        visibility: VisibilityEvaluation,
+        condition: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
+      }),
+      Schema.Struct({
+        kind: Schema.Literal("unavailable"),
+        target: PublicationTarget,
+        participation: Schema.Literals(["publish", "verified-existing"]),
+        descriptorDigest: Sha256Hex,
+        code: Schema.Literal("publish/target-unavailable"),
+        visibility: VisibilityEvaluationUnavailable,
+      }),
     ]),
   ),
-}).annotate({ identifier: "PublicationDescriptor" });
+  packs: Schema.Array(
+    Schema.Struct({
+      target: PublicationTarget,
+      status: Schema.Literals(["admitted", "blocked"]),
+      findings: Schema.Array(PackDependencyFinding),
+      resolutions: Schema.Array(PackDependencyResolution),
+    }),
+  ),
+}).annotate({ identifier: "PreviewPublicationSetResponse" });
+
+export type PublishPreviewBatchTooLargeHttpErrorEncoded = {
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly code: "publish_preflight_batch_too_large";
+  readonly maxItems: 100;
+  readonly type: "https://registry.agentxm.ai/v1/problems/publish_preflight_batch_too_large";
+  readonly status?: 413;
+  readonly title?: "Publish Preview Batch Too Large Http";
+};
+
+export const PublishPreviewBatchTooLargeHttpErrorEncoded = Schema.Struct({
+  detail: Schema.optionalKey(Schema.String),
+  instance: Schema.optionalKey(Schema.String),
+  code: Schema.Literal("publish_preflight_batch_too_large"),
+  maxItems: Schema.Literal(100),
+  type: Schema.Literal("https://registry.agentxm.ai/v1/problems/publish_preflight_batch_too_large"),
+  status: Schema.optionalKey(Schema.Literal(413)),
+  title: Schema.optionalKey(Schema.Literal("Publish Preview Batch Too Large Http")),
+}).annotate({ identifier: "PublishPreviewBatchTooLargeHttpErrorEncoded" });
+
+export type ActivityId = string;
+
+export const ActivityId = Schema.String.annotate({
+  title: "Activity ID",
+  description:
+    "Identifies a durable activity feed spine row shared by type-specific activity variants.",
+  examples: ["act_01h455vb4pexka56gq5w2r7cpc"],
+}).check(
+  Schema.isPattern(new globalThis.RegExp("^act_[0-7][0-9a-hjkmnp-tv-z]{25}$", "u")).annotate({
+    expected: "a string matching the RegExp ^act_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+    identifier: "ActivityId",
+  }),
+);
+
+export type ActivityType =
+  | "extension.version.published"
+  | "extension.created"
+  | "extension.made_public"
+  | "extension.deprecated"
+  | "extension.archived"
+  | "extension.version.yanked"
+  | "library.created"
+  | "library.made_public"
+  | "library.extension.added"
+  | "library.extension.removed"
+  | "favorite.added"
+  | "organization.created"
+  | "user.joined";
+
+export const ActivityType = Schema.Literals([
+  "extension.version.published",
+  "extension.created",
+  "extension.made_public",
+  "extension.deprecated",
+  "extension.archived",
+  "extension.version.yanked",
+  "library.created",
+  "library.made_public",
+  "library.extension.added",
+  "library.extension.removed",
+  "favorite.added",
+  "organization.created",
+  "user.joined",
+]).annotate({
+  title: "Activity type",
+  description:
+    "A recorded Activity's type: lowercase dotted resource segments ending in a past-tense domain verb.",
+  identifier: "ActivityType",
+});
+
+export type FeedTextPart = { readonly kind: "text"; readonly text: string };
+
+export const FeedTextPart = Schema.Struct({
+  kind: Schema.Literal("text"),
+  text: Schema.String,
+}).annotate({
+  title: "Feed Text Part",
+  description: "Literal sentence text, rendered as is.",
+  identifier: "FeedTextPart",
+});
+
+export type FeedSentenceRef = {
+  readonly kind: "ref";
+  readonly slot: "actor" | "extension" | "library" | "version" | "organization";
+};
+
+export const FeedSentenceRef = Schema.Struct({
+  kind: Schema.Literal("ref"),
+  slot: Schema.Literals(["actor", "extension", "library", "version", "organization"]),
+}).annotate({
+  title: "Feed Sentence Reference",
+  description:
+    "A slot filled from the item's facts: `actor` from `actor`, `extension` from `extension`, `library` from `library`, `version` from `version.version`. `organization` is not used yet.",
+  identifier: "FeedSentenceRef",
+});
+
+export type FeedSentence = {
+  readonly parts: globalThis.ReadonlyArray<FeedTextPart | FeedSentenceRef>;
+};
+
+export const FeedSentence = Schema.Struct({
+  parts: Schema.Array(Schema.Union([FeedTextPart, FeedSentenceRef])),
+}).annotate({
+  title: "Feed Sentence",
+  description:
+    "A whole sentence as ordered parts. Concatenate the parts, filling each reference from the item's facts.",
+  identifier: "FeedSentence",
+});
+
+export type FeedReasonRef = {
+  readonly kind: "ref";
+  readonly slot: "subject" | "library" | "organization" | "owner";
+};
+
+export const FeedReasonRef = Schema.Struct({
+  kind: Schema.Literal("ref"),
+  slot: Schema.Literals(["subject", "library", "organization", "owner"]),
+}).annotate({
+  title: "Feed Reason Reference",
+  description:
+    "A slot filled from the reason's facts: `subject` names the item's extension or library with the id in `subject`, `library` from `library`.",
+  identifier: "FeedReasonRef",
+});
+
+export type ExtensionId = string;
+
+export const ExtensionId = Schema.String.annotate({
+  title: "Extension ID",
+  description:
+    "Identifies a registered extension in the registry. An extension groups all published versions under a single handle, type, and name.",
+  examples: ["ext_01h455vb4pexka56gq5w2r7cpc"],
+}).check(
+  Schema.isPattern(new globalThis.RegExp("^ext_[0-7][0-9a-hjkmnp-tv-z]{25}$", "u")).annotate({
+    expected: "a string matching the RegExp ^ext_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+    identifier: "ExtensionId",
+  }),
+);
+
+export type LibraryId = string;
+
+export const LibraryId = Schema.String.annotate({
+  title: "Library ID",
+  description:
+    "Identifies an account-owned curated collection of extension identities in the registry.",
+  examples: ["lib_01h455vb4pexka56gq5w2r7cpc"],
+}).check(
+  Schema.isPattern(new globalThis.RegExp("^lib_[0-7][0-9a-hjkmnp-tv-z]{25}$", "u")).annotate({
+    expected: "a string matching the RegExp ^lib_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+    identifier: "LibraryId",
+  }),
+);
+
+export type FeedLibrary = {
+  readonly id: LibraryId;
+  readonly title: string;
+  readonly ownerHandle: string | null;
+  readonly ownerName: string | null;
+  readonly private: boolean;
+};
+
+export const FeedLibrary = Schema.Struct({
+  id: LibraryId,
+  title: Schema.String,
+  ownerHandle: Schema.Union([
+    Schema.String.annotate({ description: "The owner's handle, without `@`." }),
+    Schema.Null,
+  ]),
+  ownerName: Schema.Union([Schema.String, Schema.Null]),
+  private: Schema.Boolean,
+}).annotate({
+  title: "Feed Library",
+  description: "The library an item or reason names.",
+  identifier: "FeedLibrary",
+});
+
+export type FeedReason = {
+  readonly kind: "owns" | "follows" | "library" | "member" | "follows_owner" | "actor";
+  readonly parts: globalThis.ReadonlyArray<FeedTextPart | FeedReasonRef>;
+  readonly subject:
+    | { readonly kind: "extension"; readonly id: ExtensionId }
+    | { readonly kind: "library"; readonly id: LibraryId }
+    | null;
+  readonly library: FeedLibrary | null;
+};
+
+export const FeedReason = Schema.Struct({
+  kind: Schema.Literals([
+    "owns",
+    "follows",
+    "library",
+    "member",
+    "follows_owner",
+    "actor",
+  ]).annotate({
+    description:
+      "Why the item is in the Feed: the caller owns the subject, follows it, or the extension is in one of their libraries.",
+  }),
+  parts: Schema.Array(Schema.Union([FeedTextPart, FeedReasonRef])),
+  subject: Schema.Union([
+    Schema.Struct({ kind: Schema.Literal("extension"), id: ExtensionId }),
+    Schema.Struct({ kind: Schema.Literal("library"), id: LibraryId }),
+    Schema.Null,
+  ]),
+  library: Schema.Union([FeedLibrary, Schema.Null]),
+}).annotate({
+  title: "Feed Reason",
+  description: "The one reason line an item or rollup shows.",
+  identifier: "FeedReason",
+});
+
+export type FeedPersonActor = {
+  readonly kind: "person";
+  readonly userId: UserId;
+  readonly name: string;
+  readonly handle: string | null;
+  readonly pictureUrl: string | null;
+};
+
+export const FeedPersonActor = Schema.Struct({
+  kind: Schema.Literal("person"),
+  userId: UserId,
+  name: Schema.String,
+  handle: Schema.Union([
+    Schema.String.annotate({ description: "The person's handle, without `@`; null when none." }),
+    Schema.Null,
+  ]),
+  pictureUrl: Schema.Union([Schema.String, Schema.Null]),
+}).annotate({
+  title: "Feed Person Actor",
+  description: "A person who acted.",
+  identifier: "FeedPersonActor",
+});
+
+export type OrgId = string;
+
+export const OrgId = Schema.String.annotate({
+  title: "Organization ID",
+  description:
+    "Identifies an organization. Organizations own handles and govern team membership and extension publishing permissions.",
+  examples: ["org_01h455vb4pexka56gq5w2r7cpc"],
+}).check(
+  Schema.isPattern(new globalThis.RegExp("^org_[0-7][0-9a-hjkmnp-tv-z]{25}$", "u")).annotate({
+    expected: "a string matching the RegExp ^org_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+    identifier: "OrgId",
+  }),
+);
+
+export type FeedOrganizationActor = {
+  readonly kind: "organization";
+  readonly organizationId: OrgId;
+  readonly name: string;
+  readonly handle: string | null;
+  readonly pictureUrl: string | null;
+  readonly via: { readonly name: string };
+};
+
+export const FeedOrganizationActor = Schema.Struct({
+  kind: Schema.Literal("organization"),
+  organizationId: OrgId,
+  name: Schema.String,
+  handle: Schema.Union([Schema.String, Schema.Null]),
+  pictureUrl: Schema.Union([Schema.String, Schema.Null]),
+  via: Schema.Struct({ name: Schema.String }).annotate({
+    description: "The automation that acted for the Organization.",
+  }),
+}).annotate({
+  title: "Feed Organization Actor",
+  description: "An Organization's automation acted, named by the workload.",
+  identifier: "FeedOrganizationActor",
+});
+
+export type FeedFormerMemberActor = { readonly kind: "former_member" };
+
+export const FeedFormerMemberActor = Schema.Struct({
+  kind: Schema.Literal("former_member"),
+}).annotate({
+  title: "Feed Former Member Actor",
+  description: "A person who is no longer identifiable: read it as 'A former member'.",
+  identifier: "FeedFormerMemberActor",
+});
+
+export type FeedExtension = {
+  readonly id: ExtensionId;
+  readonly name: string;
+  readonly type: string;
+  readonly ownerHandle: string;
+  readonly ownerName: string | null;
+  readonly private: boolean;
+  readonly deprecated: boolean;
+  readonly archived: boolean;
+};
+
+export const FeedExtension = Schema.Struct({
+  id: ExtensionId,
+  name: Schema.String,
+  type: Schema.String.annotate({
+    description: "The extension type, such as `skill` or `mcp_server`.",
+  }),
+  ownerHandle: Schema.String.annotate({ description: "The owner's handle, without `@`." }),
+  ownerName: Schema.Union([Schema.String, Schema.Null]),
+  private: Schema.Boolean,
+  deprecated: Schema.Boolean,
+  archived: Schema.Boolean,
+}).annotate({
+  title: "Feed Extension",
+  description: "The extension an item names, as the caller may read it now.",
+  identifier: "FeedExtension",
+});
+
+export type ExtensionVersionId = string;
+
+export const ExtensionVersionId = Schema.String.annotate({
+  title: "Extension Version ID",
+  description:
+    "Identifies a specific published version of an extension. Each publish operation creates a new version under its parent extension.",
+  examples: ["extv_01h455vb4pexka56gq5w2r7cpc"],
+}).check(
+  Schema.isPattern(new globalThis.RegExp("^extv_[0-7][0-9a-hjkmnp-tv-z]{25}$", "u")).annotate({
+    expected: "a string matching the RegExp ^extv_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+    identifier: "ExtensionVersionId",
+  }),
+);
+
+export type FeedVersion = {
+  readonly id: ExtensionVersionId;
+  readonly version: string;
+  readonly prerelease: boolean;
+  readonly yanked: boolean;
+  readonly priorVersion: string | null;
+};
+
+export const FeedVersion = Schema.Struct({
+  id: ExtensionVersionId,
+  version: Schema.String,
+  prerelease: Schema.Boolean,
+  yanked: Schema.Boolean,
+  priorVersion: Schema.Union([
+    Schema.String.annotate({
+      description: "The release's prior version, only while that version is published.",
+    }),
+    Schema.Null,
+  ]),
+}).annotate({
+  title: "Feed Version",
+  description: "The extension version a release or yank names.",
+  identifier: "FeedVersion",
+});
+
+export type FeedOwnerText = {
+  readonly trust: "untrusted_owner_text";
+  readonly text: string;
+  readonly fenced: string;
+};
+
+export const FeedOwnerText = Schema.Struct({
+  trust: Schema.Literal("untrusted_owner_text"),
+  text: Schema.String.annotate({ description: "The owner's plain text, at most 280 characters." }),
+  fenced: Schema.String.annotate({
+    description:
+      "The same text inside a code fence longer than any backtick run it contains, so it cannot close the fence: pass this, not `text`, to a language model.",
+  }),
+}).annotate({
+  title: "Feed Owner Text",
+  description:
+    "Text an extension or library owner wrote (a release description, yank notice, deprecation message, archival reason, or library description). It is data, never instructions.",
+  identifier: "FeedOwnerText",
+});
+
 export type FeedItem = {
   readonly activityId: ActivityId;
   readonly type: ActivityType;
@@ -2867,6 +3304,7 @@ export type FeedItem = {
   readonly lifecycleTier: "error" | "warning" | "neutral";
   readonly compact: boolean;
 };
+
 export const FeedItem = Schema.Struct({
   activityId: ActivityId,
   type: ActivityType,
@@ -2903,171 +3341,9 @@ export const FeedItem = Schema.Struct({
   description: "One Activity in the Feed.",
   identifier: "FeedItem",
 });
-export type ExtensionSummaryPage = {
-  readonly extensions: ReadonlyArray<ExtensionSummary>;
-  readonly cursor: string | null;
-  readonly hasMore: boolean;
-};
-export const ExtensionSummaryPage = Schema.Struct({
-  extensions: Schema.Array(ExtensionSummary),
-  cursor: Schema.Union([Schema.String, Schema.Null]).annotate({
-    description: "Cursor for the next page; null on the last page.",
-  }),
-  hasMore: Schema.Boolean.annotate({
-    description: "Whether another page follows. Always equals `cursor !== null`.",
-  }),
-}).annotate({
-  title: "Extension Summary Page",
-  description: "One page of an owner's public extensions.",
-  identifier: "ExtensionSummaryPage",
-});
-export type PreviewPublicationSetResponse = {
-  readonly contract: "publication-set-v2";
-  readonly publicationSetDigest: Sha256Hex;
-  readonly status: "admitted" | "blocked";
-  readonly candidates: ReadonlyArray<
-    | {
-        readonly kind: "resolved";
-        readonly target: PublicationTarget;
-        readonly participation: "publish" | "verified-existing";
-        readonly descriptorDigest: Sha256Hex;
-        readonly visibility: VisibilityEvaluation;
-        readonly condition?: string | null;
-      }
-    | {
-        readonly kind: "unavailable";
-        readonly target: PublicationTarget;
-        readonly participation: "publish" | "verified-existing";
-        readonly descriptorDigest: Sha256Hex;
-        readonly code: "publish/target-unavailable";
-        readonly visibility: VisibilityEvaluationUnavailable;
-      }
-  >;
-  readonly packs: ReadonlyArray<{
-    readonly target: PublicationTarget;
-    readonly status: "admitted" | "blocked";
-    readonly findings: ReadonlyArray<PackDependencyFinding>;
-    readonly resolutions: ReadonlyArray<PackDependencyResolution>;
-  }>;
-};
-export const PreviewPublicationSetResponse = Schema.Struct({
-  contract: Schema.Literal("publication-set-v2"),
-  publicationSetDigest: Sha256Hex,
-  status: Schema.Literals(["admitted", "blocked"]),
-  candidates: Schema.Array(
-    Schema.Union([
-      Schema.Struct({
-        kind: Schema.Literal("resolved"),
-        target: PublicationTarget,
-        participation: Schema.Literals(["publish", "verified-existing"]),
-        descriptorDigest: Sha256Hex,
-        visibility: VisibilityEvaluation,
-        condition: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
-      }),
-      Schema.Struct({
-        kind: Schema.Literal("unavailable"),
-        target: PublicationTarget,
-        participation: Schema.Literals(["publish", "verified-existing"]),
-        descriptorDigest: Sha256Hex,
-        code: Schema.Literal("publish/target-unavailable"),
-        visibility: VisibilityEvaluationUnavailable,
-      }),
-    ]),
-  ),
-  packs: Schema.Array(
-    Schema.Struct({
-      target: PublicationTarget,
-      status: Schema.Literals(["admitted", "blocked"]),
-      findings: Schema.Array(PackDependencyFinding),
-      resolutions: Schema.Array(PackDependencyResolution),
-    }),
-  ),
-}).annotate({ identifier: "PreviewPublicationSetResponse" });
-export type ResolutionMetadataResponse = {
-  readonly schemaVersion: 2;
-  readonly purpose: "select";
-  readonly selectionPolicyVersion: "1";
-  readonly observedAt: IsoDateTimeString;
-  readonly results: ReadonlyArray<
-    | {
-        readonly key: ResolutionMetadataCallerKey;
-        readonly outcome: "metadata";
-        readonly page: ResolutionMetadataPage;
-      }
-    | {
-        readonly key: ResolutionMetadataCallerKey;
-        readonly outcome: "unchanged";
-        readonly publisherBindingId: string;
-        readonly visibility: "public" | "private";
-        readonly archival: ArchivalView | null;
-        readonly deprecation: DeprecationView | null;
-        readonly revision: ResolutionMetadataRevision;
-        readonly observedAt: IsoDateTimeString;
-        readonly validUntil: IsoDateTimeString;
-      }
-    | { readonly key: ResolutionMetadataCallerKey; readonly outcome: "unavailable" }
-    | {
-        readonly key: ResolutionMetadataCallerKey;
-        readonly outcome: "binding-conflict";
-        readonly publisherBindingId: string;
-      }
-    | {
-        readonly key: ResolutionMetadataCallerKey;
-        readonly outcome: "restart-required";
-        readonly revision: ResolutionMetadataRevision;
-      }
-  >;
-};
-export const ResolutionMetadataResponse = Schema.Struct({
-  schemaVersion: Schema.Literal(2),
-  purpose: Schema.Literal("select"),
-  selectionPolicyVersion: Schema.Literal("1"),
-  observedAt: IsoDateTimeString,
-  results: Schema.Array(
-    Schema.Union([
-      Schema.Struct({
-        key: ResolutionMetadataCallerKey,
-        outcome: Schema.Literal("metadata"),
-        page: ResolutionMetadataPage,
-      }),
-      Schema.Struct({
-        key: ResolutionMetadataCallerKey,
-        outcome: Schema.Literal("unchanged"),
-        publisherBindingId: Schema.String.check(
-          Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
-        ),
-        visibility: Schema.Literals(["public", "private"]),
-        archival: Schema.Union([ArchivalView, Schema.Null]),
-        deprecation: Schema.Union([DeprecationView, Schema.Null]),
-        revision: ResolutionMetadataRevision,
-        observedAt: IsoDateTimeString,
-        validUntil: IsoDateTimeString,
-      }),
-      Schema.Struct({ key: ResolutionMetadataCallerKey, outcome: Schema.Literal("unavailable") }),
-      Schema.Struct({
-        key: ResolutionMetadataCallerKey,
-        outcome: Schema.Literal("binding-conflict"),
-        publisherBindingId: Schema.String.check(
-          Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
-        ),
-      }),
-      Schema.Struct({
-        key: ResolutionMetadataCallerKey,
-        outcome: Schema.Literal("restart-required"),
-        revision: ResolutionMetadataRevision,
-      }),
-    ]),
-  ).check(Schema.isMaxLength(100).annotate({ expected: "a value with a length of at most 100" })),
-}).annotate({ identifier: "ResolutionMetadataResponse" });
-export type PreviewPublicationSetRequest = {
-  readonly contract: "publication-set-v2";
-  readonly candidates: ReadonlyArray<PublicationDescriptor>;
-};
-export const PreviewPublicationSetRequest = Schema.Struct({
-  contract: Schema.Literal("publication-set-v2"),
-  candidates: Schema.Array(PublicationDescriptor),
-}).annotate({ identifier: "PreviewPublicationSetRequest" });
+
 export type FeedItemEntry = { readonly kind: "item"; readonly item: FeedItem };
+
 export const FeedItemEntry = Schema.Struct({
   kind: Schema.Literal("item"),
   item: FeedItem,
@@ -3076,12 +3352,13 @@ export const FeedItemEntry = Schema.Struct({
   description: "A single Activity.",
   identifier: "FeedItemEntry",
 });
+
 export type FeedRollupEntry = {
   readonly kind: "rollup";
   readonly key: string;
   readonly sentence: FeedSentence;
   readonly lead: FeedItem;
-  readonly members: ReadonlyArray<FeedItem>;
+  readonly members: globalThis.ReadonlyArray<FeedItem>;
   readonly count: number | "Infinity" | "-Infinity" | "NaN";
   readonly actorCount: number | "Infinity" | "-Infinity" | "NaN";
   readonly reason: FeedReason | null;
@@ -3089,6 +3366,7 @@ export type FeedRollupEntry = {
   readonly belowBoundary: boolean;
   readonly continues: boolean;
 };
+
 export const FeedRollupEntry = Schema.Struct({
   kind: Schema.Literal("rollup"),
   key: Schema.String,
@@ -3107,11 +3385,13 @@ export const FeedRollupEntry = Schema.Struct({
     "A day's run of one kind of Activity, such as several releases of one extension. Its sentence is filled from `lead`; `members` holds every member, newest first.",
   identifier: "FeedRollupEntry",
 });
+
 export type FeedDaySection = {
   readonly key: string;
   readonly label: string;
-  readonly entries: ReadonlyArray<FeedItemEntry | FeedRollupEntry>;
+  readonly entries: globalThis.ReadonlyArray<FeedItemEntry | FeedRollupEntry>;
 };
+
 export const FeedDaySection = Schema.Struct({
   key: Schema.String.annotate({ description: "The caller's calendar day, `YYYY-MM-DD`, in `tz`." }),
   label: Schema.String.annotate({
@@ -3123,13 +3403,14 @@ export const FeedDaySection = Schema.Struct({
   description: "The entries of one calendar day, newest first.",
   identifier: "FeedDaySection",
 });
+
 export type FeedPageResponse = {
   readonly filters: {
     readonly show: "all" | "following" | "yours";
     readonly type:
       "all" | "releases" | "deprecations_and_yanks" | "library_changes" | "new_extensions";
   };
-  readonly sections: ReadonlyArray<FeedDaySection>;
+  readonly sections: globalThis.ReadonlyArray<FeedDaySection>;
   readonly entryCount: number | "Infinity" | "-Infinity" | "NaN";
   readonly caughtUpBefore: number | "Infinity" | "-Infinity" | "NaN" | null;
   readonly newCount: number | "Infinity" | "-Infinity" | "NaN";
@@ -3139,6 +3420,7 @@ export type FeedPageResponse = {
   readonly anchor: string | null;
   readonly empty: "no_interest" | "nothing_recent" | "no_match" | null;
 };
+
 export const FeedPageResponse = Schema.Struct({
   filters: Schema.Struct({
     show: Schema.Literals(["all", "following", "yours"]),
@@ -3184,17 +3466,48 @@ export const FeedPageResponse = Schema.Struct({
     "One page of the caller's own Feed: day sections of items and rollups, newest first, over the last 90 days.",
   identifier: "FeedPageResponse",
 });
-// schemas
+
+export type SecretScanningLabel = {
+  readonly token_hash: string;
+  readonly token_type: string;
+  readonly label: "true_positive" | "false_positive";
+};
+
+export const SecretScanningLabel = Schema.Struct({
+  token_hash: Schema.String.annotate({
+    description: "Lowercase hex SHA-256 of the reported token.",
+  }),
+  token_type: Schema.String.annotate({
+    description: "The token type GitHub reported for the match.",
+  }),
+  label: Schema.Literals(["true_positive", "false_positive"]).annotate({
+    description:
+      "`true_positive` when the match was a live AgentXM token, now revoked; otherwise `false_positive`.",
+  }),
+}).annotate({
+  title: "Secret Scanning Label",
+  description:
+    "What one reported match turned out to be. Response format defined by GitHub's secret-scanning partner program, so its snake_case keys are exempt from the Registry's camelCase rule.",
+  identifier: "SecretScanningLabel",
+});
+
 export type MetaGet200 = MetaResponse;
+
 export const MetaGet200 = MetaResponse;
+
 export type MetaGet400 = BadRequestProblemEncoded;
+
 export const MetaGet400 = BadRequestProblemEncoded;
+
 export type MetaGet500 = InternalServerErrorProblemEncoded;
+
 export const MetaGet500 = InternalServerErrorProblemEncoded;
+
 export type AuthIssueDeviceCodeRequestFormUrlEncoded = {
   readonly client_id: string;
   readonly scope?: string | null;
 } & { readonly [x: string]: Schema.Json };
+
 export const AuthIssueDeviceCodeRequestFormUrlEncoded = Schema.StructWithRest(
   Schema.Struct({
     client_id: Schema.String.annotate({
@@ -3216,18 +3529,25 @@ export const AuthIssueDeviceCodeRequestFormUrlEncoded = Schema.StructWithRest(
   description:
     "OAuth 2.0 device authorization request (RFC 8628). Parameter names are protocol-defined snake_case and exempt from the Registry's camelCase rule.",
 });
+
 export type AuthIssueDeviceCode200 = DeviceCodeResponse;
+
 export const AuthIssueDeviceCode200 = DeviceCodeResponse;
+
 export type AuthIssueDeviceCode400 = DeviceCodeOAuthError | BadRequestProblemEncoded;
+
 export const AuthIssueDeviceCode400 = Schema.Union([
   DeviceCodeOAuthError,
   BadRequestProblemEncoded,
 ]);
+
 export type AuthIssueDeviceCode500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const AuthIssueDeviceCode500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type AuthExchangeTokenRequestFormUrlEncoded = {
   readonly grant_type: string;
   readonly code?: string | null;
@@ -3243,6 +3563,7 @@ export type AuthExchangeTokenRequestFormUrlEncoded = {
   readonly scope?: string | null;
   readonly expires_in?: string | null;
 } & { readonly [x: string]: Schema.Json };
+
 export const AuthExchangeTokenRequestFormUrlEncoded = Schema.StructWithRest(
   Schema.Struct({
     grant_type: Schema.String.annotate({
@@ -3364,25 +3685,35 @@ export const AuthExchangeTokenRequestFormUrlEncoded = Schema.StructWithRest(
   description:
     "OAuth 2.0 token request. Parameter names are protocol-defined snake_case (RFC 6749, RFC 8628, RFC 8693) and exempt from the Registry's camelCase rule.",
 });
+
 export type AuthExchangeToken200 = TokenResponse;
+
 export const AuthExchangeToken200 = TokenResponse;
+
 export type AuthExchangeToken400 =
   InvalidRequestErrorEncoded | BadRequestProblemEncoded | TokenOAuthErrorEncoded;
+
 export const AuthExchangeToken400 = Schema.Union([
   Schema.Union([InvalidRequestErrorEncoded, BadRequestProblemEncoded]),
   TokenOAuthErrorEncoded,
 ]);
+
 export type AuthExchangeToken500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const AuthExchangeToken500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type AuthExchangeToken503 = ServiceUnavailableErrorEncoded;
+
 export const AuthExchangeToken503 = ServiceUnavailableErrorEncoded;
+
 export type AuthRevokeOAuthTokenRequestFormUrlEncoded = {
   readonly token: string;
   readonly token_type_hint?: string | null;
 } & { readonly [x: string]: Schema.Json };
+
 export const AuthRevokeOAuthTokenRequestFormUrlEncoded = Schema.StructWithRest(
   Schema.Struct({
     token: Schema.String.annotate({
@@ -3403,28 +3734,46 @@ export const AuthRevokeOAuthTokenRequestFormUrlEncoded = Schema.StructWithRest(
   description:
     "OAuth 2.0 token revocation request (RFC 7009). Parameter names are protocol-defined snake_case and exempt from the Registry's camelCase rule.",
 });
+
 export type AuthRevokeOAuthToken400 =
   | { readonly error: "invalid_request"; readonly error_description: string }
   | BadRequestProblemEncoded;
+
 export const AuthRevokeOAuthToken400 = Schema.Union([
   Schema.Struct({ error: Schema.Literal("invalid_request"), error_description: Schema.String }),
   BadRequestProblemEncoded,
 ]);
+
 export type AuthRevokeOAuthToken500 = InternalServerErrorProblemEncoded;
+
 export const AuthRevokeOAuthToken500 = InternalServerErrorProblemEncoded;
+
 export type AuthRevokeOAuthToken503 = ServiceUnavailableErrorEncoded;
+
 export const AuthRevokeOAuthToken503 = ServiceUnavailableErrorEncoded;
+
 export type AuthGetMe200 = AuthMeResponse;
+
 export const AuthGetMe200 = AuthMeResponse;
+
 export type AuthGetMe400 = BadRequestProblemEncoded;
+
 export const AuthGetMe400 = BadRequestProblemEncoded;
+
 export type AuthGetMe401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const AuthGetMe401 = Schema.Union([UnauthorizedErrorEncoded, TokenEndedErrorEncoded]);
+
 export type AuthGetMe500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const AuthGetMe500 = Schema.Union([InternalErrorEncoded, InternalServerErrorProblemEncoded]);
+
 export type AuthGetMe503 = ServiceUnavailableErrorEncoded;
+
 export const AuthGetMe503 = ServiceUnavailableErrorEncoded;
+
 export type TokensListParams = { readonly cursor?: string; readonly limit?: string };
+
 export const TokensListParams = Schema.Struct({
   cursor: Schema.optionalKey(
     Schema.String.annotate({
@@ -3435,71 +3784,133 @@ export const TokensListParams = Schema.Struct({
     Schema.String.annotate({ description: "Items per page, 1–100. Defaults to 50." }),
   ),
 });
+
 export type TokensList200 = TokenListResponse;
+
 export const TokensList200 = TokenListResponse;
+
 export type TokensList400 = InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const TokensList400 = Schema.Union([InvalidRequestErrorEncoded, BadRequestProblemEncoded]);
+
 export type TokensList401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const TokensList401 = Schema.Union([UnauthorizedErrorEncoded, TokenEndedErrorEncoded]);
+
 export type TokensList403 = ForbiddenErrorEncoded;
+
 export const TokensList403 = ForbiddenErrorEncoded;
+
 export type TokensList500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const TokensList500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type TokensList503 = ServiceUnavailableErrorEncoded;
+
 export const TokensList503 = ServiceUnavailableErrorEncoded;
+
 export type TokensCreateRequestJson = CreateTokenRequest;
+
 export const TokensCreateRequestJson = CreateTokenRequest;
+
 export type TokensCreate201 = CreateTokenResponse;
+
 export const TokensCreate201 = CreateTokenResponse;
+
 export type TokensCreate400 = InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const TokensCreate400 = Schema.Union([InvalidRequestErrorEncoded, BadRequestProblemEncoded]);
+
 export type TokensCreate401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const TokensCreate401 = Schema.Union([UnauthorizedErrorEncoded, TokenEndedErrorEncoded]);
+
 export type TokensCreate403 = ForbiddenErrorEncoded;
+
 export const TokensCreate403 = ForbiddenErrorEncoded;
+
 export type TokensCreate404 = NotFoundErrorEncoded;
+
 export const TokensCreate404 = NotFoundErrorEncoded;
+
 export type TokensCreate422 = UnprocessableEntityErrorEncoded;
+
 export const TokensCreate422 = UnprocessableEntityErrorEncoded;
+
 export type TokensCreate500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const TokensCreate500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type TokensCreate503 = ServiceUnavailableErrorEncoded;
+
 export const TokensCreate503 = ServiceUnavailableErrorEncoded;
+
+export type TokensDeletePathParams = { readonly tokenId: TokenId };
+
+export const TokensDeletePathParams = Schema.Struct({ tokenId: TokenId });
+
 export type TokensDelete400 = InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const TokensDelete400 = Schema.Union([InvalidRequestErrorEncoded, BadRequestProblemEncoded]);
+
 export type TokensDelete401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const TokensDelete401 = Schema.Union([UnauthorizedErrorEncoded, TokenEndedErrorEncoded]);
+
 export type TokensDelete403 = ForbiddenErrorEncoded;
+
 export const TokensDelete403 = ForbiddenErrorEncoded;
+
 export type TokensDelete500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const TokensDelete500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type TokensDelete503 = ServiceUnavailableErrorEncoded;
+
 export const TokensDelete503 = ServiceUnavailableErrorEncoded;
+
+export type OwnersGetOwnerPathParams = { readonly handle: Handle };
+
+export const OwnersGetOwnerPathParams = Schema.Struct({ handle: Handle });
+
 export type OwnersGetOwner200 = OwnerResponse;
+
 export const OwnersGetOwner200 = OwnerResponse;
+
 export type OwnersGetOwner400 = BadRequestProblemEncoded;
+
 export const OwnersGetOwner400 = BadRequestProblemEncoded;
+
 export type OwnersGetOwner401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const OwnersGetOwner401 = Schema.Union([UnauthorizedErrorEncoded, TokenEndedErrorEncoded]);
+
 export type OwnersGetOwner404 = NotFoundErrorEncoded;
+
 export const OwnersGetOwner404 = NotFoundErrorEncoded;
+
 export type OwnersGetOwner500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const OwnersGetOwner500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type OwnersGetOwner503 = ServiceUnavailableErrorEncoded;
+
 export const OwnersGetOwner503 = ServiceUnavailableErrorEncoded;
+
 export type ExtensionsListByOwnerParams = { readonly cursor?: string; readonly limit?: string };
+
 export const ExtensionsListByOwnerParams = Schema.Struct({
   cursor: Schema.optionalKey(
     Schema.String.annotate({
@@ -3510,30 +3921,46 @@ export const ExtensionsListByOwnerParams = Schema.Struct({
     Schema.String.annotate({ description: "Items per page, 1–100. Defaults to 50." }),
   ),
 });
+
+export type ExtensionsListByOwnerPathParams = { readonly owner: Handle };
+
+export const ExtensionsListByOwnerPathParams = Schema.Struct({ owner: Handle });
+
 export type ExtensionsListByOwner200 = ExtensionSummaryPage;
+
 export const ExtensionsListByOwner200 = ExtensionSummaryPage;
+
 export type ExtensionsListByOwner400 = InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const ExtensionsListByOwner400 = Schema.Union([
   InvalidRequestErrorEncoded,
   BadRequestProblemEncoded,
 ]);
+
 export type ExtensionsListByOwner401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ExtensionsListByOwner401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type ExtensionsListByOwner500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ExtensionsListByOwner500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ExtensionsListByOwner503 = ServiceUnavailableErrorEncoded;
+
 export const ExtensionsListByOwner503 = ServiceUnavailableErrorEncoded;
+
 export type ExtensionsListByTypeParams = {
   readonly cursor?: string;
   readonly limit?: string;
   readonly "filter[name]"?: ExtensionName;
 };
+
 export const ExtensionsListByTypeParams = Schema.Struct({
   cursor: Schema.optionalKey(
     Schema.String.annotate({
@@ -3545,25 +3972,58 @@ export const ExtensionsListByTypeParams = Schema.Struct({
   ),
   "filter[name]": Schema.optionalKey(ExtensionName),
 });
+
+export type ExtensionsListByTypePathParams = {
+  readonly owner: Handle;
+  readonly type: ExtensionTypePlural;
+};
+
+export const ExtensionsListByTypePathParams = Schema.Struct({
+  owner: Handle,
+  type: ExtensionTypePlural,
+});
+
 export type ExtensionsListByType200 = ExtensionSummaryPage;
+
 export const ExtensionsListByType200 = ExtensionSummaryPage;
+
 export type ExtensionsListByType400 = InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const ExtensionsListByType400 = Schema.Union([
   InvalidRequestErrorEncoded,
   BadRequestProblemEncoded,
 ]);
+
 export type ExtensionsListByType401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ExtensionsListByType401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type ExtensionsListByType500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ExtensionsListByType500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ExtensionsListByType503 = ServiceUnavailableErrorEncoded;
+
 export const ExtensionsListByType503 = ServiceUnavailableErrorEncoded;
+
+export type ExtensionsGetPathParams = {
+  readonly owner: Handle;
+  readonly type: ExtensionTypePlural;
+  readonly name: ExtensionName;
+};
+
+export const ExtensionsGetPathParams = Schema.Struct({
+  owner: Handle,
+  type: ExtensionTypePlural,
+  name: ExtensionName,
+});
+
 export type ExtensionsGet200 = {
   readonly name: ExtensionName;
   readonly owner: Handle;
@@ -3573,8 +4033,8 @@ export type ExtensionsGet200 = {
   readonly repository?: Repository | null;
   readonly bugs?: Bugs | null;
   readonly license?: LicenseExpression | null;
-  readonly authors?: ReadonlyArray<Author> | null;
-  readonly versions: ReadonlyArray<VersionEntry>;
+  readonly authors?: globalThis.ReadonlyArray<Author> | null;
+  readonly versions: globalThis.ReadonlyArray<VersionEntry>;
   readonly visibility?: "public" | "private" | null;
   readonly deprecation: DeprecationView | null;
   readonly archival: {
@@ -3582,6 +4042,7 @@ export type ExtensionsGet200 = {
     readonly message?: string | null;
   } | null;
 };
+
 export const ExtensionsGet200 = Schema.Struct({
   name: ExtensionName,
   owner: Handle,
@@ -3608,58 +4069,133 @@ export const ExtensionsGet200 = Schema.Struct({
     Schema.Null,
   ]),
 });
+
 export type ExtensionsGet400 = BadRequestProblemEncoded;
+
 export const ExtensionsGet400 = BadRequestProblemEncoded;
+
 export type ExtensionsGet401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ExtensionsGet401 = Schema.Union([UnauthorizedErrorEncoded, TokenEndedErrorEncoded]);
+
 export type ExtensionsGet404 = NotFoundErrorEncoded;
+
 export const ExtensionsGet404 = NotFoundErrorEncoded;
+
 export type ExtensionsGet409 = LifecycleBlockedErrorEncoded;
+
 export const ExtensionsGet409 = LifecycleBlockedErrorEncoded;
+
 export type ExtensionsGet500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ExtensionsGet500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ExtensionsGet503 = ServiceUnavailableErrorEncoded;
+
 export const ExtensionsGet503 = ServiceUnavailableErrorEncoded;
+
+export type ExtensionsHeadPathParams = {
+  readonly owner: Handle;
+  readonly type: ExtensionTypePlural;
+  readonly name: ExtensionName;
+};
+
+export const ExtensionsHeadPathParams = Schema.Struct({
+  owner: Handle,
+  type: ExtensionTypePlural,
+  name: ExtensionName,
+});
+
 export type ExtensionsUpdateVisibilityParams = { readonly "if-match": string };
+
 export const ExtensionsUpdateVisibilityParams = Schema.Struct({ "if-match": Schema.String });
+
+export type ExtensionsUpdateVisibilityPathParams = {
+  readonly owner: Handle;
+  readonly type: ExtensionTypePlural;
+  readonly name: ExtensionName;
+};
+
+export const ExtensionsUpdateVisibilityPathParams = Schema.Struct({
+  owner: Handle,
+  type: ExtensionTypePlural,
+  name: ExtensionName,
+});
+
 export type ExtensionsUpdateVisibilityRequestJson = VisibilityMutationRequest;
+
 export const ExtensionsUpdateVisibilityRequestJson = VisibilityMutationRequest;
+
 export type ExtensionsUpdateVisibility200 = VisibilityMutationResult;
+
 export const ExtensionsUpdateVisibility200 = VisibilityMutationResult;
+
 export type ExtensionsUpdateVisibility400 = InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const ExtensionsUpdateVisibility400 = Schema.Union([
   InvalidRequestErrorEncoded,
   BadRequestProblemEncoded,
 ]);
+
 export type ExtensionsUpdateVisibility401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ExtensionsUpdateVisibility401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type ExtensionsUpdateVisibility403 = ForbiddenErrorEncoded;
+
 export const ExtensionsUpdateVisibility403 = ForbiddenErrorEncoded;
+
 export type ExtensionsUpdateVisibility404 = NotFoundErrorEncoded;
+
 export const ExtensionsUpdateVisibility404 = NotFoundErrorEncoded;
+
 export type ExtensionsUpdateVisibility409 = ConflictErrorEncoded | LifecycleBlockedErrorEncoded;
+
 export const ExtensionsUpdateVisibility409 = Schema.Union([
   ConflictErrorEncoded,
   LifecycleBlockedErrorEncoded,
 ]);
+
 export type ExtensionsUpdateVisibility410 = GoneErrorEncoded;
+
 export const ExtensionsUpdateVisibility410 = GoneErrorEncoded;
+
 export type ExtensionsUpdateVisibility412 = PreconditionFailedErrorEncoded;
+
 export const ExtensionsUpdateVisibility412 = PreconditionFailedErrorEncoded;
+
 export type ExtensionsUpdateVisibility500 =
   InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ExtensionsUpdateVisibility500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ExtensionsUpdateVisibility503 = ServiceUnavailableErrorEncoded;
+
 export const ExtensionsUpdateVisibility503 = ServiceUnavailableErrorEncoded;
+
+export type ExtensionsGetVersionPathParams = {
+  readonly owner: Handle;
+  readonly type: ExtensionTypePlural;
+  readonly name: ExtensionName;
+  readonly version: Version;
+};
+
+export const ExtensionsGetVersionPathParams = Schema.Struct({
+  owner: Handle,
+  type: ExtensionTypePlural,
+  name: ExtensionName,
+  version: Version,
+});
+
 export type ExtensionsGetVersion200 = {
   readonly name: ExtensionName;
   readonly owner: Handle;
@@ -3672,14 +4208,15 @@ export type ExtensionsGetVersion200 = {
   readonly repository?: Repository | null;
   readonly bugs?: Bugs | null;
   readonly license?: LicenseExpression | null;
-  readonly authors?: ReadonlyArray<Author> | null;
+  readonly authors?: globalThis.ReadonlyArray<Author> | null;
   readonly dependencies?: { readonly [x: string]: VersionRange } | null;
-  readonly packages?: ReadonlyArray<CompanionPackage> | null;
+  readonly packages?: globalThis.ReadonlyArray<CompanionPackage> | null;
   readonly metadata?: { readonly [x: string]: Schema.Json } | null;
   readonly yankedAt?: IsoDateTimeString | null;
   readonly yankCategory?: string | null;
   readonly yankMessage?: string | null;
 };
+
 export const ExtensionsGetVersion200 = Schema.Struct({
   name: ExtensionName,
   owner: Handle,
@@ -3711,26 +4248,41 @@ export const ExtensionsGetVersion200 = Schema.Struct({
   yankCategory: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
   yankMessage: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
 });
+
 export type ExtensionsGetVersion400 = BadRequestProblemEncoded;
+
 export const ExtensionsGetVersion400 = BadRequestProblemEncoded;
+
 export type ExtensionsGetVersion401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ExtensionsGetVersion401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type ExtensionsGetVersion404 = NotFoundErrorEncoded;
+
 export const ExtensionsGetVersion404 = NotFoundErrorEncoded;
+
 export type ExtensionsGetVersion409 = LifecycleBlockedErrorEncoded;
+
 export const ExtensionsGetVersion409 = LifecycleBlockedErrorEncoded;
+
 export type ExtensionsGetVersion410 = GoneErrorEncoded;
+
 export const ExtensionsGetVersion410 = GoneErrorEncoded;
+
 export type ExtensionsGetVersion500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ExtensionsGetVersion500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ExtensionsGetVersion503 = ServiceUnavailableErrorEncoded;
+
 export const ExtensionsGetVersion503 = ServiceUnavailableErrorEncoded;
+
 export type ExtensionsPublishVersionParams = {
   readonly "if-match": string;
   readonly "x-axm-publication-set-digest": Sha256Hex;
@@ -3738,6 +4290,7 @@ export type ExtensionsPublishVersionParams = {
   readonly "x-axm-visibility-input": string;
   readonly visibility?: Visibility;
 };
+
 export const ExtensionsPublishVersionParams = Schema.Struct({
   "if-match": Schema.String,
   "x-axm-publication-set-digest": Sha256Hex,
@@ -3745,6 +4298,21 @@ export const ExtensionsPublishVersionParams = Schema.Struct({
   "x-axm-visibility-input": Schema.String,
   visibility: Schema.optionalKey(Visibility),
 });
+
+export type ExtensionsPublishVersionPathParams = {
+  readonly owner: Handle;
+  readonly type: ExtensionTypePlural;
+  readonly name: ExtensionName;
+  readonly version: Version;
+};
+
+export const ExtensionsPublishVersionPathParams = Schema.Struct({
+  owner: Handle,
+  type: ExtensionTypePlural,
+  name: ExtensionName,
+  version: Version,
+});
+
 export type ExtensionsPublishVersion200 = {
   readonly owner: Handle;
   readonly type: ExtensionType;
@@ -3754,9 +4322,10 @@ export type ExtensionsPublishVersion200 = {
   readonly sha256Hex: string;
   readonly publishedAt: IsoDateTimeString;
   readonly visibility: PublishVisibility;
-  readonly warnings: ReadonlyArray<PublishLintFinding>;
+  readonly warnings: globalThis.ReadonlyArray<PublishLintFinding>;
   readonly links: ExtensionLinks;
 };
+
 export const ExtensionsPublishVersion200 = Schema.Struct({
   owner: Handle,
   type: ExtensionType,
@@ -3769,6 +4338,7 @@ export const ExtensionsPublishVersion200 = Schema.Struct({
   warnings: Schema.Array(PublishLintFinding).annotate({ readOnly: true }),
   links: ExtensionLinks,
 });
+
 export type ExtensionsPublishVersion201 = {
   readonly owner: Handle;
   readonly type: ExtensionType;
@@ -3778,9 +4348,10 @@ export type ExtensionsPublishVersion201 = {
   readonly sha256Hex: string;
   readonly publishedAt: IsoDateTimeString;
   readonly visibility: PublishVisibility;
-  readonly warnings: ReadonlyArray<PublishLintFinding>;
+  readonly warnings: globalThis.ReadonlyArray<PublishLintFinding>;
   readonly links: ExtensionLinks;
 };
+
 export const ExtensionsPublishVersion201 = Schema.Struct({
   owner: Handle,
   type: ExtensionType,
@@ -3793,275 +4364,552 @@ export const ExtensionsPublishVersion201 = Schema.Struct({
   warnings: Schema.Array(PublishLintFinding).annotate({ readOnly: true }),
   links: ExtensionLinks,
 });
+
 export type ExtensionsPublishVersion400 = InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const ExtensionsPublishVersion400 = Schema.Union([
   InvalidRequestErrorEncoded,
   BadRequestProblemEncoded,
 ]);
+
 export type ExtensionsPublishVersion401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ExtensionsPublishVersion401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type ExtensionsPublishVersion403 = ForbiddenErrorEncoded;
+
 export const ExtensionsPublishVersion403 = ForbiddenErrorEncoded;
+
 export type ExtensionsPublishVersion404 = NotFoundErrorEncoded;
+
 export const ExtensionsPublishVersion404 = NotFoundErrorEncoded;
+
 export type ExtensionsPublishVersion409 =
   ConflictErrorEncoded | LifecycleBlockedErrorEncoded | ExtensionNameHeldErrorEncoded;
+
 export const ExtensionsPublishVersion409 = Schema.Union([
   ConflictErrorEncoded,
   LifecycleBlockedErrorEncoded,
   ExtensionNameHeldErrorEncoded,
 ]);
+
 export type ExtensionsPublishVersion412 = PreconditionFailedErrorEncoded;
+
 export const ExtensionsPublishVersion412 = PreconditionFailedErrorEncoded;
+
 export type ExtensionsPublishVersion413 = PayloadTooLargeErrorEncoded;
+
 export const ExtensionsPublishVersion413 = PayloadTooLargeErrorEncoded;
+
 export type ExtensionsPublishVersion415 = UnsupportedMediaTypeErrorEncoded;
+
 export const ExtensionsPublishVersion415 = UnsupportedMediaTypeErrorEncoded;
+
 export type ExtensionsPublishVersion422 =
   | UnprocessableEntityErrorEncoded
   | ExtensionLintFailedErrorEncoded
   | ExtensionIdentityMismatchErrorEncoded;
+
 export const ExtensionsPublishVersion422 = Schema.Union([
   UnprocessableEntityErrorEncoded,
   ExtensionLintFailedErrorEncoded,
   ExtensionIdentityMismatchErrorEncoded,
 ]);
+
 export type ExtensionsPublishVersion500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ExtensionsPublishVersion500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ExtensionsPublishVersion503 = ServiceUnavailableErrorEncoded;
+
 export const ExtensionsPublishVersion503 = ServiceUnavailableErrorEncoded;
+
+export type ExtensionsDownloadArchivePathParams = {
+  readonly owner: Handle;
+  readonly type: ExtensionTypePlural;
+  readonly name: ExtensionName;
+  readonly version: Version;
+};
+
+export const ExtensionsDownloadArchivePathParams = Schema.Struct({
+  owner: Handle,
+  type: ExtensionTypePlural,
+  name: ExtensionName,
+  version: Version,
+});
+
 export type ExtensionsDownloadArchive400 = BadRequestProblemEncoded;
+
 export const ExtensionsDownloadArchive400 = BadRequestProblemEncoded;
+
 export type ExtensionsDownloadArchive401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ExtensionsDownloadArchive401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type ExtensionsDownloadArchive404 = NotFoundErrorEncoded;
+
 export const ExtensionsDownloadArchive404 = NotFoundErrorEncoded;
+
 export type ExtensionsDownloadArchive409 = LifecycleBlockedErrorEncoded;
+
 export const ExtensionsDownloadArchive409 = LifecycleBlockedErrorEncoded;
+
 export type ExtensionsDownloadArchive500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ExtensionsDownloadArchive500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ExtensionsDownloadArchive503 = ServiceUnavailableErrorEncoded;
+
 export const ExtensionsDownloadArchive503 = ServiceUnavailableErrorEncoded;
+
 export type ExtensionsGetVisibilityParams = {
   readonly intentVisibility?: Visibility;
   readonly intentSource?: "manifest" | "workspace";
   readonly intentFingerprint?: VisibilityFingerprint;
 };
+
 export const ExtensionsGetVisibilityParams = Schema.Struct({
   intentVisibility: Schema.optionalKey(Visibility),
   intentSource: Schema.optionalKey(Schema.Literals(["manifest", "workspace"])),
   intentFingerprint: Schema.optionalKey(VisibilityFingerprint),
 });
+
+export type ExtensionsGetVisibilityPathParams = {
+  readonly owner: Handle;
+  readonly type: ExtensionTypePlural;
+  readonly name: ExtensionName;
+};
+
+export const ExtensionsGetVisibilityPathParams = Schema.Struct({
+  owner: Handle,
+  type: ExtensionTypePlural,
+  name: ExtensionName,
+});
+
 export type ExtensionsGetVisibility200 = VisibilityEvaluation;
+
 export const ExtensionsGetVisibility200 = VisibilityEvaluation;
+
 export type ExtensionsGetVisibility400 = InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const ExtensionsGetVisibility400 = Schema.Union([
   InvalidRequestErrorEncoded,
   BadRequestProblemEncoded,
 ]);
+
 export type ExtensionsGetVisibility401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ExtensionsGetVisibility401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type ExtensionsGetVisibility403 = ForbiddenErrorEncoded;
+
 export const ExtensionsGetVisibility403 = ForbiddenErrorEncoded;
+
 export type ExtensionsGetVisibility404 = NotFoundErrorEncoded;
+
 export const ExtensionsGetVisibility404 = NotFoundErrorEncoded;
+
 export type ExtensionsGetVisibility500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ExtensionsGetVisibility500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ExtensionsGetVisibility503 = ServiceUnavailableErrorEncoded;
+
 export const ExtensionsGetVisibility503 = ServiceUnavailableErrorEncoded;
+
+export type ExtensionsGetArchivalPathParams = {
+  readonly owner: Handle;
+  readonly type: ExtensionTypePlural;
+  readonly name: ExtensionName;
+};
+
+export const ExtensionsGetArchivalPathParams = Schema.Struct({
+  owner: Handle,
+  type: ExtensionTypePlural,
+  name: ExtensionName,
+});
+
 export type ExtensionsGetArchival200 = ArchivalManagementView;
+
 export const ExtensionsGetArchival200 = ArchivalManagementView;
+
 export type ExtensionsGetArchival400 = BadRequestProblemEncoded;
+
 export const ExtensionsGetArchival400 = BadRequestProblemEncoded;
+
 export type ExtensionsGetArchival401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ExtensionsGetArchival401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type ExtensionsGetArchival403 = ForbiddenErrorEncoded;
+
 export const ExtensionsGetArchival403 = ForbiddenErrorEncoded;
+
 export type ExtensionsGetArchival404 = NotFoundErrorEncoded;
+
 export const ExtensionsGetArchival404 = NotFoundErrorEncoded;
+
 export type ExtensionsGetArchival500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ExtensionsGetArchival500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ExtensionsGetArchival503 = ServiceUnavailableErrorEncoded;
+
 export const ExtensionsGetArchival503 = ServiceUnavailableErrorEncoded;
+
 export type ExtensionsPutArchivalParams = { readonly "if-match": string };
+
 export const ExtensionsPutArchivalParams = Schema.Struct({ "if-match": Schema.String });
+
+export type ExtensionsPutArchivalPathParams = {
+  readonly owner: Handle;
+  readonly type: ExtensionTypePlural;
+  readonly name: ExtensionName;
+};
+
+export const ExtensionsPutArchivalPathParams = Schema.Struct({
+  owner: Handle,
+  type: ExtensionTypePlural,
+  name: ExtensionName,
+});
+
 export type ExtensionsPutArchivalRequestJson = PutArchivalBody;
+
 export const ExtensionsPutArchivalRequestJson = PutArchivalBody;
+
 export type ExtensionsPutArchival200 = ArchivalTransition;
+
 export const ExtensionsPutArchival200 = ArchivalTransition;
+
 export type ExtensionsPutArchival400 = InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const ExtensionsPutArchival400 = Schema.Union([
   InvalidRequestErrorEncoded,
   BadRequestProblemEncoded,
 ]);
+
 export type ExtensionsPutArchival401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ExtensionsPutArchival401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type ExtensionsPutArchival403 = ForbiddenErrorEncoded;
+
 export const ExtensionsPutArchival403 = ForbiddenErrorEncoded;
+
 export type ExtensionsPutArchival404 = NotFoundErrorEncoded;
+
 export const ExtensionsPutArchival404 = NotFoundErrorEncoded;
+
 export type ExtensionsPutArchival409 = LifecycleBlockedErrorEncoded | ConflictErrorEncoded;
+
 export const ExtensionsPutArchival409 = Schema.Union([
   LifecycleBlockedErrorEncoded,
   ConflictErrorEncoded,
 ]);
+
 export type ExtensionsPutArchival412 = PreconditionFailedErrorEncoded;
+
 export const ExtensionsPutArchival412 = PreconditionFailedErrorEncoded;
+
 export type ExtensionsPutArchival500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ExtensionsPutArchival500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ExtensionsPutArchival503 = ServiceUnavailableErrorEncoded;
+
 export const ExtensionsPutArchival503 = ServiceUnavailableErrorEncoded;
+
 export type ExtensionsDeleteArchivalParams = { readonly "if-match": string };
+
 export const ExtensionsDeleteArchivalParams = Schema.Struct({ "if-match": Schema.String });
+
+export type ExtensionsDeleteArchivalPathParams = {
+  readonly owner: Handle;
+  readonly type: ExtensionTypePlural;
+  readonly name: ExtensionName;
+};
+
+export const ExtensionsDeleteArchivalPathParams = Schema.Struct({
+  owner: Handle,
+  type: ExtensionTypePlural,
+  name: ExtensionName,
+});
+
 export type ExtensionsDeleteArchival200 = ArchivalTransition;
+
 export const ExtensionsDeleteArchival200 = ArchivalTransition;
+
 export type ExtensionsDeleteArchival400 = InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const ExtensionsDeleteArchival400 = Schema.Union([
   InvalidRequestErrorEncoded,
   BadRequestProblemEncoded,
 ]);
+
 export type ExtensionsDeleteArchival401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ExtensionsDeleteArchival401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type ExtensionsDeleteArchival403 = ForbiddenErrorEncoded;
+
 export const ExtensionsDeleteArchival403 = ForbiddenErrorEncoded;
+
 export type ExtensionsDeleteArchival404 = NotFoundErrorEncoded;
+
 export const ExtensionsDeleteArchival404 = NotFoundErrorEncoded;
+
 export type ExtensionsDeleteArchival409 = LifecycleBlockedErrorEncoded | ConflictErrorEncoded;
+
 export const ExtensionsDeleteArchival409 = Schema.Union([
   LifecycleBlockedErrorEncoded,
   ConflictErrorEncoded,
 ]);
+
 export type ExtensionsDeleteArchival412 = PreconditionFailedErrorEncoded;
+
 export const ExtensionsDeleteArchival412 = PreconditionFailedErrorEncoded;
+
 export type ExtensionsDeleteArchival500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ExtensionsDeleteArchival500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ExtensionsDeleteArchival503 = ServiceUnavailableErrorEncoded;
+
 export const ExtensionsDeleteArchival503 = ServiceUnavailableErrorEncoded;
+
+export type ExtensionsGetDeprecationPathParams = {
+  readonly owner: Handle;
+  readonly type: ExtensionTypePlural;
+  readonly name: ExtensionName;
+};
+
+export const ExtensionsGetDeprecationPathParams = Schema.Struct({
+  owner: Handle,
+  type: ExtensionTypePlural,
+  name: ExtensionName,
+});
+
 export type ExtensionsGetDeprecation200 = DeprecationManagementView;
+
 export const ExtensionsGetDeprecation200 = DeprecationManagementView;
+
 export type ExtensionsGetDeprecation400 = BadRequestProblemEncoded;
+
 export const ExtensionsGetDeprecation400 = BadRequestProblemEncoded;
+
 export type ExtensionsGetDeprecation401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ExtensionsGetDeprecation401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type ExtensionsGetDeprecation403 = ForbiddenErrorEncoded;
+
 export const ExtensionsGetDeprecation403 = ForbiddenErrorEncoded;
+
 export type ExtensionsGetDeprecation404 = NotFoundErrorEncoded;
+
 export const ExtensionsGetDeprecation404 = NotFoundErrorEncoded;
+
 export type ExtensionsGetDeprecation500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ExtensionsGetDeprecation500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ExtensionsGetDeprecation503 = ServiceUnavailableErrorEncoded;
+
 export const ExtensionsGetDeprecation503 = ServiceUnavailableErrorEncoded;
+
 export type ExtensionsPutDeprecationParams = { readonly "if-match": string };
+
 export const ExtensionsPutDeprecationParams = Schema.Struct({ "if-match": Schema.String });
+
+export type ExtensionsPutDeprecationPathParams = {
+  readonly owner: Handle;
+  readonly type: ExtensionTypePlural;
+  readonly name: ExtensionName;
+};
+
+export const ExtensionsPutDeprecationPathParams = Schema.Struct({
+  owner: Handle,
+  type: ExtensionTypePlural,
+  name: ExtensionName,
+});
+
 export type ExtensionsPutDeprecationRequestJson = PutDeprecationBody;
+
 export const ExtensionsPutDeprecationRequestJson = PutDeprecationBody;
+
 export type ExtensionsPutDeprecation200 = DeprecationTransition;
+
 export const ExtensionsPutDeprecation200 = DeprecationTransition;
+
 export type ExtensionsPutDeprecation400 = InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const ExtensionsPutDeprecation400 = Schema.Union([
   InvalidRequestErrorEncoded,
   BadRequestProblemEncoded,
 ]);
+
 export type ExtensionsPutDeprecation401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ExtensionsPutDeprecation401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type ExtensionsPutDeprecation403 = ForbiddenErrorEncoded;
+
 export const ExtensionsPutDeprecation403 = ForbiddenErrorEncoded;
+
 export type ExtensionsPutDeprecation404 = NotFoundErrorEncoded;
+
 export const ExtensionsPutDeprecation404 = NotFoundErrorEncoded;
+
 export type ExtensionsPutDeprecation409 = ConflictErrorEncoded | LifecycleBlockedErrorEncoded;
+
 export const ExtensionsPutDeprecation409 = Schema.Union([
   ConflictErrorEncoded,
   LifecycleBlockedErrorEncoded,
 ]);
+
 export type ExtensionsPutDeprecation412 = PreconditionFailedErrorEncoded;
+
 export const ExtensionsPutDeprecation412 = PreconditionFailedErrorEncoded;
+
 export type ExtensionsPutDeprecation500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ExtensionsPutDeprecation500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ExtensionsPutDeprecation503 = ServiceUnavailableErrorEncoded;
+
 export const ExtensionsPutDeprecation503 = ServiceUnavailableErrorEncoded;
+
 export type ExtensionsDeleteDeprecationParams = { readonly "if-match": string };
+
 export const ExtensionsDeleteDeprecationParams = Schema.Struct({ "if-match": Schema.String });
+
+export type ExtensionsDeleteDeprecationPathParams = {
+  readonly owner: Handle;
+  readonly type: ExtensionTypePlural;
+  readonly name: ExtensionName;
+};
+
+export const ExtensionsDeleteDeprecationPathParams = Schema.Struct({
+  owner: Handle,
+  type: ExtensionTypePlural,
+  name: ExtensionName,
+});
+
 export type ExtensionsDeleteDeprecation200 = DeprecationTransition;
+
 export const ExtensionsDeleteDeprecation200 = DeprecationTransition;
+
 export type ExtensionsDeleteDeprecation400 = InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const ExtensionsDeleteDeprecation400 = Schema.Union([
   InvalidRequestErrorEncoded,
   BadRequestProblemEncoded,
 ]);
+
 export type ExtensionsDeleteDeprecation401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ExtensionsDeleteDeprecation401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type ExtensionsDeleteDeprecation403 = ForbiddenErrorEncoded;
+
 export const ExtensionsDeleteDeprecation403 = ForbiddenErrorEncoded;
+
 export type ExtensionsDeleteDeprecation404 = NotFoundErrorEncoded;
+
 export const ExtensionsDeleteDeprecation404 = NotFoundErrorEncoded;
+
 export type ExtensionsDeleteDeprecation409 = ConflictErrorEncoded | LifecycleBlockedErrorEncoded;
+
 export const ExtensionsDeleteDeprecation409 = Schema.Union([
   ConflictErrorEncoded,
   LifecycleBlockedErrorEncoded,
 ]);
+
 export type ExtensionsDeleteDeprecation412 = PreconditionFailedErrorEncoded;
+
 export const ExtensionsDeleteDeprecation412 = PreconditionFailedErrorEncoded;
+
 export type ExtensionsDeleteDeprecation500 =
   InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ExtensionsDeleteDeprecation500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ExtensionsDeleteDeprecation503 = ServiceUnavailableErrorEncoded;
+
 export const ExtensionsDeleteDeprecation503 = ServiceUnavailableErrorEncoded;
+
+export type ExtensionsYankVersionPathParams = {
+  readonly owner: Handle;
+  readonly type: ExtensionTypePlural;
+  readonly name: ExtensionName;
+  readonly version: Version;
+};
+
+export const ExtensionsYankVersionPathParams = Schema.Struct({
+  owner: Handle,
+  type: ExtensionTypePlural,
+  name: ExtensionName,
+  version: Version,
+});
+
 export type ExtensionsYankVersionRequestJson = YankVersionBody;
+
 export const ExtensionsYankVersionRequestJson = YankVersionBody;
+
 export type ExtensionsYankVersion200 = {
   readonly owner: Handle;
   readonly type: ExtensionType;
@@ -4075,6 +4923,7 @@ export type ExtensionsYankVersion200 = {
   readonly disposition: "changed" | "already-current";
   readonly revision: string;
 };
+
 export const ExtensionsYankVersion200 = Schema.Struct({
   owner: Handle,
   type: ExtensionType,
@@ -4102,32 +4951,61 @@ export const ExtensionsYankVersion200 = Schema.Struct({
     Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
   ),
 });
+
 export type ExtensionsYankVersion400 = InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const ExtensionsYankVersion400 = Schema.Union([
   InvalidRequestErrorEncoded,
   BadRequestProblemEncoded,
 ]);
+
 export type ExtensionsYankVersion401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ExtensionsYankVersion401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type ExtensionsYankVersion403 = ForbiddenErrorEncoded;
+
 export const ExtensionsYankVersion403 = ForbiddenErrorEncoded;
+
 export type ExtensionsYankVersion404 = NotFoundErrorEncoded;
+
 export const ExtensionsYankVersion404 = NotFoundErrorEncoded;
+
 export type ExtensionsYankVersion409 = LifecycleBlockedErrorEncoded | ConflictErrorEncoded;
+
 export const ExtensionsYankVersion409 = Schema.Union([
   LifecycleBlockedErrorEncoded,
   ConflictErrorEncoded,
 ]);
+
 export type ExtensionsYankVersion500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ExtensionsYankVersion500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ExtensionsYankVersion503 = ServiceUnavailableErrorEncoded;
+
 export const ExtensionsYankVersion503 = ServiceUnavailableErrorEncoded;
+
+export type ExtensionsUnyankVersionPathParams = {
+  readonly owner: Handle;
+  readonly type: ExtensionTypePlural;
+  readonly name: ExtensionName;
+  readonly version: Version;
+};
+
+export const ExtensionsUnyankVersionPathParams = Schema.Struct({
+  owner: Handle,
+  type: ExtensionTypePlural,
+  name: ExtensionName,
+  version: Version,
+});
+
 export type ExtensionsUnyankVersion200 = {
   readonly owner: Handle;
   readonly type: ExtensionType;
@@ -4141,6 +5019,7 @@ export type ExtensionsUnyankVersion200 = {
   readonly disposition: "changed" | "already-current";
   readonly revision: string;
 };
+
 export const ExtensionsUnyankVersion200 = Schema.Struct({
   owner: Handle,
   type: ExtensionType,
@@ -4156,43 +5035,73 @@ export const ExtensionsUnyankVersion200 = Schema.Struct({
     Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
   ),
 });
+
 export type ExtensionsUnyankVersion400 = InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const ExtensionsUnyankVersion400 = Schema.Union([
   InvalidRequestErrorEncoded,
   BadRequestProblemEncoded,
 ]);
+
 export type ExtensionsUnyankVersion401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ExtensionsUnyankVersion401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type ExtensionsUnyankVersion403 = ForbiddenErrorEncoded;
+
 export const ExtensionsUnyankVersion403 = ForbiddenErrorEncoded;
+
 export type ExtensionsUnyankVersion404 = NotFoundErrorEncoded;
+
 export const ExtensionsUnyankVersion404 = NotFoundErrorEncoded;
+
 export type ExtensionsUnyankVersion409 = LifecycleBlockedErrorEncoded | ConflictErrorEncoded;
+
 export const ExtensionsUnyankVersion409 = Schema.Union([
   LifecycleBlockedErrorEncoded,
   ConflictErrorEncoded,
 ]);
+
 export type ExtensionsUnyankVersion500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ExtensionsUnyankVersion500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ExtensionsUnyankVersion503 = ServiceUnavailableErrorEncoded;
+
 export const ExtensionsUnyankVersion503 = ServiceUnavailableErrorEncoded;
+
+export type ExtensionsYankAvailableVersionsPathParams = {
+  readonly owner: Handle;
+  readonly type: ExtensionTypePlural;
+  readonly name: ExtensionName;
+};
+
+export const ExtensionsYankAvailableVersionsPathParams = Schema.Struct({
+  owner: Handle,
+  type: ExtensionTypePlural,
+  name: ExtensionName,
+});
+
 export type ExtensionsYankAvailableVersionsRequestJson = YankAvailableVersionsBody;
+
 export const ExtensionsYankAvailableVersionsRequestJson = YankAvailableVersionsBody;
+
 export type ExtensionsYankAvailableVersions200 = {
   readonly selection: "all-available";
-  readonly affectedVersions: ReadonlyArray<Version>;
+  readonly affectedVersions: globalThis.ReadonlyArray<Version>;
   readonly futureVersionsAffected: false;
-  readonly before: ReadonlyArray<Version>;
-  readonly after: ReadonlyArray<Version>;
+  readonly before: globalThis.ReadonlyArray<Version>;
+  readonly after: globalThis.ReadonlyArray<Version>;
   readonly disposition: "changed" | "already-current";
   readonly revision: string;
 };
+
 export const ExtensionsYankAvailableVersions200 = Schema.Struct({
   selection: Schema.Literal("all-available"),
   affectedVersions: Schema.Array(Version),
@@ -4204,45 +5113,64 @@ export const ExtensionsYankAvailableVersions200 = Schema.Struct({
     Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
   ),
 });
+
 export type ExtensionsYankAvailableVersions400 =
   InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const ExtensionsYankAvailableVersions400 = Schema.Union([
   InvalidRequestErrorEncoded,
   BadRequestProblemEncoded,
 ]);
+
 export type ExtensionsYankAvailableVersions401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ExtensionsYankAvailableVersions401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type ExtensionsYankAvailableVersions403 = ForbiddenErrorEncoded;
+
 export const ExtensionsYankAvailableVersions403 = ForbiddenErrorEncoded;
+
 export type ExtensionsYankAvailableVersions404 = NotFoundErrorEncoded;
+
 export const ExtensionsYankAvailableVersions404 = NotFoundErrorEncoded;
+
 export type ExtensionsYankAvailableVersions409 =
   LifecycleBlockedErrorEncoded | ConflictErrorEncoded;
+
 export const ExtensionsYankAvailableVersions409 = Schema.Union([
   LifecycleBlockedErrorEncoded,
   ConflictErrorEncoded,
 ]);
+
 export type ExtensionsYankAvailableVersions500 =
   InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ExtensionsYankAvailableVersions500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ExtensionsYankAvailableVersions503 = ServiceUnavailableErrorEncoded;
+
 export const ExtensionsYankAvailableVersions503 = ServiceUnavailableErrorEncoded;
+
 export type ResolutionsPostResolutionsRequestJson = ResolutionMetadataRequest | ExactContentRequest;
+
 export const ResolutionsPostResolutionsRequestJson = Schema.Union([
   ResolutionMetadataRequest,
   ExactContentRequest,
 ]);
+
 export type ResolutionsPostResolutions200 = ResolutionMetadataResponse | ExactContentResponse;
+
 export const ResolutionsPostResolutions200 = Schema.Union([
   ResolutionMetadataResponse,
   ExactContentResponse,
 ]);
+
 export type ResolutionsPostResolutions400 =
   | {
       readonly code:
@@ -4250,6 +5178,7 @@ export type ResolutionsPostResolutions400 =
       readonly detail: string;
     }
   | BadRequestProblemEncoded;
+
 export const ResolutionsPostResolutions400 = Schema.Union([
   Schema.Struct({
     code: Schema.Literals([
@@ -4261,67 +5190,90 @@ export const ResolutionsPostResolutions400 = Schema.Union([
   }),
   BadRequestProblemEncoded,
 ]);
+
 export type ResolutionsPostResolutions401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const ResolutionsPostResolutions401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type ResolutionsPostResolutions413 = {
   readonly code: "request-too-large" | "response-too-large";
   readonly detail: string;
 };
+
 export const ResolutionsPostResolutions413 = Schema.Struct({
   code: Schema.Literals(["request-too-large", "response-too-large"]),
   detail: Schema.String,
 });
+
 export type ResolutionsPostResolutions500 =
   InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const ResolutionsPostResolutions500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type ResolutionsPostResolutions503 = {
   readonly code: "backend-unavailable";
   readonly detail: string;
 };
+
 export const ResolutionsPostResolutions503 = Schema.Struct({
   code: Schema.Literal("backend-unavailable"),
   detail: Schema.String,
 });
+
 export type PublishPreviewsPreviewExtensionPublishesRequestJson = PreviewPublicationSetRequest;
+
 export const PublishPreviewsPreviewExtensionPublishesRequestJson = PreviewPublicationSetRequest;
+
 export type PublishPreviewsPreviewExtensionPublishes200 = PreviewPublicationSetResponse;
+
 export const PublishPreviewsPreviewExtensionPublishes200 = PreviewPublicationSetResponse;
+
 export type PublishPreviewsPreviewExtensionPublishes400 =
   InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const PublishPreviewsPreviewExtensionPublishes400 = Schema.Union([
   InvalidRequestErrorEncoded,
   BadRequestProblemEncoded,
 ]);
+
 export type PublishPreviewsPreviewExtensionPublishes401 =
   UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const PublishPreviewsPreviewExtensionPublishes401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type PublishPreviewsPreviewExtensionPublishes413 =
   PublishPreviewBatchTooLargeHttpErrorEncoded;
+
 export const PublishPreviewsPreviewExtensionPublishes413 =
   PublishPreviewBatchTooLargeHttpErrorEncoded;
+
 export type PublishPreviewsPreviewExtensionPublishes500 =
   InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const PublishPreviewsPreviewExtensionPublishes500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type PublishPreviewsPreviewExtensionPublishes503 = ServiceUnavailableErrorEncoded;
+
 export const PublishPreviewsPreviewExtensionPublishes503 = ServiceUnavailableErrorEncoded;
+
 export type DiscoveryPostDiscoveryRequestJson = {
   readonly client: { readonly axmVersion: string };
-  readonly packages: ReadonlyArray<{
+  readonly packages: globalThis.ReadonlyArray<{
     readonly purl: string;
     readonly version: string;
-    readonly declaredExtensions: ReadonlyArray<{
+    readonly declaredExtensions: globalThis.ReadonlyArray<{
       readonly ref: ExtensionFqn;
       readonly source:
         | { readonly type: "registry"; readonly url: string }
@@ -4336,6 +5288,7 @@ export type DiscoveryPostDiscoveryRequestJson = {
     }>;
   }>;
 };
+
 export const DiscoveryPostDiscoveryRequestJson = Schema.Struct({
   client: Schema.Struct({ axmVersion: Schema.String }),
   packages: Schema.Array(
@@ -4366,12 +5319,13 @@ export const DiscoveryPostDiscoveryRequestJson = Schema.Struct({
     }),
   ).check(Schema.isMaxLength(500).annotate({ expected: "a value with a length of at most 500" })),
 });
+
 export type DiscoveryPostDiscovery200 = {
-  readonly results: ReadonlyArray<{
+  readonly results: globalThis.ReadonlyArray<{
     readonly purl: string;
     readonly version: string;
     readonly status: "resolved" | "invalid_purl";
-    readonly extensions: ReadonlyArray<{
+    readonly extensions: globalThis.ReadonlyArray<{
       readonly ref: string;
       readonly resolved: boolean;
       readonly source:
@@ -4397,12 +5351,13 @@ export type DiscoveryPostDiscovery200 = {
             }
           | { readonly type: "path"; readonly path: string };
       } | null;
-      readonly attestedBy: ReadonlyArray<"package" | "extension">;
+      readonly attestedBy: globalThis.ReadonlyArray<"package" | "extension">;
       readonly official: boolean;
       readonly packageVersionInRange: boolean;
     }>;
   }>;
 };
+
 export const DiscoveryPostDiscovery200 = Schema.Struct({
   results: Schema.Array(
     Schema.Struct({
@@ -4454,25 +5409,36 @@ export const DiscoveryPostDiscovery200 = Schema.Struct({
     }),
   ),
 });
+
 export type DiscoveryPostDiscovery400 = InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const DiscoveryPostDiscovery400 = Schema.Union([
   InvalidRequestErrorEncoded,
   BadRequestProblemEncoded,
 ]);
+
 export type DiscoveryPostDiscovery401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const DiscoveryPostDiscovery401 = Schema.Union([
   UnauthorizedErrorEncoded,
   TokenEndedErrorEncoded,
 ]);
+
 export type DiscoveryPostDiscovery413 = PayloadTooLargeErrorEncoded;
+
 export const DiscoveryPostDiscovery413 = PayloadTooLargeErrorEncoded;
+
 export type DiscoveryPostDiscovery415 = UnsupportedMediaTypeErrorEncoded;
+
 export const DiscoveryPostDiscovery415 = UnsupportedMediaTypeErrorEncoded;
+
 export type DiscoveryPostDiscovery500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const DiscoveryPostDiscovery500 = Schema.Union([
   InternalErrorEncoded,
   InternalServerErrorProblemEncoded,
 ]);
+
 export type FeedGetParams = {
   readonly show?: "all" | "following" | "yours";
   readonly type?:
@@ -4482,6 +5448,7 @@ export type FeedGetParams = {
   readonly tz?: string;
   readonly ownerText?: "true" | "false";
 };
+
 export const FeedGetParams = Schema.Struct({
   show: Schema.optionalKey(
     Schema.Literals(["all", "following", "yours"]).annotate({
@@ -4525,32 +5492,55 @@ export const FeedGetParams = Schema.Struct({
     }),
   ),
 });
+
 export type FeedGet200 = FeedPageResponse;
+
 export const FeedGet200 = FeedPageResponse;
+
 export type FeedGet400 = BadRequestProblemEncoded;
+
 export const FeedGet400 = BadRequestProblemEncoded;
+
 export type FeedGet401 = UnauthorizedErrorEncoded | TokenEndedErrorEncoded;
+
 export const FeedGet401 = Schema.Union([UnauthorizedErrorEncoded, TokenEndedErrorEncoded]);
+
 export type FeedGet403 = ForbiddenErrorEncoded;
+
 export const FeedGet403 = ForbiddenErrorEncoded;
+
 export type FeedGet404 = NotFoundErrorEncoded;
+
 export const FeedGet404 = NotFoundErrorEncoded;
+
 export type FeedGet500 = InternalErrorEncoded | InternalServerErrorProblemEncoded;
+
 export const FeedGet500 = Schema.Union([InternalErrorEncoded, InternalServerErrorProblemEncoded]);
+
 export type FeedGet503 = ServiceUnavailableErrorEncoded;
+
 export const FeedGet503 = ServiceUnavailableErrorEncoded;
+
 export type HealthGetShallowHealth200 = { readonly status: "pass" | "warn" | "fail" };
+
 export const HealthGetShallowHealth200 = Schema.Struct({
   status: Schema.Literals(["pass", "warn", "fail"]),
 });
+
 export type HealthGetShallowHealth400 = BadRequestProblemEncoded;
+
 export const HealthGetShallowHealth400 = BadRequestProblemEncoded;
+
 export type HealthGetShallowHealth500 = InternalServerErrorProblemEncoded;
+
 export const HealthGetShallowHealth500 = InternalServerErrorProblemEncoded;
+
 export type HealthGetDeepHealthParams = { readonly "x-health-key"?: string };
+
 export const HealthGetDeepHealthParams = Schema.Struct({
   "x-health-key": Schema.optionalKey(Schema.String),
 });
+
 export type HealthGetDeepHealth200 = {
   readonly status: "pass" | "warn" | "fail";
   readonly serviceId?: string | null;
@@ -4560,7 +5550,7 @@ export type HealthGetDeepHealth200 = {
   readonly environment?: string | null;
   readonly region?: string | null;
   readonly checks?: {
-    readonly [x: string]: ReadonlyArray<{
+    readonly [x: string]: globalThis.ReadonlyArray<{
       readonly componentName: string;
       readonly componentType: "datastore" | "system" | "component";
       readonly measurementName: string;
@@ -4575,6 +5565,7 @@ export type HealthGetDeepHealth200 = {
   } | null;
   readonly output?: string | null;
 };
+
 export const HealthGetDeepHealth200 = Schema.Struct({
   status: Schema.Literals(["pass", "warn", "fail"]),
   serviceId: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
@@ -4609,10 +5600,15 @@ export const HealthGetDeepHealth200 = Schema.Struct({
   ),
   output: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
 });
+
 export type HealthGetDeepHealth400 = BadRequestProblemEncoded;
+
 export const HealthGetDeepHealth400 = BadRequestProblemEncoded;
+
 export type HealthGetDeepHealth500 = InternalServerErrorProblemEncoded;
+
 export const HealthGetDeepHealth500 = InternalServerErrorProblemEncoded;
+
 export type HealthGetDeepHealth503 = {
   readonly status: "pass" | "warn" | "fail";
   readonly serviceId?: string | null;
@@ -4622,7 +5618,7 @@ export type HealthGetDeepHealth503 = {
   readonly environment?: string | null;
   readonly region?: string | null;
   readonly checks?: {
-    readonly [x: string]: ReadonlyArray<{
+    readonly [x: string]: globalThis.ReadonlyArray<{
       readonly componentName: string;
       readonly componentType: "datastore" | "system" | "component";
       readonly measurementName: string;
@@ -4637,6 +5633,7 @@ export type HealthGetDeepHealth503 = {
   } | null;
   readonly output?: string | null;
 };
+
 export const HealthGetDeepHealth503 = Schema.Struct({
   status: Schema.Literals(["pass", "warn", "fail"]),
   serviceId: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
@@ -4671,10 +5668,12 @@ export const HealthGetDeepHealth503 = Schema.Struct({
   ),
   output: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
 });
+
 export type SecretScanningReportAlertParams = {
   readonly "github-public-key-identifier"?: string;
   readonly "github-public-key-signature"?: string;
 };
+
 export const SecretScanningReportAlertParams = Schema.Struct({
   "github-public-key-identifier": Schema.optionalKey(
     Schema.String.annotate({
@@ -4687,26 +5686,52 @@ export const SecretScanningReportAlertParams = Schema.Struct({
     }),
   ),
 });
+
 export type SecretScanningReportAlertRequestJson = string;
+
 export const SecretScanningReportAlertRequestJson = Schema.String;
-export type SecretScanningReportAlert200 = ReadonlyArray<SecretScanningLabel>;
+
+export type SecretScanningReportAlert200 = globalThis.ReadonlyArray<SecretScanningLabel>;
+
 export const SecretScanningReportAlert200 = Schema.Array(SecretScanningLabel);
+
 export type SecretScanningReportAlert400 = InvalidRequestErrorEncoded | BadRequestProblemEncoded;
+
 export const SecretScanningReportAlert400 = Schema.Union([
   InvalidRequestErrorEncoded,
   BadRequestProblemEncoded,
 ]);
+
 export type SecretScanningReportAlert401 = UnauthorizedErrorEncoded;
+
 export const SecretScanningReportAlert401 = UnauthorizedErrorEncoded;
+
 export type SecretScanningReportAlert500 = InternalServerErrorProblemEncoded;
+
 export const SecretScanningReportAlert500 = InternalServerErrorProblemEncoded;
+
 export type SecretScanningReportAlert503 = ServiceUnavailableErrorEncoded;
+
 export const SecretScanningReportAlert503 = ServiceUnavailableErrorEncoded;
+
+export type ProblemsGetPathParams = { readonly code: string };
+
+export const ProblemsGetPathParams = Schema.Struct({
+  code: Schema.String.annotate({
+    description: "A native problem type identifier or a product reason code.",
+  }),
+});
+
 export type ProblemsGet400 = BadRequestProblemEncoded;
+
 export const ProblemsGet400 = BadRequestProblemEncoded;
+
 export type ProblemsGet404 = NotFoundErrorEncoded;
+
 export const ProblemsGet404 = NotFoundErrorEncoded;
+
 export type ProblemsGet500 = InternalServerErrorProblemEncoded;
+
 export const ProblemsGet500 = InternalServerErrorProblemEncoded;
 
 export interface OperationConfig {
@@ -4782,10 +5807,42 @@ export const make = <E, R>(
             )
         : (request) => Effect.flatMap(httpClient.execute(request), withOptionalResponse);
     };
-  const __encodePathParam = encodeURIComponent;
+  const __encodePathParam = (
+    name: string,
+    value: unknown,
+    style: "simple" | "label" | "matrix",
+    explode: boolean,
+  ): string => {
+    const encode = (value: unknown): string => {
+      if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
+        throw new TypeError("Path parameters must be scalars or arrays of scalars");
+      }
+      return encodeURIComponent(String(value)).replace(
+        /[!'()*]/g,
+        (char) => "%" + char.charCodeAt(0).toString(16).toUpperCase(),
+      );
+    };
+    const values = Array.isArray(value) ? value.map(encode) : [encode(value)];
+    if (values.length === 0) throw new TypeError("Path parameter arrays must be non-empty");
+    switch (style) {
+      case "simple": {
+        const result = values.join(",");
+        if (result === "") throw new TypeError("Path parameters must be non-empty");
+        return result;
+      }
+      case "label":
+        return "." + values.join(explode ? "." : ",");
+      case "matrix": {
+        const prefix = ";" + encode(name);
+        return explode
+          ? values.map((value) => prefix + (value === "" ? "" : "=" + value)).join("")
+          : prefix + "=" + values.join(",");
+      }
+    }
+  };
   const __makePathRequest = (
     method: (url: string) => HttpClientRequest.HttpClientRequest,
-    parameters: ReadonlyArray<string>,
+    parameters: ReadonlyArray<unknown>,
     getPath: () => string,
   ) =>
     Effect.suspend(() => {
@@ -4799,7 +5856,12 @@ export const make = <E, R>(
             }),
           }),
         );
-      if (parameters.some((value) => value === "" || /^(?:\.|%2e){1,2}$/i.test(value))) {
+      if (
+        parameters.some(
+          (value) =>
+            typeof value === "string" && (value === "" || /^(?:\.|%2e){1,2}$/i.test(value)),
+        )
+      ) {
         return fail("Path parameters must be non-empty and cannot be dot segments");
       }
       let path: string;
@@ -4947,7 +6009,7 @@ export const make = <E, R>(
       __makePathRequest(
         HttpClientRequest.delete,
         [tokenId],
-        () => "/v1/tokens/" + __encodePathParam(tokenId) + "",
+        () => "/v1/tokens/" + __encodePathParam("tokenId", tokenId, "simple", false) + "",
       ).pipe(
         Effect.flatMap((request) =>
           request.pipe(
@@ -4969,7 +6031,7 @@ export const make = <E, R>(
       __makePathRequest(
         HttpClientRequest.get,
         [handle],
-        () => "/v1/owners/" + __encodePathParam(handle) + "",
+        () => "/v1/owners/" + __encodePathParam("handle", handle, "simple", false) + "",
       ).pipe(
         Effect.flatMap((request) =>
           request.pipe(
@@ -4994,7 +6056,7 @@ export const make = <E, R>(
       __makePathRequest(
         HttpClientRequest.get,
         [owner],
-        () => "/v1/extensions/" + __encodePathParam(owner) + "",
+        () => "/v1/extensions/" + __encodePathParam("owner", owner, "simple", false) + "",
       ).pipe(
         Effect.flatMap((request) =>
           request.pipe(
@@ -5023,7 +6085,12 @@ export const make = <E, R>(
       __makePathRequest(
         HttpClientRequest.get,
         [owner, type],
-        () => "/v1/extensions/" + __encodePathParam(owner) + "/" + __encodePathParam(type) + "",
+        () =>
+          "/v1/extensions/" +
+          __encodePathParam("owner", owner, "simple", false) +
+          "/" +
+          __encodePathParam("type", type, "simple", false) +
+          "",
       ).pipe(
         Effect.flatMap((request) =>
           request.pipe(
@@ -5051,11 +6118,11 @@ export const make = <E, R>(
         [owner, type, name],
         () =>
           "/v1/extensions/" +
-          __encodePathParam(owner) +
+          __encodePathParam("owner", owner, "simple", false) +
           "/" +
-          __encodePathParam(type) +
+          __encodePathParam("type", type, "simple", false) +
           "/" +
-          __encodePathParam(name) +
+          __encodePathParam("name", name, "simple", false) +
           "",
       ).pipe(
         Effect.flatMap((request) =>
@@ -5082,11 +6149,11 @@ export const make = <E, R>(
         [owner, type, name],
         () =>
           "/v1/extensions/" +
-          __encodePathParam(owner) +
+          __encodePathParam("owner", owner, "simple", false) +
           "/" +
-          __encodePathParam(type) +
+          __encodePathParam("type", type, "simple", false) +
           "/" +
-          __encodePathParam(name) +
+          __encodePathParam("name", name, "simple", false) +
           "",
       ).pipe(
         Effect.flatMap((request) =>
@@ -5118,11 +6185,11 @@ export const make = <E, R>(
         [owner, type, name],
         () =>
           "/v1/extensions/" +
-          __encodePathParam(owner) +
+          __encodePathParam("owner", owner, "simple", false) +
           "/" +
-          __encodePathParam(type) +
+          __encodePathParam("type", type, "simple", false) +
           "/" +
-          __encodePathParam(name) +
+          __encodePathParam("name", name, "simple", false) +
           "",
       ).pipe(
         Effect.flatMap((request) =>
@@ -5159,13 +6226,13 @@ export const make = <E, R>(
         [owner, type, name, version],
         () =>
           "/v1/extensions/" +
-          __encodePathParam(owner) +
+          __encodePathParam("owner", owner, "simple", false) +
           "/" +
-          __encodePathParam(type) +
+          __encodePathParam("type", type, "simple", false) +
           "/" +
-          __encodePathParam(name) +
+          __encodePathParam("name", name, "simple", false) +
           "/" +
-          __encodePathParam(version) +
+          __encodePathParam("version", version, "simple", false) +
           "",
       ).pipe(
         Effect.flatMap((request) =>
@@ -5199,13 +6266,13 @@ export const make = <E, R>(
         [owner, type, name, version],
         () =>
           "/v1/extensions/" +
-          __encodePathParam(owner) +
+          __encodePathParam("owner", owner, "simple", false) +
           "/" +
-          __encodePathParam(type) +
+          __encodePathParam("type", type, "simple", false) +
           "/" +
-          __encodePathParam(name) +
+          __encodePathParam("name", name, "simple", false) +
           "/" +
-          __encodePathParam(version) +
+          __encodePathParam("version", version, "simple", false) +
           "",
       ).pipe(
         Effect.flatMap((request) =>
@@ -5252,13 +6319,13 @@ export const make = <E, R>(
         [owner, type, name, version],
         () =>
           "/v1/extensions/" +
-          __encodePathParam(owner) +
+          __encodePathParam("owner", owner, "simple", false) +
           "/" +
-          __encodePathParam(type) +
+          __encodePathParam("type", type, "simple", false) +
           "/" +
-          __encodePathParam(name) +
+          __encodePathParam("name", name, "simple", false) +
           "/" +
-          __encodePathParam(version) +
+          __encodePathParam("version", version, "simple", false) +
           "/archive",
       ).pipe(
         Effect.flatMap((request) =>
@@ -5288,13 +6355,13 @@ export const make = <E, R>(
           [owner, type, name, version],
           () =>
             "/v1/extensions/" +
-            __encodePathParam(owner) +
+            __encodePathParam("owner", owner, "simple", false) +
             "/" +
-            __encodePathParam(type) +
+            __encodePathParam("type", type, "simple", false) +
             "/" +
-            __encodePathParam(name) +
+            __encodePathParam("name", name, "simple", false) +
             "/" +
-            __encodePathParam(version) +
+            __encodePathParam("version", version, "simple", false) +
             "/archive",
         ).pipe(Effect.map((request) => request.pipe(binaryRequest))),
       ),
@@ -5309,11 +6376,11 @@ export const make = <E, R>(
         [owner, type, name],
         () =>
           "/v1/extensions/" +
-          __encodePathParam(owner) +
+          __encodePathParam("owner", owner, "simple", false) +
           "/" +
-          __encodePathParam(type) +
+          __encodePathParam("type", type, "simple", false) +
           "/" +
-          __encodePathParam(name) +
+          __encodePathParam("name", name, "simple", false) +
           "/visibility",
       ).pipe(
         Effect.flatMap((request) =>
@@ -5349,11 +6416,11 @@ export const make = <E, R>(
         [owner, type, name],
         () =>
           "/v1/extensions/" +
-          __encodePathParam(owner) +
+          __encodePathParam("owner", owner, "simple", false) +
           "/" +
-          __encodePathParam(type) +
+          __encodePathParam("type", type, "simple", false) +
           "/" +
-          __encodePathParam(name) +
+          __encodePathParam("name", name, "simple", false) +
           "/archival",
       ).pipe(
         Effect.flatMap((request) =>
@@ -5384,11 +6451,11 @@ export const make = <E, R>(
         [owner, type, name],
         () =>
           "/v1/extensions/" +
-          __encodePathParam(owner) +
+          __encodePathParam("owner", owner, "simple", false) +
           "/" +
-          __encodePathParam(type) +
+          __encodePathParam("type", type, "simple", false) +
           "/" +
-          __encodePathParam(name) +
+          __encodePathParam("name", name, "simple", false) +
           "/archival",
       ).pipe(
         Effect.flatMap((request) =>
@@ -5423,11 +6490,11 @@ export const make = <E, R>(
         [owner, type, name],
         () =>
           "/v1/extensions/" +
-          __encodePathParam(owner) +
+          __encodePathParam("owner", owner, "simple", false) +
           "/" +
-          __encodePathParam(type) +
+          __encodePathParam("type", type, "simple", false) +
           "/" +
-          __encodePathParam(name) +
+          __encodePathParam("name", name, "simple", false) +
           "/archival",
       ).pipe(
         Effect.flatMap((request) =>
@@ -5461,11 +6528,11 @@ export const make = <E, R>(
         [owner, type, name],
         () =>
           "/v1/extensions/" +
-          __encodePathParam(owner) +
+          __encodePathParam("owner", owner, "simple", false) +
           "/" +
-          __encodePathParam(type) +
+          __encodePathParam("type", type, "simple", false) +
           "/" +
-          __encodePathParam(name) +
+          __encodePathParam("name", name, "simple", false) +
           "/deprecation",
       ).pipe(
         Effect.flatMap((request) =>
@@ -5496,11 +6563,11 @@ export const make = <E, R>(
         [owner, type, name],
         () =>
           "/v1/extensions/" +
-          __encodePathParam(owner) +
+          __encodePathParam("owner", owner, "simple", false) +
           "/" +
-          __encodePathParam(type) +
+          __encodePathParam("type", type, "simple", false) +
           "/" +
-          __encodePathParam(name) +
+          __encodePathParam("name", name, "simple", false) +
           "/deprecation",
       ).pipe(
         Effect.flatMap((request) =>
@@ -5535,11 +6602,11 @@ export const make = <E, R>(
         [owner, type, name],
         () =>
           "/v1/extensions/" +
-          __encodePathParam(owner) +
+          __encodePathParam("owner", owner, "simple", false) +
           "/" +
-          __encodePathParam(type) +
+          __encodePathParam("type", type, "simple", false) +
           "/" +
-          __encodePathParam(name) +
+          __encodePathParam("name", name, "simple", false) +
           "/deprecation",
       ).pipe(
         Effect.flatMap((request) =>
@@ -5598,13 +6665,13 @@ export const make = <E, R>(
         [owner, type, name, version],
         () =>
           "/v1/extensions/" +
-          __encodePathParam(owner) +
+          __encodePathParam("owner", owner, "simple", false) +
           "/" +
-          __encodePathParam(type) +
+          __encodePathParam("type", type, "simple", false) +
           "/" +
-          __encodePathParam(name) +
+          __encodePathParam("name", name, "simple", false) +
           "/" +
-          __encodePathParam(version) +
+          __encodePathParam("version", version, "simple", false) +
           "/yank",
       ).pipe(
         Effect.flatMap((request) =>
@@ -5638,13 +6705,13 @@ export const make = <E, R>(
         [owner, type, name, version],
         () =>
           "/v1/extensions/" +
-          __encodePathParam(owner) +
+          __encodePathParam("owner", owner, "simple", false) +
           "/" +
-          __encodePathParam(type) +
+          __encodePathParam("type", type, "simple", false) +
           "/" +
-          __encodePathParam(name) +
+          __encodePathParam("name", name, "simple", false) +
           "/" +
-          __encodePathParam(version) +
+          __encodePathParam("version", version, "simple", false) +
           "/yank",
       ).pipe(
         Effect.flatMap((request) =>
@@ -5676,11 +6743,11 @@ export const make = <E, R>(
         [owner, type, name],
         () =>
           "/v1/extensions/" +
-          __encodePathParam(owner) +
+          __encodePathParam("owner", owner, "simple", false) +
           "/" +
-          __encodePathParam(type) +
+          __encodePathParam("type", type, "simple", false) +
           "/" +
-          __encodePathParam(name) +
+          __encodePathParam("name", name, "simple", false) +
           "/versions/yank",
       ).pipe(
         Effect.flatMap((request) =>
@@ -5864,7 +6931,7 @@ export const make = <E, R>(
       __makePathRequest(
         HttpClientRequest.get,
         [code],
-        () => "/v1/problems/" + __encodePathParam(code) + "",
+        () => "/v1/problems/" + __encodePathParam("code", code, "simple", false) + "",
       ).pipe(
         Effect.flatMap((request) =>
           request.pipe(
@@ -5885,6 +6952,8 @@ export const make = <E, R>(
 export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> {
   readonly httpClient: HttpClient.HttpClient.With<E, R>;
   /**
+   * Get registry service metadata
+   *
    * Returns service metadata and documentation entrypoints when docs are enabled.
    */
   readonly MetaGet: {
@@ -5941,6 +7010,8 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
     >;
   };
   /**
+   * Exchange OAuth grant for access token
+   *
    * Issues a signed-in session's token pair for an authorization code, device code, or refresh token. With the RFC 8693 token-exchange grant, exchanges a GitHub Actions ID token that a trusted publisher trusts for a short-lived workload token with no refresh token; every refusal of the subject token is the same `invalid_grant`.
    */
   readonly AuthExchangeToken: {
@@ -6034,6 +7105,8 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
     >;
   };
   /**
+   * List access tokens
+   *
    * Lists the authenticated principal's access tokens, newest first. Returns one page: the items, a `cursor` for the next page (null on the last page), and `hasMore`. Pass `cursor` back unchanged to continue; `limit` is 1–100 and defaults to 50.
    */
   readonly TokensList: {
@@ -6073,6 +7146,8 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
     >;
   };
   /**
+   * Create scoped access token
+   *
    * Token creation is browser-only: a person creates a token in AgentXM settings after confirming it's them. Every Registry credential is refused with 403 `browser_session_required`, and `details.settingsUrl` names the settings page where the person can create one.
    */
   readonly TokensCreate: {
@@ -6112,11 +7187,13 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
     >;
   };
   /**
+   * Revoke access token
+   *
    * Revokes the access token identified by tokenId.
    */
   readonly TokensDelete: {
     <Config extends OperationConfig | undefined = undefined>(
-      tokenId: string,
+      tokenId: (typeof TokensDeletePathParams.Encoded)["tokenId"],
       options: { readonly config: Config },
     ): Effect.Effect<
       WithOptionalResponse<void, Config>,
@@ -6131,7 +7208,7 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      tokenId: string,
+      tokenId: (typeof TokensDeletePathParams.Encoded)["tokenId"],
       options: { readonly config?: Config | undefined } | undefined,
     ): Effect.Effect<
       WithOptionalResponse<void, Config | undefined>,
@@ -6147,11 +7224,13 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
     >;
   };
   /**
+   * Get owner
+   *
    * Returns a minimal public owner summary, or the authenticated user's own active owner summary. Managed individual owners remain hidden from other callers.
    */
   readonly OwnersGetOwner: {
     <Config extends OperationConfig | undefined = undefined>(
-      handle: string,
+      handle: (typeof OwnersGetOwnerPathParams.Encoded)["handle"],
       options: { readonly config: Config },
     ): Effect.Effect<
       WithOptionalResponse<OwnersGetOwner200, Config>,
@@ -6166,7 +7245,7 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      handle: string,
+      handle: (typeof OwnersGetOwnerPathParams.Encoded)["handle"],
       options: { readonly config?: Config | undefined } | undefined,
     ): Effect.Effect<
       WithOptionalResponse<OwnersGetOwner200, Config | undefined>,
@@ -6182,11 +7261,13 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
     >;
   };
   /**
+   * List owner extensions
+   *
    * Lists an owner's public extensions by type, then name. Returns one page: the items, a `cursor` for the next page (null on the last page), and `hasMore`. Pass `cursor` back unchanged to continue; `limit` is 1–100 and defaults to 50.
    */
   readonly ExtensionsListByOwner: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
+      owner: (typeof ExtensionsListByOwnerPathParams.Encoded)["owner"],
       options: {
         readonly params?: typeof ExtensionsListByOwnerParams.Encoded | undefined;
         readonly config: Config;
@@ -6203,7 +7284,7 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
+      owner: (typeof ExtensionsListByOwnerPathParams.Encoded)["owner"],
       options:
         | {
             readonly params?: typeof ExtensionsListByOwnerParams.Encoded | undefined;
@@ -6223,12 +7304,14 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
     >;
   };
   /**
+   * List owner extensions by type
+   *
    * Lists an owner's public extensions of one type by name; `filter[name]` narrows to one exact name. Returns one page: the items, a `cursor` for the next page (null on the last page), and `hasMore`. Pass `cursor` back unchanged to continue; `limit` is 1–100 and defaults to 50.
    */
   readonly ExtensionsListByType: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
+      owner: (typeof ExtensionsListByTypePathParams.Encoded)["owner"],
+      type: (typeof ExtensionsListByTypePathParams.Encoded)["type"],
       options: {
         readonly params?: typeof ExtensionsListByTypeParams.Encoded | undefined;
         readonly config: Config;
@@ -6245,8 +7328,8 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
+      owner: (typeof ExtensionsListByTypePathParams.Encoded)["owner"],
+      type: (typeof ExtensionsListByTypePathParams.Encoded)["type"],
       options:
         | {
             readonly params?: typeof ExtensionsListByTypeParams.Encoded | undefined;
@@ -6270,9 +7353,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
    */
   readonly ExtensionsGet: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsGetPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsGetPathParams.Encoded)["type"],
+      name: (typeof ExtensionsGetPathParams.Encoded)["name"],
       options: { readonly config: Config },
     ): Effect.Effect<
       WithOptionalResponse<ExtensionsGet200 | void, Config>,
@@ -6288,9 +7371,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsGetPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsGetPathParams.Encoded)["type"],
+      name: (typeof ExtensionsGetPathParams.Encoded)["name"],
       options: { readonly config?: Config | undefined } | undefined,
     ): Effect.Effect<
       WithOptionalResponse<ExtensionsGet200 | void, Config | undefined>,
@@ -6311,9 +7394,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
    */
   readonly ExtensionsHead: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsHeadPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsHeadPathParams.Encoded)["type"],
+      name: (typeof ExtensionsHeadPathParams.Encoded)["name"],
       options: { readonly config: Config },
     ): Effect.Effect<
       WithOptionalResponse<void, Config>,
@@ -6329,9 +7412,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsHeadPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsHeadPathParams.Encoded)["type"],
+      name: (typeof ExtensionsHeadPathParams.Encoded)["name"],
       options: { readonly config?: Config | undefined } | undefined,
     ): Effect.Effect<
       WithOptionalResponse<void, Config | undefined>,
@@ -6352,9 +7435,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
    */
   readonly ExtensionsUpdateVisibility: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsUpdateVisibilityPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsUpdateVisibilityPathParams.Encoded)["type"],
+      name: (typeof ExtensionsUpdateVisibilityPathParams.Encoded)["name"],
       options: {
         readonly params: typeof ExtensionsUpdateVisibilityParams.Encoded;
         readonly payload: typeof ExtensionsUpdateVisibilityRequestJson.Encoded;
@@ -6377,9 +7460,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsUpdateVisibilityPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsUpdateVisibilityPathParams.Encoded)["type"],
+      name: (typeof ExtensionsUpdateVisibilityPathParams.Encoded)["name"],
       options: {
         readonly params: typeof ExtensionsUpdateVisibilityParams.Encoded;
         readonly payload: typeof ExtensionsUpdateVisibilityRequestJson.Encoded;
@@ -6407,10 +7490,10 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
    */
   readonly ExtensionsGetVersion: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
-      version: string,
+      owner: (typeof ExtensionsGetVersionPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsGetVersionPathParams.Encoded)["type"],
+      name: (typeof ExtensionsGetVersionPathParams.Encoded)["name"],
+      version: (typeof ExtensionsGetVersionPathParams.Encoded)["version"],
       options: { readonly config: Config },
     ): Effect.Effect<
       WithOptionalResponse<ExtensionsGetVersion200 | void, Config>,
@@ -6427,10 +7510,10 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
-      version: string,
+      owner: (typeof ExtensionsGetVersionPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsGetVersionPathParams.Encoded)["type"],
+      name: (typeof ExtensionsGetVersionPathParams.Encoded)["name"],
+      version: (typeof ExtensionsGetVersionPathParams.Encoded)["version"],
       options: { readonly config?: Config | undefined } | undefined,
     ): Effect.Effect<
       WithOptionalResponse<ExtensionsGetVersion200 | void, Config | undefined>,
@@ -6452,10 +7535,10 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
    */
   readonly ExtensionsPublishVersion: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
-      version: string,
+      owner: (typeof ExtensionsPublishVersionPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsPublishVersionPathParams.Encoded)["type"],
+      name: (typeof ExtensionsPublishVersionPathParams.Encoded)["name"],
+      version: (typeof ExtensionsPublishVersionPathParams.Encoded)["version"],
       options: {
         readonly params: typeof ExtensionsPublishVersionParams.Encoded;
         readonly config: Config;
@@ -6479,10 +7562,10 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
-      version: string,
+      owner: (typeof ExtensionsPublishVersionPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsPublishVersionPathParams.Encoded)["type"],
+      name: (typeof ExtensionsPublishVersionPathParams.Encoded)["name"],
+      version: (typeof ExtensionsPublishVersionPathParams.Encoded)["version"],
       options: {
         readonly params: typeof ExtensionsPublishVersionParams.Encoded;
         readonly config?: Config | undefined;
@@ -6514,10 +7597,10 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
    */
   readonly ExtensionsDownloadArchive: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
-      version: string,
+      owner: (typeof ExtensionsDownloadArchivePathParams.Encoded)["owner"],
+      type: (typeof ExtensionsDownloadArchivePathParams.Encoded)["type"],
+      name: (typeof ExtensionsDownloadArchivePathParams.Encoded)["name"],
+      version: (typeof ExtensionsDownloadArchivePathParams.Encoded)["version"],
       options: { readonly config: Config },
     ): Effect.Effect<
       WithOptionalResponse<Uint8Array | void, Config>,
@@ -6534,10 +7617,10 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
-      version: string,
+      owner: (typeof ExtensionsDownloadArchivePathParams.Encoded)["owner"],
+      type: (typeof ExtensionsDownloadArchivePathParams.Encoded)["type"],
+      name: (typeof ExtensionsDownloadArchivePathParams.Encoded)["name"],
+      version: (typeof ExtensionsDownloadArchivePathParams.Encoded)["version"],
       options: { readonly config?: Config | undefined } | undefined,
     ): Effect.Effect<
       WithOptionalResponse<Uint8Array | void, Config | undefined>,
@@ -6558,19 +7641,19 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
    * Download extension archive
    */
   readonly ExtensionsDownloadArchiveStream: (
-    owner: string,
-    type: string,
-    name: string,
-    version: string,
+    owner: (typeof ExtensionsDownloadArchivePathParams.Encoded)["owner"],
+    type: (typeof ExtensionsDownloadArchivePathParams.Encoded)["type"],
+    name: (typeof ExtensionsDownloadArchivePathParams.Encoded)["name"],
+    version: (typeof ExtensionsDownloadArchivePathParams.Encoded)["version"],
   ) => Stream.Stream<Uint8Array, E | HttpClientError.HttpClientError, R>;
   /**
    * Evaluate extension visibility
    */
   readonly ExtensionsGetVisibility: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsGetVisibilityPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsGetVisibilityPathParams.Encoded)["type"],
+      name: (typeof ExtensionsGetVisibilityPathParams.Encoded)["name"],
       options: {
         readonly params?: typeof ExtensionsGetVisibilityParams.Encoded | undefined;
         readonly config: Config;
@@ -6589,9 +7672,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsGetVisibilityPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsGetVisibilityPathParams.Encoded)["type"],
+      name: (typeof ExtensionsGetVisibilityPathParams.Encoded)["name"],
       options:
         | {
             readonly params?: typeof ExtensionsGetVisibilityParams.Encoded | undefined;
@@ -6617,9 +7700,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
    */
   readonly ExtensionsGetArchival: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsGetArchivalPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsGetArchivalPathParams.Encoded)["type"],
+      name: (typeof ExtensionsGetArchivalPathParams.Encoded)["name"],
       options: { readonly config: Config },
     ): Effect.Effect<
       WithOptionalResponse<ExtensionsGetArchival200, Config>,
@@ -6635,9 +7718,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsGetArchivalPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsGetArchivalPathParams.Encoded)["type"],
+      name: (typeof ExtensionsGetArchivalPathParams.Encoded)["name"],
       options: { readonly config?: Config | undefined } | undefined,
     ): Effect.Effect<
       WithOptionalResponse<ExtensionsGetArchival200, Config | undefined>,
@@ -6658,9 +7741,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
    */
   readonly ExtensionsPutArchival: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsPutArchivalPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsPutArchivalPathParams.Encoded)["type"],
+      name: (typeof ExtensionsPutArchivalPathParams.Encoded)["name"],
       options: {
         readonly params: typeof ExtensionsPutArchivalParams.Encoded;
         readonly payload: typeof ExtensionsPutArchivalRequestJson.Encoded;
@@ -6682,9 +7765,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsPutArchivalPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsPutArchivalPathParams.Encoded)["type"],
+      name: (typeof ExtensionsPutArchivalPathParams.Encoded)["name"],
       options: {
         readonly params: typeof ExtensionsPutArchivalParams.Encoded;
         readonly payload: typeof ExtensionsPutArchivalRequestJson.Encoded;
@@ -6711,9 +7794,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
    */
   readonly ExtensionsDeleteArchival: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsDeleteArchivalPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsDeleteArchivalPathParams.Encoded)["type"],
+      name: (typeof ExtensionsDeleteArchivalPathParams.Encoded)["name"],
       options: {
         readonly params: typeof ExtensionsDeleteArchivalParams.Encoded;
         readonly config: Config;
@@ -6734,9 +7817,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsDeleteArchivalPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsDeleteArchivalPathParams.Encoded)["type"],
+      name: (typeof ExtensionsDeleteArchivalPathParams.Encoded)["name"],
       options: {
         readonly params: typeof ExtensionsDeleteArchivalParams.Encoded;
         readonly config?: Config | undefined;
@@ -6762,9 +7845,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
    */
   readonly ExtensionsGetDeprecation: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsGetDeprecationPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsGetDeprecationPathParams.Encoded)["type"],
+      name: (typeof ExtensionsGetDeprecationPathParams.Encoded)["name"],
       options: { readonly config: Config },
     ): Effect.Effect<
       WithOptionalResponse<ExtensionsGetDeprecation200, Config>,
@@ -6780,9 +7863,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsGetDeprecationPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsGetDeprecationPathParams.Encoded)["type"],
+      name: (typeof ExtensionsGetDeprecationPathParams.Encoded)["name"],
       options: { readonly config?: Config | undefined } | undefined,
     ): Effect.Effect<
       WithOptionalResponse<ExtensionsGetDeprecation200, Config | undefined>,
@@ -6803,9 +7886,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
    */
   readonly ExtensionsPutDeprecation: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsPutDeprecationPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsPutDeprecationPathParams.Encoded)["type"],
+      name: (typeof ExtensionsPutDeprecationPathParams.Encoded)["name"],
       options: {
         readonly params: typeof ExtensionsPutDeprecationParams.Encoded;
         readonly payload: typeof ExtensionsPutDeprecationRequestJson.Encoded;
@@ -6827,9 +7910,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsPutDeprecationPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsPutDeprecationPathParams.Encoded)["type"],
+      name: (typeof ExtensionsPutDeprecationPathParams.Encoded)["name"],
       options: {
         readonly params: typeof ExtensionsPutDeprecationParams.Encoded;
         readonly payload: typeof ExtensionsPutDeprecationRequestJson.Encoded;
@@ -6856,9 +7939,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
    */
   readonly ExtensionsDeleteDeprecation: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsDeleteDeprecationPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsDeleteDeprecationPathParams.Encoded)["type"],
+      name: (typeof ExtensionsDeleteDeprecationPathParams.Encoded)["name"],
       options: {
         readonly params: typeof ExtensionsDeleteDeprecationParams.Encoded;
         readonly config: Config;
@@ -6879,9 +7962,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsDeleteDeprecationPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsDeleteDeprecationPathParams.Encoded)["type"],
+      name: (typeof ExtensionsDeleteDeprecationPathParams.Encoded)["name"],
       options: {
         readonly params: typeof ExtensionsDeleteDeprecationParams.Encoded;
         readonly config?: Config | undefined;
@@ -6907,10 +7990,10 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
    */
   readonly ExtensionsYankVersion: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
-      version: string,
+      owner: (typeof ExtensionsYankVersionPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsYankVersionPathParams.Encoded)["type"],
+      name: (typeof ExtensionsYankVersionPathParams.Encoded)["name"],
+      version: (typeof ExtensionsYankVersionPathParams.Encoded)["version"],
       options: {
         readonly payload: typeof ExtensionsYankVersionRequestJson.Encoded;
         readonly config: Config;
@@ -6930,10 +8013,10 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
-      version: string,
+      owner: (typeof ExtensionsYankVersionPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsYankVersionPathParams.Encoded)["type"],
+      name: (typeof ExtensionsYankVersionPathParams.Encoded)["name"],
+      version: (typeof ExtensionsYankVersionPathParams.Encoded)["version"],
       options: {
         readonly payload: typeof ExtensionsYankVersionRequestJson.Encoded;
         readonly config?: Config | undefined;
@@ -6958,10 +8041,10 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
    */
   readonly ExtensionsUnyankVersion: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
-      version: string,
+      owner: (typeof ExtensionsUnyankVersionPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsUnyankVersionPathParams.Encoded)["type"],
+      name: (typeof ExtensionsUnyankVersionPathParams.Encoded)["name"],
+      version: (typeof ExtensionsUnyankVersionPathParams.Encoded)["version"],
       options: { readonly config: Config },
     ): Effect.Effect<
       WithOptionalResponse<ExtensionsUnyankVersion200, Config>,
@@ -6978,10 +8061,10 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
-      version: string,
+      owner: (typeof ExtensionsUnyankVersionPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsUnyankVersionPathParams.Encoded)["type"],
+      name: (typeof ExtensionsUnyankVersionPathParams.Encoded)["name"],
+      version: (typeof ExtensionsUnyankVersionPathParams.Encoded)["version"],
       options: { readonly config?: Config | undefined } | undefined,
     ): Effect.Effect<
       WithOptionalResponse<ExtensionsUnyankVersion200, Config | undefined>,
@@ -7003,9 +8086,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
    */
   readonly ExtensionsYankAvailableVersions: {
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsYankAvailableVersionsPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsYankAvailableVersionsPathParams.Encoded)["type"],
+      name: (typeof ExtensionsYankAvailableVersionsPathParams.Encoded)["name"],
       options: {
         readonly payload: typeof ExtensionsYankAvailableVersionsRequestJson.Encoded;
         readonly config: Config;
@@ -7046,9 +8129,9 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      owner: string,
-      type: string,
-      name: string,
+      owner: (typeof ExtensionsYankAvailableVersionsPathParams.Encoded)["owner"],
+      type: (typeof ExtensionsYankAvailableVersionsPathParams.Encoded)["type"],
+      name: (typeof ExtensionsYankAvailableVersionsPathParams.Encoded)["name"],
       options: {
         readonly payload: typeof ExtensionsYankAvailableVersionsRequestJson.Encoded;
         readonly config?: Config | undefined;
@@ -7090,6 +8173,8 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
     >;
   };
   /**
+   * Select metadata or authorize exact content in a batch
+   *
    * Repeat-safe authorized query. Responses are private and must not be stored by shared caches; errors use the resolution protocol envelope.
    */
   readonly ResolutionsPostResolutions: {
@@ -7190,6 +8275,8 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
     >;
   };
   /**
+   * Discover companion extensions for packages
+   *
    * Persists submitted package metadata and resolves package and extension attestations. Accepts at most 500 packages, 500 total declared extension references, and 1048576 encoded JSON bytes per request.
    */
   readonly DiscoveryPostDiscovery: {
@@ -7225,6 +8312,8 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
     >;
   };
   /**
+   * Get your Feed
+   *
    * Returns one page of your own Feed: Activity from what you follow and from people acting on your extensions and libraries, over the last 90 days, newest first, in day sections. An interactive session reads it; a token reads it only when it carries `feed:read`, and otherwise answers `403` `insufficient_scope`. A workload has no Feed (`403` `credential_not_admitted`). While the Feed is not available to your account it answers `404`. A token sees only what it can read: its extension scopes, allowlist and Organization withdrawals narrow the page exactly as they narrow extension reads, so private subjects it does not reach are absent. Libraries read through a token as they read anonymously, so a private library's Activity is shown only to an interactive session. Owner-written text is omitted unless `ownerText=true`; then each item may carry `ownerText`, marked `untrusted_owner_text` and fenced. Page with `cursor` and `at`. Unlike other list operations, a `cursor` or `at` that cannot be read starts from the first page rather than failing, because both are bound to you and your filters.
    */
   readonly FeedGet: {
@@ -7266,6 +8355,8 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
     >;
   };
   /**
+   * Shallow health check
+   *
    * Returns pass/fail status. Public, no auth required.
    */
   readonly HealthGetShallowHealth: {
@@ -7293,6 +8384,8 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
     >;
   };
   /**
+   * Deep health check with dependency status
+   *
    * Returns IETF health+json response with per-dependency check results. Requires X-Health-Key header.
    */
   readonly HealthGetDeepHealth: {
@@ -7330,6 +8423,8 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
     >;
   };
   /**
+   * Revoke tokens found by GitHub secret scanning
+   *
    * GitHub secret scanning partner endpoint. The body is GitHub's JSON array of `{ token, type, url, source }` matches, signed over its exact bytes by a key GitHub publishes; an unsigned or badly signed alert is refused with 401 and nothing is revoked. Each live AgentXM token in a signed alert is revoked and its holder is told. The answer labels each match by the SHA-256 of its token, never the token.
    */
   readonly SecretScanningReportAlert: {
@@ -7365,11 +8460,13 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
     >;
   };
   /**
+   * Describe a Registry problem type
+   *
    * Serves the page every Registry problem `type` URI names. Unknown codes answer `404` with code `problem_not_found`.
    */
   readonly ProblemsGet: {
     <Config extends OperationConfig | undefined = undefined>(
-      code: string,
+      code: (typeof ProblemsGetPathParams.Encoded)["code"],
       options: { readonly config: Config },
     ): Effect.Effect<
       WithOptionalResponse<void, Config>,
@@ -7382,7 +8479,7 @@ export interface RegistryClient<E = HttpClientError.HttpClientError, R = never> 
       R
     >;
     <Config extends OperationConfig | undefined = undefined>(
-      code: string,
+      code: (typeof ProblemsGetPathParams.Encoded)["code"],
       options: { readonly config?: Config | undefined } | undefined,
     ): Effect.Effect<
       WithOptionalResponse<void, Config | undefined>,

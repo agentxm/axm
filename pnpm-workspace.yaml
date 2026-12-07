@@ -19,10 +19,10 @@ pmOnFail: ignore
 catalog:
   "@effect/eslint-plugin": ^0.3.2
   "@effect/language-service": ^0.87.5
-  "@effect/openapi-generator": 4.1.3
-  "@effect/platform-node": 4.1.3
+  "@effect/openapi-generator": 4.2.1
+  "@effect/platform-node": 4.2.1
   "@effect/tsgo": ^0.53.3
-  "@effect/vitest": 4.1.3
+  "@effect/vitest": 4.2.1
   "@eslint/js": ^10.0.0
   "@nx/devkit": 24.1.1
   "@nx/eslint": 24.1.1
@@ -39,7 +39,7 @@ catalog:
   allure: ^3.33.0
   allure-js-commons: ^3.14.0
   allure-vitest: ^3.14.0
-  effect: 4.1.3
+  effect: 4.2.1
   eslint: ^10.13.0
   execa: ^10.1.1
   "@fast-check/vitest": ^0.5.0
@@ -72,10 +72,16 @@ allowBuilds:
 
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
+  - "@effect/openapi-generator@4.2.1"
+  - "@effect/platform-node-shared@4.2.1"
+  - "@effect/platform-node@4.2.1"
+  - "@effect/vitest@4.2.1"
+  - "effect@4.2.1"
   - "@agentxm/*"
   - axm.sh
 
 overrides:
+  "@typescript-eslint/typescript-estree@8.73.0": 8.71.2
   glob@>=9.0.0 <14.0.6: 14.0.6
   minimatch@>=7.0.0 <11.0.10: 11.0.10
   cross-spawn@>=7.0.0 <7.1.2: 7.1.2

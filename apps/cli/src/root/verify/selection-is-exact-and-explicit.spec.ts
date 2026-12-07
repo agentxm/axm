@@ -68,7 +68,9 @@ const observedInvocation = (argv: ReadonlyArray<string>) =>
         access: (path, options) => record(path).pipe(Effect.andThen(empty.access(path, options))),
         exists: (path) => record(path).pipe(Effect.andThen(empty.exists(path))),
         glob: (pattern, options) =>
-          record(pattern).pipe(Effect.andThen(empty.glob(pattern, options))),
+          record(typeof pattern === "string" ? pattern : "<glob filter>").pipe(
+            Effect.andThen(empty.glob(pattern, options)),
+          ),
         lstat: (path) => record(path).pipe(Effect.andThen(empty.lstat(path))),
         open: (path, options) => record(path).pipe(Effect.andThen(empty.open(path, options))),
         readDirectory: (path, options) =>

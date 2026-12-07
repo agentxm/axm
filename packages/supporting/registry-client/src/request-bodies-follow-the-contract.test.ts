@@ -87,7 +87,7 @@ const admin =
   (httpClient: HttpClient.HttpClient) =>
     call(makeRegistryLifecycleClient(REGISTRY, httpClient));
 
-const ref = { owner: "@acme", type: "skills", name: "review" };
+const ref = { owner: "@acme", type: "skills", name: "review" } as const;
 
 describe("Mutating Registry calls send bodies the contract accepts strictly", () => {
   it.effect("visibility mutation", () =>

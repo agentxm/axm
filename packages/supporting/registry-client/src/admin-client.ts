@@ -26,7 +26,7 @@ import type { ArchivalView } from "@agentxm/extension-model/unstable/extensions/
 
 export interface RegistryExtensionReference {
   readonly owner: string;
-  readonly type: string;
+  readonly type: GeneratedRegistryClient.ExtensionTypePlural;
   readonly name: string;
 }
 

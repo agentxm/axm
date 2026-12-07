@@ -1,3 +1,4 @@
+// @effect-diagnostics unstableApiUsage:off — PathFilter preserves hidden-file behavior with the pinned Effect filesystem API.
 /**
  * Maven/Gradle package detector and reader for package-compatibility discovery.
  *
@@ -7,6 +8,7 @@
 
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as PathFilter from "effect/PathFilter";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
@@ -331,7 +333,7 @@ const findJarsInDir = (dirPath: string) =>
     // Keep hidden JARs eligible, as with directory listing. Native glob gives
     // deterministic names relative to this cache directory on every platform.
     return yield* fs
-      .glob("*.jar", { root: dirPath, dot: true })
+      .glob(PathFilter.select("*.jar", { dot: true }), { root: dirPath })
       .pipe(Effect.catch(() => Effect.succeed([])));
   });
 

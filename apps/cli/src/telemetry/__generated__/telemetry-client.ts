@@ -15,7 +15,7 @@ import type * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
-// non-recursive definitions
+
 export type TelemetryMetaResponse = {
   readonly ok: true;
   readonly service: "telemetry";
@@ -23,6 +23,7 @@ export type TelemetryMetaResponse = {
   readonly docs: string | null;
   readonly openapi: string | null;
 };
+
 export const TelemetryMetaResponse = Schema.Struct({
   ok: Schema.Literal(true),
   service: Schema.Literal("telemetry"),
@@ -35,17 +36,19 @@ export const TelemetryMetaResponse = Schema.Struct({
     "Service metadata and documentation entrypoints exposed by the telemetry root endpoint. Documentation URLs are null when docs are disabled for the environment.",
   identifier: "TelemetryMetaResponse",
 });
+
 export type BadRequestProblemEncoded = {
   readonly detail?: string;
   readonly instance?: string;
-  readonly errors?: ReadonlyArray<{
-    readonly path: ReadonlyArray<string | number | "Infinity" | "-Infinity" | "NaN">;
+  readonly errors?: globalThis.ReadonlyArray<{
+    readonly path: globalThis.ReadonlyArray<string | number | "Infinity" | "-Infinity" | "NaN">;
     readonly message: string;
   }>;
   readonly type: "about:blank";
   readonly status?: 400;
   readonly title?: "Bad Request";
 };
+
 export const BadRequestProblemEncoded = Schema.Struct({
   detail: Schema.optionalKey(Schema.String),
   instance: Schema.optionalKey(Schema.String),
@@ -67,6 +70,7 @@ export const BadRequestProblemEncoded = Schema.Struct({
   status: Schema.optionalKey(Schema.Literal(400)),
   title: Schema.optionalKey(Schema.Literal("Bad Request")),
 }).annotate({ identifier: "BadRequestProblemEncoded" });
+
 export type InternalServerErrorProblemEncoded = {
   readonly detail?: string;
   readonly instance?: string;
@@ -74,6 +78,7 @@ export type InternalServerErrorProblemEncoded = {
   readonly status?: 500;
   readonly title?: "Internal Server Error";
 };
+
 export const InternalServerErrorProblemEncoded = Schema.Struct({
   detail: Schema.optionalKey(Schema.String),
   instance: Schema.optionalKey(Schema.String),
@@ -81,13 +86,16 @@ export const InternalServerErrorProblemEncoded = Schema.Struct({
   status: Schema.optionalKey(Schema.Literal(500)),
   title: Schema.optionalKey(Schema.Literal("Internal Server Error")),
 }).annotate({ identifier: "InternalServerErrorProblemEncoded" });
+
 export type IsoDateTimeString = string;
+
 export const IsoDateTimeString = Schema.String.annotate({
   title: "ISO Date-Time String",
   description: "A date and time string (e.g. 2024-01-15T12:00:00.000Z).",
   format: "date-time",
   identifier: "IsoDateTimeString",
 });
+
 export type AgentId =
   | "adal"
   | "fx"
@@ -160,6 +168,7 @@ export type AgentId =
   | "claude-ai"
   | "cowork"
   | "gemini-app";
+
 export const AgentId = Schema.Literals([
   "adal",
   "fx",
@@ -238,7 +247,9 @@ export const AgentId = Schema.Literals([
   examples: ["claude-code", "codex", "cursor"],
   identifier: "AgentId",
 });
+
 export type ExtensionName = string;
+
 export const ExtensionName = Schema.String.annotate({
   title: "Extension Name",
   description:
@@ -254,516 +265,7 @@ export const ExtensionName = Schema.String.annotate({
       identifier: "ExtensionName",
     }),
   );
-export type TelemetryEvent = {
-  readonly eventId: string;
-  readonly event: string;
-  readonly distinctId: string;
-  readonly timestamp: string;
-  readonly properties?: {
-    readonly [x: string]:
-      string | number | boolean | null | ReadonlyArray<string | number | boolean | null>;
-  };
-  readonly userProperties?: {
-    readonly set?: {
-      readonly [x: string]:
-        string | number | boolean | null | ReadonlyArray<string | number | boolean | null>;
-    };
-    readonly setOnce?: {
-      readonly [x: string]:
-        string | number | boolean | null | ReadonlyArray<string | number | boolean | null>;
-    };
-  };
-  readonly groups?: { readonly [x: string]: string };
-  readonly sessionId?: string;
-  readonly anonymous?: boolean;
-};
-export const TelemetryEvent = Schema.Struct({
-  eventId: Schema.String.annotate({
-    description:
-      "Producer-assigned event identity retained across delivery retries for downstream deduplication.",
-  }).check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" })),
-  event: Schema.String.check(
-    Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
-  ).check(
-    Schema.isPattern(new globalThis.RegExp("^(?!skill_install_completed$).+$", "u")).annotate({
-      expected: "a string matching the RegExp ^(?!skill_install_completed$).+$",
-    }),
-  ),
-  distinctId: Schema.String.check(
-    Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
-  ),
-  timestamp: Schema.String.check(
-    Schema.isMinLength(1).annotate({
-      expected: "a value with a length of at least 1",
-      format: "date-time",
-    }),
-  ),
-  properties: Schema.optionalKey(
-    Schema.Record(
-      Schema.String,
-      Schema.Union([
-        Schema.String,
-        Schema.Finite,
-        Schema.Boolean,
-        Schema.Null,
-        Schema.Array(Schema.Union([Schema.String, Schema.Finite, Schema.Boolean, Schema.Null])),
-      ]).annotate({
-        title: "User Property Value",
-        description:
-          "Telemetry user property value limited to JSON primitives or flat arrays of JSON primitives.",
-      }),
-    ),
-  ),
-  userProperties: Schema.optionalKey(
-    Schema.Struct({
-      set: Schema.optionalKey(
-        Schema.Record(
-          Schema.String,
-          Schema.Union([
-            Schema.String,
-            Schema.Finite,
-            Schema.Boolean,
-            Schema.Null,
-            Schema.Array(Schema.Union([Schema.String, Schema.Finite, Schema.Boolean, Schema.Null])),
-          ]).annotate({
-            title: "User Property Value",
-            description:
-              "Telemetry user property value limited to JSON primitives or flat arrays of JSON primitives.",
-          }),
-        ),
-      ),
-      setOnce: Schema.optionalKey(
-        Schema.Record(
-          Schema.String,
-          Schema.Union([
-            Schema.String,
-            Schema.Finite,
-            Schema.Boolean,
-            Schema.Null,
-            Schema.Array(Schema.Union([Schema.String, Schema.Finite, Schema.Boolean, Schema.Null])),
-          ]).annotate({
-            title: "User Property Value",
-            description:
-              "Telemetry user property value limited to JSON primitives or flat arrays of JSON primitives.",
-          }),
-        ),
-      ),
-    }),
-  ),
-  groups: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
-  sessionId: Schema.optionalKey(Schema.String),
-  anonymous: Schema.optionalKey(Schema.Boolean),
-}).annotate({
-  title: "Telemetry Event",
-  description: "One analytics event captured by the AgentXM client or integration.",
-  identifier: "TelemetryEvent",
-});
-export type TelemetryClientContext = { readonly name: string; readonly version: string };
-export const TelemetryClientContext = Schema.Struct({
-  name: Schema.String.check(
-    Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
-  ),
-  version: Schema.String.check(
-    Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
-  ),
-}).annotate({
-  title: "Telemetry Client Context",
-  description: "Identifies the client emitting telemetry, including its name and version.",
-  identifier: "TelemetryClientContext",
-});
-export type TelemetryEventsReceipt = { readonly receipt: "received"; readonly eventCount: number };
-export const TelemetryEventsReceipt = Schema.Struct({
-  receipt: Schema.Literal("received"),
-  eventCount: Schema.Int.check(
-    Schema.isGreaterThanOrEqualTo(1).annotate({ expected: "a value greater than or equal to 1" }),
-  ).check(
-    Schema.isLessThanOrEqualTo(100).annotate({ expected: "a value less than or equal to 100" }),
-  ),
-}).annotate({
-  description:
-    "Validated and scheduled for bounded best-effort forwarding; not durable storage or provider ingestion.",
-  identifier: "TelemetryEventsReceipt",
-});
-export type TelemetryPayloadTooLargeErrorEncoded = {
-  readonly detail?: string;
-  readonly instance?: string;
-  readonly type: "https://t.agentxm.ai/problems/payload_too_large";
-  readonly status?: 413;
-  readonly title?: "Payload Too Large";
-};
-export const TelemetryPayloadTooLargeErrorEncoded = Schema.Struct({
-  detail: Schema.optionalKey(Schema.String),
-  instance: Schema.optionalKey(Schema.String),
-  type: Schema.Literal("https://t.agentxm.ai/problems/payload_too_large"),
-  status: Schema.optionalKey(Schema.Literal(413)),
-  title: Schema.optionalKey(Schema.Literal("Payload Too Large")),
-}).annotate({ identifier: "TelemetryPayloadTooLargeErrorEncoded" });
-export type TelemetryReportingClient = {
-  readonly name: string;
-  readonly version: string;
-  readonly runtime: "bun" | "node";
-  readonly runtimeVersion: string;
-  readonly platform: string;
-  readonly architecture: string;
-  readonly callerAgent?:
-    | "adal"
-    | "fx"
-    | "muse-code"
-    | "mimo-code"
-    | "coder-agents"
-    | "aider-desk"
-    | "amp"
-    | "antigravity"
-    | "antigravity-cli"
-    | "augment"
-    | "claude-code"
-    | "cline"
-    | "codearts-agent"
-    | "codebuddy"
-    | "codemaker"
-    | "codestudio"
-    | "codex"
-    | "command-code"
-    | "continue"
-    | "cortex"
-    | "crush"
-    | "cursor"
-    | "deepagents"
-    | "devin"
-    | "dexto"
-    | "droid"
-    | "firebender"
-    | "forgecode"
-    | "gemini-cli"
-    | "github-copilot-cli"
-    | "goose"
-    | "grok-cli"
-    | "hermes"
-    | "ibm-bob"
-    | "iflow-cli"
-    | "junie"
-    | "lingma"
-    | "kilo"
-    | "kimi-cli"
-    | "kiro-cli"
-    | "kode"
-    | "mcpjam"
-    | "minimax-code"
-    | "mistral-vibe"
-    | "mux"
-    | "neovate"
-    | "openclaw"
-    | "opencode"
-    | "openhands"
-    | "ona"
-    | "pi"
-    | "vscode"
-    | "pochi"
-    | "qoder"
-    | "qoder-cn"
-    | "qwen-code"
-    | "replit"
-    | "roo"
-    | "rovodev"
-    | "tabnine-cli"
-    | "trae-cn"
-    | "trae"
-    | "warp"
-    | "windsurf"
-    | "zencoder"
-    | "zed"
-    | "zenflow"
-    | "chatgpt"
-    | "claude-ai"
-    | "cowork"
-    | "gemini-app"
-    | "unknown";
-  readonly ci: boolean;
-};
-export const TelemetryReportingClient = Schema.Struct({
-  name: Schema.String.annotate({ description: "Stable client identifier, for example `cli`." })
-    .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
-    .check(
-      Schema.isMaxCodePoints(32).annotate({ expected: "a string with at most 32 code points" }),
-    )
-    .check(
-      Schema.isPattern(new globalThis.RegExp("^[a-z][a-z0-9-]*$", "u")).annotate({
-        expected: "a string matching the RegExp ^[a-z][a-z0-9-]*$",
-      }),
-    ),
-  version: Schema.String.annotate({
-    description: "Released client version; development builds carry their build suffix here.",
-  })
-    .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
-    .check(
-      Schema.isMaxCodePoints(64).annotate({ expected: "a string with at most 64 code points" }),
-    )
-    .check(
-      Schema.isPattern(new globalThis.RegExp("^[0-9A-Za-z.+-]+$", "u")).annotate({
-        expected: "a string matching the RegExp ^[0-9A-Za-z.+-]+$",
-      }),
-    ),
-  runtime: Schema.Literals(["bun", "node"]).annotate({
-    description: "JavaScript runtime executing the client.",
-  }),
-  runtimeVersion: Schema.String.annotate({
-    description: "Version of the executing runtime, or `unknown`.",
-  })
-    .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
-    .check(
-      Schema.isMaxCodePoints(64).annotate({ expected: "a string with at most 64 code points" }),
-    )
-    .check(
-      Schema.isPattern(new globalThis.RegExp("^[0-9A-Za-z.+-]+$", "u")).annotate({
-        expected: "a string matching the RegExp ^[0-9A-Za-z.+-]+$",
-      }),
-    ),
-  platform: Schema.String.annotate({
-    description: "Operating system platform identifier, for example `darwin`.",
-  })
-    .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
-    .check(
-      Schema.isMaxCodePoints(32).annotate({ expected: "a string with at most 32 code points" }),
-    )
-    .check(
-      Schema.isPattern(new globalThis.RegExp("^[a-z][a-z0-9-]*$", "u")).annotate({
-        expected: "a string matching the RegExp ^[a-z][a-z0-9-]*$",
-      }),
-    ),
-  architecture: Schema.String.annotate({
-    description: "CPU architecture identifier, for example `arm64`.",
-  })
-    .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
-    .check(
-      Schema.isMaxCodePoints(32).annotate({ expected: "a string with at most 32 code points" }),
-    )
-    .check(
-      Schema.isPattern(new globalThis.RegExp("^[a-z][a-z0-9-]*$", "u")).annotate({
-        expected: "a string matching the RegExp ^[a-z][a-z0-9-]*$",
-      }),
-    ),
-  callerAgent: Schema.optionalKey(
-    Schema.Literals([
-      "adal",
-      "fx",
-      "muse-code",
-      "mimo-code",
-      "coder-agents",
-      "aider-desk",
-      "amp",
-      "antigravity",
-      "antigravity-cli",
-      "augment",
-      "claude-code",
-      "cline",
-      "codearts-agent",
-      "codebuddy",
-      "codemaker",
-      "codestudio",
-      "codex",
-      "command-code",
-      "continue",
-      "cortex",
-      "crush",
-      "cursor",
-      "deepagents",
-      "devin",
-      "dexto",
-      "droid",
-      "firebender",
-      "forgecode",
-      "gemini-cli",
-      "github-copilot-cli",
-      "goose",
-      "grok-cli",
-      "hermes",
-      "ibm-bob",
-      "iflow-cli",
-      "junie",
-      "lingma",
-      "kilo",
-      "kimi-cli",
-      "kiro-cli",
-      "kode",
-      "mcpjam",
-      "minimax-code",
-      "mistral-vibe",
-      "mux",
-      "neovate",
-      "openclaw",
-      "opencode",
-      "openhands",
-      "ona",
-      "pi",
-      "vscode",
-      "pochi",
-      "qoder",
-      "qoder-cn",
-      "qwen-code",
-      "replit",
-      "roo",
-      "rovodev",
-      "tabnine-cli",
-      "trae-cn",
-      "trae",
-      "warp",
-      "windsurf",
-      "zencoder",
-      "zed",
-      "zenflow",
-      "chatgpt",
-      "claude-ai",
-      "cowork",
-      "gemini-app",
-      "unknown",
-    ]),
-  ),
-  ci: Schema.Boolean.annotate({
-    description: "Whether the client detected a continuous-integration host.",
-  }),
-}).annotate({
-  title: "Telemetry Reporting Client",
-  description: "Bounded facts about the client build and host that reported a failure.",
-  identifier: "TelemetryReportingClient",
-});
-export type TelemetryFailureRequest = {
-  readonly service: "registry";
-  readonly requestId?: string | null;
-  readonly status?: number | null;
-  readonly attemptCount?: number | null;
-};
-export const TelemetryFailureRequest = Schema.Struct({
-  service: Schema.Literal("registry"),
-  requestId: Schema.optionalKey(
-    Schema.Union([
-      Schema.String.annotate({ format: "uuid" }).check(
-        Schema.isPattern(
-          new globalThis.RegExp(
-            "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-            "u",
-          ),
-        ).annotate({
-          expected:
-            "a string matching the RegExp ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-        }),
-      ),
-      Schema.Null,
-    ]),
-  ),
-  status: Schema.optionalKey(
-    Schema.Union([
-      Schema.Int.check(
-        Schema.isGreaterThanOrEqualTo(100).annotate({
-          expected: "a value greater than or equal to 100",
-        }),
-      ).check(
-        Schema.isLessThanOrEqualTo(599).annotate({ expected: "a value less than or equal to 599" }),
-      ),
-      Schema.Null,
-    ]),
-  ),
-  attemptCount: Schema.optionalKey(
-    Schema.Union([
-      Schema.Int.check(
-        Schema.isGreaterThanOrEqualTo(1).annotate({
-          expected: "a value greater than or equal to 1",
-        }),
-      ).check(
-        Schema.isLessThanOrEqualTo(9007199254740991).annotate({
-          expected: "a value less than or equal to 9007199254740991",
-        }),
-      ),
-      Schema.Null,
-    ]),
-  ),
-}).annotate({
-  description:
-    "Bounded evidence from the failed Registry request attempt. Request identity is correlation, never authorization or an idempotency key.",
-  identifier: "TelemetryFailureRequest",
-});
-export type TelemetryFailureFrame = {
-  readonly module:
-    | "axm.sh"
-    | "@agentxm/registry-client"
-    | "@agentxm/registry-access"
-    | "@agentxm/registry-protocol"
-    | "@agentxm/workspace-kernel"
-    | "@agentxm/workspace-features"
-    | "@agentxm/extension-content"
-    | "@agentxm/extension-kinds"
-    | "@agentxm/extension-model"
-    | "@agentxm/host-primitives"
-    | "@agentxm/cli-maintenance";
-  readonly filename: string;
-  readonly line: number;
-  readonly column: number;
-};
-export const TelemetryFailureFrame = Schema.Struct({
-  module: Schema.Literals([
-    "axm.sh",
-    "@agentxm/registry-client",
-    "@agentxm/registry-access",
-    "@agentxm/registry-protocol",
-    "@agentxm/workspace-kernel",
-    "@agentxm/workspace-features",
-    "@agentxm/extension-content",
-    "@agentxm/extension-kinds",
-    "@agentxm/extension-model",
-    "@agentxm/host-primitives",
-    "@agentxm/cli-maintenance",
-  ]),
-  filename: Schema.String.check(
-    Schema.isMaxCodePoints(240).annotate({ expected: "a string with at most 240 code points" }),
-  ).check(
-    Schema.isPattern(
-      new globalThis.RegExp(
-        "^src\\/(?:[a-zA-Z0-9_-]+\\/)*[a-zA-Z0-9_-]+(?:\\.[a-zA-Z0-9_-]+)*\\.(?:ts|tsx|js|jsx)$",
-        "u",
-      ),
-    ).annotate({
-      expected:
-        "a string matching the RegExp ^src\\/(?:[a-zA-Z0-9_-]+\\/)*[a-zA-Z0-9_-]+(?:\\.[a-zA-Z0-9_-]+)*\\.(?:ts|tsx|js|jsx)$",
-    }),
-  ),
-  line: Schema.Int.check(
-    Schema.isGreaterThanOrEqualTo(1).annotate({ expected: "a value greater than or equal to 1" }),
-  ).check(
-    Schema.isLessThanOrEqualTo(9007199254740991).annotate({
-      expected: "a value less than or equal to 9007199254740991",
-    }),
-  ),
-  column: Schema.Int.check(
-    Schema.isGreaterThanOrEqualTo(0).annotate({ expected: "a value greater than or equal to 0" }),
-  ).check(
-    Schema.isLessThanOrEqualTo(9007199254740991).annotate({
-      expected: "a value less than or equal to 9007199254740991",
-    }),
-  ),
-}).annotate({
-  description:
-    "A source location verified against the reporting AXM build. No absolute path, function text, source excerpt, variables, or extension code is carried.",
-  identifier: "TelemetryFailureFrame",
-});
-export type TelemetryErrorReceipt = { readonly eventId: string; readonly receipt: "received" };
-export const TelemetryErrorReceipt = Schema.Struct({
-  eventId: Schema.String.annotate({
-    description: "Identity of the received report.",
-    format: "uuid",
-  }).check(
-    Schema.isPattern(
-      new globalThis.RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "u"),
-    ).annotate({
-      expected:
-        "a string matching the RegExp ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-    }),
-  ),
-  receipt: Schema.Literal("received"),
-}).annotate({
-  title: "Telemetry Error Receipt",
-  description:
-    "Synchronous receipt for a validated report. It is not durable acceptance, provider ingestion, or issue creation.",
-  identifier: "TelemetryErrorReceipt",
-});
+
 export type SkillInstallEvent = {
   readonly eventId: string;
   readonly event: "skill_install_completed";
@@ -777,7 +279,7 @@ export type SkillInstallEvent = {
     | {
         readonly scope: "project" | "user";
         readonly installKind: "install" | "reinstall";
-        readonly targetAgents: ReadonlyArray<AgentId>;
+        readonly targetAgents: globalThis.ReadonlyArray<AgentId>;
         readonly activityId?: string;
         readonly skill: {
           readonly kind: "git";
@@ -789,7 +291,7 @@ export type SkillInstallEvent = {
     | {
         readonly scope: "project" | "user";
         readonly installKind: "install" | "reinstall";
-        readonly targetAgents: ReadonlyArray<AgentId>;
+        readonly targetAgents: globalThis.ReadonlyArray<AgentId>;
         readonly activityId?: string;
         readonly skill: {
           readonly kind: "registry";
@@ -805,6 +307,7 @@ export type SkillInstallEvent = {
         };
       };
 };
+
 export const SkillInstallEvent = Schema.Struct({
   eventId: Schema.String.annotate({ format: "uuid" }).check(
     Schema.isPattern(
@@ -952,6 +455,136 @@ export const SkillInstallEvent = Schema.Struct({
     "One committed usable skill installation. Public coordinates are client assertions, not server-verified adoption.",
   identifier: "SkillInstallEvent",
 });
+
+export type TelemetryEvent = {
+  readonly eventId: string;
+  readonly event: string;
+  readonly distinctId: string;
+  readonly timestamp: string;
+  readonly properties?: {
+    readonly [x: string]:
+      string | number | boolean | null | globalThis.ReadonlyArray<string | number | boolean | null>;
+  };
+  readonly userProperties?: {
+    readonly set?: {
+      readonly [x: string]:
+        | string
+        | number
+        | boolean
+        | null
+        | globalThis.ReadonlyArray<string | number | boolean | null>;
+    };
+    readonly setOnce?: {
+      readonly [x: string]:
+        | string
+        | number
+        | boolean
+        | null
+        | globalThis.ReadonlyArray<string | number | boolean | null>;
+    };
+  };
+  readonly groups?: { readonly [x: string]: string };
+  readonly sessionId?: string;
+  readonly anonymous?: boolean;
+};
+
+export const TelemetryEvent = Schema.Struct({
+  eventId: Schema.String.annotate({
+    description:
+      "Producer-assigned event identity retained across delivery retries for downstream deduplication.",
+  }).check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" })),
+  event: Schema.String.check(
+    Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
+  ).check(
+    Schema.isPattern(new globalThis.RegExp("^(?!skill_install_completed$).+$", "u")).annotate({
+      expected: "a string matching the RegExp ^(?!skill_install_completed$).+$",
+    }),
+  ),
+  distinctId: Schema.String.check(
+    Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
+  ),
+  timestamp: Schema.String.check(
+    Schema.isMinLength(1).annotate({
+      expected: "a value with a length of at least 1",
+      format: "date-time",
+    }),
+  ),
+  properties: Schema.optionalKey(
+    Schema.Record(
+      Schema.String,
+      Schema.Union([
+        Schema.String,
+        Schema.Finite,
+        Schema.Boolean,
+        Schema.Null,
+        Schema.Array(Schema.Union([Schema.String, Schema.Finite, Schema.Boolean, Schema.Null])),
+      ]).annotate({
+        title: "User Property Value",
+        description:
+          "Telemetry user property value limited to JSON primitives or flat arrays of JSON primitives.",
+      }),
+    ),
+  ),
+  userProperties: Schema.optionalKey(
+    Schema.Struct({
+      set: Schema.optionalKey(
+        Schema.Record(
+          Schema.String,
+          Schema.Union([
+            Schema.String,
+            Schema.Finite,
+            Schema.Boolean,
+            Schema.Null,
+            Schema.Array(Schema.Union([Schema.String, Schema.Finite, Schema.Boolean, Schema.Null])),
+          ]).annotate({
+            title: "User Property Value",
+            description:
+              "Telemetry user property value limited to JSON primitives or flat arrays of JSON primitives.",
+          }),
+        ),
+      ),
+      setOnce: Schema.optionalKey(
+        Schema.Record(
+          Schema.String,
+          Schema.Union([
+            Schema.String,
+            Schema.Finite,
+            Schema.Boolean,
+            Schema.Null,
+            Schema.Array(Schema.Union([Schema.String, Schema.Finite, Schema.Boolean, Schema.Null])),
+          ]).annotate({
+            title: "User Property Value",
+            description:
+              "Telemetry user property value limited to JSON primitives or flat arrays of JSON primitives.",
+          }),
+        ),
+      ),
+    }),
+  ),
+  groups: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  sessionId: Schema.optionalKey(Schema.String),
+  anonymous: Schema.optionalKey(Schema.Boolean),
+}).annotate({
+  title: "Telemetry Event",
+  description: "One analytics event captured by the AgentXM client or integration.",
+  identifier: "TelemetryEvent",
+});
+
+export type TelemetryClientContext = { readonly name: string; readonly version: string };
+
+export const TelemetryClientContext = Schema.Struct({
+  name: Schema.String.check(
+    Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
+  ),
+  version: Schema.String.check(
+    Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }),
+  ),
+}).annotate({
+  title: "Telemetry Client Context",
+  description: "Identifies the client emitting telemetry, including its name and version.",
+  identifier: "TelemetryClientContext",
+});
+
 export type TelemetryContext = {
   readonly client: TelemetryClientContext;
   readonly os?: { readonly name: string; readonly version?: string };
@@ -1035,6 +668,7 @@ export type TelemetryContext = {
   readonly ci?: boolean;
   readonly invocationId?: string;
 };
+
 export const TelemetryContext = Schema.Struct({
   client: TelemetryClientContext,
   os: Schema.optionalKey(
@@ -1185,6 +819,406 @@ export const TelemetryContext = Schema.Struct({
   description: "Shared environment metadata attached to analytics event batches.",
   identifier: "TelemetryContext",
 });
+
+export type TelemetryEventsRequest = {
+  readonly events: globalThis.ReadonlyArray<SkillInstallEvent | TelemetryEvent>;
+  readonly sentAt?: string;
+  readonly context: TelemetryContext;
+};
+
+export const TelemetryEventsRequest = Schema.Struct({
+  events: Schema.Array(Schema.Union([SkillInstallEvent, TelemetryEvent])),
+  sentAt: Schema.optionalKey(Schema.String.annotate({ format: "date-time" })),
+  context: TelemetryContext,
+}).annotate({
+  title: "Telemetry Events Request",
+  description: "Request payload accepted by the telemetry events ingestion endpoint.",
+  identifier: "TelemetryEventsRequest",
+});
+
+export type TelemetryEventsReceipt = { readonly receipt: "received"; readonly eventCount: number };
+
+export const TelemetryEventsReceipt = Schema.Struct({
+  receipt: Schema.Literal("received"),
+  eventCount: Schema.Int.check(
+    Schema.isGreaterThanOrEqualTo(1).annotate({ expected: "a value greater than or equal to 1" }),
+  ).check(
+    Schema.isLessThanOrEqualTo(100).annotate({ expected: "a value less than or equal to 100" }),
+  ),
+}).annotate({
+  description:
+    "Validated and scheduled for bounded best-effort forwarding; not durable storage or provider ingestion.",
+  identifier: "TelemetryEventsReceipt",
+});
+
+export type TelemetryPayloadTooLargeErrorEncoded = {
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly type: "https://t.agentxm.ai/problems/payload_too_large";
+  readonly status?: 413;
+  readonly title?: "Payload Too Large";
+};
+
+export const TelemetryPayloadTooLargeErrorEncoded = Schema.Struct({
+  detail: Schema.optionalKey(Schema.String),
+  instance: Schema.optionalKey(Schema.String),
+  type: Schema.Literal("https://t.agentxm.ai/problems/payload_too_large"),
+  status: Schema.optionalKey(Schema.Literal(413)),
+  title: Schema.optionalKey(Schema.Literal("Payload Too Large")),
+}).annotate({ identifier: "TelemetryPayloadTooLargeErrorEncoded" });
+
+export type TelemetryReportingClient = {
+  readonly name: string;
+  readonly version: string;
+  readonly runtime: "bun" | "node";
+  readonly runtimeVersion: string;
+  readonly platform: string;
+  readonly architecture: string;
+  readonly callerAgent?:
+    | "adal"
+    | "fx"
+    | "muse-code"
+    | "mimo-code"
+    | "coder-agents"
+    | "aider-desk"
+    | "amp"
+    | "antigravity"
+    | "antigravity-cli"
+    | "augment"
+    | "claude-code"
+    | "cline"
+    | "codearts-agent"
+    | "codebuddy"
+    | "codemaker"
+    | "codestudio"
+    | "codex"
+    | "command-code"
+    | "continue"
+    | "cortex"
+    | "crush"
+    | "cursor"
+    | "deepagents"
+    | "devin"
+    | "dexto"
+    | "droid"
+    | "firebender"
+    | "forgecode"
+    | "gemini-cli"
+    | "github-copilot-cli"
+    | "goose"
+    | "grok-cli"
+    | "hermes"
+    | "ibm-bob"
+    | "iflow-cli"
+    | "junie"
+    | "lingma"
+    | "kilo"
+    | "kimi-cli"
+    | "kiro-cli"
+    | "kode"
+    | "mcpjam"
+    | "minimax-code"
+    | "mistral-vibe"
+    | "mux"
+    | "neovate"
+    | "openclaw"
+    | "opencode"
+    | "openhands"
+    | "ona"
+    | "pi"
+    | "vscode"
+    | "pochi"
+    | "qoder"
+    | "qoder-cn"
+    | "qwen-code"
+    | "replit"
+    | "roo"
+    | "rovodev"
+    | "tabnine-cli"
+    | "trae-cn"
+    | "trae"
+    | "warp"
+    | "windsurf"
+    | "zencoder"
+    | "zed"
+    | "zenflow"
+    | "chatgpt"
+    | "claude-ai"
+    | "cowork"
+    | "gemini-app"
+    | "unknown";
+  readonly ci: boolean;
+};
+
+export const TelemetryReportingClient = Schema.Struct({
+  name: Schema.String.annotate({ description: "Stable client identifier, for example `cli`." })
+    .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
+    .check(
+      Schema.isMaxCodePoints(32).annotate({ expected: "a string with at most 32 code points" }),
+    )
+    .check(
+      Schema.isPattern(new globalThis.RegExp("^[a-z][a-z0-9-]*$", "u")).annotate({
+        expected: "a string matching the RegExp ^[a-z][a-z0-9-]*$",
+      }),
+    ),
+  version: Schema.String.annotate({
+    description: "Released client version; development builds carry their build suffix here.",
+  })
+    .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
+    .check(
+      Schema.isMaxCodePoints(64).annotate({ expected: "a string with at most 64 code points" }),
+    )
+    .check(
+      Schema.isPattern(new globalThis.RegExp("^[0-9A-Za-z.+-]+$", "u")).annotate({
+        expected: "a string matching the RegExp ^[0-9A-Za-z.+-]+$",
+      }),
+    ),
+  runtime: Schema.Literals(["bun", "node"]).annotate({
+    description: "JavaScript runtime executing the client.",
+  }),
+  runtimeVersion: Schema.String.annotate({
+    description: "Version of the executing runtime, or `unknown`.",
+  })
+    .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
+    .check(
+      Schema.isMaxCodePoints(64).annotate({ expected: "a string with at most 64 code points" }),
+    )
+    .check(
+      Schema.isPattern(new globalThis.RegExp("^[0-9A-Za-z.+-]+$", "u")).annotate({
+        expected: "a string matching the RegExp ^[0-9A-Za-z.+-]+$",
+      }),
+    ),
+  platform: Schema.String.annotate({
+    description: "Operating system platform identifier, for example `darwin`.",
+  })
+    .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
+    .check(
+      Schema.isMaxCodePoints(32).annotate({ expected: "a string with at most 32 code points" }),
+    )
+    .check(
+      Schema.isPattern(new globalThis.RegExp("^[a-z][a-z0-9-]*$", "u")).annotate({
+        expected: "a string matching the RegExp ^[a-z][a-z0-9-]*$",
+      }),
+    ),
+  architecture: Schema.String.annotate({
+    description: "CPU architecture identifier, for example `arm64`.",
+  })
+    .check(Schema.isMinLength(1).annotate({ expected: "a value with a length of at least 1" }))
+    .check(
+      Schema.isMaxCodePoints(32).annotate({ expected: "a string with at most 32 code points" }),
+    )
+    .check(
+      Schema.isPattern(new globalThis.RegExp("^[a-z][a-z0-9-]*$", "u")).annotate({
+        expected: "a string matching the RegExp ^[a-z][a-z0-9-]*$",
+      }),
+    ),
+  callerAgent: Schema.optionalKey(
+    Schema.Literals([
+      "adal",
+      "fx",
+      "muse-code",
+      "mimo-code",
+      "coder-agents",
+      "aider-desk",
+      "amp",
+      "antigravity",
+      "antigravity-cli",
+      "augment",
+      "claude-code",
+      "cline",
+      "codearts-agent",
+      "codebuddy",
+      "codemaker",
+      "codestudio",
+      "codex",
+      "command-code",
+      "continue",
+      "cortex",
+      "crush",
+      "cursor",
+      "deepagents",
+      "devin",
+      "dexto",
+      "droid",
+      "firebender",
+      "forgecode",
+      "gemini-cli",
+      "github-copilot-cli",
+      "goose",
+      "grok-cli",
+      "hermes",
+      "ibm-bob",
+      "iflow-cli",
+      "junie",
+      "lingma",
+      "kilo",
+      "kimi-cli",
+      "kiro-cli",
+      "kode",
+      "mcpjam",
+      "minimax-code",
+      "mistral-vibe",
+      "mux",
+      "neovate",
+      "openclaw",
+      "opencode",
+      "openhands",
+      "ona",
+      "pi",
+      "vscode",
+      "pochi",
+      "qoder",
+      "qoder-cn",
+      "qwen-code",
+      "replit",
+      "roo",
+      "rovodev",
+      "tabnine-cli",
+      "trae-cn",
+      "trae",
+      "warp",
+      "windsurf",
+      "zencoder",
+      "zed",
+      "zenflow",
+      "chatgpt",
+      "claude-ai",
+      "cowork",
+      "gemini-app",
+      "unknown",
+    ]),
+  ),
+  ci: Schema.Boolean.annotate({
+    description: "Whether the client detected a continuous-integration host.",
+  }),
+}).annotate({
+  title: "Telemetry Reporting Client",
+  description: "Bounded facts about the client build and host that reported a failure.",
+  identifier: "TelemetryReportingClient",
+});
+
+export type TelemetryFailureRequest = {
+  readonly service: "registry";
+  readonly requestId?: string | null;
+  readonly status?: number | null;
+  readonly attemptCount?: number | null;
+};
+
+export const TelemetryFailureRequest = Schema.Struct({
+  service: Schema.Literal("registry"),
+  requestId: Schema.optionalKey(
+    Schema.Union([
+      Schema.String.annotate({ format: "uuid" }).check(
+        Schema.isPattern(
+          new globalThis.RegExp(
+            "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "u",
+          ),
+        ).annotate({
+          expected:
+            "a string matching the RegExp ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        }),
+      ),
+      Schema.Null,
+    ]),
+  ),
+  status: Schema.optionalKey(
+    Schema.Union([
+      Schema.Int.check(
+        Schema.isGreaterThanOrEqualTo(100).annotate({
+          expected: "a value greater than or equal to 100",
+        }),
+      ).check(
+        Schema.isLessThanOrEqualTo(599).annotate({ expected: "a value less than or equal to 599" }),
+      ),
+      Schema.Null,
+    ]),
+  ),
+  attemptCount: Schema.optionalKey(
+    Schema.Union([
+      Schema.Int.check(
+        Schema.isGreaterThanOrEqualTo(1).annotate({
+          expected: "a value greater than or equal to 1",
+        }),
+      ).check(
+        Schema.isLessThanOrEqualTo(9007199254740991).annotate({
+          expected: "a value less than or equal to 9007199254740991",
+        }),
+      ),
+      Schema.Null,
+    ]),
+  ),
+}).annotate({
+  description:
+    "Bounded evidence from the failed Registry request attempt. Request identity is correlation, never authorization or an idempotency key.",
+  identifier: "TelemetryFailureRequest",
+});
+
+export type TelemetryFailureFrame = {
+  readonly module:
+    | "axm.sh"
+    | "@agentxm/registry-client"
+    | "@agentxm/registry-access"
+    | "@agentxm/registry-protocol"
+    | "@agentxm/workspace-kernel"
+    | "@agentxm/workspace-features"
+    | "@agentxm/extension-content"
+    | "@agentxm/extension-kinds"
+    | "@agentxm/extension-model"
+    | "@agentxm/host-primitives"
+    | "@agentxm/cli-maintenance";
+  readonly filename: string;
+  readonly line: number;
+  readonly column: number;
+};
+
+export const TelemetryFailureFrame = Schema.Struct({
+  module: Schema.Literals([
+    "axm.sh",
+    "@agentxm/registry-client",
+    "@agentxm/registry-access",
+    "@agentxm/registry-protocol",
+    "@agentxm/workspace-kernel",
+    "@agentxm/workspace-features",
+    "@agentxm/extension-content",
+    "@agentxm/extension-kinds",
+    "@agentxm/extension-model",
+    "@agentxm/host-primitives",
+    "@agentxm/cli-maintenance",
+  ]),
+  filename: Schema.String.check(
+    Schema.isMaxCodePoints(240).annotate({ expected: "a string with at most 240 code points" }),
+  ).check(
+    Schema.isPattern(
+      new globalThis.RegExp(
+        "^src\\/(?:[a-zA-Z0-9_-]+\\/)*[a-zA-Z0-9_-]+(?:\\.[a-zA-Z0-9_-]+)*\\.(?:ts|tsx|js|jsx)$",
+        "u",
+      ),
+    ).annotate({
+      expected:
+        "a string matching the RegExp ^src\\/(?:[a-zA-Z0-9_-]+\\/)*[a-zA-Z0-9_-]+(?:\\.[a-zA-Z0-9_-]+)*\\.(?:ts|tsx|js|jsx)$",
+    }),
+  ),
+  line: Schema.Int.check(
+    Schema.isGreaterThanOrEqualTo(1).annotate({ expected: "a value greater than or equal to 1" }),
+  ).check(
+    Schema.isLessThanOrEqualTo(9007199254740991).annotate({
+      expected: "a value less than or equal to 9007199254740991",
+    }),
+  ),
+  column: Schema.Int.check(
+    Schema.isGreaterThanOrEqualTo(0).annotate({ expected: "a value greater than or equal to 0" }),
+  ).check(
+    Schema.isLessThanOrEqualTo(9007199254740991).annotate({
+      expected: "a value less than or equal to 9007199254740991",
+    }),
+  ),
+}).annotate({
+  description:
+    "A source location verified against the reporting AXM build. No absolute path, function text, source excerpt, variables, or extension code is carried.",
+  identifier: "TelemetryFailureFrame",
+});
+
 export type TelemetryErrorReport = {
   readonly eventId: string;
   readonly invocationId: string;
@@ -1207,22 +1241,23 @@ export type TelemetryErrorReport = {
       readonly unattempted: number;
       readonly unknown: number;
     } | null;
-    readonly related?: ReadonlyArray<{
+    readonly related?: globalThis.ReadonlyArray<{
       readonly kind: string;
       readonly operation: string;
       readonly count: number;
       readonly request?: TelemetryFailureRequest | null;
     }> | null;
     readonly relatedOmitted?: number | null;
-    readonly history?: ReadonlyArray<{
+    readonly history?: globalThis.ReadonlyArray<{
       readonly operation: string;
       readonly outcome: "started" | "succeeded" | "failed" | "unknown";
       readonly elapsedMs: number;
     }> | null;
-    readonly frames?: ReadonlyArray<TelemetryFailureFrame> | null;
+    readonly frames?: globalThis.ReadonlyArray<TelemetryFailureFrame> | null;
     readonly handled: boolean;
   };
 };
+
 export const TelemetryErrorReport = Schema.Struct({
   eventId: Schema.String.annotate({
     description:
@@ -1519,39 +1554,61 @@ export const TelemetryErrorReport = Schema.Struct({
     "One bounded, allowlisted report of a consent-controlled client invocation's terminal failure. It carries diagnostic identity, request correlation, bounded operation evidence, and build-verified AXM-owned source locations; never messages, raw stacks, arguments, absolute paths, source excerpts, or other free-form content.",
   identifier: "TelemetryErrorReport",
 });
-export type TelemetryEventsRequest = {
-  readonly events: ReadonlyArray<SkillInstallEvent | TelemetryEvent>;
-  readonly sentAt?: string;
-  readonly context: TelemetryContext;
-};
-export const TelemetryEventsRequest = Schema.Struct({
-  events: Schema.Array(Schema.Union([SkillInstallEvent, TelemetryEvent])),
-  sentAt: Schema.optionalKey(Schema.String.annotate({ format: "date-time" })),
-  context: TelemetryContext,
+
+export type TelemetryErrorReceipt = { readonly eventId: string; readonly receipt: "received" };
+
+export const TelemetryErrorReceipt = Schema.Struct({
+  eventId: Schema.String.annotate({
+    description: "Identity of the received report.",
+    format: "uuid",
+  }).check(
+    Schema.isPattern(
+      new globalThis.RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "u"),
+    ).annotate({
+      expected:
+        "a string matching the RegExp ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+    }),
+  ),
+  receipt: Schema.Literal("received"),
 }).annotate({
-  title: "Telemetry Events Request",
-  description: "Request payload accepted by the telemetry events ingestion endpoint.",
-  identifier: "TelemetryEventsRequest",
+  title: "Telemetry Error Receipt",
+  description:
+    "Synchronous receipt for a validated report. It is not durable acceptance, provider ingestion, or issue creation.",
+  identifier: "TelemetryErrorReceipt",
 });
-// schemas
+
 export type MetaGet200 = TelemetryMetaResponse;
+
 export const MetaGet200 = TelemetryMetaResponse;
+
 export type MetaGet400 = BadRequestProblemEncoded;
+
 export const MetaGet400 = BadRequestProblemEncoded;
+
 export type MetaGet500 = InternalServerErrorProblemEncoded;
+
 export const MetaGet500 = InternalServerErrorProblemEncoded;
+
 export type HealthGetShallowHealth200 = { readonly status: "pass" | "warn" | "fail" };
+
 export const HealthGetShallowHealth200 = Schema.Struct({
   status: Schema.Literals(["pass", "warn", "fail"]),
 });
+
 export type HealthGetShallowHealth400 = BadRequestProblemEncoded;
+
 export const HealthGetShallowHealth400 = BadRequestProblemEncoded;
+
 export type HealthGetShallowHealth500 = InternalServerErrorProblemEncoded;
+
 export const HealthGetShallowHealth500 = InternalServerErrorProblemEncoded;
+
 export type HealthGetDeepHealthParams = { readonly "x-health-key"?: string };
+
 export const HealthGetDeepHealthParams = Schema.Struct({
   "x-health-key": Schema.optionalKey(Schema.String),
 });
+
 export type HealthGetDeepHealth200 = {
   readonly status: "pass" | "warn" | "fail";
   readonly serviceId?: string | null;
@@ -1561,7 +1618,7 @@ export type HealthGetDeepHealth200 = {
   readonly environment?: string | null;
   readonly region?: string | null;
   readonly checks?: {
-    readonly [x: string]: ReadonlyArray<{
+    readonly [x: string]: globalThis.ReadonlyArray<{
       readonly componentName: string;
       readonly componentType: "datastore" | "system" | "component";
       readonly measurementName: string;
@@ -1576,6 +1633,7 @@ export type HealthGetDeepHealth200 = {
   } | null;
   readonly output?: string | null;
 };
+
 export const HealthGetDeepHealth200 = Schema.Struct({
   status: Schema.Literals(["pass", "warn", "fail"]),
   serviceId: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
@@ -1610,10 +1668,15 @@ export const HealthGetDeepHealth200 = Schema.Struct({
   ),
   output: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
 });
+
 export type HealthGetDeepHealth400 = BadRequestProblemEncoded;
+
 export const HealthGetDeepHealth400 = BadRequestProblemEncoded;
+
 export type HealthGetDeepHealth500 = InternalServerErrorProblemEncoded;
+
 export const HealthGetDeepHealth500 = InternalServerErrorProblemEncoded;
+
 export type HealthGetDeepHealth503 = {
   readonly status: "pass" | "warn" | "fail";
   readonly serviceId?: string | null;
@@ -1623,7 +1686,7 @@ export type HealthGetDeepHealth503 = {
   readonly environment?: string | null;
   readonly region?: string | null;
   readonly checks?: {
-    readonly [x: string]: ReadonlyArray<{
+    readonly [x: string]: globalThis.ReadonlyArray<{
       readonly componentName: string;
       readonly componentType: "datastore" | "system" | "component";
       readonly measurementName: string;
@@ -1638,6 +1701,7 @@ export type HealthGetDeepHealth503 = {
   } | null;
   readonly output?: string | null;
 };
+
 export const HealthGetDeepHealth503 = Schema.Struct({
   status: Schema.Literals(["pass", "warn", "fail"]),
   serviceId: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
@@ -1672,18 +1736,21 @@ export const HealthGetDeepHealth503 = Schema.Struct({
   ),
   output: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
 });
+
 export type HealthGetObservabilityVerificationParams = {
   readonly "x-health-key"?: string;
   readonly level?: string;
   readonly scenario?: "effect-handled-500" | "surface-unhandled-500";
   readonly scenarioId?: string;
 };
+
 export const HealthGetObservabilityVerificationParams = Schema.Struct({
   "x-health-key": Schema.optionalKey(Schema.String),
   level: Schema.optionalKey(Schema.String),
   scenario: Schema.optionalKey(Schema.Literals(["effect-handled-500", "surface-unhandled-500"])),
   scenarioId: Schema.optionalKey(Schema.String),
 });
+
 export type HealthGetObservabilityVerification200 = {
   readonly status: "ok" | "warn" | "error";
   readonly timestamp: IsoDateTimeString;
@@ -1711,6 +1778,7 @@ export type HealthGetObservabilityVerification200 = {
     } | null;
   };
 };
+
 export const HealthGetObservabilityVerification200 = Schema.Struct({
   status: Schema.Literals(["ok", "warn", "error"]),
   timestamp: IsoDateTimeString,
@@ -1757,29 +1825,53 @@ export const HealthGetObservabilityVerification200 = Schema.Struct({
     ),
   }),
 });
+
 export type HealthGetObservabilityVerification400 = BadRequestProblemEncoded;
+
 export const HealthGetObservabilityVerification400 = BadRequestProblemEncoded;
+
 export type HealthGetObservabilityVerification500 = InternalServerErrorProblemEncoded;
+
 export const HealthGetObservabilityVerification500 = InternalServerErrorProblemEncoded;
+
 export type EventsIngestRequestJson = TelemetryEventsRequest;
+
 export const EventsIngestRequestJson = TelemetryEventsRequest;
+
 export type EventsIngest200 = TelemetryEventsReceipt;
+
 export const EventsIngest200 = TelemetryEventsReceipt;
+
 export type EventsIngest400 = BadRequestProblemEncoded;
+
 export const EventsIngest400 = BadRequestProblemEncoded;
+
 export type EventsIngest413 = TelemetryPayloadTooLargeErrorEncoded;
+
 export const EventsIngest413 = TelemetryPayloadTooLargeErrorEncoded;
+
 export type EventsIngest500 = InternalServerErrorProblemEncoded;
+
 export const EventsIngest500 = InternalServerErrorProblemEncoded;
+
 export type ErrorsIngestRequestJson = TelemetryErrorReport;
+
 export const ErrorsIngestRequestJson = TelemetryErrorReport;
+
 export type ErrorsIngest200 = TelemetryErrorReceipt;
+
 export const ErrorsIngest200 = TelemetryErrorReceipt;
+
 export type ErrorsIngest400 = BadRequestProblemEncoded;
+
 export const ErrorsIngest400 = BadRequestProblemEncoded;
+
 export type ErrorsIngest413 = TelemetryPayloadTooLargeErrorEncoded;
+
 export const ErrorsIngest413 = TelemetryPayloadTooLargeErrorEncoded;
+
 export type ErrorsIngest500 = InternalServerErrorProblemEncoded;
+
 export const ErrorsIngest500 = InternalServerErrorProblemEncoded;
 
 export interface OperationConfig {
@@ -1968,6 +2060,8 @@ export const make = <E, R>(
 export interface TelemetryClient<E = HttpClientError.HttpClientError, R = never> {
   readonly httpClient: HttpClient.HttpClient.With<E, R>;
   /**
+   * Get telemetry service metadata
+   *
    * Returns service metadata and the documentation entrypoints.
    */
   readonly MetaGet: {
@@ -1995,6 +2089,8 @@ export interface TelemetryClient<E = HttpClientError.HttpClientError, R = never>
     >;
   };
   /**
+   * Shallow health check
+   *
    * Returns pass/fail status. Public, no auth required.
    */
   readonly HealthGetShallowHealth: {
@@ -2022,6 +2118,8 @@ export interface TelemetryClient<E = HttpClientError.HttpClientError, R = never>
     >;
   };
   /**
+   * Deep health check with dependency status
+   *
    * Returns IETF health+json response with per-dependency check results. Requires X-Health-Key header.
    */
   readonly HealthGetDeepHealth: {
@@ -2059,6 +2157,8 @@ export interface TelemetryClient<E = HttpClientError.HttpClientError, R = never>
     >;
   };
   /**
+   * Observability verification
+   *
    * Exercises observability pipelines and can simulate server error scenarios. Requires X-Health-Key header.
    */
   readonly HealthGetObservabilityVerification: {
@@ -2106,6 +2206,8 @@ export interface TelemetryClient<E = HttpClientError.HttpClientError, R = never>
     >;
   };
   /**
+   * Ingest batched telemetry events
+   *
    * Validates a JSON batch and registers bounded best-effort forwarding. The 200 receipt does not imply durable storage or provider ingestion. Content-Type must be application/json and the body at most 64 KiB; a larger body is refused with 413 payload_too_large before it is decoded. Request rates are limited at the edge.
    */
   readonly EventsIngest: {
@@ -2137,6 +2239,8 @@ export interface TelemetryClient<E = HttpClientError.HttpClientError, R = never>
     >;
   };
   /**
+   * Receive a client error report
+   *
    * Receives one bounded, allowlisted failure report from a consent-controlled client invocation.
    *
    * **Receipt.** A `200` response is a synchronous receipt: the report passed

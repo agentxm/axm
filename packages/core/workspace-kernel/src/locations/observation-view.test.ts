@@ -1,8 +1,10 @@
+// @effect-diagnostics unstableApiUsage:off — PathFilter preserves hidden-file behavior with the pinned Effect filesystem API.
 import { resolveNativeReferent } from "./native-address.js";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as PathFilter from "effect/PathFilter";
 import * as Path from "effect/Path";
 import { observationViewLayer } from "./observation-view.js";
 
@@ -51,11 +53,10 @@ describe("captured filesystem view", () => {
       }
       yield* fs.writeFileString(path.join(staged, "nested", ".hidden.txt"), "hidden");
       expect(yield* view.glob("**/*.txt", { root: staged })).toEqual(["nested/staged.txt"]);
-      expect(yield* view.glob("**/*.txt", { root: staged, dot: true })).toEqual([
-        "nested/.hidden.txt",
-        "nested/staged.txt",
-      ]);
-      expect(yield* view.glob("**/*.txt", { root: staged, exclude: ["nested"] })).toEqual([]);
+      expect(
+        yield* view.glob(PathFilter.select("**/*.txt", { dot: true }), { root: staged }),
+      ).toEqual(["nested/.hidden.txt", "nested/staged.txt"]);
+      expect(yield* view.glob(["**/*.txt", "!nested"], { root: staged })).toEqual([]);
       expect(yield* view.glob("directory-alias/*.txt", { root: staged })).toEqual([
         "directory-alias/staged.txt",
       ]);

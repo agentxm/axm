@@ -97,7 +97,6 @@ for (const text of [
   "pmOnFail: ignore",
   "allowBuilds:",
   '"@swc/core": true',
-  "esbuild: true",
   "nx: true",
   "minimumReleaseAge: 1440",
   '- "@agentxm/*"',

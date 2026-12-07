@@ -67,7 +67,6 @@ allowBuilds:
   # Platform bindings are supplied by optional packages; no fallback download.
   unrs-resolver: false
   "@swc/core": true
-  esbuild: true
   nx: true
 
 minimumReleaseAge: 1440

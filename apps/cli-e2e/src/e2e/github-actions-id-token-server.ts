@@ -33,6 +33,11 @@ export const startGitHubActionsIdTokenServer = async (options: {
   const requests: Array<IdTokenRequest> = [];
   const server = http.createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://actions.test");
+    if (url.pathname !== "/token") {
+      response.writeHead(404);
+      response.end();
+      return;
+    }
     requests.push({
       audience: url.searchParams.get("audience"),
       apiVersion: url.searchParams.get("api-version"),
@@ -40,7 +45,6 @@ export const startGitHubActionsIdTokenServer = async (options: {
     });
     const authorized =
       request.method === "GET" &&
-      url.pathname === "/token" &&
       request.headers.authorization?.toLowerCase() === `bearer ${requestToken}`;
     response.writeHead(authorized ? 200 : 403, { "content-type": "application/json" });
     response.end(

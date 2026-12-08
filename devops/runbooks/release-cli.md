@@ -229,7 +229,11 @@ retains that evidence.
    mutable distribution owner.
    The distribution preflight also rejects uninitialized npm packages before
    any output is written, except during the explicit first-package setup below.
-   It then prepares an exact draft GitHub Release, distributes those exact
+   It then prepares an exact draft GitHub Release, whose notes are the
+   version's CHANGELOG entry followed by a link to
+   `https://axm.sh/blog/releases/<version>`. axm.sh answers that address with
+   the version's blog post once one is published, and with this GitHub Release
+   until then, so a release never waits for its post. The workflow then distributes those exact
    bytes and the Homebrew formula, and publishes the release only after
    distribution succeeds. The publish job never rebuilds or repacks stable npm
    packages. Every verification checkout is pinned to the resolved commit.

@@ -52,6 +52,9 @@ const allowedHosts = new Set([
   "releases.axm.sh",
   "${config.accountId}.r2.cloudflarestorage.com",
 ]);
+// Hosts the release only names in the notes it publishes and never distributes
+// through: a GitHub Release links to its version's notes on axm.sh.
+const linkedHosts = new Set(["axm.sh"]);
 const allowedSecrets = new Set([
   "HOMEBREW_TAP_TOKEN",
   "NPM_INITIAL_PUBLISH_TOKEN",
@@ -171,7 +174,7 @@ const boundaryViolations = (sources: ReadonlyArray<ReleaseSource>): ReadonlyArra
   sources
     .flatMap((source) => [
       ...collectMatches(releaseBoundaryText(source), hostReference)
-        .filter((host) => !allowedHosts.has(host))
+        .filter((host) => !allowedHosts.has(host) && !linkedHosts.has(host))
         .map((host) => `${source.path}: unlisted release host ${host}`),
       ...collectMatches(releaseBoundaryText(source), secretReference)
         .filter((secret) => !allowedSecrets.has(secret))

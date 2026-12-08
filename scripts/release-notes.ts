@@ -1,6 +1,6 @@
 const releaseHeading = (version: string) => `## ${version} (`;
 
-export const extractReleaseNotesForVersion = (changelog: string, version: string): string => {
+const extractReleaseNotesForVersion = (changelog: string, version: string): string => {
   const lines = changelog.split("\n");
   const startIndex = lines.findIndex((line) => line.startsWith(releaseHeading(version)));
 
@@ -20,3 +20,11 @@ export const extractReleaseNotesForVersion = (changelog: string, version: string
 
   return releaseNotes;
 };
+
+/**
+ * A GitHub Release's notes: the version's CHANGELOG entry, then a link to
+ * `axm.sh/blog/releases/<version>`, which leads to the version's blog post
+ * once one is published and back to this release until then.
+ */
+export const githubReleaseNotes = (changelog: string, version: string): string =>
+  `${extractReleaseNotesForVersion(changelog, version)}\n\n[axm ${version} on the AXM blog](https://axm.sh/blog/releases/${version})`;

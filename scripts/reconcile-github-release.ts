@@ -11,7 +11,7 @@ import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
-import { extractReleaseNotesForVersion } from "./release-notes.js";
+import { githubReleaseNotes } from "./release-notes.js";
 import { publicationHttpError } from "./release-publication.js";
 import {
   ensureExactDraftRelease,
@@ -96,7 +96,7 @@ const program = Effect.gen(function* () {
             const notesPath = path.join(directory, "notes.md");
             const changelog = yield* captureReleaseCommand("git", ["show", `${sha}:CHANGELOG.md`]);
             const notes = yield* releaseValidation("Extract release notes", () =>
-              extractReleaseNotesForVersion(changelog, version),
+              githubReleaseNotes(changelog, version),
             );
             yield* fs.writeFileString(notesPath, notes);
             yield* runReleaseCommand("gh", [

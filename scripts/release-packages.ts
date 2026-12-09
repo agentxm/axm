@@ -21,6 +21,7 @@ import { readProductionPackages } from "./production-packages.js";
 const packedManifest = Schema.Struct({
   name: Schema.String,
   version: Schema.String,
+  private: Schema.optional(Schema.Boolean),
   bin: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   dependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   optionalDependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
@@ -90,6 +91,7 @@ export const validatePack = Effect.fnUntraced(function* (
     yield* captureReleaseCommand("tar", ["-xOf", tarball, "package/package.json"]),
   );
   yield* releaseValidation("Validate packed coordinate", () => {
+    if (manifest.private) throw new Error(`Packed release package ${name} is marked private.`);
     if (manifest.name !== name || manifest.version !== version)
       throw new Error(`Packed coordinate differs for ${name}.`);
     if (name === "axm.sh" && !/^\.?\/?dist\/.*\.js$/u.test(manifest.bin?.["axm"] ?? ""))

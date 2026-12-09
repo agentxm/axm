@@ -119,8 +119,20 @@ describe("classifyCiChanges", () => {
   });
 
   it.each([
-    ["pull_request", "release/cli-v0.30.2", "agentxm/axm", "release: cli-v0.30.2", true],
-    ["pull_request", "release/cli-v0.30.2", "example/fork", "release: cli-v0.30.2", false],
+    [
+      "pull_request",
+      `release/${"a".repeat(40)}/cli-v0.30.2`,
+      "agentxm/axm",
+      "release: cli-v0.30.2",
+      true,
+    ],
+    [
+      "pull_request",
+      `release/${"a".repeat(40)}/cli-v0.30.2`,
+      "example/fork",
+      "release: cli-v0.30.2",
+      false,
+    ],
   ])(
     "detects release preparation for %s with %s",
     (event, headRef, headRepository, subject, prepared) => {

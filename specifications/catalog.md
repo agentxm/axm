@@ -8411,7 +8411,7 @@ Changes and releases land through the governed repository process with required 
 
 - Requirement: `system/process/release-preparation-produces-reviewable-candidate`
 - Owner: `axm`
-- Statement: An explicitly dispatched GitHub Actions preparation shall bind an exact current main revision, generate all version-derived release content and validate the candidate without contacting a private service, and open a reviewable candidate pull request whose exact commit receives Required CI without applying a publication.
+- Statement: An explicitly dispatched GitHub Actions preparation shall bind an exact current main revision, generate all version-derived release content and validate the candidate without contacting a private service, and open a reviewable candidate pull request on a branch specific to that source revision and release tag whose exact commit receives Required CI without applying a publication.
 - Class: process
 - Role: supporting
 - Product goals: `dependable-change-process`, `trustworthy-distribution`

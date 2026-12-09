@@ -220,9 +220,7 @@ export const detectsReleasePreparation = (context: {
   if (context.event !== "pull_request" || context.headRepository !== context.repository) {
     return false;
   }
-  const tag = context.headRef.startsWith("release/")
-    ? context.headRef.slice("release/".length)
-    : "";
+  const tag = /^release\/[a-f0-9]{40}\/(cli-v[^/]+)$/u.exec(context.headRef)?.[1] ?? "";
   return (
     tag.startsWith("cli-v") &&
     SEMVER_VERSION_REGEX.test(tag.slice("cli-v".length)) &&

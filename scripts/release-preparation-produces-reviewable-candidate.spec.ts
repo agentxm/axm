@@ -19,7 +19,7 @@ export const specification = defineSpecification({
   requirement: "system/process/release-preparation-produces-reviewable-candidate",
   title: "Release preparation produces an exact reviewable candidate",
   statement:
-    "An explicitly dispatched GitHub Actions preparation shall bind an exact current main revision, generate all version-derived release content and validate the candidate without contacting a private service, and open a reviewable candidate pull request whose exact commit receives Required CI without applying a publication.",
+    "An explicitly dispatched GitHub Actions preparation shall bind an exact current main revision, generate all version-derived release content and validate the candidate without contacting a private service, and open a reviewable candidate pull request on a branch specific to that source revision and release tag whose exact commit receives Required CI without applying a publication.",
   class: "process",
   role: "supporting",
   goals: ["dependable-change-process", "trustworthy-distribution"],
@@ -112,6 +112,8 @@ describe("Release preparation workflow", () => {
       expect(() => validateReleasePreparationSource("main", source, source)).toThrow();
       expect(() => validateReleasePreparationSource(source, "1".repeat(40), source)).toThrow();
       expect(() => validateReleasePreparationSource(source, source, "2".repeat(40))).toThrow();
+      const candidate = namedStep(readWorkflow().steps, "Commit candidate");
+      expect(Reflect.get(candidate, "run")).toContain('branch="release/${SOURCE_SHA}/${tag}"');
       const push = namedStep(readWorkflow().steps, "Revalidate source and push candidate");
       const run = Reflect.get(push, "run");
       expect(run).toContain("git fetch origin main --no-tags");

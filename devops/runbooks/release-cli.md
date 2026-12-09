@@ -176,17 +176,16 @@ retains that evidence.
    The workflow installs the locked workspace in its ephemeral checkout. Nx
    Release versions the fixed cohort and changelog, stamps and regenerates the
    bundled skill, then validates the exact cohort without contacting a private
-   service. The workflow commits and pushes
-   `release/cli-v{VERSION}`, opens the release pull request, records source and
-   candidate provenance in its summary. GitHub creates the candidate's PR
+   service. The workflow pushes `release/{SOURCE_SHA}/cli-v{VERSION}`, opens
+   the release pull request, and records its source and candidate in the summary. GitHub creates the candidate's PR
    workflow in an approval-required state. No preparation step publishes a
    package, release, skill, or channel.
 
 3. Review the prepared commit, then approve its PR workflow using GitHub's
    **Approve workflows to run** control or the workflow-run approval API.
    Verify that the run belongs to the exact prepared commit before approving.
-   This uses the maintainer's existing release authority and repository write
-   access. [GitHub's token behavior](https://docs.github.com/en/actions/concepts/security/github_token)
+   The scheduled release job has standing authority to approve this CI run
+   once it verifies the bot PR, preparation run, source, and workflow. [GitHub's token behavior](https://docs.github.com/en/actions/concepts/security/github_token)
    explains the approval requirement for bot-created PRs.
 
    Wait for that PR's Required CI, then integrate the accepted release pull

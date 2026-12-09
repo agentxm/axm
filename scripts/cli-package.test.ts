@@ -4,6 +4,7 @@ import { CliPackageError, composeCliManifest } from "./cli-package.js";
 
 const cli = {
   name: "axm.sh",
+  private: true,
   version: "1.2.3",
   dependencies: { "@fixture/update": "^0.0.1", effect: "4.0.0-rc.115" },
   exports: { "./app": { types: "./dist/app.d.ts", default: "./dist/app.js" } },
@@ -26,6 +27,8 @@ describe("compiled CLI package composition", () => {
             },
           ],
         );
+        expect(result.private).toBe(false);
+        expect(result.dependencies["@fixture/update"]).toBeUndefined();
         expect(result.dependencies["native"]).toBe("1.0.0");
         expect(result.optionalDependencies).toEqual({ optional: "2.0.0" });
       }),

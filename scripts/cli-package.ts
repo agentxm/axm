@@ -101,6 +101,8 @@ export const composeCliManifest = (
     }
     return {
       ...cli,
+      // Only the composed tarball has a complete, installable public dependency graph.
+      private: false,
       files: [...new Set([...(root.files ?? []), "dist/node_modules/"])],
       dependencies: Object.fromEntries([...required].sort(([a], [b]) => a.localeCompare(b, "en"))),
       optionalDependencies: Object.fromEntries(

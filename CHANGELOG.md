@@ -1,3 +1,20 @@
+## 0.53.2 (2026-12-09)
+
+### 🚀 Features
+
+- `@agentxm/workspace-conventions` no longer ships the staged commit gate: `bin/check-staged.mjs`, its Bash gate and lint-staged configuration, and the `lint-staged` peer dependency are removed. The package now provides only the capability-boundaries ESLint preset. Repositories that started the gate from a pre-commit hook can run their formatter followed by `axm lint --staged`, as `axm help git-hooks` describes, and keep full verification in pre-push or CI. ([b2dab3be7](https://github.com/agentxm/axm/commit/b2dab3be7))
+
+### 🩹 Fixes
+
+- Internal module boundaries are tightened with no change to commands, output, or failure wording: rules that were written in several places now have one owner, the CLI's screen and error modules no longer import each other in a cycle, and superseded code paths are removed. `@agentxm/extension-content` additionally exports `KNOWLEDGE_DIAGNOSTIC_SEVERITIES`, the `KnowledgeDiagnosticSeverity` type, and `extensionLintCatalogRuleMetadata`, and types `lintCatalogRuleMetadata` and `knowledgeDiagnosticRuleDefinitions` as readonly arrays rather than literal tuples. ([7d3f44dba](https://github.com/agentxm/axm/commit/7d3f44dba))
+- CLI help now points to the Agent Extension Engineering pack and knowledge bundle under their full package names. ([a2bb96a1d](https://github.com/agentxm/axm/commit/a2bb96a1d))
+- Restore CLI package assembly with the pinned pnpm version. Release preparation can generate a fresh candidate for the same version after main advances. ([ddb0f1567](https://github.com/agentxm/axm/commit/ddb0f1567))
+- `axm update` and the other commands that inspect agent instruction files finish sooner in workspaces with many files. Instruction discovery now lists each directory once and decides from that listing which entries are files and which are directories, instead of probing every entry separately, so its cost follows the number of directories rather than the number of files. What discovery finds is unchanged. ([cea596c30](https://github.com/agentxm/axm/commit/cea596c30))
+
+### ❤️ Thank You
+
+- Craig Smitham
+
 ## 0.53.1 (2026-11-19)
 
 ### 🚀 Features

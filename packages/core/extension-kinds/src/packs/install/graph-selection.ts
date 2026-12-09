@@ -378,11 +378,35 @@ const scanWorkspaceAuthorityCapturing: (
     };
   });
 
-export const scanWorkspaceAuthority: (
+const scanWorkspaceAuthority: (
   pack: PackRef,
 ) => Effect.Effect<WorkspaceAuthorityScan, OperationRefused, WorkspaceAuthorityRequirements> = (
   pack,
 ) => Effect.map(scanWorkspaceAuthorityCapturing(pack), ({ scan }) => scan);
+
+/**
+ * Refuse a Pack graph transition whose workspace source authority moved since
+ * its graph was selected: the scan now finds a blocker, or its fingerprint
+ * differs from `fingerprint`, the one the selection was built against. Checked
+ * under the workspace lock, before the transition reports its outcome.
+ */
+export const requireUnchangedWorkspaceAuthority = (
+  pack: PackRef,
+  fingerprint: string,
+): Effect.Effect<void, OperationRefused, WorkspaceAuthorityRequirements> =>
+  Effect.gen(function* () {
+    const refreshed = yield* scanWorkspaceAuthority(pack);
+    if (refreshed.blockers.length > 0 || refreshed.fingerprint !== fingerprint) {
+      return yield* installRefused({
+        category: "conflict",
+        detail: "Workspace source authority changed before the pack transition applied",
+        suggestions:
+          refreshed.blockers.length === 0
+            ? [{ description: "Rerun the command to resolve a fresh pack candidate." }]
+            : refreshed.blockers.flatMap((fact) => fact.recovery),
+      });
+    }
+  });
 
 /**
  * The range each member of this Pack is selected within: the proposed

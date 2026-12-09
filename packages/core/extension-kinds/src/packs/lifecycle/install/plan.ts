@@ -40,9 +40,7 @@ import {
   SettingsReader,
   WorkspaceLocation,
   acceptedLockedCanonicalPath,
-  LockfileReader,
   acceptedLockedResolutionRef,
-  isRequiredByAnotherOrigin,
   desiredReachability,
   usableAcceptedCanonical,
   capturedManifestFor,
@@ -51,12 +49,6 @@ import {
   desiredMcpSourceKey,
   McpSourceKey,
   type DesiredStateGraph,
-  type HookExtensionTarget,
-  type KnowledgeExtensionTarget,
-  type McpServerExtensionTarget,
-  type RuleExtensionTarget,
-  type SkillExtensionTarget,
-  type SubagentExtensionTarget,
 } from "@agentxm/workspace-kernel/workspace-state";
 
 import * as Option from "effect/Option";
@@ -72,16 +64,9 @@ import {
   SkillManager,
   SubagentManager,
 } from "@agentxm/workspace-kernel/materialization";
-import {
-  extensionRefName,
-  type ExtensionRef,
-} from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
+import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { PackRef } from "@agentxm/extension-model/unstable/extensions/refs/pack";
-import {
-  parseExtensionFqnParts,
-  type ExtensionName,
-  type Handle,
-} from "@agentxm/extension-model/unstable/extensions";
+import type { ExtensionName, Handle } from "@agentxm/extension-model/unstable/extensions";
 import type { RegistrySource, Source } from "@agentxm/extension-model/unstable/sources/types";
 import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
 import { type VersionRange } from "@agentxm/extension-model/unstable/version-constraints";
@@ -124,8 +109,9 @@ import {
 } from "@agentxm/workspace-kernel/projection";
 import { validatePackGraphPostcondition } from "../graph-transition.js";
 import { exclusiveMemberWithdrawal } from "../member-withdrawal.js";
+import { packMemberWithdrawals, type PackDependencyTarget } from "./dropped-members.js";
 import {
-  scanWorkspaceAuthority,
+  requireUnchangedWorkspaceAuthority,
   selectPackGraphCapturing,
   type PackGraphSelection,
   type PackGraphSelectionRequest,
@@ -213,23 +199,6 @@ const isRemoteReadNotImplemented = (error: SourceResolutionFailure): boolean => 
 const summarizeLookupFailure = (error: SourceResolutionFailure): string =>
   `${sourceResolutionFailureDetail(error)} (${sourceResolutionFailureCategory(error)})`;
 
-type PackDependencyNameSets = {
-  readonly skill: Set<string>;
-  readonly "mcp-server": Set<string>;
-  readonly subagent: Set<string>;
-  readonly rule: Set<string>;
-  readonly hook: Set<string>;
-  readonly knowledge: Set<string>;
-};
-
-type PackDependencyTarget =
-  | SkillExtensionTarget
-  | McpServerExtensionTarget
-  | SubagentExtensionTarget
-  | RuleExtensionTarget
-  | HookExtensionTarget
-  | KnowledgeExtensionTarget;
-
 /**
  * Whether another local name in `graph` shares the MCP connection's source,
  * so withdrawing the connection keeps the package and its accepted
@@ -247,31 +216,6 @@ const sharesMcpSource = (graph: DesiredStateGraph, name: string): boolean => {
   );
 };
 
-interface DroppedPackDependency {
-  readonly target: PackDependencyTarget;
-  /** The accepted version the member leaves, when its source has one. */
-  readonly previousVersion?: string;
-}
-
-const makePackDependencyNameSets = (): PackDependencyNameSets => ({
-  skill: new Set<string>(),
-  "mcp-server": new Set<string>(),
-  subagent: new Set<string>(),
-  rule: new Set<string>(),
-  hook: new Set<string>(),
-  knowledge: new Set<string>(),
-});
-
-const collectResolvedDependencyNames = (
-  refs: ReadonlyArray<ExtensionRef>,
-): PackDependencyNameSets => {
-  const names = makePackDependencyNameSets();
-  for (const ref of refs) {
-    if (ref.type !== "pack") names[ref.type].add(extensionRefName(ref));
-  }
-  return names;
-};
-
 const formatRegistrySourceLabel = (args: {
   readonly source: RegistrySource;
   readonly registryHosts: ReadonlyArray<{
@@ -287,7 +231,8 @@ const formatRegistrySourceLabel = (args: {
     : `${matched.name} (${matched.location.href})`;
 };
 
-const packInstallCoverage = (ref: ExtensionRef | undefined): "eligible" | "ineligible" => {
+/** Whether a closure child's agents count toward the agents a Pack graph unit covers. */
+export const packInstallCoverage = (ref: ExtensionRef | undefined): "eligible" | "ineligible" => {
   switch (ref?.type) {
     case "skill":
     case "mcp-server":
@@ -1178,72 +1123,11 @@ export const planPackInstall: (
       ),
     );
 
-    const acceptedPack = yield* (yield* LockfileReader)
-      .acceptedEntry("pack", intent.packToInstall.name)
-      .pipe(
-        Effect.mapError((cause) =>
-          installRefused({
-            category: "internal",
-            detail: `The accepted dependencies for Pack ${packIdentity} could not be read`,
-            cause,
-          }),
-        ),
-      );
-    // A dropped member is one the accepted Pack row lists, that the
-    // pre-install graph holds, and whose accepted locked ref reconstructs. A
-    // recovery install whose accepted Pack row is unreadable plans no removal.
-    const previousMemberIdentities = new Set(
-      Object.keys(Option.isSome(acceptedPack) ? acceptedPack.value.dependencies : {}).flatMap(
-        (fqn) => {
-          const member = parseExtensionFqnParts(fqn);
-          return member === undefined || member.type === "pack"
-            ? []
-            : [`${member.type}:${member.name}`];
-        },
-      ),
-    );
-    const previousMembers = yield* Effect.forEach(
-      graph.nodes.filter(
-        (node) => node.type !== "pack" && previousMemberIdentities.has(`${node.type}:${node.name}`),
-      ),
-      (node) =>
-        acceptedLockedResolutionRef({ type: node.type, name: node.name }).pipe(
-          Effect.mapError((cause) =>
-            installRefused({
-              category: "internal",
-              detail: `The accepted source for pack member ${node.identity} could not be reconstructed`,
-              cause,
-            }),
-          ),
-          Effect.map(
-            Option.match({
-              onNone: () => [],
-              onSome: (ref) => [
-                {
-                  ref,
-                  retained: isRequiredByAnotherOrigin(node, [packIdentity]),
-                },
-              ],
-            }),
-          ),
-        ),
-      { concurrency: 1 },
-    ).pipe(Effect.map((members) => members.flat()));
-
-    const nextDependencies = collectResolvedDependencyNames(refs);
-    const unresolvedDroppedTargets: ReadonlyArray<DroppedPackDependency> = previousMembers.flatMap(
-      ({ ref, retained }) => {
-        if (ref.type === "pack" || retained || nextDependencies[ref.type].has(ref.name)) return [];
-        return [
-          {
-            target: targetFromRef(ref),
-            ...(ref.refType === "registry" || ref.refType === "workspace"
-              ? { previousVersion: ref.version }
-              : {}),
-          },
-        ];
-      },
-    );
+    const { previousMembers, dropped: unresolvedDroppedTargets } = yield* packMemberWithdrawals({
+      pack: intent.packToInstall,
+      graph,
+      refs,
+    });
     const droppedTargets = yield* Effect.forEach(
       unresolvedDroppedTargets,
       (dropped) =>
@@ -1429,19 +1313,7 @@ export const planPackInstall: (
       ],
       // The plan was built against one workspace authority; if that authority
       // moved, this candidate describes a decision that is no longer available.
-      preTransition: Effect.gen(function* () {
-        const refreshed = yield* scanWorkspaceAuthority(intent.packToInstall);
-        if (refreshed.blockers.length > 0 || refreshed.fingerprint !== authorityFingerprint) {
-          return yield* installRefused({
-            category: "conflict",
-            detail: "Workspace source authority changed before the pack transition applied",
-            suggestions:
-              refreshed.blockers.length === 0
-                ? [{ description: "Rerun the command to resolve a fresh pack candidate." }]
-                : refreshed.blockers.flatMap((fact) => fact.recovery),
-          });
-        }
-      }).pipe(Effect.asVoid),
+      preTransition: requireUnchangedWorkspaceAuthority(intent.packToInstall, authorityFingerprint),
       validate: validatePackGraphPostcondition({
         requiredPacks: [
           {

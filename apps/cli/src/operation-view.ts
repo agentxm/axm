@@ -1437,6 +1437,12 @@ export const planDoc = (
   const plannedChanges = steps.filter((step) => step.artifact?.change !== "unchanged");
   const changing = plannedChanges.filter((step) => step.readiness !== "error");
   const unchanged = steps.filter((step) => step.artifact?.change === "unchanged").length;
+  // A current unit that carries a warning keeps its row: a forecast, whether
+  // a preview or the plan shown before a confirmation gate, states the
+  // warning nowhere else. The ledger printed after an apply is not a forecast.
+  const listed = steps.filter(
+    (step) => step.artifact?.change !== "unchanged" || step.readiness === "warn",
+  );
   const warnings = steps.filter((step) => step.readiness === "warn").length + risks.length;
   const errors = steps.filter((step) => step.readiness === "error").length;
   const aside = factParts([
@@ -1449,8 +1455,10 @@ export const planDoc = (
   const agents = [...new Set(steps.flatMap((step) => step.artifact?.agents ?? []))];
   const ledger = foldedLedger(
     ledgerColumns(presentation, "Plan"),
-    (detailed ? steps : plannedChanges).map((step) => planRow(step, presentation, detailed)),
-    detailed ? [] : foldGroups(presentation, [{ count: unchanged, state: "unchanged" }]),
+    (detailed ? steps : listed).map((step) => planRow(step, presentation, detailed)),
+    detailed
+      ? []
+      : foldGroups(presentation, [{ count: steps.length - listed.length, state: "unchanged" }]),
   );
 
   return operationResultDoc({

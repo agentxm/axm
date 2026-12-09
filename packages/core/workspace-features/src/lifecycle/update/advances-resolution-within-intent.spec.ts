@@ -16,6 +16,7 @@ import {
   OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
 import { defineSpecification } from "@agentxm/specification-metadata";
+import { extensionRefName } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import { ReleaseAgePosture } from "@agentxm/workspace-kernel/resolution";
 import { SourceHostProviders } from "@agentxm/workspace-kernel/sources";
 import { PlanSources } from "@agentxm/workspace-kernel/planning";
@@ -63,7 +64,7 @@ export const specification = defineSpecification({
   requirement: "cli/update/advances-resolution-within-intent",
   title: "Update advances the accepted resolution within durable intent",
   statement:
-    "Update of a desired Registry extension shall advance its accepted resolution and realized content to the newest version within its effective constraint — the intersection of its durable direct constraint with the range of every Pack that requires it — without changing axm.json or any other extension, shall be a no-op when already current, and when that intersection admits no version shall change nothing and report a conflict naming every contributor. Every type-group spelling of update shall be the root sweep narrowed to one type, so a range never selects a yanked release, a release under the minimum age is taken only under a declared exemption or the one-shot override and is otherwise reported as held, an edited or missing canonical tree is reacquired and reported as updated, and an entry pinned to a Git tag or commit is held unchanged while a newer tag is reported. A bare declaration, one qualified by the configured Registry it binds to, and one qualified by another alias of the same endpoint shall advance identically and keep the author's spelling, while a binding that moves to another Registry endpoint between planning and apply shall commit nothing.",
+    "Update of a desired Registry extension shall advance its accepted resolution and realized content to the newest version within its effective constraint — the intersection of its durable direct constraint with the range of every Pack that requires it — without changing axm.json or any other extension, shall be a no-op when already current, and when that intersection admits no version shall change nothing and report a conflict naming every contributor. Every type-group spelling of update shall be the root sweep narrowed to one type, so a range never selects a yanked release, a release under the minimum age is taken only under a declared exemption or the one-shot override and is otherwise reported as held, an edited or missing canonical tree is reacquired and reported as updated, and an entry pinned to a Git tag or commit is held unchanged while a newer tag is reported, while an entry that follows a Git branch is a no-op that acquires nothing while it is current and its branch has not moved, and advances to the commit the branch moved to once it moves. A bare declaration, one qualified by the configured Registry it binds to, and one qualified by another alias of the same endpoint shall advance identically and keep the author's spelling, while a binding that moves to another Registry endpoint between planning and apply shall commit nothing.",
   class: "functional",
   role: "experience",
   goals: ["extension-adoption", "workspace-intent-fidelity", "safe-repetition"],
@@ -798,6 +799,77 @@ describe("type-group update of a skill pinned to a Git tag", () => {
       expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).not.toContain(
         "New guidance.",
       );
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+});
+
+describe("update of a skill that follows a Git branch", () => {
+  const cleanups: Array<() => void> = [];
+  afterEach(() => {
+    for (const cleanup of cleanups.splice(0)) cleanup();
+  });
+
+  /** A root update, with the names of the sources it acquired. */
+  const acquiringUpdate = () =>
+    Effect.gen(function* () {
+      const sources = yield* PlanSources;
+      const acquired: Array<string> = [];
+      const resolution = expectResolved(
+        yield* applyUpdate(configuredUpdateRequest({})).pipe(
+          Effect.provideService(PlanSources, {
+            ...sources,
+            acquire: (ref) =>
+              Effect.suspend(() => {
+                acquired.push(extensionRefName(ref));
+                return sources.acquire(ref);
+              }),
+          }),
+        ),
+      );
+      return { resolution, acquired };
+    });
+
+  const installedFromBranch = Effect.gen(function* () {
+    const remote = yield* makeGitSkillRepository({ name: REVIEW });
+    cleanups.push(remote.cleanup);
+    const workspace = makeLifecycleFixture({
+      sources: "live",
+      settings: { owner: "@acme", agents: ["claude-code"] },
+    });
+    cleanups.push(workspace.cleanup);
+    yield* workspace.provide(
+      applyInstall(installRequest({ subject: { kind: "source", source: remote.url } })),
+    );
+    expect(workspace.readFile("axm.lock")).toContain(remote.acceptedCommit);
+    return { remote, workspace };
+  });
+
+  it.effect("is a no-op that acquires nothing while the branch has not moved", () =>
+    Effect.gen(function* () {
+      const { workspace } = yield* installedFromBranch;
+      const lockBefore = workspace.readFile("axm.lock");
+      const projection = workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`);
+
+      const { resolution, acquired } = yield* workspace.provide(acquiringUpdate());
+
+      expect(deriveOperationOutcome(resolution)).toBe("no-op");
+      expect(acquired).toEqual([]);
+      expect(workspace.readFile("axm.lock")).toBe(lockBefore);
+      expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).toBe(projection);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("advances to the commit the branch moved to", () =>
+    Effect.gen(function* () {
+      const { remote, workspace } = yield* installedFromBranch;
+      remote.advance();
+
+      const { resolution, acquired } = yield* workspace.provide(acquiringUpdate());
+
+      expect(deriveOperationOutcome(resolution)).toBe("applied");
+      expect(acquired).toEqual([REVIEW]);
+      expect(workspace.readFile("axm.lock")).not.toContain(remote.acceptedCommit);
+      expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).toContain("New guidance.");
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

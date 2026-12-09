@@ -35,7 +35,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import type * as Path from "effect/Path";
+import * as Path from "effect/Path";
 import type * as Scope from "effect/Scope";
 import type { RegistryClientFactory } from "@agentxm/registry-client";
 
@@ -113,6 +113,7 @@ import {
   type DesiredStateGraph,
   type LockfileValidationError,
   desiredPackageKey,
+  WorkspaceLocation,
 } from "@agentxm/workspace-kernel/workspace-state";
 import type { WorkspaceTransactionScope } from "@agentxm/workspace-kernel/settlement";
 
@@ -124,6 +125,10 @@ import {
   buildPackMemberStep,
   type PackMemberRef,
   nameFromLabel,
+  observeSettledInstalls,
+  settledInstallsStillCurrent,
+  type SettledInstall,
+  type SettledInstalls,
 } from "@agentxm/workspace-kernel/reconciliation";
 import type { PrepareInstallRequirements } from "../install/vocabulary.js";
 import { prepareAcquisitionPlan } from "../prepare-acquisition-plan.js";
@@ -215,6 +220,21 @@ interface PlannedUpdateCandidate {
   /** The ownership context a targeted update was classified against. */
   readonly targetedContext?: TargetedUpdatePublicContext;
   readonly fingerprintedContext?: TargetedUpdateContext;
+  /** Entries a sweep planned as settled steps and reports already current. */
+  readonly settled?: SettledUpdateEntries;
+}
+
+/**
+ * The entries a sweep found already current, which validation under the
+ * workspace lock observes again before anything is applied.
+ */
+interface SettledUpdateEntries {
+  readonly entries: ReadonlyArray<SettledInstall>;
+  /**
+   * The candidate materials that observation reads: the settings, the
+   * lockfile, and each entry's canonical package and native output.
+   */
+  readonly materialPaths: ReadonlyArray<string>;
 }
 
 /** A settled update that is refused, with the fact that refuses it. */
@@ -831,8 +851,40 @@ const configuredAgentOperations = (
     },
   });
 
-/** Settle a request that sweeps the configured entries. */
-const prepareConfigured = Effect.fnUntraced(function* (request: ConfiguredUpdateRequest) {
+/**
+ * The candidate materials the repeated settlement observation reads, so the
+ * candidate check and that observation share one fresh read of them.
+ */
+const settledMaterialPaths = Effect.fnUntraced(function* (
+  materialPaths: ReadonlyArray<string>,
+  entries: ReadonlyArray<SettledInstall>,
+) {
+  const location = yield* WorkspaceLocation;
+  const path = yield* Path.Path;
+  const read = new Set(
+    [
+      location.settingsPath,
+      location.lockPath,
+      ...entries.flatMap((entry) => [
+        entry.canonicalPath,
+        ...entry.observation.nativeLocations.flatMap((unit) => [
+          unit.address.path,
+          ...unit.aliases,
+        ]),
+      ]),
+    ].map((candidate) => path.resolve(location.baseDir, candidate)),
+  );
+  return materialPaths.filter((candidate) => read.has(candidate));
+});
+
+/**
+ * Settle a request that sweeps the configured entries. `settled` is what an
+ * observation made before the sweep found settled in place.
+ */
+const prepareConfigured = Effect.fnUntraced(function* (
+  request: ConfiguredUpdateRequest,
+  settled: SettledInstalls,
+) {
   const nothingToAdvance = (message: string) =>
     ({
       outcome: "nothing-configured",
@@ -853,6 +905,7 @@ const prepareConfigured = Effect.fnUntraced(function* (request: ConfiguredUpdate
     planDescription: request.planDescription,
     nonInteractive: request.nonInteractive,
     reinstall: request.reinstall === true,
+    settled,
     ...(names === undefined ? {} : { names }),
   });
 
@@ -863,15 +916,28 @@ const prepareConfigured = Effect.fnUntraced(function* (request: ConfiguredUpdate
   // Every Registry acceptance the sweep proposed is classified against the
   // accepted resolution, so a replaced publisher binding carries the same
   // interactive-only condition here as on the install routes.
-  const plan = yield* prepareAcquisitionPlan(result.plan, request.reinstall === true);
+  const plan = yield* prepareAcquisitionPlan(
+    result.plan,
+    request.reinstall === true,
+    result.instructionReadiness,
+  );
+  const execution = yield* prepareExecutionCandidate(plan, {
+    configuredAgentOperations: configuredAgentOperations(plan, request.type, names),
+  });
   return {
     outcome: "planned",
     subjectType: Option.getOrElse(request.type, (): UpdateSubjectType => "mixed"),
-    execution: yield* prepareExecutionCandidate(plan, {
-      configuredAgentOperations: configuredAgentOperations(plan, request.type, names),
-    }),
+    execution,
     skillCandidates: request.reinstall === true ? yield* collectSkillAcquisitions(plan, false) : [],
     ...(names === undefined ? {} : { selectedNames: names }),
+    ...(result.settled.length === 0
+      ? {}
+      : {
+          settled: {
+            entries: result.settled,
+            materialPaths: yield* settledMaterialPaths(execution.materialPaths, result.settled),
+          },
+        }),
   } satisfies PlannedUpdateCandidate;
 });
 
@@ -882,16 +948,22 @@ const prepareConfigured = Effect.fnUntraced(function* (request: ConfiguredUpdate
 /**
  * Settle an update: read the request, decide what may advance, and freeze
  * either the execution candidate or the reason there is nothing to execute.
+ *
+ * A sweep first observes which entries are settled in place, in its own
+ * observation phase beside the document phase it plans in, so that the
+ * observation shares physical reads; reacquiring accepted content observes
+ * nothing.
  */
 const prepareUpdate: (
   request: UpdateRequest,
 ) => Effect.Effect<UpdateCandidate, UpdateFailure, PrepareUpdateRequirements> = Effect.fn(
   "UpdateExtensions.prepare",
 )(function* (request) {
-  return request.kind === "targeted"
-    ? yield* prepareTargeted(request)
-    : yield* prepareConfigured(request);
-}, withWorkspaceReadView);
+  if (request.kind === "targeted") return yield* withWorkspaceReadView(prepareTargeted(request));
+  const settled: SettledInstalls =
+    request.reinstall === true ? new Map() : yield* observeSettledInstalls({ type: request.type });
+  return yield* withWorkspaceReadView(prepareConfigured(request, settled));
+});
 
 // -----------------------------------------------------------------------------
 // previewOrApply
@@ -952,8 +1024,21 @@ const previewOrApplyUpdate = (
   execution: PlanExecution,
 ) =>
   Effect.gen(function* () {
+    // Entries reported already current are observed again under the
+    // workspace lock; any that is no longer settled refuses the candidate as
+    // stale before anything is written.
+    const settled = candidate.outcome === "planned" ? candidate.settled : undefined;
     const resolution = yield* candidate.outcome === "planned"
-      ? resolveExecutionCandidate(candidate.execution, execution).pipe(
+      ? resolveExecutionCandidate(
+          candidate.execution,
+          execution,
+          settled === undefined
+            ? undefined
+            : {
+                additionalFreshness: () => settledInstallsStillCurrent(settled.entries),
+                additionalFreshnessMaterialPaths: settled.materialPaths,
+              },
+        ).pipe(
           Effect.map((resolution) =>
             candidate.releaseAge === undefined
               ? resolution

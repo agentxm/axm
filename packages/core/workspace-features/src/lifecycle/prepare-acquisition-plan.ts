@@ -14,6 +14,7 @@ import {
 } from "@agentxm/workspace-kernel/operations";
 import {
   activeInstructionsConfig,
+  type InstructionMaintenanceFailure,
   instructionReadinessDetail,
   instructionReconciliationReadiness,
   observeInstructions,
@@ -43,7 +44,17 @@ const restoresAcceptedRow = (identity: { readonly authority: string }) =>
   identity.authority === "path";
 
 /** Install and update settle external acquisitions through the same planner path. */
-export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
+export const prepareAcquisitionPlan = <R>(
+  input: Plan<R>,
+  reinstall: boolean,
+  /**
+   * The instruction reconciliation refusal, if any, a caller already judged
+   * in the same read phase; the readiness gate judges it itself when absent.
+   */
+  judgedInstructionReadiness: Option.Option<
+    Option.Option<InstructionMaintenanceFailure>
+  > = Option.none(),
+) =>
   Effect.gen(function* () {
     // Accepted refs this call reconstructs from the phase's accepted rows,
     // each frozen when recorded; publisher trust and the source switch
@@ -93,8 +104,11 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
               const acquisitionRefs = yield* Effect.filter(refs, (ref) =>
                 Effect.gen(function* () {
                   if (ref.refType === "workspace") return false;
-                  // Only immutable Registry selections may reuse accepted content.
-                  // Path, Git, and HTTP sources must still acquire what they offer now.
+                  // Only immutable Registry selections may reuse accepted content
+                  // here. An install step for a path, Git, or HTTP source still
+                  // acquires what its source offers now; an update that finds a
+                  // Git or HTTP entry current plans it as a settled step, which
+                  // names nothing to acquire.
                   if (reinstall || ref.refType !== "registry") return true;
                   const target = {
                     type: ref.type,
@@ -181,7 +195,10 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
     const shared = freezeWorkspaceValue(reconstructed);
     const trusted = yield* withPublisherTrust(plan, shared);
     const sourceAware = yield* withSourceSwitches(trusted, shared);
+    // A settled step writes nothing, so a gate that concerns writers of the
+    // shared instruction surface skips it by its marker.
     const touchesInstructionSurface = (step: PlannedJobStep<R>) => {
+      if (step.settled !== undefined) return false;
       const key = step.key ?? "";
       return [
         "rule:",
@@ -195,17 +212,21 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
     const hasSharedWriter = sourceAware.jobs.some((job) =>
       job.steps.some(touchesInstructionSurface),
     );
-    const config = hasSharedWriter ? yield* activeInstructionsConfig() : Option.none();
-    const readiness = Option.isSome(config)
-      ? yield* Effect.gen(function* () {
-          const snapshot = yield* observeInstructions({ config: config.value });
-          const location = yield* WorkspaceLocation;
-          return yield* instructionReconciliationReadiness({
-            snapshot,
-            workspaceRoot: location.baseDir,
-          });
-        })
-      : Option.none();
+    const judgeReadiness = Effect.gen(function* () {
+      const config = yield* activeInstructionsConfig();
+      if (Option.isNone(config)) return Option.none<InstructionMaintenanceFailure>();
+      const snapshot = yield* observeInstructions({ config: config.value });
+      const location = yield* WorkspaceLocation;
+      return yield* instructionReconciliationReadiness({
+        snapshot,
+        workspaceRoot: location.baseDir,
+      });
+    });
+    const readiness = hasSharedWriter
+      ? Option.isSome(judgedInstructionReadiness)
+        ? judgedInstructionReadiness.value
+        : yield* judgeReadiness
+      : Option.none<InstructionMaintenanceFailure>();
     const gated = Option.isSome(readiness)
       ? {
           ...sourceAware,

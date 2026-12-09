@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import {
   makeOperationResolution,
+  operationPresentation,
   type JobStepArtifact,
+  type Plan,
 } from "@agentxm/workspace-kernel/operations";
 
-import { operationDoc } from "./operation-view.js";
+import { operationDoc, planDoc } from "./operation-view.js";
 import { paintText } from "./screen/paint-text.js";
 import { asciiGlyphs } from "./screen/glyphs.js";
 
@@ -70,5 +73,72 @@ describe("modified since last write", () => {
     );
     expect(text).toContain("CLAUDE.md (modified since last write), GEMINI.md");
     expect(text).not.toContain("GEMINI.md (modified since last write)");
+  });
+});
+
+describe("a preview of current units", () => {
+  const step = (name: string, change: JobStepArtifact["change"], warning?: string) => {
+    const artifact: JobStepArtifact = {
+      path: `agent_extensions/${name}`,
+      scope: "project",
+      change,
+      version: "1.0.0",
+    };
+    const run = Effect.succeed({ result: "success" as const, message: name, artifact });
+    return warning === undefined
+      ? { key: `skill:${name}`, label: name, readiness: "ready" as const, artifact, run }
+      : {
+          key: `skill:${name}`,
+          label: name,
+          readiness: "warn" as const,
+          warnMessage: warning,
+          artifact,
+          run,
+        };
+  };
+  const plan: Plan = {
+    _tag: "Plan",
+    name: "Update extensions",
+    description: Option.none(),
+    presentation: operationPresentation({
+      imperative: "update",
+      past: "Updated",
+      gerund: "Updating",
+    }),
+    jobs: [
+      {
+        concurrency: 1,
+        steps: [
+          step("advancing", "updated"),
+          step("steady", "unchanged"),
+          step(
+            "retiring",
+            "unchanged",
+            "@acme/skills/retiring is deprecated: No longer maintained.",
+          ),
+        ],
+      },
+    ],
+  };
+
+  it("keeps the row and warning of a current unit that carries one, and folds the rest", () => {
+    const text = paint(planDoc(plan, { mode: "preview", verbosity: "normal" }));
+
+    expect(text).toContain("retiring");
+    expect(text).toContain("@acme/skills/retiring is deprecated: No longer maintained.");
+    expect(text).not.toMatch(/steady/u);
+    expect(text).toMatch(/1 extension already current/u);
+  });
+
+  it("keeps that row in the plan shown before a confirmation gate", () => {
+    const gated: Plan = {
+      ...plan,
+      riskConditions: [{ level: "confirmable", id: "replaced-binding", detail: "Confirm." }],
+    };
+    const text = paint(planDoc(gated, { mode: "apply", verbosity: "normal" }));
+
+    expect(text).toContain("@acme/skills/retiring is deprecated: No longer maintained.");
+    expect(text).not.toMatch(/steady/u);
+    expect(text).toMatch(/1 extension already current/u);
   });
 });

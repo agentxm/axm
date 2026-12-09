@@ -12,6 +12,8 @@ export {
   planSkillInstallationStep,
   type SkillInstallIntent,
 } from "./lifecycle/install/plan.js";
+/** The source provenance a Git-hosted skill's install artifact reports. */
+export { gitHostedSkillArtifactSource } from "./lifecycle/application/artifact.js";
 /** Read-only native artifact admission shared with setup previews. */
 export { inspectSkillAgentArtifact } from "./materialization.js";
 export {

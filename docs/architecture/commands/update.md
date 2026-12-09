@@ -78,8 +78,18 @@ while a newer tag is reported, an unreachable source blocks that one unit, a rel
 under the minimum age is held unless an exemption or the one-shot override
 admits it, a range never selects a yanked release, and a canonical tree that
 is missing or edited is reacquired and reported as updated. Whether an entry is
-already current is decided once, by observing the accepted resolution and its
-canonical content, never by comparing lock rows.
+already current is decided by observing its accepted resolution, its canonical
+content and its native output, never by comparing lock rows. Before it plans,
+a sweep observes once, together, every enabled skill, subagent, rule, hook and
+Knowledge bundle of its requested type whose accepted resolution comes from a
+Registry, Git or HTTP source. An entry that resolves to its accepted
+resolution and is found current is planned as a settled step that acquires,
+exposes and writes nothing, and under the workspace lock the same observation
+is repeated for those entries, so a difference refuses the candidate as stale.
+Rules and Knowledge bundles are not settled while instruction reconciliation
+cannot proceed, so their planners report the refusal. Every other entry is
+planned through its kind's planner, and its step makes that decision when it
+applies.
 
 A workspace sweep plans selected packs that share a member as one group,
 against the same proposed graph, because one member resolution has to satisfy

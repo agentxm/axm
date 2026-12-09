@@ -2030,7 +2030,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/update/advances-resolution-within-intent`
 - Owner: `workspace-features`
-- Statement: Update of a desired Registry extension shall advance its accepted resolution and realized content to the newest version within its effective constraint — the intersection of its durable direct constraint with the range of every Pack that requires it — without changing axm.json or any other extension, shall be a no-op when already current, and when that intersection admits no version shall change nothing and report a conflict naming every contributor. Every type-group spelling of update shall be the root sweep narrowed to one type, so a range never selects a yanked release, a release under the minimum age is taken only under a declared exemption or the one-shot override and is otherwise reported as held, an edited or missing canonical tree is reacquired and reported as updated, and an entry pinned to a Git tag or commit is held unchanged while a newer tag is reported. A bare declaration, one qualified by the configured Registry it binds to, and one qualified by another alias of the same endpoint shall advance identically and keep the author's spelling, while a binding that moves to another Registry endpoint between planning and apply shall commit nothing.
+- Statement: Update of a desired Registry extension shall advance its accepted resolution and realized content to the newest version within its effective constraint — the intersection of its durable direct constraint with the range of every Pack that requires it — without changing axm.json or any other extension, shall be a no-op when already current, and when that intersection admits no version shall change nothing and report a conflict naming every contributor. Every type-group spelling of update shall be the root sweep narrowed to one type, so a range never selects a yanked release, a release under the minimum age is taken only under a declared exemption or the one-shot override and is otherwise reported as held, an edited or missing canonical tree is reacquired and reported as updated, and an entry pinned to a Git tag or commit is held unchanged while a newer tag is reported, while an entry that follows a Git branch is a no-op that acquires nothing while it is current and its branch has not moved, and advances to the commit the branch moved to once it moves. A bare declaration, one qualified by the configured Registry it binds to, and one qualified by another alias of the same endpoint shall advance identically and keep the author's spelling, while a binding that moves to another Registry endpoint between planning and apply shall commit nothing.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `workspace-intent-fidelity`, `safe-repetition`
@@ -3951,6 +3951,20 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Derived from: `apps/cli/src/root/lifecycle/command.ts`, `apps/cli/src/root/lifecycle/command.test.ts`
 - Source: [`packages/core/workspace-features/src/publishing/yank/unyank-requires-an-exact-version.spec.ts`](../packages/core/workspace-features/src/publishing/yank/unyank-requires-an-exact-version.spec.ts)
 
+##### Update does not report an entry already current from an observation that changed
+
+- Requirement: `cli/update/no-op-validates-current-observation-under-lock`
+- Owner: `workspace-features`
+- Statement: When the canonical content, a native output or the instruction route of an entry a configured update found already current changes after the update observed it, during planning or after it, the update shall not report that entry as already current; it shall refuse the candidate as stale and write nothing.
+- Class: functional
+- Role: experience
+- Product goals: `safe-repetition`, `workspace-intent-fidelity`
+- Boundary: platform; selection: per-change
+- Boundary rationale: Production planning, validation under the workspace lock and settlement services read a native temporary workspace installed from a file Registry; the change is made on disk between planning and apply and the snapshot observes that nothing was written.
+- Methods: example
+- Derived from: `cli/update/settles-current-entries-before-apply`, `cli/sync/no-op-convergence-validates-current-observation`
+- Source: [`packages/core/workspace-features/src/lifecycle/update/no-op-validates-current-observation-under-lock.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/no-op-validates-current-observation-under-lock.spec.ts)
+
 ##### Update preview describes the advance without changing any state
 
 - Requirement: `cli/update/preview-is-pure`
@@ -3965,6 +3979,20 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Derived from: `cli/update/advances-resolution-within-intent`, `cli/hooks/update/preview-is-pure`, `cli/knowledge/update/preview-is-pure`, `cli/mcps/update/preview-is-pure`, `cli/packs/update/preview-is-pure`, `cli/rules/update/preview-is-pure`, `cli/skills/update/preview-is-pure`, `cli/subagents/update/preview-is-pure`
 - Supersedes: `cli/hooks/update/preview-is-pure`, `cli/knowledge/update/preview-is-pure`, `cli/mcps/update/preview-is-pure`, `cli/packs/update/preview-is-pure`, `cli/rules/update/preview-is-pure`, `cli/skills/update/preview-is-pure`, `cli/subagents/update/preview-is-pure`
 - Source: [`packages/core/workspace-features/src/lifecycle/update/preview-is-pure.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/preview-is-pure.spec.ts)
+
+##### Update reports current entries as already current without planning work for them
+
+- Requirement: `cli/update/settles-current-entries-before-apply`
+- Owner: `workspace-features`
+- Statement: When a configured update resolves a selected entry from a Registry, Git or HTTP source to its accepted resolution and that entry's canonical content and native output are current, it shall report the entry as already current without acquiring, exposing or writing anything for it, a preview shall show it as already current, with any warning it carries, rather than as a planned change, and entries that advance or have drifted shall be applied in the same operation. An entry whose install planning refuses it or warns about it although its content is current, such as a Rule or Knowledge bundle while a managed region of .gitignore is malformed, shall be reported with that refusal or warning, as it is when the entry is planned. Components of one retained package shall be reported already current together or planned together.
+- Class: functional
+- Role: experience
+- Product goals: `safe-repetition`, `workspace-intent-fidelity`
+- Boundary: platform; selection: per-change
+- Boundary rationale: Production lifecycle, acquisition and settlement services read and mutate a native temporary workspace installed from a file Registry, a locally served Git repository and an in-memory HTTP client; accepted rows, canonical packages and native projections are observed on disk.
+- Methods: example
+- Derived from: `cli/update/advances-resolution-within-intent`, `workspace/reconciliation/settled-installs-agree-with-install-preflight`
+- Source: [`packages/core/workspace-features/src/lifecycle/update/settles-current-entries-before-apply.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/settles-current-entries-before-apply.spec.ts)
 
 ##### Upgrade preserves current and newer installations unless equal-version reinstall is requested
 
@@ -8749,7 +8777,37 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Additional evidence: process via [`apps/cli-e2e/src/warm-restore-admission.e2e.test.ts`](../apps/cli-e2e/src/warm-restore-admission.e2e.test.ts) — A compiled CLI restores ten exact identities from its real warm archive cache. The independent HTTP Registry journal records batch membership and every wire request; the controlled server does not establish deployed policy behavior.
 - Source: [`packages/core/workspace-kernel/src/planning/plan/rechecks-registry-exposure.spec.ts`](../packages/core/workspace-kernel/src/planning/plan/rechecks-registry-exposure.spec.ts)
 
+##### Observing many installs at once settles exactly what each install would find satisfied
+
+- Requirement: `workspace/reconciliation/settled-installs-agree-with-install-preflight`
+- Owner: `workspace-features`
+- Statement: When AXM observes in one observation which accepted extensions are already settled, it shall report an extension settled for a resolved ref and declaration exactly when the preflight of an install of that ref with that declaration would find the install satisfied and every other extension supplied by the same retained package is settled as well.
+- Class: functional
+- Role: supporting
+- Product goals: `safe-repetition`, `workspace-intent-fidelity`
+- Boundary: platform; selection: per-change
+- Boundary rationale: Production acquisition, canonical observation and every native observer read one installed temporary workspace with a file Registry and a local Git server; drift is made on disk between observations.
+- Methods: decision-table
+- Derived from: `cli/install/reinstall-is-idempotent`, `cli/update/advances-resolution-within-intent`
+- Limitation: Packs, HTTP sources and retained packages that supply several extensions are not in the table; the table does not show a package held back by one drifted component. Retires when: A settled Pack or multi-extension retained package is planned by update, and the table gains its states.
+- Source: [`packages/core/workspace-features/src/lifecycle/update/settled-installs-agree-with-install-preflight.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/settled-installs-agree-with-install-preflight.spec.ts)
+
 #### Quality
+
+##### An update with nothing to change observes the workspace a fixed number of times
+
+- Requirement: `cli/update/no-op-work-is-bounded`
+- Owner: `workspace-features`
+- Statement: When no entry a root configured update selects advances or has drifted, whether it comes from a Registry or a Git source, the update shall acquire no source content, shall write nothing under any canonical package, native output, settings or lockfile path, shall observe the selected entries once while planning and once under the workspace lock whatever their number, and shall discover the workspace's instruction files, in each of those phases, once for each of the Rule and Knowledge types among them, plus once while planning to confirm that instruction reconciliation can proceed.
+- Class: quality (performance)
+- Role: supporting
+- Product goals: `safe-repetition`
+- Boundary: platform; selection: per-change
+- Boundary rationale: Production planning, validation and settlement services run over a native temporary workspace installed from a file Registry; a recording filesystem beneath every service observes each write by path, and the work observer counts each observation and each instruction file discovery.
+- Methods: example
+- Derived from: `cli/update/settles-current-entries-before-apply`
+- Limitation: The transition lock still writes its holder file, so the evidence counts writes by the paths the statement names rather than every write call. Retires when: Taking the workspace lock no longer writes a file.
+- Source: [`packages/core/workspace-features/src/lifecycle/update/no-op-work-is-bounded.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/no-op-work-is-bounded.spec.ts)
 
 ##### Local publication coordinates owners and releases cancelled waits
 

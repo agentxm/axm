@@ -145,3 +145,58 @@ describe("Acquisition reuse of accepted Registry content", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
+
+describe("Instruction readiness of planned and settled steps", () => {
+  const cleanups: Array<() => void> = [];
+  afterEach(() => {
+    for (const cleanup of cleanups.splice(0)) cleanup();
+  });
+
+  it.effect("refuses a planned instruction writer but not a step planned settled", () =>
+    Effect.gen(function* () {
+      const world = makeInstallWorld({
+        settings: { agents: ["claude-code", "codex"], instructionFiles: { fileName: "AGENTS.md" } },
+      });
+      cleanups.push(world.cleanup);
+      world.registry.writeRule("style", [{ version: "1.0.0", body: "Guidance." }]);
+      yield* world.workspace.provide(
+        applyInstallAcceptingExecutionChanges(
+          installRequest({
+            type: "rule",
+            subject: { kind: "source", source: "@acme/rules/style" },
+          }),
+        ),
+      );
+      // A file AXM did not write where the instruction alias belongs.
+      const alias = nodePath.join(world.workspace.root, "CLAUDE.md");
+      fs.unlinkSync(alias);
+      fs.writeFileSync(alias, "Foreign instructions.\n");
+      const ruleStep = (
+        name: string,
+        fields: { readonly settled?: { readonly members: [] } },
+      ): Plan["jobs"][number]["steps"][number] => ({
+        key: `rule:${name}`,
+        readiness: "ready",
+        label: name,
+        ...fields,
+        run: Effect.succeed({ result: "success", message: "Kept", disposition: "unchanged" }),
+      });
+
+      const plan = yield* world.workspace.provide(
+        withWorkspaceReadView(
+          prepareAcquisitionPlan(
+            planOf([ruleStep("style", { settled: { members: [] } }), ruleStep("naming", {})]),
+            false,
+          ),
+        ),
+      );
+
+      expect(
+        plan.jobs.flatMap((job) => job.steps.map((step) => [step.key, step.readiness])),
+      ).toEqual([
+        ["rule:style", "ready"],
+        ["rule:naming", "error"],
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+});

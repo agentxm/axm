@@ -89,6 +89,10 @@ category: one occurrence per rendered Hook settings document, with its
 `axm.format` and an `axm.work.count` equal to the structured edits applied in
 that render. A render that leaves the document unchanged counts zero edits.
 
+Each instruction discovery walk is one `axm.observation.instruction-tree`
+occurrence in the `reuse` category. Its `axm.work.count` is the number of
+directory listings the walk requested, including listings that failed.
+
 For an installed executable, choose a fresh receipt path:
 
 ```bash

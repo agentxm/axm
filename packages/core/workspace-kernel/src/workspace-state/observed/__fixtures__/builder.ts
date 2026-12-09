@@ -359,9 +359,14 @@ const makeInMemoryFs = (files: ReadonlyMap<string, string>): FileSystem.FileSyst
     // This fixture has no symlinks. Both directory APIs share its file map.
     lstat: fs.stat,
     readDirectoryEntries: (path) =>
-      fs
-        .readDirectory(path)
-        .pipe(Effect.map((names) => names.map((name) => ({ name, type: "Unknown" as const })))),
+      fs.readDirectory(path).pipe(
+        Effect.map((names) =>
+          names.map((name) => ({
+            name,
+            type: directorySet.has(join(path, name)) ? ("Directory" as const) : ("File" as const),
+          })),
+        ),
+      ),
   });
 };
 

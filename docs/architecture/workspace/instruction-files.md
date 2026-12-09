@@ -97,8 +97,8 @@ facts are read against that plan at one moment. A mutation observes once more
 immediately before writing and reads the workspace back afterwards rather than
 reporting its pre-write observation. The snapshot is command-scoped data — not
 a cache, a persisted ledger, or a service. Discovery does not enter directory
-symlinks or a nested directory with its own `.git` or `.axm`, and agent
-configuration directories named by a nested alias convention, such as
+symlinks or a nested directory whose own listing contains `.git` or `axm.json`,
+and agent configuration directories named by a nested alias convention, such as
 `.junie`, are never propagation roots.
 
 An observed target is `absent`, `owned-current`, `owned-drift`, or `unowned`.

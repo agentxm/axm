@@ -54,6 +54,7 @@ export const workKinds = [
   "axm.observation.selected-native",
   "axm.observation.reuse",
   "axm.observation.invalidate",
+  "axm.observation.instruction-tree",
   "axm.parse.native",
   "axm.parse.settings",
   "axm.parse.lockfile",

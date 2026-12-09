@@ -152,27 +152,29 @@ const syncFileCall = <A>(method: string, target: string, run: () => A) =>
       }),
   });
 
+const fileType = (entry: fs.BigIntStats | fs.Dirent): FileSystem.File.Type =>
+  entry.isSymbolicLink()
+    ? "SymbolicLink"
+    : entry.isDirectory()
+      ? "Directory"
+      : entry.isFile()
+        ? "File"
+        : entry.isBlockDevice()
+          ? "BlockDevice"
+          : entry.isCharacterDevice()
+            ? "CharacterDevice"
+            : entry.isFIFO()
+              ? "FIFO"
+              : entry.isSocket()
+                ? "Socket"
+                : "Unknown";
+
 const fileInfo = (target: string, followLinks = true): FileSystem.File.Info => {
   const stat = followLinks
     ? fs.statSync(target, { bigint: true })
     : fs.lstatSync(target, { bigint: true });
-  const type: FileSystem.File.Type = stat.isSymbolicLink()
-    ? "SymbolicLink"
-    : stat.isDirectory()
-      ? "Directory"
-      : stat.isFile()
-        ? "File"
-        : stat.isBlockDevice()
-          ? "BlockDevice"
-          : stat.isCharacterDevice()
-            ? "CharacterDevice"
-            : stat.isFIFO()
-              ? "FIFO"
-              : stat.isSocket()
-                ? "Socket"
-                : "Unknown";
   return {
-    type,
+    type: fileType(stat),
     mtime: Option.some(stat.mtime),
     atime: Option.some(stat.atime),
     birthtime: Option.some(stat.birthtime),
@@ -197,7 +199,9 @@ export const SyncNodeFileSystem: Layer.Layer<FileSystem.FileSystem> = Layer.succ
     readDirectory: (target) => syncFileCall("readDirectory", target, () => fs.readdirSync(target)),
     readDirectoryEntries: (target) =>
       syncFileCall("readDirectoryEntries", target, () =>
-        fs.readdirSync(target).map((name) => ({ name, type: "Unknown" as const })),
+        fs
+          .readdirSync(target, { withFileTypes: true })
+          .map((entry) => ({ name: entry.name, type: fileType(entry) })),
       ),
     stat: (target) => syncFileCall("stat", target, () => fileInfo(target)),
     lstat: (target) => syncFileCall("lstat", target, () => fileInfo(target, false)),

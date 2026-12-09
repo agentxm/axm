@@ -1,7 +1,7 @@
 import { FileSystemRecorder, layerRecordingFileSystem } from "@agentxm/test-support";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import type { NativeEntryRemoval } from "../../locations/index.js";
-import { NativePlatformTest } from "../../locations/testing.js";
+import { NativePlatformTest, workObservations } from "../../locations/testing.js";
 import { CanonicalNativePathLive } from "../../locations/live.js";
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -230,6 +230,12 @@ describe("agent instructions", () => {
         fs.writeFileSync(path.join(worktree, "docs", "AGENTS.md"), "# Worktree docs\n");
         // An alias the foreign tree owns is never swept as this workspace's residue.
         fs.symlinkSync("AGENTS.md", path.join(worktree, "GEMINI.md"));
+        // The directory's own listing decides by name, so a dangling `.git`
+        // link still marks a separate tree.
+        const dangling = path.join(tempDir, "vendored");
+        fs.mkdirSync(dangling);
+        fs.symlinkSync(path.join(tempDir, "missing"), path.join(dangling, ".git"));
+        fs.writeFileSync(path.join(dangling, "AGENTS.md"), "# Vendored\n");
 
         const { status } = yield* observe({
           configuredAgents: ["claude-code"],
@@ -883,14 +889,71 @@ describe("instruction projection admission boundaries", () => {
       rows: NO_ROWS,
     });
 
-  const recorded = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-    effect.pipe(
-      Effect.provide(layerRecordingFileSystem(NodeServices.layer)),
-      Effect.scoped,
-      Effect.provide(
-        Layer.mergeAll(NativeWriteAuthorityPermissive, NativePlatformTest, CanonicalNativePathLive),
-      ),
-    );
+  const recordedOver =
+    (host: Layer.Layer<EffectFileSystem.FileSystem>) =>
+    <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+      effect.pipe(
+        Effect.provide(layerRecordingFileSystem(host)),
+        Effect.scoped,
+        Effect.provide(
+          Layer.mergeAll(
+            NativeWriteAuthorityPermissive,
+            NativePlatformTest,
+            CanonicalNativePathLive,
+          ),
+        ),
+      );
+
+  const recorded = recordedOver(NodeServices.layer);
+
+  /** The host filesystem on a platform whose directory listings report no entry types. */
+  const UntypedListings = Layer.effect(
+    EffectFileSystem.FileSystem,
+    Effect.gen(function* () {
+      const host = yield* EffectFileSystem.FileSystem;
+      const untyped: EffectFileSystem.FileSystem = {
+        ...host,
+        readDirectoryEntries: (target) =>
+          host.readDirectoryEntries(target).pipe(
+            Effect.map((entries) =>
+              entries.map(({ name }): EffectFileSystem.DirectoryEntry => ({
+                name,
+                type: "Unknown",
+              })),
+            ),
+          ),
+      };
+      return untyped;
+    }),
+  ).pipe(Layer.provide(NodeServices.layer));
+
+  /**
+   * The host filesystem whose listings report each named directory as a link,
+   * as Windows listings do for a directory that is a reparse point.
+   */
+  const ReparsePointListings = (directories: ReadonlySet<string>) =>
+    Layer.effect(
+      EffectFileSystem.FileSystem,
+      Effect.gen(function* () {
+        const host = yield* EffectFileSystem.FileSystem;
+        const reparsed: EffectFileSystem.FileSystem = {
+          ...host,
+          readDirectoryEntries: (target) =>
+            host
+              .readDirectoryEntries(target)
+              .pipe(
+                Effect.map((entries) =>
+                  entries.map((entry): EffectFileSystem.DirectoryEntry =>
+                    directories.has(path.join(target, entry.name))
+                      ? { name: entry.name, type: "SymbolicLink" }
+                      : entry,
+                  ),
+                ),
+              ),
+        };
+        return reparsed;
+      }),
+    ).pipe(Layer.provide(NodeServices.layer));
 
   it.effect("reports a hard-linked source missing for every planned item without reading it", () =>
     recorded(
@@ -1093,5 +1156,131 @@ describe("instruction projection admission boundaries", () => {
         expect(recording.contentReads(target)).toBe(0);
       }),
     ),
+  );
+
+  it.effect("counts each discovery walk as one unit of its directory listings", () => {
+    const work = workObservations(false);
+    return recorded(
+      Effect.gen(function* () {
+        const host = yield* EffectFileSystem.FileSystem;
+        const recording = yield* FileSystemRecorder;
+        const ws = yield* workspace({});
+        yield* host.makeDirectory(path.join(ws.root, "docs"));
+        yield* host.writeFileString(path.join(ws.root, "docs", "AGENTS.md"), "# Docs\n");
+        recording.reset();
+        yield* observeAt(ws.root, {
+          configuredAgents: ["claude-code"],
+          symlinkSupported: true,
+        }).pipe(work.provide);
+        const walks = work.facts.filter((fact) => fact.kind === "axm.observation.instruction-tree");
+        expect(walks.map((fact) => [fact.outcome, fact.attributes["axm.work.count"]])).toEqual([
+          ["success", recording.calls({ method: "readDirectoryEntries" }).length],
+        ]);
+      }),
+    );
+  });
+
+  it.effect("discovers the same tree when listings report no entry types", () =>
+    Effect.gen(function* () {
+      const host = yield* EffectFileSystem.FileSystem;
+      const root = yield* host.realPath(yield* host.makeTempDirectoryScoped());
+      const outside = yield* host.realPath(yield* host.makeTempDirectoryScoped());
+      const at = (...segments: ReadonlyArray<string>) => path.join(root, ...segments);
+      yield* host.makeDirectory(at(".git"));
+      yield* host.writeFileString(at("AGENTS.md"), "# Workspace\n");
+      yield* host.writeFileString(at("notes.txt"), "notes\n");
+      yield* host.makeDirectory(at("docs"));
+      yield* host.writeFileString(at("docs", "AGENTS.md"), "# Docs\n");
+      yield* host.symlink("AGENTS.md", at("docs", "GEMINI.md"));
+      yield* host.makeDirectory(at(".junie"));
+      yield* host.symlink(path.join("..", "AGENTS.md"), at(".junie", "AGENTS.md"));
+      yield* host.writeFileString(path.join(outside, "AGENTS.md"), "# Outside\n");
+      yield* host.symlink(outside, at("linked"));
+      yield* host.makeDirectory(at("checkout"));
+      yield* host.writeFileString(at("checkout", ".git"), "gitdir: elsewhere\n");
+      yield* host.writeFileString(at("checkout", "AGENTS.md"), "# Foreign\n");
+      const observed = Effect.gen(function* () {
+        const recording = yield* FileSystemRecorder;
+        recording.reset();
+        const snapshot = yield* observeAt(root, {
+          configuredAgents: ["claude-code"],
+          symlinkSupported: true,
+        });
+        return { snapshot, recording };
+      });
+
+      const typed = yield* recorded(observed);
+      const untyped = yield* recordedOver(UntypedListings)(observed);
+
+      expect([...typed.snapshot.status.roots].sort()).toEqual([at("docs"), root].sort());
+      expect(typed.snapshot.status.staleTargets).not.toEqual([]);
+      expect(untyped.snapshot.status).toEqual(typed.snapshot.status);
+      expect(untyped.snapshot.plan).toEqual(typed.snapshot.plan);
+      // A typed link already costs one `lstat`; every other entry the walk
+      // examines costs one more `lstat` untyped and nothing else.
+      const lstats = (recording: typeof typed.recording, target: string) =>
+        recording.calls({ path: target, method: "lstat" }).length;
+      const links = ["linked", path.join("docs", "GEMINI.md")].map((entry) => at(entry));
+      const examined = [
+        "AGENTS.md",
+        "notes.txt",
+        "docs",
+        ".junie",
+        "checkout",
+        path.join("docs", "AGENTS.md"),
+      ].map((entry) => at(entry));
+      for (const entry of [...examined, ...links])
+        expect([entry, lstats(untyped.recording, entry) - lstats(typed.recording, entry)]).toEqual([
+          entry,
+          links.includes(entry) ? 0 : 1,
+        ]);
+      expect(
+        untyped.recording.calls({ method: "lstat" }).length -
+          typed.recording.calls({ method: "lstat" }).length,
+      ).toBe(examined.length);
+      // Children are examined concurrently, so listings are compared as a set.
+      const listed = (recording: typeof typed.recording) =>
+        recording
+          .calls({ method: "readDirectoryEntries" })
+          .map((call) => call.path)
+          .sort();
+      expect(listed(untyped.recording)).toEqual(listed(typed.recording));
+      expect(typed.recording.counts(at("linked"))).toEqual({ lstat: 1 });
+      expect(untyped.recording.counts(at("linked"))).toEqual({ lstat: 1 });
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
+  it.effect("enters a directory the listing reports as a link when lstat reports a directory", () =>
+    Effect.gen(function* () {
+      const host = yield* EffectFileSystem.FileSystem;
+      const root = yield* host.realPath(yield* host.makeTempDirectoryScoped());
+      const outside = yield* host.realPath(yield* host.makeTempDirectoryScoped());
+      const at = (...segments: ReadonlyArray<string>) => path.join(root, ...segments);
+      yield* host.makeDirectory(at(".git"));
+      yield* host.writeFileString(at("AGENTS.md"), "# Workspace\n");
+      yield* host.makeDirectory(at("docs"));
+      yield* host.writeFileString(at("docs", "AGENTS.md"), "# Docs\n");
+      yield* host.writeFileString(path.join(outside, "AGENTS.md"), "# Outside\n");
+      yield* host.symlink(outside, at("linked"));
+      const snapshot = yield* recordedOver(ReparsePointListings(new Set([at("docs")])))(
+        Effect.gen(function* () {
+          const recording = yield* FileSystemRecorder;
+          recording.reset();
+          const observed = yield* observeAt(root, {
+            configuredAgents: ["claude-code"],
+            symlinkSupported: true,
+          });
+          // One `lstat` decides each entry the listing reports as a link: the
+          // reparse-point directory is listed, the real link is not.
+          expect(recording.calls({ path: at("docs"), method: "lstat" })).toHaveLength(1);
+          expect(
+            recording.calls({ path: at("docs"), method: "readDirectoryEntries" }),
+          ).toHaveLength(1);
+          expect(recording.counts(at("linked"))).toEqual({ lstat: 1 });
+          return observed;
+        }),
+      );
+      expect([...snapshot.status.roots].sort()).toEqual([at("docs"), root].sort());
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
   );
 });

@@ -44,7 +44,9 @@ export const makeScannerFileSystem = (fs: FileSystem.FileSystem) =>
       ...fs,
       exists: (...args) => permits.withPermit(fs.exists(...args)),
       stat: (...args) => permits.withPermit(fs.stat(...args)),
+      lstat: (...args) => permits.withPermit(fs.lstat(...args)),
       readDirectory: (...args) => permits.withPermit(fs.readDirectory(...args)),
+      readDirectoryEntries: (...args) => permits.withPermit(fs.readDirectoryEntries(...args)),
       readFile: (...args) => permits.withPermit(fs.readFile(...args)),
       readFileString: (...args) => permits.withPermit(fs.readFileString(...args)),
     };

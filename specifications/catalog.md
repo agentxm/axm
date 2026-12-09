@@ -8457,6 +8457,22 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Methods: example, decision-table
 - Source: [`packages/core/workspace-kernel/src/sources/well-known-index-formats.spec.ts`](../packages/core/workspace-kernel/src/sources/well-known-index-formats.spec.ts)
 
+#### Quality
+
+##### Instruction discovery reads each directory once and probes only links
+
+- Requirement: `workspace/instructions/discovery-cost-follows-directory-count`
+- Owner: `workspace-kernel`
+- Statement: Instruction discovery shall list each directory it reads once, shall decide from that listing alone which of its entries are files and which are directories, and shall make one further filesystem call only for an entry the listing reports as a link or cannot type.
+- Class: quality (performance)
+- Role: supporting
+- Product goals: `extension-adoption`, `platform-reach`
+- Boundary: platform; selection: per-change
+- Boundary rationale: Only a real directory tree reports the entry types, directory links and nested working trees whose filesystem calls this obligation counts.
+- Methods: example
+- Limitation: This evidence observes a host whose listings type every entry and report only real links as links; it does not observe a platform whose listings leave entries untyped or report directories as links, as Windows does for any reparse point. Retires when: A supported platform whose directory listings leave entries untyped or report directories as links is covered by its own evidence.
+- Source: [`packages/core/workspace-kernel/src/projection/instructions/discovery-cost-follows-directory-count.spec.ts`](../packages/core/workspace-kernel/src/projection/instructions/discovery-cost-follows-directory-count.spec.ts)
+
 ### Goal: machine-automation
 
 Machine consumers can drive AgentXM surfaces non-interactively with complete, schema-backed results separated from diagnostics.

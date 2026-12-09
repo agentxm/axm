@@ -163,9 +163,18 @@ export const makeMemoryFileSystem = (): MemoryFileSystem => {
       call("readDirectory", target, () => volume.readdirSync(target).map(String)),
     readDirectoryEntries: (target) =>
       call("readDirectoryEntries", target, () =>
-        volume
-          .readdirSync(target)
-          .map((name) => ({ name: String(name), type: "Unknown" as const })),
+        volume.readdirSync(target, { withFileTypes: true }).map((entry) =>
+          typeof entry !== "string" && "isDirectory" in entry
+            ? {
+                name: String(entry.name),
+                type: entry.isSymbolicLink()
+                  ? ("SymbolicLink" as const)
+                  : entry.isDirectory()
+                    ? ("Directory" as const)
+                    : ("File" as const),
+              }
+            : { name: String(entry), type: "Unknown" as const },
+        ),
       ),
     lstat: (target) => call("lstat", target, () => info(target, false)),
     readFile: (target) => call("readFile", target, () => readBytes(target)),

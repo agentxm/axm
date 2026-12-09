@@ -19,6 +19,7 @@ import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import { InstructionMaintenanceFailed, type InstructionMaintenanceFailure } from "./errors.js";
 import {
@@ -353,15 +354,17 @@ const toInstructionHealth = (args: {
 
 // -----------------------------------------------------------------------------
 // Discovery — one tree walk yields the instruction roots and every path where
-// a registry-known alias convention is present, configured or not.
+// a registry-known alias convention is present, configured or not. The walk
+// lists each directory it enters once and takes entry types from that listing,
+// so its filesystem cost follows the number of directories, not entries.
 // -----------------------------------------------------------------------------
 
-const readDirSafe = (dir: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const empty: ReadonlyArray<string> = [];
-    return yield* fs.readDirectory(dir).pipe(Effect.catch(() => Effect.succeed(empty)));
-  });
+type DirectoryListing = ReadonlyArray<FileSystem.DirectoryEntry>;
+
+const EMPTY_LISTING: DirectoryListing = [];
+
+const listingHas = (listing: DirectoryListing, name: string): boolean =>
+  listing.some((entry) => entry.name === name);
 
 /**
  * A nested directory carrying its own `.git` entry is a separate working tree —
@@ -369,30 +372,14 @@ const readDirSafe = (dir: string) =>
  * carrying its own `axm.json` is a separate AXM workspace. Their
  * instruction files belong to that tree, so propagation and cleanup stop at
  * the boundary rather than attributing the foreign tree's state to this
- * workspace or removing aliases it legitimately owns.
+ * workspace or removing aliases it legitimately owns. The directory's own
+ * listing decides, by exact name.
  *
  * The workspace root is visited directly and never tested, so a workspace that
  * is itself a repository still propagates normally.
  */
-const isSeparateTree = (dir: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const has = (entry: string) =>
-      fs.exists(path.join(dir, entry)).pipe(Effect.catch(() => Effect.succeed(false)));
-    return (yield* has(".git")) || (yield* has(SETTINGS_FILENAME));
-  });
-
-/**
- * Directory symlinks are not entered: the linked tree is reachable under its
- * own path, and following the link would make the same files appear as two
- * roots and could carry the sweep outside the workspace.
- */
-const isSymlink = (entry: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    return Option.isSome(yield* fs.readLink(entry).pipe(Effect.option));
-  });
+const marksSeparateTree = (listing: DirectoryListing): boolean =>
+  listingHas(listing, ".git") || listingHas(listing, SETTINGS_FILENAME);
 
 interface OwnFileConvention {
   readonly declaration: AgentInstructionsDescriptor["locations"][number];
@@ -465,32 +452,36 @@ const EMPTY_TREE: InstructionTree = { roots: [], candidates: [] };
  * Whether `relativeTarget` names an entry below `dir`, including a broken
  * symlink. Directory listings decide presence rather than `exists`, so a
  * case-insensitive filesystem cannot present an authored `claude.md` as the
- * `CLAUDE.md` convention.
+ * `CLAUDE.md` convention. An intermediate directory is admitted before it is
+ * listed through `list`.
  */
 const hasEntryAt = (args: {
   readonly dir: string;
-  readonly entries: ReadonlyArray<string>;
+  readonly listing: DirectoryListing;
   readonly relativeTarget: string;
+  readonly list: (
+    dir: string,
+  ) => Effect.Effect<DirectoryListing, never, FileSystem.FileSystem | Path.Path>;
 }) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const segments = args.relativeTarget.split(path.sep === "\\" ? /[\\/]/ : "/");
     let current = args.dir;
-    let entries = args.entries;
+    let listing = args.listing;
     for (const [index, segment] of segments.entries()) {
-      if (!entries.includes(segment)) return false;
+      if (!listingHas(listing, segment)) return false;
       if (index === segments.length - 1) return true;
       current = path.join(current, segment);
       const safe = yield* assertNativeMutationWithin(args.dir, current, "content").pipe(
         Effect.option,
       );
       if (Option.isNone(safe)) return false;
-      entries = yield* readDirSafe(current);
+      listing = yield* args.list(current);
     }
     return true;
   });
 
-const discoverInstructionTree = (
+const walkInstructionTree = (
   workspaceRoot: string,
   fileName: string,
   scope: WorkspaceScope,
@@ -499,6 +490,31 @@ const discoverInstructionTree = (
   Effect.gen(function* () {
     const fs = yield* makeScannerFileSystem(yield* FileSystem.FileSystem);
     const path = yield* Path.Path;
+    const listed = yield* Ref.make(0);
+    // A listing failure (missing, denied, not a directory, vanished mid-walk)
+    // reads as an empty directory: discovery never fails.
+    const list = (dir: string) =>
+      Ref.update(listed, (count) => count + 1).pipe(
+        Effect.andThen(fs.readDirectoryEntries(dir)),
+        Effect.catch(() => Effect.succeed(EMPTY_LISTING)),
+      );
+    /**
+     * Directory symlinks are not entered: the linked tree is reachable under
+     * its own path, and following the link would make the same files appear
+     * as two roots and could carry the sweep outside the workspace. An entry
+     * the listing types as a directory or as any other non-link type is
+     * decided by the listing alone. An entry it types as a link, or cannot
+     * type, costs one `lstat` and is entered only when that reports a
+     * directory: a listing can report a directory that is not a link as a
+     * link, as Windows listings do for reparse points.
+     */
+    const isDirectoryEntry = (dir: string, entry: FileSystem.DirectoryEntry) =>
+      entry.type === "SymbolicLink" || entry.type === "Unknown"
+        ? fs.lstat(path.join(dir, entry.name)).pipe(
+            Effect.map((info) => info.type === "Directory"),
+            Effect.catch(() => Effect.succeed(false)),
+          )
+        : Effect.succeed(entry.type === "Directory");
     const declaredConventions = OWN_FILE_CONVENTIONS.flatMap((convention) => {
       const resolved = resolveNativeReadLocation(
         path,
@@ -521,12 +537,32 @@ const discoverInstructionTree = (
       (convention) =>
         convention.relativeTarget !== fileName && isRelativeWithin(path, convention.relativeTarget),
     );
-    const candidatesIn = (dir: string, entries: ReadonlyArray<string>) =>
+    /**
+     * Listings of the convention directories one directory's candidates read
+     * through, such as `.junie`. The walk reuses a remembered listing when it
+     * reaches the same convention directory as a child, so it is listed once.
+     */
+    const remembering = (remembered: Map<string, DirectoryListing>) => (dir: string) => {
+      const known = remembered.get(dir);
+      return known === undefined
+        ? list(dir).pipe(Effect.tap((listing) => Effect.sync(() => remembered.set(dir, listing))))
+        : Effect.succeed(known);
+    };
+    const candidatesIn = (
+      dir: string,
+      listing: DirectoryListing,
+      remembered: Map<string, DirectoryListing>,
+    ) =>
       Effect.forEach(
         // The canonical filename is a source wherever it appears, never an alias.
         conventions,
         (convention) =>
-          hasEntryAt({ dir, entries, relativeTarget: convention.relativeTarget }).pipe(
+          hasEntryAt({
+            dir,
+            listing,
+            relativeTarget: convention.relativeTarget,
+            list: remembering(remembered),
+          }).pipe(
             Effect.map((present): ReadonlyArray<InstructionTargetCandidate> =>
               present
                 ? [
@@ -543,11 +579,19 @@ const discoverInstructionTree = (
       ).pipe(Effect.map((found) => found.flat()));
     const visit = (
       dir: string,
+      nested: boolean,
     ): Effect.Effect<InstructionTree, never, FileSystem.FileSystem | Path.Path> =>
       Effect.gen(function* () {
-        const entries = yield* readDirSafe(dir);
-        const hasSource = yield* hasEntryAt({ dir, entries, relativeTarget: fileName });
-        const candidates = yield* candidatesIn(dir, entries);
+        const listing = yield* list(dir);
+        if (nested && marksSeparateTree(listing)) return EMPTY_TREE;
+        const remembered = new Map<string, DirectoryListing>();
+        const hasSource = yield* hasEntryAt({
+          dir,
+          listing,
+          relativeTarget: fileName,
+          list: remembering(remembered),
+        });
+        const candidates = yield* candidatesIn(dir, listing, remembered);
         // A user workspace is the home directory for storage purposes, not a
         // project tree. Recursing from it can enter cloud-backed mounts and
         // hydrate files that have nothing to do with agent configuration.
@@ -555,23 +599,25 @@ const discoverInstructionTree = (
           scope === "user"
             ? []
             : yield* Effect.forEach(
-                entries.filter(
-                  (entry) => !shouldSkipDir(entry, scope) || AGENT_CONVENTION_DIRS.has(entry),
+                listing.filter(
+                  (entry) =>
+                    !shouldSkipDir(entry.name, scope) || AGENT_CONVENTION_DIRS.has(entry.name),
                 ),
                 (entry) =>
                   Effect.gen(function* () {
-                    const full = path.join(dir, entry);
-                    if (yield* isSymlink(full)) return EMPTY_TREE;
-                    const stat = yield* fs.stat(full).pipe(Effect.option);
-                    if (Option.isNone(stat) || stat.value.type !== "Directory") return EMPTY_TREE;
-                    if (AGENT_CONVENTION_DIRS.has(entry)) {
+                    if (!(yield* isDirectoryEntry(dir, entry))) return EMPTY_TREE;
+                    const full = path.join(dir, entry.name);
+                    if (AGENT_CONVENTION_DIRS.has(entry.name)) {
                       return {
                         roots: [],
-                        candidates: yield* candidatesIn(full, yield* readDirSafe(full)),
+                        candidates: yield* candidatesIn(
+                          full,
+                          yield* remembering(remembered)(full),
+                          new Map(),
+                        ),
                       };
                     }
-                    if (yield* isSeparateTree(full)) return EMPTY_TREE;
-                    return yield* visit(full);
+                    return yield* visit(full, true);
                   }),
                 { concurrency: 16 },
               );
@@ -580,7 +626,9 @@ const discoverInstructionTree = (
           candidates: [...candidates, ...children.flatMap((child) => child.candidates)],
         };
       });
-    const tree = yield* visit(workspaceRoot).pipe(Effect.provideService(FileSystem.FileSystem, fs));
+    const tree = yield* visit(workspaceRoot, false).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+    );
     const allowedRoots = nativeAuthorityRoots(
       path,
       { workspaceRoot, scope },
@@ -606,11 +654,19 @@ const discoverInstructionTree = (
                 Effect.catch(() => Effect.succeed<ReadonlyArray<InstructionTargetCandidate>>([])),
               ),
           )).flat();
+    // One count per walk: annotation replaces counters rather than adding them.
+    yield* annotateWork({ "axm.work.count": yield* Ref.get(listed) });
     return {
       roots: tree.roots,
       candidates: [...tree.candidates, ...externalCandidates],
     };
   });
+
+/** One walk is one counted unit of observation work. */
+const discoverInstructionTree = (
+  ...args: Parameters<typeof walkInstructionTree>
+): ReturnType<typeof walkInstructionTree> =>
+  withWork("axm.observation.instruction-tree", walkInstructionTree(...args));
 
 export const probeSymlinkSupport = (workspaceRoot: string) =>
   Effect.scoped(

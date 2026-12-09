@@ -76,4 +76,58 @@ describe("makeScannerFileSystem", () => {
       expect(maximum).toBe(SCANNER_IO_CONCURRENCY);
     }).pipe(Effect.provide(NodeServices.layer));
   });
+
+  it.effect("shares the allowance between entry listings and lstat", () => {
+    const locations = Array.from({ length: 12 }, (_, index) => {
+      const location = path.join(tempDir, `item-${index}`);
+      fs.mkdirSync(location, { recursive: true });
+      return location;
+    });
+
+    return Effect.gen(function* () {
+      const fsService = yield* FileSystem.FileSystem;
+      const reachedCapacity = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      let active = 0;
+      let maximum = 0;
+      const gated = <A, E>(call: Effect.Effect<A, E>) =>
+        Effect.sync(() => {
+          active++;
+          maximum = Math.max(maximum, active);
+        }).pipe(
+          Effect.flatMap(() =>
+            active === SCANNER_IO_CONCURRENCY
+              ? Deferred.succeed(reachedCapacity, undefined)
+              : Effect.void,
+          ),
+          Effect.andThen(Deferred.await(release)),
+          Effect.andThen(call),
+          Effect.ensuring(
+            Effect.sync(() => {
+              active--;
+            }),
+          ),
+        );
+      const observed: FileSystem.FileSystem = {
+        ...fsService,
+        lstat: (location) => gated(fsService.lstat(location)),
+        readDirectoryEntries: (location) => gated(fsService.readDirectoryEntries(location)),
+      };
+      const bounded = yield* makeScannerFileSystem(observed);
+      // Each kind alone stays below the allowance and both together exceed
+      // it, so one unbounded kind would carry the total past it.
+      const scan = Effect.all(
+        locations.flatMap((location) => [
+          Effect.asVoid(bounded.lstat(location)),
+          Effect.asVoid(bounded.readDirectoryEntries(location)),
+        ]),
+        { concurrency: "unbounded" },
+      );
+      const fiber = yield* Effect.forkChild(scan);
+      yield* Deferred.await(reachedCapacity);
+      yield* Deferred.succeed(release, undefined);
+      yield* Fiber.join(fiber);
+      expect(maximum).toBe(SCANNER_IO_CONCURRENCY);
+    }).pipe(Effect.provide(NodeServices.layer));
+  });
 });

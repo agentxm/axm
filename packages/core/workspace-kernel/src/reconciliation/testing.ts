@@ -1,9 +1,11 @@
 /**
- * Deterministic step-failure conversion for consumer specifications and tests.
+ * Support for consumer specifications and tests of reconciliation.
  *
- * The conversion carries a failure's own rendering data rather than the
- * kernel's wording, so an example asserts on its producer's sentence and not
- * on the kernel's rendering of it. Production source never imports this
+ * The deterministic step-failure conversion carries a failure's own rendering
+ * data rather than the kernel's wording, so an example asserts on its
+ * producer's sentence and not on the kernel's rendering of it. The install
+ * preflight's satisfied observation is exposed so an example can compare it
+ * with the settled-install observation. Production source never imports this
  * module.
  *
  * @experimental This API is unstable and may change without notice.
@@ -18,6 +20,8 @@ import {
 } from "../operations/index.js";
 import { kernelFailureToStepFailure, type KernelFailure } from "./failure-rendering.js";
 import { StepFailureConversion } from "./step-failure-conversion.js";
+
+export { observeSatisfiedInstall } from "./extensions/satisfied-install.js";
 
 const isCategory = (value: unknown): value is ErrorCode =>
   typeof value === "string" &&

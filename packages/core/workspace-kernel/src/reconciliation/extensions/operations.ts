@@ -52,6 +52,7 @@ import {
 } from "../../workspace-state/index.js";
 import { declareMaterialization, recordMaterialization } from "./declaration.js";
 import { observeSatisfiedInstall } from "./satisfied-install.js";
+import type { SettledInstall } from "./settled-installs.js";
 import { LockfileReader } from "../../workspace-state/index.js";
 import * as Option from "effect/Option";
 
@@ -753,6 +754,64 @@ export const buildInstallOperation = <
         readiness: "warn",
         warnMessage: lifecycleWarnings.join("; "),
       } satisfies PlannedJobStep<R | RecipeRequirements>);
+};
+
+/**
+ * Build the step for an install of `ref` that planning observed as settled.
+ *
+ * It keeps the key, label, readiness and lifecycle warnings the install step
+ * for `ref` would have, carries no source, Registry, acquisition or exposure
+ * binding, and is marked `settled`. Its artifact is kind-neutral: the
+ * canonical path, scope, the version of a Registry ref, the source
+ * provenance the caller derives from `ref`, and the agents, outcomes and
+ * native locations the observation found. Running it only
+ * returns that unchanged result; validation under the workspace lock repeats
+ * the observation through `settledInstallsStillCurrent`.
+ */
+export const buildSettledInstallStep = (args: {
+  readonly ref: ExtensionRef;
+  readonly settled: SettledInstall;
+  /** The outcome message the install step for `ref` would report. */
+  readonly message?: string;
+  /** The source provenance the kind reports for `ref`, which the caller derives from it. */
+  readonly source?: JobStepArtifact["source"];
+}): PlannedJobStep<never> => {
+  const target = targetFromRef(args.ref);
+  const companionPkgs = args.ref.refType === "registry" ? args.ref.packages : [];
+  const lifecycleWarnings = extensionRefLifecycleWarnings(args.ref);
+  const registryLifecycle = extensionRefRegistryLifecycle(args.ref);
+  const { agentOutcomes, nativeLocations } = args.settled.observation;
+  const artifact: JobStepArtifact = {
+    path: args.settled.canonicalPath,
+    scope: args.settled.scope,
+    change: "unchanged",
+    ...(args.ref.refType === "registry" ? { version: args.ref.version } : {}),
+    ...(args.ref.type === "pack"
+      ? {}
+      : { agents: agentOutcomes.map(({ agentId }) => agentId), agentOutcomes, nativeLocations }),
+    ...(args.source === undefined ? {} : { source: args.source }),
+    ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
+  };
+  const base = {
+    key: toStepKey(target),
+    label: toLabelWithCompanions(target, companionPkgs),
+    artifact,
+    settled: { members: [] },
+    run: Effect.succeed({
+      result: "success",
+      message: args.message ?? "Applied install operation",
+      disposition: "unchanged",
+      artifact,
+    } satisfies JobStepResult),
+    ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
+  };
+  return lifecycleWarnings.length === 0
+    ? ({ ...base, readiness: "ready" } satisfies PlannedJobStep)
+    : ({
+        ...base,
+        readiness: "warn",
+        warnMessage: lifecycleWarnings.join("; "),
+      } satisfies PlannedJobStep);
 };
 
 /** The package content hash a workspace ref's own resolution computed, with its root. */

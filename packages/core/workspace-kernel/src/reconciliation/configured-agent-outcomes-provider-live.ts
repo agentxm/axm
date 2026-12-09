@@ -56,6 +56,11 @@ import {
 } from "../locations/index.js";
 import type { ConfiguredAgentOutcome } from "../operations/index.js";
 import { StepFailureConversion } from "./step-failure-conversion.js";
+
+/** A kind's reason followed by the observation's, as separate sentences. */
+const joinedReason = (kind: string, observed: string): string =>
+  `${kind}${/[.!?]$/u.test(kind) ? "" : "."} ${observed}`;
+
 export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
   ConfiguredAgentOutcomesProvider,
   Effect.gen(function* () {
@@ -289,7 +294,7 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
                             verified.outcome === "blocked"
                               ? verified.reasonCode
                               : capability.reasonCode,
-                          reason: `${capability.reason} ${verified.reason}`,
+                          reason: joinedReason(capability.reason, verified.reason),
                           nativeUnits: verified.nativeUnits,
                         }
                       : { ...capability, nativeUnits: verified.nativeUnits };
@@ -343,7 +348,7 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
                               current.outcome === "blocked"
                                 ? current.reasonCode
                                 : selected.reasonCode,
-                            reason: `${selected.reason} ${current.reason}`,
+                            reason: joinedReason(selected.reason, current.reason),
                             nativeUnits: current.nativeUnits,
                           }
                         : { ...selected, nativeUnits: current.nativeUnits };

@@ -25,6 +25,7 @@ import {
   buildAuthoredExtensionStep,
   buildInstallOperation,
   buildNewExtensionStep,
+  buildSettledInstallStep,
   buildUninstallOperation,
 } from "./operations.js";
 import type { CallerStepFailure } from "./operations.js";
@@ -239,6 +240,101 @@ describe("buildInstallOperation", () => {
       expect(result.error.category).toBe("conflict");
       expect(result.error.detail).toContain("Cannot install over workspace-sourced skill");
       expect(materializeInstall).not.toHaveBeenCalled();
+    }),
+  );
+});
+
+describe("buildSettledInstallStep", () => {
+  const name = extensionName("review");
+  const registryRef = (lifecycleWarnings: ReadonlyArray<string>): RegistrySkillRef => ({
+    type: "skill",
+    refType: "registry",
+    publisherBindingId: "hbnd_test",
+    source: {
+      type: "registry",
+      name: "agentxm",
+      location: decodeRegistryEndpointSync("https://registry.agentxm.ai"),
+      owner: Option.some(handle("@acme")),
+    },
+    owner: handle("@acme"),
+    name,
+    version: exactVersion("1.0.0"),
+    integrity: Option.none(),
+    packages: [],
+    lifecycleWarnings,
+    skill: { name, description: Option.none(), metadata: Option.none() },
+  });
+  const settled = (ref: RegistrySkillRef) => ({
+    type: "skill" as const,
+    name,
+    acceptedRef: ref,
+    acceptedContentKey: "accepted",
+    declaration: { name, declaredInSettings: true, versionRange: undefined },
+    canonicalPath: "agent_extensions/@acme/skills/review",
+    scope: "project" as const,
+    packageKey: "package",
+    observation: {
+      agentOutcomes: [
+        {
+          extensionType: "skill" as const,
+          name,
+          agentId: "claude-code",
+          outcome: "current" as const,
+          reasonCode: "verified-native-unit" as const,
+          reason: "Selected native units match desired content.",
+        },
+      ],
+      nativeLocations: [],
+    },
+  });
+  const unusedManager = {
+    isInstalled: () => Effect.die("a settled install never asks"),
+    materializeInstall: () => Effect.die("a settled install never materializes"),
+    acceptedResolution: () => Effect.die("a settled install never resolves"),
+  } satisfies InstallMaterialization<
+    SkillExtensionRef,
+    void,
+    ExtensionManagerFailure,
+    ManagerRequirements
+  >;
+
+  it.effect("keeps the install step's identity and binds nothing it would acquire or expose", () =>
+    Effect.gen(function* () {
+      const ref = registryRef(["@acme/skills/review@1.0.0 is yanked"]);
+      const install = buildInstallOperation(unusedManager, {
+        ref,
+        declaration: { name, versionRange: Option.none() },
+        toStepFailure,
+      });
+      const step = buildSettledInstallStep({ ref, settled: settled(ref) });
+      expect(step).toMatchObject({
+        key: install.key,
+        label: install.label,
+        readiness: "warn",
+        warnMessage: "@acme/skills/review@1.0.0 is yanked",
+        settled: { members: [] },
+      });
+      expect(step).not.toHaveProperty("sourceBinding");
+      expect(step).not.toHaveProperty("registryBinding");
+      expect(step).not.toHaveProperty("acquisitionRefs");
+      expect(step).not.toHaveProperty("exposureRefs");
+      const artifact = {
+        path: "agent_extensions/@acme/skills/review",
+        scope: "project",
+        change: "unchanged",
+        version: "1.0.0",
+        agents: ["claude-code"],
+        agentOutcomes: settled(ref).observation.agentOutcomes,
+        nativeLocations: [],
+      };
+      expect(step.artifact).toEqual(artifact);
+      if (step.readiness === "error") throw new Error(step.errorMessage);
+      expect(yield* step.run).toEqual({
+        result: "success",
+        message: "Applied install operation",
+        disposition: "unchanged",
+        artifact,
+      });
     }),
   );
 });

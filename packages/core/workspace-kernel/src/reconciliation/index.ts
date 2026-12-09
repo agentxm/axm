@@ -4,6 +4,7 @@ export {
   buildAuthoredExtensionStep,
   buildInstallOperation,
   buildNewExtensionStep,
+  buildSettledInstallStep,
   buildUninstallOperation,
   classifyInstallChange,
   forecastInstallChange,
@@ -36,6 +37,13 @@ export { buildAggregateProjectionStep } from "./aggregate-projection-step.js";
 export { planInstructionContributorInstall } from "./instruction-contributor-install.js";
 export { projectionExposureRefs } from "./projection-exposure.js";
 export { buildPackMemberStep, type PackMemberRef } from "./extensions/pack-member-step.js";
+export {
+  observeSettledInstalls,
+  settledInstallFor,
+  settledInstallsStillCurrent,
+  type SettledInstall,
+  type SettledInstalls,
+} from "./extensions/settled-installs.js";
 export {
   registrySourceArtifact,
   registrySourcePath,

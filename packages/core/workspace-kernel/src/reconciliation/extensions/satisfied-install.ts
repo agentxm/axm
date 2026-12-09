@@ -155,6 +155,11 @@ export const nativeOutputCurrent = (
         !unit.policyReasons.includes("workspace-shared-skills")),
   );
 
+/**
+ * The install preflight: the native observation proving that installing `ref`,
+ * declaring `declaration` when it declares one, would change nothing, or
+ * nothing when it would. A forced install is never satisfied.
+ */
 export const observeSatisfiedInstall = (args: {
   readonly ref: ExtensionRef;
   readonly force?: boolean;

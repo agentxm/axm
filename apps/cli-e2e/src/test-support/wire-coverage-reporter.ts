@@ -14,22 +14,39 @@ interface Options {
 
 /** The report contains captured document hashes and gaps, never credentials or raw stdout. */
 export default class WireCoverageReporter implements Reporter {
-  private nameFiltered = false;
+  private context?: Vitest;
   private suiteSelected = false;
   private shard: Vitest["config"]["shard"];
   constructor(private readonly options: Options) {}
 
-  onInit(context: { readonly config: Pick<Vitest["config"], "testNamePattern" | "shard"> }): void {
-    this.nameFiltered = context.config.testNamePattern !== undefined;
+  onInit(context: Vitest): void {
+    this.context = context;
     this.shard = context.config.shard;
   }
 
-  onTestRunStart(specifications: ReadonlyArray<Pick<TestSpecification, "moduleId">>): void {
+  async onTestRunStart(
+    specifications: ReadonlyArray<Pick<TestSpecification, "moduleId">>,
+  ): Promise<void> {
     fs.rmSync(this.options.output, { force: true });
     fs.rmSync(this.options.directory, { recursive: true, force: true });
     const selected = new Set(specifications.map((specification) => specification.moduleId));
+    const context = this.context;
+    if (context === undefined) throw new Error("Vitest did not initialize the wire reporter.");
+    // Vitest passes only this partition to reporters. Derive its expected files
+    // from the complete configured suite using the same sequencer as the runner.
+    const expected = this.shard
+      ? (
+          await new context.config.sequence.sequencer(context).shard(
+            this.options.suiteFiles.map((file) =>
+              context.getRootProject().createSpecification(file),
+            ),
+          )
+        ).map((specification) => specification.moduleId)
+      : this.options.suiteFiles;
     this.suiteSelected =
-      !this.nameFiltered && this.options.suiteFiles.every((file) => selected.has(file));
+      context.config.testNamePattern === undefined &&
+      selected.size === expected.length &&
+      expected.every((file) => selected.has(file));
   }
 
   onTestRunEnd(
@@ -62,7 +79,6 @@ export default class WireCoverageReporter implements Reporter {
       witnesses,
     );
     const schemaHashes = [...new Set(registers.map((entry) => entry.schemaSha256))];
-    // Vitest supplies the full selected file list before its sequencer applies sharding.
     const completeSuite =
       this.suiteSelected && (this.shard === undefined || this.shard.count === 1);
     const enforceComplete =

@@ -284,6 +284,8 @@ export const projectConfiguredAgentOutcomes = Effect.fnUntraced(function* <Requi
           step.key.endsWith(`/${operation.name}`)) ||
         (step.sourceBinding?.extensionType === operation.extensionType &&
           step.sourceBinding.target === operation.name) ||
+        (step.settled?.subject?.type === operation.extensionType &&
+          step.settled.subject.name === operation.name) ||
         (step.key === undefined && step.label === operation.name),
     );
   const projectedOutcomes = new Map(

@@ -71,25 +71,45 @@ reacquisition and publisher-trust assessment.
 Every type-group spelling — `skills update`, `subagents update`, `rules
 update`, and the rest — is the root sweep narrowed to one type, and a
 positional name selector narrows it further, and `--source` filters only by
-source locator. Names never stand in for sources. One planner decides every spelling, so the same entry settles the same
-way whichever command names it: a Registry entry advances within its effective
-constraint, an ordinary update of an entry pinned to a Git tag or commit is held unchanged
-while a newer tag is reported, an unreachable source blocks that one unit, a release
-under the minimum age is held unless an exemption or the one-shot override
-admits it, a range never selects a yanked release, and a canonical tree that
-is missing or edited is reacquired and reported as updated. Whether an entry is
-already current is decided by observing its accepted resolution, its canonical
-content and its native output, never by comparing lock rows. Before it plans,
-a sweep observes once, together, every enabled skill, subagent, rule, hook and
+source locator. Names never stand in for sources. One planner decides every
+spelling, so the same entry settles the same way whichever command names it: a
+Registry entry advances within its effective constraint, an ordinary update of
+an entry pinned to a Git tag or commit is held unchanged while a newer tag is
+reported, an unreachable source blocks that one unit, a release under the
+minimum age is held unless an exemption or the one-shot override admits it, a
+range never selects a yanked release, and a canonical tree that is missing or
+edited is reacquired and reported as updated. Whether an entry is already
+current is decided by observing its accepted resolution, its canonical content
+and its native output, never by comparing lock rows. Before it plans, a sweep
+observes once, together, every enabled pack, skill, subagent, rule, hook and
 Knowledge bundle of its requested type whose accepted resolution comes from a
-Registry, Git or HTTP source. An entry that resolves to its accepted
-resolution and is found current is planned as a settled step that acquires,
-exposes and writes nothing, and under the workspace lock the same observation
-is repeated for those entries, so a difference refuses the candidate as stale.
-Rules and Knowledge bundles are not settled while instruction reconciliation
-cannot proceed, so their planners report the refusal. Every other entry is
-planned through its kind's planner, and its step makes that decision when it
-applies.
+Registry, Git or HTTP source; a sweep of packs observes every one of those
+types, because a pack's members are of other types. An entry that resolves to
+its accepted resolution and is found current is planned as a settled step that
+acquires, exposes and writes nothing, and under the workspace lock the same
+observation is repeated for those entries, so a difference refuses the
+candidate as stale. A pack is settled whole: when the pack and every member of
+its selected graph come from a Registry, none of them is an MCP connection,
+they resolve to their accepted resolutions and are found current, no accepted
+member would be withdrawn, and the graph its selection proposes carries no
+problem the pack transition would refuse for the pack or a member, it is
+planned as one settled unit with the pack's label that reports the pack and
+each member unchanged, and its step repeats the workspace source authority
+check the pack transition makes. Its step names the pack as the extension it
+is for, so a sweep of packs reports the pack's own agent outcomes on that unit
+and never its members'. A pack with an MCP connection member, from any other
+source, or with any member to plan is planned whole through the pack planner.
+Selected packs that share a member settle together or are planned together, and
+so do a pack and a configured entry that is one of its members: when one of
+them is planned, all of them are, in the one closure they would form had none
+settled. A pack that shares a member but is not selected, or
+whose resolution failed, does not stop the others from settling, as it does
+not join their closure when they are planned. While all of them settle, each
+reports its own unit, since nothing is written for them. Rules and Knowledge
+bundles, standalone or pack members, are not settled while instruction
+reconciliation cannot proceed, so their planners report the refusal. Every
+other entry is planned through its kind's planner, and its step makes that
+decision when it applies.
 
 A workspace sweep plans selected packs that share a member as one group,
 against the same proposed graph, because one member resolution has to satisfy

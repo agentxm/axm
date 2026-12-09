@@ -15,6 +15,7 @@ import {
   DesiredStateReader,
   desiredStateProblemsText,
   type DesiredExtensionNode,
+  type DesiredStateProblem,
   desiredPackageKey,
 } from "@agentxm/workspace-kernel/workspace-state";
 
@@ -40,6 +41,39 @@ interface AbsentNode {
   readonly name: string;
 }
 
+/**
+ * The problems of a desired graph that a Pack transition answers for: an
+ * unavailable, invalid or mismatched manifest or resolution of one of its
+ * Packs, named by fully qualified name, and a projection collision,
+ * constraint conflict, missing workspace owner or unbound configuration of
+ * one of its members. A transition whose graph carries any of them is not
+ * complete.
+ */
+export const packTransitionGraphProblems = (
+  problems: ReadonlyArray<DesiredStateProblem>,
+  subjects: {
+    readonly packIdentities: ReadonlyArray<string>;
+    readonly members: ReadonlyArray<{ readonly type: string; readonly name: string }>;
+  },
+): ReadonlyArray<DesiredStateProblem> => {
+  const packIdentities = new Set(subjects.packIdentities);
+  const memberKeys = new Set(subjects.members.map((member) => `${member.type}:${member.name}`));
+  return problems.filter((problem) => {
+    switch (problem.type) {
+      case "pack-manifest-unavailable":
+      case "pack-manifest-invalid":
+      case "pack-identity-mismatch":
+      case "pack-resolution-unavailable":
+        return packIdentities.has(problem.pack);
+      case "projection-collision":
+      case "constraint-conflict":
+      case "workspace-owner-missing":
+      case "member-configuration-unbound":
+        return memberKeys.has(`${problem.extensionType}:${problem.name}`);
+    }
+  });
+};
+
 /** The desired-graph predicate a completed pack transition must satisfy. */
 export const validatePackGraphPostcondition = (args: {
   readonly requiredPacks?: ReadonlyArray<RequiredPack>;
@@ -58,23 +92,9 @@ export const validatePackGraphPostcondition = (args: {
         }),
       ),
     );
-    const requiredPackIdentities = new Set((args.requiredPacks ?? []).map((pack) => pack.identity));
-    const requiredMemberKeys = new Set(
-      (args.requiredMembers ?? []).map((member) => `${member.type}:${member.name}`),
-    );
-    const relevantProblems = graph.problems.filter((problem) => {
-      switch (problem.type) {
-        case "pack-manifest-unavailable":
-        case "pack-manifest-invalid":
-        case "pack-identity-mismatch":
-        case "pack-resolution-unavailable":
-          return requiredPackIdentities.has(problem.pack);
-        case "projection-collision":
-        case "constraint-conflict":
-        case "workspace-owner-missing":
-        case "member-configuration-unbound":
-          return requiredMemberKeys.has(`${problem.extensionType}:${problem.name}`);
-      }
+    const relevantProblems = packTransitionGraphProblems(graph.problems, {
+      packIdentities: (args.requiredPacks ?? []).map((pack) => pack.identity),
+      members: args.requiredMembers ?? [],
     });
     if (relevantProblems.length > 0) {
       return yield* installRefused({

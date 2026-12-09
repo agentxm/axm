@@ -50,15 +50,15 @@ export const specification = defineSpecification({
   limitations: [
     {
       limitation:
-        "Packs, HTTP sources and retained packages that supply several extensions are not in the table; the table does not show a package held back by one drifted component.",
+        "HTTP sources and retained packages that supply several extensions are not in the table; the table does not show a package held back by one drifted component.",
       retirementCondition:
-        "A settled Pack or multi-extension retained package is planned by update, and the table gains its states.",
+        "A settled multi-extension retained package is planned by update, and the table gains its states.",
     },
   ],
 });
 
 const TYPES = ["skill", "subagent", "rule", "hook", "knowledge"] as const;
-type EntryType = (typeof TYPES)[number];
+type EntryType = (typeof TYPES)[number] | "pack";
 
 /** An installed extension: `subject` entries are drifted by a state, the others are not. */
 interface Entry {
@@ -67,13 +67,13 @@ interface Entry {
   readonly subject: boolean;
   /** The accepted resolution an update would resolve again. */
   readonly accepted: ExtensionRef;
-  /** The native location a configured agent reads it from. */
-  readonly native: string;
+  /** The native location a configured agent reads it from; a Pack has none. */
+  readonly native: string | undefined;
   /** The usable canonical package. */
   readonly canonical: string;
 }
 
-const publish = (registry: FileRegistry, type: EntryType, name: string) => {
+const publish = (registry: FileRegistry, type: (typeof TYPES)[number], name: string) => {
   const versions = [{ version: "1.0.0", body: "Accepted guidance." }];
   switch (type) {
     case "skill":
@@ -157,7 +157,10 @@ const firstFile = (directory: string): string => {
   throw new Error(`No file under ${directory}`);
 };
 
-const unique = (paths: ReadonlyArray<string>) => [...new Set(paths)];
+/** The native locations of `entries`, each once. */
+const natives = (entries: ReadonlyArray<Entry>) => [
+  ...new Set(entries.flatMap((entry) => (entry.native === undefined ? [] : [entry.native]))),
+];
 
 const disable = (root: string, entry: Entry): Restore =>
   rewrite(nodePath.join(root, "axm.json"), (text) => {
@@ -210,14 +213,14 @@ const STATES: ReadonlyArray<State> = [
   },
   {
     state: "native output removed",
-    drift: (drift, subjects) =>
-      unique(subjects.map((entry) => entry.native)).map((native) => drift.moveAside(native)),
-    settles: () => false,
+    drift: (drift, subjects) => natives(subjects).map((native) => drift.moveAside(native)),
+    // A Pack projects nothing itself; its member here is not drifted.
+    settles: (type) => type === "pack",
   },
   {
     state: "native output edited",
     drift: (_root, subjects) =>
-      unique(subjects.map((entry) => entry.native)).map((native) =>
+      natives(subjects).map((native) =>
         rewrite(native, (text) =>
           subjects.reduce((edited, entry) => edited.replaceAll(entry.name, "edited"), text),
         ),
@@ -226,9 +229,7 @@ const STATES: ReadonlyArray<State> = [
   {
     state: "foreign-owned native output",
     drift: (drift, subjects) =>
-      unique(subjects.map((entry) => entry.native)).map((native) =>
-        replaceWithForeign(drift, native),
-      ),
+      natives(subjects).map((native) => replaceWithForeign(drift, native)),
   },
   {
     state: "disabled",
@@ -297,6 +298,14 @@ const install = (world: InstallWorld, repository: GitSkillRepository) =>
       }),
     );
     declared.push({ type: "skill", name: "vendored", subject: true });
+    world.registry.writeSkill("bundled", [{ version: "1.0.0", body: "Accepted guidance." }]);
+    world.registry.writePack("bundle", [
+      { version: "1.0.0", dependencies: { "@acme/skills/bundled": "^1.0.0" } },
+    ]);
+    yield* applyInstallAcceptingExecutionChanges(
+      installRequest({ type: "pack", subject: { kind: "source", source: "@acme/packs/bundle" } }),
+    );
+    declared.push({ type: "pack", name: "bundle", subject: true });
     const settled = yield* observeSettledInstalls({ type: Option.none() });
     const entries = yield* Effect.forEach(declared, (entry) =>
       Effect.gen(function* () {
@@ -305,14 +314,18 @@ const install = (world: InstallWorld, repository: GitSkillRepository) =>
         const native = observed?.observation.nativeLocations.find((location) =>
           location.configuredConsumers.includes("claude-code"),
         );
-        if (Option.isNone(accepted) || observed === undefined || native === undefined)
+        if (
+          Option.isNone(accepted) ||
+          observed === undefined ||
+          (native === undefined && entry.type !== "pack")
+        )
           return yield* Effect.die(
             new Error(`Expected ${entry.type} ${entry.name} to be installed and settled`),
           );
         return {
           ...entry,
           accepted: accepted.value,
-          native: native.address.path,
+          native: native?.address.path,
           canonical: nodePath.join(world.workspace.root, observed.canonicalPath),
         } satisfies Entry;
       }),

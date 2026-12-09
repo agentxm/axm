@@ -24,6 +24,7 @@ import {
   OperationJournal,
   makeOperationJournal,
   type Plan,
+  type PlannedJobStep,
   type ConfiguredAgentOperation,
   type PlanExecution,
   StepFailure,
@@ -407,6 +408,44 @@ describe("previewOrApply", () => {
       });
     }).pipe(Effect.provide(context.layer));
   });
+
+  it.effect(
+    "projects an operation's outcomes onto a settled step without a key only when the step names it as its subject",
+    () => {
+      const context = makeTestContext();
+      const settledPack = (name: string, subject: boolean): PlannedJobStep => ({
+        readiness: "ready",
+        label: `@acme/packs/${name}`,
+        settled: { ...(subject ? { subject: { type: "pack", name } } : {}), members: [] },
+        run: Effect.succeed({ result: "success", message: "unchanged" }),
+      });
+      const plan: Plan = {
+        _tag: "Plan",
+        name: "Update packs",
+        description: Option.none(),
+        jobs: [{ concurrency: 1, steps: [settledPack("alpha", true), settledPack("beta", false)] }],
+      };
+      return Effect.gen(function* () {
+        const candidate = yield* prepareExecutionCandidate(plan, {
+          configuredAgentOperations: [
+            { extensionType: "pack", name: "alpha", plannedState: "enabled" },
+            { extensionType: "pack", name: "beta", plannedState: "enabled" },
+          ],
+        });
+        expect(candidate.plan.jobs[0]?.steps.map((step) => step.agentOutcomes)).toEqual([
+          [
+            expect.objectContaining({
+              extensionType: "pack",
+              name: "alpha",
+              agentId: "claude-code",
+              reasonCode: "container-owned",
+            }),
+          ],
+          [],
+        ]);
+      }).pipe(Effect.provide(context.layer));
+    },
+  );
 
   it.effect("a fail-fast job with a readiness error applies none of its ready steps", () => {
     let appliedCount = 0;

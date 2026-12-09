@@ -352,7 +352,13 @@ export interface AcceptedContentObservation {
  */
 interface SettledStepMarker {
   /**
-   * Extensions the step settles besides the one its key names, so planning
+   * The extension the step is for when its key does not name it, such as a
+   * settled Pack whose unit keeps the Pack transition's label. Configured
+   * agent outcomes of that extension are projected onto the step.
+   */
+  readonly subject?: { readonly type: ExtensionType; readonly name: string };
+  /**
+   * Extensions the step settles besides the one it is for, so planning
    * does not resolve and plan them a second time. Empty for a standalone
    * extension; a settled Pack lists its members.
    */

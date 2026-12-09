@@ -960,8 +960,13 @@ const prepareUpdate: (
   "UpdateExtensions.prepare",
 )(function* (request) {
   if (request.kind === "targeted") return yield* withWorkspaceReadView(prepareTargeted(request));
+  // A Pack's members are of other types, so a sweep of Packs observes them all.
   const settled: SettledInstalls =
-    request.reinstall === true ? new Map() : yield* observeSettledInstalls({ type: request.type });
+    request.reinstall === true
+      ? new Map()
+      : yield* observeSettledInstalls({
+          type: Option.filter(request.type, (type) => type !== "pack"),
+        });
   return yield* withWorkspaceReadView(prepareConfigured(request, settled));
 });
 

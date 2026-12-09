@@ -31,6 +31,7 @@ export {
   type PackInstallIntent,
   type PackInstallRequirements,
 } from "./lifecycle/install/plan.js";
+export { planSettledPack } from "./lifecycle/install/settled-plan.js";
 export {
   finalizePackUninstallIntent,
   parsePackUninstallSelectors,

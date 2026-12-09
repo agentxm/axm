@@ -18,7 +18,12 @@
  * same per-type install planner the install routes use, because advancing an
  * accepted resolution is installing the version the source now offers.
  * Components of one retained package are settled together or planned
- * together, so a package that advances is still one closure.
+ * together, so a package that advances is still one closure. A Pack from a
+ * Registry whose selected graph is current, every member included and none
+ * of them an MCP connection, is planned as one settled unit in the same way;
+ * a Pack with any member to plan is planned whole. Selected Packs that share
+ * a member, and a Pack and a configured entry that is one of its members,
+ * settle together or are planned together.
  *
  * Pack advances resolve first, so every entry is planned against one proposed
  * desired-state graph: a target that a direct declaration and a Pack both
@@ -30,9 +35,11 @@
  */
 
 import { OperationRequestBudget } from "@agentxm/host-primitives";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import type { Source } from "@agentxm/extension-model/unstable/sources/types";
 import type { RegistryClientFactory } from "@agentxm/registry-client";
@@ -163,6 +170,7 @@ import {
   type PackInstallRequirements,
   packUpdateGroups,
   planPackInstall,
+  planSettledPack,
   readProposedGraph,
   selectPackGraph,
 } from "@agentxm/extension-kinds/packs";
@@ -191,6 +199,16 @@ import {
 } from "@agentxm/workspace-kernel/projection";
 
 export type WorkspaceUpdatableType = InstallableExtensionType;
+
+/**
+ * Whether a sweep plans a current Pack as one settled unit. It always does;
+ * a test turns this off to plan the same workspace through the Pack planner
+ * and compare what the two report.
+ */
+export const SettlesCurrentPacks = Context.Reference<boolean>(
+  "@agentxm/workspace-features/SettlesCurrentPacks",
+  { defaultValue: () => true },
+);
 
 /**
  * Everything sweeping the configured entries can fail with before a plan
@@ -230,6 +248,28 @@ interface SettledEntryPlan {
   readonly unsettled: Effect.Effect<
     ResolvedPlanCollection,
     Config.ConfigError,
+    WorkspaceUpdateCollectorContext
+  >;
+}
+
+/**
+ * The selected Packs of one update group, each planned as a settled unit,
+ * kept with the plans the Pack planner makes for them. Selected Packs that
+ * share a member settle together or are planned together, and so do a Pack
+ * and a configured entry that is one of its members: when any of them is
+ * planned, every one of them is planned, as it is when no Pack settles.
+ */
+interface SettledPackGroup {
+  readonly packs: ReadonlyArray<{
+    /** The Pack's settled steps exactly as the collected plans carry them. */
+    readonly steps: ReadonlyArray<PlannedJobStep<InstallStepRequirements>>;
+    /** The Pack's own entry first, then one per member. */
+    readonly entries: ReadonlyArray<SettledInstall>;
+  }>;
+  /** The plan of each Pack of `packs`, in order, through the Pack planner. */
+  readonly unsettled: Effect.Effect<
+    ReadonlyArray<ResolvedPlanCollection>,
+    ConfiguredUpdateFailure,
     WorkspaceUpdateCollectorContext
   >;
 }
@@ -1181,7 +1221,46 @@ const collectMcpServerPlans = (
     });
   });
 
-const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
+/** What refuses a Pack candidate while its update group is prepared. */
+type PackCandidateFailure = Parameters<StepFailureConversionService["toStepFailure"]>[0];
+
+/** The plan that reports a Pack candidate its update group's preparation refused. */
+const rejectedPackCandidatePlan = (
+  advance: SelectedPackAdvance,
+  error: PackCandidateFailure,
+  conversion: StepFailureConversionService,
+): Plan<InstallStepRequirements> => ({
+  _tag: "Plan",
+  name: `Block Pack candidate ${advance.name}`,
+  description: Option.none(),
+  jobs: [
+    {
+      concurrency: 1,
+      steps: [
+        {
+          key: `pack:${advance.name}:planning-error`,
+          readiness: "error",
+          label: toTypedLabel("pack", advance.name),
+          errorMessage: `Rejected candidate ${advance.identity}@${advance.intent.packToInstall.version} during preparation: ${error instanceof PackDependencyMissing ? `Dependency ${error.dependencyTarget} was not found` : error instanceof PackDependencyUnsatisfied ? `Dependency ${error.dependencyTarget} has no visible version satisfying ${error.constraint}` : conversion.toStepFailure(error).detail}. This group's accepted state is unchanged; inspect the named dependency and preview the targeted update after correcting its source or constraint.`,
+        },
+      ],
+    },
+  ],
+});
+
+/**
+ * Collect the update plans of every selected Pack. A Pack whose selected
+ * graph is current is planned as one settled unit when every selected Pack
+ * of its update group is; a Pack of the group that is not selected, or whose
+ * resolution failed, does not stop it, just as the Pack planner plans the
+ * selected Packs without it. `instructionsReady` says whether instruction
+ * reconciliation may proceed, which a Pack with a Rule or Knowledge member
+ * needs before it can settle.
+ */
+const collectPackPlans = <R>(
+  selection: WorkspaceUpdateCollectionRequest,
+  instructionsReady: Effect.Effect<boolean, never, R>,
+) =>
   Effect.gen(function* () {
     const settings = yield* SettingsReader;
     const location = yield* WorkspaceLocation;
@@ -1313,6 +1392,11 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
     let readyAdvances = selected.filter((advance) => !blockedIdentities.has(advance.identity));
     let readyGraph = graph;
     let selectedPlans: ReadonlyArray<Plan<InstallStepRequirements>> = [];
+    let settledGroups: ReadonlyArray<SettledPackGroup> = [];
+    const settlesPacks = yield* SettlesCurrentPacks;
+    /** The Packs planned together with `identity`: its update group. */
+    const groupOf = (identity: string): ReadonlyArray<string> =>
+      groups.find((group) => group.packIdentities.includes(identity))?.packIdentities ?? [identity];
     // Preparation is read-only. If a candidate fails, discard its entire
     // connected group and rebuild aggregate outputs using that group's accepted
     // manifests. Never publish projections prepared with a rejected candidate.
@@ -1330,32 +1414,13 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
         { concurrency: 16 },
       );
       const failed = new Map<string, Plan<InstallStepRequirements>>();
-      const reject = (identity: string, error: Parameters<typeof conversion.toStepFailure>[0]) => {
-        const group = groups.find((group) => group.packIdentities.includes(identity));
+      const reject = (identity: string, error: PackCandidateFailure) => {
+        const group = groupOf(identity);
         for (const advance of readyAdvances) {
-          if (advance.identity !== identity && !group?.packIdentities.includes(advance.identity))
-            continue;
+          if (advance.identity !== identity && !group.includes(advance.identity)) continue;
           refusedPreparationPacks.add(advance.identity);
-          for (const member of group?.packIdentities ?? []) refusedPreparationPacks.add(member);
-          const failure = conversion.toStepFailure(error);
-          failed.set(advance.identity, {
-            _tag: "Plan",
-            name: `Block Pack candidate ${advance.name}`,
-            description: Option.none(),
-            jobs: [
-              {
-                concurrency: 1,
-                steps: [
-                  {
-                    key: `pack:${advance.name}:planning-error`,
-                    readiness: "error",
-                    label: toTypedLabel("pack", advance.name),
-                    errorMessage: `Rejected candidate ${advance.identity}@${advance.intent.packToInstall.version} during preparation: ${error instanceof PackDependencyMissing ? `Dependency ${error.dependencyTarget} was not found` : error instanceof PackDependencyUnsatisfied ? `Dependency ${error.dependencyTarget} has no visible version satisfying ${error.constraint}` : failure.detail}. This group's accepted state is unchanged; inspect the named dependency and preview the targeted update after correcting its source or constraint.`,
-                  },
-                ],
-              },
-            ],
-          });
+          for (const member of group) refusedPreparationPacks.add(member);
+          failed.set(advance.identity, rejectedPackCandidatePlan(advance, error, conversion));
         }
       };
       for (const { advance, result } of selections) {
@@ -1365,20 +1430,58 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
         const projectionRefs = selections.flatMap(({ result }) =>
           Result.isSuccess(result) && result.success.kind === "selected" ? result.success.refs : [],
         );
+        const graphPlanned = readyGraph;
+        const settledPlans = new Map(
+          (yield* Effect.forEach(
+            selections,
+            ({ advance, result }) =>
+              settlesPacks && Result.isSuccess(result)
+                ? planSettledPack({
+                    intent: advance.intent,
+                    selection: result.success,
+                    settled: selection.settled,
+                    instructionsReady,
+                  }).pipe(
+                    Effect.map(
+                      Option.match({
+                        onNone: () => [],
+                        onSome: (settled) => [[advance.identity, settled] as const],
+                      }),
+                    ),
+                  )
+                : Effect.succeed([]),
+            { concurrency: 16 },
+          )).flat(),
+        );
+        // A current Pack is one settled unit, since the planner would only
+        // find every member unchanged; but selected Packs that share a member
+        // settle together or are planned together.
+        const groupSettles = (identity: string) =>
+          groupOf(identity).every(
+            (member) =>
+              settledPlans.has(member) ||
+              !readyAdvances.some((advance) => advance.identity === member),
+          );
         const plans = yield* Effect.forEach(
           selections,
           ({ advance, result }) =>
-            Result.isFailure(result)
-              ? Effect.succeed(undefined)
-              : planPackInstall({
-                  ...advance.intent,
-                  desiredGraph: readyGraph,
-                  preparedSelection: result.success,
-                  projectionRefs,
-                }).pipe(
-                  Effect.result,
-                  Effect.map((planned) => ({ advance, planned })),
-                ),
+            Effect.gen(function* () {
+              if (Result.isFailure(result)) return undefined;
+              const planned = planPackInstall({
+                ...advance.intent,
+                desiredGraph: graphPlanned,
+                preparedSelection: result.success,
+                projectionRefs,
+              }).pipe(Effect.result);
+              const settled = settledPlans.get(advance.identity);
+              if (settled === undefined || !groupSettles(advance.identity))
+                return { advance, planned: yield* planned, settled: undefined };
+              return {
+                advance,
+                planned: Result.succeed(settled.plan),
+                settled: { entries: settled.entries, unsettled: planned },
+              };
+            }),
           { concurrency: 16 },
         );
         for (const plan of plans) {
@@ -1393,6 +1496,60 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
         selectedPlans = plans.flatMap((plan) =>
           plan !== undefined && Result.isSuccess(plan.planned) ? [plan.planned.success] : [],
         );
+        const settledPacks = plans.flatMap((plan) =>
+          plan?.settled === undefined || !Result.isSuccess(plan.planned)
+            ? []
+            : [
+                {
+                  advance: plan.advance,
+                  steps: flattenPlanSteps(plan.planned.success),
+                  entries: plan.settled.entries,
+                  unsettled: plan.settled.unsettled,
+                },
+              ],
+        );
+        settledGroups = groups.flatMap((group): ReadonlyArray<SettledPackGroup> => {
+          const members = settledPacks.filter(({ advance }) =>
+            group.packIdentities.includes(advance.identity),
+          );
+          if (members.length === 0) return [];
+          // Planned after all, the group is refused whole when one Pack of it
+          // is refused, as preparing it refuses it. A sweep plans a settled
+          // group after all only when a configured entry that is one of its
+          // members is planned on its own, and that entry and the Pack's
+          // member are judged by the same observation and the same settings,
+          // so a sweep does not reach a refusal here. Were one reached, each
+          // Pack of the group would report its rejected candidate while the
+          // configured entry kept its own planned step, where preparation
+          // would also preserve that entry as blocked by the refused Pack.
+          const unsettled = Effect.gen(function* () {
+            const planned = yield* Effect.forEach(members, ({ unsettled }) => unsettled, {
+              concurrency: 16,
+            });
+            const refusal = planned.find(Result.isFailure);
+            if (refusal !== undefined) {
+              if (refusal.failure.cause instanceof InstructionMaintenanceFailed)
+                return yield* Effect.fail(refusal.failure);
+              return members.map(({ advance }): ResolvedPlanCollection => ({
+                plans: [rejectedPackCandidatePlan(advance, refusal.failure, conversion)],
+                holdbacks: [],
+                bypasses: [],
+              }));
+            }
+            return planned.flatMap((result): ReadonlyArray<ResolvedPlanCollection> =>
+              Result.isSuccess(result)
+                ? [
+                    {
+                      plans: [result.success],
+                      holdbacks: result.success.releaseAge?.holdbacks ?? [],
+                      bypasses: result.success.releaseAge?.bypasses ?? [],
+                    },
+                  ]
+                : [],
+            );
+          });
+          return [{ packs: members, unsettled }];
+        });
       }
       if (failed.size === 0) break;
       blockPlans.push(...failed.values());
@@ -1412,6 +1569,8 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
     );
     return {
       blockedMembers,
+      /** The update groups whose Packs were all planned settled. */
+      settled: settledGroups,
       graph: {
         ...readyGraph,
         problems: [
@@ -1618,10 +1777,27 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
   const selectedType = (type: WorkspaceUpdatableType) =>
     matchesRequestedType(args.type, type) ||
     accepted.some((binding) => binding.type === type && selectedPackages.has(binding.packageKey));
+  // Judged at most once, for whichever current Rule or Knowledge bundle,
+  // standalone or a Pack member, asks first. Failing to judge readiness is not
+  // being ready. The judgement is kept for the readiness gate, which reuses
+  // it; it stays none while nothing asked or when it could not be judged.
+  const judgedReadiness = yield* Ref.make(
+    Option.none<Option.Option<InstructionMaintenanceFailure>>(),
+  );
+  const instructionsReady = yield* Effect.cached(
+    Effect.result(instructionReconciliationRefusal).pipe(
+      Effect.map(Result.getSuccess),
+      Effect.tap((judged) => Ref.set(judgedReadiness, judged)),
+      Effect.map(Option.exists(Option.isNone)),
+    ),
+  );
   // Pack advances resolve first: their proposed manifests are part of the one
   // graph every configured entry advances within.
   const packs = selectedType("pack")
-    ? yield* observeUnit(collectorUnit("pack"), collectPackPlans(selectionFor("pack")))
+    ? yield* observeUnit(
+        collectorUnit("pack"),
+        collectPackPlans(selectionFor("pack"), instructionsReady),
+      )
     : undefined;
   const graph = packs?.graph ?? (yield* readProposedGraph([]));
   const entryCollections = new Map<WorkspaceUpdatableType, CollectedWorkspaceUpdatePlans>();
@@ -1699,15 +1875,19 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
     if (binding === undefined || !selectedPackages.has(binding.packageKey)) continue;
     const configured = (yield* settings.entries(node.type))[node.name];
     if (configured !== undefined && configured.kind !== "configuration") continue;
+    // A Pack planned settled names its members only in its marker.
     const alreadyPlanned = fragments.some(
       ({ step }) =>
         step.readiness !== "error" &&
-        [
+        ([
           ...(step.acquisitionRefs ?? []),
           ...(step.sourceBinding === undefined
             ? []
             : [step.sourceBinding.ref, ...(step.sourceBinding.members ?? [])]),
-        ].some((ref) => ref.type === node.type && ref.name === binding.entry.identity.name),
+        ].some((ref) => ref.type === node.type && ref.name === binding.entry.identity.name) ||
+          step.settled?.members.some(
+            (member) => member.type === node.type && member.name === node.name,
+          ) === true),
     );
     if (alreadyPlanned) continue;
     const memberType = node.type;
@@ -1828,20 +2008,49 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
   const instructionContributors = keptSettled.filter(
     ({ entry }) => entry.type === "rule" || entry.type === "knowledge",
   );
-  const instructionReadiness =
-    instructionContributors.length === 0
-      ? Option.none<Option.Option<InstructionMaintenanceFailure>>()
-      : Result.getSuccess(yield* Effect.result(instructionReconciliationRefusal));
-  if (instructionContributors.length > 0 && !Option.exists(instructionReadiness, Option.isNone))
+  if (instructionContributors.length > 0 && !(yield* instructionsReady))
     yield* unsettle(instructionContributors);
+  let keptPackGroups: ReadonlyArray<SettledPackGroup> = packs?.settled ?? [];
+  // Plan the Packs of settled update groups through the Pack planner after
+  // all, each in place of its settled step.
+  const unsettlePacks = Effect.fnUntraced(function* (groups: ReadonlyArray<SettledPackGroup>) {
+    keptPackGroups = keptPackGroups.filter((group) => !groups.includes(group));
+    for (const group of groups) {
+      const unsettled = yield* group.unsettled;
+      group.packs.forEach((pack, index) => {
+        const collection = unsettled[index];
+        const planned =
+          collection === undefined ? [] : toCollectedWorkspaceUpdatePlans(collection).fragments;
+        const at = fragments.findIndex(({ step }) => pack.steps.includes(step));
+        const others = fragments.filter(({ step }) => !pack.steps.includes(step));
+        fragments.splice(
+          0,
+          fragments.length,
+          ...(at < 0
+            ? [...others, ...planned]
+            : [...others.slice(0, at), ...planned, ...others.slice(at)]),
+        );
+        if (collection !== undefined) replanned.push(collection);
+      });
+    }
+  });
   // A retained package settles whole: when any of its components is planned,
   // every component that settled is planned too, so the package advances as
-  // the one closure it would form had none of them settled.
+  // the one closure it would form had none of them settled. A Pack settles
+  // with its members the same way, and with the other Packs of its update
+  // group: when a member's package is planned on its own, the group is
+  // planned, and a planned Pack plans the member entries it acquires.
   while (true) {
     const plannedPackages = new Set(fragments.flatMap(({ step }) => packageKeysOf(step)));
     const joining = keptSettled.filter(({ entry }) => plannedPackages.has(entry.packageKey));
-    if (joining.length === 0) break;
+    const joiningPacks = keptPackGroups.filter((group) =>
+      group.packs.some(({ entries }) =>
+        entries.some((entry) => plannedPackages.has(entry.packageKey)),
+      ),
+    );
+    if (joining.length === 0 && joiningPacks.length === 0) break;
     yield* unsettle(joining);
+    yield* unsettlePacks(joiningPacks);
   }
 
   const holdbacks = normalizeReleaseAgeRecords([
@@ -1886,8 +2095,11 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
       args.type,
       releaseAge,
     ),
-    settled: keptSettled.map(({ entry }) => entry),
-    instructionReadiness,
+    settled: [
+      ...keptSettled.map(({ entry }) => entry),
+      ...keptPackGroups.flatMap((group) => group.packs.flatMap(({ entries }) => entries)),
+    ],
+    instructionReadiness: yield* Ref.get(judgedReadiness),
   } satisfies WorkspaceUpdatePlanResult;
 });
 

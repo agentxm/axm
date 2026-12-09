@@ -218,8 +218,10 @@ export const AuthLoginPresenterTest = (overrides?: {
     confirmSessionReplacement: () =>
       Effect.gen(function* () {
         state.sessionReplacementPrompts.push(true);
-        return yield* overrides?.confirmSessionReplacement?.() ??
-          Effect.succeed<SessionReplacementDecision>("replace");
+        return yield* (
+          overrides?.confirmSessionReplacement?.() ??
+          Effect.succeed<SessionReplacementDecision>("replace")
+        );
       }),
   } satisfies AuthLoginPresenterService);
 

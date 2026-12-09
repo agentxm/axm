@@ -167,7 +167,7 @@ overrides:
   zod@>=4.0.0 <4.6.6: 4.6.6
   ws@>=8.0.0 <8.23.0: 8.23.0
 
-pnpmfileChecksum: sha256-C7eC3DxMNDh8i2nnn5ArQfZ3QvJnjT6m7PWgEXknOwc=
+pnpmfileChecksum: sha256-LxH2gV7KSV5miPAbtpCR1aHKWmmWa5DgkeVJdgyOfkk=
 
 importers:
 

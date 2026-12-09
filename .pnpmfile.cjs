@@ -20,6 +20,15 @@ module.exports = {
     // pnpm has resolved dependency references here. Normalize unordered metadata
     // while preserving conditional-export precedence and omitting workspace-only
     // source conditions whose targets do not ship in the compiled package.
-    beforePacking: (manifest) => orderedManifest(manifest),
+    beforePacking: (manifest) => {
+      // The cohort packer embeds these packages under dist/node_modules.
+      // Omit them from the intermediate CLI manifest before pnpm validates it.
+      if (manifest.name === "axm.sh" && manifest.dependencies) {
+        for (const name of process.env.AXM_PACK_EMBEDDED_DEPENDENCIES?.split(",") ?? []) {
+          delete manifest.dependencies[name];
+        }
+      }
+      return orderedManifest(manifest);
+    },
   },
 };

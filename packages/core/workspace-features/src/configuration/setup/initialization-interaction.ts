@@ -192,20 +192,24 @@ export const WorkspaceInitializationInteractionTest = (overrides?: {
     selectAgents: (options) =>
       Effect.gen(function* () {
         state.selectAgentsCalls.push(options);
-        return yield* overrides?.selectAgents?.(options) ??
-          Effect.succeed([...new Set([...options.configuredIds, ...options.suggestedIds])]);
+        return yield* (
+          overrides?.selectAgents?.(options) ??
+          Effect.succeed([...new Set([...options.configuredIds, ...options.suggestedIds])])
+        );
       }),
     confirmInstructionSync: (options) =>
       Effect.gen(function* () {
         state.confirmInstructionSyncCalls.push(options);
-        return yield* overrides?.confirmInstructionSync?.(options) ??
-          Effect.succeed(options.enabled);
+        return yield* (
+          overrides?.confirmInstructionSync?.(options) ?? Effect.succeed(options.enabled)
+        );
       }),
     selectInstructionSource: (options) =>
       Effect.gen(function* () {
         state.selectInstructionSourceCalls.push(options);
-        return yield* overrides?.selectInstructionSource?.(options) ??
-          Effect.succeed(options.defaultFileName);
+        return yield* (
+          overrides?.selectInstructionSource?.(options) ?? Effect.succeed(options.defaultFileName)
+        );
       }),
     confirmSetupPlan: () =>
       Effect.gen(function* () {

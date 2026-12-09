@@ -92,37 +92,39 @@ const loopbackLoginAttempt = (endpoint: HttpRegistryEndpoint, newAccount: boolea
 
       const browserOpened = yield* interaction.openBrowser(authorizeUrl);
 
-      const callback = yield* presenter
-        .awaitHuman(
-          {
-            _tag: "LoopbackLogin",
-            registryHost,
-            authorizeUrl,
-            redirectUri: server.redirectUri,
-            expiresAtMs: (yield* Clock.currentTimeMillis) + Duration.toMillis(LOOPBACK_TIMEOUT),
-            browserOpened,
-          },
-          server.awaitCallback(Duration.toMillis(LOOPBACK_TIMEOUT)),
-        )
-        // Browser sign-in has nothing to resume: the local server closes with
-        // this scope, so stopping the wait ends the attempt and changes nothing.
-        .pipe(
-          Effect.catchTag("AuthInteractionAbandoned", () =>
-            Effect.fail(
-              new RegistryAccessFailed({
-                category: "auth",
-                detail: "Browser sign-in was stopped. No credentials were changed.",
-                suggestions: [
-                  { description: "Try browser sign-in again.", cmd: "axm login" },
-                  {
-                    description: "Sign in with a code on a remote or headless machine.",
-                    cmd: "axm login --device-code",
-                  },
-                ],
-              }),
+      const callback = yield* (
+        presenter
+          .awaitHuman(
+            {
+              _tag: "LoopbackLogin",
+              registryHost,
+              authorizeUrl,
+              redirectUri: server.redirectUri,
+              expiresAtMs: (yield* Clock.currentTimeMillis) + Duration.toMillis(LOOPBACK_TIMEOUT),
+              browserOpened,
+            },
+            server.awaitCallback(Duration.toMillis(LOOPBACK_TIMEOUT)),
+          )
+          // Browser sign-in has nothing to resume: the local server closes with
+          // this scope, so stopping the wait ends the attempt and changes nothing.
+          .pipe(
+            Effect.catchTag("AuthInteractionAbandoned", () =>
+              Effect.fail(
+                new RegistryAccessFailed({
+                  category: "auth",
+                  detail: "Browser sign-in was stopped. No credentials were changed.",
+                  suggestions: [
+                    { description: "Try browser sign-in again.", cmd: "axm login" },
+                    {
+                      description: "Sign in with a code on a remote or headless machine.",
+                      cmd: "axm login --device-code",
+                    },
+                  ],
+                }),
+              ),
             ),
-          ),
-        );
+          )
+      );
       const expectedIssuer = authClient.getAuthorizationIssuer(endpoint);
       if (callback.iss !== expectedIssuer) {
         return yield* new LoopbackCallbackRejected({

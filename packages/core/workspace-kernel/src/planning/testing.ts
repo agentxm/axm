@@ -102,8 +102,9 @@ export const ResolvePlanInteractionTest = (overrides?: {
     confirmApplyChanges: (recovery) =>
       Effect.gen(function* () {
         state.confirmApplyChangesCalls.push(recovery);
-        return yield* overrides?.confirmApplyChanges?.(recovery) ??
-          Effect.succeed("approved" as const);
+        return yield* (
+          overrides?.confirmApplyChanges?.(recovery) ?? Effect.succeed("approved" as const)
+        );
       }),
     presentPlan: (plan, options) =>
       Effect.gen(function* () {

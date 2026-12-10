@@ -621,7 +621,7 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
           ...laterRead,
         ),
       ),
-      ...["axm.json", "axm.lock"].map((document) =>
+      ...["axm.json", "axm.lock", "user settings", "installed manifest"].map((document) =>
         checks(
           feature("sync/postconditions-share-observation.test.ts"),
           "a restore verifies a competing " +

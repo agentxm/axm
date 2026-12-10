@@ -84,9 +84,8 @@ import {
 import type { CodingAgentRepository } from "@agentxm/workspace-kernel/projection";
 import {
   WorkspaceOperations,
+  type DesiredStateWriter,
   prepareWorkspaceRead,
-  AcceptedResolutionWriter,
-  DesiredStateWriter,
   SettingsWriter,
   type ConfiguredAgentOutcomesProvider,
   computePackageContentHash,
@@ -157,9 +156,8 @@ type ForkExtensionRequirements =
   | KnowledgeManager
   | ManagerRequirements
   | RecipeRequirements
-  | McpServerManager
-  | AcceptedResolutionWriter
   | DesiredStateWriter
+  | McpServerManager
   | SettingsReader
   | SettingsWriter
   | WorkspaceLocation
@@ -214,8 +212,6 @@ type PrepareForkExtensionRequirements =
   | Path.Path
   | Scope.Scope
   | RegistryClientFactory
-  | AcceptedResolutionWriter
-  | DesiredStateWriter
   | SettingsReader
   | SettingsWriter
   | WorkspaceLocation
@@ -330,8 +326,6 @@ const prepareForkExtension: (
     const layout = yield* Ref.get(location.layout);
     const settings = yield* SettingsReader;
     const settingsWriter = yield* SettingsWriter;
-    const accepted = yield* AcceptedResolutionWriter;
-    const desiredStateWriter = yield* DesiredStateWriter;
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
 
@@ -405,11 +399,7 @@ const prepareForkExtension: (
           }),
       );
 
-    const declaration = authoredDeclaration(
-      { settings, settingsWriter, accepted, desiredStateWriter },
-      target.type,
-      name,
-    );
+    const declaration = authoredDeclaration({ settings, settingsWriter }, target.type, name);
     const current = yield* declaration.read;
     const enabled = request.enable || Option.getOrElse(current.enabled, () => false);
 

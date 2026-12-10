@@ -262,12 +262,9 @@ const prepareAdoptExtension: (
   const authoredPath = path.relative(location.baseDir, targetDir);
   const settingsPath = settingsRelativePath(path, location, layout);
 
-  const declaration = authoredDeclaration(
-    { settings, settingsWriter, accepted, desiredStateWriter },
-    parsed.type,
-    name,
-    { roundTrip: false },
-  );
+  const declaration = authoredDeclaration({ settings, settingsWriter }, parsed.type, name, {
+    roundTrip: false,
+  });
   const current = yield* declaration.read;
 
   // Refuse an occupied authoring destination here, so a preview refuses it
@@ -424,9 +421,16 @@ const prepareAdoptExtension: (
     enabled,
     nativeInsertionEligible: false,
     markAuthored: Effect.gen(function* () {
-      yield* declaration.retireExternalResolution;
+      // MCP connections can share a source-keyed resolution. Withdraw the previous
+      // binding while it can still be identified from the old declaration.
+      if (parsed.type === "mcp-server") yield* desiredStateWriter.undeclare(parsed.type, name);
       yield* declaration.declare({ enabled, mcpPreferences: current.mcpPreferences });
-      if (acquiredCopy?.lockKey !== undefined) {
+      // Shared authored materialization retires the ordinary workspace-name row.
+      // Only a separate acquired binding needs its own reachability decision.
+      if (
+        acquiredCopy?.lockKey !== undefined &&
+        (parsed.type === "mcp-server" || acquiredCopy.lockKey !== name)
+      ) {
         const graph = yield* (yield* DesiredStateReader).graph();
         if (!desiredReachesAcceptedRow(graph, { type: parsed.type, key: acquiredCopy.lockKey }))
           yield* accepted.removeAccepted(parsed.type, acquiredCopy.lockKey);

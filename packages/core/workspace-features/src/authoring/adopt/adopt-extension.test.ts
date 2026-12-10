@@ -3,9 +3,12 @@ import * as nodePath from "node:path";
 
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import { afterEach } from "vitest";
 import { FileSystemRecorder } from "@agentxm/test-support";
 import {
+  AcceptedResolutionWriter,
+  LockfileReader,
   observePackageContentHash,
   workspaceQuery,
 } from "@agentxm/workspace-kernel/workspace-state";
@@ -31,7 +34,7 @@ const TIMEOUT = 120_000;
 
 type Mode = "move" | "in-place";
 
-describe("Adopt refuses a workspace changed after prepare", () => {
+describe("Adopting a workspace package", () => {
   const cleanups: Array<() => void> = [];
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
@@ -113,6 +116,28 @@ describe("Adopt refuses a workspace changed after prepare", () => {
       }).pipe(Effect.provide(recordingAuthoringWorkspaceLayer(created)));
     },
   );
+
+  it.effect("retires the acquired resolution stored under a different lock key", () => {
+    const created = workspace();
+    return Effect.gen(function* () {
+      const { fqn } = yield* arrange(created, "move");
+      const locks = yield* LockfileReader;
+      const writer = yield* AcceptedResolutionWriter;
+      const review = Option.getOrThrow(yield* locks.entry("rule", "review"));
+      const helper = Option.getOrThrow(yield* locks.entry("skill", "helper"));
+      yield* writer.setAccepted("rule", "old-key", review);
+      yield* writer.removeAccepted("rule", "review");
+      const before = created.snapshot(`${ACQUIRED}/rules/review`);
+
+      const candidate = yield* AdoptExtension.prepare({ fqn, nonInteractive: true });
+      const result = yield* AdoptExtension.previewOrApply(candidate, applyExecution);
+
+      expect(result.units.some((unit) => unit.state === "committed")).toBe(true);
+      expect(created.snapshot("rules/review")).toEqual(before);
+      expect(yield* locks.entries("rule")).toEqual({});
+      expect(yield* locks.entry("skill", "helper")).toEqual(Option.some(helper));
+    }).pipe(Effect.provide(authoringWorkspaceLayer(created)));
+  });
 
   const outcomeOf = (
     created: AuthoringWorkspace,

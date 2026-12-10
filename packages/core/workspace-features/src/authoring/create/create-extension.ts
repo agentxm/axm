@@ -94,9 +94,8 @@ import type { CredentialStore } from "@agentxm/registry-access/credentials";
 import type { RegistryContext } from "@agentxm/registry-client";
 import {
   WorkspaceOperations,
+  type DesiredStateWriter,
   prepareWorkspaceRead,
-  AcceptedResolutionWriter,
-  DesiredStateWriter,
   computeExtensionPathsForLayout,
   computePackPathsForLayout,
   type ConfiguredAgentOutcomesProvider,
@@ -214,9 +213,8 @@ type CreateExtensionRequirements =
   | KnowledgeManager
   | ManagerRequirements
   | RecipeRequirements
-  | McpServerManager
-  | AcceptedResolutionWriter
   | DesiredStateWriter
+  | McpServerManager
   | SettingsReader
   | SettingsWriter
   | WorkspaceLocation
@@ -261,8 +259,6 @@ type PrepareCreateExtensionRequirements =
   | Path.Path
   | CredentialStore
   | RegistryContext
-  | AcceptedResolutionWriter
-  | DesiredStateWriter
   | SettingsWriter
   | WorkspaceLocation
   | SettingsReader
@@ -484,8 +480,6 @@ const prepareCreateExtension: (
   const locationService = yield* WorkspaceLocation;
   const settings = yield* SettingsReader;
   const settingsWriter = yield* SettingsWriter;
-  const accepted = yield* AcceptedResolutionWriter;
-  const desiredStateWriter = yield* DesiredStateWriter;
   const layout = yield* Ref.get(locationService.layout);
   const path = yield* Path.Path;
 
@@ -512,11 +506,7 @@ const prepareCreateExtension: (
   const authoredPath = path.relative(locationService.baseDir, location);
   const settingsPath = settingsRelativePath(path, locationService, layout);
   const fqn = formatFqn({ owner, type: request.type, name });
-  const { isConfigured, declare } = declaration(
-    { settings, settingsWriter, accepted, desiredStateWriter },
-    request.type,
-    name,
-  );
+  const { isConfigured, declare } = declaration({ settings, settingsWriter }, request.type, name);
 
   const createOnly = Effect.gen(function* () {
     yield* preflightCreateOnly({

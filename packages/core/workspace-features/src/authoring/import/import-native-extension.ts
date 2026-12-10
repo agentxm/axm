@@ -102,9 +102,8 @@ import {
 import type { CodingAgentRepository } from "@agentxm/workspace-kernel/projection";
 import {
   WorkspaceOperations,
+  type DesiredStateWriter,
   prepareWorkspaceRead,
-  AcceptedResolutionWriter,
-  DesiredStateWriter,
   SettingsWriter,
   type ConfiguredAgentOutcomesProvider,
   computePackageContentHash,
@@ -239,10 +238,9 @@ type ImportNativeExtensionRequirements =
   | SubagentManager
   | ManagerRequirements
   | RecipeRequirements
+  | DesiredStateWriter
   | McpServerManager
   | HookManager
-  | AcceptedResolutionWriter
-  | DesiredStateWriter
   | SettingsReader
   | SettingsWriter
   | WorkspaceLocation
@@ -294,8 +292,6 @@ type PrepareImportNativeExtensionRequirements =
   | Path.Path
   | Scope.Scope
   | RegistryClientFactory
-  | AcceptedResolutionWriter
-  | DesiredStateWriter
   | SettingsReader
   | SettingsWriter
   | WorkspaceLocation
@@ -711,8 +707,6 @@ const prepareImportNativeExtension: (
   const layout = yield* Ref.get(location.layout);
   const settings = yield* SettingsReader;
   const settingsWriter = yield* SettingsWriter;
-  const accepted = yield* AcceptedResolutionWriter;
-  const desiredStateWriter = yield* DesiredStateWriter;
   const path = yield* Path.Path;
   const fs = yield* FileSystem.FileSystem;
 
@@ -741,12 +735,9 @@ const prepareImportNativeExtension: (
     configured: false,
     destinations: [targetDir],
   });
-  const declaration = authoredDeclaration(
-    { settings, settingsWriter, accepted, desiredStateWriter },
-    target.type,
-    name,
-    { roundTrip: false },
-  );
+  const declaration = authoredDeclaration({ settings, settingsWriter }, target.type, name, {
+    roundTrip: false,
+  });
   const current = yield* declaration.read;
   const targetExists = yield* fs.exists(targetDir).pipe(
     Effect.mapError((cause) =>

@@ -58,8 +58,6 @@ import {
   type WorkspaceOperations,
   runWorkspaceTransaction,
   prepareWorkspaceRead,
-  AcceptedResolutionWriter,
-  DesiredStateWriter,
   SettingsWriter,
   acceptedCanonicalObservationCapturing,
   type ConfiguredAgentOutcomesProvider,
@@ -145,9 +143,7 @@ type PrepareChangeAuthoredVersionRequirements =
   | WorkspaceOperations
   | FileSystem.FileSystem
   | Path.Path
-  | AcceptedResolutionWriter
   | DesiredStateReader
-  | DesiredStateWriter
   | SettingsReader
   | SettingsWriter
   | WorkspaceLocation
@@ -295,8 +291,6 @@ const prepareChangeAuthoredVersion: (
   const layout = yield* Ref.get(location.layout);
   const settings = yield* SettingsReader;
   const settingsWriter = yield* SettingsWriter;
-  const accepted = yield* AcceptedResolutionWriter;
-  const desiredStateWriter = yield* DesiredStateWriter;
   const path = yield* Path.Path;
 
   const parsed = yield* Effect.fromResult(parseFqn(request.fqn));
@@ -308,11 +302,7 @@ const prepareChangeAuthoredVersion: (
 
   // Only a package this workspace declares as its own may have its manifest
   // version changed; an acquired package's version is the publisher's.
-  const declaration = authoredDeclaration(
-    { settings, settingsWriter, accepted, desiredStateWriter },
-    parsed.type,
-    parsed.name,
-  );
+  const declaration = authoredDeclaration({ settings, settingsWriter }, parsed.type, parsed.name);
   const configuredSource = yield* declaration.read.pipe(Effect.map((current) => current.source));
   if (Option.isNone(configuredSource) || !isWorkspaceSourceLocator(configuredSource.value)) {
     return yield* new VersionTargetNotAuthored({

@@ -4,39 +4,32 @@ description: Simplify retained software capabilities through more direct impleme
 disable-model-invocation: true
 ---
 
-Reduce the total maintenance burden of retained capabilities in the requested
-scope. Establish their intended purpose, live obligations, affected consumers,
-and the concrete burden that a change would reduce.
+Make a retained capability easier to understand, change, or operate. Preserve
+its supported uses, including differences that matter to callers.
 
-For opportunity questions, assess candidates and their tradeoffs without
-implementing them. For change requests, carry the requested outcome through
-implementation and verification within the authorized scope.
+For opportunity questions, explain the candidates and tradeoffs. For change
+requests, implement and verify the worthwhile simplification within scope.
+Recommend changes only for the burden the user asked to reduce. If a
+neighboring defect affects a candidate, state its effect on that candidate.
+Leave prioritizing and designing the separate repair to a request for that work.
 
-Consider more direct implementation, removal of unnecessary indirection,
-suitable capabilities in the codebase or platform, and consolidation of
-genuinely shared knowledge. An abstraction may need to be inlined or narrowed;
-useful duplication and independent policies can remain. Similar implementations
-do not necessarily express the same rule, and recency or frequency does not
-establish the authority of conflicting representations.
+Trace a supported change through the current implementation. Follow the
+questions that fit, along with other opportunities that trace reveals.
 
-Judge alternatives against actual contracts, operational guarantees, and
-intended uses. Account for adoption, migration, coupling, operating costs,
-and ongoing ownership, including burden shifted to consumers. Verify capability
-claims against authoritative information for the relevant versions. An upgrade
-or new dependency has its own transition and support costs.
+- Where does someone have to make the same decision twice? What happens when the answers disagree?
+- Which exceptions must a caller understand to use a supposedly simpler interface?
+- What could the existing platform do directly, and which guarantees would callers still need?
 
-Choose a bounded intervention with a worthwhile net benefit over retention.
-Preserve required behavior and justified variation, keep case-specific policy
-with its owners, and maintain evidence sufficient for the proposed change.
-Fewer lines, files, or dependencies alone do not establish simplification.
+Check who owns each decision and why it changes. Two calculations that agree
+today may implement policies with independent owners. Conversely, when a
+supported override needs identical precedence edits in two paths, one
+implementation may spare the next maintainer a second edit and a failure mode.
 
-Leave a coherent integration with obsolete supporting machinery removed and
-affected configuration, tests, documentation, and operational guidance updated.
-When a migration is incomplete, name what remains and its exit condition.
-Prevent recurrence where a proportionate change addresses its cause, without
-adding machinery whose upkeep exceeds the benefit.
+Compare the alternative with keeping the current design. Account for the
+migration and any work shifted to callers, operators, or dependency owners.
+Verify any platform capability against the version in use.
 
-Explain what became easier to understand, maintain, or operate and the evidence
-for that claim. Distinguish demonstrated gains from expectations and report
-material costs and uncertainty. Make no change when a suitable alternative
-offers no worthwhile benefit; do not broaden applicability speculatively.
+After a change, exercise the affected callers and trace the same maintenance
+task again. Explain which work disappeared and what evidence supports that
+claim. Retire supporting machinery as its obligations end. Keep the existing
+design when the alternative offers no worthwhile saving.

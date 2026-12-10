@@ -4,41 +4,30 @@ description: Modularize a codebase or a specified part around cohesive responsib
 disable-model-invocation: true
 ---
 
-Modularize the requested scope around cohesive responsibilities, so changes
-to one concern have limited effects on unrelated concerns.
+Find a representative change that spreads across responsibilities in the
+requested scope. What decision set it in motion? Who else had to change
+code, coordinate a release, or understand a detail that belonged elsewhere?
 
-For opportunity questions, assess candidates and their tradeoffs without
-implementing them. For change requests, carry the requested outcome through
-implementation and verification within the authorized scope.
+For opportunity questions, recommend boundaries and explain their costs.
+For change requests, implement and verify the change within scope.
 
-Keep knowledge and decisions that change for the same reasons together,
-and allow independently changing policies to evolve separately.
-Responsibilities should have clear owners and simple interfaces that expose
-only what collaborators need.
+Use questions like these where they fit.
 
-Keep domain policy independent of delivery and infrastructure details, and
-reusable capabilities independent of their consumers' specialized policies.
-Dependencies and boundary contracts should preserve those separations, with
-translation and composition owned by integrations. Resolve dependency cycles
-and model leakage that prevent responsibilities from evolving independently.
+- Which decisions tend to change together, even though they live in different places?
+- Which decisions have different owners or reasons to change, even though they share a module?
+- Trace a change from the other side of a proposed boundary. What would still have to cross it?
 
-Establish intended uses, applicable requirements, affected consumers, and
-representative changes that currently spread across responsibilities. Choose
-a bounded intervention whose benefit justifies migration, coupling, and
-ongoing ownership costs. Establish evidence sufficient to preserve required
-behavior while changing structure; keep intentional behavior changes
-distinguishable from restructuring.
+For example, trace both a pricing-rule change and a delivery-format change.
+Pricing can own the meaning of a quote while a delivery adapter owns its
+wire representation. If each still needs to know the other's rules, moving
+the files has left the original coordination cost in place.
 
-The result should make representative changes more local, without unnecessary
-layers or fragmentation. Demonstrate the improvement through concrete change
-scenarios, dependency reasoning, or other appropriate evidence; file and
-interface counts alone do not establish independence.
+Keep related decisions together and expose what collaborators need. Let the
+integration own translation between models. Weigh the independence gained
+against the cost of another interface, its migration, and its ongoing owner.
 
-Complete affected integrations, configuration, tests, documentation, and
-ownership guidance. Remove transitional boundaries when their obligations end,
-or identify remaining consumers and exit conditions. Where justified, protect
-the boundary through a proportionate check or explicit ownership.
-
-Report evidence for the claimed improvement, material costs and tradeoffs,
-and remaining uncertainty. Let intended uses and reasons for change determine
-the boundaries; retain the existing structure when intervention is unwarranted.
+Exercise the affected behavior and walk the representative changes through
+the result. Show where edits would now land and which dependencies remain.
+Preserve supported consumers through the transition and identify any still
+using the old boundary. Retain the existing structure when it serves those
+changes well.

@@ -3,7 +3,7 @@
   "owner": "@craigsmitham",
   "type": "skill",
   "name": "stabilize",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Stabilize a codebase or specified scope by correcting failures and material weaknesses in behavior or engineering feedback.",
   "keywords": [
     "reliability",

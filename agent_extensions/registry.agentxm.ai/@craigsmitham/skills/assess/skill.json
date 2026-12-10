@@ -3,7 +3,7 @@
   "owner": "@craigsmitham",
   "type": "skill",
   "name": "assess",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Assess maintenance health and prioritize worthwhile interventions in a codebase or specified scope; assessment only.",
   "keywords": [
     "maintenance assessment",

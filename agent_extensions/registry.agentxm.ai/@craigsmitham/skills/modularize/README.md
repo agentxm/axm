@@ -49,11 +49,11 @@ directory layout, or an interface for every implementation.
 
 ## Completion evidence
 
-Identify representative changes that currently spread across responsibilities
-and explain how the result makes them more local. Dependency reasoning, concrete
-change scenarios, and relevant checks provide evidence; more interfaces or
-smaller files alone do not. Account for migration and ownership costs while
-preserving required behavior and keeping intentional behavior changes distinct.
+Walk a pricing-rule change and a delivery-format change through the proposed
+design. Where would each edit land? Who would have to coordinate it? The
+answers show whether the interface earns the cost of introducing and owning
+it. Exercise existing consumers to check that both sides still agree on the
+meaning of a quote.
 
 Complete affected integrations and guidance. Temporary boundaries need removal
 when their obligations end, or named remaining consumers and exit conditions.

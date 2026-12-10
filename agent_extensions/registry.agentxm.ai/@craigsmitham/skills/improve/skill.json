@@ -3,7 +3,7 @@
   "owner": "@craigsmitham",
   "type": "skill",
   "name": "improve",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Improve a codebase or a specified part with evidence-backed gains in fitness for its intended purpose.",
   "keywords": [
     "improvement",

@@ -3,7 +3,7 @@
   "owner": "@craigsmitham",
   "type": "skill",
   "name": "refresh",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Refresh a codebase or specified scope to remain supportable as dependencies, platforms, toolchains, and external contracts evolve.",
   "keywords": [
     "adaptive maintenance",

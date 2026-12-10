@@ -32,8 +32,10 @@ retained capabilities. Modularization improves independent change and can
 justify additional structure. The requested outcome determines the task even
 when the techniques overlap.
 
-Suitable reuse and consolidation are options. Similar code can express
-different rules, and separate representations can serve different audiences.
+Trace the last supported override change from its definition to the callers
+that used it. If two callers promise identical precedence, a common resolver
+could make the next change local. Check whether either caller owns a
+different rule before coupling them.
 An abstraction with accumulated exceptions may be simpler when narrowed or
 inlined. Broader applicability requires concrete intended cases.
 

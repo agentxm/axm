@@ -60,9 +60,10 @@ verification methods, and presentation to the caller and model.
 
 ## Completion evidence
 
-Select a quality and a relevant baseline before claiming a gain. Compare the
-result under conditions that bear on the intended benefit, and distinguish
-demonstrated improvement from an expectation that still needs evidence.
+Identify who experiences the shortfall and what a worthwhile gain would look
+like in their task. For example, compare peak memory on a representative
+import and check whether it still finishes within the processing window.
+Distinguish observed gains from benefits that still need evidence.
 Complete affected configuration, tests, and guidance; superseded machinery
 should disappear when its obligations end. Any unfinished transition needs
 remaining work and exit conditions.

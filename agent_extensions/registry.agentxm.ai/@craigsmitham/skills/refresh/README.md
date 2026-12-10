@@ -38,9 +38,10 @@ compiler requirements, deployment environments, and data contracts. Installing
 or compiling a target is only part of compatibility evidence. Relevant upstream
 release and migration information must match the versions in question.
 
-Migration includes consumers and persistent state where affected. A source
-rollback does not necessarily reverse a data transformation. Temporary
-adapters and compatibility paths remain obligations until their consumers have
+For a format migration, try the oldest supported reader on the first record
+the new writer produces. Include already-written records when deciding how
+to recover from a failed rollout. Temporary adapters and compatibility paths
+remain obligations until their consumers have
 moved; unfinished transitions need explicit ownership and exit conditions.
 
 ## Sources and inspiration

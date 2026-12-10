@@ -36,6 +36,8 @@ Diagnosis distinguishes observed failures, supported risks, and hypotheses.
 Urgent containment may be useful before the cause is fully understood; it must
 not be represented as a completed durable correction. Appropriate regression
 evidence should discriminate the original weakness from the intended result.
+If two jobs fail only when they overlap, exercise them together and observe
+the outcome for each. A serial retry leaves that condition untested.
 Retries, skips, quarantine, or weaker checks can conceal failures and do not
 establish that the cause has been corrected.
 

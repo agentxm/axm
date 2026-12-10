@@ -12,11 +12,16 @@ For opportunity questions, assess candidates and their tradeoffs without
 implementing them. For change requests, carry the requested outcome through
 implementation and verification within the authorized scope.
 
-Select the quality to improve from the user's priorities and the system's
-context, and establish a relevant starting baseline. Name applicable
-requirements, affected consumers, and acceptable tradeoffs. Preserve required
-behavior and existing obligations unless explicitly superseded; existing
-defects need not be preserved.
+Use whichever questions help select a quality and establish its baseline.
+
+- Who experiences the shortfall, and during which task?
+- What difference would make the intervention worthwhile to them?
+- What could get worse while the chosen measure improves?
+
+Use the answers to identify a representative starting point, the obligations
+to preserve, and acceptable tradeoffs. For example, smaller import batches
+may lower peak memory while pushing the job past its processing window.
+Compare both outcomes on a representative import.
 
 Choose a bounded intervention whose expected benefit justifies transition,
 operating, and ongoing maintenance costs. Keep intentional behavior changes

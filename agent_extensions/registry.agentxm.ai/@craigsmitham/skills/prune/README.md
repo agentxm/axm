@@ -58,11 +58,12 @@ does not require a change merely to produce a smaller diff or codebase.
 
 ## Completion evidence
 
-The skill makes consumer migration and associated cleanup explicit. Verify
-retained obligations using evidence proportionate to removal risk. Remove
-exclusive supporting machinery, update affected instructions, and distinguish
-completed retirement from a transition that still has consumers. Report those
-consumers and an exit condition when compatibility support must remain.
+The skill offers a short set of questions for finding candidates. Use the ones
+that fit and pursue other opportunities the codebase reveals. For each proposed
+removal, explain what still relies on it, how remaining obligations will be met,
+and which maintenance costs disappear. The evidence needed depends on who or
+what could be affected. For example, a published entry point can have consumers
+outside the repository.
 
 For recurring accumulation, a proportionate ownership change or removal of its
 cause may preserve the benefit. Such prevention must justify its own upkeep.

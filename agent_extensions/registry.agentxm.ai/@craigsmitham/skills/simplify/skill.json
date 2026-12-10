@@ -3,7 +3,7 @@
   "owner": "@craigsmitham",
   "type": "skill",
   "name": "simplify",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Simplify retained software capabilities through more direct implementation, suitable reuse, and appropriate consolidation.",
   "keywords": [
     "simplification",

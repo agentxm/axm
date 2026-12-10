@@ -95,7 +95,7 @@ skills' behavioral effectiveness or guarantee codebase health.
 `align`, `reconcile`, `reuse`, and `generalize` remain independently available.
 Alignment constrains maintenance; reconciliation resolves shared meaning;
 reuse targets capability substitution; generalization serves concrete intended
-cases. `spot-spew` remains a narrower assessment of avoidable maintenance burden.
+cases. `spot-sprawl` remains a narrower assessment of avoidable maintenance burden.
 These companions are not dependencies of this pack.
 
 Version 0.2.0 replaces four members of the 0.1.0 pack. See the

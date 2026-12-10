@@ -28,12 +28,13 @@ affect priority. Metrics and smells guide investigation without determining
 the verdict. Defects, vulnerabilities, and technical debt remain distinguishable
 even when they share a cause.
 
-The result selects worthwhile interventions and their prerequisites, separating
-supported findings from investigation candidates. It makes assessed and
-unassessed areas visible and accepts that no intervention may be justified.
-It does not modify the subject, create tickets, or start implementation.
+For example, a team with a release tomorrow may have time to address either a
+recurring startup failure or a cumbersome configuration change. An assessment
+should explain which deserves that time, what evidence could reverse the
+choice, and what it would take to act. It can also recommend keeping the
+current arrangement. The codebase and work tracker stay untouched.
 
-`spot-spew` remains a narrower assessment of avoidable maintenance burden.
+`spot-sprawl` remains a narrower assessment of avoidable maintenance burden.
 `assess` applies compatible evidence requirements across a broader health
 scope. Neither requires the other to be installed.
 

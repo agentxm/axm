@@ -4,39 +4,28 @@ description: Stabilize a codebase or specified scope by correcting failures and 
 disable-model-invocation: true
 ---
 
-Restore dependable behavior and trustworthy engineering feedback in the
-requested scope. Address concrete failures or material weaknesses, including
-recurring defects, security weaknesses, flaky tests, broken builds, unreliable
-environments, and verification gaps that obstruct safe change.
+Restore dependable behavior or trustworthy engineering feedback in the
+requested scope. Start with the failure someone experiences, or the evidence
+of a material weakness and who would be affected.
 
-For opportunity questions, assess candidates and their tradeoffs without
-implementing them. For change requests, carry the requested outcome through
-implementation and verification within the authorized scope.
+For opportunity questions, assess candidates and their tradeoffs. For change
+requests, carry the correction through implementation and verification.
 
-Establish intended behavior, affected consumers, applicable requirements,
-and the relevant baseline. Current behavior may contain the defect; preserve
-live obligations rather than freezing every observed result. Distinguish a
-reproduced failure, a supported risk, and an unconfirmed hypothesis.
+Use whichever questions help distinguish the possible causes.
 
-Choose a bounded correction informed by the cause and consequence. Urgent
-mitigation can precede complete diagnosis; distinguish containment from a
-durable correction and keep remaining risk explicit. Account for transition,
-operating, and ownership costs. Keep unrelated restructuring separate unless
-it is needed to make the correction safely.
+- When does the same operation succeed, and what differs when it fails?
+- Where does a green result still need someone to decide whether to trust it?
+- What observation would distinguish a correction from another lucky rerun?
 
-Use evidence that can discriminate the failure or weakness from the intended
-result. Establish sufficient confidence for the affected behavior without
-requiring whole-repository coverage or perfection. Tests and builds should
-give attributable, repeatable feedback in relevant environments. Retries,
-quarantine, skips, weakened assertions, and suppressed warnings do not by
-themselves establish resolution.
+Establish the intended behavior. Separate what was observed, the risk the
+evidence supports, and what still needs investigation. If containment is
+urgent, explain what it restores and which cause or risk remains open.
 
-Complete affected configuration, tests, documentation, and operational
-guidance. Where justified, prevent recurrence through a focused check,
-clearer ownership, or removal of the underlying failure mechanism; additional
-automation must earn its maintenance cost.
+Choose a bounded correction and exercise the condition that exposed the
+weakness. For example, if two jobs collide only when they overlap, run them
+together and check the outcome for both. A passing serial retry can restore
+progress while providing little evidence about the collision.
 
-Report the correction and evidence, preserved obligations, material costs,
-and remaining uncertainty or follow-up. Do not claim production recovery from
-local checks alone. Stop when the bounded outcome is supported, or explain
-why further intervention is unjustified or requires missing evidence.
+Complete any changes needed to keep the feedback reliable. Report the
+correction, where it was verified, and what remains uncertain. Claims about
+production recovery need observations from production.

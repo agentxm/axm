@@ -9,7 +9,7 @@ import * as Path from "effect/Path";
 import * as RcMap from "effect/RcMap";
 import * as Semaphore from "effect/Semaphore";
 import type { NativeContainerAdmission } from "../locations/index.js";
-import { selectWorkspaceFileLock } from "./context.js";
+import { selectWorkspaceFileLock, underWorkspaceFileGrant } from "./context.js";
 import type { WorkspaceSnapshotError } from "./errors.js";
 
 export interface WorkspaceFileWriteLocksService {
@@ -52,7 +52,12 @@ export const makeWorkspaceFileWriteLocks = Effect.gen(function* () {
             const admitted = semaphore.withPermits(1)(
               end(Exit.void).pipe(
                 Effect.andThen(confirm),
-                Effect.flatMap((entry) => (typeof effect === "function" ? effect(entry) : effect)),
+                Effect.flatMap((entry) =>
+                  underWorkspaceFileGrant(
+                    entry,
+                    typeof effect === "function" ? effect(entry) : effect,
+                  ),
+                ),
               ),
             );
             return yield* Effect.onExit(restore(admitted), end);

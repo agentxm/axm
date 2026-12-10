@@ -241,11 +241,17 @@ export const protectTransition = (
     yield* Effect.annotateCurrentSpan(attributes);
     // The ledger names the boundary to claim. The claim still reauthorizes
     // its current route and the workspace markers before using the ledger.
+    const lexical = path.resolve(target);
+    const grant = yield* currentFileGrant;
+    const lockedEntry =
+      grant?.open && grant.owner === context && grant.lexical === lexical
+        ? grant.physicalEntry
+        : undefined;
     const afterAdmission = yield* claimNativeMutation(
       context,
       target,
       "entry",
-      ledger.resolvedEntries.get(path.resolve(target)) ?? options?.proposedEntry,
+      ledger.resolvedEntries.get(lexical) ?? lockedEntry ?? options?.proposedEntry,
     );
     const { address, nativeRoot } = afterAdmission;
     if (options?.expectedEntry && !sameObservedNativeEntry(options.expectedEntry, afterAdmission))
@@ -756,6 +762,41 @@ export const protectSelectedWorkspaceEntry = Effect.fnUntraced(function* (
     expectedEntry,
   );
 });
+
+const currentFileGrant = ServiceMap.Reference<
+  | {
+      readonly owner: WorkspaceTransactionContext;
+      open: boolean;
+      readonly lexical: string;
+      readonly physicalEntry: string;
+    }
+  | undefined
+>("@agentxm/workspace-kernel/settlement/CurrentFileGrant", { defaultValue: () => undefined });
+
+/** The native file lock can nominate its already selected entry for the journal.
+ * Its scope ends with the lock; the journal still obtains and checks its own entry claim. */
+export const underWorkspaceFileGrant = <A, E, R>(
+  admitted: ObservedNativeEntry | undefined,
+  body: Effect.Effect<A, E, R>,
+) =>
+  Effect.gen(function* () {
+    const owner = Option.getOrUndefined(yield* CurrentWorkspaceTransaction);
+    if (!admitted || !owner) return yield* body;
+    const grant = {
+      owner,
+      open: true,
+      lexical: admitted.address.lexicalPath,
+      physicalEntry: admitted.address.entryPath,
+    };
+    return yield* body.pipe(
+      Effect.provideService(currentFileGrant, grant),
+      Effect.ensuring(
+        Effect.sync(() => {
+          grant.open = false;
+        }),
+      ),
+    );
+  });
 
 /** A native writer whose ports, owner and original root witnesses belong to this
  * transaction can ask the journal to select and protect the entry itself. */

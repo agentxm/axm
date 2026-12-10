@@ -147,6 +147,61 @@ describe("native insertion receipts", () => {
       }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 
+  it.effect.each(["unchanged", "redirected while held", "redirected after release"] as const)(
+    "nominates the file only for the lifetime of its write lock: %s",
+    (change) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem,
+          path = yield* Path.Path;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const parent = path.join(root, "native"),
+          sibling = path.join(root, "sibling"),
+          old = parent + "-saved";
+        const target = path.join(parent, "file"),
+          other = path.join(sibling, "file");
+        yield* fs.makeDirectory(parent);
+        yield* fs.makeDirectory(sibling);
+        yield* fs.writeFileString(target, "original");
+        yield* fs.writeFileString(other, "neighbor");
+        const scope = WorkspaceTransactionScopeTest({
+          workspaceDir: path.join(root, ".axm"),
+          settingsPath: path.join(root, "axm.json"),
+          lockPath: path.join(root, "axm.lock"),
+        });
+        const result = yield* runWorkspaceTransaction({
+          claimDefaultTargets: false,
+          transition: Effect.gen(function* () {
+            const authority = yield* NativeWriteAuthority;
+            const redirectParent = fs
+              .rename(parent, old)
+              .pipe(Effect.andThen(fs.symlink(sibling, parent)));
+            const protect = authority.protect(target, { parents: "journaled" });
+            if (change === "redirected after release") {
+              const captured = yield* authority.withExclusiveWrite(target, Effect.context<never>());
+              yield* redirectParent;
+              return yield* protect.pipe(Effect.provide(captured), Effect.result);
+            }
+            return yield* authority.withExclusiveWrite(
+              target,
+              Effect.gen(function* () {
+                if (change === "redirected while held") yield* redirectParent;
+                return yield* protect.pipe(
+                  Effect.andThen(fs.writeFileString(target, "published")),
+                  Effect.result,
+                );
+              }),
+            );
+          }),
+          validate: () => Effect.void,
+        }).pipe(Effect.provide(authorityLayer(root).pipe(Layer.provideMerge(scope))));
+        expect(result._tag).toBe(change === "redirected while held" ? "Failure" : "Success");
+        expect(yield* fs.readFileString(other)).toBe("neighbor");
+        expect(
+          yield* fs.readFileString(change === "unchanged" ? target : path.join(old, "file")),
+        ).toBe(change === "unchanged" ? "published" : "original");
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
   it.effect.each([false, true])(
     "a protected file selects its missing parent once and preserves foreign children on rollback: %s",
     (changed) =>

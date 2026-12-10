@@ -85,6 +85,7 @@ export {
   captureContainerIdentity,
   sameContainerIdentity,
   containerReceiptPath,
+  matchesPublishedFile,
   matchesRecordedDirectory,
   deriveStructuralInverse,
   digestText,

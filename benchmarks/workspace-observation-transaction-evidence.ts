@@ -407,6 +407,14 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
           "correctness",
         ),
       ),
+      ...["axm.json", "axm.lock"].map((document) =>
+        checks(
+          kernel("workspace-state/desired/document-round-trip.test.ts"),
+          `document receipt publication refuses an equal-byte replacement after journal readback: ${document}`,
+          "repeat-cause",
+          "correctness",
+        ),
+      ),
       ...["replace file", "replace parent", "edit bytes"].map((change) =>
         checks(
           kernel("workspace-state/desired/document-round-trip.test.ts"),

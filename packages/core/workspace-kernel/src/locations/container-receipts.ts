@@ -502,6 +502,19 @@ export const admitAndCaptureContainerIdentity = (
     return { address: admitted.address, identity };
   });
 
+const sameNativeEntry = (
+  expected: ContainerIdentity["entry"],
+  observed: NativeReferentObservation,
+) =>
+  observed.inode === expected.inode &&
+  observed.device === expected.device &&
+  observed.birthtime === expected.birthtime &&
+  observed.mode === expected.mode;
+
+/** Bind the document receipt to the file staged by the writer. */
+export const matchesPublishedFile = (receipt: ContainerIdentity, staged: FileSystem.File.Info) =>
+  staged.type === "File" && sameNativeEntry(receipt.entry, observeNativeReferent(staged));
+
 /** Match the ordinary directory a creation receipt names to this admission's live entry. */
 export const matchesRecordedDirectory = (
   identity: ContainerIdentity,
@@ -512,10 +525,7 @@ export const matchesRecordedDirectory = (
   address.entryPath === identity.target &&
   address.referentPath === identity.physicalPath &&
   Option.isSome(referent) &&
-  referent.value.inode === identity.entry.inode &&
-  referent.value.device === identity.entry.device &&
-  referent.value.birthtime === identity.entry.birthtime &&
-  referent.value.mode === identity.entry.mode;
+  sameNativeEntry(identity.entry, referent.value);
 
 /** A final descendant receipt also verifies each ordinary ancestor in its recorded path.
  * The ancestor contributes its current ordinary spelling and native identity to that shared route. */

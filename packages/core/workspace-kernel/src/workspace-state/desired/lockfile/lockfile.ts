@@ -251,7 +251,7 @@ const writeLockfileUnlocked = (
         ),
       );
       yield* Effect.annotateCurrentSpan("axm.changed", true);
-      yield* restoration.finish;
+      yield* restoration.finish(undefined);
       return;
     }
     if (prior === content) {
@@ -267,7 +267,7 @@ const writeLockfileUnlocked = (
         recordFilePublication(
           { path: lockfilePath, change: existed ? "modified" : "created" },
           publication,
-        ),
+        ).pipe(Effect.andThen(restoration?.finish(publication.info) ?? Effect.void)),
       mapError: (failure) =>
         new LockfileWriteError({
           path: failure.step === "write-temp" ? failure.tempPath : lockfilePath,
@@ -277,7 +277,6 @@ const writeLockfileUnlocked = (
     });
     if (written === "written") {
       yield* Effect.annotateCurrentSpan("axm.changed", true);
-      if (restoration !== undefined) yield* restoration.finish;
     }
   }).pipe(
     Effect.withSpan("axm.publish.document", { attributes: { "axm.document.kind": "lockfile" } }),

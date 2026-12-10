@@ -14,6 +14,7 @@ import {
   assertNativeMutationWithin,
   captureContainerIdentity,
   deriveStructuralInverse,
+  matchesPublishedFile,
   readContainerReceipts,
   sameContainerIdentity,
   updateContainerReceipts,
@@ -204,73 +205,81 @@ export const prepareDocumentRoundTrip = <E>(args: {
       Effect.mapError((cause) => mapFailure(args.target, cause)),
       Effect.withSpan("axm.publish.conflict-check"),
     );
-    const finish = Effect.gen(function* () {
-      const receipts: ContainerReceipt[] = [];
-      if (removeTarget) {
-        if (yield* fs.exists(args.target))
-          return yield* Effect.fail(mapFailure(args.target, "retired-document-reappeared"));
-      } else {
-        const identity = yield* captureContainerIdentity(proof);
-        let sameRoute: boolean;
-        if (priorIdentity === undefined) {
-          sameRoute =
-            parentIdentity !== undefined &&
-            identity.physicalPath === physicalPath &&
-            (yield* verifyContainerIdentity(parentIdentity, parentProof));
+    const finish = (staged: FileSystem.File.Info | undefined) =>
+      Effect.gen(function* () {
+        const receipts: ContainerReceipt[] = [];
+        if (removeTarget) {
+          if (yield* fs.exists(args.target))
+            return yield* Effect.fail(mapFailure(args.target, "retired-document-reappeared"));
         } else {
-          const { entry: _beforeEntry, ...beforeRoute } = priorIdentity;
-          const { entry: _afterEntry, ...afterRoute } = identity;
-          sameRoute = Equal.equals(beforeRoute, afterRoute);
+          const identity = yield* captureContainerIdentity(proof);
+          let sameRoute: boolean;
+          if (priorIdentity === undefined) {
+            sameRoute =
+              parentIdentity !== undefined &&
+              identity.physicalPath === physicalPath &&
+              (yield* verifyContainerIdentity(parentIdentity, parentProof));
+          } else {
+            const { entry: _beforeEntry, ...beforeRoute } = priorIdentity;
+            const { entry: _afterEntry, ...afterRoute } = identity;
+            sameRoute = Equal.equals(beforeRoute, afterRoute);
+          }
+          if (
+            !sameRoute ||
+            !staged ||
+            !matchesPublishedFile(identity, staged) ||
+            (yield* fs.readFileString(args.target)) !== finalContent
+          ) {
+            return yield* Effect.fail(
+              mapFailure(args.target, "document-route-or-content-changed-during-publication"),
+            );
+          }
+          const inserted = args.insertions[0];
+          const baseline = batch === undefined ? (args.before ?? "") : batchBaseline;
+          const absentBefore = batch === undefined ? args.before === undefined : batchAbsent;
+          const unit = batch === undefined ? inserted : batchUnit;
+          const eligible =
+            batch === undefined
+              ? args.context.eligible &&
+                args.insertions.length === 1 &&
+                args.withdrawals.length === 0
+              : batchProven;
+          // Only a publication that can record a receipt needs its inverse.
+          const inverse =
+            baseline === undefined || !eligible || unit === undefined
+              ? Option.none()
+              : yield* deriveStructuralInverse(baseline, finalContent, source);
+          if (eligible && unit !== undefined && Option.isSome(inverse)) {
+            receipts.push({
+              unit,
+              kind: absentBefore ? "created-file" : "inserted-key",
+              identity,
+              inverse: inverse.value,
+              ...(absentBefore ? { absentBefore: true } : {}),
+            });
+          }
         }
-        if (!sameRoute || (yield* fs.readFileString(args.target)) !== finalContent) {
-          return yield* Effect.fail(
-            mapFailure(args.target, "document-route-or-content-changed-during-publication"),
-          );
-        }
-        const inserted = args.insertions[0];
-        const baseline = batch === undefined ? (args.before ?? "") : batchBaseline;
-        const absentBefore = batch === undefined ? args.before === undefined : batchAbsent;
-        const unit = batch === undefined ? inserted : batchUnit;
-        const eligible =
-          batch === undefined
-            ? args.context.eligible && args.insertions.length === 1 && args.withdrawals.length === 0
-            : batchProven;
-        // Only a publication that can record a receipt needs its inverse.
-        const inverse =
-          baseline === undefined || !eligible || unit === undefined
-            ? Option.none()
-            : yield* deriveStructuralInverse(baseline, finalContent, source);
-        if (eligible && unit !== undefined && Option.isSome(inverse)) {
-          receipts.push({
-            unit,
-            kind: absentBefore ? "created-file" : "inserted-key",
-            identity,
-            inverse: inverse.value,
-            ...(absentBefore ? { absentBefore: true } : {}),
-          });
-        }
-      }
-      if (batch !== undefined)
-        yield* Ref.update(batch.visited, (visited) => new Set([...visited, physicalPath]));
-      // A different command or unrelated document change expires the exact baseline.
-      yield* updateContainerReceipts(
-        args.context.runtimeDir,
-        (current) => [
-          ...current.filter(
-            (receipt) =>
-              !receipt.unit.startsWith(args.unitPrefix) ||
-              receipt.identity.physicalPath !== physicalPath,
-          ),
-          ...receipts,
-        ],
-        mutation,
+        if (batch !== undefined)
+          yield* Ref.update(batch.visited, (visited) => new Set([...visited, physicalPath]));
+        // A different command or unrelated document change expires the exact baseline.
+        yield* updateContainerReceipts(
+          args.context.runtimeDir,
+          (current) => [
+            ...current.filter(
+              (receipt) =>
+                !receipt.unit.startsWith(args.unitPrefix) ||
+                receipt.identity.physicalPath !== physicalPath,
+            ),
+            ...receipts,
+          ],
+          mutation,
+        );
+      }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fs),
+        Effect.provideService(Path.Path, path),
+        Effect.mapError((cause) => mapFailure(args.target, cause)),
+        Effect.withSpan("axm.publish.receipts"),
       );
-    }).pipe(
-      Effect.provideService(FileSystem.FileSystem, fs),
-      Effect.provideService(Path.Path, path),
-      Effect.mapError((cause) => mapFailure(args.target, cause)),
-      Effect.withSpan("axm.publish.receipts"),
-    );
     return { content: finalContent, remove: removeTarget, revalidate, finish };
   }).pipe(
     Effect.mapError((cause) => args.mapFailure(args.target, cause)),

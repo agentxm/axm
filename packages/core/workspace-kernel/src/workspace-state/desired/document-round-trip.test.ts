@@ -9,6 +9,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import { LOCKFILE_VERSION, SkillLockEntrySchema } from "./lockfile/schema.js";
+import { writeLockfileAtPath } from "./lockfile/lockfile.js";
 import { SettingsSchema } from "./settings/schema.js";
 import { writeSettingsAtPath } from "./settings/settings.js";
 
@@ -69,8 +71,9 @@ const publishCreated = (
       yield* prepared.revalidate;
       yield* fs.writeFileString(target, prepared.content);
     }
+    const staged = yield* fs.stat(target);
     if (options?.beforeFinish !== undefined) yield* options.beforeFinish;
-    yield* prepared.finish;
+    yield* prepared.finish(staged);
   });
 
 const transaction = <A, E, R>(transition: Effect.Effect<A, E, R>) =>
@@ -312,5 +315,101 @@ it.effect.each(["replace file", "replace parent", "edit bytes"] as const)(
       });
       expect({ changed, published }).toEqual({ changed: true, published: false });
       expect(yield* fs.readFileString(target)).toBe(change === "edit bytes" ? edited : original);
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+);
+
+it.effect.each(["axm.json", "axm.lock"] as const)(
+  "document receipt publication refuses an equal-byte replacement after journal readback: %s",
+  (document) =>
+    Effect.gen(function* () {
+      const paths = yield* fixture;
+      const host = yield* FileSystem.FileSystem,
+        path = yield* Path.Path;
+      const file = path.join(paths.root, document),
+        previous = path.join(paths.root, "previous-document");
+      const original = document === "axm.json" ? '{"agents":[]}\n' : "version = 1\n";
+      yield* host.writeFileString(file, original);
+      const settings = yield* Schema.decodeUnknownEffect(SettingsSchema)({ agents: ["cursor"] });
+      let installed = false,
+        replaced = false;
+      let competingContent = "";
+      const forwarding = FileSystem.make({
+        ...host,
+        rename: (from, to) =>
+          host.rename(from, to).pipe(
+            Effect.tap(() =>
+              Effect.sync(() => {
+                if (to === file) installed = true;
+              }),
+            ),
+          ),
+        readFile: (target) =>
+          host.readFile(target).pipe(
+            Effect.tap((bytes) =>
+              Effect.gen(function* () {
+                if (target === file && installed && !replaced) {
+                  replaced = true;
+                  competingContent = new TextDecoder().decode(bytes);
+                  yield* host.rename(file, previous);
+                  yield* host.writeFile(file, bytes);
+                }
+              }),
+            ),
+          ),
+      });
+      const result = yield* Effect.gen(function* () {
+        const locks = yield* WorkspaceFileWriteLocks;
+        const authority = {
+          nativeRoot: paths.root,
+          runtimeDir: paths.runtimeDir,
+          eligible: true,
+          locks,
+        };
+        const tree = "sha256-tree-v2:" + "0".repeat(64);
+        const entry = yield* Schema.decodeUnknownEffect(SkillLockEntrySchema)({
+          source: { type: "path", path: "/sources/review" },
+          identity: { owner: "@acme", name: "review" },
+          resolved: { tree },
+          treeIntegrity: tree,
+        });
+        return yield* transaction(
+          Effect.gen(function* () {
+            if (document === "axm.json")
+              return yield* writeSettingsAtPath(file, settings, authority);
+            return yield* writeLockfileAtPath(
+              file,
+              { lockfileVersion: LOCKFILE_VERSION, skills: { review: entry } },
+              authority,
+            );
+          }),
+        ).pipe(Effect.result);
+      }).pipe(
+        Effect.provide(
+          Layer.merge(
+            WorkspaceFileWriteLocksLive,
+            WorkspaceTransactionScopeTest({
+              workspaceDir: paths.runtimeDir,
+              settingsPath: path.join(paths.root, "axm.json"),
+              lockPath: path.join(paths.root, "axm.lock"),
+            }),
+          ),
+        ),
+        Effect.provideService(FileSystem.FileSystem, forwarding),
+      );
+      if (
+        result._tag === "Failure" &&
+        result.failure._tag === "WorkspaceRestorationIncomplete" &&
+        result.failure.snapshotDir
+      ) {
+        const directory = result.failure.snapshotDir;
+        yield* Effect.addFinalizer(() =>
+          host.remove(directory, { recursive: true, force: true }).pipe(Effect.orDie),
+        );
+      }
+      expect({ installed, replaced }).toEqual({ installed: true, replaced: true });
+      expect(yield* host.readFileString(file)).toBe(competingContent);
+      expect(yield* host.readFileString(previous)).toBe(competingContent);
+      expect(yield* host.exists(paths.store)).toBe(false);
+      expect(result._tag).toBe("Failure");
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
 );

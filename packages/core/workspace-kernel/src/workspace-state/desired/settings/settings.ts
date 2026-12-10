@@ -337,7 +337,7 @@ export const writeSettingsAtPath = (
         recordFilePublication(
           { path: settingsPath, change: existed ? "modified" : "created" },
           publication,
-        ),
+        ).pipe(Effect.andThen(restoration?.finish(publication.info) ?? Effect.void)),
       mapError: (failure) =>
         new SettingsWriteError({
           path: failure.step === "write-temp" ? failure.tempPath : settingsPath,
@@ -347,7 +347,6 @@ export const writeSettingsAtPath = (
     });
     if (written === "written") {
       yield* Effect.annotateCurrentSpan("axm.changed", true);
-      if (restoration !== undefined) yield* restoration.finish;
     }
   }).pipe(
     Effect.withSpan("axm.publish.document", { attributes: { "axm.document.kind": "settings" } }),

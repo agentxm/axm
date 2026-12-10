@@ -279,6 +279,17 @@ it("nominates one copy of each native lease operand before a witnessed directory
       [mutation],
     ),
   ]).toEqual([4]);
+  const priorSameTarget = exercise(1, "promises.realpath", parent, {
+    ...scope,
+    claimOperation: undefined,
+    snapshot: undefined,
+  });
+  expect([...nominatedMutationRoutes([priorSameTarget, ...events], [mutation])]).toEqual([]);
+  const priorOtherTarget = exercise(1, "promises.realpath", parent, {
+    ...priorSameTarget.row.context,
+    snapshotEntry: target + "-neighbor",
+  });
+  expect([...nominatedMutationRoutes([priorOtherTarget, ...events], [mutation])]).toEqual([4]);
   const next = [
     exercise(8, "promises.realpath", parent, { ...select.row.context, claimOperation: "another" }),
     exercise(11, "promises.realpath", parent, {

@@ -190,6 +190,7 @@ export const nominatedMutationRoutes = (
   const writeKey = (unit: string, closure: string, entry: string) =>
     JSON.stringify([unit, closure, entry]);
   const writes = new Map<string, number[]>();
+  const swapPartners = new Map<string, string>();
   for (const [index, mutation] of mutations.entries()) {
     if (
       !mutation.unit ||
@@ -204,18 +205,42 @@ export const nominatedMutationRoutes = (
       )
         continue;
       const key = writeKey(mutation.unit, mutation.closure, target);
+      if (mutation.operation === "rename") {
+        const peer = mutation.targets.find(
+          (other) => other !== target && other.slice(0, other.lastIndexOf("/")) === directory,
+        );
+        if (peer) swapPartners.set(key, peer);
+      }
       const indices = writes.get(key) ?? [];
       indices.push(index);
       writes.set(key, indices);
     }
   }
-  const nominations = new Map<string, { readonly row: FirstWorkRow; readonly ordinal: number }>();
+  const nominations = new Map<string, { readonly ordinal: number; readonly separate: boolean }>();
   const credited = new Set<number>();
   const publicationClaims = new Map<string, { claims: Set<string>; nominations: Set<number> }>();
+  const previousInputs = new Map<
+    string,
+    { readonly row: FirstWorkRow; readonly ordinal: number }
+  >();
+  const leaves = new Map<string, number[]>();
+  const leafKey = (c: FirstWorkContext, entry: string) =>
+    JSON.stringify([c.unit, c.closure, c.port, c.holder, c.mutationIndex, entry]);
+  const under = (root: string, file: string) => file === root || file.startsWith(root + "/");
   for (const event of events) {
     const { row, ordinal } = event,
       c = row.context,
       target = c.snapshotEntry;
+    const input = JSON.stringify([row.kind, row.operation, row.input, row.options]);
+    const previous = previousInputs.get(input);
+    previousInputs.set(input, event);
+    const leaf = row.sources[0];
+    if (row.kind === "metadata" && row.operation === "lstat" && row.sources.length === 1 && leaf) {
+      const captured = leafKey(c, leaf),
+        orders = leaves.get(captured) ?? [];
+      orders.push(ordinal);
+      leaves.set(captured, orders);
+    }
     if (
       !target ||
       !c.unit ||
@@ -248,7 +273,43 @@ export const nominatedMutationRoutes = (
       row.result,
     ]);
     if (claimedLookup(row, target, "select")) {
-      if (!nominations.has(key)) nominations.set(key, event);
+      let separate = true;
+      if (previous) {
+        const old = previous.row.context;
+        const oldTarget =
+          old.snapshotEntry ??
+          old.fileClaimTarget ??
+          old.selectedFile ??
+          old.claimGrant?.entry ??
+          old.claimHold?.entry;
+        const peer = swapPartners.get(writeKey(c.unit, c.closure, target));
+        const atPrevious = (file: string) =>
+          leaves
+            .get(leafKey(old, file))
+            ?.filter((at) => at <= previous.ordinal)
+            .at(-1) ?? -1;
+        // A live grant cannot explain a duplicate nomination that was already available.
+        // For the two ends of a physical swap, distinguish the other entry actually
+        // inspected before this query, or work that changed one tree between the reads.
+        separate =
+          c.unit !== old.unit ||
+          c.closure !== old.closure ||
+          c.holder !== old.holder ||
+          (oldTarget !== undefined && oldTarget !== target) ||
+          (peer !== undefined && atPrevious(peer) > atPrevious(target)) ||
+          (old.mutationIndex !== undefined &&
+            mutations
+              .slice(old.mutationIndex, since)
+              .some((change) =>
+                change.targets.some(
+                  (file) =>
+                    under(file, target) ||
+                    under(target, file) ||
+                    (peer !== undefined && under(peer, file)),
+                ),
+              ));
+      }
+      if (!nominations.has(key)) nominations.set(key, { ordinal, separate });
       continue;
     }
     const select = nominations.get(key),
@@ -267,7 +328,7 @@ export const nominatedMutationRoutes = (
       nominations: new Set<number>(),
     };
     use.claims.add(c.claimOperation);
-    use.nominations.add(select.ordinal);
+    if (select.separate) use.nominations.add(select.ordinal);
     publicationClaims.set(publication, use);
   }
   for (const { claims, nominations } of publicationClaims.values()) {

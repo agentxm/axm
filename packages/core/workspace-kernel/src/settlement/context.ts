@@ -25,8 +25,6 @@ import {
   type AdmittedFileContent,
   type ContainerIdentity,
   type ObservedNativeEntry,
-  CanonicalNativePath,
-  NativeResolutionRoot,
   type NativeLocationError,
   resolveObservedNativeEntry,
   sameObservedNativeEntry,
@@ -621,11 +619,21 @@ const recordPostimage = <Entry extends { readonly address: { readonly entryPath:
     );
   });
 
+/** Journal the physical entry itself. Resolve its parent once; the readback
+ * independently inspects the current leaf, including a dangling or redirected link. */
+const selectPublishedEntry = (target: string) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const lexical = path.resolve(target);
+    const parent = yield* resolveNativeReferent(path.dirname(lexical));
+    return { address: { entryPath: path.join(parent, path.basename(lexical)) } };
+  });
+
 /** Legacy directory/removal changes have no staged file identity. */
 export const observeWorkspacePostimage = (target: string, regularFile?: ObservedRegularFile) =>
   recordPostimage(
     target,
-    resolveObservedNativeEntry,
+    selectPublishedEntry,
     (fs, path, entry) =>
       observePathState(
         fs,
@@ -682,21 +690,6 @@ export const recordWorkspaceDirectoryCreation = (identity: ContainerIdentity) =>
             }),
           ),
   ).pipe(Effect.asVoid, Effect.withSpan("axm.publish.record-created-directory"));
-
-/** For a canonical published file the consumer still reads its current no-follow status and
- * bytes. An alias, unknown spelling or substituted filesystem needs full entry resolution. */
-const selectPublishedEntry = (target: string) =>
-  Effect.gen(function* () {
-    const canonical = yield* CanonicalNativePath;
-    if (
-      canonical?.fileSystem !== undefined &&
-      canonical.fileSystem === (yield* FileSystem.FileSystem) &&
-      (yield* NativeResolutionRoot) === undefined &&
-      Option.contains(yield* canonical(target).pipe(Effect.option), target)
-    )
-      return { address: { entryPath: target } };
-    return yield* resolveObservedNativeEntry(target);
-  });
 
 /** Verify the complete published file before it can become rollback authority. */
 export const recordWorkspaceFilePostimage = (target: string, publication: FilePublication) =>

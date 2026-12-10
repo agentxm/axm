@@ -135,7 +135,7 @@ const expectRefusedAndRetained = Effect.fnUntraced(function* (
 
 describe("file publication verification", () => {
   it.effect.each(["unchanged", "replaced", "linked"] as const)(
-    "post-publication verification selects the physical file then checks one current entry: %s",
+    "post-publication verification resolves the parent then checks one current entry: %s",
     (state) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -162,7 +162,7 @@ describe("file publication verification", () => {
             fs.realPath(name).pipe(
               Effect.tap(() =>
                 Effect.gen(function* () {
-                  if (!recording || changed || state === "unchanged" || name !== file) return;
+                  if (!recording || changed || state === "unchanged" || name !== root) return;
                   changed = true;
                   if (state === "replaced") yield* fs.rename(foreign, file);
                   else {
@@ -572,8 +572,14 @@ describe("directory publication verification", () => {
         yield* fs.makeDirectory(directory);
         yield* fs.writeFileString(file, "before");
         const reads: string[] = [];
+        let directoryStatuses = 0;
         const observed = {
           ...fs,
+          lstat: (target: string) =>
+            Effect.suspend(() => {
+              if (target === directory) directoryStatuses++;
+              return fs.lstat(target);
+            }),
           readFile: (target: string) =>
             fs.readFile(target).pipe(
               Effect.tap((bytes) =>
@@ -603,7 +609,9 @@ describe("directory publication verification", () => {
               yield* fs.makeDirectory(directory);
               yield* fs.writeFileString(file, bytes);
               yield* fs.remove(directory + "-old", { recursive: true });
+              const beforeReadback = directoryStatuses;
               const installed = yield* publication.published;
+              expect(directoryStatuses - beforeReadback).toBe(1);
               expect([...installed.keys()]).toEqual(["body"]);
               expect(new TextDecoder().decode(installed.get("body"))).toBe(bytes);
               const digest = yield* digestAdmittedText(

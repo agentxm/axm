@@ -1989,6 +1989,52 @@ it("attributes a native verification only to the same selected Skill link physic
       ),
     ).toBe(false);
   }
+  const nextTarget = target.replace("review", "lint");
+  const nextRoot = installed.replace("review", "lint");
+  const next = (r: FirstWorkRow, ordinal: number): FirstWorkRow => ({
+    ...r,
+    input: r.input.replace(target, nextTarget),
+    sources: r.sources.map((file) => file.replace(target, nextTarget)),
+    ordinals: [ordinal],
+    context: {
+      ...r.context,
+      unit: "next",
+      closure: "next",
+      mutationIndex: 2,
+      ...(r.context.scope ? { scope: 5 } : {}),
+      ...(r.context.nativeLinkReferent ? { nativeLinkReferent: nextRoot + "/src" } : {}),
+      ...(r.context.skillPlacementTarget ? { skillPlacementTarget: nextTarget } : {}),
+    },
+  });
+  const nextChecks = [
+    next(publish, 24),
+    next(selected, 28),
+    next(compare, 30),
+    next(verifiedLink, 32),
+  ];
+  const secondRename = {
+    ...rename,
+    targets: [nextRoot + ".axm-staging", nextRoot],
+    unit: "next",
+    closure: "next",
+  };
+  const anotherRoot = next(rootBefore, 26);
+  const across = (events: FirstWorkRow[], mutations = [rename, secondRename]) =>
+    observedSkillWork([...rootChecks, ...events], mutations).closure;
+  const acrossUnits = across(nextChecks);
+  expect(acrossUnits(rootAfter, anotherRoot, 26)).toBe(true);
+  expect(acrossUnits(rootAfter, anotherRoot, 26)).toBe(false);
+  for (const omitted of nextChecks)
+    expect(across(nextChecks.filter((r) => r !== omitted))(rootAfter, anotherRoot, 26)).toBe(false);
+  expect(across(nextChecks, [rename])(rootAfter, anotherRoot, 26)).toBe(false);
+  expect(across(nextChecks)(rootAfter, anotherRoot, 29)).toBe(false);
+  expect(
+    across(nextChecks)(
+      rootAfter,
+      { ...anotherRoot, context: { ...anotherRoot.context, directoryReads: 2 } },
+      26,
+    ),
+  ).toBe(false);
   const match = observedSkillWork(facts).closure;
   expect(match(before, after, 20)).toBe(true);
   expect(match(before, after, 20)).toBe(false);

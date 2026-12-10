@@ -1417,7 +1417,11 @@ export const reconcileFirstWork = (
       continue;
     }
     if (skillWork.closure(prior, row, ordinal)) {
-      accountable("verified-current-selected-native-skill-after-the-accepted-row-comparison");
+      accountable(
+        b.scope === undefined
+          ? "confirmed-the-workspace-root-for-the-next-physically-published-skill"
+          : "verified-current-selected-native-skill-after-the-accepted-row-comparison",
+      );
       continue;
     }
     if (capturedDocuments(prior, row, ordinal)) {

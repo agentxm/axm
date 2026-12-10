@@ -100,6 +100,11 @@ const verifiedSkillLinks = (
   const comparisons = new Map<string, number>();
   const subjects = new Map<string, Set<string>>();
   const retainedLinks = new Map<string, number>();
+  const restoredPackages = new Map<
+    string,
+    { root: string; placed: number; inspected: number; verified: number }
+  >();
+  const unitAt = (row: FirstWorkRow) => JSON.stringify([owner(row), row.context.mutationIndex]);
   for (const { row, ordinal } of events) {
     const c = row.context,
       target = row.sources[0];
@@ -162,7 +167,16 @@ const verifiedSkillLinks = (
       const installed = publishedPackageAt(writes, c.mutationIndex, c.unit, c.closure);
       if (installed && c.nativeLinkReferent === installed + "/src") {
         const key = JSON.stringify([verification, c.acceptedComparison, c.mutationIndex]);
-        if (!retainedLinks.has(key)) retainedLinks.set(key, ordinal);
+        if (!retainedLinks.has(key)) {
+          retainedLinks.set(key, ordinal);
+          if (written)
+            restoredPackages.set(unitAt(row), {
+              root: installed,
+              placed: written.ordinal,
+              inspected: checked.ordinal,
+              verified: ordinal,
+            });
+        }
       }
     }
   }
@@ -184,7 +198,53 @@ const verifiedSkillLinks = (
       op !== primitive(before) ||
       before.options !== after.options ||
       !a.holder ||
-      !b.holder ||
+      !b.holder
+    )
+      return false;
+    if (input === "<workspace>/" && a.scope !== undefined && b.scope === undefined) {
+      const previous = restoredPackages.get(unitAt(before)),
+        next = restoredPackages.get(unitAt(after));
+      const prior = before.ordinals?.filter((at) => at < ordinal).at(-1);
+      const key = JSON.stringify([owner(after), b.mutationIndex, "materialize", input, op]);
+      if (
+        (op !== "stat" && op !== "access") ||
+        !previous ||
+        !next ||
+        previous.root === next.root ||
+        a.unit === b.unit ||
+        a.closure === b.closure ||
+        prior === undefined ||
+        !(
+          prior < previous.verified &&
+          previous.verified < next.placed &&
+          next.placed < ordinal &&
+          ordinal < next.inspected
+        ) ||
+        a.freshBoundary !== "verification" ||
+        !a.nativeVerification ||
+        !a.active ||
+        !a.observations ||
+        a.layoutNamespace !== "confirmed" ||
+        !a.namespaceProbe ||
+        a.contentGuard !== "before-list" ||
+        b.contentGuard !== "before-list" ||
+        a.namespaceSourcePort !== a.port ||
+        a.port === undefined ||
+        a.port !== b.port ||
+        a.version === undefined ||
+        a.version !== b.version ||
+        before.result !== after.result ||
+        a.directoryReads === undefined ||
+        a.directoryReads !== b.directoryReads ||
+        a.nativeStatus !== "success" ||
+        b.nativeStatus !== "success" ||
+        used.has(key)
+      )
+        return false;
+      used.add(key);
+      return true;
+    }
+    if (
       !b.nativeVerification ||
       b.freshBoundary !== "verification" ||
       b.scope === undefined ||

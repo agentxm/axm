@@ -16,6 +16,7 @@ import { afterEach, beforeEach } from "vitest";
 import { makeAbsolutePath } from "@agentxm/extension-model/unstable/path-types";
 import { workObservations } from "../../locations/testing.js";
 import { extensionName, handle } from "../testing.js";
+import { publishedCanonicalIsInstalled } from "./observed-installed.js";
 import {
   canonicalPathForAcceptedExtension,
   observeCanonicalExtensionCapturing,
@@ -88,6 +89,35 @@ layer(NodeServices.layer, { excludeTestServices: true })("portable Skill observa
       }).pipe(workObservations(false).provide);
       return observation.status;
     });
+
+  it.effect(
+    "accepts the published portable plugin tree and refuses a changed payload at the same location",
+    () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const layout = yield* resolveProjectWorkspaceLayout(makeAbsolutePath(path, root), {
+          owner: handle("@acme"),
+        });
+        const canonical = canonicalPathForAcceptedExtension(
+          path,
+          layout,
+          desired,
+          acceptedRow(placeholderTreeIntegrity),
+        );
+        if (canonical === undefined) return yield* Effect.die("Expected a portable canonical root");
+        const file = nodePath.join(canonical, "src", "SKILL.md");
+        nodeFs.mkdirSync(nodePath.dirname(file), { recursive: true });
+        nodeFs.writeFileSync(file, "# Original\n");
+        const accepted = acceptedRow(yield* computeMaterializedTreeIntegrity(canonical));
+        const observed = publishedCanonicalIsInstalled(layout, "skill", "review", accepted);
+        expect(yield* observed).toBe(true);
+        expect(yield* publishedCanonicalIsInstalled(layout, "skill", "other", accepted)).toBe(
+          false,
+        );
+        nodeFs.writeFileSync(file, "# Replaced\n");
+        expect(yield* observed).toBe(false);
+      }),
+  );
 
   it.effect("judges a contained link from SKILL.md to a directory corrupt, not usable", () =>
     Effect.gen(function* () {

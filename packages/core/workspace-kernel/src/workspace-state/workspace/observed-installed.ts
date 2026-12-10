@@ -1,5 +1,6 @@
 import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions/common";
 import * as Result from "effect/Result";
+import { observedTreeMatchesAccepted } from "./canonical-observation.js";
 import { canonicalSubjectDirectory, computeExtensionPathsForLayout } from "./extension-paths.js";
 import { workspaceExtensionManifestCapture } from "./extension-manifest.js";
 import { extensionPathSourceFromLockEntry, type LockEntry } from "./lock-entry.js";
@@ -49,12 +50,20 @@ export const publishedCanonicalIsInstalled = (
 ) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
+    const source = extensionPathSourceFromLockEntry(accepted);
     const root = computeExtensionPathsForLayout(
       path.join,
       layout,
-      extensionPathSourceFromLockEntry(accepted),
+      source,
       toExtensionTypePlural(type),
       accepted.identity.name,
     ).canonicalPath;
+    // Portable packages keep their upstream layout. The accepted tree identifies
+    // that exact payload even when it contains several plugin components.
+    if (source.portable) {
+      return (
+        accepted.identity.name === name && (yield* observedTreeMatchesAccepted(root, accepted))
+      );
+    }
     return yield* canonicalSubjectIsInstalled(root, type, name);
   });

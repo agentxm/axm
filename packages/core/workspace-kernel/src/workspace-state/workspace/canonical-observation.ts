@@ -286,7 +286,7 @@ const observeTreeAgainstAccepted = (
   );
 
 /** Whether the canonical tree at `root` is byte-for-byte the accepted one. */
-const observedTreeMatchesAccepted = (
+export const observedTreeMatchesAccepted = (
   root: string,
   accepted: Pick<LockEntry, "treeIntegrity">,
 ): Effect.Effect<boolean, never, FileSystem.FileSystem | Path.Path> =>

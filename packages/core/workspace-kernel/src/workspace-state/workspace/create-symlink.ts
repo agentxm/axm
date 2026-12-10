@@ -1,15 +1,18 @@
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
+import { matchesRootPort } from "../../locations/native-authority-roots.js";
 import { SymlinkCreationError } from "./errors.js";
 import {
   protectCreatedAncestors,
-  protectWorkspacePath,
+  protectSelectedWorkspaceEntry,
   recordFootprint,
 } from "../../settlement/index.js";
 import {
   resolveNativeEntry,
+  resolveObservedNativeEntry,
+  sameObservedNativeEntry,
+  type ObservedNativeEntry,
   resolveNativeReferent,
   type NativeEntryAddress,
 } from "../../locations/index.js";
@@ -22,7 +25,10 @@ import {
  * Relative paths are computed using resolved parent directories to handle
  * cases where parent directories are themselves symlinks.
  */
-export const createSymlink = (opts: { readonly target: string; readonly link: string }) =>
+export const createSymlink = (opts: {
+  readonly target: string;
+  readonly link: string | ObservedNativeEntry;
+}) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const p = yield* Path.Path;
@@ -33,11 +39,19 @@ export const createSymlink = (opts: { readonly target: string; readonly link: st
         (cause) => new SymlinkCreationError({ path: opts.target, step: "resolve-target", cause }),
       ),
     );
-    const linkAddress = yield* resolveNativeEntry(opts.link).pipe(
+    const link = typeof opts.link === "string" ? opts.link : opts.link.address.lexicalPath;
+    const current = yield* resolveObservedNativeEntry(link).pipe(
       Effect.mapError(
-        (cause) => new SymlinkCreationError({ path: opts.link, step: "resolve-target", cause }),
+        (cause) => new SymlinkCreationError({ path: link, step: "resolve-target", cause }),
       ),
     );
+    if (typeof opts.link !== "string" && !sameObservedNativeEntry(opts.link, current))
+      return yield* new SymlinkCreationError({
+        path: link,
+        step: "resolve-target",
+        cause: "selected-entry-replaced",
+      });
+    const linkAddress = current.address;
     const resolvedLink = linkAddress.entryPath;
 
     // Self-reference detection: skip if both resolve to the same location
@@ -49,17 +63,17 @@ export const createSymlink = (opts: { readonly target: string; readonly link: st
     const resolvedLinkParent = p.dirname(resolvedLink);
     const relTarget = p.relative(resolvedLinkParent, resolvedTarget);
 
-    // Check what currently exists at the link path. Resolution just observed
-    // that entry; when it is the exact absolute spelling of the link, decide
-    // from that observation instead of inspecting the same entry again.
-    const existingResult =
-      p.resolve(opts.link) === opts.link && opts.link === linkAddress.entryPath
-        ? yield* decideFromAddress(p, opts.link, linkAddress, resolvedTarget)
-        : yield* inspectExisting(fs, p, opts.link, resolvedTarget);
+    const existingResult = yield* decideFromAddress(p, resolvedLink, linkAddress, resolvedTarget);
     if (existingResult === "no-op") return "no-op" as const;
-    yield* protectWorkspacePath(opts.link);
-    const linkParent = p.dirname(opts.link);
+    const linkParent = p.dirname(link);
     yield* protectCreatedAncestors(fs, p, linkParent);
+    // Only a bounded publisher can nominate this claim. A plain path or a
+    // different filesystem uses the transaction's own authorization first.
+    const proposal =
+      typeof opts.link !== "string" && (yield* matchesRootPort(opts.link))
+        ? { fs, path: p, address: opts.link.address }
+        : undefined;
+    yield* protectSelectedWorkspaceEntry(link, proposal, current);
 
     // Native mutations can finish after interruption. Record their postimage
     // before allowing interruption to start rollback.
@@ -67,11 +81,10 @@ export const createSymlink = (opts: { readonly target: string; readonly link: st
       Effect.gen(function* () {
         if (existingResult === "replace") {
           yield* fs
-            .remove(opts.link, { recursive: true })
+            .remove(link, { recursive: true })
             .pipe(
               Effect.mapError(
-                (cause) =>
-                  new SymlinkCreationError({ path: opts.link, step: "remove-existing", cause }),
+                (cause) => new SymlinkCreationError({ path: link, step: "remove-existing", cause }),
               ),
             );
         }
@@ -85,14 +98,14 @@ export const createSymlink = (opts: { readonly target: string; readonly link: st
             ),
           );
         yield* fs
-          .symlink(relTarget, opts.link)
+          .symlink(relTarget, link)
           .pipe(
             Effect.mapError(
-              (cause) => new SymlinkCreationError({ path: opts.link, step: "symlink", cause }),
+              (cause) => new SymlinkCreationError({ path: link, step: "symlink", cause }),
             ),
           );
         yield* recordFootprint({
-          path: opts.link,
+          path: link,
           change: existingResult === "replace" ? "modified" : "created",
         });
       }),
@@ -140,31 +153,3 @@ const decideFromAddress = (
   address.linkTarget !== undefined
     ? compareExistingLink(p, linkPath, address.linkTarget, resolvedAbsTarget)
     : Effect.succeed(address.kind === "absent" ? ("create" as const) : ("replace" as const));
-
-/**
- * Inspect what exists at the link path.
- *
- * Uses readLink to retain the target text of symlinks. Falls back to stat
- * for non-symlink entries.
- */
-const inspectExisting = (
-  fs: FileSystem.FileSystem,
-  p: Path.Path,
-  linkPath: string,
-  resolvedAbsTarget: string,
-) =>
-  Effect.gen(function* () {
-    // Try readLink first — succeeds only if linkPath is a symlink
-    const linkTarget = yield* fs.readLink(linkPath).pipe(Effect.option);
-
-    if (Option.isSome(linkTarget)) {
-      // It's a symlink — check if it points to the correct target
-      return yield* compareExistingLink(p, linkPath, linkTarget.value, resolvedAbsTarget);
-    }
-
-    // Not a symlink — check if anything else exists (directory, file)
-    const stat = yield* fs.stat(linkPath).pipe(Effect.option);
-    if (Option.isSome(stat)) return "replace" as const;
-
-    return "create" as const;
-  });

@@ -88,6 +88,37 @@ const previousSourceCopy = Effect.gen(function* () {
 });
 
 describe("Skill native materialization", () => {
+  it.effect.each(["directory", "symlink"] as const)(
+    "preserves a %s that appears after Skill placement selection",
+    (kind) =>
+      Effect.gen(function* () {
+        const { fs, path, target, args } = yield* fixture;
+        const authority = yield* NativeWriteAuthority;
+        const neighbor = path.join(args.baseDir, "another package");
+        yield* fs.makeDirectory(neighbor);
+        const prepared = fs.makeDirectory(args.targetDir, { recursive: true }).pipe(
+          Effect.andThen(
+            kind === "directory" ? fs.makeDirectory(target) : fs.symlink(neighbor, target),
+          ),
+          Effect.andThen(fs.writeFileString(path.join(target, "retained.txt"), "retained")),
+          Effect.mapError((cause) => new NativeWriteRefused({ path: target, cause })),
+          Effect.as(Effect.void),
+        );
+        const outcome = yield* ensureSkillAgentArtifact(args).pipe(
+          Effect.provideService(NativeWriteAuthority, {
+            ...authority,
+            prepareParentDirectories: () => prepared,
+          }),
+          Effect.result,
+        );
+        expect(outcome._tag).toBe("Failure");
+        expect(yield* fs.readFileString(path.join(target, "retained.txt"))).toBe("retained");
+        if (kind === "symlink") expect(yield* fs.readLink(target)).toBe(neighbor);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(Layer.merge(NativeWriteAuthorityPermissive, NativePlatformTest)),
+      ),
+  );
   it.effect(
     "current and absent outputs skip prior source routes and a redirected link is checked afresh",
     () =>

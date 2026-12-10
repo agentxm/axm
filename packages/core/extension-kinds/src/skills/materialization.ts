@@ -21,6 +21,7 @@ import {
   type ConcurrentNativeEntryReader,
   assertResolvedNoPhysicalOverlap,
   resolveNativeEntry,
+  resolveObservedNativeEntry,
   resolveNativeReferent,
   NativeLocationError,
   type ObservedNativeEntry,
@@ -357,7 +358,7 @@ export const inspectSkillAgentArtifact = (
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const agentSkillPath = path.join(args.targetDir, args.sanitizedName);
-    const { address, rootResolutions } = yield* assertNativeMutationWithinRoots(
+    const selected = yield* assertNativeMutationWithinRoots(
       args.nativeRoots,
       agentSkillPath,
       "entry",
@@ -365,6 +366,7 @@ export const inspectSkillAgentArtifact = (
       undefined,
       observed?.rootResolutions ?? args.readNativeEntry,
     );
+    const { address, rootResolutions } = selected;
     const immediatePath =
       address.kind === "symlink" && address.linkTarget !== undefined
         ? path.resolve(path.dirname(address.entryPath), address.linkTarget)
@@ -454,7 +456,9 @@ export const inspectSkillAgentArtifact = (
     const physicalSource =
       sourceAddress.kind === "symlink" ? yield* resolveNativeEntry(source) : sourceAddress;
     yield* assertResolvedNoPhysicalOverlap(address.entryPath, physicalSource, address);
+    const destination: ObservedNativeEntry = selected;
     return {
+      selected: destination,
       address,
       source,
       sourceAddress,
@@ -469,15 +473,17 @@ export const ensureSkillAgentArtifact = (args: SkillAgentArtifactArgs) =>
     const path = yield* Path.Path;
     const authority = yield* NativeWriteAuthority;
     const agentSkillPath = path.join(args.targetDir, args.sanitizedName);
-    const { address, source, state, ownedPreviousLink } = yield* inspectSkillAgentArtifact(args);
-    if (state === "current") return "unchanged" as const;
+    const inspection = yield* inspectSkillAgentArtifact(args);
+    if (inspection.state === "current") return "unchanged" as const;
+    const { selected, address, source, ownedPreviousLink } = inspection;
+    let destination: ObservedNativeEntry = selected;
     if (address.kind !== "absent" && !ownedPreviousLink) {
       // A copied projection is updated only through its bounded receipt, never recursive deletion.
       yield* protectWorkspacePath(address.entryPath);
       yield* retireCopiedDirectory(address.entryPath);
       yield* recordFootprint({ path: address.entryPath, change: "modified" });
-      const remaining = yield* resolveNativeEntry(address.entryPath);
-      if (remaining.kind !== "absent") {
+      destination = yield* resolveObservedNativeEntry(address.entryPath);
+      if (destination.address.kind !== "absent") {
         return yield* new SkillMaterializationFailed({
           detail: `Preserved modified copied skill at ${agentSkillPath}`,
           cause: undefined,
@@ -492,7 +498,7 @@ export const ensureSkillAgentArtifact = (args: SkillAgentArtifactArgs) =>
       ...parentTarget,
       eligible: args.nativeInsertionEligible,
     });
-    yield* createSymlink({ target: source, link: address.entryPath }).pipe(
+    yield* createSymlink({ target: source, link: destination }).pipe(
       Effect.withSpan("axm.skill.publish-selected-link"),
       Effect.catchTag("SymlinkCreationError", (error) =>
         Effect.gen(function* () {

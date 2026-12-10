@@ -35,9 +35,9 @@ export interface NativeRootPortBinding {
     readonly content?: { readonly root: NativeEntryAddress; readonly file: NativeEntryAddress };
   };
 }
-export const matchesRootPort = (binding: NativeRootPortBinding) =>
+export const matchesRootPort = (binding: NativeRootPortBinding | ObservedNativeEntry) =>
   Effect.gen(function* () {
-    const ports = binding[rootPorts];
+    const ports = rootPorts in binding ? binding[rootPorts] : undefined;
     return (
       ports !== undefined &&
       ports.fs === (yield* FileSystem.FileSystem) &&

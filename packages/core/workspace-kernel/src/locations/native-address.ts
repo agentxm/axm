@@ -360,6 +360,10 @@ export const sameObservedNativeEntry = (
   selected: ObservedNativeEntry,
   current: ObservedNativeEntry,
 ): boolean => {
+  if (selected.address.kind === "absent")
+    return (
+      current.address.kind === "absent" && selected.address.entryPath === current.address.entryPath
+    );
   const identity =
     selected.entryInfo && Option.getOrUndefined(nativeEntryIdentity(selected.entryInfo));
   return (

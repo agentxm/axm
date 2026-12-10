@@ -198,9 +198,10 @@ const protectAndObserve = (
   target: string,
   closure: string | undefined,
   proposedEntry?: string,
+  expectedEntry?: ObservedNativeEntry,
 ) =>
   modifyTransactionLedger(context.ledger, (ledger) =>
-    protectTransition(context, ledger, target, closure, { proposedEntry }).pipe(
+    protectTransition(context, ledger, target, closure, { proposedEntry, expectedEntry }).pipe(
       Effect.map(({ observed, ledger: next }) => [observed, next] as const),
     ),
   ).pipe(Effect.withSpan("axm.publish.snapshot"));
@@ -741,13 +742,26 @@ export const selectedWorkspaceEntryPath = (
  * holder always checks the current route and root authority after admission. */
 export const protectSelectedWorkspaceEntry = Effect.fnUntraced(function* (
   target: string,
-  selected: SelectedWorkspaceEntry,
+  selected: SelectedWorkspaceEntry | undefined,
+  expectedEntry?: ObservedNativeEntry,
 ) {
   const current = yield* CurrentWorkspaceTransaction;
   if (Option.isNone(current)) return;
   const context = current.value;
   const proposed = selectedWorkspaceEntryPath(context, target, selected);
-  yield* protectAndObserve(context, target, yield* CurrentWorkspaceClosure, proposed);
+  if (selected && expectedEntry && proposed === undefined)
+    return yield* new WorkspaceSnapshotError({
+      target,
+      step: "inspect-target",
+      cause: "selected-entry-port-changed",
+    });
+  yield* protectAndObserve(
+    context,
+    target,
+    yield* CurrentWorkspaceClosure,
+    proposed,
+    expectedEntry,
+  );
 });
 
 /** Snapshot a path before its first mutation when a workspace transaction is active. */

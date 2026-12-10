@@ -142,6 +142,8 @@ describe("selected native root", () => {
   );
   it.effect.each([
     "unchanged",
+    "absent",
+    "appeared after admission",
     "different port",
     "different root",
     "redirected leaf",
@@ -159,7 +161,8 @@ describe("selected native root", () => {
         const foreign = path.join(tmp, "foreign"),
           old = path.join(tmp, "prior");
         yield* fs.makeDirectory(root);
-        yield* fs.writeFileString(target, "original");
+        if (mode !== "absent" && mode !== "appeared after admission")
+          yield* fs.writeFileString(target, "original");
         yield* fs.writeFileString(foreign, "external");
         const statuses: string[] = [];
         let reportLinkedFile = false;
@@ -180,6 +183,7 @@ describe("selected native root", () => {
         yield* Effect.gen(function* () {
           const held = yield* assertNativeMutationWithinRoots([root], target, "content", root);
           statuses.length = 0;
+          if (mode === "appeared after admission") yield* fs.writeFileString(target, "new");
           reportLinkedFile = mode === "changed file link count";
           if (mode === "redirected leaf") {
             yield* fs.rename(target, old);
@@ -204,6 +208,11 @@ describe("selected native root", () => {
             expect(statuses).toEqual([root, target]);
           } else {
             expect(picked).toBeUndefined();
+            if (mode === "absent" || mode === "appeared after admission") {
+              expect(statuses).toEqual([]);
+              const fresh = yield* assertNativeMutationWithinRoots([root], target, "content", root);
+              expect(fresh.address.kind).toBe(mode === "absent" ? "absent" : "file");
+            }
             if (mode === "different port" || mode === "different root")
               expect(statuses).toEqual([]);
             if (mode === "replaced parent") expect(statuses).toEqual([root]);

@@ -32,7 +32,7 @@ export interface NativeRootPortBinding {
     readonly fs: FileSystem.FileSystem;
     readonly path: Path.Path;
     readonly canonical: Context.Service.Shape<typeof CanonicalNativePath>;
-    readonly content?: { readonly ownerRoot: string; readonly selectedRoot: NativeEntryAddress };
+    readonly content?: { readonly root: NativeEntryAddress; readonly file: NativeEntryAddress };
   };
 }
 export const matchesRootPort = (binding: NativeRootPortBinding) =>
@@ -50,12 +50,7 @@ export const matchesRootPort = (binding: NativeRootPortBinding) =>
 /** Confirm the same ordinary file and its directly containing authorized root
  * before reusing their physical spellings from the end of file-lock admission. */
 export const admittedContentAddress = (
-  admission:
-    | (NativeRootPortBinding & {
-        readonly nativeRoot: string;
-        readonly address: NativeEntryAddress;
-      })
-    | undefined,
+  admission: NativeRootPortBinding | undefined,
   roots: ReadonlyArray<string>,
   target: string,
   ownerRoot: string,
@@ -65,41 +60,27 @@ export const admittedContentAddress = (
     if (
       !admission ||
       !proof ||
-      proof.ownerRoot !== ownerRoot ||
+      proof.root.lexicalPath !== ownerRoot ||
       roots.length !== 1 ||
       roots[0] !== ownerRoot ||
-      admission.nativeRoot !== ownerRoot ||
-      admission.address.lexicalPath !== target ||
+      proof.file.lexicalPath !== target ||
       !(yield* matchesRootPort(admission))
     )
       return undefined;
-    const path = yield* Path.Path;
-    if (path.dirname(target) !== ownerRoot) return undefined;
     const fs = yield* FileSystem.FileSystem;
-    const stillOrdinary = (
-      entry: NativeEntryAddress,
-      spelling: string,
-      type: "Directory" | "File",
-    ) =>
-      entry.entryPath !== spelling ||
-      entry.referentPath !== spelling ||
-      entry.inode === undefined ||
-      entry.kind !== (type === "Directory" ? "directory" : "file")
-        ? Effect.succeed(false)
-        : fs.lstat(spelling).pipe(
-            Effect.map(
-              (info) =>
-                info.type === type &&
-                (type === "Directory" || Option.contains(info.nlink, 1n)) &&
-                String(info.dev) === entry.device &&
-                Option.getOrUndefined(nativeInode(info)) === entry.inode,
-            ),
-            Effect.orElseSucceed(() => false),
-          );
-    if (!(yield* stillOrdinary(proof.selectedRoot, ownerRoot, "Directory"))) return undefined;
-    return (yield* stillOrdinary(admission.address, target, "File"))
-      ? admission.address
-      : undefined;
+    const unchanged = (entry: NativeEntryAddress, type: "Directory" | "File") =>
+      fs.lstat(entry.lexicalPath).pipe(
+        Effect.map(
+          (info) =>
+            info.type === type &&
+            (type === "Directory" || Option.contains(info.nlink, 1n)) &&
+            String(info.dev) === entry.device &&
+            Option.getOrUndefined(nativeInode(info)) === entry.inode,
+        ),
+        Effect.orElseSucceed(() => false),
+      );
+    if (!(yield* unchanged(proof.root, "Directory"))) return undefined;
+    return (yield* unchanged(proof.file, "File")) ? proof.file : undefined;
   });
 
 export interface ConcurrentNativeEntryReader {
@@ -453,6 +434,20 @@ export const assertNativeMutationWithinRoots = (
       ancestor = parent;
     }
     const rootAddress = selected.address;
+    const ordinaryAt = (entry: NativeEntryAddress, spelling: string, kind: "file" | "directory") =>
+      entry.kind === kind &&
+      entry.inode !== undefined &&
+      entry.lexicalPath === spelling &&
+      entry.entryPath === spelling &&
+      entry.referentPath === spelling;
+    const content =
+      mutation === "content" &&
+      selected.nativeRoot === ownerRoot &&
+      path.dirname(address.lexicalPath) === ownerRoot &&
+      ordinaryAt(rootAddress, ownerRoot, "directory") &&
+      ordinaryAt(address, address.lexicalPath, "file")
+        ? { root: rootAddress, file: address }
+        : undefined;
     const fs = yield* FileSystem.FileSystem;
     const canonical = yield* CanonicalNativePath;
     return {
@@ -463,9 +458,7 @@ export const assertNativeMutationWithinRoots = (
               fs,
               path,
               canonical,
-              ...(mutation === "content"
-                ? { content: { ownerRoot, selectedRoot: rootAddress } }
-                : {}),
+              ...(content ? { content } : {}),
             },
           }
         : {}),

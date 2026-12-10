@@ -128,6 +128,7 @@ export {
   type ConcurrentNativeEntryReader,
   prepareNativeAuthorityRoots,
   assertNativeMutationWithinRoots,
+  matchesRootPort,
   type NativeAuthorityRootWitness,
 } from "./native-authority-roots.js";
 export { validateContainedLink } from "./contained-link.js";

@@ -1,7 +1,6 @@
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Effect from "effect/Effect";
-import { matchesRootPort } from "../../locations/native-authority-roots.js";
 import { SymlinkCreationError } from "./errors.js";
 import {
   protectCreatedAncestors,
@@ -9,6 +8,7 @@ import {
   recordFootprint,
 } from "../../settlement/index.js";
 import {
+  matchesRootPort,
   resolveNativeEntry,
   resolveObservedNativeEntry,
   sameObservedNativeEntry,

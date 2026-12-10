@@ -1,5 +1,6 @@
 /** Join the native read ledger to its exact operand, admitted authority, and intervening writes. */
 import * as Schema from "effect/Schema";
+import { temporaryLinkLifetimes } from "./workspace-observation-temporary-links.js";
 import {
   confirmedDirectoryListings,
   type DirectoryWork,
@@ -372,6 +373,8 @@ const nativeAuthority = (
 };
 
 export interface NativeMutation {
+  readonly createdExclusiveFile?: true | undefined;
+  readonly symlinkSource?: string | undefined;
   readonly directoryCreation?: string | undefined;
   readonly transaction?: number | undefined;
   readonly skillPlacement?: { readonly invocation: string; readonly source: string } | undefined;
@@ -584,6 +587,17 @@ export const reconcileReads = (
   mutations: ReadonlyArray<NativeMutation> = [],
   work: ReadonlyArray<DirectoryWork> = [],
 ) => {
+  const temporaryReads = new Map<NativeRead, { cause: string; identity: readonly string[] }>();
+  for (const { throughLink, beforeRemoval } of temporaryLinkLifetimes(mutations, events)) {
+    for (const [read, cause] of [
+      [throughLink, "read through the created symlink to confirm support"],
+      [
+        beforeRemoval,
+        "read the original file after removing its link to confirm cleanup ownership",
+      ],
+    ] as const)
+      temporaryReads.set(read, { cause, identity: [cause] });
+  }
   const confirmedListing = confirmedDirectoryListings(work, mutations);
   const replaced = eventVersions(mutations);
   const knowledge = knowledgePasses();
@@ -931,6 +945,7 @@ export const reconcileReads = (
             identity: ["created directory journal", directory.spanId],
           }
         : undefined) ??
+      temporaryReads.get(event) ??
       preparedArchiveDirectory(event) ??
       placement ??
       configuredReaderReadback(event, index, events) ??

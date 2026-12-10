@@ -1,3 +1,4 @@
+import { confirmedTemporaryLinkChecks } from "./workspace-observation-temporary-links.js";
 import { acquiredCopySelections } from "./workspace-observation-acquired-copy.js";
 import { fileLockRouteChecks, lockedReceiptLookups } from "./workspace-observation-file-locks.js";
 import {
@@ -891,6 +892,8 @@ export const assessFirstWork = (rows: readonly FirstWorkRow[]) => {
 };
 
 interface MutationWitness {
+  readonly createdExclusiveFile?: true | undefined;
+  readonly symlinkSource?: string | undefined;
   readonly fileWriteLock?: string | undefined;
   readonly retirement?: string | undefined;
   readonly skillPlacement?: { readonly invocation: string; readonly source: string } | undefined;
@@ -919,6 +922,7 @@ export const reconcileFirstWork = (
   const events = rows
     .flatMap((row) => (row.ordinals ?? []).map((ordinal) => ({ ordinal, row })))
     .sort((a, b) => a.ordinal - b.ordinal);
+  const temporaryLinks = confirmedTemporaryLinkChecks(events, mutations, payloads);
   const lockedReceipts = lockedReceiptLookups(events);
   const fileLockRoutes = fileLockRouteChecks(events, lockedReceipts, payloads, mutations);
   const capturedDocuments = claimedDocumentCopies(rows);
@@ -1230,6 +1234,11 @@ export const reconcileFirstWork = (
       releasedBy(b.mutationIndex, "<workspace>/.axm", a.lockTransition)
     ) {
       accountable("rechecked-the-workspace-root-between-removing-its-two-proven-lock-directories");
+      continue;
+    }
+    const temporaryLink = temporaryLinks.get(ordinal);
+    if (temporaryLink) {
+      accountable(temporaryLink);
       continue;
     }
     if (writeNominations.has(ordinal)) {

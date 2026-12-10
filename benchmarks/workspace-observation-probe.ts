@@ -663,6 +663,8 @@ const instructionVisits: (NativeRead & {
 })[] = [];
 const mutationVersions = new Map<string, number>();
 const mutations: {
+  createdExclusiveFile?: true;
+  symlinkSource?: string;
   changedDirectories?: string[];
   directoryCreation?: string;
   releasedLockDirectory?: string;
@@ -1508,10 +1510,23 @@ const mutating = <Port extends (...args: never[]) => unknown>(
             : undefined;
         if (exclusiveMkdir && lockTransition && typeof args[0] === "string")
           lockDirectories.created(lockTransition, exclusiveMkdir, path.resolve(args[0]));
+        const writeFlags = args[2];
+        const createdExclusiveFile =
+          operation === "writeFile" &&
+          before[0] === undefined &&
+          typeof writeFlags === "object" &&
+          writeFlags !== null &&
+          Reflect.get(writeFlags, "flag") === "wx";
+        const symlinkSource =
+          operation === "symlink" && typeof args[0] === "string" && typeof args[1] === "string"
+            ? materialName(path.resolve(path.dirname(args[1]), args[0]))
+            : undefined;
         if (targets.length)
           mutations.push({
             operation,
             targets,
+            ...(createdExclusiveFile ? { createdExclusiveFile: true } : {}),
+            ...(symlinkSource ? { symlinkSource } : {}),
             ...(changedDirectories.length ? { changedDirectories } : {}),
             ...(removal && after[0] === undefined ? { releasedLockDirectory: removal } : {}),
             ...(exclusiveMkdir

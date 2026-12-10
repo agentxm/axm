@@ -277,6 +277,8 @@ const program = Effect.gen(function* () {
     mutations: Schema.optional(
       Schema.Array(
         Schema.Struct({
+          createdExclusiveFile: Schema.optional(Schema.Literal(true)),
+          symlinkSource: Schema.optional(Schema.String),
           directoryCreation: Schema.optional(Schema.String),
           releasedLockDirectory: Schema.optional(Schema.String),
           documentWriter: Schema.optional(Schema.String),

@@ -11,7 +11,10 @@ import {
   heldClaimPreimageChecks,
 } from "./workspace-observation-claim-grants.js";
 import type { FirstWorkContext } from "./workspace-observation-first-receipt.js";
-import { nativeSkillWorkEvidence } from "./workspace-observation-skill-verification.js";
+import {
+  nativeSkillWorkEvidence,
+  publishedLinkAdmissions,
+} from "./workspace-observation-skill-verification.js";
 import {
   confirmedAuthoredRootNamespace,
   changedRootEntryChecks,
@@ -890,6 +893,7 @@ export const reconcileFirstWork = (
   const markerChecks = markerVersionFences(rows);
   const retirementCheck = retirementRouteChecks(rows, mutations);
   const skillWork = nativeSkillWorkEvidence(events);
+  const linkAdmission = publishedLinkAdmissions(events, mutations);
   const reviewedFile = reviewedFileSelections(payloads);
   const acquiredCandidate = confirmedCandidateAdmissions(events, payloadByOrdinal);
   const confirmedRoot = confirmedAuthoredRootNamespace(rows);
@@ -1354,6 +1358,10 @@ export const reconcileFirstWork = (
     }
     if (skillWork.census(prior, row, ordinal)) {
       accountable("confirmed-the-first-versioned-directory-census-after-a-live-link-lookup");
+      continue;
+    }
+    if (linkAdmission(prior, row, ordinal)) {
+      accountable("authorized-the-native-link-to-its-newly-published-package");
       continue;
     }
     if (skillWork.closure(prior, row, ordinal)) {

@@ -7,6 +7,100 @@ const inventory = (c: FirstWorkRow["context"]) =>
   c.owner === "axm.projection.skill-inventory" ||
   (c.owner === "axm.projection.select-skill-entries" && c.selectingSkillEntries !== undefined);
 
+/** Replacing a canonical package changes what its existing native links authorize.
+ * Match the completed native rename to a successful readlink in the same closure.
+ * A live namespace decision can use each of its route operands once. */
+export const publishedLinkAdmissions = (
+  events: readonly NativeWorkEvent[],
+  writes: ReadonlyArray<{
+    operation: string;
+    targets: readonly string[];
+    unit?: string | undefined;
+    closure?: string | undefined;
+  }>,
+) => {
+  const subject = (row: FirstWorkRow) =>
+    JSON.stringify([owner(row), row.context.port, row.context.skillPlacementTarget]);
+  const links = new Map<string, { target: string; source: string; index: number }>();
+  const seen = new Map<string, number>();
+  const checkKey = (row: FirstWorkRow) =>
+    JSON.stringify([subject(row), primitive(row), row.input, row.options]);
+  for (const { row, ordinal } of events) {
+    const c = row.context;
+    if (
+      !c.holder ||
+      !c.unit ||
+      !c.closure ||
+      c.port === undefined ||
+      !c.skillPlacementTarget ||
+      row.kind !== "metadata" ||
+      row.sources.length !== 1 ||
+      row.sources[0] !== row.input
+    )
+      continue;
+    const key = checkKey(row);
+    if (!seen.has(key)) seen.set(key, ordinal);
+    const sequence = c.mutationIndex;
+    if (
+      primitive(row) !== "readlink" ||
+      row.input !== c.skillPlacementTarget ||
+      !c.nativeLinkReferent ||
+      c.nativeStatus !== "success" ||
+      sequence === undefined ||
+      sequence < 1
+    )
+      continue;
+    const publication = writes[sequence - 1];
+    if (
+      !publication ||
+      publication.operation !== "rename" ||
+      publication.unit !== c.unit ||
+      publication.closure !== c.closure ||
+      publication.targets.length !== 2
+    )
+      continue;
+    const [staged, installed] = publication.targets;
+    if (
+      installed &&
+      staged === installed + ".axm-staging" &&
+      c.nativeLinkReferent.startsWith(installed + "/")
+    ) {
+      links.set(subject(row), {
+        target: row.input,
+        source: c.nativeLinkReferent,
+        index: sequence - 1,
+      });
+    }
+  }
+  return (prior: FirstWorkRow, row: FirstWorkRow, ordinal: number) => {
+    const link = links.get(subject(row));
+    const a = prior.context,
+      b = row.context;
+    if (
+      !link ||
+      seen.get(checkKey(row)) !== ordinal ||
+      a.port !== b.port ||
+      a.mutationIndex === undefined ||
+      a.mutationIndex > link.index ||
+      b.mutationIndex !== link.index + 1 ||
+      !["lstat", "stat", "realpath", "readlink", "access"].includes(primitive(row)) ||
+      !["success", "ENOENT"].includes(b.nativeStatus ?? "") ||
+      prior.result !== row.result
+    )
+      return false;
+    const source = row.input;
+    if (/\/(?:axm\.json|\.axm)$/u.test(source)) {
+      const directory = source.slice(0, source.lastIndexOf("/"));
+      return link.target.startsWith(directory + "/");
+    }
+    return (
+      source === link.target ||
+      source === link.source ||
+      link.target.startsWith(source.endsWith("/") ? source : source + "/")
+    );
+  };
+};
+
 /** Actual successful native link selections on both sides of the materializer opening its accepted row. */
 const verifiedSkillLinks = (events: readonly NativeWorkEvent[]) => {
   type Link = { result: string; ordinal: number; referent: string | undefined };

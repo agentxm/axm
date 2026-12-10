@@ -10,7 +10,10 @@ import { retirementRouteChecks } from "../benchmarks/workspace-observation-retir
 import { claimedDocumentCopies } from "../benchmarks/workspace-observation-document-use.js";
 import { observeNativeClaimGrants } from "../benchmarks/workspace-observation-claim-grants.js";
 import type { FirstWorkContext } from "../benchmarks/workspace-observation-first-receipt.js";
-import { nativeSkillWorkEvidence } from "../benchmarks/workspace-observation-skill-verification.js";
+import {
+  nativeSkillWorkEvidence,
+  publishedLinkAdmissions,
+} from "../benchmarks/workspace-observation-skill-verification.js";
 import { createHash } from "node:crypto";
 import {
   mkdtempSync,
@@ -35,6 +38,63 @@ import {
   metadataAnswer,
   type FirstWorkRow,
 } from "../benchmarks/workspace-observation-first-work.js";
+
+it("requires the completed package rename and the native link that actually points into it", () => {
+  const target = "<workspace>/.agents/skills/fixture";
+  const directory = "<workspace>/store/fixture";
+  const marker = "<workspace>/.agents/skills/axm.json";
+  const work = makeFirstWorkRecorder(() => undefined);
+  const before: FirstWorkContext = {
+    holder: true,
+    port: 1,
+    unit: "prior",
+    closure: "prior",
+    mutationIndex: 0,
+    nativeStatus: "ENOENT",
+  };
+  const published: FirstWorkContext = {
+    ...before,
+    unit: "current",
+    closure: "current",
+    mutationIndex: 1,
+    skillPlacementTarget: target,
+  };
+  work.metadata("access", marker, "", "missing", before);
+  work.metadata("access", marker, "", "missing", published);
+  work.metadata("access", marker, "", "missing", published);
+  work.metadata("readlink", target, "", directory + "/src", {
+    ...published,
+    nativeStatus: "success",
+    nativeLinkReferent: directory + "/src",
+  });
+  const events = work.rows().flatMap((row) => row.ordinals.map((ordinal) => ({ row, ordinal })));
+  const [prior, first, extra] = events.filter((e) => e.row.input === marker);
+  if (!prior || !first || !extra) throw new Error("Missing native observations");
+  const rename = {
+    operation: "rename",
+    targets: [directory + ".axm-staging", directory],
+    unit: "current",
+    closure: "current",
+  };
+  const accepted = publishedLinkAdmissions(events, [rename]);
+  expect(accepted(prior.row, first.row, first.ordinal)).toBe(true);
+  expect(accepted(first.row, extra.row, extra.ordinal)).toBe(false);
+  for (const writes of [
+    [],
+    [{ ...rename, closure: "other" }],
+    [{ ...rename, targets: [directory, directory + ".axm-staging"] }],
+  ]) {
+    expect(publishedLinkAdmissions(events, writes)(prior.row, first.row, first.ordinal)).toBe(
+      false,
+    );
+  }
+  expect(
+    publishedLinkAdmissions(
+      events.filter((e) => e.row.input !== target),
+      [rename],
+    )(prior.row, first.row, first.ordinal),
+  ).toBe(false);
+});
 
 it("rejects duplicate primary work across owner names while distinguishing grammar, selected bytes, native answer and retry", () => {
   let at: FirstWorkContext = {

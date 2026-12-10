@@ -144,7 +144,7 @@ interface NativeEvent {
   readonly ordinal: number;
 }
 
-const stagedDocument = (
+export const stagedDocument = (
   mutations: readonly NativeWrite[],
   at: number,
   c: FirstWorkRow["context"],

@@ -1,3 +1,5 @@
+import { stagedDocument } from "./workspace-observation-insertion-writes.js";
+import type { NativePayloadWitness } from "./workspace-observation-derived-inputs.js";
 import type { FirstWorkRow } from "./workspace-observation-first-work.js";
 
 const primitive = (row: FirstWorkRow) => row.operation.replace(/^promises\./u, "");
@@ -148,19 +150,24 @@ export const materializationDocumentChecks = (
     readonly closure?: string | undefined;
     readonly fileWriteLock?: string | undefined;
   }[],
+  reads: ReadonlyMap<number, NativePayloadWitness> = new Map(),
 ) => {
   const guards = new Map<string, Set<string>>();
   const completedCopies = new Map<string, Set<string>>();
   const publishedSkills = new Set<string>();
   const skillOwner = (row: FirstWorkRow, reader: string) =>
     JSON.stringify([row.context.unit, row.context.closure, reader]);
-  const writeClaims = new Map<string, number>();
+  const writeClaims = new Map<
+    string,
+    { read: number; admitted: number; transaction: number; lastFileRead: number | undefined }
+  >();
   const claimKey = (row: FirstWorkRow) =>
     JSON.stringify([
       row.context.unit,
       row.context.closure,
-      row.context.transaction,
       row.context.snapshotClaim,
+      row.context.snapshot,
+      row.context.fileLock,
       row.context.port,
       row.input,
     ]);
@@ -213,7 +220,12 @@ export const materializationDocumentChecks = (
       (c.claimGrant === undefined ||
         (held.read < c.claimGrant.published && c.claimGrant.published < admission))
     ) {
-      writeClaims.set(claimKey(row), admission);
+      writeClaims.set(claimKey(row), {
+        read: held.read,
+        admitted: admission,
+        transaction: c.transaction,
+        lastFileRead: c.lastFileRead,
+      });
     }
     if (c.unit && c.publishedSkill) publishedSkills.add(skillOwner(row, c.publishedSkill));
     if (
@@ -310,25 +322,29 @@ export const materializationDocumentChecks = (
       b.snapshotStage === "recheck" && b.snapshotClaim
         ? writeClaims.get(claimKey(after))
         : undefined;
-    const patch =
-      (file === "<workspace>/axm.json" &&
-        a.settingsMutation?.stage === "patch" &&
-        b.settingsMutation?.stage === "patch" &&
-        a.settingsMutation.owner === b.settingsMutation.owner) ||
-      (file === "<workspace>/axm.lock" && a.acceptedBatchBase !== undefined);
+    const patch = b.lastFileRead === undefined ? undefined : reads.get(b.lastFileRead);
     if (
       grant !== undefined &&
-      patch &&
+      patch?.outcome === "present" &&
+      !patch.unexplained &&
+      patch.holder &&
+      /readFile(?:Sync)?$/u.test(patch.operation) &&
+      patch.target === file &&
+      patch.sequence === b.mutationIndex &&
+      patch.fileLock === b.fileLock &&
+      patch.unit === b.unit &&
+      patch.closure === b.closure &&
       priorAt !== undefined &&
       currentAt !== undefined &&
-      priorAt < grant &&
-      grant < currentAt &&
+      priorAt < grant.read &&
+      grant.admitted < currentAt &&
+      grant.lastFileRead === b.lastFileRead &&
       file === before.sources[0] &&
       file === b.snapshotEntry &&
       !a.snapshotClaim &&
       a.holder &&
-      a.transaction !== undefined &&
-      a.transaction === b.transaction &&
+      (b.transaction === undefined || grant.transaction === b.transaction) &&
+      (a.transaction === undefined || grant.transaction === a.transaction) &&
       a.unit === b.unit &&
       a.closure === b.closure &&
       primitive(before) === op &&
@@ -346,22 +362,8 @@ export const materializationDocumentChecks = (
       b.mutationIndex !== undefined
     ) {
       const at = b.mutationIndex;
-      const staged = mutations[at],
-        published = mutations[at + 1];
-      const temporary = staged?.targets[0];
       const key = JSON.stringify([b.unit, b.closure, file, at, op]);
-      if (
-        staged?.operation === "writeFile" &&
-        staged.unit === b.unit &&
-        staged.closure === b.closure &&
-        temporary?.startsWith(file + ".tmp.") &&
-        published?.operation === "rename" &&
-        published.unit === b.unit &&
-        published.closure === b.closure &&
-        published.targets[0] === temporary &&
-        published.targets[1] === file &&
-        !satisfied.has(key)
-      ) {
+      if (stagedDocument(mutations, at, b)?.file === file && !satisfied.has(key)) {
         satisfied.add(key);
         return "rechecked-the-rendered-document-at-its-native-claim-before-atomic-publication";
       }

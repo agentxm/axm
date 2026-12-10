@@ -2343,7 +2343,7 @@ it("document publication requires a new physical lease on the rendered input and
     byteReads: 2,
     nativeStatus: "success",
     mutationIndex: 0,
-    settingsMutation: { owner: "edit", stage: "patch" },
+    lastFileRead: 8,
     contentGuard: "before",
     versionProbe: "base",
   };
@@ -2387,11 +2387,41 @@ it("document publication requires a new physical lease on the rendered input and
   const stage = { operation: "writeFile", targets: [temp], unit: "u", closure: "c" };
   const rename = { operation: "rename", targets: [temp, target], unit: "u", closure: "c" };
   const writes = [stage, rename];
-  const classify = (rows = measurements, changes = writes) =>
-    materializationDocumentChecks(rows, changes)(prior, checked);
+  const captured: NativePayloadWitness = {
+    holder: true,
+    unit: "u",
+    closure: "c",
+    outcome: "present",
+    unexplained: false,
+    operation: "readFile",
+    target,
+    ordinal: 8,
+    sequence: 0,
+  };
+  const classify = (rows = measurements, changes = writes, read = captured) =>
+    materializationDocumentChecks(rows, changes, new Map([[8, read]]))(prior, checked);
   expect(classify()).toBe(
     "rechecked-the-rendered-document-at-its-native-claim-before-atomic-publication",
   );
+  for (const mismatch of [
+    { target: temp },
+    { fileLock: "other" },
+    { unit: "other" },
+    { sequence: 1 },
+    { unexplained: true },
+  ])
+    expect(classify(measurements, writes, { ...captured, ...mismatch })).toBeUndefined();
+  const outside = { ...prior, context: { ...prior.context, transaction: undefined } };
+  const afterGrant = { ...checked, context: { ...checked.context, transaction: undefined } };
+  expect(
+    materializationDocumentChecks(
+      [outside, access, lease, afterGrant, readable],
+      writes,
+      new Map([[8, captured]]),
+    )(outside, afterGrant),
+  ).toBe("rechecked-the-rendered-document-at-its-native-claim-before-atomic-publication");
+  const laterRead = { ...lease, context: { ...lease.context, lastFileRead: 9 } };
+  expect(classify([prior, access, laterRead, checked, readable])).toBeUndefined();
   for (const omitted of [access, lease, readable])
     expect(classify(measurements.filter((r) => r !== omitted))).toBeUndefined();
   for (const mismatch of [{ port: 3 }, { snapshotEntry: temp }, { transaction: 2 }]) {

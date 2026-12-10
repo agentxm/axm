@@ -947,7 +947,7 @@ export const reconcileFirstWork = (
   );
   const fileLockRoutes = fileLockRouteChecks(events, lockedReceipts, payloads, mutations);
   const capturedDocuments = claimedDocumentCopies(rows);
-  const documentChecks = materializationDocumentChecks(rows, mutations);
+  const documentChecks = materializationDocumentChecks(rows, mutations, payloadByOrdinal);
   const writeNominations = nominatedMutationRoutes(events, mutations);
   const fileRechecks = journaledFileRechecks(events, mutations);
   const heldPreimage = heldClaimPreimageChecks(rows, fileRechecks);

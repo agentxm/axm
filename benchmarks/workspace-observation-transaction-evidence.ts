@@ -590,6 +590,24 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
           ...all,
         ),
       ),
+      ...[
+        "unchanged",
+        "replaced before admission",
+        "moved under a new root",
+        "foreign marker",
+        "late marker",
+        "late replacement",
+        "late sibling replacement",
+        "marker during directory check",
+      ].map((mode) =>
+        checks(
+          kernel("settlement/receipt-store.test.ts"),
+          `a receipt writer refuses foreign workspaces and retires only the original directories: ${mode}`,
+          "different-decisions",
+          "correctness",
+          "repeat-cause",
+        ),
+      ),
       ...[false, true].flatMap((changed) => [
         checks(
           kernel("projection/native-insertions-retire-only-proven-containers.spec.ts"),

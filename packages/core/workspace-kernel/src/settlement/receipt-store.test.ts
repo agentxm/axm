@@ -4,8 +4,13 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
 import { runWorkspaceTransaction, WorkspaceTransactionScopeTest } from "./testing.js";
-import { NativePlatformTest, recordingReceipt } from "../locations/testing.js";
 import {
+  NativePlatformTest,
+  NativeReadableFileVersionsTest,
+  recordingReceipt,
+} from "../locations/testing.js";
+import {
+  withTransactionObservations,
   captureContainerIdentity,
   admitNativeMutationWithin,
   NativeEntryRemoval,
@@ -124,6 +129,140 @@ it.effect.each([
         expect(outcome._tag).toBe("Success");
         expect((yield* readContainerReceipts(workspace)).entries).toEqual([receipt]);
       }
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+);
+
+it.effect.each([
+  "unchanged",
+  "replaced before admission",
+  "moved under a new root",
+  "foreign marker",
+  "late marker",
+  "late replacement",
+  "late sibling replacement",
+  "marker during directory check",
+] as const)(
+  "a receipt writer refuses foreign workspaces and retires only the original directories: %s",
+  (mode) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem,
+        path = yield* Path.Path;
+      const temp = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+      const root = path.join(temp, "workspace"),
+        parent = path.join(root, ".axm"),
+        scratch = path.join(parent, "tmp");
+      const subject = path.join(root, "subject"),
+        marker = path.join(parent, "axm.json");
+      yield* fs.makeDirectory(scratch, { recursive: true });
+      yield* fs.writeFileString(subject, "selected");
+      const directory = (target: string) => captureContainerIdentity({ target, nativeRoot: root });
+      const inherited = [yield* directory(parent), yield* directory(scratch)];
+      const receipt = {
+        unit: "intent",
+        kind: "inserted-key" as const,
+        identity: yield* directory(subject),
+      };
+      const replace = fs
+        .rename(parent, parent + "-before")
+        .pipe(
+          Effect.andThen(fs.makeDirectory(scratch, { recursive: true })),
+          Effect.andThen(fs.writeFileString(path.join(parent, "other"), "untouched")),
+        );
+      let publishing = true;
+      let armed = false;
+      let changed = false;
+      const port: FileSystem.FileSystem = {
+        ...fs,
+        lstat: (target) =>
+          Effect.gen(function* () {
+            if (
+              mode === "marker during directory check" &&
+              armed &&
+              !changed &&
+              target === scratch
+            ) {
+              changed = true;
+              yield* fs.writeFileString(marker, "other owner");
+            }
+            return yield* fs.lstat(target);
+          }),
+      };
+      const writer = makeReceiptStoreMutation({
+        fs: port,
+        path,
+        removal: yield* NativeEntryRemoval,
+        locks: (yield* makeWorkspaceFileWriteLocks.pipe(
+          Effect.provideService(FileSystem.FileSystem, port),
+        )).service,
+        authorize: (target) =>
+          Effect.gen(function* () {
+            if (publishing && mode === "late marker")
+              yield* fs.writeFileString(marker, "other owner");
+            if (publishing && mode === "late replacement") yield* replace;
+            if (publishing && mode === "late sibling replacement") {
+              yield* fs.rename(scratch, scratch + "-before");
+              yield* fs.makeDirectory(scratch);
+            }
+            return yield* admitNativeMutationWithin(root, target, "entry", root);
+          }),
+        mapFailure: (target, cause) => ({ target, cause }),
+      });
+      const update = updateContainerReceipts(parent, recordingReceipt(receipt), {
+        ...writer,
+        inheritedDirectories: Effect.gen(function* () {
+          if (mode === "replaced before admission") yield* replace;
+          if (mode === "moved under a new root") {
+            yield* fs.rename(root, root + "-before");
+            yield* fs.makeDirectory(root);
+            yield* fs.rename(path.join(root + "-before", ".axm"), parent);
+          }
+          if (mode === "foreign marker") yield* fs.writeFileString(marker, "other owner");
+          armed = true;
+          return inherited;
+        }).pipe(Effect.mapError((cause) => ({ target: parent, cause }))),
+      });
+      const result = yield* withTransactionObservations({}, update).pipe(
+        Effect.provide(NativeReadableFileVersionsTest),
+        Effect.provideService(FileSystem.FileSystem, port),
+        Effect.result,
+      );
+      publishing = false;
+      if (mode === "marker during directory check") expect(changed).toBe(true);
+      const storePath = path.join(parent, "projection-containers.json");
+      if (
+        mode === "foreign marker" ||
+        mode === "late marker" ||
+        mode === "marker during directory check"
+      ) {
+        expect(result._tag).toBe("Failure");
+        expect(yield* fs.exists(storePath)).toBe(false);
+        expect(yield* fs.readFileString(marker)).toBe("other owner");
+        return;
+      }
+      expect(result._tag).toBe("Success");
+      const persisted = yield* readContainerReceipts(parent);
+      expect(persisted.entries).toEqual([receipt]);
+      if (mode === "unchanged") expect(persisted.createdDirectories).toEqual(inherited);
+      if (mode === "replaced before admission" || mode === "moved under a new root")
+        expect(persisted.createdDirectories).toEqual([]);
+      const before = yield* fs.lstat(scratch);
+      // Independent later removal consumes the serialized ownership history.
+      yield* withTransactionObservations(
+        {},
+        updateContainerReceipts(parent, () => [], writer),
+      ).pipe(
+        Effect.provide(NativeReadableFileVersionsTest),
+        Effect.provideService(FileSystem.FileSystem, port),
+      );
+      expect(yield* fs.exists(storePath)).toBe(false);
+      if (mode === "unchanged") {
+        expect(yield* fs.exists(parent)).toBe(false);
+        return;
+      }
+      expect((yield* fs.lstat(scratch)).ino).toEqual(before.ino);
+      expect(yield* fs.readDirectory(scratch)).toEqual([]);
+      if (mode === "replaced before admission" || mode === "late replacement")
+        expect(yield* fs.readFileString(path.join(parent, "other"))).toBe("untouched");
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
 );
 

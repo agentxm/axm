@@ -256,6 +256,7 @@ const firstContext = (): FirstWorkContext | undefined => {
   let settingsRaw = false,
     patchingSettings = false;
   let versionProbe: string | undefined, skillReader: string | undefined;
+  let acceptedBatchBase: string | undefined;
   let acceptedWriter: Extract<AnySpan, { _tag: "Span" }> | undefined;
   let configuredMembership = false,
     validation = false,
@@ -324,6 +325,7 @@ const firstContext = (): FirstWorkContext | undefined => {
       const entry = span.attributes.get("axm.native.workspace-entry");
       if (typeof entry === "string") snapshotEntry = materialName(path.resolve(workspace, entry));
     }
+    if (span.name === "axm.publish.batch-base") acceptedBatchBase = span.spanId;
     if (span.name === "AcceptedResolutionWriter.setAccepted") acceptedWriter = span;
     if (span.name === "Git.getRemoteUrl") gitSubcommand = "remote";
     if (span.name === "Git.listRemoteRefs") gitSubcommand = "ls-remote";
@@ -556,6 +558,7 @@ const firstContext = (): FirstWorkContext | undefined => {
       preceding
         ? preceding.spanId
         : undefined,
+    acceptedBatchBase: versionProbe && acceptedBatchBase,
     acceptedWriter: documentUse && acceptedWriter?.spanId,
     snapshot,
     snapshotEntry,

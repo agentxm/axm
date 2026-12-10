@@ -96,6 +96,7 @@ export const FirstWorkContext = Schema.Struct({
   settingsMutation: Schema.optional(
     Schema.Struct({ owner: Schema.String, stage: Schema.Literals(["selected", "patch"]) }),
   ),
+  acceptedBatchBase: Schema.optional(Schema.String),
   versionProbe: Schema.optional(Schema.String),
   skillReader: Schema.optional(Schema.String),
   publishedSkill: Schema.optional(Schema.String),

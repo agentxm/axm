@@ -146,6 +146,7 @@ export const materializationDocumentChecks = (
     readonly targets: readonly string[];
     readonly unit?: string | undefined;
     readonly closure?: string | undefined;
+    readonly fileWriteLock?: string | undefined;
   }[],
 ) => {
   const guards = new Map<string, Set<string>>();
@@ -267,6 +268,54 @@ export const materializationDocumentChecks = (
     if (satisfied.has(perConsumer)) return undefined;
     const copied =
       a.snapshotStage === "copied" ? completedCopies.get(copiedFile(before)) : undefined;
+    // The backup identifies bytes for rollback. The accepted batch selects the document it
+    // will change. Require the physical copy and the same unit's later locked publication.
+    if (
+      b.acceptedBatchBase &&
+      b.unit &&
+      b.unit === a.unit &&
+      b.closure === a.closure &&
+      after.sources[0] === "<workspace>/axm.lock" &&
+      before.sources[0] === after.sources[0] &&
+      b.holder &&
+      copied?.has("stat") &&
+      copied.has("access") &&
+      a.savedFileAt !== undefined &&
+      a.savedEntry === before.sources[0] &&
+      a.savedFileAt < (before.ordinals?.[0] ?? 0) &&
+      (before.ordinals?.[0] ?? Infinity) < (after.ordinals?.[0] ?? 0) &&
+      a.versionSourcePort !== undefined &&
+      a.port === a.versionSourcePort &&
+      b.versionSourcePort === a.port &&
+      b.port === a.port &&
+      a.version === b.version &&
+      a.byteReads === b.byteReads &&
+      confirmed(after) &&
+      ["stat", "access"].includes(op) &&
+      primitive(before) === op &&
+      before.result === after.result &&
+      before.options === after.options &&
+      a.mutationIndex === b.mutationIndex &&
+      b.mutationIndex !== undefined
+    ) {
+      const key = JSON.stringify([b.unit, b.closure, "accepted-batch", op]);
+      const publish = mutations
+        .slice(b.mutationIndex)
+        .find(
+          (write) =>
+            write.operation === "rename" &&
+            write.unit === b.unit &&
+            write.closure === b.closure &&
+            write.fileWriteLock &&
+            write.targets.length === 2 &&
+            write.targets[0]?.startsWith("<workspace>/axm.lock.tmp.") &&
+            write.targets[1] === after.sources[0],
+        );
+      if (publish && !satisfied.has(key)) {
+        satisfied.add(key);
+        return "selected-the-current-accepted-package-base-after-preserving-the-rollback-copy";
+      }
+    }
     if (
       ["stat", "access"].includes(op) &&
       copied?.has("stat") &&

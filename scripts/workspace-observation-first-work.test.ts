@@ -8,7 +8,10 @@ import {
 } from "../benchmarks/workspace-observation-derived-inputs.js";
 import { observeDirectoryPublications } from "../benchmarks/workspace-observation-directory-publication.js";
 import { retirementRouteChecks } from "../benchmarks/workspace-observation-retirements.js";
-import { claimedDocumentCopies } from "../benchmarks/workspace-observation-document-use.js";
+import {
+  claimedDocumentCopies,
+  materializationDocumentChecks,
+} from "../benchmarks/workspace-observation-document-use.js";
 import { observeNativeClaimGrants } from "../benchmarks/workspace-observation-claim-grants.js";
 import type { FirstWorkContext } from "../benchmarks/workspace-observation-first-receipt.js";
 import {
@@ -2026,6 +2029,92 @@ it("joins a rollback-source version recheck to the completed copy of that closur
     { nativeStatus: "ENOENT" },
   ])
     expect(accounting({ ...after, ...altered }).causes[cause]).toBeUndefined();
+});
+
+it("credits a batch base only against its own recorded lockfile copy and subsequent locked publication", () => {
+  const file = "<workspace>/axm.lock";
+  const context: FirstWorkContext = {
+    holder: true,
+    port: 1,
+    versionSourcePort: 1,
+    byteReads: 1,
+    version: 0,
+    unit: "u",
+    closure: "c",
+    mutationIndex: 0,
+    nativeStatus: "success",
+  };
+  const copied: FirstWorkContext = {
+    ...context,
+    snapshot: "s",
+    snapshotClaim: "claim",
+    copiedEntry: file,
+    snapshotEntry: file,
+    savedFileAt: 1,
+    savedEntry: file,
+    snapshotStage: "copied",
+  };
+  const batch: FirstWorkContext = {
+    ...context,
+    acceptedBatchBase: "batch",
+    versionProbe: "base",
+    contentGuard: "before",
+  };
+  const observed = (operation: string, ordinal: number, c: FirstWorkContext): FirstWorkRow => ({
+    kind: "metadata",
+    operation,
+    input: file,
+    options: "",
+    sources: [file],
+    result: operation,
+    count: 1,
+    ordinals: [ordinal],
+    context: c,
+  });
+  const stat = observed("stat", 2, copied),
+    access = observed("access", 3, copied);
+  const selected = observed("stat", 4, batch),
+    readable = observed("access", 5, batch);
+  const events = [stat, access, selected, readable];
+  const rename = {
+    operation: "rename",
+    targets: [file + ".tmp.1", file],
+    unit: "u",
+    closure: "c",
+    fileWriteLock: "mutex",
+  };
+  const check = materializationDocumentChecks(events, [rename]);
+  const reason = "selected-the-current-accepted-package-base-after-preserving-the-rollback-copy";
+  expect(check(stat, selected)).toBe(reason);
+  expect(check(access, readable)).toBe(reason);
+  expect(check(stat, selected)).toBeUndefined();
+  for (const omitted of [access, readable])
+    expect(
+      materializationDocumentChecks(
+        events.filter((e) => e !== omitted),
+        [rename],
+      )(stat, selected),
+    ).toBeUndefined();
+  for (const wrong of [
+    { fileWriteLock: undefined },
+    { closure: "other" },
+    { targets: [file + ".tmp.1", file + ".other"] },
+  ])
+    expect(
+      materializationDocumentChecks(events, [{ ...rename, ...wrong }])(stat, selected),
+    ).toBeUndefined();
+  for (const altered of [
+    { acceptedBatchBase: undefined },
+    { port: 2 },
+    { mutationIndex: 1 },
+    { holder: false },
+  ])
+    expect(
+      materializationDocumentChecks(events, [rename])(stat, {
+        ...selected,
+        context: { ...batch, ...altered },
+      }),
+    ).toBeUndefined();
 });
 
 it("requires a new live lease and its actual journal copy before crediting a rollback document check", () => {

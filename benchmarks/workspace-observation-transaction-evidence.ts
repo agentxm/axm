@@ -399,6 +399,13 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
       "Each guard and postcondition runs inside the held transition with fresh workspace authority. Nested semantic closures retain the correct original and settled siblings.",
     work: "The raw file port records the five values seen across preparation, rollback snapshot, admitted guard, postcondition and retired caller. Concurrent reads in each guard share the same value.",
     cases: [
+      ...[true, false].map((replaced) =>
+        checks(
+          kernel("workspace-state/workspace/adapters/filesystem/document-grammar.test.ts"),
+          `accepted package batches select current lock contents after rollback protection, replaced: ${replaced}`,
+          ...all,
+        ),
+      ),
       ...["unchanged", "replaced", "linked"].map((state) =>
         checks(
           kernel("settlement/publication-verification.test.ts"),

@@ -20,12 +20,109 @@ import { WorkspaceFileWriteLocksLive } from "../../../../settlement/live.js";
 import { WorkspaceTransactionScopeTest } from "../../../../settlement/testing.js";
 import { LockfileSchema } from "../../../desired/lockfile/schema.js";
 import { WorkspaceStateTest } from "../../../testing.js";
-import { WorkspaceDocuments } from "../../documents.js";
+import { WorkspaceDocuments, withAcceptedResolutionBatch } from "../../documents.js";
 import { runWorkspaceTransaction } from "../../transaction.js";
 import { prepareWorkspaceRead } from "../../workspace-operations.js";
 import { FilesystemWorkspaceDocuments } from "./documents.js";
 
 vi.mock("toml-eslint-parser", { spy: true });
+
+it.effect.each([false, true])(
+  "accepted package batches select current lock contents after rollback protection, replaced: %s",
+  (replaced) =>
+    Effect.gen(function* () {
+      const host = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* host.realPath(yield* host.makeTempDirectoryScoped());
+      const paths = {
+        workspaceDir: path.join(root, ".axm"),
+        settingsPath: path.join(root, "axm.json"),
+        lockPath: path.join(root, "axm.lock"),
+      };
+      const lock = (name: string) =>
+        [
+          "version = 1",
+          "[[package]]",
+          `id = "_local/project/${name}"`,
+          `source = { path = "${name}", format = "native" }`,
+          `tree = "sha256-tree-v2:${"0".repeat(64)}"`,
+          `[skills.${name}]`,
+          `package = "_local/project/${name}"`,
+          `name = "${name}"`,
+          "",
+        ].join("\n");
+      yield* host.writeFileString(paths.settingsPath, "{}");
+      yield* host.writeFileString(paths.lockPath, lock("old"));
+      const backups: string[] = [];
+      const reads: string[] = [];
+      const port = FileSystem.make({
+        ...host,
+        copy: (from, to, options) =>
+          host.copy(from, to, options).pipe(
+            Effect.tap(() =>
+              Effect.sync(() => {
+                if (from === paths.lockPath && to.endsWith(".snap")) backups.push(to);
+              }),
+            ),
+          ),
+        readFile: (file) =>
+          host.readFile(file).pipe(
+            Effect.tap((data) =>
+              Effect.sync(() => {
+                if (file === paths.lockPath) reads.push(new TextDecoder().decode(data));
+              }),
+            ),
+          ),
+      });
+      const workspace = WorkspaceStateTest({
+        scope: "project",
+        projectRoot: decodeAbsolutePathSync(root),
+        allowUninitialized: true,
+      });
+      const layers = Layer.merge(
+        Layer.provideMerge(FilesystemWorkspaceDocuments, workspace),
+        WorkspaceTransactionScopeTest(paths),
+      ).pipe(
+        Layer.provide(WorkspaceFileWriteLocksLive),
+        Layer.provideMerge(NativeReadableFileVersionsTest),
+        Layer.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromEnv({ env: { AXM_USER_HOME: path.join(root, "home") } }),
+          ),
+        ),
+      );
+      yield* runWorkspaceTransaction({
+        targets: [paths.lockPath],
+        claimDefaultTargets: false,
+        transition: Effect.gen(function* () {
+          expect(backups).toHaveLength(1);
+          const backup = backups[0];
+          if (backup === undefined) return yield* Effect.die("Expected a physical lockfile backup");
+          expect(yield* host.readFileString(backup)).toBe(lock("old"));
+          if (replaced) {
+            const replacement = path.join(root, "next.lock");
+            yield* host.writeFileString(replacement, lock("new"));
+            yield* host.rename(replacement, paths.lockPath);
+          }
+          const documents = yield* WorkspaceDocuments;
+          const before = reads.length;
+          const pair = yield* withAcceptedResolutionBatch(
+            Effect.all([documents.acceptedResolutions, documents.acceptedResolutions], {
+              concurrency: 2,
+            }),
+            documents,
+          );
+          for (const current of pair)
+            expect(Object.keys(current.skills)).toEqual([replaced ? "new" : "old"]);
+          expect(reads.length - before).toBeLessThanOrEqual(1);
+          if (replaced) expect(reads.slice(before)).toEqual([lock("new")]);
+          expect(yield* host.readFileString(backup)).toBe(lock("old"));
+        }),
+        validate: () => Effect.void,
+      }).pipe(Effect.provide(layers), Effect.provideService(FileSystem.FileSystem, port));
+      expect(yield* host.readFileString(paths.lockPath)).toBe(lock(replaced ? "new" : "old"));
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+);
 
 it.effect.each([false, true])(
   "writers share selected document grammar only after checking current settings and lossless lockfile bytes, changed: %s",

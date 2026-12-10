@@ -49,10 +49,12 @@ describe("importNativeExtensionPackage", () => {
             name: extensionName("reviewer"),
           },
         });
-        expect(recording.calls({ path: source, method: "readDirectory" })).toHaveLength(1);
-        expect(
-          recording.calls({ path: path.join(source, "references"), method: "readDirectory" }),
-        ).toHaveLength(1);
+        for (const directory of [source, path.join(source, "references")])
+          expect(
+            recording.calls({ path: directory }).filter(
+              ({ method }) => method === "readDirectory" || method === "readDirectoryEntries",
+            ),
+          ).toHaveLength(1);
         expect(fs.readFileSync(path.join(target, "src/references/detail.md"), "utf8")).toBe(
           "nested",
         );

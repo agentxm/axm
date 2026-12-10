@@ -13,6 +13,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import { vi } from "vitest";
 import { NetworkDisabled } from "@agentxm/host-primitives";
+import { makeRecordingFileSystem } from "@agentxm/test-support";
 import {
   computeExtensionPathsForLayout,
   WorkspaceLocation,
@@ -335,15 +336,11 @@ it.effect(
         const selected = nodePath.join(source, entry);
         const original = fs.readFileSync(selected, "utf8");
         const host = yield* FileSystem.FileSystem;
-        let rootListings = 0;
-        const observed = FileSystem.make({
-          ...host,
-          readDirectory: (name) =>
-            Effect.suspend(() => {
-              if (name === source) rootListings++;
-              return host.readDirectory(name);
-            }),
-        });
+        const { fileSystem, recording } = makeRecordingFileSystem(host);
+        const rootListings = () =>
+          recording.calls({ path: source }).filter(
+            ({ method }) => method === "readDirectory" || method === "readDirectoryEntries",
+          );
         const acquired = yield* world.workspace
           .provide(
             Effect.scoped(
@@ -352,15 +349,15 @@ it.effect(
                 const found = yield* providers.find(yield* resolveSource(source), options);
                 const ref = found[0];
                 if (ref?.refType !== "local") throw new Error("Expected a local source");
-                rootListings = 0;
+                recording.reset();
                 const first = yield* providers.acquireForTransition(ref);
-                expect(rootListings).toBe(1);
+                expect(rootListings()).toHaveLength(1);
                 const firstEntry = nodePath.join(first.directory, entry);
                 expect(fs.readFileSync(firstEntry, "utf8")).toBe(original);
                 fs.writeFileSync(selected, original + "Changed after acquisition.\n");
                 expect(fs.readFileSync(firstEntry, "utf8")).toBe(original);
                 const second = yield* providers.acquireForTransition(ref);
-                expect(rootListings).toBe(2);
+                expect(rootListings()).toHaveLength(2);
                 expect(first.directory).not.toBe(second.directory);
                 expect(fs.readFileSync(nodePath.join(second.directory, entry), "utf8")).toBe(
                   original + "Changed after acquisition.\n",
@@ -369,7 +366,7 @@ it.effect(
               }),
             ),
           )
-          .pipe(Effect.provideService(FileSystem.FileSystem, observed));
+          .pipe(Effect.provideService(FileSystem.FileSystem, fileSystem));
         expect(acquired.map((name) => fs.existsSync(name))).toEqual([false, false]);
         expect(fs.readFileSync(selected, "utf8")).toBe(original + "Changed after acquisition.\n");
       }),

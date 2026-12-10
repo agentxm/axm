@@ -174,11 +174,119 @@ export const newClaimRequiredLookup = (
   );
 };
 
+/** A closure copied an ordinary file to the private journal, physically reacquired its
+ * exact lease, inspected the leaf without following it, and then published that file.
+ * A second check before the same write, another closure's backup, or a neighboring
+ * publication cannot stand in for an independent rollback decision. */
+export const journaledFileRechecks = (
+  events: readonly { readonly row: FirstWorkRow; readonly ordinal: number }[],
+  mutations: readonly {
+    readonly operation: string;
+    readonly targets: readonly string[];
+    readonly unit?: string | undefined;
+    readonly closure?: string | undefined;
+  }[],
+) => {
+  const owner = (
+    c: { readonly unit?: string | undefined; readonly closure?: string | undefined },
+    entry: string,
+  ) => JSON.stringify([c.unit, c.closure, entry]);
+  const commits = new Map<string, number[]>();
+  for (const [index, change] of mutations.entries()) {
+    const [temp, entry] = change.targets;
+    if (
+      change.operation !== "rename" ||
+      !temp ||
+      !entry ||
+      !temp.startsWith(entry + ".tmp.") ||
+      !change.unit ||
+      !change.closure
+    )
+      continue;
+    const key = owner(change, entry);
+    const writes = commits.get(key) ?? [];
+    writes.push(index);
+    commits.set(key, writes);
+  }
+  const backups = new Map<string, { copy: number; snapshot: string }>();
+  const held = new Map<string, { row: FirstWorkRow; ordinal: number }>();
+  const alreadyChecked = new Set<number>();
+  const checked = new Map<string, FirstWorkRow>();
+  for (const event of events) {
+    const { row, ordinal } = event;
+    const c = row.context,
+      entry = row.sources[0];
+    if (
+      row.kind !== "metadata" ||
+      row.operation !== "lstat" ||
+      !entry ||
+      row.sources.length !== 1 ||
+      !c.unit ||
+      !c.closure ||
+      !c.holder ||
+      !c.snapshot ||
+      !c.snapshotClaim ||
+      c.snapshotEntry !== entry ||
+      c.entryKind !== "file" ||
+      c.nativeStatus !== "success" ||
+      c.port === undefined
+    )
+      continue;
+    const scope = owner(c, entry),
+      bound = JSON.stringify([scope, c.port]);
+    if (
+      c.capturedKind === "file" &&
+      c.savedEntry === entry &&
+      c.snapshotStage === "capture" &&
+      c.savedFileAt !== undefined &&
+      ordinal < c.savedFileAt
+    ) {
+      backups.set(bound, { copy: c.savedFileAt, snapshot: c.snapshot });
+      continue;
+    }
+    if (
+      c.claimOperation === c.snapshotClaim &&
+      c.claimRelation === "entry" &&
+      c.claimHold?.entry === entry &&
+      c.claimHold.read < ordinal &&
+      claimedLookup(row, entry)
+    ) {
+      held.set(c.claimOperation, event);
+      continue;
+    }
+    if (c.snapshotStage !== "recheck" || c.mutationIndex === undefined) continue;
+    const grant = held.get(c.snapshotClaim),
+      backup = backups.get(bound);
+    if (
+      !grant ||
+      !backup ||
+      grant.row.context.snapshot !== c.snapshot ||
+      grant.row.context.port !== c.port ||
+      grant.row.context.unit !== c.unit ||
+      grant.row.context.closure !== c.closure ||
+      grant.row.context.mutationIndex !== c.mutationIndex ||
+      backup.snapshot === c.snapshot ||
+      backup.copy >= (grant.row.context.claimHold?.read ?? 0) ||
+      grant.ordinal >= ordinal
+    )
+      continue;
+    const since = c.mutationIndex;
+    const write = commits.get(scope)?.find((candidate) => candidate >= since);
+    if (write === undefined || alreadyChecked.has(write)) continue;
+    alreadyChecked.add(write);
+    checked.set(c.snapshotClaim, row);
+  }
+  return checked;
+};
+
 /** The first preimage for this closure is a new rollback decision even when an
  * earlier closure already acquired the native path. Require the real later no-follow
  * preimage and a matching table entry with both its live native holders. */
-export const heldClaimPreimageChecks = (rows: readonly FirstWorkRow[]) => {
-  const preimages = new Map<string, FirstWorkRow>();
+export const heldClaimPreimageChecks = (
+  rows: readonly FirstWorkRow[],
+  rechecks: ReadonlyMap<string, FirstWorkRow> = new Map(),
+) => {
+  const preimages = new Map(rechecks);
   for (const row of rows) {
     const c = row.context;
     if (

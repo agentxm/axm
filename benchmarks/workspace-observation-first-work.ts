@@ -10,6 +10,7 @@ import { retirementRouteChecks } from "./workspace-observation-retirements.js";
 import { markerVersionFences } from "./workspace-observation-markers.js";
 import {
   newClaimRequiredLookup,
+  journaledFileRechecks,
   heldClaimPreimageChecks,
 } from "./workspace-observation-claim-grants.js";
 import type { FirstWorkContext } from "./workspace-observation-first-receipt.js";
@@ -906,7 +907,8 @@ export const reconcileFirstWork = (
   const fileLockRoutes = fileLockRouteChecks(events, lockedReceipts, payloads, mutations);
   const capturedDocuments = claimedDocumentCopies(rows);
   const documentChecks = materializationDocumentChecks(rows, mutations);
-  const heldPreimage = heldClaimPreimageChecks(rows);
+  const fileRechecks = journaledFileRechecks(events, mutations);
+  const heldPreimage = heldClaimPreimageChecks(rows, fileRechecks);
   const journaledDirectories = confirmedDirectoryListings(rows, mutations);
   const grantedChild = grantedChildSelections(rows, journaledDirectories);
   const checkedAfterJournal = new Set<string>();
@@ -1105,7 +1107,8 @@ export const reconcileFirstWork = (
       row.sources[0] === receipt.snapshotEntry &&
       receipt.snapshotStage &&
       receipt.entryKind &&
-      receipt.entryKind === receipt.capturedKind;
+      (receipt.entryKind === receipt.capturedKind ||
+        fileRechecks.get(receipt.snapshotClaim) === row);
     const snapshotKey = JSON.stringify([receipt.snapshot, receipt.snapshotStage, key]);
     const firstAtSnapshot = isSnapshotEntry && !snapshotStages.has(snapshotKey);
     if (isSnapshotEntry) snapshotStages.add(snapshotKey);
@@ -1506,7 +1509,11 @@ export const reconcileFirstWork = (
       firstAtStage &&
       heldPreimage(prior.ordinals?.filter((order) => order < ordinal).at(-1), row, ordinal)
     ) {
-      accountable("readmitted-the-held-entry-before-capturing-its-own-closure-preimage");
+      accountable(
+        b.claimOperation && fileRechecks.has(b.claimOperation)
+          ? "readmitted-the-held-journaled-file-before-its-next-native-publication"
+          : "readmitted-the-held-entry-before-capturing-its-own-closure-preimage",
+      );
       continue;
     }
     if (followsNativeClaim(prior, row)) {

@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { journaledFileRechecks } from "../benchmarks/workspace-observation-claim-grants.js";
 import {
   fileLockRouteChecks,
   lockedReceiptLookups,
@@ -161,4 +162,84 @@ it("only uses a present, independently explained payload of the exact held file"
     { unit: "other" },
   ])
     expect(matches({ ...read, ...changed })).toBe(0);
+});
+
+it("requires an earlier physical rollback copy and precisely one fresh held file check per committed publication", () => {
+  const root = {
+    ...lock,
+    nativeStatus: "success" as const,
+    entryKind: "file" as const,
+    snapshotEntry: target,
+  };
+  const backup = exercise(1, "lstat", target, {
+    ...root,
+    snapshot: "initial",
+    snapshotClaim: "initial-grant",
+    snapshotStage: "capture",
+    capturedKind: "file",
+    savedEntry: target,
+    savedFileAt: 4,
+  });
+  const renewed = exercise(8, "lstat", target, {
+    ...root,
+    snapshot: "new",
+    snapshotClaim: "renewed",
+    claimOperation: "renewed",
+    claimRelation: "entry",
+    claimStage: "admit",
+    transaction: 1,
+    claimAcquired: true,
+    claimHold: { entry: target, read: 7 },
+  });
+  const inspected = exercise(9, "lstat", target, {
+    ...root,
+    snapshot: "new",
+    snapshotClaim: "renewed",
+    snapshotStage: "recheck",
+  });
+  const published = {
+    operation: "rename",
+    targets: [target + ".tmp.n", target],
+    unit: root.unit,
+    closure: root.closure,
+  };
+  const proof = (events: readonly ReturnType<typeof exercise>[], write = published) =>
+    [...journaledFileRechecks(events, [write]).values()].map((row) => row.ordinals);
+  expect(
+    proof([backup, renewed, inspected, exercise(10, "lstat", target, inspected.row.context)]),
+  ).toEqual([[9]]);
+  expect(proof([renewed, inspected])).toEqual([]);
+  expect(proof([backup, inspected])).toEqual([]);
+  expect(proof([backup, renewed, inspected], { ...published, closure: "neighbor" })).toEqual([]);
+  expect(
+    proof([backup, renewed, inspected], { ...published, targets: [target, target + ".tmp.n"] }),
+  ).toEqual([]);
+  for (const changed of [
+    { savedEntry: target + "-neighbor" },
+    { savedFileAt: 8 },
+    { snapshot: "new" },
+    { port: 3 },
+  ]) {
+    expect(
+      proof([
+        exercise(1, "lstat", target, { ...backup.row.context, ...changed }),
+        renewed,
+        inspected,
+      ]),
+    ).toEqual([]);
+  }
+  for (const changed of [
+    { claimHold: undefined },
+    { claimAcquired: false },
+    { holder: false },
+    { port: 3 },
+  ]) {
+    expect(
+      proof([
+        backup,
+        exercise(8, "lstat", target, { ...renewed.row.context, ...changed }),
+        inspected,
+      ]),
+    ).toEqual([]);
+  }
 });

@@ -516,6 +516,12 @@ export const readerPaths: ReadonlyArray<DirectPath> = [
       {
         source:
           "packages/core/workspace-features/src/sync/postconditions-share-observation.test.ts",
+        name: "a restore refuses a native namespace replaced after its package row was confirmed and preserves both directories",
+        proves: ["different-decisions", "repeat-cause", "correctness"],
+      },
+      {
+        source:
+          "packages/core/workspace-features/src/sync/postconditions-share-observation.test.ts",
         name: "a restore independently checks a retained native Skill link redirected after the accepted row comparison",
         proves: ["different-decisions", "repeat-cause", "correctness"],
       },

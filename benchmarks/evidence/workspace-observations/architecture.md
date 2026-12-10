@@ -276,3 +276,5 @@ The initial sync preview reported five logical walks. Four reached the native di
 [hook]: ../../../packages/core/workspace-features/src/authoring/hooks/test-hook.ts
 [setup-test]: ../../../packages/core/workspace-features/src/configuration/setup/bootstrap-workspace.test.ts
 [update-test]: ../../../packages/core/workspace-features/src/lifecycle/update/no-op-work-is-bounded.spec.ts
+
+A retained Skill link still needs a searchable workspace root at verification. On the recorded 10- and 50-Skill restores, the directory reader confirmed root identity and search permission after the package comparison, then the verifier physically reopened the retained link. The recorder attributes 18 and 98 repeated metadata calls respectively to these decisions. Moving the agent's parent directory after the comparison and replacing it with a neighboring Skill link makes the restore fail. Both directories and the competing link survive. [Restore and directory replacement fixture](../../../packages/core/workspace-features/src/sync/postconditions-share-observation.test.ts)

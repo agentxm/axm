@@ -18,7 +18,7 @@ import {
   canonicalMaterializationPaths,
   materializeRegistryPackageWithTreeIntegrity,
   recoverCanonicalDirectory,
-  reusableCanonicalTree,
+  recoverCanonicalForInspection,
   sourceRefContentKey,
 } from "../acquisition/index.js";
 import { computeMaterializedTreeIntegrity, type LockEntry } from "../workspace-state/index.js";
@@ -60,6 +60,73 @@ describe("canonical acquisition dispatch", () => {
     );
     return effect.pipe(Effect.provide(services));
   };
+
+  it.effect.each(["replacement", "failed source", "self copy", "other destination"] as const)(
+    "recovers the canonical directory when reuse cannot inspect its tree: %s",
+    (mode) =>
+      run(
+        Effect.gen(function* () {
+          const canonicalPath = path.join(root, "canonical");
+          const { backupPath, stagingPath } = canonicalMaterializationPaths(canonicalPath);
+          fs.mkdirSync(backupPath);
+          fs.writeFileSync(path.join(backupPath, "hook.sh"), "prior");
+          fs.mkdirSync(stagingPath);
+          const source = mode === "self copy" ? canonicalPath : path.join(root, "source");
+          if (source !== canonicalPath) {
+            fs.mkdirSync(source);
+            fs.writeFileSync(path.join(source, "hook.sh"), "replacement");
+          }
+          const ref = refFor(source);
+          const target = mode === "other destination" ? path.join(root, "other") : canonicalPath;
+          const port = yield* FileSystem.FileSystem;
+          let backupProbes = 0;
+          const acquire = acquireCanonicalForRef({
+            ref,
+            type: "hook",
+            baseDir: root,
+            canonicalPath,
+            accepted: Option.none(),
+            force: true,
+            external: { reuse: true, targetPath: target },
+            copyFailure: { code: "validation", detail: () => "copy failed" },
+          }).pipe(
+            Effect.provideService(FileSystem.FileSystem, {
+              ...port,
+              exists: (file) =>
+                port.exists(file).pipe(
+                  Effect.tap(() =>
+                    Effect.sync(() => {
+                      if (file === backupPath) backupProbes++;
+                    }),
+                  ),
+                ),
+            }),
+          );
+          if (mode === "failed source") {
+            const failure = yield* acquire.pipe(
+              Effect.provideService(AcquiredContent, {
+                requestedKeys: new Set([sourceRefContentKey(ref)]),
+                filesByKey: new Map(),
+                failuresByKey: new Map(),
+              }),
+              Effect.flip,
+            );
+            expect(failure._tag).toBe("PackageMaterializationFailed");
+          } else {
+            const published = yield* acquire;
+            expect(published.packageRoot).toBe(target);
+            expect(fs.readFileSync(path.join(target, "hook.sh"), "utf8")).toBe(
+              mode === "self copy" ? "prior" : "replacement",
+            );
+          }
+          expect(backupProbes).toBe(1);
+          expect(fs.existsSync(backupPath)).toBe(false);
+          expect(fs.existsSync(stagingPath)).toBe(false);
+          if (mode !== "replacement")
+            expect(fs.readFileSync(path.join(canonicalPath, "hook.sh"), "utf8")).toBe("prior");
+        }),
+      ),
+  );
 
   it.effect("preserves a reused tree and the owner's validation failure without reacquiring", () =>
     run(
@@ -144,14 +211,6 @@ describe("canonical acquisition recovery", () => {
     integrity: Option.none(),
     packages: [],
   };
-  const requested = {
-    refType: "registry",
-    owner: "@acme",
-    name: "review",
-    version: "1.0.0",
-    publisherBindingId: "binding-1",
-  } as const;
-
   /** The transition acquired the package before the lock: no Registry fetch runs. */
   const prepared = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.provideService(effect, AcquiredContent, {
@@ -187,9 +246,9 @@ describe("canonical acquisition recovery", () => {
       recovered,
     }).pipe(prepared);
 
-  it.effect(
-    "a prepared cold Registry publication recovers once and a failed acquisition restores the interrupted tree",
-    () =>
+  it.effect.each(["uninstalled", "earlier version"] as const)(
+    "a prepared Registry publication recovers once and a failed acquisition restores the interrupted tree: %s",
+    (prior) =>
       run(
         Effect.gen(function* () {
           const port = yield* FileSystem.FileSystem;
@@ -200,7 +259,19 @@ describe("canonical acquisition recovery", () => {
             type: "subagent",
             baseDir: workspaceRoot,
             canonicalPath,
-            accepted: Option.none(),
+            accepted:
+              prior === "uninstalled"
+                ? Option.none()
+                : Option.some({
+                    source: { type: "registry", url: ref.source.location },
+                    identity: { owner: ref.owner, name: ref.name },
+                    resolved: {
+                      version: exactVersion("0.9.0"),
+                      integrity: "sha512-prior",
+                      publisherBindingId: ref.publisherBindingId,
+                    },
+                    treeIntegrity: yield* computeMaterializedTreeIntegrity(source),
+                  }),
             force: false,
             copyFailure: { code: "internal", detail: (target) => `copy failed: ${target}` },
           }).pipe(
@@ -252,11 +323,9 @@ describe("canonical acquisition recovery", () => {
       run(
         Effect.gen(function* () {
           const port = yield* FileSystem.FileSystem;
-          const { recovery } = yield* reusableCanonicalTree({
+          const recovery = yield* recoverCanonicalForInspection({
+            baseDir: workspaceRoot,
             canonicalPath,
-            requested,
-            accepted: Option.none(),
-            force: false,
           });
           const { backupPath } = canonicalMaterializationPaths(canonicalPath);
           fs.mkdirSync(backupPath, { recursive: true });
@@ -293,11 +362,9 @@ describe("canonical acquisition recovery", () => {
       Effect.gen(function* () {
         fs.mkdirSync(canonicalPath, { recursive: true });
         fs.writeFileSync(path.join(canonicalPath, "prior.md"), "prior");
-        const { recovery } = yield* reusableCanonicalTree({
+        const recovery = yield* recoverCanonicalForInspection({
+          baseDir: workspaceRoot,
           canonicalPath,
-          requested,
-          accepted: Option.none(),
-          force: false,
         });
         // A swap whose restore also failed leaves only the backup.
         const { backupPath } = canonicalMaterializationPaths(canonicalPath);

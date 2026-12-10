@@ -45,7 +45,7 @@ export {
   materializeExternalPackageWithTreeIntegrity,
   recoverCanonicalDirectory,
   replaceCanonicalDirectory,
-  reusableCanonicalTree,
+  recoverCanonicalForInspection,
   type CanonicalDirectoryReplacementError,
 } from "./canonical-directory.js";
 export { copyExtensionDirectory, DirectoryCopyLimitExceeded } from "./copy-directory.js";

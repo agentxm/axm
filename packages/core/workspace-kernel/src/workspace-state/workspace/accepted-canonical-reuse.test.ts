@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { afterEach, beforeEach } from "vitest";
 import { extensionName, handle } from "../testing.js";
-import { observeAcceptedCanonicalReuse } from "./canonical-observation.js";
+import { selectCanonicalTreeForReuse } from "./canonical-observation.js";
 import type { LockEntry } from "./lock-entry.js";
 import { computeMaterializedTreeIntegrity } from "./materialized-tree.js";
 
@@ -31,12 +31,16 @@ layer(NodeServices.layer, { excludeTestServices: true })("accepted canonical reu
         resolved: { tree: treeIntegrity },
         treeIntegrity,
       };
-      const reusable = yield* observeAcceptedCanonicalReuse({
+      const inspect = selectCanonicalTreeForReuse({
         canonicalPath,
         requested: { refType: "local", name: "review" },
         accepted: Option.some(accepted),
         force,
       });
+      const reusable =
+        inspect === undefined
+          ? Option.none()
+          : Option.map(yield* inspect(), (tree) => tree.treeIntegrity);
       return { reusable, treeIntegrity };
     });
 

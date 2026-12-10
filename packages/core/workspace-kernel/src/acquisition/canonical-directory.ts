@@ -7,7 +7,6 @@
  */
 
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import { fromFileLocation } from "@agentxm/host-primitives";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -34,11 +33,7 @@ import {
   computeMaterializedTreeIntegrityReading,
   type WalkedFileText,
   validMaterializedRegularTreePaths,
-  observeAcceptedCanonicalReuse,
-  observeAcceptedCanonicalReuseReading,
-  type LockEntry,
   type MaterializedTreeInvalid,
-  type RequestedCanonicalRef,
   type TreeIntegrity,
 } from "../workspace-state/index.js";
 
@@ -95,17 +90,9 @@ class CanonicalRecovery {
   readonly #fileSystem: FileSystem.FileSystem;
   #consumed = false;
 
-  private constructor(canonicalPath: string, fileSystem: FileSystem.FileSystem) {
+  constructor(canonicalPath: string, fileSystem: FileSystem.FileSystem) {
     this.#canonicalPath = canonicalPath;
     this.#fileSystem = fileSystem;
-  }
-
-  static recover(canonicalPath: string) {
-    return Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      yield* recoverInterruptedReplacement(canonicalPath, fs);
-      return new CanonicalRecovery(canonicalPath, fs);
-    });
   }
 
   /** Whether this proof covers a recovery of `canonicalPath` now; true at most once. */
@@ -385,41 +372,13 @@ export const createCanonicalDirectory = Effect.fnUntraced(function* <E, R>(
   return published.canonicalPath;
 });
 
-/**
- * Resolve any interrupted replacement at `canonicalPath`, then decide whether
- * an acquisition may keep the accepted canonical tree instead of
- * materializing the requested ref again. Canonical observation owns the
- * decision; this only readies the directory it judges.
- *
- * - `reusable`: the accepted tree the acquisition may keep, if any.
- * - `recovery`: proof that this call recovered `canonicalPath`. Within the
- *   same acquisition and under the same transition lock, it may be passed
- *   once, as `recovered`, to the pre-fetch recovery of an unstaged Registry
- *   publication of that same path, which then skips its repeated recovery.
- *   It is single-use, ignored for any other path, and never cached or stored.
- *   Every replacement still recovers again before it stages.
- * - `read`: when `readPaths` is given and the tree is reusable, the text of
- *   the regular files the reuse decision's integrity walk read at exactly
- *   those paths, for the caller's validation of that same kept tree.
- */
-export const reusableCanonicalTree = Effect.fnUntraced(function* (args: {
+/** Recover immediately before inspecting a reusable canonical tree. Registry fetch can consume the same proof once. */
+export const recoverCanonicalForInspection = Effect.fnUntraced(function* (args: {
+  readonly baseDir: string;
   readonly canonicalPath: string;
-  readonly requested: RequestedCanonicalRef;
-  readonly accepted: Option.Option<LockEntry>;
-  readonly force: boolean;
-  readonly readPaths?: ReadonlyArray<string> | "package-content";
 }) {
-  const recovery = yield* CanonicalRecovery.recover(args.canonicalPath);
-  if (args.readPaths === undefined) {
-    const reusable = yield* observeAcceptedCanonicalReuse(args);
-    return { reusable, recovery };
-  }
-  const kept = yield* observeAcceptedCanonicalReuseReading(args, args.readPaths);
-  return {
-    reusable: Option.map(kept, (tree) => tree.treeIntegrity),
-    recovery,
-    ...(Option.isSome(kept) ? { read: kept.value.read } : {}),
-  };
+  yield* recoverCanonicalDirectory(args);
+  return new CanonicalRecovery(args.canonicalPath, yield* FileSystem.FileSystem);
 });
 
 export interface MaterializedPackage {

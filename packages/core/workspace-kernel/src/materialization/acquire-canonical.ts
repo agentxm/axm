@@ -7,6 +7,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
+import * as Result from "effect/Result";
 import type * as Config from "effect/Config";
 import type { RegistryClientFactory, RegistryClientFailure } from "@agentxm/registry-client";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions";
@@ -22,8 +23,7 @@ import type {
   WalkedFileText,
 } from "../workspace-state/index.js";
 import {
-  observeAcceptedCanonicalReuse,
-  observeAcceptedCanonicalReuseReading,
+  selectCanonicalTreeForReuse,
   computeMaterializedTreeIntegrity,
   MaterializedTreeInvalid,
   LockfileReader,
@@ -41,7 +41,8 @@ import {
   prepareCanonicalParents,
   materializeExternalPackageWithTreeIntegrity,
   materializeRegistryPackageWithTreeIntegrity,
-  reusableCanonicalTree,
+  recoverCanonicalForInspection,
+  recoverCanonicalDirectory,
   type CanonicalDirectoryReplacementError,
   type PackageCopyFailed,
   PackageMaterializationFailed,
@@ -72,9 +73,7 @@ export interface AcquireCanonicalArgs<E = never> {
    * refuses reuse from it instead of hashing the same tree again; any other
    * root or accepted integrity is hashed as usual.
    */
-  readonly observedMismatch?: Parameters<
-    typeof observeAcceptedCanonicalReuse
-  >[0]["observedMismatch"];
+  readonly observedMismatch?: Parameters<typeof selectCanonicalTreeForReuse>[0]["observedMismatch"];
   readonly external?: {
     readonly sourcePath?: (packageRoot: string) => string;
     readonly targetPath?: string;
@@ -175,16 +174,9 @@ export const acquireCanonicalForRef = <E = never>(
         return { packageRoot: destination, treeIntegrity: current, reused: true };
       }
     }
-    // Without a stage the reuse decision first recovers the canonical path it
-    // judges; that recovery is the proof the Registry publication of the same
-    // path may consume once.
-    const inspectForReuse =
-      ref.refType === "registry"
-        ? !args.force && Option.isSome(args.accepted)
-        : args.external?.reuse === true;
-    const reuseDecision = inspectForReuse
-      ? yield* Effect.gen(function* () {
-          const reuseArgs = {
+    const inspect =
+      ref.refType === "registry" || args.external?.reuse === true
+        ? selectCanonicalTreeForReuse({
             canonicalPath: args.canonicalPath,
             requested:
               ref.refType === "registry"
@@ -205,47 +197,32 @@ export const acquireCanonicalForRef = <E = never>(
                   : { refType: ref.refType, name: extensionRefName(ref) },
             accepted: args.accepted,
             force: args.force,
-          } satisfies Parameters<typeof observeAcceptedCanonicalReuse>[0];
-          const path = yield* Path.Path;
-          const readPaths =
-            args.validationFiles === "package-content"
-              ? args.validationFiles
-              : args.validationFiles?.map((file) => path.join(args.canonicalPath, file));
-          if (args.stage === undefined)
-            return yield* reusableCanonicalTree({
-              ...reuseArgs,
-              ...(readPaths === undefined ? {} : { readPaths }),
-            });
-          if (readPaths === undefined)
-            return {
-              reusable: yield* observeAcceptedCanonicalReuse({
-                ...reuseArgs,
-                ...(args.observedMismatch === undefined
-                  ? {}
-                  : { observedMismatch: args.observedMismatch }),
-              }),
-              recovery: undefined,
-            };
-          const kept = yield* observeAcceptedCanonicalReuseReading(reuseArgs, readPaths);
-          return {
-            reusable: Option.map(kept, (tree) => tree.treeIntegrity),
-            recovery: undefined,
-            ...(Option.isSome(kept) ? { read: kept.value.read } : {}),
-          };
-        })
-      : undefined;
-    // Validation is a refusal boundary, not permission to fetch replacement
-    // bytes. Owners decide whether their selected declaration allows reuse.
-    if (reuseDecision !== undefined && Option.isSome(reuseDecision.reusable)) {
-      if (args.validate !== undefined)
-        yield* "read" in reuseDecision && reuseDecision.read !== undefined
-          ? args.validate(args.canonicalPath, reuseDecision.read)
-          : args.validate(args.canonicalPath);
-      return {
-        packageRoot: args.canonicalPath,
-        treeIntegrity: reuseDecision.reusable.value,
-        reused: true,
-      } satisfies AcquiredCanonical;
+            ...(args.stage === undefined || args.observedMismatch === undefined
+              ? {}
+              : {
+                  observedMismatch: args.observedMismatch,
+                }),
+          })
+        : undefined;
+    const path = yield* Path.Path;
+    const recovery =
+      inspect !== undefined && args.stage === undefined
+        ? yield* recoverCanonicalForInspection(args)
+        : undefined;
+    if (inspect !== undefined) {
+      const kept = yield* inspect(
+        args.validationFiles === "package-content"
+          ? args.validationFiles
+          : args.validationFiles?.map((file) => path.join(args.canonicalPath, file)),
+      );
+      if (Option.isSome(kept)) {
+        if (args.validate !== undefined) yield* args.validate(args.canonicalPath, kept.value.read);
+        return {
+          packageRoot: args.canonicalPath,
+          treeIntegrity: kept.value.treeIntegrity,
+          reused: true,
+        };
+      }
     }
 
     const parentReceipt =
@@ -285,9 +262,7 @@ export const acquireCanonicalForRef = <E = never>(
         ...(args.publicationReadback === undefined
           ? {}
           : { publicationReadback: args.publicationReadback }),
-        ...(args.stage === undefined && reuseDecision?.recovery !== undefined
-          ? { recovered: reuseDecision.recovery }
-          : {}),
+        ...(recovery === undefined ? {} : { recovered: recovery }),
       });
       return {
         packageRoot: materialized.canonicalPath,
@@ -299,7 +274,27 @@ export const acquireCanonicalForRef = <E = never>(
       } satisfies AcquiredCanonical;
     }
 
-    const packageRoot = yield* acquiredDirectoryForRef(ref, fromFileLocation(ref.location));
+    const source = yield* Effect.result(
+      acquiredDirectoryForRef(ref, fromFileLocation(ref.location)).pipe(
+        Effect.map((root) => args.external?.sourcePath?.(root) ?? root),
+      ),
+    );
+    // Replacement recovers the destination immediately before staging. If it
+    // cannot run, finish the promised recovery before returning a source
+    // failure, inspecting the tree in place, or writing another destination.
+    if (
+      args.external?.reuse === true &&
+      args.stage === undefined &&
+      inspect === undefined &&
+      (Result.isFailure(source) ||
+        path.resolve(destination) !== path.resolve(args.canonicalPath) ||
+        path.resolve(fromFileLocation(source.success)) === path.resolve(args.canonicalPath))
+    )
+      yield* recoverCanonicalDirectory({
+        baseDir: args.baseDir,
+        canonicalPath: args.canonicalPath,
+      });
+    if (Result.isFailure(source)) return yield* source.failure;
     const materialized = yield* materializeExternalPackageWithTreeIntegrity<
       E | PackageMaterializationFailed,
       NativeWriteAuthority | FileSystem.FileSystem | Path.Path
@@ -308,7 +303,7 @@ export const acquireCanonicalForRef = <E = never>(
       transient: args.stage !== undefined,
       ...parentReceipt,
       canonicalPath: args.external?.targetPath ?? args.stage?.destinationPath ?? args.canonicalPath,
-      sourceLocation: args.external?.sourcePath?.(packageRoot) ?? packageRoot,
+      sourceLocation: source.success,
       copyFailureCode: args.copyFailure.code,
       copyFailureDetail: args.copyFailure.detail,
       ...(args.validate === undefined ? {} : { validate: args.validate }),

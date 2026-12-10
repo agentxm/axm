@@ -1,3 +1,4 @@
+import { selectCanonicalTreeForReuse } from "../workspace-state/index.js";
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import { createHash } from "node:crypto";
 import * as nodeFs from "node:fs";
@@ -25,7 +26,6 @@ import {
   materializeExternalPackage,
   materializeExternalPackageWithTreeIntegrity,
   replaceCanonicalDirectory,
-  reusableCanonicalTree,
 } from "./canonical-directory.js";
 import * as Data from "effect/Data";
 import {
@@ -58,6 +58,13 @@ const acceptedReview = (version: string, treeIntegrity: TreeIntegrity) =>
       publisherBindingId: "binding-1",
     },
     treeIntegrity,
+  });
+
+const reusableIntegrity = (args: Parameters<typeof selectCanonicalTreeForReuse>[0]) =>
+  Effect.gen(function* () {
+    const inspect = selectCanonicalTreeForReuse(args);
+    if (inspect === undefined) return Option.none();
+    return Option.map(yield* inspect(), (tree) => tree.treeIntegrity);
   });
 
 describe("package materialization helpers", () => {
@@ -286,7 +293,7 @@ describe("package materialization helpers", () => {
         const accepted = yield* computeMaterializedTreeIntegrity(installedPath);
         nodeFs.writeFileSync(nodePath.join(installedPath, "review.md"), "edited");
 
-        const { reusable: reuse } = yield* reusableCanonicalTree({
+        const reuse = yield* reusableIntegrity({
           canonicalPath: installedPath,
           requested: requestedReview,
           accepted: acceptedReview("1.0.0", accepted),
@@ -313,7 +320,7 @@ describe("package materialization helpers", () => {
         nodeFs.writeFileSync(nodePath.join(installedPath, "review.md"), "accepted");
         const accepted = yield* computeMaterializedTreeIntegrity(installedPath);
 
-        const { reusable: reuse } = yield* reusableCanonicalTree({
+        const reuse = yield* reusableIntegrity({
           canonicalPath: installedPath,
           requested: requestedReview,
           accepted: acceptedReview("0.9.0", accepted),
@@ -755,12 +762,10 @@ describe("package materialization helpers", () => {
         const requested = { refType: "local", name: "review" } as const;
 
         expect(
-          (yield* reusableCanonicalTree({ canonicalPath, requested, accepted, force: false }))
-            .reusable,
+          yield* reusableIntegrity({ canonicalPath, requested, accepted, force: false }),
         ).toEqual(Option.some(acceptedTree));
         expect(
-          (yield* reusableCanonicalTree({ canonicalPath, requested, accepted, force: true }))
-            .reusable,
+          yield* reusableIntegrity({ canonicalPath, requested, accepted, force: true }),
         ).toEqual(Option.none());
         expect(nodeFs.readFileSync(nodePath.join(canonicalPath, "SKILL.md"), "utf8")).toBe(
           "source",

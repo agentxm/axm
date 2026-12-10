@@ -351,65 +351,40 @@ const reuseCandidate = (args: AcceptedCanonicalReuseArgs): Option.Option<LockEnt
   return Option.some(accepted);
 };
 
-/**
- * Whether an acquisition may keep the accepted canonical tree instead of
- * materializing the requested ref again. This is the only place that
- * decision is made: the tree is reused exactly when the accepted resolution
- * names the requested ref (for a Registry ref, the same identity, publisher
- * binding, and exact version) and the tree on disk is still the accepted
- * one. Edited, partial, or absent trees are re-acquired, so drift never
- * becomes accepted authority; `force` is the one bypass and always
- * re-materializes.
- */
-export const observeAcceptedCanonicalReuse = (
-  args: AcceptedCanonicalReuseArgs,
-): Effect.Effect<Option.Option<TreeIntegrity>, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* () {
-    const candidate = reuseCandidate(args);
-    if (Option.isNone(candidate)) return Option.none();
-    const accepted = candidate.value;
-    const mismatch = args.observedMismatch;
-    if (
-      mismatch !== undefined &&
-      mismatch.root === args.canonicalPath &&
-      mismatch.acceptedIntegrity === accepted.treeIntegrity &&
-      mismatch.observed !== accepted.treeIntegrity
-    )
-      return Option.none();
-    return (yield* observedTreeMatchesAccepted(args.canonicalPath, accepted))
-      ? Option.some(accepted.treeIntegrity)
-      : Option.none();
-  });
-
-/** A tree reuse kept, with the text of the files its integrity walk read. */
-interface ReusedCanonicalTree {
-  readonly treeIntegrity: TreeIntegrity;
-  readonly read: WalkedFileText;
-}
-
-/**
- * Decide reuse exactly as `observeAcceptedCanonicalReuse` does, also keeping
- * the text of the regular files the integrity walk read at exactly the
- * `readPaths`. The text is handed out only with a kept tree, whose walk
- * matched the accepted integrity.
- */
-export const observeAcceptedCanonicalReuseReading = (
-  args: AcceptedCanonicalReuseArgs,
-  readPaths: ReadonlyArray<string> | "package-content",
-): Effect.Effect<Option.Option<ReusedCanonicalTree>, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* () {
-    const candidate = reuseCandidate(args);
-    if (Option.isNone(candidate)) return Option.none();
-    const accepted = candidate.value;
-    const walked = yield* Effect.result(
-      computeMaterializedTreeIntegrityReading(args.canonicalPath, readPaths),
-    );
-    return Result.isSuccess(walked) && walked.success.integrity === accepted.treeIntegrity
-      ? Option.some<ReusedCanonicalTree>(
-          Object.freeze({ treeIntegrity: accepted.treeIntegrity, read: walked.success.read }),
-        )
-      : Option.none();
-  });
+/** An exact accepted ref can inspect its tree after the caller has recovered the directory. */
+export const selectCanonicalTreeForReuse = (args: AcceptedCanonicalReuseArgs) => {
+  const candidate = reuseCandidate(args);
+  if (Option.isNone(candidate)) return undefined;
+  const accepted = candidate.value;
+  return (
+    readPaths?: ReadonlyArray<string> | "package-content",
+  ): Effect.Effect<
+    Option.Option<{ readonly treeIntegrity: TreeIntegrity; readonly read?: WalkedFileText }>,
+    never,
+    FileSystem.FileSystem | Path.Path
+  > =>
+    Effect.gen(function* () {
+      if (readPaths !== undefined) {
+        const walked = yield* Effect.result(
+          computeMaterializedTreeIntegrityReading(args.canonicalPath, readPaths),
+        );
+        return Result.isSuccess(walked) && walked.success.integrity === accepted.treeIntegrity
+          ? Option.some({ treeIntegrity: accepted.treeIntegrity, read: walked.success.read })
+          : Option.none();
+      }
+      const mismatch = args.observedMismatch;
+      if (
+        mismatch !== undefined &&
+        mismatch.root === args.canonicalPath &&
+        mismatch.acceptedIntegrity === accepted.treeIntegrity &&
+        mismatch.observed !== accepted.treeIntegrity
+      )
+        return Option.none();
+      return (yield* observedTreeMatchesAccepted(args.canonicalPath, accepted))
+        ? Option.some({ treeIntegrity: accepted.treeIntegrity })
+        : Option.none();
+    });
+};
 
 const acceptedOriginMatches = (
   desired: DesiredExtensionNode & { readonly source: string },

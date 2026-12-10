@@ -720,12 +720,10 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
           const selected = yield* currentContainer(receipt.identity);
           if (Option.isNone(selected)) continue;
           const address = selected.value;
-          if (
-            address.kind !== "directory" ||
-            address.entryPath !== receipt.identity.physicalPath ||
-            (yield* fs.readDirectory(address.entryPath)).length !== 0
-          )
+          if (address.kind !== "directory" || address.entryPath !== receipt.identity.physicalPath)
             continue;
+          // Every remaining receipt is for this directory or one of its ancestors.
+          if ((yield* fs.readDirectory(address.entryPath)).length !== 0) break;
           yield* retireWorkspacePath(
             { address },
             { emptyOnly: true, selected: { fs, path, address } },

@@ -625,8 +625,17 @@ describe("native insertion receipts", () => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped();
-      const parent = path.join(root, "shared");
+      const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+      const outer = path.join(root, "owned"),
+        parent = path.join(outer, "shared");
+      const listings: string[] = [];
+      const host: FileSystem.FileSystem = {
+        ...fs,
+        readDirectory: (entry, options) =>
+          fs
+            .readDirectory(entry, options)
+            .pipe(Effect.tap(() => Effect.sync(() => listings.push(entry)))),
+      };
       yield* Effect.gen(function* () {
         const authority = yield* NativeWriteAuthority;
         const first = { path: path.join(parent, "first"), unit: "first" };
@@ -640,13 +649,19 @@ describe("native insertion receipts", () => {
           yield* record;
         }
         yield* fs.remove(first.path);
+        listings.length = 0;
         yield* authority.retireCreatedDirectories(first);
+        expect(listings).toContain(parent);
+        expect(listings.slice(listings.lastIndexOf(parent) + 1)).not.toContain(outer);
         expect(yield* fs.readDirectory(parent)).toEqual(["second"]);
         yield* fs.remove(second.path);
         yield* authority.retireCreatedDirectories(second);
-        expect(yield* fs.exists(parent)).toBe(false);
+        expect(yield* fs.exists(outer)).toBe(false);
         expect((yield* readContainerReceipts(path.join(root, ".axm"))).entries).toEqual([]);
-      }).pipe(Effect.provide(authorityLayer(root)));
+      }).pipe(
+        Effect.provide(authorityLayer(root)),
+        Effect.provideService(FileSystem.FileSystem, host),
+      );
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
   it.effect("does not claim a parent created by another writer after insertion capture", () =>

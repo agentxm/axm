@@ -24,6 +24,7 @@ import {
   prepareObservabilityFixtures,
   type ObservabilityScenario,
   type PrepareInvocation,
+  type WorkspaceTemplate,
 } from "./observability-fixtures.js";
 import {
   discoverObservabilityRoutes,
@@ -212,13 +213,15 @@ await Effect.runPromise(
         [...fixtures.scenarios, ...defaults].map((scenario) => [scenario.id, scenario]),
       );
       const removeHook = scenarioMap.get("typed/hooks/uninstall");
-      if (!removeHook?.prepare) return yield* fixtureFailure("Missing installed Hook source fixture.");
+      if (!removeHook?.prepare)
+        return yield* fixtureFailure("Missing installed Hook source fixture.");
       const prepareHook = removeHook.prepare;
       const neighbor = "retained-native-neighbor";
       const packageName = "bench-hooks";
       const installedEntry = (fixture: WorkspaceTemplate, name: string) => {
         const store = path.join(fixture.workspace, "agent_extensions");
-        const entries = fs.readdirSync(store, { recursive: true, encoding: "utf8" })
+        const entries = fs
+          .readdirSync(store, { recursive: true, encoding: "utf8" })
           .filter((relative) => path.basename(relative) === name);
         return entries.length === 1 && entries[0] ? path.join(store, entries[0]) : undefined;
       };
@@ -236,8 +239,11 @@ await Effect.runPromise(
         verify: ({ fixture }) =>
           Effect.gen(function* () {
             const kept = installedEntry(fixture, neighbor);
-            if (!kept || fs.readFileSync(kept, "utf8") !== "preserved" ||
-                installedEntry(fixture, packageName) !== undefined)
+            if (
+              !kept ||
+              fs.readFileSync(kept, "utf8") !== "preserved" ||
+              installedEntry(fixture, packageName) !== undefined
+            )
               return yield* fixtureFailure("The Hook must withdraw without removing its neighbor.");
             return { assertions: ["The Hook was removed and its neighboring file survived."] };
           }),

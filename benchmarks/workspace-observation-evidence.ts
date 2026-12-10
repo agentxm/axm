@@ -278,6 +278,7 @@ const program = Effect.gen(function* () {
       Schema.Array(
         Schema.Struct({
           directoryCreation: Schema.optional(Schema.String),
+          releasedLockDirectory: Schema.optional(Schema.String),
           documentWriter: Schema.optional(Schema.String),
           lockTransition: Schema.optional(Schema.String),
           transaction: Schema.optional(Schema.Int),

@@ -665,6 +665,7 @@ const mutationVersions = new Map<string, number>();
 const mutations: {
   changedDirectories?: string[];
   directoryCreation?: string;
+  releasedLockDirectory?: string;
   transaction?: number | undefined;
   skillPlacement?: { readonly invocation: string; readonly source: string };
   fileWriteLock?: string;
@@ -1278,7 +1279,9 @@ const mutating = <Port extends (...args: never[]) => unknown>(
             : [args[0]];
       const targets = mutationOperands.flatMap((value) =>
         typeof value === "string"
-          ? ((operation === "mkdir" ? directoryName : materialName)(path.resolve(value)) ?? [])
+          ? ((operation === "mkdir" || operation === "rmdir" ? directoryName : materialName)(
+              path.resolve(value),
+            ) ?? [])
           : [],
       );
       const nativeState = (target: unknown) => {
@@ -1306,9 +1309,13 @@ const mutating = <Port extends (...args: never[]) => unknown>(
       const holderWrite = operation === "writeFile" && args[0] === lockDirectories.holder;
       const lockTransition =
         holderWrite ||
-        (operation === "mkdir" &&
+        ((operation === "mkdir" || operation === "rmdir") &&
           (targets[0] === "<workspace>/.axm" || targets[0] === "<workspace>/.axm/tmp"))
           ? firstContext()?.lockTransition
+          : undefined;
+      const removal =
+        operation === "rmdir" && lockTransition && typeof args[0] === "string"
+          ? lockDirectories.removing(lockTransition, path.resolve(args[0]))
           : undefined;
       const fiber = targets.length ? Fiber.getCurrent() : undefined;
       let skillOutput: string | undefined;
@@ -1505,6 +1512,7 @@ const mutating = <Port extends (...args: never[]) => unknown>(
             operation,
             targets,
             ...(changedDirectories.length ? { changedDirectories } : {}),
+            ...(removal && after[0] === undefined ? { releasedLockDirectory: removal } : {}),
             ...(exclusiveMkdir
               ? { directoryCreation: exclusiveMkdir, transaction: currentTransactionId(fiber) }
               : {}),

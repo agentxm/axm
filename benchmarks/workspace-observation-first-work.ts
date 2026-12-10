@@ -894,6 +894,7 @@ interface MutationWitness {
   readonly retirement?: string | undefined;
   readonly skillPlacement?: { readonly invocation: string; readonly source: string } | undefined;
   readonly directoryCreation?: string | undefined;
+  readonly releasedLockDirectory?: string | undefined;
   readonly lockTransition?: string | undefined;
   readonly transaction?: number | undefined;
   readonly changedDirectories?: readonly string[] | undefined;
@@ -1016,6 +1017,24 @@ export const reconcileFirstWork = (
           JSON.stringify([c.unit, c.closure, check.invocation, check.destination, row.sources[0]]),
         )
       : undefined;
+  };
+  const releasedBy = (index: number, target: string, transition: string) => {
+    const removal = mutations[index];
+    if (
+      removal?.operation !== "rmdir" ||
+      removal.targets.length !== 1 ||
+      removal.targets[0] !== target ||
+      !removal.releasedLockDirectory
+    )
+      return false;
+    const mkdir = created.get(removal.releasedLockDirectory);
+    return (
+      mkdir !== undefined &&
+      mkdir.index < index &&
+      mkdir.write.targets.length === 1 &&
+      mkdir.write.targets[0] === target &&
+      mkdir.write.lockTransition === transition
+    );
   };
   const creationWitness = (row: FirstWorkRow) => {
     const c = row.context,
@@ -1190,6 +1209,27 @@ export const reconcileFirstWork = (
     }
     const a = prior.context,
       b = row.context;
+    if (
+      row.kind === "metadata" &&
+      primitiveOf(row) === "stat" &&
+      row.sources.length === 1 &&
+      row.sources[0] === "<workspace>/" &&
+      a.nativeStatus === "success" &&
+      b.nativeStatus === "success" &&
+      !a.holder &&
+      !b.holder &&
+      a.port !== undefined &&
+      a.port === b.port &&
+      a.lockTransition &&
+      a.lockTransition === b.lockTransition &&
+      a.mutationIndex !== undefined &&
+      b.mutationIndex === a.mutationIndex + 1 &&
+      releasedBy(a.mutationIndex, "<workspace>/.axm/tmp", a.lockTransition) &&
+      releasedBy(b.mutationIndex, "<workspace>/.axm", a.lockTransition)
+    ) {
+      accountable("rechecked-the-workspace-root-between-removing-its-two-proven-lock-directories");
+      continue;
+    }
     if (writeNominations.has(ordinal)) {
       accountable("nominated-the-verified-native-lease-for-a-committed-directory-entry-mutation");
       continue;

@@ -37,6 +37,61 @@ const scratchArgs = (path: Path.Path, root: string) => ({
 });
 
 describe("empty runtime directory removal", () => {
+  it.effect.each([false, true])(
+    "checks the workspace root again after scratch removal, replay the prior root stat: %s",
+    (replay) =>
+      Effect.gen(function* () {
+        const { fs, path, removal, root } = yield* fixture;
+        const workspace = path.join(root, "workspace"),
+          previous = workspace + "-old";
+        const runtime = path.join(workspace, ".axm"),
+          scratch = path.join(runtime, "tmp");
+        yield* fs.makeDirectory(workspace);
+        const created = yield* createWorkspaceDirectories({
+          nativeRoot: workspace,
+          workspaceDir: runtime,
+          target: scratch,
+        });
+        const priorRoot = yield* fs.stat(workspace);
+        let replaced = false;
+        const attempted: string[] = [];
+        const rootReads: string[] = [];
+        const source: FileSystem.FileSystem = {
+          ...fs,
+          stat: (name) =>
+            Effect.suspend(() => {
+              if (name === workspace && replaced) {
+                rootReads.push(name);
+                if (replay) return Effect.succeed(priorRoot);
+              }
+              return fs.stat(name);
+            }),
+        };
+        const replacing = NativeEntryRemoval.of({
+          ...removal,
+          removeEmptyDirectory: (target) =>
+            Effect.gen(function* () {
+              attempted.push(target);
+              yield* removal.removeEmptyDirectory(target);
+              if (target === scratch) {
+                yield* fs.rename(workspace, previous);
+                yield* fs.makeDirectory(workspace);
+                yield* fs.rename(path.join(previous, ".axm"), runtime);
+                replaced = true;
+              }
+            }),
+        });
+        yield* removeEmptyRuntimeDirectories(created).pipe(
+          Effect.provideService(NativeEntryRemoval, replacing),
+          Effect.provideService(FileSystem.FileSystem, source),
+        );
+        expect(rootReads).toEqual([workspace]);
+        expect(attempted).toEqual(replay ? [scratch, runtime] : [scratch]);
+        expect(yield* fs.exists(runtime)).toBe(!replay);
+        expect(yield* fs.readDirectory(previous)).toEqual([]);
+      }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+
   it.effect("preserves a foreign child added after directory identity verification", () =>
     Effect.gen(function* () {
       const { fs, path, removal, root } = yield* fixture;

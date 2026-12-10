@@ -65,6 +65,50 @@ export const controlScenarios = (
   const lint = base(cases, "local/lint");
   const sync = base(cases, "registry/1/sync-restore/warm/baseline");
   const rows: ObservabilityScenario[] = [];
+  const enableSubagent = base(cases, "typed/subagents/enable");
+  const nativeSubagent = ".claude/agents/bench-subagents.md";
+  const foreignSubagent = "# Maintained outside AXM\n";
+  rows.push({
+    ...enableSubagent,
+    id: "controls/subagent-withdrawn-ownership",
+    template: base(cases, "typed/subagents/disable").template,
+    expectedExitCode: 1,
+    preserveState: true,
+    prepare: (fixture, invoke) =>
+      Effect.gen(function* () {
+        const target = path.join(fixture.workspace, nativeSubagent);
+        const lock = path.join(fixture.workspace, "axm.lock");
+        if (!fs.existsSync(target) || !fs.readFileSync(lock, "utf8").includes(nativeSubagent))
+          return yield* fixtureFailure(
+            "The installed Subagent needs its native output and accepted ownership row.",
+          );
+        yield* invoke(fixture, ["subagents", "disable", "bench-subagents"]);
+        if (fs.existsSync(target) || fs.readFileSync(lock, "utf8").includes(nativeSubagent))
+          return yield* fixtureFailure(
+            "Disabling the Subagent must withdraw the native output and row.",
+          );
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, foreignSubagent);
+      }),
+    verify: ({ fixture, stdout }) =>
+      Effect.try(() => {
+        if (
+          !stdout.includes("projection-output-unrecorded") ||
+          !stdout.includes(nativeSubagent) ||
+          fs.readFileSync(path.join(fixture.workspace, nativeSubagent), "utf8") !==
+            foreignSubagent ||
+          fs.readFileSync(path.join(fixture.workspace, "axm.lock"), "utf8").includes(nativeSubagent)
+        )
+          throw fixtureFailure(
+            "Enable must refuse the unrecorded output and preserve its foreign content and withdrawn ownership.",
+          );
+        return {
+          assertions: [
+            "The source CLI withdrew the native file and its row. A foreign replacement then prevented enable and remained byte-for-byte unchanged.",
+          ],
+        };
+      }),
+  });
   let inventory: string | undefined;
   let io: string | undefined;
   for (const flag of ["", "--verbose", "-v", "--debug", "--quiet", "-q", "--offline"]) {

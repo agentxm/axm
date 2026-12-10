@@ -1798,11 +1798,15 @@ it("authored namespace confirmation requires the native bootstrap child and both
   expect(measured(undefined, true, false, true)).toBe(2);
 });
 
-const observedSkillWork = (rows: readonly FirstWorkRow[]) =>
+const observedSkillWork = (
+  rows: readonly FirstWorkRow[],
+  writes: Parameters<typeof nativeSkillWorkEvidence>[1] = [],
+) =>
   nativeSkillWorkEvidence(
     rows
       .flatMap((row) => (row.ordinals ?? []).map((ordinal) => ({ ordinal, row })))
       .sort((a, b) => a.ordinal - b.ordinal),
+    writes,
   );
 
 it("attributes a native verification only to the same selected Skill link physically read around a completed row comparison", () => {
@@ -1852,6 +1856,60 @@ it("attributes a native verification only to the same selected Skill link physic
   const after = row("promises.realpath", parent, 20, verify);
   const link = row("readlink", target, 21, verify);
   const facts = [publish, before, selected, compare, after, link];
+  const home = "<home>/.axm/workspace/axm.json";
+  const guard = {
+    active: true,
+    boundPort: true,
+    contentGuard: "before",
+    nativeStatus: "ENOENT",
+    versionProbe: "probe",
+    versionSourcePort: 1,
+  } as const;
+  const first = row("promises.stat", home, 1, { ...guard, scope: 2, mutationIndex: 0 });
+  const check = row("promises.stat", home, 19, {
+    ...guard,
+    ...verify,
+    documentUse: "verify",
+    mutationIndex: 1,
+  });
+  const verifiedLink = { ...link, context: { ...link.context, mutationIndex: 1 } };
+  const installed = referent.slice(0, -"/src".length);
+  const rename = {
+    operation: "rename",
+    targets: [installed + ".axm-staging", installed],
+    unit: "u",
+    closure: "c",
+  };
+  const renames = [rename];
+  const checks = [first, publish, selected, compare, check, verifiedLink];
+  const joined = observedSkillWork(checks, renames).closure;
+  expect(joined(first, check, 19)).toBe(true);
+  expect(joined(first, check, 19)).toBe(false);
+  expect(observedSkillWork(checks).closure(first, check, 19)).toBe(false);
+  expect(
+    observedSkillWork(checks, [{ ...rename, closure: "foreign" }]).closure(first, check, 19),
+  ).toBe(false);
+  for (const missing of [publish, selected, compare, verifiedLink])
+    expect(
+      observedSkillWork(
+        checks.filter((r) => r !== missing),
+        renames,
+      ).closure(first, check, 19),
+    ).toBe(false);
+  for (const context of [
+    { scope: 2 },
+    { nativeStatus: "EACCES" },
+    { versionSourcePort: 9 },
+    { nativeVerification: "other" },
+  ])
+    expect(
+      observedSkillWork(checks, renames).closure(
+        first,
+        { ...check, context: { ...check.context, ...context } },
+        19,
+      ),
+    ).toBe(false);
+
   const match = observedSkillWork(facts).closure;
   expect(match(before, after, 20)).toBe(true);
   expect(match(before, after, 20)).toBe(false);

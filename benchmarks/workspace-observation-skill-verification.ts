@@ -90,12 +90,16 @@ export const publishedLinkAdmissions = (
 };
 
 /** Actual successful native link selections on both sides of the materializer opening its accepted row. */
-const verifiedSkillLinks = (events: readonly NativeWorkEvent[]) => {
+const verifiedSkillLinks = (
+  events: readonly NativeWorkEvent[],
+  writes: Parameters<typeof publishedPackageAt>[0],
+) => {
   type Link = { result: string; ordinal: number; referent: string | undefined };
   const published = new Map<string, Link>();
   const observed = new Map<string, Link>();
   const comparisons = new Map<string, number>();
   const subjects = new Map<string, Set<string>>();
+  const retainedLinks = new Map<string, number>();
   for (const { row, ordinal } of events) {
     const c = row.context,
       target = row.sources[0];
@@ -154,6 +158,13 @@ const verifiedSkillLinks = (events: readonly NativeWorkEvent[]) => {
     if (c.nativeLinkReferent?.startsWith("<workspace>/")) operands.add(c.nativeLinkReferent);
     operands.add(target.slice(0, target.lastIndexOf("/")));
     subjects.set(verification, operands);
+    if (c.mutationIndex !== undefined) {
+      const installed = publishedPackageAt(writes, c.mutationIndex, c.unit, c.closure);
+      if (installed && c.nativeLinkReferent === installed + "/src") {
+        const key = JSON.stringify([verification, c.acceptedComparison, c.mutationIndex]);
+        if (!retainedLinks.has(key)) retainedLinks.set(key, ordinal);
+      }
+    }
   }
   const used = new Set<string>();
   return (before: FirstWorkRow, after: FirstWorkRow, ordinal: number) => {
@@ -163,35 +174,73 @@ const verifiedSkillLinks = (events: readonly NativeWorkEvent[]) => {
       input = after.sources[0];
     if (
       !input ||
-      before.sources[0] !== input ||
-      after.kind !== "metadata" ||
       before.kind !== "metadata" ||
-      !["realpath", "lstat", "stat", "readlink"].includes(op) ||
+      after.kind !== "metadata" ||
+      before.sources.length !== 1 ||
+      after.sources.length !== 1 ||
+      before.sources[0] !== input ||
+      before.input !== input ||
+      after.input !== input ||
       op !== primitive(before) ||
-      !inventory(a) ||
+      before.options !== after.options ||
       !a.holder ||
       !b.holder ||
       !b.nativeVerification ||
       b.freshBoundary !== "verification" ||
       b.scope === undefined ||
-      a.scope === b.scope ||
-      owner(before) !== owner(after) ||
-      a.nativeStatus !== "success" ||
-      b.nativeStatus !== "success"
+      a.scope === b.scope
     )
       return false;
     const verification = JSON.stringify([owner(after), b.scope, b.nativeVerification]);
-    const check = JSON.stringify([verification, input, after.operation]);
     const comparedAt = comparisons.get(JSON.stringify([owner(after), b.acceptedComparison]));
     if (
-      !subjects.get(verification)?.has(input) ||
-      used.has(check) ||
       comparedAt === undefined ||
+      ordinal <= comparedAt ||
       !(before.ordinals ?? []).some((at) => at < comparedAt) ||
-      (before.ordinals ?? []).some((at) => at >= comparedAt && at < ordinal) ||
-      ordinal <= comparedAt
+      (before.ordinals ?? []).some((at) => at >= comparedAt && at < ordinal)
     )
       return false;
+    let check: string;
+    if (input === "<home>/.axm/workspace/axm.json") {
+      // Inherited settings decide which native links are required. Another writer
+      // can create the file after the accepted row is confirmed.
+      const link = retainedLinks.get(
+        JSON.stringify([verification, b.acceptedComparison, b.mutationIndex]),
+      );
+      if (
+        op !== "stat" ||
+        link === undefined ||
+        ordinal >= link ||
+        a.nativeStatus !== "ENOENT" ||
+        b.nativeStatus !== "ENOENT" ||
+        before.result !== after.result ||
+        a.versionSourcePort === undefined ||
+        a.versionSourcePort !== b.versionSourcePort ||
+        !a.boundPort ||
+        !b.boundPort ||
+        a.scope === undefined ||
+        a.contentGuard !== "before" ||
+        b.contentGuard !== "before" ||
+        b.documentUse !== "verify" ||
+        a.mutationIndex === undefined ||
+        b.mutationIndex === undefined ||
+        a.mutationIndex >= b.mutationIndex
+      )
+        return false;
+      check = JSON.stringify([owner(after), b.mutationIndex, input]);
+    } else {
+      if (
+        !["realpath", "lstat", "stat", "readlink"].includes(op) ||
+        !inventory(a) ||
+        owner(before) !== owner(after) ||
+        a.nativeStatus !== "success" ||
+        b.nativeStatus !== "success" ||
+        !subjects.get(verification)?.has(input)
+      )
+        return false;
+      check = JSON.stringify([verification, input, after.operation]);
+    }
+    if (used.has(check)) return false;
     used.add(check);
     return true;
   };
@@ -504,8 +553,11 @@ const selectedNativeSkillChecks = (events: readonly NativeWorkEvent[]) => {
   };
 };
 
-export const nativeSkillWorkEvidence = (events: ReadonlyArray<NativeWorkEvent>) => ({
-  closure: verifiedSkillLinks(events),
+export const nativeSkillWorkEvidence = (
+  events: readonly NativeWorkEvent[],
+  writes: Parameters<typeof publishedPackageAt>[0],
+) => ({
+  closure: verifiedSkillLinks(events, writes),
   census: confirmedNativeLinkCensuses(events),
   selection: selectedNativeSkillChecks(events),
 });

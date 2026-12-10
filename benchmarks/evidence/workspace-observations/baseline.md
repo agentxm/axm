@@ -302,12 +302,12 @@ To reproduce the controlled comparison, construct templates once with `prepareOb
 
 The full detailed source campaign at `57b171f52dcb559fe697347cbe9fe2d4ca7aaddf` recorded all 349 selected workflows against unchanged inputs. Of those, 348 produced the expected outcome. Enabled Skill adoption succeeded where the fixture expected partial restoration. Its receipt is included in the all-workflow counts below. The full compiled suite at that revision passed 319 cases across 103 test files and validated 677 documents across all 45 required adapter and mode combinations. The subsequent `37f94ce43` affected check passed all 85 targets after registering the separate replay entry point and preserving the two named workspace-state types in their consumer tests.
 
-| Native work at the source checkpoint | Expected-outcome workflows | All workflows |
-| --- | ---: | ---: |
-| Workflows | 348 | 349 |
-| Read events on a target accessed more than once | 6,546 | 6,593 |
-| Such reads awaiting independent explanation | 0 | 3 |
-| Repeated first-consumer operations awaiting independent explanation | 12,909 | 12,998 |
+| Native work at the source checkpoint                                | Expected-outcome workflows | All workflows |
+| ------------------------------------------------------------------- | -------------------------: | ------------: |
+| Workflows                                                           |                        348 |           349 |
+| Read events on a target accessed more than once                     |                      6,546 |         6,593 |
+| Such reads awaiting independent explanation                         |                          0 |             3 |
+| Repeated first-consumer operations awaiting independent explanation |                     12,909 |        12,998 |
 
 The 349 process receipts contained 80,227 first-consumer operations, including 76,311 native metadata operations. Of the 12,998 unresolved pairs, 12,995 were metadata and three were hashes. All matched the prior operation, options, input and result. There were 701 combinations of previous and current owner, kind, observation phase, transaction closure and lock-holder relation. The ten largest accounted for 2,541 pairs (19.55%). Outcome equality alone leaves the need for the second operation undecided.
 

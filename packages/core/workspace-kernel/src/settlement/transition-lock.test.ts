@@ -41,7 +41,7 @@ describe("workspace transition lock", () => {
         const host = yield* FileSystem.FileSystem;
         const scratchLookups: string[] = [];
         const created: string[] = [];
-        const observed = FileSystem.make({
+        const observed: FileSystem.FileSystem = {
           ...host,
           exists: (name) =>
             Effect.suspend(() => {
@@ -53,7 +53,7 @@ describe("workspace transition lock", () => {
               created.push(name);
               return host.makeDirectory(name, options);
             }),
-        });
+        };
         const transaction = yield* makeWorkspaceTransactionScope({
           workspaceDir: runtime,
           settingsPath: path.join(root, "axm.json"),

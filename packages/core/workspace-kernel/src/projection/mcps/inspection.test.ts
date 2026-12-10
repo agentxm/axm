@@ -57,6 +57,47 @@ const withNode = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(Effect.provide(Layer.merge(NodeServices.layer, NativeWriteAuthorityPermissive)));
 
 describe("partial native MCP inventory", () => {
+  it.effect(
+    "uses searched directory membership for missing readers and reopens the next inventory",
+    () =>
+      withNode(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const root = yield* fs.makeTempDirectoryScoped();
+          const directory = path.join(root, ".trae");
+          const file = path.join(directory, "mcp.json");
+          const lstat = vi.fn(fs.lstat);
+          const read = collectNativeAgentMcpServers({
+            workspaceRoot: root,
+            scope: "project",
+            agentIds: ["trae", "codex"],
+            nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
+            declaredMcpNames: new Set(),
+          }).pipe(Effect.provideService(FileSystem.FileSystem, { ...fs, lstat }));
+
+          expect(yield* read).toEqual({ servers: [], diagnostics: [] });
+          expect(lstat).not.toHaveBeenCalledWith(file);
+          yield* fs.makeDirectory(directory);
+          yield* fs.writeFileString(
+            file,
+            JSON.stringify({ mcpServers: { discovered: { command: "tool" } } }),
+          );
+          expect((yield* read).servers).toMatchObject([
+            { agentId: "trae", serverName: "discovered" },
+          ]);
+
+          yield* fs.remove(file);
+          yield* fs.writeFileString(path.join(directory, "axm.json"), "{}");
+          const foreign = yield* read;
+          expect(foreign.servers).toEqual([]);
+          expect(foreign.diagnostics).toMatchObject([
+            { stage: "resolve", claimantAgentIds: ["trae"] },
+          ]);
+        }).pipe(Effect.scoped),
+      ),
+  );
+
   it.effect("retains a healthy container beside a malformed aliased container", () =>
     withNode(
       Effect.gen(function* () {

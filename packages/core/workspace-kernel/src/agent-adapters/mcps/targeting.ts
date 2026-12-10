@@ -23,6 +23,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Result from "effect/Result";
 import {
+  observeNativeContainerMembership,
   resolveNativeReadLocation,
   resolveNativeReferent,
   captureNativeLocationSet,
@@ -164,13 +165,24 @@ export const observeNativeMcpTargets = Effect.fnUntraced(function* (args: {
       ];
     });
   });
+  // An absent first component in the searched workspace cannot contain an
+  // existing native configuration. Other roots and present aliases still go
+  // through physical resolution, containment and independent reader diagnostics.
+  const { absent } = yield* observeNativeContainerMembership(
+    args.workspaceRoot,
+    readers
+      .filter(({ target }) => target.nativeRoot === args.workspaceRoot)
+      .map(({ target }) => target.path),
+  );
+  const selected = readers.filter(
+    ({ target }) => target.nativeRoot !== args.workspaceRoot || !absent.has(target.path),
+  );
   const observations = yield* captureNativeLocationSet({
-    workspaceRoot: args.workspaceRoot,
-    referents: readers.map((reader) => reader.target.path),
+    referents: selected.map(({ target }) => target.path),
   });
   const members: Array<SharedMcpTargetMember> = [];
   const diagnostics = new Map<string, NativeConfigObservationDiagnostic>();
-  for (const reader of readers) {
+  for (const reader of selected) {
     const resolved = yield* Effect.gen(function* () {
       const captured = yield* observations.referent(reader.target.path);
       const current = yield* resolveAgentMcpConfigTargetPath(args.workspaceRoot, reader.target);

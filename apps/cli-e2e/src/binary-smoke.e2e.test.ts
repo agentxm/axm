@@ -154,13 +154,6 @@ describe("compiled binary smoke", () => {
     expect(fs.readdirSync(native)).toEqual([]);
   }, 600_000);
 
-  it("exits 0 with --version and prints a semver", async () => {
-    const result = await runBinary(["--version"]);
-
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout).toMatch(/^\d+\.\d+\.\d+(?:[-+][^\s]+)?$/);
-  });
-
   it("returns deterministic Knowledge identities and ordering through the compiled binary", async () => {
     const temp = createTempDir();
     const environment = {
@@ -225,11 +218,12 @@ describe("compiled binary smoke", () => {
     }
   });
 
-  it("recognizes a compiled binary launched from the script install directory", async () => {
-    const temp = createTempDir();
+  it("prints its version and recognizes the script install directory", async () => {
     const versionResult = await runBinary(["--version"]);
-    expect(versionResult.exitCode).toBe(0);
+    expect(versionResult.exitCode, getOutput(versionResult)).toBe(0);
+    expect(versionResult.stdout).toMatch(/^\d+\.\d+\.\d+(?:[-+][^\s]+)?$/);
     const version = versionResult.stdout.trim();
+    const temp = createTempDir();
     const installedBinary = path.join(
       temp.path,
       ".axm",

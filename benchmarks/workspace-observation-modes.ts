@@ -263,7 +263,7 @@ const scoped = (name: string): NamedCase => ({
   name,
 });
 const projectAndUser = (route: string) =>
-  ["project", "user"].map((scope) =>
+  ["default", "user"].map((scope) =>
     scoped(
       scope +
         (route.startsWith("instructions ")
@@ -289,7 +289,7 @@ export const decisionCases = (route: string, parameters: ReadonlyArray<string>, 
   if (when.startsWith("A recorded projected file the request removes"))
     return [
       "withdraw an edited recorded file",
-      "withdraw an edited recorded file with --discard-modified",
+      "withdraw an edited file with --discard-modified",
     ].map((name) => ({ source: policySpec, name }));
   if (
     when.includes("minimum-release-age gate") ||

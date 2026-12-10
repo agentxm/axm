@@ -268,7 +268,7 @@ describe("Whole-file projection overrides", () => {
     { case: "unedited recorded file", bytes: RECORDED, discard: false, kept: false },
     { case: "edited recorded file", bytes: EDITED, discard: false, kept: true },
     {
-      case: "edited recorded file with --discard-modified",
+      case: "edited file with --discard-modified",
       bytes: EDITED,
       discard: true,
       kept: false,

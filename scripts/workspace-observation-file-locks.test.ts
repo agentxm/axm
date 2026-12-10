@@ -6,6 +6,7 @@ import {
 import {
   fileLockRouteChecks,
   lockedReceiptLookups,
+  journaledPublicationRoutes,
 } from "../benchmarks/workspace-observation-file-locks.js";
 import type { FirstWorkContext } from "../benchmarks/workspace-observation-first-receipt.js";
 import type { FirstWorkRow } from "../benchmarks/workspace-observation-first-work.js";
@@ -321,3 +322,140 @@ it("nominates one copy of each native lease operand before a witnessed directory
       ),
     ]).toEqual([]);
 });
+
+it.each(["file", "missing"] as const)(
+  "joins one native route check to its %s preimage and the exact subsequent publication",
+  (kind) => {
+    const journal = { ...lock, snapshot: "copy", snapshotClaim: "claim", snapshotEntry: target };
+    const approved = exercise(7, "promises.realpath", parent, {
+      ...lease,
+      ...journal,
+      claimRelation: "ancestor",
+      nativeStatus: "success",
+    });
+    const entry = {
+      ...journal,
+      entryKind: kind,
+      capturedKind: kind,
+      nativeStatus: kind === "file" ? "success" : "ENOENT",
+    };
+    const capture = exercise(8, "lstat", target, { ...entry, snapshotStage: "capture" });
+    const verify = exercise(10, "lstat", target, {
+      ...entry,
+      snapshotStage: "verify",
+      observedAncestor: true,
+    });
+    const copied = exercise(14, "promises.stat", target, {
+      ...journal,
+      snapshotStage: "copied",
+      nativeStatus: "success",
+      savedFileAt: 12,
+      savedEntry: target,
+      copiedEntry: target,
+    });
+    const check = exercise(16, approved.row.operation, parent, {
+      ...lock,
+      nativeStatus: "success",
+    });
+    const stage = {
+      operation: "writeFile",
+      targets: [target + ".tmp.x"],
+      unit: lock.unit,
+      closure: lock.closure,
+    };
+    const write = {
+      operation: "rename",
+      targets: [stage.targets[0] ?? "", target],
+      fileWriteLock: lock.fileLock,
+      unit: lock.unit,
+      closure: lock.closure,
+    };
+    const events = kind === "file" ? [capture, verify, copied] : [capture, verify];
+    const prove = (
+      observed = events,
+      writes: Parameters<typeof journaledPublicationRoutes>[1] = [stage, write],
+      a = approved,
+      b = check,
+    ) => {
+      const classify = journaledPublicationRoutes(observed, writes);
+      return [classify(a.row, b.row, b.ordinal), classify(a.row, b.row, b.ordinal + 1)].filter(
+        Boolean,
+      ).length;
+    };
+    expect(prove()).toBe(1);
+    expect(prove(events, [{ ...stage, targets: [target], fileWriteLock: lock.fileLock }])).toBe(1);
+    expect(prove([verify, copied])).toBe(0);
+    expect(prove([capture, copied])).toBe(0);
+    if (kind === "file") {
+      expect(prove([capture, verify])).toBe(0);
+      for (const changed of [
+        { savedEntry: parent },
+        { copiedEntry: parent },
+        { savedFileAt: 9 },
+        { savedFileAt: 15 },
+        { nativeStatus: "ENOENT" },
+      ]) {
+        expect(
+          prove([
+            capture,
+            verify,
+            exercise(14, copied.row.operation, target, { ...copied.row.context, ...changed }),
+          ]),
+        ).toBe(0);
+      }
+    }
+    expect(prove(events, [])).toBe(0);
+    for (const change of [
+      { targets: [target, stage.targets[0] ?? ""] },
+      { fileWriteLock: "other" },
+      { closure: "other" },
+    ])
+      expect(prove(events, [stage, { ...write, ...change }])).toBe(0);
+    expect(prove(events, [{ ...stage, targets: [target + ".neighbor"] }, write])).toBe(0);
+    for (const change of [
+      { port: 2 },
+      { fileLock: "other" },
+      { unit: "other" },
+      { mutationIndex: 1 },
+      { claimGrant: undefined },
+      { claimGrant: { entry: target, read: 8, published: 9 } },
+      { claimRelation: "entry" as const },
+      { holder: false },
+    ])
+      expect(
+        prove(
+          events,
+          [stage, write],
+          exercise(7, approved.row.operation, parent, { ...approved.row.context, ...change }),
+        ),
+      ).toBe(0);
+    for (const change of [
+      { holder: false },
+      { port: 2 },
+      { closure: "other" },
+      { nativeStatus: "EACCES" },
+      { mutationIndex: 1 },
+    ])
+      expect(
+        prove(
+          events,
+          [stage, write],
+          approved,
+          exercise(16, check.row.operation, parent, { ...check.row.context, ...change }),
+        ),
+      ).toBe(0);
+    expect(
+      prove(
+        events,
+        [stage, write],
+        approved,
+        exercise(9, check.row.operation, parent, check.row.context),
+      ),
+    ).toBe(0);
+    const substituted = exercise(10, verify.row.operation, target, {
+      ...verify.row.context,
+      snapshot: "different",
+    });
+    expect(prove([capture, substituted, copied])).toBe(0);
+  },
+);

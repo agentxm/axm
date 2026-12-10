@@ -470,7 +470,7 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
         "repeat-cause",
         "correctness",
       ),
-      ...["present", "displaced", "redirected", "appeared"].map((state) =>
+      ...["present", "displaced", "redirected", "appeared", "new workspace marker"].map((state) =>
         checks(
           kernel("projection/native-insertions-retire-only-proven-containers.spec.ts"),
           `a file publication checks its selected target after journaling under the writer lock: ${state}`,

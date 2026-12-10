@@ -130,7 +130,11 @@ export const observeNativeClaimGrants = (mark: () => number) => {
   };
 };
 
-const claimedLookup = (row: FirstWorkRow, entry: string, stage: "select" | "admit" = "admit") => {
+export const claimedLookup = (
+  row: FirstWorkRow,
+  entry: string,
+  stage: "select" | "admit" = "admit",
+) => {
   const c = row.context,
     source = row.sources[0];
   if (

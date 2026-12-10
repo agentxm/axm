@@ -3,7 +3,11 @@ import {
   acquiredCopySelections,
   confirmedCopyRoots,
 } from "./workspace-observation-acquired-copy.js";
-import { fileLockRouteChecks, lockedReceiptLookups } from "./workspace-observation-file-locks.js";
+import {
+  fileLockRouteChecks,
+  lockedReceiptLookups,
+  journaledPublicationRoutes,
+} from "./workspace-observation-file-locks.js";
 import {
   confirmedCandidateAdmissions,
   observeMaterialEntries,
@@ -934,6 +938,7 @@ export const reconcileFirstWork = (
   const checkedPublishedDocument = documentPublicationReadbacks(events, payloads, mutations);
   const checkedDocumentReceipt = documentReceiptSelections(events, payloadByOrdinal, mutations);
   const lockedReceipts = lockedReceiptLookups(events);
+  const publicationRoute = journaledPublicationRoutes(events, mutations);
   const fileLockRoutes = fileLockRouteChecks(events, lockedReceipts, payloads, mutations);
   const capturedDocuments = claimedDocumentCopies(rows);
   const documentChecks = materializationDocumentChecks(rows, mutations);
@@ -1261,7 +1266,10 @@ export const reconcileFirstWork = (
       accountable("confirmed-the-physical-parent-after-its-live-identity-before-exclusive-mkdir");
       continue;
     }
-    const receiptLookup = lockedReceipts.get(ordinal) ?? fileLockRoutes.get(ordinal);
+    const receiptLookup =
+      lockedReceipts.get(ordinal) ??
+      fileLockRoutes.get(ordinal) ??
+      publicationRoute(prior, row, ordinal);
     if (receiptLookup) {
       accountable(receiptLookup);
       continue;

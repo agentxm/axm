@@ -270,7 +270,13 @@ describe("native insertion receipts", () => {
       }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 
-  it.effect.each(["present", "displaced", "redirected", "appeared"] as const)(
+  it.effect.each([
+    "present",
+    "displaced",
+    "redirected",
+    "appeared",
+    "new workspace marker",
+  ] as const)(
     "a file publication checks its selected target after journaling under the writer lock: %s",
     (state) =>
       Effect.gen(function* () {
@@ -307,6 +313,10 @@ describe("native insertion receipts", () => {
                       Effect.tap(() =>
                         Effect.gen(function* () {
                           if (state === "present") return;
+                          if (state === "new workspace marker")
+                            return yield* fs
+                              .writeFileString(path.join(parent, "axm.json"), "foreign workspace")
+                              .pipe(Effect.orDie);
                           if (state === "appeared")
                             return yield* fs.writeFileString(target, "new file").pipe(Effect.orDie);
                           yield* fs.rename(parent, previous).pipe(Effect.orDie);
@@ -334,6 +344,13 @@ describe("native insertion receipts", () => {
             _tag: "Failure",
             failure: { _tag: "NativeWriteRefused" },
           });
+          if (state === "new workspace marker") {
+            expect(yield* fs.readFileString(path.join(parent, "axm.json"))).toBe(
+              "foreign workspace",
+            );
+            expect(yield* fs.readFileString(target)).toBe("original");
+            return;
+          }
           if (state === "appeared") {
             expect(yield* fs.readFileString(target)).toBe("new file");
             return;

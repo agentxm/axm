@@ -475,6 +475,55 @@ export const prepareTypedObservabilityFixtures = Effect.fnUntraced(function* (op
       verify: publicationVerification(publicationRegistry),
     });
     if (kind === "hooks") {
+      add(
+        "hooks/install-with-configuration",
+        "hooks install",
+        [
+          "hooks",
+          "install",
+          reference,
+          "--configuration",
+          '{"label":"selected-value"}',
+          "--accept-execution-changes",
+        ],
+        configured,
+        "registry",
+        {
+          external: sourceState,
+          verify: ({ fixture }) =>
+            Effect.gen(function* () {
+              const stored = yield* Schema.decodeUnknownEffect(
+                Schema.fromJsonString(
+                  Schema.Struct({
+                    hooks: Schema.Record(
+                      Schema.String,
+                      Schema.Struct({
+                        source: Schema.String,
+                        configuration: Schema.Struct({ label: Schema.Literal("selected-value") }),
+                      }),
+                    ),
+                  }),
+                ),
+              )(fs.readFileSync(path.join(fixture.workspace, "axm.json"), "utf8"));
+              const native = fs.readFileSync(
+                path.join(fixture.workspace, ".claude", "settings.json"),
+                "utf8",
+              );
+              if (
+                !stored.hooks[name]?.source.includes(reference) ||
+                !native.includes("selected-value")
+              )
+                return yield* fixtureFailure(
+                  "Hook installation failed to retain its declared source and project its selected configuration.",
+                );
+              return {
+                assertions: [
+                  "The stored Hook source and configured label agree with its native projection",
+                ],
+              };
+            }),
+        },
+      );
       addInstalled("configure", [
         "hooks",
         "configure",

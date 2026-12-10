@@ -283,70 +283,103 @@ it("a live reader needs a matching physical cause even after its tracing owner o
   });
 });
 
-it("binds a file-version check to the admitted bytes, the settling unit's own read and its durable write", () => {
-  const input = "<workspace>/settings";
-  const work = makeFirstWorkRecorder(() => undefined);
-  const captured: FirstWorkContext = {
-    scope: 2,
-    holder: true,
-    nativeStatus: "success",
-    version: 0,
-  };
-  const caller: FirstWorkContext = {
-    ...captured,
-    scope: 3,
-    unit: "write",
-    closure: "grant",
-    boundPort: true,
-    port: 7,
-    versionSourcePort: 1,
-    mutationIndex: 0,
-  };
-  const probe = (context: FirstWorkContext) => {
-    work.metadata("promises.stat", input, "bigint", "version", context);
-    work.metadata("promises.access", input, "4", "readable", context);
-  };
-  probe(captured);
-  work.material(input, "settings", 10);
-  probe({ ...caller, contentGuard: "before" });
-  work.material(input, "settings", 12);
-  probe({ ...caller, contentGuard: "after" });
-  const admitted: NativePayloadWitness = {
-    target: input,
-    operation: "readFile",
-    holder: true,
-    unexplained: false,
-    outcome: "present",
-    admission: "gate",
-    ordinal: 10,
-    scope: { id: 2 },
-  };
-  const acquired: NativePayloadWitness = {
-    target: input,
-    operation: "readFile",
-    holder: true,
-    unexplained: false,
-    outcome: "present",
-    unit: "write",
-    closure: "grant",
-    ordinal: 12,
-    scope: { id: 3 },
-    mutation: 0,
-    sequence: 0,
-  };
-  const cause = (before: NativePayloadWitness, after: NativePayloadWitness, closure: string) =>
-    reconcileFirstWork(
-      work.rows(),
-      [{ operation: "rename", targets: ["staged", "output"], unit: "write", closure }],
-      [before, after],
-    ).causes["selected-file-version-before-a-settling-unit-read-its-own-current-bytes"] ?? 0;
-  expect(cause(admitted, acquired, "grant")).toBe(2);
-  expect(cause({ ...admitted, admission: undefined }, acquired, "grant")).toBe(0);
-  expect(cause(admitted, { ...acquired, ordinal: 11 }, "grant")).toBe(0);
-  expect(cause(admitted, { ...acquired, target: "other" }, "grant")).toBe(0);
-  expect(cause(admitted, { ...acquired, unexplained: true }, "grant")).toBe(0);
-  expect(cause(admitted, acquired, "sibling")).toBe(0);
-});
+it.each(["workspace reader", "rollback journal"] as const)(
+  "binds a %s file-version check to the admitted bytes, the unit's own read and its durable write",
+  (authority) => {
+    const input = "<workspace>/settings";
+    const work = makeFirstWorkRecorder(() => undefined);
+    const captured: FirstWorkContext = {
+      scope: 2,
+      holder: true,
+      nativeStatus: "success",
+      version: 0,
+    };
+    const caller: FirstWorkContext = {
+      ...captured,
+      ...(authority === "workspace reader"
+        ? { scope: 3, boundPort: true, port: 7 }
+        : {
+            scope: undefined,
+            port: 1,
+            snapshotStage: "capture" as const,
+            documentUse: "rollback" as const,
+            snapshotClaim: "lease",
+            documentClaim: "lease",
+            snapshotEntry: input,
+            savedEntry: input,
+            savedFileAt: 9,
+          }),
+      unit: "write",
+      closure: "grant",
+      versionSourcePort: 1,
+      mutationIndex: 0,
+    };
+    const probe = (context: FirstWorkContext) => {
+      work.metadata("promises.stat", input, "bigint", "version", context);
+      work.metadata("promises.access", input, "4", "readable", context);
+    };
+    probe(captured);
+    work.material(input, "settings", 10);
+    probe({ ...caller, contentGuard: "before" });
+    work.material(input, "settings", 12);
+    probe({ ...caller, contentGuard: "after" });
+    const admitted: NativePayloadWitness = {
+      target: input,
+      operation: "readFile",
+      holder: true,
+      unexplained: false,
+      outcome: "present",
+      admission: "gate",
+      ordinal: 10,
+      scope: { id: 2 },
+    };
+    const acquired: NativePayloadWitness = {
+      target: input,
+      operation: "readFile",
+      holder: true,
+      unexplained: false,
+      outcome: "present",
+      unit: "write",
+      closure: "grant",
+      ordinal: 12,
+      ...(caller.scope === undefined ? {} : { scope: { id: caller.scope } }),
+      mutation: 0,
+      sequence: 0,
+    };
+    const cause = (
+      before: NativePayloadWitness,
+      after: NativePayloadWitness,
+      closure: string,
+      rows: readonly FirstWorkRow[] = work.rows(),
+    ) =>
+      reconcileFirstWork(
+        rows,
+        [{ operation: "rename", targets: ["staged", "output"], unit: "write", closure }],
+        [before, after],
+      ).causes["selected-file-version-before-a-settling-unit-read-its-own-current-bytes"] ?? 0;
+    expect(cause(admitted, acquired, "grant")).toBe(2);
+    expect(cause({ ...admitted, admission: undefined }, acquired, "grant")).toBe(0);
+    expect(cause(admitted, { ...acquired, ordinal: 11 }, "grant")).toBe(0);
+    expect(cause(admitted, { ...acquired, target: "other" }, "grant")).toBe(0);
+    expect(cause(admitted, { ...acquired, unexplained: true }, "grant")).toBe(0);
+    expect(cause(admitted, acquired, "sibling")).toBe(0);
+    if (authority === "rollback journal") {
+      for (const changed of [
+        { savedEntry: "neighbor" },
+        { savedFileAt: 1 },
+        { snapshotClaim: "different lease" },
+        { port: 2 },
+      ]) {
+        const rows = work
+          .rows()
+          .map((row) =>
+            row.context.snapshotStage ? { ...row, context: { ...row.context, ...changed } } : row,
+          );
+        expect(cause(admitted, acquired, "grant", rows)).toBe(0);
+      }
+    }
+  },
+);
 
 it("sync confirmation must reread the prepared native input in a distinct capture of the same invocation", () => {
   const evidence = (change: Partial<FirstWorkContext>) => {

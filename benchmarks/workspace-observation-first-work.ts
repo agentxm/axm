@@ -678,12 +678,28 @@ const guardedReadsAfterAdmission = (
       continue;
     const before = prior.row.context;
     const after = row.context;
+    // The rollback journal reads on its physical port. Its completed private
+    // copy supplies the boundary for this read without a workspace read scope.
+    const copiedSource =
+      before.scope === undefined &&
+      before.port !== undefined &&
+      before.port === before.versionSourcePort &&
+      before.snapshotStage === "capture" &&
+      before.documentUse === "rollback" &&
+      before.snapshotClaim !== undefined &&
+      before.snapshotClaim === before.documentClaim &&
+      before.snapshotClaim === after.snapshotClaim &&
+      before.snapshotEntry === row.input &&
+      before.savedEntry === row.input &&
+      after.savedEntry === row.input &&
+      before.savedFileAt !== undefined &&
+      before.savedFileAt === after.savedFileAt &&
+      event.ordinal < before.savedFileAt;
     if (
       !after.unit ||
       !after.closure ||
       !before.holder ||
-      before.scope === undefined ||
-      !before.boundPort ||
+      !((before.scope !== undefined && before.boundPort) || copiedSource) ||
       before.port !== after.port ||
       before.versionSourcePort === undefined ||
       before.versionSourcePort !== after.versionSourcePort ||

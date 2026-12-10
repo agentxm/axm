@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { afterEach, beforeEach } from "vitest";
 import { extensionName, handle } from "../testing.js";
-import { selectCanonicalTreeForReuse } from "./canonical-observation.js";
+import { selectCanonicalTreeForReuse, type RequestedCanonicalRef } from "../index.js";
 import type { LockEntry } from "./lock-entry.js";
 import { computeMaterializedTreeIntegrity } from "./materialized-tree.js";
 
@@ -19,6 +19,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("accepted canonical reu
   });
   afterEach(() => nodeFs.rmSync(root, { recursive: true, force: true }));
 
+  const requested: RequestedCanonicalRef = { refType: "local", name: "review" };
   const decide = (force: boolean) =>
     Effect.gen(function* () {
       const canonicalPath = nodePath.join(root, "review");
@@ -33,7 +34,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("accepted canonical reu
       };
       const inspect = selectCanonicalTreeForReuse({
         canonicalPath,
-        requested: { refType: "local", name: "review" },
+        requested,
         accepted: Option.some(accepted),
         force,
       });

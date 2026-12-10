@@ -19,7 +19,7 @@ import { LOCKFILE_VERSION, type RuleLockEntry } from "../desired/lockfile/schema
 import { emitLockfileToml } from "../desired/lockfile/toml.js";
 import { exactVersion, extensionName, handle, storedLockfileFixture } from "../testing.js";
 import { WorkspaceLayerTest } from "../testing.js";
-import { DesiredStateWriter, type DesiredStateWriterService } from "./desired-state-writer.js";
+import { DesiredStateWriter, type DesiredStateWriterService } from "../index.js";
 import { McpSourceKey } from "./mcp-source-identity.js";
 import { TEST_TREE_INTEGRITY, makeRegistryMcpServerLockEntry } from "./test-stubs.js";
 

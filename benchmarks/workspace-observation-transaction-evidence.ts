@@ -569,6 +569,15 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
           ),
         ),
       ),
+      ...[false, true].map((replay) =>
+        checks(
+          kernel("settlement/runtime-directories.test.ts"),
+          `an exclusive child keeps the selected workspace root, replay the previous root identity: ${replay}`,
+          "different-decisions",
+          "correctness",
+          "repeat-cause",
+        ),
+      ),
       ...["unchanged", "replaced parent", "competing workspace", "competing leaf"].map((mode) =>
         checks(
           kernel("settlement/runtime-directories.test.ts"),

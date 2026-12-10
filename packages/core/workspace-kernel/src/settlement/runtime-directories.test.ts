@@ -6,6 +6,7 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import {
   captureContainerIdentity,
+  admitDirectoryCreation,
   NativeEntryRemoval,
   resolveNativeReferent,
 } from "../locations/index.js";
@@ -119,6 +120,46 @@ describe("empty runtime directory removal", () => {
 });
 
 describe("runtime directory proof", () => {
+  it.effect.each([false, true])(
+    "an exclusive child keeps the selected workspace root, replay the previous root identity: %s",
+    (replay) =>
+      Effect.gen(function* () {
+        const { fs, path, root: fixtureRoot } = yield* fixture;
+        const root = path.join(fixtureRoot, "workspace");
+        const original = path.join(fixtureRoot, "original");
+        const child = path.join(root, ".axm");
+        yield* fs.makeDirectory(root);
+        const prior = yield* fs.lstat(root);
+        const selected = yield* captureContainerIdentity({ nativeRoot: root, target: root });
+        yield* fs.rename(root, original);
+        yield* fs.makeDirectory(root);
+        yield* fs.writeFileString(path.join(root, "neighbor"), "preserve");
+        const current = yield* fs.lstat(root);
+        expect(current.ino).not.toEqual(prior.ino);
+        const checked: string[] = [];
+        const port: FileSystem.FileSystem = {
+          ...fs,
+          lstat: (file) =>
+            Effect.suspend(() => {
+              if (file === root) {
+                checked.push(file);
+                if (replay) return Effect.succeed(prior);
+              }
+              return fs.lstat(file);
+            }),
+        };
+        const allowed = yield* admitDirectoryCreation(child, root, root, selected).pipe(
+          Effect.provideService(FileSystem.FileSystem, port),
+        );
+        if (allowed) yield* fs.makeDirectory(child);
+        expect(checked).toEqual([root]);
+        expect(allowed).toBe(replay);
+        expect(yield* fs.exists(child)).toBe(replay);
+        expect(yield* fs.readDirectory(original)).toEqual([]);
+        expect(yield* fs.readFileString(path.join(root, "neighbor"))).toBe("preserve");
+      }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+
   it.effect.each([
     "unchanged",
     "replaced parent",

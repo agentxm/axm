@@ -44,6 +44,11 @@ export interface NativeEntryAddress {
   readonly links: string | undefined;
 }
 
+// A live filesystem observation belongs to this selection. Spreading or comparing
+// address values must not copy the observation or include timestamps in equality.
+const withEntryInfo = (address: NativeEntryAddress, info: FileSystem.File.Info | undefined) =>
+  Object.defineProperty(address, nativeEntryInfo, { value: info });
+
 const notFound = (error: PlatformError.PlatformError): boolean => error.reason._tag === "NotFound";
 
 /** A captured filesystem owns this spelling prefix; resolution must stay inside its read capability. */
@@ -386,17 +391,19 @@ export const resolveNativeEntry = (
 
 /** `resolveNativeEntry`, keeping the followed stat that produced the address. */
 const ordinaryEntry = (spelling: string, info: FileSystem.File.Info): ObservedNativeEntry => ({
-  address: {
-    [nativeEntryInfo]: info,
-    lexicalPath: spelling,
-    entryPath: spelling,
-    referentPath: spelling,
-    kind: info.type === "File" ? "file" : info.type === "Directory" ? "directory" : "other",
-    linkTarget: undefined,
-    device: info.dev.toString(),
-    inode: Option.getOrUndefined(nativeInode(info)),
-    links: Option.getOrUndefined(Option.map(info.nlink, String)),
-  },
+  address: withEntryInfo(
+    {
+      lexicalPath: spelling,
+      entryPath: spelling,
+      referentPath: spelling,
+      kind: info.type === "File" ? "file" : info.type === "Directory" ? "directory" : "other",
+      linkTarget: undefined,
+      device: info.dev.toString(),
+      inode: Option.getOrUndefined(nativeInode(info)),
+      links: Option.getOrUndefined(Option.map(info.nlink, String)),
+    },
+    info,
+  ),
   referent: Option.some(observeNativeReferent(info)),
 });
 
@@ -509,15 +516,17 @@ const observeEntry = (
           directory.value.address.inode === inode.value
         ) {
           return {
-            address: {
-              ...directory.value.address,
-              [nativeEntryInfo]: Option.getOrUndefined(entry),
-              lexicalPath,
-              entryPath: canonicalEntry,
-              kind: "symlink",
-              linkTarget: link.value,
-              links: Option.getOrUndefined(Option.map(info.value.nlink, String)),
-            },
+            address: withEntryInfo(
+              {
+                ...directory.value.address,
+                lexicalPath,
+                entryPath: canonicalEntry,
+                kind: "symlink",
+                linkTarget: link.value,
+                links: Option.getOrUndefined(Option.map(info.value.nlink, String)),
+              },
+              Option.getOrUndefined(entry),
+            ),
             referent: Option.some(observeNativeReferent(info.value)),
           };
         }
@@ -530,29 +539,31 @@ const observeEntry = (
         : entryPath;
     const inode = Option.isSome(info) ? nativeInode(info.value) : Option.none<string>();
     return {
-      address: {
-        [nativeEntryInfo]: Option.getOrUndefined(entry),
-        lexicalPath,
-        // Referent resolution supplies observed spelling for existing non-links, including case aliases.
-        entryPath:
-          Option.isNone(link) && referentPath !== undefined ? referentPath : canonicalEntry,
-        referentPath,
-        kind: Option.isSome(link)
-          ? "symlink"
-          : Option.isNone(info)
-            ? "absent"
-            : info.value.type === "File"
-              ? "file"
-              : info.value.type === "Directory"
-                ? "directory"
-                : "other",
-        linkTarget: Option.getOrUndefined(link),
-        device: Option.isSome(info) ? info.value.dev.toString() : undefined,
-        inode: Option.getOrUndefined(inode),
-        links: Option.isSome(info)
-          ? Option.getOrUndefined(Option.map(info.value.nlink, String))
-          : undefined,
-      },
+      address: withEntryInfo(
+        {
+          lexicalPath,
+          // Referent resolution supplies observed spelling for existing non-links, including case aliases.
+          entryPath:
+            Option.isNone(link) && referentPath !== undefined ? referentPath : canonicalEntry,
+          referentPath,
+          kind: Option.isSome(link)
+            ? "symlink"
+            : Option.isNone(info)
+              ? "absent"
+              : info.value.type === "File"
+                ? "file"
+                : info.value.type === "Directory"
+                  ? "directory"
+                  : "other",
+          linkTarget: Option.getOrUndefined(link),
+          device: Option.isSome(info) ? info.value.dev.toString() : undefined,
+          inode: Option.getOrUndefined(inode),
+          links: Option.isSome(info)
+            ? Option.getOrUndefined(Option.map(info.value.nlink, String))
+            : undefined,
+        },
+        Option.getOrUndefined(entry),
+      ),
       referent: Option.map(info, observeNativeReferent),
     };
   });

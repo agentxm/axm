@@ -70,10 +70,31 @@ export const confirmedCandidateAdmissions = (
   >();
   const checkedCount = new Map<number, number>();
   const first = new Map<string, number>();
+  const preparation = new Map<string, number>();
+  const selection = (row: FirstWorkRow, scope: number | undefined) =>
+    JSON.stringify([
+      row.context.readExecution,
+      scope,
+      operand(row),
+      row.result,
+      row.context.nativeStatus,
+      nativeOrigin(row),
+    ]);
   const frameCounts = new Map<string, number>();
   for (const event of events) {
     const { row, ordinal } = event;
     const c = row.context;
+    if (
+      row.kind === "metadata" &&
+      !c.holder &&
+      c.active &&
+      c.observations &&
+      c.scope !== undefined &&
+      c.readExecution
+    ) {
+      const key = selection(row, c.scope);
+      if (!preparation.has(key)) preparation.set(key, ordinal);
+    }
     if (
       row.kind === "metadata" &&
       c.holder &&
@@ -184,8 +205,7 @@ export const confirmedCandidateAdmissions = (
       !source ||
       !match ||
       a.readExecution !== match.seal.frame.row.context.readExecution ||
-      b.candidateProof !== match.seal.frame.row.context.candidateFrame?.id ||
-      !prior.ordinals.some((n) => n < match.seal.frame.ordinal)
+      b.candidateProof !== match.seal.frame.row.context.candidateFrame?.id
     )
       return false;
     // File status can precede reading that exact selected material. Other
@@ -196,6 +216,7 @@ export const confirmedCandidateAdmissions = (
       a.candidateProof === match.seal.frame.row.context.candidateProof;
     if (
       (earlierRead || earlierSeal) &&
+      prior.ordinals.some((n) => n < match.seal.frame.ordinal) &&
       match.seal.files.has(source) &&
       /(?:^|\.)lstat(?:Sync)?$/iu.test(row.operation) &&
       ordinal < match.checked.ordinal
@@ -203,10 +224,25 @@ export const confirmedCandidateAdmissions = (
       return true;
     const origin = nativeOrigin(prior),
       domainAt = match.seal.domainAt;
+    // An independent preflight between sealing and lock acquisition can observe the
+    // operand again. The locked reader still has to validate its own original
+    // selection. Match that observation to the seal's scope and domain digest.
+    const sealed = match.seal.frame.row.context;
+    const selectedAt = preparation.get(selection(row, sealed.scope));
+    const interveningPreflight =
+      a.scope !== sealed.scope &&
+      a.freshBoundary === "verification" &&
+      a.syncConfirmation !== undefined &&
+      a.syncPreparation !== undefined &&
+      a.syncPreparation === sealed.syncPreparation &&
+      selectedAt !== undefined &&
+      domainAt !== undefined &&
+      selectedAt < domainAt &&
+      prior.ordinals.some((n) => match.seal.frame.ordinal < n && n < ordinal);
     return (
       !!earlierRead &&
       domainAt !== undefined &&
-      prior.ordinals.some((n) => n < domainAt) &&
+      (prior.ordinals.some((n) => n < domainAt) || interveningPreflight) &&
       match.checked.ordinal < ordinal &&
       !!origin &&
       origin === nativeOrigin(row)

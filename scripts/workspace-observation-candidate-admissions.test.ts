@@ -6,7 +6,7 @@ import type { FirstWorkContext } from "../benchmarks/workspace-observation-first
 import type { NativePayloadWitness } from "../benchmarks/workspace-observation-derived-inputs.js";
 
 it("a candidate rechecks a native operand once under the holder that read its sealed files", () => {
-  const attempt = (change = "") => {
+  const attempt = (change = "", withPreflight = false) => {
     const file = "<workspace>/axm.json",
       alias = "<workspace>/.agents/hooks.json";
     let at: FirstWorkContext = {
@@ -15,6 +15,7 @@ it("a candidate rechecks a native operand once under the holder that read its se
       observations: true,
       scope: 1,
       readExecution: "preparing",
+      syncPreparation: "sync",
       nativeOrigin: "inspect-alias[1]",
       nativeStatus: "ENOENT",
     };
@@ -41,7 +42,13 @@ it("a candidate rechecks a native operand once under the holder that read its se
       );
     };
     const bytes = Buffer.from('{"agents":[]}');
-    work.metadata("lstat", alias, "", "ENOENT", at);
+    work.metadata(
+      "lstat",
+      change === "never selected" ? alias + "-other" : alias,
+      "",
+      "ENOENT",
+      at,
+    );
     const domain = digest("the returned native config observations");
     at = {
       ...at,
@@ -67,6 +74,20 @@ it("a candidate rechecks a native operand once under the holder that read its se
       change === "unobserved domain" ? "0".repeat(64) : domain,
     );
     if (change === "ambiguous preparation") digest('{"name":"other","jobs":[]}', "\0", material);
+    if (withPreflight) {
+      work.metadata("lstat", alias, "", "ENOENT", {
+        holder: false,
+        active: true,
+        observations: true,
+        scope: 3,
+        readExecution: "preparing",
+        syncPreparation: change === "other preflight" ? "other" : "sync",
+        syncConfirmation: "preflight",
+        freshBoundary: "verification",
+        nativeStatus: "ENOENT",
+        nativeOrigin: "inspect-alias[3]",
+      });
+    }
     at = {
       holder: true,
       scope: 2,
@@ -121,7 +142,7 @@ it("a candidate rechecks a native operand once under the holder that read its se
     const check = confirmedCandidateAdmissions(events, payloads);
     const operand = (path: string) =>
       events.filter(({ row }) => row.kind === "metadata" && row.input === path);
-    const [prior, next, extra] = operand(alias),
+    const [prior, next, extra] = operand(alias).slice(-3),
       [raw, admitted] = operand(file);
     if (!prior || !next || !extra || !raw || !admitted)
       throw new Error("missing native observations");
@@ -145,6 +166,15 @@ it("a candidate rechecks a native operand once under the holder that read its se
     };
   };
   expect(attempt()).toEqual({ selected: [true, false], material: true, digests: [true] });
+  expect(attempt("", true).selected).toEqual([true, false]);
+  for (const change of [
+    "never selected",
+    "other reader",
+    "other preflight",
+    "changed bytes",
+    "different plan",
+  ])
+    expect(attempt(change, true).selected, change).toEqual([false, false]);
   for (const change of [
     "different preparation",
     "ambiguous preparation",

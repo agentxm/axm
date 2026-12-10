@@ -1946,6 +1946,49 @@ it("attributes a native verification only to the same selected Skill link physic
       ),
     ).toBe(false);
 
+  const rootStamp = {
+    port: 1,
+    contentGuard: "before-list" as const,
+    version: 2,
+    directoryReads: 1,
+    mutationIndex: 1,
+  };
+  const rootBefore = row("stat", "<workspace>/", 3, rootStamp);
+  const rootAfter = row("stat", "<workspace>/", 19, {
+    ...rootStamp,
+    ...verify,
+    active: true,
+    observations: true,
+    layoutNamespace: "confirmed",
+    namespaceProbe: "version",
+    namespaceSourcePort: 1,
+  });
+  const rootChecks = [publish, selected, compare, verifiedLink];
+  const root = observedSkillWork(rootChecks, renames).closure;
+  expect(root(rootBefore, rootAfter, 19)).toBe(true);
+  expect(root(rootBefore, rootAfter, 19)).toBe(false);
+  for (const missing of rootChecks) {
+    expect(
+      observedSkillWork(
+        rootChecks.filter((r) => r !== missing),
+        renames,
+      ).closure(rootBefore, rootAfter, 19),
+    ).toBe(false);
+  }
+  for (const altered of [
+    { namespaceSourcePort: 2 },
+    { directoryReads: 2 },
+    { mutationIndex: 2 },
+    { nativeStatus: "EACCES" },
+  ]) {
+    expect(
+      observedSkillWork(rootChecks, renames).closure(
+        rootBefore,
+        { ...rootAfter, context: { ...rootAfter.context, ...altered } },
+        19,
+      ),
+    ).toBe(false);
+  }
   const match = observedSkillWork(facts).closure;
   expect(match(before, after, 20)).toBe(true);
   expect(match(before, after, 20)).toBe(false);

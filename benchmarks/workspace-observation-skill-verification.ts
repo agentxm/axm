@@ -201,12 +201,41 @@ const verifiedSkillLinks = (
     )
       return false;
     let check: string;
-    if (input === "<home>/.axm/workspace/axm.json") {
+    const link = retainedLinks.get(
+      JSON.stringify([verification, b.acceptedComparison, b.mutationIndex]),
+    );
+    if (input === "<workspace>/") {
+      // The command's live inventory precedes its accepted package decision. An independent
+      // verifier must confirm the root still names the containers of the retained link.
+      if (
+        (op !== "stat" && op !== "access") ||
+        link === undefined ||
+        ordinal >= link ||
+        a.contentGuard !== "before-list" ||
+        b.contentGuard !== "before-list" ||
+        a.scope !== undefined ||
+        owner(before) !== owner(after) ||
+        !b.active ||
+        !b.observations ||
+        b.layoutNamespace !== "confirmed" ||
+        !b.namespaceProbe ||
+        a.port === undefined ||
+        a.port !== b.port ||
+        b.namespaceSourcePort !== a.port ||
+        a.version === undefined ||
+        a.version !== b.version ||
+        a.directoryReads === undefined ||
+        a.directoryReads !== b.directoryReads ||
+        a.mutationIndex !== b.mutationIndex ||
+        a.nativeStatus !== "success" ||
+        b.nativeStatus !== "success" ||
+        before.result !== after.result
+      )
+        return false;
+      check = JSON.stringify([verification, input, op]);
+    } else if (input === "<home>/.axm/workspace/axm.json") {
       // Inherited settings decide which native links are required. Another writer
       // can create the file after the accepted row is confirmed.
-      const link = retainedLinks.get(
-        JSON.stringify([verification, b.acceptedComparison, b.mutationIndex]),
-      );
       if (
         op !== "stat" ||
         link === undefined ||

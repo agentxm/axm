@@ -882,7 +882,7 @@ describe("Post-write verification outcomes", () => {
     },
   );
 
-  const redirectedSkill = (boundary: "placement" | "accepted row") => {
+  const redirectedSkill = (boundary: "placement" | "accepted row", replaceParent = false) => {
     const workspace = makeSyncFixture({
       settings: {
         owner: "@acme",
@@ -915,7 +915,15 @@ describe("Post-write verification outcomes", () => {
         if (boundary === "accepted row")
           expect(span.attributes.get("axm.accepted-row.comparison")).toBe("unchanged");
         replaced = true;
-        fs.unlinkSync(native);
+        if (replaceParent) {
+          fs.renameSync(
+            nodePath.join(workspace.root, ".claude"),
+            nodePath.join(workspace.root, "prior-claude"),
+          );
+          fs.mkdirSync(nodePath.dirname(native), { recursive: true });
+        } else {
+          fs.unlinkSync(native);
+        }
         fs.symlinkSync(foreign, native, "dir");
       }
     };
@@ -968,6 +976,11 @@ describe("Post-write verification outcomes", () => {
             });
             if (boundary === "placement") expect(inventory).toBe(true);
             expect(fs.readlinkSync(native)).toBe(foreign);
+            if (replaceParent) {
+              const original = nodePath.join(workspace.root, "prior-claude/skills/review");
+              expect(fs.lstatSync(original).isSymbolicLink()).toBe(true);
+              expect(fs.readlinkSync(original)).not.toBe(foreign);
+            }
             expect(fs.readFileSync(nodePath.join(foreign, "SKILL.md"), "utf8")).toBe("# Outside\n");
           }),
         ),
@@ -977,6 +990,10 @@ describe("Post-write verification outcomes", () => {
   it.effect(
     "a restore independently checks a retained native Skill link redirected after the accepted row comparison",
     () => redirectedSkill("accepted row"),
+  );
+  it.effect(
+    "a restore refuses a native namespace replaced after its package row was confirmed and preserves both directories",
+    () => redirectedSkill("accepted row", true),
   );
   it.effect(
     "a restore's ownership inventory reopens a retained native Skill link redirected after placement",

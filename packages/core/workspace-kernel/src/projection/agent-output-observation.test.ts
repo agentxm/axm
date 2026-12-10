@@ -213,9 +213,18 @@ describe("authored skill exclusion", () => {
           desired: false,
         });
         expect(lists.filter((entry) => entry === dormant)).toHaveLength(1);
+        reads.length = 0;
+        const selected = yield* observeAgentOutputs({ ...inputs, types: ["skill"] }).pipe(
+          Effect.provideService(FileSystem.FileSystem, observed),
+        );
+        expect(reads).not.toContain(settings);
         const complete = yield* observeAgentOutputs(inputs).pipe(
           Effect.provideService(FileSystem.FileSystem, observed),
         );
+        expect(selected.outputs).toEqual(
+          complete.outputs.filter((output) => output.extensionType === "skill"),
+        );
+        expect(selected.diagnostics).toEqual([]);
         expect(reads).toContain(settings);
         expect(complete.diagnostics.some((entry) => entry.address.path === settings)).toBe(true);
         yield* fs.remove(skill);

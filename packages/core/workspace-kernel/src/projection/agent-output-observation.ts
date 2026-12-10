@@ -53,6 +53,8 @@ import {
 } from "@agentxm/extension-model/unstable/agent-capabilities";
 import {
   ExtensionNameSchema,
+  PER_AGENT_EXTENSION_TYPES,
+  type ExtensionType,
   type PerAgentType,
 } from "@agentxm/extension-model/unstable/extensions/common";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
@@ -106,6 +108,9 @@ export interface AgentOutputInventory {
 }
 
 export interface ObserveAgentOutputsArgs {
+  /** Only these kinds contribute observations to a named-subject request. Every agent
+   * and potential claimant for each requested kind still participates. */
+  readonly types?: ReadonlyArray<ExtensionType>;
   readonly workspaceRoot: string;
   readonly nativeDirectoryInputs: NativeDirectoryInputs;
   readonly scope: WorkspaceScope;
@@ -608,9 +613,9 @@ export const observeNamedSubagentOutputs = (args: {
     return outputs.filter((output) => output.ownership === "owned");
   });
 
-/** Observe every known agent output without writing to the workspace. */
 const loadAgentOutputs = (
   args: ObserveAgentOutputsArgs,
+  kinds: ReadonlySet<PerAgentType>,
 ): Effect.Effect<
   AgentOutputInventory,
   Config.ConfigError,
@@ -621,26 +626,29 @@ const loadAgentOutputs = (
     const path = yield* Path.Path;
     const agentRepo = yield* CodingAgentRepository;
     const agents = yield* agentRepo.all;
-    const { outputs, ...skillLocations } = yield* loadSkillOutputs(
-      { ...args, expectedSkills: args.expectedNames.skill },
-      agents,
-    );
+    const skill = kinds.has("skill")
+      ? yield* loadSkillOutputs({ ...args, expectedSkills: args.expectedNames.skill }, agents)
+      : undefined;
+    const outputs: AgentOutputObservation[] = [...(skill?.outputs ?? [])];
     const diagnostics: Array<NativeConfigObservationDiagnostic> = [];
-    outputs.push(
-      ...(yield* loadSubagentOutputs(
-        { ...args, desiredNames: args.expectedNames.subagent },
-        agents,
-      )),
-    );
+    if (kinds.has("subagent"))
+      outputs.push(
+        ...(yield* loadSubagentOutputs(
+          { ...args, desiredNames: args.expectedNames.subagent },
+          agents,
+        )),
+      );
 
     const capabilityAgentIds = CAPABILITY_AGENTS.map(({ id }) => id);
-    const managedMcpServers = yield* collectNativeAgentMcpServers({
-      workspaceRoot: args.workspaceRoot,
-      nativeDirectoryInputs: args.nativeDirectoryInputs,
-      scope: args.scope,
-      agentIds: capabilityAgentIds,
-      declaredMcpNames: args.declaredMcpNames,
-    });
+    const managedMcpServers = kinds.has("mcp-server")
+      ? yield* collectNativeAgentMcpServers({
+          workspaceRoot: args.workspaceRoot,
+          nativeDirectoryInputs: args.nativeDirectoryInputs,
+          scope: args.scope,
+          agentIds: capabilityAgentIds,
+          declaredMcpNames: args.declaredMcpNames,
+        })
+      : { servers: [], diagnostics: [] };
     diagnostics.push(...managedMcpServers.diagnostics);
     const mcpGroups = new Map<
       string,
@@ -693,7 +701,7 @@ const loadAgentOutputs = (
         readonly resolutionFailure?: NativeLocationError;
       }
     >();
-    const hookReaders = CAPABILITY_AGENTS.flatMap((agent) => {
+    const hookReaders = (kinds.has("hook") ? CAPABILITY_AGENTS : []).flatMap((agent) => {
       const native = agent.capabilities.hook.native;
       if (!("locations" in native)) return [];
       const declarations: ReadonlyArray<NativeConfigReadLocation> = native.locations;
@@ -811,7 +819,7 @@ const loadAgentOutputs = (
       outputs,
       ownedResidue: outputs.filter((output) => output.ownership === "owned" && !output.desired),
       unownedFootprints: outputs.filter((output) => output.ownership === "unowned"),
-      ...skillLocations,
+      ...(skill?.skillLocations ? { skillLocations: skill.skillLocations } : {}),
     };
   });
 
@@ -820,11 +828,15 @@ const readInventory = makeWorkspaceObservation<AgentOutputInventory, Config.Conf
 /** Only immutable inventory data is shared. A requested location resolver belongs to its caller. */
 export const observeAgentOutputs = (args: ObserveAgentOutputsArgs) =>
   Effect.gen(function* () {
-    if (args.retainSkillLocations || !(yield* hasWorkspaceObservation))
-      return yield* loadAgentOutputs(args);
+    const kinds = new Set(
+      PER_AGENT_EXTENSION_TYPES.filter((kind) => args.types?.includes(kind) ?? true),
+    );
+    const load = loadAgentOutputs(args, kinds);
+    if (args.retainSkillLocations || !(yield* hasWorkspaceObservation)) return yield* load;
     const repository = yield* CodingAgentRepository;
     const canonical = yield* CanonicalNativePath;
     const key = JSON.stringify([
+      [...kinds],
       args.workspaceRoot,
       args.scope,
       args.nativeDirectoryInputs,
@@ -844,7 +856,7 @@ export const observeAgentOutputs = (args: ObserveAgentOutputsArgs) =>
       args.expectedSkillSources,
       [...args.expectedSubagentNames].sort(),
     ]);
-    return yield* readInventory(key, loadAgentOutputs(args).pipe(Effect.map(freezeWorkspaceValue)));
+    return yield* readInventory(key, load.pipe(Effect.map(freezeWorkspaceValue)));
   });
 
 /**

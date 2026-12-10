@@ -295,6 +295,7 @@ const settleUninstallExtensions: <Execution>(
     );
     const authority = yield* outputAuthority;
     const inventory = yield* observeAgentOutputs({
+      types: projectionSubjects.map((subject) => subject.type),
       nativeDirectoryInputs: location.nativeDirectoryInputs,
       workspaceRoot: location.baseDir,
       scope: location.scope,

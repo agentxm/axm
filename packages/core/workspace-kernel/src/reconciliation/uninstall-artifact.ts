@@ -200,6 +200,7 @@ export const prepareUninstallArtifact = <E = never, R = never>(
     const inventory =
       options?.agentOutputs === undefined
         ? yield* observeAgentOutputs({
+            types: [target.type],
             nativeDirectoryInputs: location.nativeDirectoryInputs,
             workspaceRoot: location.baseDir,
             scope: location.scope,

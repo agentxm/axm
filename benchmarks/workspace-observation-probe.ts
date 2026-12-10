@@ -973,12 +973,15 @@ const recording = <Port extends (...args: never[]) => unknown>(
         targetPath instanceof URL && targetPath.protocol === "file:"
           ? fileURLToPath(targetPath)
           : targetPath;
-      const name =
-        typeof filePath === "string"
-          ? (materialName(path.resolve(filePath)) ?? selectedTreeEntry(path.resolve(filePath)))
-          : undefined;
       const primitive = operation.replace(/^promises\./u, "").replace(/Sync$/u, "");
       const metadata = metadataOperations.has(primitive);
+      // The runtime scratch directory is a stable lock operand. Its children
+      // and payloads remain outside the public workspace material screen.
+      const operandName = metadata ? directoryName : materialName;
+      const name =
+        typeof filePath === "string"
+          ? (operandName(path.resolve(filePath)) ?? selectedTreeEntry(path.resolve(filePath)))
+          : undefined;
       const claimTable =
         primitive === "readFile" && typeof filePath === "string" && claimGrants.isTable(filePath);
       const at =

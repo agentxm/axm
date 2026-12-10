@@ -21,6 +21,7 @@ import {
   CurrentWorkspaceClosure,
   CurrentWorkspaceTransaction,
   protectTransition,
+  resolveClaim,
   selectedWorkspaceEntryPath,
   type ProtectObservation,
 } from "./context.js";
@@ -79,6 +80,27 @@ export const makeRetirementFileDigests = (): ObserveFileDigest => {
       return digest;
     });
 };
+
+/** Select an optional removal once. A transaction authorizes this proposal and
+ * independently verifies the same physical entry after taking its lease. Return
+ * its spelling so the owner can settle receipts even when the entry was absent. */
+export const retireWorkspacePathIfPresent = Effect.fnUntraced(function* (target: string) {
+  const current = Option.getOrUndefined(yield* CurrentWorkspaceTransaction);
+  const fs = yield* FileSystem.FileSystem,
+    path = yield* Path.Path;
+  if (current?.fs === fs && current.path === path) {
+    const entry = yield* resolveClaim(current, target, "entry");
+    if (entry.address.kind !== "absent")
+      yield* retireWorkspacePath(entry, {
+        emptyOnly: false,
+        selected: { fs, path, address: entry.address },
+      });
+    return entry.address.entryPath;
+  }
+  const { address } = yield* resolveObservedNativeEntry(target);
+  if (address.kind !== "absent") yield* retireWorkspacePath(target);
+  return address.entryPath;
+});
 
 /**
  * Removal capability for an owner that has just verified its unit's ownership.

@@ -91,7 +91,7 @@ export const CurrentWorkspaceClosure = ServiceMap.Reference<string | undefined>(
   { defaultValue: () => undefined },
 );
 
-const resolveClaim = (
+export const resolveClaim = (
   context: WorkspaceTransactionContext,
   target: string,
   mutation: "entry" | "content",

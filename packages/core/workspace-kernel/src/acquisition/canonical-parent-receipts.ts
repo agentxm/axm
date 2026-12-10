@@ -1,8 +1,7 @@
 import * as Effect from "effect/Effect";
 
 import { NativeWriteAuthority, prepareNativeParentDirectories } from "../agent-adapters/index.js";
-import { resolveNativeEntry } from "../locations/index.js";
-import { retireWorkspacePath } from "../settlement/index.js";
+import { retireWorkspacePathIfPresent } from "../settlement/index.js";
 import { PackageMaterializationFailed } from "./errors.js";
 
 const parentUnit = (physicalPath: string) =>
@@ -46,11 +45,10 @@ export const prepareCanonicalParents = (args: {
 export const retireCanonicalDirectory = (canonicalPath: string) =>
   Effect.gen(function* () {
     const authority = yield* NativeWriteAuthority;
-    const address = yield* resolveNativeEntry(canonicalPath);
-    if (address.kind !== "absent") yield* retireWorkspacePath(canonicalPath);
+    const entryPath = yield* retireWorkspacePathIfPresent(canonicalPath);
     yield* authority.retireCreatedDirectories({
       path: canonicalPath,
-      unit: parentUnit(address.entryPath),
+      unit: parentUnit(entryPath),
     });
   }).pipe(
     Effect.mapError(

@@ -36,7 +36,7 @@ export {
 } from "./context.js";
 export { makeReceiptStoreMutation } from "./receipt-store.js";
 export { retireCopiedDirectory } from "./retire-copied-directory.js";
-export { retireWorkspacePath } from "./retirement.js";
+export { retireWorkspacePath, retireWorkspacePathIfPresent } from "./retirement.js";
 
 export {
   WorkspaceFileWriteLocks,

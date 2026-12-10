@@ -27,6 +27,7 @@ import {
   makeFootprintRecorder,
   protectWorkspacePath,
   retireWorkspacePath,
+  retireWorkspacePathIfPresent,
 } from "./index.js";
 
 import { WorkspaceTransactionScopeTest } from "./testing.js";
@@ -430,6 +431,53 @@ describe("retirement after a foreign change since protection", () => {
         expect(yield* fs.readLink(target)).toBe("foreign");
         expect((yield* fs.lstat(target)).ino).not.toEqual((yield* fs.lstat(previous)).ino);
         expect(yield* fs.readFileString(foreign)).toBe("retain");
+        expect(yield* stores).toEqual([]);
+      }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+
+  it.effect.each(["absent", "selected", "replaced"] as const)(
+    "an optional removal settles the selected physical address and preserves a replacement: %s",
+    (mode) =>
+      Effect.gen(function* () {
+        const { fs, path, root, transact, stores } = yield* raceWorkspace;
+        const target = path.join(root, "package"),
+          previous = target + ".previous";
+        if (mode !== "absent") {
+          yield* fs.makeDirectory(target);
+          yield* fs.writeFileString(path.join(target, "owner"), "previous");
+        }
+        let replaced = false;
+        const watching = FileSystem.make({
+          ...fs,
+          lstat: (file) =>
+            fs.lstat(file).pipe(
+              Effect.tap(() =>
+                Effect.gen(function* () {
+                  if (file !== target || mode !== "replaced" || replaced) return;
+                  replaced = true;
+                  yield* fs.rename(target, previous);
+                  yield* fs.makeDirectory(target);
+                  yield* fs.writeFileString(path.join(target, "owner"), "independent");
+                }),
+              ),
+            ),
+        });
+        const result = yield* transact(
+          watching,
+          retireWorkspacePathIfPresent(target).pipe(Effect.result),
+        );
+        if (Exit.isFailure(result)) return yield* Effect.failCause(result.cause);
+        if (mode === "replaced") {
+          expect(result.value).toMatchObject({
+            _tag: "Failure",
+            failure: { cause: "selected-entry-replaced" },
+          });
+          expect(yield* fs.readFileString(path.join(target, "owner"))).toBe("independent");
+          expect(yield* fs.readFileString(path.join(previous, "owner"))).toBe("previous");
+        } else {
+          expect(result.value).toMatchObject({ _tag: "Success", success: target });
+          expect(yield* fs.exists(target)).toBe(false);
+        }
         expect(yield* stores).toEqual([]);
       }).pipe(Effect.scoped, Effect.provide(platform)),
   );

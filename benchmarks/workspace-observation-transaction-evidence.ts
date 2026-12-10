@@ -877,6 +877,11 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
         ...all,
       ),
       checks(
+        kernel("acquisition/copy-directory-observation.test.ts"),
+        "the admitted copy selects current directory members, file sizes and link targets after scratch measurement",
+        ...all,
+      ),
+      checks(
         kernel("acquisition/canonical-directory.test.ts"),
         "a self-copy validates its current canonical bytes from the single integrity walk",
         ...all,

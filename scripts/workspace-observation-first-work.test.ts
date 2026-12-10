@@ -1,3 +1,4 @@
+import { acquiredCopySelections } from "../benchmarks/workspace-observation-acquired-copy.js";
 import { observeLockDirectoryGrants } from "../benchmarks/workspace-observation-lock-directories.js";
 import {
   reviewedFileSelections,
@@ -38,6 +39,93 @@ import {
   metadataAnswer,
   type FirstWorkRow,
 } from "../benchmarks/workspace-observation-first-work.js";
+
+it("ties the scratch file size to the file actually opened and published by its admitted copy", () => {
+  const tree = "<selected-tree>/root";
+  const file = tree + "/" + createHash("sha256").update("payload").digest("hex").slice(0, 24);
+  const installed = "<workspace>/store/fixture",
+    stage = installed + ".axm-staging";
+  const owner = { unit: "unit", closure: "closure" };
+  const measured: FirstWorkRow = {
+    kind: "metadata",
+    operation: "lstat",
+    input: file,
+    sources: [file],
+    options: "opts",
+    result: "status",
+    count: 1,
+    context: {
+      registryStage: "before-acquisition",
+      readExecution: "execution",
+      holder: false,
+      port: 1,
+      nativeStatus: "success",
+    },
+  };
+  const copy: FirstWorkRow = {
+    ...measured,
+    context: {
+      ...measured.context,
+      ...owner,
+      holder: true,
+      mutationIndex: 1,
+      treeOperand: "inode",
+    },
+  };
+  const listing: NativePayloadWitness = {
+    operation: "readdir",
+    target: tree,
+    outcome: "present",
+    unexplained: false,
+    holder: false,
+  };
+  const copyRoot = {
+    ...listing,
+    ...owner,
+    holder: true,
+    treeRoot: true,
+    treeOperand: "inode",
+    sequence: 1,
+  };
+  const open = { ...copyRoot, treeRoot: false, target: file, operation: "open" };
+  const reads = [listing, copyRoot, open];
+  const writes = [
+    { ...owner, operation: "mkdir", targets: [stage] },
+    { ...owner, operation: "chmod", targets: [stage + "/payload"] },
+    { ...owner, operation: "rename", targets: [stage, installed] },
+  ];
+  const accepted = acquiredCopySelections(reads, writes);
+  expect(accepted(measured, copy)).toBe(true);
+  expect(accepted(measured, copy)).toBe(false);
+  for (const missing of [listing, copyRoot, open])
+    expect(
+      acquiredCopySelections(
+        reads.filter((r) => r !== missing),
+        writes,
+      )(measured, copy),
+    ).toBe(false);
+  for (const missing of writes)
+    expect(
+      acquiredCopySelections(
+        reads,
+        writes.filter((r) => r !== missing),
+      )(measured, copy),
+    ).toBe(false);
+  expect(
+    acquiredCopySelections(
+      reads,
+      [writes[0], { ...owner, operation: "chmod", targets: [stage + "/other"] }, writes[2]].filter(
+        (x) => x !== undefined,
+      ),
+    )(measured, copy),
+  ).toBe(false);
+  expect(
+    acquiredCopySelections(reads, writes)(measured, {
+      ...copy,
+      context: { ...copy.context, port: 2 },
+    }),
+  ).toBe(false);
+});
 
 it("requires the completed package rename and the native link that actually points into it", () => {
   const target = "<workspace>/.agents/skills/fixture";

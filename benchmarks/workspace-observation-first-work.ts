@@ -1,3 +1,4 @@
+import { acquiredCopySelections } from "./workspace-observation-acquired-copy.js";
 import { confirmedCandidateAdmissions } from "./workspace-observation-candidate-admissions.js";
 import { confirmedInsertionWrites } from "./workspace-observation-insertion-writes.js";
 import {
@@ -893,6 +894,7 @@ export const reconcileFirstWork = (
   const markerChecks = markerVersionFences(rows);
   const retirementCheck = retirementRouteChecks(rows, mutations);
   const skillWork = nativeSkillWorkEvidence(events);
+  const copiedSource = acquiredCopySelections(payloads, mutations);
   const linkAdmission = publishedLinkAdmissions(events, mutations);
   const reviewedFile = reviewedFileSelections(payloads);
   const acquiredCandidate = confirmedCandidateAdmissions(events, payloadByOrdinal);
@@ -1358,6 +1360,10 @@ export const reconcileFirstWork = (
     }
     if (skillWork.census(prior, row, ordinal)) {
       accountable("confirmed-the-first-versioned-directory-census-after-a-live-link-lookup");
+      continue;
+    }
+    if (copiedSource(prior, row)) {
+      accountable("selected-the-current-measured-scratch-member-for-its-locked-copy");
       continue;
     }
     if (linkAdmission(prior, row, ordinal)) {

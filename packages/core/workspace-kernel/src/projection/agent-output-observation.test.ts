@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as NodeServices from "@effect/platform-node/NodeServices";
+import { NativePlatformTest } from "../locations/testing.js";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as FileSystem from "effect/FileSystem";
@@ -7,9 +7,19 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 
-import { captureCopiedDirectory, captureNativeLocationSet } from "../locations/index.js";
+import {
+  captureCopiedDirectory,
+  captureNativeLocationSet,
+  type NativeEntryRemoval,
+} from "../locations/index.js";
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
-import { resolveProjectWorkspaceLayout, SettingsSchema } from "../workspace-state/index.js";
+import {
+  resolveProjectWorkspaceLayout,
+  SettingsSchema,
+  workspaceQuery,
+} from "../workspace-state/index.js";
+import { WorkspaceStateTest } from "../workspace-state/testing.js";
+import { WorkspaceFileWriteLocksLive } from "../settlement/live.js";
 import { codingAgentFromDescriptor } from "../agent-adapters/index.js";
 
 import {
@@ -106,10 +116,10 @@ const provide = <A, E>(
   effect: Effect.Effect<
     A,
     E,
-    FileSystem.FileSystem | Path.Path | Scope.Scope | CodingAgentRepository
+    FileSystem.FileSystem | Path.Path | Scope.Scope | CodingAgentRepository | NativeEntryRemoval
   >,
 ) =>
-  effect.pipe(Effect.provide(Layer.mergeAll(repositoryLayer, NodeServices.layer)), Effect.scoped);
+  effect.pipe(Effect.provide(Layer.mergeAll(repositoryLayer, NativePlatformTest)), Effect.scoped);
 
 describe("authored skill exclusion", () => {
   it.effect(
@@ -140,6 +150,51 @@ describe("authored skill exclusion", () => {
           const found = yield* observe;
           expect(found.map((row) => row.path)).toContain(path.join(native, "review.md"));
           expect(reads).toContain(native);
+        }),
+      ),
+  );
+  it.effect(
+    "overlapping inventory requests list the same Skill container once in a workspace query",
+    () =>
+      provide(
+        Effect.gen(function* () {
+          const { args, fs, path, root, write } = yield* fixture();
+          yield* write(".adal/skills/unowned/SKILL.md", "unowned skill");
+          const target = path.join(yield* fs.realPath(root), ".adal/skills");
+          const calls: string[] = [];
+          const counted = FileSystem.make({
+            ...fs,
+            readDirectory: (directory, options) =>
+              Effect.suspend(() => {
+                if (path.resolve(directory) === target) calls.push(directory);
+                return fs.readDirectory(directory, options);
+              }),
+          });
+          const state = WorkspaceStateTest({
+            scope: "project",
+            projectRoot: decodeAbsolutePathSync(root),
+            allowUninitialized: true,
+          }).pipe(Layer.provide(WorkspaceFileWriteLocksLive));
+          yield* workspaceQuery(
+            Effect.gen(function* () {
+              const first = yield* observeAgentOutputs({ ...args, types: ["skill"] });
+              expect(first.outputs.some((entry) => entry.entryName === "unowned")).toBe(true);
+              expect(calls).toHaveLength(1);
+              const overlapping = yield* Effect.all(
+                [
+                  observeAgentOutputs(args),
+                  observeAgentOutputs({ ...args, types: ["skill", "subagent"] }),
+                ],
+                { concurrency: 2 },
+              );
+              for (const result of overlapping) {
+                expect(result.outputs.filter((entry) => entry.extensionType === "skill")).toEqual(
+                  first.outputs,
+                );
+              }
+              expect(calls).toHaveLength(1);
+            }),
+          ).pipe(Effect.provide(state), Effect.provideService(FileSystem.FileSystem, counted));
         }),
       ),
   );

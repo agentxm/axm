@@ -133,6 +133,7 @@ export const groupedSkillPlacements = (
   const parents = new Map<string, Set<string>>();
   const selected = new Map<string, number>();
   const admitted = new Set<string>();
+  const movedSources = new Set<string>();
   const first = new Map<string, number>();
   for (const { row, ordinal } of events) {
     const c = row.context,
@@ -207,8 +208,49 @@ export const groupedSkillPlacements = (
           break;
         publishedThrough--;
       }
-      if (publishedPackageAt(writes, publishedThrough, c.unit, c.closure) === root)
+      if (publishedPackageAt(writes, publishedThrough, c.unit, c.closure) === root) {
         admitted.add(id);
+        continue;
+      }
+      // The single retained output can point to a tree this same unit moved.
+      // Check both sides of its actual rename and the failed follow on the link.
+      const relocated = writes.findIndex(
+        (w, i) =>
+          i < index &&
+          w.operation === "rename" &&
+          w.unit === c.unit &&
+          w.closure === c.closure &&
+          w.targets.length === 2 &&
+          w.targets[0] === root,
+      );
+      const to = writes[relocated]?.targets[1];
+      if (!to) continue;
+      const member = c.nativeLinkReferent;
+      const location = to + member.slice(root.length);
+      const beforeMove = events.some(
+        ({ row: earlier }) =>
+          earlier.input === member &&
+          primitive(earlier) === "lstat" &&
+          earlier.context.nativeStatus === "success" &&
+          earlier.context.mutationIndex !== undefined &&
+          earlier.context.mutationIndex <= relocated,
+      );
+      const afterMove = (path: string, op: string, result: string) =>
+        events.some(
+          ({ row: next, ordinal: when }) =>
+            when > ordinal &&
+            subject(next) === id &&
+            next.input === path &&
+            primitive(next) === op &&
+            next.context.nativeStatus === result,
+        );
+      if (
+        beforeMove &&
+        afterMove(target, "stat", "ENOENT") &&
+        afterMove(member, "lstat", "ENOENT") &&
+        afterMove(location, "lstat", "success")
+      )
+        movedSources.add(id);
     }
   }
   return (before: FirstWorkRow, after: FirstWorkRow, ordinal: number) => {
@@ -222,8 +264,7 @@ export const groupedSkillPlacements = (
       earlier < entry &&
       entry < ordinal &&
       first.get(id) === ordinal &&
-      admitted.has(id) &&
-      (parents.get(group(after))?.size ?? 0) > 1 &&
+      ((admitted.has(id) && (parents.get(group(after))?.size ?? 0) > 1) || movedSources.has(id)) &&
       c.skillPlacementTarget?.slice(0, c.skillPlacementTarget.lastIndexOf("/")) === after.input &&
       group(before) === group(after) &&
       before.context.port === c.port &&

@@ -100,6 +100,7 @@ export const FirstWorkContext = Schema.Struct({
   acceptedComparison: Schema.optional(Schema.String),
   documentClaim: Schema.optional(Schema.String),
   directoryStage: Schema.optional(Schema.Literals(["admit", "created", "recorded"])),
+  directoryJournaledAt: Schema.optional(Schema.Int),
   emptyDirectoryPublication: Schema.optional(Schema.Boolean),
   journalClaim: Schema.optional(Schema.String),
   claimRelation: Schema.optional(Schema.Literals(["entry", "ancestor", "marker"])),

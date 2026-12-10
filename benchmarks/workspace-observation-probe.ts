@@ -163,7 +163,7 @@ const savedSnapshots = new Map<
   { readonly entry: string; readonly kind: "file" | "directory"; readonly completed: number }
 >();
 const acquiredTargets = new Map<string, string>();
-const directoryPublications = observeDirectoryPublications();
+const directoryPublications = observeDirectoryPublications(() => firstWork.markBoundary());
 const relationToClaim = (absolute: string, claim: string | undefined) => {
   if (!claim) return undefined;
   const entry = claimOperands.get(claim);
@@ -366,7 +366,7 @@ const firstContext = (): FirstWorkContext | undefined => {
     if (span.name === "axm.publish.create-native-directory") {
       directoryCreation = span.spanId;
       const subject = span.attributes.get("axm.native.workspace-entry");
-      if (typeof subject === "string" && workspace && directoryStage === "recorded")
+      if (typeof subject === "string" && workspace && !directoryEntry)
         directoryEntry = directoryName(path.resolve(workspace, subject));
     }
     if (
@@ -1845,7 +1845,11 @@ process.on("exit", () => {
           if (directoryPublications.confirmed(row.context))
             row = {
               ...row,
-              context: { ...row.context, emptyDirectoryPublication: true },
+              context: {
+                ...row.context,
+                emptyDirectoryPublication: true,
+                directoryJournaledAt: directoryPublications.recordedAt(row.context),
+              },
             };
           const verified = directoryPublications.verified(row.context);
           if (verified)

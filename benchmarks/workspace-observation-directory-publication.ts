@@ -2,10 +2,10 @@ import type { FirstWorkRow } from "./workspace-observation-first-work.js";
 import type { FirstWorkContext } from "./workspace-observation-first-receipt.js";
 
 /** Observe one exclusive mkdir's native inode, independent readback and empty listing. */
-export const observeDirectoryPublications = () => {
+export const observeDirectoryPublications = (mark?: () => number) => {
   const identified = new Map<string, string>();
   const recorded = new Map<string, string>();
-  const empty = new Map<string, string>();
+  const empty = new Map<string, number | undefined>();
   const journaled = new Map<string, { inode: string; creation: string }>();
   const verified = new Map<string, string>();
   const physical = (c: FirstWorkContext, entry: string) =>
@@ -63,7 +63,7 @@ export const observeDirectoryPublications = () => {
     ) {
       const inode = recorded.get(id);
       if (inode !== undefined && c.directoryCreation) {
-        empty.set(id, inode);
+        empty.set(id, mark?.());
         journaled.set(physical(c, path), { inode, creation: c.directoryCreation });
       }
     }
@@ -72,6 +72,7 @@ export const observeDirectoryPublications = () => {
     observe,
     verified: (c: FirstWorkContext) =>
       c.directoryVerification && verified.get(c.directoryVerification.id),
+    recordedAt: (c: FirstWorkContext) => empty.get(key(c)),
     confirmed: (c: FirstWorkContext) => c.directoryStage === "recorded" && empty.has(key(c)),
   };
 };
@@ -181,7 +182,7 @@ export const confirmedDirectoryListings = (
       claim.mutationIndex !== undefined &&
       claim.mutationIndex < sequence &&
       listing.mutationIndex === sequence
-      ? selected
+      ? { claim, absentAt: selected?.absentAt, recordedAt: listing.directoryJournaledAt }
       : undefined;
   };
 };
@@ -194,9 +195,23 @@ export const grantedChildSelections = (
   journaled: ReturnType<typeof confirmedDirectoryListings>,
 ) => {
   const admissions = new Map<string, FirstWorkRow>();
+  const creations = new Map<string, FirstWorkRow>();
+  const absent = new Map<string, number>();
   for (const row of rows) {
     const c = row.context,
       grant = c.claimGrant;
+    if (
+      c.directoryCreation &&
+      !c.claimStage &&
+      !c.directoryStage &&
+      c.directoryEntry &&
+      row.operation === "lstat" &&
+      row.input === c.directoryEntry &&
+      c.nativeStatus === "ENOENT"
+    ) {
+      const at = row.ordinals?.[0];
+      if (at !== undefined && !absent.has(c.directoryCreation)) absent.set(c.directoryCreation, at);
+    }
     if (
       grant &&
       c.claimOperation &&
@@ -208,16 +223,28 @@ export const grantedChildSelections = (
       row.sources.length === 1 &&
       row.sources[0] === grant.entry &&
       (row.ordinals?.[0] ?? -1) > grant.published
-    )
+    ) {
       admissions.set(c.claimOperation, row);
+      if (c.directoryCreation && c.directoryClaimTarget === grant.entry)
+        creations.set(c.directoryCreation, row);
+    }
   }
   const consumed = new Set<string>();
   return (prior: FirstWorkRow, row: FirstWorkRow, ordinal: number) => {
     const a = prior.context,
       b = row.context,
-      parent = a.directoryVerification?.entry;
-    const creation = a.verifiedDirectoryCreation;
-    const granted = b.claimOperation && admissions.get(b.claimOperation);
+      parent = a.directoryVerification?.entry ?? a.directoryEntry;
+    const creation = a.verifiedDirectoryCreation ?? a.directoryCreation;
+    const scheduled = !b.claimStage && !b.directoryStage && b.directoryCreation;
+    if (
+      scheduled
+        ? a.directoryStage !== "created" && a.directoryStage !== "recorded"
+        : !a.directoryVerification || !a.verifiedDirectoryCreation
+    )
+      return false;
+    const granted = scheduled
+      ? creations.get(scheduled)
+      : b.claimOperation && admissions.get(b.claimOperation);
     if (
       !granted ||
       !parent ||
@@ -236,11 +263,12 @@ export const grantedChildSelections = (
       b.closure !== granted.context.closure ||
       a.mutationIndex === undefined ||
       a.mutationIndex !== b.mutationIndex ||
-      b.claimStage !== "select" ||
-      !b.snapshotEntry ||
-      !b.claimAcquired ||
-      !b.snapshot ||
-      b.snapshot !== granted.context.snapshot ||
+      (!scheduled &&
+        (b.claimStage !== "select" ||
+          !b.snapshotEntry ||
+          !b.claimAcquired ||
+          !b.snapshot ||
+          b.snapshot !== granted.context.snapshot)) ||
       row.kind !== "metadata" ||
       prior.kind !== "metadata" ||
       row.input !== prior.input ||
@@ -255,11 +283,32 @@ export const grantedChildSelections = (
     )
       return false;
     const grant = granted.context.claimGrant;
-    const child = b.snapshotEntry;
+    const child = scheduled ? b.directoryEntry : b.snapshotEntry;
+    if (!child) return false;
+    const receipt = journaled(creation, parent, a.mutationIndex, a.unit, a.closure);
+    if (!receipt) return false;
+    if (scheduled) {
+      const nomination = absent.get(scheduled);
+      const priorAt = prior.ordinals?.filter((at) => at < ordinal).at(-1);
+      if (
+        nomination === undefined ||
+        !grant ||
+        receipt.recordedAt === undefined ||
+        priorAt === undefined ||
+        priorAt >= receipt.recordedAt ||
+        receipt.recordedAt >= nomination ||
+        nomination > ordinal ||
+        ordinal >= grant.read ||
+        child.slice(0, child.lastIndexOf("/")) !== parent ||
+        !b.directoryCreation ||
+        !journaled(b.directoryCreation, child, a.mutationIndex + 1, b.unit, b.closure)
+      )
+        return false;
+    }
     const subject =
-      b.claimRelation === "marker" && /\/(?:axm\.json|\.axm)$/u.test(row.input)
+      (scheduled || b.claimRelation === "marker") && /\/(?:axm\.json|\.axm)$/u.test(row.input)
         ? row.input.slice(0, row.input.lastIndexOf("/"))
-        : b.claimRelation === "ancestor"
+        : scheduled || b.claimRelation === "ancestor"
           ? row.input
           : undefined;
     if (
@@ -268,8 +317,7 @@ export const grantedChildSelections = (
       !child.startsWith(parent + "/") ||
       !(ordinal < grant.read && grant.read < grant.published) ||
       !subject ||
-      !(parent === subject || parent.startsWith(subject.endsWith("/") ? subject : subject + "/")) ||
-      !journaled(creation, parent, a.mutationIndex, a.unit, a.closure)
+      !(parent === subject || parent.startsWith(subject.endsWith("/") ? subject : subject + "/"))
     )
       return false;
     const key = JSON.stringify([

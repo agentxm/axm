@@ -2946,7 +2946,79 @@ it("only the admitted, independently identified and still-empty mkdir can author
       });
       return reconcileFirstWork(work.rows(), [write]);
     };
+    const beforeChildGrant = (
+      fault?: "late journal" | "wrong child" | "no child mkdir" | "no nomination" | "other port",
+    ) => {
+      const work = makeFirstWorkRecorder(() => at);
+      const parentGrant = { entry, read: work.markBoundary(), published: work.markBoundary() };
+      work.metadata("lstat", entry, "", "absent", {
+        ...claim,
+        nativeStatus: "ENOENT",
+        claimGrant: parentGrant,
+      });
+      const shared = "<workspace>/";
+      work.metadata("promises.stat", shared, "", "same", selected);
+      const recordedAt = work.markBoundary();
+      work.metadata("lstat", entry, "", "inode", {
+        ...recorded,
+        emptyDirectoryPublication: good,
+        directoryJournaledAt: fault === "late journal" ? 500 : recordedAt,
+      });
+      const child = entry + "/child";
+      const next = {
+        ...at,
+        directoryEntry: child,
+        directoryCreation: "child",
+        mutationIndex: 1,
+        port: fault === "other port" ? 99 : at.port,
+      };
+      if (fault !== "no nomination")
+        work.metadata("lstat", child, "", "absent", { ...next, nativeStatus: "ENOENT" });
+      work.metadata("promises.stat", shared, "", "same", next);
+      work.metadata("promises.stat", shared, "", "same", next);
+      const granted = {
+        entry: fault === "wrong child" ? entry + "/other" : child,
+        read: work.markBoundary(),
+        published: work.markBoundary(),
+      };
+      work.metadata("lstat", child, "", "absent", {
+        ...claim,
+        ...next,
+        nativeStatus: "ENOENT",
+        claimGrant: granted,
+        claimOperation: "claim-child",
+        directoryClaimTarget: child,
+      });
+      work.metadata("lstat", child, "", "inode", {
+        ...recorded,
+        ...next,
+        mutationIndex: 2,
+        emptyDirectoryPublication: good,
+      });
+      return reconcileFirstWork(
+        work.rows(),
+        fault === "no child mkdir"
+          ? [write]
+          : [
+              write,
+              {
+                ...write,
+                directoryCreation: "child",
+                targets: [child],
+              },
+            ],
+      );
+    };
     const childCause = "selected-the-separately-granted-child-after-verifying-its-created-parent";
+    expect(beforeChildGrant().causes[childCause]).toBe(1);
+    for (const fault of [
+      "late journal",
+      "wrong child",
+      "no child mkdir",
+      "no nomination",
+      "other port",
+    ] as const)
+      expect(beforeChildGrant(fault).causes[childCause]).toBeUndefined();
     expect(childSelection().causes[childCause]).toBe(1);
     for (const fault of [
       "other child",

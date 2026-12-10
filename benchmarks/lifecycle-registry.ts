@@ -7,6 +7,11 @@ import { createHash } from "node:crypto";
 import * as Effect from "effect/Effect";
 import * as Data from "effect/Data";
 import * as Schema from "effect/Schema";
+import {
+  isExtensionTypePlural,
+  toExtensionType,
+  toExtensionTypePlural,
+} from "@agentxm/extension-model/unstable/extensions";
 import { ResolutionRequestSchema } from "@agentxm/registry-protocol/unstable/registry/resolutions";
 
 export interface RequestRecord {
@@ -46,9 +51,7 @@ const FixtureResolutionRequestSchema = ResolutionRequestSchema.check(
     (request) =>
       request.items.every(
         ({ identity }) =>
-          identity.owner === "@acme" &&
-          (identity.type === "skill" || identity.type === "hook" || identity.type === "pack") &&
-          /^bench-(?:\d{3}|pack-[ab])$/u.test(identity.name),
+          identity.owner === "@acme" && /^bench-(?:\d{3}|pack-[ab])$/u.test(identity.name),
       ) || "Identity is outside the benchmark fixture",
   ),
 );
@@ -161,12 +164,7 @@ export const startLifecycleRegistry = async (
           requestKey += ` ${JSON.stringify(body)}`;
           const observedAt = new Date().toISOString();
           const results = body.items.map((item) => {
-            const plural =
-              item.identity.type === "hook"
-                ? "hooks"
-                : item.identity.type === "skill"
-                  ? "skills"
-                  : "packs";
+            const plural = toExtensionTypePlural(item.identity.type);
             const indexPath = path.join(
               fixtureRoot,
               "extensions",
@@ -255,7 +253,7 @@ export const startLifecycleRegistry = async (
     const name = segments[4];
     if (
       owner !== "@acme" ||
-      (plural !== "skills" && plural !== "hooks" && plural !== "packs") ||
+      !isExtensionTypePlural(plural) ||
       name === undefined ||
       !/^bench-(?:\d{3}|pack-[ab])$/.test(name)
     ) {
@@ -298,7 +296,7 @@ export const startLifecycleRegistry = async (
             JSON.stringify({
               name,
               owner,
-              type: plural === "hooks" ? "hook" : plural === "skills" ? "skill" : "pack",
+              type: toExtensionType(plural),
               version,
               published: selected["published"],
               publisherBindingId: index["publisherBindingId"],

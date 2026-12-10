@@ -457,6 +457,33 @@
         "cwd": "."
       }
     },
+    "bench:mixed-workspace-wall-clock": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["cli:build:diagnostic-sources"],
+      "options": {
+        "command": "bun --conditions=axm-source benchmarks/mixed-workspace-wall-clock.ts",
+        "cwd": "."
+      }
+    },
+    "bench:wall-clock-screen": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["cli:build:diagnostic-sources"],
+      "options": {
+        "command": "bun --conditions=axm-source benchmarks/wall-clock-screen.ts",
+        "cwd": "."
+      }
+    },
+    "bench:wall-clock-replay": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["cli:build:diagnostic-sources"],
+      "options": {
+        "command": "bun --conditions=axm-source benchmarks/wall-clock-replay.ts",
+        "cwd": "."
+      }
+    },
     "bench:workspace-width": {
       "executor": "nx:run-commands",
       "cache": false,

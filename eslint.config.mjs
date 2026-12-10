@@ -830,6 +830,7 @@ export default [
       "scripts/trace-inspect.ts",
       "benchmarks/observability.ts",
       "benchmarks/observability-process.ts",
+      "benchmarks/mixed-workspace-trace.ts",
     ],
     rules: {
       "@nx/enforce-module-boundaries": [

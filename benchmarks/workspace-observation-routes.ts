@@ -145,6 +145,12 @@ await Effect.runPromise(
               process.execPath,
               "--conditions=axm-source",
               ...(options?.record === undefined ? [] : ["--preload", probe]),
+              ...(options?.environment?.["AXM_REPLAY_RETIREMENT"]
+                ? [
+                    "--preload",
+                    path.join(repo, "benchmarks/workspace-observation-retirement-replay.ts"),
+                  ]
+                : []),
             ],
             args: [...args, ...(options?.json === false ? [] : ["--json"]), "--non-interactive"],
             cwd: fixture.workspace,
@@ -838,6 +844,84 @@ await Effect.runPromise(
           return yield* fixtureFailure(
             "Help reached instead of the requested operation in " + scenario.id,
           );
+        // Challenge the same native read independently of the recorded ordinary process.
+        // Each fixture installs the package in place so its native receipts refer to this workspace.
+        if (
+          /^typed\/(hooks|rules|mcps|subagents|knowledge|packs)\/uninstall$/u.test(scenario.id) &&
+          scenario.prepare
+        ) {
+          for (const stage of scenario.id === "typed/hooks/uninstall"
+            ? ["package", "parent"]
+            : ["package"]) {
+            for (const replay of [false, true]) {
+              const mode = replay ? "prior" : "live";
+              const destination = path.join(tmp, "sample", "replay-" + stage + "-" + mode);
+              const trial = copyTemplate(scenario.template, destination);
+              yield* scenario.prepare(trial, prepare);
+              const installed = installedEntry(trial, "bench-" + scenario.args[0]);
+              if (!installed) return yield* fixtureFailure("Missing retirement challenge package.");
+              const before = snapshotDigest(snapshotTree(installed, []));
+              const selected = stage === "package" ? installed : path.dirname(installed);
+              const rejected = (stage === "package") !== replay;
+              const output = path.join(artifacts, "retirement-" + stage + "-" + mode + ".json");
+              const outcome = yield* invoke(trial, scenario.args, {
+                expectedExitCode: rejected ? 10 : 0,
+                environment: {
+                  AXM_REPLAY_RETIREMENT: selected,
+                  AXM_REPLAY_RECEIPT: output,
+                  AXM_REPLAY_PRIOR_STAT: replay ? "1" : "0",
+                },
+              });
+              const decision = yield* Schema.decodeUnknownEffect(
+                Schema.fromJsonString(
+                  Schema.Struct({
+                    outcome: Schema.Literals(["applied", "failed"]),
+                  }),
+                ),
+              )(outcome.stdout);
+              const read = yield* Schema.decodeUnknownEffect(
+                Schema.fromJsonString(
+                  Schema.Struct({
+                    operation: Schema.Literal("promises.stat"),
+                    prior: Schema.String,
+                    current: Schema.String,
+                    replay: Schema.Boolean,
+                  }),
+                ),
+              )(fs.readFileSync(output, "utf8"));
+              const after = fs.existsSync(installed)
+                ? snapshotDigest(snapshotTree(installed, []))
+                : undefined;
+              const marker = fs.readFileSync(
+                path.join(trial.workspace, "agent_extensions", "axm.json"),
+                "utf8",
+              );
+              if (
+                decision.outcome !== (rejected ? "failed" : "applied") ||
+                read.prior === read.current ||
+                read.replay !== replay ||
+                (rejected ? after !== before : after !== undefined) ||
+                marker !== "independent workspace"
+              )
+                return yield* fixtureFailure(
+                  "The retirement challenge did not distinguish the live decision.",
+                );
+              fs.writeFileSync(
+                output,
+                JSON.stringify({
+                  ...read,
+                  stage,
+                  selected: "<workspace>/" + path.relative(trial.workspace, selected).split(path.sep).join("/"),
+                  outcome: decision.outcome,
+                  exitCode: outcome.exitCode,
+                  before,
+                  after: after ?? null,
+                  marker,
+                }),
+              );
+            }
+          }
+        }
         successful.add(scenario.id);
         observations.push({
           scenario: scenario.id,

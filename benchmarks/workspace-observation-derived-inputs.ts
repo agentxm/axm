@@ -4,6 +4,7 @@ import type { FirstWorkRow } from "./workspace-observation-first-work.js";
 
 /** The selected payload recorder supplies these rows after comparing actual native read authorities. */
 export interface NativePayloadWitness {
+  readonly fileLock?: string | undefined;
   readonly insertionRead?: { readonly lock: string; readonly gate: "before" | "after" } | undefined;
   readonly sequence?: number | undefined;
   readonly mutation?: number | undefined;

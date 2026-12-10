@@ -1029,6 +1029,9 @@ export const reconcileReads = (
       admission: event.spans.find(
         (item) => item.name === "axm.candidate.admission" && item.candidate,
       )?.spanId,
+      fileLock: event.verifiedFileLock
+        ? event.spans.find((s) => s.name === "axm.native.file-lock")?.spanId
+        : undefined,
       insertionRead:
         writer && insertion
           ? {

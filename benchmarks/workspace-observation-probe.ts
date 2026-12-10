@@ -1314,6 +1314,8 @@ const mutating = <Port extends (...args: never[]) => unknown>(
       let aliasWriter: string | undefined;
       let instructionStage: string | undefined;
       let reconciliation: string | undefined;
+      const changedFile =
+        operation === "writeFile" ? args[0] : operation === "rename" ? args[1] : undefined;
       if (targets.length) {
         let frame: AnySpan | undefined = fiber?.cache.span;
         while (frame?._tag === "Span") {
@@ -1327,9 +1329,8 @@ const mutating = <Port extends (...args: never[]) => unknown>(
             skillInvocation = frame.spanId;
           if (
             frame.name === "axm.native.file-lock" &&
-            operation === "writeFile" &&
-            typeof args[0] === "string" &&
-            lockedEntries.get(frame.spanId)?.has(path.resolve(args[0]))
+            typeof changedFile === "string" &&
+            lockedEntries.get(frame.spanId)?.has(path.resolve(changedFile))
           )
             fileWriteLock ??= frame.spanId;
           if (frame.name === "Instructions.publishAlias") aliasWriter = frame.spanId;

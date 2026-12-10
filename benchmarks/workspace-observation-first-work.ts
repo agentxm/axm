@@ -1,4 +1,5 @@
 import { acquiredCopySelections } from "./workspace-observation-acquired-copy.js";
+import { fileLockRouteChecks, lockedReceiptLookups } from "./workspace-observation-file-locks.js";
 import { confirmedCandidateAdmissions } from "./workspace-observation-candidate-admissions.js";
 import { confirmedInsertionWrites } from "./workspace-observation-insertion-writes.js";
 import {
@@ -885,6 +886,8 @@ export const reconcileFirstWork = (
   const events = rows
     .flatMap((row) => (row.ordinals ?? []).map((ordinal) => ({ ordinal, row })))
     .sort((a, b) => a.ordinal - b.ordinal);
+  const lockedReceipts = lockedReceiptLookups(events);
+  const fileLockRoutes = fileLockRouteChecks(events, lockedReceipts, payloads, mutations);
   const capturedDocuments = claimedDocumentCopies(rows);
   const documentChecks = materializationDocumentChecks(rows, mutations);
   const heldPreimage = heldClaimPreimageChecks(rows);
@@ -1153,6 +1156,11 @@ export const reconcileFirstWork = (
     }
     const a = prior.context,
       b = row.context;
+    const receiptLookup = lockedReceipts.get(ordinal) ?? fileLockRoutes.get(ordinal);
+    if (receiptLookup) {
+      accountable(receiptLookup);
+      continue;
+    }
     if (confirmedInsertion(prior, row)) {
       accountable("confirmed-the-native-file-and-its-parents-after-the-locked-insertion");
       continue;

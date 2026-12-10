@@ -88,10 +88,102 @@ interface DirectoryMutation {
   readonly operation: string;
   readonly targets: ReadonlyArray<string>;
   readonly directoryCreation?: string | undefined;
+  readonly lockTransition?: string | undefined;
   readonly transaction?: number | undefined;
   readonly closure?: string | undefined;
   readonly unit?: string | undefined;
 }
+
+/** A missing child and its parent are separate decisions. Before the exclusive
+ * mkdir, a live no-follow inspection of the parent separates the two physical
+ * spellings. Keeping the first spelling cannot detect a moved ancestor. */
+export const confirmedCreationParents = (
+  events: ReadonlyArray<{ row: FirstWorkRow; ordinal: number }>,
+  writes: ReadonlyArray<DirectoryMutation>,
+) => {
+  const groups = new Map<string, Array<{ row: FirstWorkRow; ordinal: number }>>();
+  for (const event of events) {
+    const { row } = event,
+      c = row.context;
+    const id = c.directoryCreation,
+      index = c.mutationIndex;
+    if (
+      !id ||
+      index === undefined ||
+      c.port === undefined ||
+      row.kind !== "metadata" ||
+      row.sources.length !== 1 ||
+      row.input !== row.sources[0] ||
+      !c.directoryEntry ||
+      (c.directoryStage !== "admit" && c.directoryStage !== "created")
+    )
+      continue;
+    const created = c.directoryStage === "created";
+    const write = writes[created ? index - 1 : index];
+    if (
+      write?.operation !== "mkdir" ||
+      write.targets.length !== 1 ||
+      write.targets[0] !== c.directoryEntry ||
+      write.directoryCreation !== id ||
+      c.unit !== write.unit ||
+      c.closure !== write.closure ||
+      c.transaction !== write.transaction ||
+      (c.holder
+        ? !c.unit || !c.closure
+        : !c.lockTransition || c.lockTransition !== write.lockTransition)
+    )
+      continue;
+    const key = JSON.stringify([id, c.port, c.holder]);
+    const group = groups.get(key) ?? [];
+    group.push(event);
+    groups.set(key, group);
+  }
+  const confirmed = new Map<number, FirstWorkRow>();
+  for (const group of groups.values()) {
+    const entry = group[0]?.row.context.directoryEntry;
+    if (!entry) continue;
+    const child = group.filter(({ row }) => row.input === entry && row.operation === "lstat");
+    const missing = child.filter(
+      ({ row }) => row.context.directoryStage === "admit" && row.context.nativeStatus === "ENOENT",
+    );
+    const captured = child.find(
+      ({ row }) =>
+        row.context.directoryStage === "created" && row.context.nativeStatus === "success",
+    );
+    if (missing.length !== 1 || !missing[0] || !captured) continue;
+    const parent = (name: string) => {
+      const prefix = name.endsWith("/") ? name : name + "/";
+      return entry.startsWith(prefix) && !entry.slice(prefix.length).includes("/");
+    };
+    const route = group.filter(
+      ({ row }) =>
+        row.context.directoryStage === "admit" &&
+        row.context.nativeStatus === "success" &&
+        parent(row.input),
+    );
+    const spellings = route.filter(({ row }) => row.operation === "promises.realpath");
+    const identities = route.filter(({ row }) => row.operation === "lstat");
+    const [first, last] = spellings,
+      [identity] = identities;
+    if (
+      spellings.length === 2 &&
+      identities.length === 1 &&
+      first &&
+      last &&
+      identity &&
+      first.row.input === identity.row.input &&
+      first.row.input === last.row.input &&
+      first.row.options === last.row.options &&
+      first.row.result === last.row.result &&
+      missing[0].ordinal < first.ordinal &&
+      first.ordinal < identity.ordinal &&
+      identity.ordinal < last.ordinal &&
+      last.ordinal < captured.ordinal
+    )
+      confirmed.set(last.ordinal, first.row);
+  }
+  return confirmed;
+};
 
 /** The canonical package selected by one completed native staging rename. */
 export const publishedPackageAt = (

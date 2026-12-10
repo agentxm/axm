@@ -6,6 +6,7 @@ import {
 } from "./workspace-observation-candidate-admissions.js";
 import { confirmedInsertionWrites } from "./workspace-observation-insertion-writes.js";
 import {
+  confirmedCreationParents,
   confirmedDirectoryListings,
   grantedChildSelections,
 } from "./workspace-observation-directory-publication.js";
@@ -925,6 +926,7 @@ export const reconcileFirstWork = (
   const writeNominations = nominatedMutationRoutes(events, mutations);
   const fileRechecks = journaledFileRechecks(events, mutations);
   const heldPreimage = heldClaimPreimageChecks(rows, fileRechecks);
+  const confirmedParents = confirmedCreationParents(events, mutations);
   const journaledDirectories = confirmedDirectoryListings(rows, mutations);
   const grantedChild = grantedChildSelections(rows, journaledDirectories);
   const checkedAfterJournal = new Set<string>();
@@ -1232,6 +1234,10 @@ export const reconcileFirstWork = (
     }
     if (writeNominations.has(ordinal)) {
       accountable("nominated-the-verified-native-lease-for-a-committed-directory-entry-mutation");
+      continue;
+    }
+    if (confirmedParents.get(ordinal) === prior) {
+      accountable("confirmed-the-physical-parent-after-its-live-identity-before-exclusive-mkdir");
       continue;
     }
     const receiptLookup = lockedReceipts.get(ordinal) ?? fileLockRoutes.get(ordinal);

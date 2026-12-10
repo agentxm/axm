@@ -72,7 +72,7 @@ export const controlScenarios = (
     ...enableSubagent,
     id: "controls/subagent-withdrawn-ownership",
     template: base(cases, "typed/subagents/disable").template,
-    expectedExitCode: 1,
+    expectedExitCode: 6,
     preserveState: true,
     prepare: (fixture, invoke) =>
       Effect.gen(function* () {
@@ -93,7 +93,7 @@ export const controlScenarios = (
     verify: ({ fixture, stdout }) =>
       Effect.try(() => {
         if (
-          !stdout.includes("projection-output-unrecorded") ||
+          !stdout.includes("Existing Subagent file has no recorded projection") ||
           !stdout.includes(nativeSubagent) ||
           fs.readFileSync(path.join(fixture.workspace, nativeSubagent), "utf8") !==
             foreignSubagent ||

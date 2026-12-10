@@ -401,6 +401,63 @@ describe("selected native root", () => {
       }).pipe(Effect.scoped, Effect.provide(platform)),
   );
 
+  it.effect.each(["existing", "missing"] as const)(
+    "rejects a moved ancestor even when the %s target just proved its previous spelling and both pinned inodes survive",
+    (state) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem,
+          path = yield* Path.Path;
+        const temporary = yield* temporaryRoot;
+        const container = path.join(temporary, "container"),
+          moved = container + "-moved";
+        const parent = path.join(container, "owner"),
+          root = path.join(parent, "root");
+        const nested = path.join(root, "nested"),
+          target = path.join(nested, "document");
+        yield* fs.makeDirectory(nested, { recursive: true });
+        if (state === "existing") yield* fs.writeFileString(target, "independent bytes");
+        const before = [yield* fs.lstat(root), yield* fs.lstat(parent)].map((info) => info.ino);
+        let changed = false;
+        const spelling = Object.assign(
+          (entry: string) =>
+            Effect.gen(function* () {
+              const physical = yield* fs
+                .realPath(entry)
+                .pipe(
+                  Effect.mapError(
+                    (cause) =>
+                      new NativeLocationError({ target: entry, reason: "unreadable", cause }),
+                  ),
+                );
+              if (!changed && entry === (state === "existing" ? target : nested)) {
+                yield* fs.rename(container, moved).pipe(Effect.orDie);
+                yield* fs.symlink(moved, container).pipe(Effect.orDie);
+                changed = true;
+              }
+              return physical;
+            }),
+          { fileSystem: fs, spellsAncestors: true as const },
+        );
+        const pinned = yield* captureNativeAuthorityRoots([root]);
+        const attempt = yield* assertNativeMutationWithinRoots(
+          [root],
+          target,
+          "entry",
+          root,
+          pinned,
+        ).pipe(Effect.provideService(CanonicalNativePath, spelling), Effect.result);
+        expect(changed).toBe(true);
+        expect(attempt._tag).toBe("Failure");
+        expect([yield* fs.lstat(root), yield* fs.lstat(parent)].map((info) => info.ino)).toEqual(
+          before,
+        );
+        expect(yield* fs.realPath(root)).toBe(path.join(moved, "owner", "root"));
+        if (state === "existing")
+          expect(yield* fs.readFileString(target)).toBe("independent bytes");
+        else expect(yield* fs.exists(target)).toBe(false);
+      }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+
   it.effect("does not report a root spelled through an aliased parent as ordinary", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

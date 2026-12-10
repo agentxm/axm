@@ -10,6 +10,7 @@ import { retirementRouteChecks } from "./workspace-observation-retirements.js";
 import { markerVersionFences } from "./workspace-observation-markers.js";
 import {
   newClaimRequiredLookup,
+  nominatedMutationRoutes,
   journaledFileRechecks,
   heldClaimPreimageChecks,
 } from "./workspace-observation-claim-grants.js";
@@ -907,6 +908,7 @@ export const reconcileFirstWork = (
   const fileLockRoutes = fileLockRouteChecks(events, lockedReceipts, payloads, mutations);
   const capturedDocuments = claimedDocumentCopies(rows);
   const documentChecks = materializationDocumentChecks(rows, mutations);
+  const writeNominations = nominatedMutationRoutes(events, mutations);
   const fileRechecks = journaledFileRechecks(events, mutations);
   const heldPreimage = heldClaimPreimageChecks(rows, fileRechecks);
   const journaledDirectories = confirmedDirectoryListings(rows, mutations);
@@ -1175,6 +1177,10 @@ export const reconcileFirstWork = (
     }
     const a = prior.context,
       b = row.context;
+    if (writeNominations.has(ordinal)) {
+      accountable("nominated-the-verified-native-lease-for-a-committed-directory-entry-mutation");
+      continue;
+    }
     const receiptLookup = lockedReceipts.get(ordinal) ?? fileLockRoutes.get(ordinal);
     if (receiptLookup) {
       accountable(receiptLookup);

@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
-import { journaledFileRechecks } from "../benchmarks/workspace-observation-claim-grants.js";
+import {
+  journaledFileRechecks,
+  nominatedMutationRoutes,
+} from "../benchmarks/workspace-observation-claim-grants.js";
 import {
   fileLockRouteChecks,
   lockedReceiptLookups,
@@ -242,4 +245,68 @@ it("requires an earlier physical rollback copy and precisely one fresh held file
       ]),
     ).toEqual([]);
   }
+});
+
+it("nominates one copy of each native lease operand before a witnessed directory-entry mutation", () => {
+  const scope = {
+    ...lock,
+    transaction: 1,
+    claimOperation: "claim",
+    claimSubject: "entry",
+    claimAcquired: true,
+    snapshot: "journal",
+    snapshotEntry: target,
+    claimRelation: "ancestor" as const,
+  };
+  const select = exercise(4, "promises.realpath", parent, { ...scope, claimStage: "select" });
+  const confirm = exercise(7, "promises.realpath", parent, {
+    ...scope,
+    claimStage: "admit",
+    claimGrant: { entry: target, read: 5, published: 6 },
+  });
+  const mutation = {
+    operation: "mkdir",
+    targets: [target],
+    changedDirectories: [parent],
+    unit: scope.unit,
+    closure: scope.closure,
+  };
+  const events = [select, confirm];
+  expect([...nominatedMutationRoutes(events, [mutation])]).toEqual([4]);
+  expect([
+    ...nominatedMutationRoutes(
+      [select, exercise(4.5, "promises.realpath", parent, select.row.context), confirm],
+      [mutation],
+    ),
+  ]).toEqual([4]);
+  const next = [
+    exercise(8, "promises.realpath", parent, { ...select.row.context, claimOperation: "another" }),
+    exercise(11, "promises.realpath", parent, {
+      ...confirm.row.context,
+      claimOperation: "another",
+      claimGrant: { entry: target, read: 9, published: 10 },
+    }),
+  ];
+  expect([...nominatedMutationRoutes([...events, ...next], [mutation])]).toEqual([]);
+  for (const change of [
+    { targets: [target + "-neighbor"] },
+    { changedDirectories: [] },
+    { operation: "access" },
+    { unit: "neighbor" },
+  ])
+    expect([...nominatedMutationRoutes(events, [{ ...mutation, ...change }])]).toEqual([]);
+  for (const context of [
+    { claimGrant: undefined },
+    { claimGrant: { entry: target + "-else", read: 5, published: 6 } },
+    { claimGrant: { entry: target, read: 3, published: 6 } },
+    { holder: false },
+    { snapshot: "neighbor" },
+    { mutationIndex: 1 },
+  ])
+    expect([
+      ...nominatedMutationRoutes(
+        [select, exercise(7, "promises.realpath", parent, { ...confirm.row.context, ...context })],
+        [mutation],
+      ),
+    ]).toEqual([]);
 });

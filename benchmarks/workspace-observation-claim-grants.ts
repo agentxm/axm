@@ -130,14 +130,14 @@ export const observeNativeClaimGrants = (mark: () => number) => {
   };
 };
 
-const claimedLookup = (row: FirstWorkRow, entry: string) => {
+const claimedLookup = (row: FirstWorkRow, entry: string, stage: "select" | "admit" = "admit") => {
   const c = row.context,
     source = row.sources[0];
   if (
     row.kind !== "metadata" ||
     !c.holder ||
     !c.claimAcquired ||
-    c.claimStage !== "admit" ||
+    c.claimStage !== stage ||
     !c.claimOperation ||
     c.transaction === undefined ||
     row.sources.length !== 1 ||
@@ -172,6 +172,109 @@ export const newClaimRequiredLookup = (
     grant.published < ordinal &&
     claimedLookup(row, grant.entry)
   );
+};
+
+/** Observe the route that nominated a new physical lease and the matching check
+ * after the lease was published. Require a real workspace directory-entry mutation
+ * to that exact target in the same closure, not merely a downstream invocation. */
+export const nominatedMutationRoutes = (
+  events: readonly { readonly row: FirstWorkRow; readonly ordinal: number }[],
+  mutations: readonly {
+    readonly operation: string;
+    readonly targets: readonly string[];
+    readonly changedDirectories?: readonly string[] | undefined;
+    readonly unit?: string | undefined;
+    readonly closure?: string | undefined;
+  }[],
+) => {
+  const writeKey = (unit: string, closure: string, entry: string) =>
+    JSON.stringify([unit, closure, entry]);
+  const writes = new Map<string, number[]>();
+  for (const [index, mutation] of mutations.entries()) {
+    if (
+      !mutation.unit ||
+      !mutation.closure ||
+      !["mkdir", "symlink", "rename", "unlink", "rmdir"].includes(mutation.operation)
+    )
+      continue;
+    for (const target of mutation.targets) {
+      const directory = target.slice(0, target.lastIndexOf("/"));
+      if (
+        !mutation.changedDirectories?.some((changed) => changed.replace(/\/$/u, "") === directory)
+      )
+        continue;
+      const key = writeKey(mutation.unit, mutation.closure, target);
+      const indices = writes.get(key) ?? [];
+      indices.push(index);
+      writes.set(key, indices);
+    }
+  }
+  const nominations = new Map<string, { readonly row: FirstWorkRow; readonly ordinal: number }>();
+  const credited = new Set<number>();
+  const publicationClaims = new Map<string, { claims: Set<string>; nominations: Set<number> }>();
+  for (const event of events) {
+    const { row, ordinal } = event,
+      c = row.context,
+      target = c.snapshotEntry;
+    if (
+      !target ||
+      !c.unit ||
+      !c.closure ||
+      !c.snapshot ||
+      !c.claimOperation ||
+      !c.claimSubject ||
+      c.port === undefined ||
+      c.mutationIndex === undefined ||
+      c.transaction === undefined
+    )
+      continue;
+    const since = c.mutationIndex;
+    const write = writes.get(writeKey(c.unit, c.closure, target))?.find((index) => index >= since);
+    if (write === undefined) continue;
+    const key = JSON.stringify([
+      c.claimOperation,
+      c.claimSubject,
+      c.transaction,
+      c.snapshot,
+      c.unit,
+      c.closure,
+      c.port,
+      c.mutationIndex,
+      c.claimRelation,
+      row.operation,
+      row.sources,
+      row.input,
+      row.options,
+      row.result,
+    ]);
+    if (claimedLookup(row, target, "select")) {
+      if (!nominations.has(key)) nominations.set(key, event);
+      continue;
+    }
+    const select = nominations.get(key),
+      grant = c.claimGrant;
+    if (
+      !select ||
+      !grant ||
+      !claimedLookup(row, target) ||
+      grant.entry !== target ||
+      !(select.ordinal < grant.read && grant.read < grant.published && grant.published < ordinal)
+    )
+      continue;
+    const publication = JSON.stringify([write, target]);
+    const use = publicationClaims.get(publication) ?? {
+      claims: new Set<string>(),
+      nominations: new Set<number>(),
+    };
+    use.claims.add(c.claimOperation);
+    use.nominations.add(select.ordinal);
+    publicationClaims.set(publication, use);
+  }
+  for (const { claims, nominations } of publicationClaims.values()) {
+    if (claims.size !== 1) continue;
+    for (const ordinal of nominations) credited.add(ordinal);
+  }
+  return credited;
 };
 
 /** A closure copied an ordinary file to the private journal, physically reacquired its

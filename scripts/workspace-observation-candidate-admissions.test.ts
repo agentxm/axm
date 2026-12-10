@@ -8,7 +8,8 @@ import type { NativePayloadWitness } from "../benchmarks/workspace-observation-d
 it("a candidate rechecks a native operand once under the holder that read its sealed files", () => {
   const attempt = (change = "", withPreflight = false) => {
     const file = "<workspace>/axm.json",
-      alias = "<workspace>/.agents/hooks.json";
+      alias = "<workspace>/.agents/hooks.json",
+      missing = "<workspace>/canonical/package";
     let at: FirstWorkContext = {
       holder: false,
       active: true,
@@ -32,7 +33,17 @@ it("a candidate rechecks a native operand once under the holder that read its se
       return result;
     };
     const fingerprint = (bytes: Buffer) => {
-      const parts = [file, "file", "0", bytes];
+      const missingLabel =
+        change === "different missing input" ? "canonical/other" : "canonical/package";
+      const parts = [
+        change === "different material root" ? "nested/axm.json" : "axm.json",
+        "file",
+        "0",
+        bytes,
+        missingLabel,
+        ...(change === "symlink named absent" ? ["symlink", "absent"] : ["absent"]),
+      ];
+
       return digest(
         ...parts.flatMap((part) => [
           String(Buffer.byteLength(part) + (change === "wrong material length" ? 1 : 0)) + "\0",
@@ -49,6 +60,7 @@ it("a candidate rechecks a native operand once under the holder that read its se
       "ENOENT",
       at,
     );
+    work.metadata("lstat", missing, "", "ENOENT", at);
     const domain = digest("the returned native config observations");
     at = {
       ...at,
@@ -105,6 +117,8 @@ it("a candidate rechecks a native operand once under the holder that read its se
     };
     const currentBytes = Buffer.from(change === "changed bytes" ? '{"agents":["changed"]}' : bytes);
     work.metadata("lstat", file, "", "File", { ...at, nativeStatus: "success" });
+    work.metadata("lstat", missing, "", "ENOENT", at);
+    work.metadata("lstat", missing, "", "ENOENT", at);
     work.material(file, currentBytes, 2);
     fingerprint(currentBytes);
     if (change === "redundant admitted digest") fingerprint(currentBytes);
@@ -143,8 +157,18 @@ it("a candidate rechecks a native operand once under the holder that read its se
     const operand = (path: string) =>
       events.filter(({ row }) => row.kind === "metadata" && row.input === path);
     const [prior, next, extra] = operand(alias).slice(-3),
-      [raw, admitted] = operand(file);
-    if (!prior || !next || !extra || !raw || !admitted)
+      [raw, admitted] = operand(file),
+      [missingBefore, missingNow, missingExtra] = operand(missing);
+    if (
+      !prior ||
+      !next ||
+      !extra ||
+      !raw ||
+      !admitted ||
+      !missingBefore ||
+      !missingNow ||
+      !missingExtra
+    )
       throw new Error("missing native observations");
     return {
       selected: [
@@ -152,6 +176,10 @@ it("a candidate rechecks a native operand once under the holder that read its se
         check(prior.row, extra.row, extra.ordinal),
       ],
       material: check(raw.row, admitted.row, admitted.ordinal),
+      absent: [
+        check(missingBefore.row, missingNow.row, missingNow.ordinal),
+        check(missingBefore.row, missingExtra.row, missingExtra.ordinal),
+      ],
       digests: events
         .filter((e) => e.row.kind === "hash" && e.row.context.holder)
         .map((e) => {
@@ -165,7 +193,23 @@ it("a candidate rechecks a native operand once under the holder that read its se
         }),
     };
   };
-  expect(attempt()).toEqual({ selected: [true, false], material: true, digests: [true] });
+  expect(attempt()).toEqual({
+    selected: [true, false],
+    material: true,
+    absent: [true, false],
+    digests: [true],
+  });
+  for (const fault of [
+    "different material root",
+    "different missing input",
+    "symlink named absent",
+    "wrong material length",
+    "changed bytes",
+    "unheld read",
+    "other input scope",
+    "different plan",
+  ])
+    expect(attempt(fault).absent, fault).toEqual([false, false]);
   expect(attempt("", true).selected).toEqual([true, false]);
   for (const change of [
     "never selected",

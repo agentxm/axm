@@ -36,6 +36,9 @@ export const FirstWorkContext = Schema.Struct({
   candidateProof: Schema.optional(Schema.String),
   readExecution: Schema.optional(Schema.String),
   materialFileParts: Schema.optional(Schema.Int),
+  materialEntries: Schema.optional(
+    Schema.Struct({ files: Schema.Array(Schema.String), absent: Schema.Array(Schema.String) }),
+  ),
   candidateFrame: Schema.optional(
     Schema.Struct({
       id: Schema.String,

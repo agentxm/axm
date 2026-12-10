@@ -10,6 +10,88 @@ interface NativeEvent {
 const candidateSeal = "axm.candidate.seal";
 const candidateAdmission = "axm.candidate.admission";
 
+const memberKey = (label: string) => hash("sha256", label, "hex").slice(0, 24);
+
+/** Decode the material labels that actually entered a framed native hash.
+ * File data and link values are consumed in their grammar positions, including
+ * when their contents literally name a label or the word "absent". */
+export const observeMaterialEntries = () => {
+  let slot: "label" | "kind" | "mode" | "bytes" | "link" | "invalid" = "label";
+  let label = "";
+  const files: string[] = [],
+    absent: string[] = [];
+  const part = (value: string | Uint8Array) => {
+    switch (slot) {
+      case "label":
+        if (typeof value !== "string") {
+          slot = "invalid";
+          return;
+        }
+        label = memberKey(value);
+        slot = "kind";
+        return;
+      case "kind":
+        switch (value) {
+          case "absent":
+            absent.push(label);
+            slot = "label";
+            return;
+          case "directory":
+            slot = "label";
+            return;
+          case "symlink":
+            slot = "link";
+            return;
+          case "file":
+            slot = "mode";
+            return;
+          default:
+            slot = "invalid";
+            return;
+        }
+      case "mode":
+        slot = typeof value === "string" && /^\d+$/u.test(value) ? "bytes" : "invalid";
+        return;
+      case "bytes":
+        if (!(value instanceof Uint8Array)) {
+          slot = "invalid";
+          return;
+        }
+        files.push(label);
+        slot = "label";
+        return;
+      case "link":
+        slot = typeof value === "string" ? "label" : "invalid";
+        return;
+      case "invalid":
+        return;
+    }
+  };
+  return {
+    part,
+    complete: () =>
+      slot === "label" && files.length && absent.length ? { files, absent } : undefined,
+  };
+};
+
+const physicalAbsences = (row: FirstWorkRow, files: ReadonlyMap<string, number>) => {
+  const entries = row.context.materialEntries;
+  if (!entries || entries.files.length !== files.size || !files.size) return;
+  const framedFiles = new Set(entries.files);
+  // If the complete set of relative file labels matches the physically read
+  // files under this root, absent labels in this same frame use that root too.
+  if (
+    framedFiles.size !== files.size ||
+    [...files.keys()].some(
+      (path) =>
+        !path.startsWith("<workspace>/") ||
+        !framedFiles.has(memberKey(path.slice("<workspace>/".length))),
+    )
+  )
+    return;
+  return new Set(entries.absent);
+};
+
 /** One independently returned buffer per file, with real holder state on both sides. */
 const materialReads = (
   event: NativeEvent,
@@ -61,12 +143,17 @@ export const confirmedCandidateAdmissions = (
       material: NativeEvent;
       frame: NativeEvent;
       files: Map<string, number>;
+      absent: ReadonlySet<string> | undefined;
       domainAt: number | undefined;
     }
   >();
   const verified = new Map<
     number,
-    { checked: NativeEvent; seal: NonNullable<ReturnType<typeof seals.get>> }
+    {
+      checked: NativeEvent;
+      seal: NonNullable<ReturnType<typeof seals.get>>;
+      absent: ReadonlySet<string> | undefined;
+    }
   >();
   const checkedCount = new Map<number, number>();
   const first = new Map<string, number>();
@@ -122,6 +209,7 @@ export const confirmedCandidateAdmissions = (
             material,
             frame: event,
             files,
+            absent: physicalAbsences(material.row, files),
             domainAt: frame.domain ? unlockedHashes.get(key(frame.domain))?.ordinal : undefined,
           });
       }
@@ -146,7 +234,7 @@ export const confirmedCandidateAdmissions = (
       )
     ) {
       checkedCount.set(c.scope, 1 + (checkedCount.get(c.scope) ?? 0));
-      verified.set(c.scope, { checked: event, seal });
+      verified.set(c.scope, { checked: event, seal, absent: physicalAbsences(row, files) });
     }
   }
   return (prior: FirstWorkRow, row: FirstWorkRow, ordinal: number) => {
@@ -217,7 +305,11 @@ export const confirmedCandidateAdmissions = (
     if (
       (earlierRead || earlierSeal) &&
       prior.ordinals.some((n) => n < match.seal.frame.ordinal) &&
-      match.seal.files.has(source) &&
+      (match.seal.files.has(source) ||
+        (b.nativeStatus === "ENOENT" &&
+          source.startsWith("<workspace>/") &&
+          match.seal.absent?.has(memberKey(source.slice("<workspace>/".length))) &&
+          match.absent?.has(memberKey(source.slice("<workspace>/".length))))) &&
       /(?:^|\.)lstat(?:Sync)?$/iu.test(row.operation) &&
       ordinal < match.checked.ordinal
     )

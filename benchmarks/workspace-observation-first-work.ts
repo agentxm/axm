@@ -1,6 +1,9 @@
 import { acquiredCopySelections } from "./workspace-observation-acquired-copy.js";
 import { fileLockRouteChecks, lockedReceiptLookups } from "./workspace-observation-file-locks.js";
-import { confirmedCandidateAdmissions } from "./workspace-observation-candidate-admissions.js";
+import {
+  confirmedCandidateAdmissions,
+  observeMaterialEntries,
+} from "./workspace-observation-candidate-admissions.js";
 import { confirmedInsertionWrites } from "./workspace-observation-insertion-writes.js";
 import {
   confirmedDirectoryListings,
@@ -314,7 +317,10 @@ export const makeFirstWorkRecorder = (
   const candidateFrames = new WeakMap<object, string[]>();
   // Candidate materials use a decimal byte length, one part and a NUL, repeated.
   // Independently hash the actual native updates, retaining only streaming state.
-  const materialFrames = new WeakMap<object, { hash: Hash; bytes: number; files: number }>();
+  const materialFrames = new WeakMap<
+    object,
+    { hash: Hash; bytes: number; files: number; entries: ReturnType<typeof observeMaterialEntries> }
+  >();
   const frameSize = (part: Bytes) =>
     typeof part === "string" && /^(?:0|[1-9]\d*)\0$/u.test(part)
       ? Number(part.slice(0, -1))
@@ -335,7 +341,12 @@ export const makeFirstWorkRecorder = (
     ) {
       const stage = context()?.candidateStage;
       if (stage === "axm.candidate.seal" || stage === "axm.candidate.admission")
-        materialFrames.set(hash, { hash: nativeCreateHash("sha256"), bytes: 0, files: 0 });
+        materialFrames.set(hash, {
+          hash: nativeCreateHash("sha256"),
+          bytes: 0,
+          files: 0,
+          entries: observeMaterialEntries(),
+        });
     }
     const framing = materialFrames.get(hash);
     if (framing) {
@@ -343,6 +354,7 @@ export const makeFirstWorkRecorder = (
       const size = position === 1 ? frameSize(bytes) : undefined;
       if (size !== undefined) framing.bytes = size;
       else if (position === 2 && Buffer.byteLength(bytes) === framing.bytes) {
+        framing.entries.part(bytes);
         if (bytes instanceof Uint8Array) framing.files++;
       } else if (position !== 0 || bytes !== "\0") materialFrames.delete(hash);
       Reflect.apply(nativeUpdate, framing.hash, [bytes]);
@@ -483,6 +495,7 @@ export const makeFirstWorkRecorder = (
         ...at,
         candidateFrame,
         materialFileParts,
+        materialEntries: materialFileParts === undefined ? undefined : framing?.entries.complete(),
         sourceRead: input.sourceRead,
         framedDigest: input.framedDigest,
         selectedThrough: at.treeOperand ? completedPayloads?.() : undefined,

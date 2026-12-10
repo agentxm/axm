@@ -47,7 +47,7 @@ describe("canonical parent creation receipts", () => {
               : prepareCanonicalParents({
                   canonicalPath: path.join(parent, "second"),
                   eligible: true,
-                });
+                }).pipe(Effect.asVoid);
           expect((yield* Effect.result(next))._tag).toBe("Failure");
           expect(yield* fs.readDirectory(foreign)).toEqual(["first"]);
           expect(yield* fs.readDirectory(parent + "-previous")).toEqual(["first"]);

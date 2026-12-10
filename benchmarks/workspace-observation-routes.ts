@@ -211,6 +211,37 @@ await Effect.runPromise(
       const scenarioMap = new Map(
         [...fixtures.scenarios, ...defaults].map((scenario) => [scenario.id, scenario]),
       );
+      const removeHook = scenarioMap.get("typed/hooks/uninstall");
+      if (!removeHook?.prepare) return yield* fixtureFailure("Missing installed Hook source fixture.");
+      const prepareHook = removeHook.prepare;
+      const neighbor = "retained-native-neighbor";
+      const packageName = "bench-hooks";
+      const installedEntry = (fixture: WorkspaceTemplate, name: string) => {
+        const store = path.join(fixture.workspace, "agent_extensions");
+        const entries = fs.readdirSync(store, { recursive: true, encoding: "utf8" })
+          .filter((relative) => path.basename(relative) === name);
+        return entries.length === 1 && entries[0] ? path.join(store, entries[0]) : undefined;
+      };
+      const sharedRemoval = "controls/hooks-uninstall-with-neighbor";
+      scenarioMap.set(sharedRemoval, {
+        ...removeHook,
+        id: sharedRemoval,
+        prepare: (fixture, invoke) =>
+          Effect.gen(function* () {
+            yield* prepareHook(fixture, invoke);
+            const installed = installedEntry(fixture, packageName);
+            if (!installed) return yield* fixtureFailure("Expected one installed Hook.");
+            fs.writeFileSync(path.join(path.dirname(installed), neighbor), "preserved");
+          }),
+        verify: ({ fixture }) =>
+          Effect.gen(function* () {
+            const kept = installedEntry(fixture, neighbor);
+            if (!kept || fs.readFileSync(kept, "utf8") !== "preserved" ||
+                installedEntry(fixture, packageName) !== undefined)
+              return yield* fixtureFailure("The Hook must withdraw without removing its neighbor.");
+            return { assertions: ["The Hook was removed and its neighboring file survived."] };
+          }),
+      });
       const addMode = (
         baseId: string,
         id: string,

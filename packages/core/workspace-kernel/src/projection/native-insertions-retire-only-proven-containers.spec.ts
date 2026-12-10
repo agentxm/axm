@@ -494,7 +494,7 @@ describe("native insertion receipts", () => {
         const third = path.join(second, "three");
         const artifact = path.join(third, "four", "subject");
         let recording = false;
-        let commonParentStats = 0,
+        let commonParentStats = 0, intermediateSelections = 0,
           markerChecks = 0,
           markerInserted = false;
         const marker = path.join(first, "axm.json");
@@ -507,21 +507,27 @@ describe("native insertion receipts", () => {
             Effect.suspend(() => {
               if (recording && file === marker) markerChecks++;
               if (!mkdirStarted && file === absentParent) parentSelections++;
-              return fs.access(file, options);
-            }),
-          lstat: (file) =>
-            Effect.gen(function* () {
-              if (
-                scenario === "new-workspace-marker" &&
+              const access = fs.access(file, options);
+              // Publish after the first complete marker selection. The decision validating
+              // the newly created directories must see it even if intermediate lookups change.
+              return scenario === "new-workspace-marker" &&
                 recording &&
-                file === second &&
-                !markerInserted
-              ) {
-                markerInserted = true;
-                yield* fs.writeFileString(marker, "foreign workspace");
-              }
-              return yield* fs.lstat(file);
+                !markerInserted &&
+                file === path.join(first, ".axm")
+                ? access.pipe(
+                    Effect.tapError(() =>
+                      Effect.gen(function* () {
+                        markerInserted = true;
+                        yield* fs.writeFileString(marker, "foreign workspace");
+                      }),
+                    ),
+                  )
+                : access;
             }),
+          lstat: (file) => Effect.suspend(() => {
+            if (recording && file === second) intermediateSelections++;
+            return fs.lstat(file);
+          }),
           makeDirectory: (file, options) =>
             Effect.suspend(() => {
               mkdirStarted = true;
@@ -563,6 +569,7 @@ describe("native insertion receipts", () => {
                 .map((item) => item.identity.physicalPath),
             ).toEqual([first, second, third, path.dirname(artifact)]);
             expect(commonParentStats).toBe(1);
+            expect(intermediateSelections).toBe(0);
             // One selection of the installed artifact, one final authority check of the created directories.
             expect(markerChecks).toBe(2);
           } else {

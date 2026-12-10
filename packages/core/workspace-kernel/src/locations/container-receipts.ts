@@ -527,19 +527,14 @@ export const matchesRecordedDirectory = (
   Option.isSome(referent) &&
   sameNativeEntry(identity.entry, referent.value);
 
-/** A final descendant receipt also verifies each ordinary ancestor in its recorded path.
- * The ancestor contributes its current ordinary spelling and native identity to that shared route. */
+/** A live descendant at its ordinary physical spelling verifies the stored ancestor
+ * identities on that same route. An aliased or differently rooted receipt is independent. */
 const matchesRecordedParent = (
   identity: ContainerIdentity,
   descendant: ContainerIdentity,
-  address: NativeEntryAddress,
-  referent: Option.Option<NativeReferentObservation>,
 ): boolean => {
   const target = identity.target;
-  if (
-    !matchesRecordedDirectory(identity, address, referent) ||
-    descendant.target !== descendant.physicalPath
-  )
+  if (descendant.target !== descendant.physicalPath || identity.target !== identity.physicalPath)
     return false;
   const at = descendant.parents.findIndex((parent) => parent.path === target);
   const parent = descendant.parents[at];
@@ -567,9 +562,8 @@ export const verifyContainerIdentity = (
   );
 };
 
-/** Directories created together form an ancestor chain. Observe each ordinary spelling
- * before confirming the deepest receipt, whose full owner and parent chain completes
- * compatible ancestor proofs. Unrelated or stale receipts are verified separately. */
+/** A full live check of the deepest ordinary directory includes its ancestor chain.
+ * A receipt outside that chain, or one whose root, spelling or aliases differ, needs its own check. */
 export const verifiedCreatedDirectories = (
   directories: ReadonlyArray<ContainerIdentity>,
   verify: (
@@ -589,27 +583,10 @@ export const verifiedCreatedDirectories = (
       undefined,
     );
     if (!deepest) return [];
-    const proposed = new Set<ContainerIdentity>();
-    for (const directory of directories) {
-      if (
-        directory === deepest ||
-        !deepest.parents.some((parent) => parent.path === directory.target)
-      )
-        continue;
-      const observed = yield* resolveObservedNativeEntryWithin(
-        directory.target,
-        directory.root.path,
-      ).pipe(Effect.option);
-      if (
-        Option.isSome(observed) &&
-        matchesRecordedParent(directory, deepest, observed.value.address, observed.value.referent)
-      )
-        proposed.add(directory);
-    }
     const verified = yield* verify(deepest);
     const accepted: ContainerIdentity[] = [];
     for (const directory of directories) {
-      if (directory === deepest || (verified && proposed.has(directory))) {
+      if (directory === deepest || (verified && matchesRecordedParent(directory, deepest))) {
         if (verified) accepted.push(directory);
       } else if (yield* verify(directory)) accepted.push(directory);
     }

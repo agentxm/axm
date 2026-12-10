@@ -3,7 +3,7 @@ import { NativeWriteAuthorityPermissive } from "@agentxm/workspace-kernel/agent-
 import * as os from "node:os";
 import * as path from "node:path";
 import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
-import { NativeEntryRemoval, resolveNativeReferent } from "@agentxm/workspace-kernel/locations";
+import { resolveNativeReferent } from "@agentxm/workspace-kernel/locations";
 
 import { WorkspaceTransactionScopeTest } from "@agentxm/workspace-kernel/settlement/testing";
 import * as Cause from "effect/Cause";
@@ -14,6 +14,7 @@ import * as FileSystem from "effect/FileSystem";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import {
   CodingAgentRepository,
   projectionOutputDigest,
@@ -107,17 +108,22 @@ describe("cleanupManagedArtifactsForRemovedAgents", () => {
       );
       const published = yield* Deferred.make<void>();
       const release = yield* Deferred.make<void>();
-      const removal = yield* NativeEntryRemoval;
-      const controlled = NativeEntryRemoval.of({
-        ...removal,
-        unlink: (entry) =>
-          removal
-            .unlink(entry)
+      const selected = yield* fileSystem.lstat(target);
+      const controlled = {
+        ...fileSystem,
+        rename: (from: string, to: string) =>
+          fileSystem
+            .rename(from, to)
             .pipe(
-              Effect.andThen(Deferred.succeed(published, undefined)),
-              Effect.andThen(Deferred.await(release)),
+              Effect.andThen(
+                from === target
+                  ? Deferred.succeed(published, undefined).pipe(
+                      Effect.andThen(Deferred.await(release)),
+                    )
+                  : Effect.void,
+              ),
             ),
-      });
+      };
 
       yield* Effect.gen(function* () {
         const transaction = yield* runWorkspaceTransaction({
@@ -140,7 +146,7 @@ describe("cleanupManagedArtifactsForRemovedAgents", () => {
               layer,
             ),
           ),
-          Effect.provideService(NativeEntryRemoval, controlled),
+          Effect.provideService(FileSystem.FileSystem, controlled),
           Effect.forkChild,
         );
         yield* Deferred.await(published);
@@ -159,6 +165,9 @@ describe("cleanupManagedArtifactsForRemovedAgents", () => {
           before,
         );
         expect(yield* fileSystem.readLink(target)).toBe(source);
+        expect(String(Option.getOrThrow((yield* fileSystem.lstat(target)).ino))).toBe(
+          String(Option.getOrThrow(selected.ino)),
+        );
         expect(yield* fileSystem.readFileString(path.join(source, "SKILL.md"))).toBe(
           "# Retained source\n",
         );

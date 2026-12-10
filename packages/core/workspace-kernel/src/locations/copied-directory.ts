@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 import * as Result from "effect/Result";
 import {
   NativeLocationError,
+  nativeEntryInfo,
   resolveNativeEntry,
   resolveObservedNativeEntry,
   type NativeEntryAddress,
@@ -214,7 +215,7 @@ export const unchangedCopiedLinks = (directory: string, receipt: CopiedDirectory
         const absolute = path.join(directory, link.path);
         const observed = yield* resolveObservedNativeEntry(absolute);
         const address = observed.address;
-        const info = observed.entryInfo;
+        const info = address[nativeEntryInfo];
         const identity = info && Option.getOrUndefined(identityOf(info));
         if (
           address.kind !== "symlink" ||

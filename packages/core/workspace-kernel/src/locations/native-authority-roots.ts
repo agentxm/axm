@@ -309,7 +309,6 @@ export const assertNativeMutationWithinRoots = (
     readonly nativeRoot: string;
     readonly address: NativeEntryAddress;
     readonly referent: ObservedNativeEntry["referent"];
-    readonly entryInfo: ObservedNativeEntry["entryInfo"];
     readonly physicalOwnerRoot: string;
     readonly ownerReferent: NativeReferentObservation | undefined;
     /** The selected root as this assertion resolved it. */
@@ -464,7 +463,6 @@ export const assertNativeMutationWithinRoots = (
         : {}),
       nativeRoot: selected.nativeRoot,
       referent: observedTarget.referent,
-      entryInfo: observedTarget.entryInfo,
       physicalOwnerRoot: physicalOwner,
       ownerReferent: knownOwner?.identity,
       rootResolutions: Object.freeze(rootResolutions),

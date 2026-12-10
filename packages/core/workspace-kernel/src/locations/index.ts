@@ -69,6 +69,7 @@ export {
   resolveNativeEntry,
   resolveObservedNativeEntry,
   sameObservedNativeEntry,
+  nativeEntryInfo,
   type ObservedNativeEntry,
   resolveNativeEntryWithin,
   resolveNativeReferent,

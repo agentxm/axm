@@ -54,6 +54,8 @@ const cases = [
   ["skill", "foreign-child"],
   ["skill", "replaced-before-admission"],
   ["skill", "reappeared-after-removal"],
+  ["skill", "replaced-after-inventory"],
+  ["skill", "recreated-link-after-inventory"],
   ["subagent", "absent"],
 ] as const;
 
@@ -93,7 +95,26 @@ describe("native artifact parent withdrawal", () => {
         });
         const observed: FileSystem.FileSystem = {
           ...fs,
-          lstat: (name) => beforePhysicalRead.pipe(Effect.andThen(fs.lstat(name))),
+          lstat: (name) =>
+            Effect.gen(function* () {
+              if (
+                (parentState === "replaced-after-inventory" ||
+                  parentState === "recreated-link-after-inventory") &&
+                name === target &&
+                inventoryReads.length > 0 &&
+                !intervened &&
+                (yield* phase) === undefined
+              ) {
+                intervened = true;
+                yield* fs.rename(target, target + "-original");
+                yield* fs.symlink(
+                  parentState === "recreated-link-after-inventory" ? source : root,
+                  target,
+                );
+              }
+              yield* beforePhysicalRead;
+              return yield* fs.lstat(name);
+            }),
           stat: (name) => beforePhysicalRead.pipe(Effect.andThen(fs.stat(name))),
           realPath: (name) => beforePhysicalRead.pipe(Effect.andThen(fs.realPath(name))),
           exists: (name) => beforePhysicalRead.pipe(Effect.andThen(fs.exists(name))),
@@ -191,6 +212,19 @@ describe("native artifact parent withdrawal", () => {
             expect(applied.removedPaths).not.toContain(target);
             expect(yield* fs.readFileString(target)).toBe("foreign content");
             expect(inventoryReads).toEqual([{ stage: "Sync.authorizeCleanup", present: true }]);
+            return;
+          }
+          if (
+            parentState === "replaced-after-inventory" ||
+            parentState === "recreated-link-after-inventory"
+          ) {
+            const result = yield* reconcileAgentOutputs(selection).pipe(Effect.result);
+            expect(intervened).toBe(true);
+            expect(yield* fs.readLink(target + "-original")).toBe(source);
+            expect(result._tag).toBe("Failure");
+            expect(yield* fs.readLink(target)).toBe(
+              parentState === "recreated-link-after-inventory" ? source : root,
+            );
             return;
           }
           const admitted = { stage: "Sync.authorizeCleanup", present: true };

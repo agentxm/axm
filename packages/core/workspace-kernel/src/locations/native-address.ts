@@ -27,7 +27,11 @@ export class NativeLocationError extends Data.TaggedError("NativeLocationError")
   readonly cause?: unknown;
 }> {}
 
+// The journal can compare the exact no-follow entry seen by a read-only inventory.
+export const nativeEntryInfo = Symbol("no-follow-entry-status");
+
 export interface NativeEntryAddress {
+  readonly [nativeEntryInfo]?: FileSystem.File.Info | undefined;
   readonly lexicalPath: string;
   /** Resolve the parent, preserving the leaf entry rather than following its link. */
   readonly entryPath: string;
@@ -349,27 +353,26 @@ export const resolveExistingNativeSpelling = (
  * stat found nothing. Valid only within the check that resolved it.
  */
 export interface ObservedNativeEntry {
-  /** The actual no-follow entry inspected at this spelling, including a dangling link. */
-  readonly entryInfo?: FileSystem.File.Info | undefined;
   readonly address: NativeEntryAddress;
   readonly referent: Option.Option<NativeReferentObservation>;
 }
 
 /** Compare an entry selected for a proposed mutation with the holder's independent observation. */
 export const sameObservedNativeEntry = (
-  selected: ObservedNativeEntry,
+  selected: Pick<ObservedNativeEntry, "address">,
   current: ObservedNativeEntry,
 ): boolean => {
   if (selected.address.kind === "absent")
     return (
       current.address.kind === "absent" && selected.address.entryPath === current.address.entryPath
     );
-  const identity =
-    selected.entryInfo && Option.getOrUndefined(nativeEntryIdentity(selected.entryInfo));
+  const first = selected.address[nativeEntryInfo],
+    held = current.address[nativeEntryInfo];
+  const identity = first && Option.getOrUndefined(nativeEntryIdentity(first));
   return (
     identity !== undefined &&
-    current.entryInfo !== undefined &&
-    Option.contains(nativeEntryIdentity(current.entryInfo), identity) &&
+    held !== undefined &&
+    Option.contains(nativeEntryIdentity(held), identity) &&
     selected.address.kind === current.address.kind &&
     selected.address.entryPath === current.address.entryPath &&
     selected.address.linkTarget === current.address.linkTarget
@@ -383,8 +386,8 @@ export const resolveNativeEntry = (
 
 /** `resolveNativeEntry`, keeping the followed stat that produced the address. */
 const ordinaryEntry = (spelling: string, info: FileSystem.File.Info): ObservedNativeEntry => ({
-  entryInfo: info,
   address: {
+    [nativeEntryInfo]: info,
     lexicalPath: spelling,
     entryPath: spelling,
     referentPath: spelling,
@@ -506,9 +509,9 @@ const observeEntry = (
           directory.value.address.inode === inode.value
         ) {
           return {
-            entryInfo: Option.getOrUndefined(entry),
             address: {
               ...directory.value.address,
+              [nativeEntryInfo]: Option.getOrUndefined(entry),
               lexicalPath,
               entryPath: canonicalEntry,
               kind: "symlink",
@@ -527,8 +530,8 @@ const observeEntry = (
         : entryPath;
     const inode = Option.isSome(info) ? nativeInode(info.value) : Option.none<string>();
     return {
-      entryInfo: Option.getOrUndefined(entry),
       address: {
+        [nativeEntryInfo]: Option.getOrUndefined(entry),
         lexicalPath,
         // Referent resolution supplies observed spelling for existing non-links, including case aliases.
         entryPath:

@@ -12,6 +12,7 @@ import type { PlatformError } from "effect/PlatformError";
 import {
   assertResolvedNoPhysicalOverlap,
   NativeLocationError,
+  nativeEntryInfo,
   resolveNativeEntry,
   resolveObservedNativeEntry,
   validateContainedLink,
@@ -214,7 +215,7 @@ const scanCopy = (
         const info =
           selected.address.kind === "symlink" && file.source === src
             ? yield* fs.stat(src)
-            : selected.entryInfo;
+            : selected.address[nativeEntryInfo];
         if (info?.type !== "File")
           return yield* new NativeLocationError({
             target: file.source,

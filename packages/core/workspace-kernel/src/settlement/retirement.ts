@@ -108,7 +108,7 @@ export const retireWorkspacePathIfPresent = Effect.fnUntraced(function* (target:
  * identity, until commit. No authority is inferred from reaching this function.
  */
 export const retireWorkspacePath = Effect.fn("axm.publish.retire-native")(function* (
-  entry: string | ObservedNativeEntry,
+  entry: string | Pick<ObservedNativeEntry, "address">,
   options?: {
     readonly emptyOnly: boolean;
     /** A scope-authorized physical claim proposal. The journal still admits the entry after acquiring it. */

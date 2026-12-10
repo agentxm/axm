@@ -227,7 +227,7 @@ export const protectTransition = (
   options?: {
     readonly digest?: ObserveFileDigest | undefined;
     readonly proposedEntry?: string | undefined;
-    readonly expectedEntry?: ObservedNativeEntry | undefined;
+    readonly expectedEntry?: Pick<ObservedNativeEntry, "address"> | undefined;
   },
 ): Effect.Effect<
   { readonly ledger: TransactionLedger; readonly observed: Option.Option<ProtectObservation> },

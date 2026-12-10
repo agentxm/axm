@@ -1,4 +1,4 @@
-import { NativeEntryRemoval } from "../locations/index.js";
+import type { NativeEntryRemoval } from "../locations/index.js";
 /**
  * Destructive reconciliation of AXM-owned agent-native outputs. Read-only
  * ownership and claimant discovery lives in `@agentxm/workspace-kernel/projection`.
@@ -19,6 +19,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
+import * as Result from "effect/Result";
 import {
   CodingAgentRepository,
   decideOutputDeletion,
@@ -50,6 +51,7 @@ import {
   protectSelectedWorkspaceEntry,
   recordFootprint,
   retireCopiedDirectory,
+  retireWorkspacePath,
 } from "../settlement/index.js";
 import { type WorkspaceSyncCleanupFailure, syncRefused } from "./errors.js";
 import type { OperationRefused } from "../operations/index.js";
@@ -152,19 +154,23 @@ const removeOwnedFile = (
       "entry",
       root,
     );
-    yield* protectSelectedWorkspaceEntry(output.path, { fs, path: yield* Path.Path, address });
+    const selected = { fs, path: yield* Path.Path, address };
     const recordRemoval = recordFootprint({ path: address.entryPath, change: "removed" });
-    if (output.proof === "copied-directory-receipt") {
+    if (output.proof === "canonical-source-link" || address.kind === "symlink") {
+      if (output.nativeEntry === undefined || Result.isFailure(output.nativeEntry))
+        return yield* cleanupFailure("Cannot identify the selected native entry", output.path);
+      yield* retireWorkspacePath(
+        { address: output.nativeEntry.success },
+        { emptyOnly: false, selected },
+      );
+    } else if (output.proof === "copied-directory-receipt") {
+      yield* protectSelectedWorkspaceEntry(output.path, selected);
       yield* retireCopiedDirectory(address.entryPath);
       yield* recordRemoval;
-    } else if (address.kind === "symlink") {
-      // Record the completed mutation before interruption can start restoration.
-      yield* Effect.uninterruptible(
-        (yield* NativeEntryRemoval).unlink(address.entryPath).pipe(Effect.andThen(recordRemoval)),
-      );
     } else {
       // Directory-wide markers cannot authorize removal of foreign children.
       if (address.kind === "directory") return false;
+      yield* protectSelectedWorkspaceEntry(output.path, selected);
       yield* fs.remove(address.entryPath);
       yield* recordRemoval;
     }

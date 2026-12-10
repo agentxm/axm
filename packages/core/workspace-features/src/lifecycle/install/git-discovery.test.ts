@@ -210,24 +210,31 @@ it.effect(
                   if (item?.refType !== "git-hosted")
                     throw new Error("Expected a Git-hosted Skill");
                   directory = nodePath.dirname(nodePath.dirname(fileURLToPath(item.location)));
-                  return item.gitCommitSha;
+                  return { commit: item.gitCommitSha, tree: item.gitTreeSha };
                 }),
               );
               const assess = (expected: string) =>
                 Effect.gen(function* () {
+                  const tree = git(repo.bare, [
+                    "ls-tree",
+                    "--format=%(objectname)",
+                    expected,
+                    "vendor/first",
+                  ]);
                   const initial = fs.existsSync(trace) ? commands().length : 0;
                   const previous = reads.length;
-                  expect(yield* read).toBe(expected);
+                  expect(yield* read).toEqual({ commit: expected, tree });
                   const work = commands().slice(initial);
                   expect(work.filter((args) => args.includes("clone"))).toHaveLength(1);
-                  expect(
-                    work.filter((args) => args.at(-2) === "rev-parse" && args.at(-1) === "HEAD"),
-                  ).toHaveLength(1);
-                  expect(
-                    work.filter(
-                      (args) => args.includes("ls-tree") && args.at(-1) === "vendor/first",
-                    ),
-                  ).toHaveLength(1);
+                  const objectProbes = work.filter(
+                    (args) => args.includes("rev-parse") || args.includes("ls-tree"),
+                  );
+                  expect(objectProbes).toHaveLength(1);
+                  expect(objectProbes[0]?.slice(-3)).toEqual([
+                    "rev-parse",
+                    "HEAD",
+                    "HEAD:vendor/first/",
+                  ]);
                   expect(reads.slice(previous)).toHaveLength(1);
                   expect(directory !== undefined && fs.existsSync(directory)).toBe(true);
                 });

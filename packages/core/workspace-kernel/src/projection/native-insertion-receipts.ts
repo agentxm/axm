@@ -19,7 +19,7 @@ import {
   prepareNativeAuthorityRoots,
   nativeAuthorityRoots,
   captureContainerIdentity,
-  matchesRecordedParent,
+  verifiedCreatedDirectories,
   sameContainerIdentity,
   deriveStructuralInverse,
   digestText,
@@ -98,34 +98,21 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
       Effect.map((current) => sameContainerIdentity(current, identity)),
       Effect.catch(() => Effect.succeed(false)),
     );
-  // Creation returns parents from the nearest existing ancestor down to the leaf.
-  // Verify the last receipt in full after all target admissions. Its ancestor identities
-  // can settle compatible earlier receipts in this same read-only verification.
   const verifyCreatedDirectories = (
     directories: ReadonlyArray<ContainerIdentity>,
     missing: ReadonlyArray<string>,
     target: string,
   ) =>
     Effect.gen(function* () {
-      const last = directories.at(-1);
-      for (const directory of directories) {
-        const refused = () =>
-          new NativeWriteRefused({ path: target, cause: "created-parent-changed-before-record" });
-        if (!missing.includes(directory.physicalPath)) return yield* refused();
-        const selected = yield* authorize(directory.target, "content").pipe(Effect.option);
-        if (Option.isNone(selected) || selected.value.nativeRoot !== directory.nativeRoot)
-          return yield* refused();
-        if (
-          last !== undefined &&
-          last !== directory &&
-          matchesRecordedParent(directory, last, selected.value.address, selected.value.referent)
-        )
-          continue;
-        if (
-          !(yield* verifyContainerIdentity(directory, identityContext(directory), selected.value))
-        )
-          return yield* refused();
-      }
+      if (
+        directories.some((directory) => !missing.includes(directory.physicalPath)) ||
+        (yield* verifiedCreatedDirectories(directories, currentIdentity)).length !==
+          directories.length
+      )
+        return yield* new NativeWriteRefused({
+          path: target,
+          cause: "created-parent-changed-before-record",
+        });
     });
   const finish = <A, E>(
     target: string,

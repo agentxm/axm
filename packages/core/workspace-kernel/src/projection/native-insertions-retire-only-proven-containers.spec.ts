@@ -291,7 +291,12 @@ describe("native insertion receipts", () => {
         );
       }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
-  it.effect.each(["unchanged", "replaced-parent", "redirected-parent"] as const)(
+  it.effect.each([
+    "unchanged",
+    "replaced-parent",
+    "redirected-parent",
+    "new-workspace-marker",
+  ] as const)(
     "bulk recording verifies every created directory but reads the shared native ancestor once: %s",
     (scenario) =>
       Effect.gen(function* () {
@@ -303,7 +308,10 @@ describe("native insertion receipts", () => {
         const third = path.join(second, "three");
         const artifact = path.join(third, "four", "subject");
         let recording = false;
-        let commonParentStats = 0;
+        let commonParentStats = 0,
+          markerChecks = 0,
+          markerInserted = false;
+        const marker = path.join(first, "axm.json");
         const absentParent = path.dirname(artifact);
         let parentSelections = 0;
         let mkdirStarted = false;
@@ -311,8 +319,22 @@ describe("native insertion receipts", () => {
           ...fs,
           access: (file, options) =>
             Effect.suspend(() => {
+              if (recording && file === marker) markerChecks++;
               if (!mkdirStarted && file === absentParent) parentSelections++;
               return fs.access(file, options);
+            }),
+          lstat: (file) =>
+            Effect.gen(function* () {
+              if (
+                scenario === "new-workspace-marker" &&
+                recording &&
+                file === second &&
+                !markerInserted
+              ) {
+                markerInserted = true;
+                yield* fs.writeFileString(marker, "foreign workspace");
+              }
+              return yield* fs.lstat(file);
             }),
           makeDirectory: (file, options) =>
             Effect.suspend(() => {
@@ -334,7 +356,7 @@ describe("native insertion receipts", () => {
           });
           expect(parentSelections).toBe(1);
           yield* fs.writeFileString(artifact, "kept");
-          if (scenario !== "unchanged") {
+          if (scenario === "replaced-parent" || scenario === "redirected-parent") {
             const saved = second + "-original";
             yield* fs.rename(second, saved);
             if (scenario === "redirected-parent") yield* fs.symlink(saved, second);
@@ -355,6 +377,8 @@ describe("native insertion receipts", () => {
                 .map((item) => item.identity.physicalPath),
             ).toEqual([first, second, third, path.dirname(artifact)]);
             expect(commonParentStats).toBe(1);
+            // One selection of the installed artifact, one final authority check of the created directories.
+            expect(markerChecks).toBe(2);
           } else {
             expect(result).toMatchObject({
               _tag: "Failure",
@@ -362,6 +386,10 @@ describe("native insertion receipts", () => {
             });
             expect(stored.entries.map((item) => item.unit)).not.toContain("nested");
             expect(yield* fs.readFileString(artifact)).toBe("kept");
+            if (scenario === "new-workspace-marker") {
+              expect(markerInserted).toBe(true);
+              expect(yield* fs.readFileString(marker)).toBe("foreign workspace");
+            }
           }
         }).pipe(
           Effect.provide(authorityLayer(root)),

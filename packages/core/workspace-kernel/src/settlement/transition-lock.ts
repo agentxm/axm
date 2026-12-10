@@ -51,7 +51,7 @@ import { makeObservedLockFileSystem } from "./native-lock-filesystem.js";
 import {
   NativeEntryRemoval,
   readContainerReceipts,
-  verifiedRuntimeDirectories,
+  verifiedCreatedDirectories,
   type ContainerIdentity,
 } from "../locations/index.js";
 import {
@@ -388,7 +388,7 @@ const acquireWorkspaceTransitionLockBody = Effect.fnUntraced(function* (
             (runtimeAncestor || identity.target === scratchDir)
           );
         });
-        for (const identity of yield* verifiedRuntimeDirectories(owned))
+        for (const identity of yield* verifiedCreatedDirectories(owned))
           createdDirectories.set(identity.physicalPath, identity);
         return { _tag: "acquired" } as const;
       }),

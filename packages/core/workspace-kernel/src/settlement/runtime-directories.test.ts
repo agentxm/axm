@@ -175,6 +175,44 @@ describe("runtime directory proof", () => {
       }).pipe(Effect.scoped, Effect.provide(platform)),
   );
 
+  it.effect.each(["axm.json", ".axm", "redirect"] as const)(
+    "a child nomination rechecks a foreign ancestor changed while its new parent was journaled: %s",
+    (change) =>
+      Effect.gen(function* () {
+        const { fs, path, root } = yield* fixture;
+        const ancestor = path.join(root, "existing"),
+          parent = path.join(ancestor, "parent");
+        const child = path.join(parent, "child"),
+          outside = yield* fs.makeTempDirectoryScoped();
+        yield* fs.makeDirectory(ancestor);
+        const nominated: string[] = [];
+        const result = yield* createWorkspaceDirectories({
+          nativeRoot: root,
+          workspaceDir: path.join(root, ".axm"),
+          target: child,
+          prepare: (entry) =>
+            Effect.sync(() => {
+              nominated.push(entry);
+            }),
+          record: (identity) =>
+            Effect.gen(function* () {
+              if (identity.target !== parent) return;
+              if (change === "redirect") {
+                yield* fs.rename(ancestor, ancestor + "-original");
+                yield* fs.symlink(outside, ancestor);
+              } else {
+                yield* fs.writeFileString(path.join(ancestor, change), "foreign state");
+              }
+            }).pipe(Effect.orDie),
+        }).pipe(Effect.result);
+        expect(result._tag).toBe("Failure");
+        expect(nominated).toEqual([parent]);
+        expect(yield* fs.exists(child)).toBe(false);
+        if (change === "redirect") expect(yield* fs.readDirectory(outside)).toEqual([]);
+        else expect(yield* fs.readFileString(path.join(ancestor, change))).toBe("foreign state");
+      }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+
   it.effect("a foreign route is refused before asking the transaction journal to claim it", () =>
     Effect.gen(function* () {
       const { fs, path, root } = yield* fixture;

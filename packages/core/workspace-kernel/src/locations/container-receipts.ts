@@ -518,8 +518,8 @@ export const matchesRecordedDirectory = (
   referent.value.mode === identity.entry.mode;
 
 /** A final descendant receipt also verifies each ordinary ancestor in its recorded path.
- * The ancestor still needs its own current route, root selection, and native entry identity. */
-export const matchesRecordedParent = (
+ * The ancestor contributes its current ordinary spelling and native identity to that shared route. */
+const matchesRecordedParent = (
   identity: ContainerIdentity,
   descendant: ContainerIdentity,
   address: NativeEntryAddress,
@@ -557,11 +557,20 @@ export const verifyContainerIdentity = (
   );
 };
 
-/** Runtime-created directories are an ancestor chain. Observe each ordinary spelling
+/** Directories created together form an ancestor chain. Observe each ordinary spelling
  * before confirming the deepest receipt, whose full owner and parent chain completes
  * compatible ancestor proofs. Unrelated or stale receipts are verified separately. */
-export const verifiedRuntimeDirectories = (
+export const verifiedCreatedDirectories = (
   directories: ReadonlyArray<ContainerIdentity>,
+  verify: (
+    identity: ContainerIdentity,
+  ) => Effect.Effect<boolean, never, FileSystem.FileSystem | Path.Path> = (identity) =>
+    verifyContainerIdentity(identity, {
+      target: identity.target,
+      nativeRoot: identity.nativeRoot,
+      ownerRoot: identity.ownerRoot,
+      identityOwnerRoot: identity.identityOwnerRoot,
+    }),
 ): Effect.Effect<ReadonlyArray<ContainerIdentity>, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const deepest = directories.reduce<ContainerIdentity | undefined>(
@@ -570,13 +579,6 @@ export const verifiedRuntimeDirectories = (
       undefined,
     );
     if (!deepest) return [];
-    const verify = (identity: ContainerIdentity) =>
-      verifyContainerIdentity(identity, {
-        target: identity.target,
-        nativeRoot: identity.nativeRoot,
-        ownerRoot: identity.ownerRoot,
-        identityOwnerRoot: identity.identityOwnerRoot,
-      });
     const proposed = new Set<ContainerIdentity>();
     for (const directory of directories) {
       if (
@@ -913,7 +915,7 @@ const publishStore = <E, R>(
       (identity) =>
         !createdDirectories.some((entry) => entry.physicalPath === identity.physicalPath),
     );
-    const verified = yield* verifiedRuntimeDirectories(remaining);
+    const verified = yield* verifiedCreatedDirectories(remaining);
     for (const identity of verified) {
       if (!createdDirectories.some((entry) => entry.physicalPath === identity.physicalPath))
         createdDirectories.push(identity);

@@ -470,13 +470,22 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
         "verifying an admitted ordinary root rechecks the live leaf and refuses a redirected root",
         ...all,
       ),
-      ...["unchanged", "replaced-parent", "redirected-parent"].map((scenario) =>
+      ...["axm.json", ".axm", "redirect"].map((change) =>
         checks(
-          kernel("projection/native-insertions-retire-only-proven-containers.spec.ts"),
-          "bulk recording verifies every created directory but reads the shared native ancestor once: " +
-            scenario,
+          kernel("settlement/runtime-directories.test.ts"),
+          "a child nomination rechecks a foreign ancestor changed while its new parent was journaled: " +
+            change,
           ...all,
         ),
+      ),
+      ...["unchanged", "replaced-parent", "redirected-parent", "new-workspace-marker"].map(
+        (scenario) =>
+          checks(
+            kernel("projection/native-insertions-retire-only-proven-containers.spec.ts"),
+            "bulk recording verifies every created directory but reads the shared native ancestor once: " +
+              scenario,
+            ...all,
+          ),
       ),
       ...[false, true].map((changed) =>
         checks(

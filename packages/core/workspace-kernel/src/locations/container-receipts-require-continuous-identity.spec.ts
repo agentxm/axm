@@ -23,7 +23,7 @@ import {
   updateContainerReceipts,
   withHeldWorkspaceDocuments,
   verifyContainerIdentity,
-  verifiedRuntimeDirectories,
+  verifiedCreatedDirectories,
 } from "./index.js";
 import { forgettingReceipt, recordingReceipt } from "./testing.js";
 
@@ -91,7 +91,7 @@ describe("container receipt continuity", () => {
               return yield* fs.lstat(name);
             }),
         };
-        const admitted = yield* verifiedRuntimeDirectories([parent, child]).pipe(
+        const admitted = yield* verifiedCreatedDirectories([parent, child]).pipe(
           Effect.provideService(FileSystem.FileSystem, checked),
         );
         expect(admitted).toEqual(

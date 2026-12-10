@@ -129,6 +129,46 @@ describe("copyExtensionDirectory with a walk of its source", () => {
         );
       }).pipe(Effect.provide(NodeServices.layer)),
   );
+  it.effect.each(["redirect", "directory"] as const)(
+    "refuses a destination root replaced by a %s while checking a missing child",
+    (replacement) =>
+      Effect.gen(function* () {
+        const host = yield* FileSystem.FileSystem;
+        const destination = path.join(tmpDir, "destination");
+        const original = path.join(tmpDir, "original-destination");
+        const branch = path.join(src, "empty");
+        fs.mkdirSync(destination);
+        let swapped = false;
+        const fileSystem = FileSystem.make({
+          ...host,
+          lstat: (target) =>
+            Effect.suspend(() => {
+              if (!swapped && target.startsWith(destination + path.sep)) {
+                fs.renameSync(destination, original);
+                if (replacement === "redirect") fs.symlinkSync(branch, destination);
+                else fs.mkdirSync(destination);
+                swapped = true;
+              }
+              return host.lstat(target);
+            }),
+        });
+        const result = yield* copyExtensionDirectory(src, destination).pipe(
+          Effect.result,
+          Effect.provide(
+            Layer.provideMerge(
+              CanonicalNativePathLive,
+              Layer.succeed(FileSystem.FileSystem, fileSystem),
+            ),
+          ),
+        );
+        expect(swapped).toBe(true);
+        expect(result._tag).toBe("Failure");
+        expect(fs.readdirSync(branch)).toEqual([]);
+        expect(fs.readdirSync(original)).toEqual([]);
+        expect(fs.readdirSync(destination)).toEqual([]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect(
     "selects each listed file once and refuses a replacement before writing its target",
     () =>

@@ -130,3 +130,73 @@ export const acquiredCopySelections = (
     return true;
   };
 };
+
+/** Actual mkdir, absent output selections, and chmod/rename bound the two checks
+ * of the same native destination directory. An added root check gets no credit. */
+export const confirmedCopyRoots = (
+  events: ReadonlyArray<{ readonly ordinal: number; readonly row: FirstWorkRow }>,
+  writes: ReadonlyArray<Write>,
+) => {
+  const result = new Set<number>();
+  for (const [end, publication] of writes.entries()) {
+    const root = publication.targets[0];
+    if (!root || !publishedPackageAt(writes, end + 1, publication.unit, publication.closure))
+      continue;
+    let start = end - 1;
+    while (start >= 0 && !writes[start]?.targets.includes(root)) start--;
+    const made = writes[start];
+    if (
+      made?.operation !== "mkdir" ||
+      made.targets.length !== 1 ||
+      made.unit !== publication.unit ||
+      made.closure !== publication.closure
+    )
+      continue;
+    const selections = events.filter(
+      ({ row }) =>
+        row.context.holder &&
+        row.context.unit === publication.unit &&
+        row.context.closure === publication.closure &&
+        row.context.mutationIndex === start + 1 &&
+        row.kind === "metadata" &&
+        row.operation.replace(/^promises\./u, "") === "lstat" &&
+        row.sources.length === 1 &&
+        row.sources[0] === row.input,
+    );
+    const statuses = selections.filter(
+      ({ row }) => row.input === root && row.context.nativeStatus === "success",
+    );
+    const [before, after] = statuses;
+    if (
+      statuses.length !== 2 ||
+      !before ||
+      !after ||
+      before.row.result !== after.row.result ||
+      before.row.options !== after.row.options
+    )
+      continue;
+    const directWrites = new Set(
+      writes
+        .slice(start + 1, end)
+        .filter(
+          (write) =>
+            write.operation === "chmod" &&
+            write.unit === publication.unit &&
+            write.closure === publication.closure,
+        )
+        .flatMap((write) => write.targets),
+    );
+    if (
+      selections.some(
+        ({ ordinal, row }) =>
+          ordinal > before.ordinal &&
+          ordinal < after.ordinal &&
+          row.input.startsWith(root + "/") &&
+          row.context.nativeStatus === "ENOENT" &&
+          directWrites.has(row.input),
+      )
+    )
+      result.add(after.ordinal);
+  }
+  return result;
+};

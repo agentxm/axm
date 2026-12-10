@@ -89,8 +89,8 @@ export const delegateCanonicalNativePath = (
       : undefined
     : read;
 
-/** An existing host-spelled descendant proves its ordinary parent spelling within
- * the finite read selection that observed it. A redirected or constrained source
+/** The host spelling of a directory or an existing descendant proves its spelling
+ * within the finite read selection that observed it. A redirected or constrained source
  * resolves the parent independently. */
 export const selectedRootSpelling = (
   canonical: Context.Service.Shape<typeof CanonicalNativePath>,
@@ -113,7 +113,7 @@ export const selectedRootSpelling = (
         return yield* canonical(target);
       if (spelled && target === directory) return directory;
       const found = yield* canonical(target);
-      if (found === target && target.startsWith(prefix)) spelled = true;
+      if (found === target && (target === directory || target.startsWith(prefix))) spelled = true;
       return found;
     }),
   );

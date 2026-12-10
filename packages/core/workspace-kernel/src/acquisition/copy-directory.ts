@@ -11,10 +11,13 @@
 import type { PlatformError } from "effect/PlatformError";
 import {
   assertResolvedNoPhysicalOverlap,
+  CanonicalNativePath,
   NativeLocationError,
   nativeEntryInfo,
+  nativeEntryIdentity,
   resolveNativeEntry,
   resolveObservedNativeEntry,
+  selectedRootSpelling,
   validateContainedLink,
 } from "../locations/index.js";
 import * as Data from "effect/Data";
@@ -285,7 +288,21 @@ export const copyExtensionDirectory = (
     // The source root's resolution here serves every overlap check of this copy:
     // nothing is written before the last of them.
     const srcAddress = yield* resolveNativeEntry(src);
-    yield* assertResolvedNoPhysicalOverlap(dest, srcAddress, yield* resolveNativeEntry(dest));
+    const physical = yield* CanonicalNativePath;
+    const directory = path.resolve(dest);
+    const selection = selectedRootSpelling(physical, fs, { directory, path });
+    const root = yield* resolveNativeEntry(dest).pipe(
+      Effect.provideService(CanonicalNativePath, selection),
+    );
+    yield* assertResolvedNoPhysicalOverlap(dest, srcAddress, root);
+    const rootInfo = root[nativeEntryInfo];
+    const selectedIdentity =
+      selection !== physical &&
+      root.kind === "directory" &&
+      root.referentPath === directory &&
+      rootInfo
+        ? nativeEntryIdentity(rootInfo)
+        : Option.none();
     const maxBytes = Math.min(
       options?.maxBytes ?? MAX_COPIED_EXTENSION_BYTES,
       MAX_COPIED_EXTENSION_BYTES,
@@ -310,44 +327,62 @@ export const copyExtensionDirectory = (
       maxEntries,
       options?.sourceObservation?.root === src ? options.sourceObservation : undefined,
     );
-    // A destination may alias any source member, not only its corresponding
-    // filename. Capture the complete read set before authorizing any write.
-    const sourceIdentityUnavailable = files.some(({ address }) => address.inode === undefined);
-    const sourcePaths = new Set(
-      files.map(({ address }) => address.referentPath ?? address.entryPath),
-    );
-    const sourceIdentities = new Set(
-      files.flatMap(({ address }) =>
-        address.inode === undefined ? [] : [JSON.stringify([address.device, address.inode])],
+    // A missing member may reuse the physical root spelling only when that
+    // same native directory can be confirmed before writes. Each member still
+    // selects its own live entry for links, hardlinks and other aliases.
+    yield* Effect.gen(function* () {
+      // A destination may alias any source member, not only its corresponding
+      // filename. Capture the complete read set before authorizing any write.
+      const sourceIdentityUnavailable = files.some(({ address }) => address.inode === undefined);
+      const sourcePaths = new Set(
+        files.map(({ address }) => address.referentPath ?? address.entryPath),
+      );
+      const sourceIdentities = new Set(
+        files.flatMap(({ address }) =>
+          address.inode === undefined ? [] : [JSON.stringify([address.device, address.inode])],
+        ),
+      );
+      // Each destination is resolved once, where its first overlap check needs it.
+      for (const { address, target } of files) {
+        const destination = yield* resolveNativeEntry(target);
+        yield* assertResolvedNoPhysicalOverlap(target, srcAddress, destination);
+        yield* assertResolvedNoPhysicalOverlap(target, address, destination);
+        if (destination.kind === "absent") continue;
+        if (destination.inode === undefined || sourceIdentityUnavailable)
+          return yield* new NativeLocationError({
+            target,
+            reason: "unreadable",
+            cause: "source-or-target-identity-unavailable",
+          });
+        if (
+          sourcePaths.has(destination.referentPath ?? destination.entryPath) ||
+          sourceIdentities.has(JSON.stringify([destination.device, destination.inode]))
+        )
+          return yield* new NativeLocationError({ target, reason: "source-overlap" });
+        // Excluded package members are still source-owned bytes. An existing
+        // hardlink could reach one of them without appearing in the read set.
+        if (BigInt(destination.links ?? "1") > 1n)
+          return yield* new NativeLocationError({ target, reason: "hardlink" });
+      }
+      for (const { target } of links) {
+        const destination = yield* resolveNativeEntry(target);
+        yield* assertResolvedNoPhysicalOverlap(target, srcAddress, destination);
+        if (destination.kind !== "absent")
+          return yield* new NativeLocationError({ target, reason: "workspace-conflict" });
+      }
+    }).pipe(
+      Effect.provideService(
+        CanonicalNativePath,
+        Option.isSome(selectedIdentity) ? selection : physical,
       ),
     );
-    // Each destination is resolved once, where its first overlap check needs it.
-    for (const { address, target } of files) {
-      const destination = yield* resolveNativeEntry(target);
-      yield* assertResolvedNoPhysicalOverlap(target, srcAddress, destination);
-      yield* assertResolvedNoPhysicalOverlap(target, address, destination);
-      if (destination.kind === "absent") continue;
-      if (destination.inode === undefined || sourceIdentityUnavailable)
-        return yield* new NativeLocationError({
-          target,
-          reason: "unreadable",
-          cause: "source-or-target-identity-unavailable",
-        });
+    if (Option.isSome(selectedIdentity)) {
+      const current = yield* fs.lstat(dest);
       if (
-        sourcePaths.has(destination.referentPath ?? destination.entryPath) ||
-        sourceIdentities.has(JSON.stringify([destination.device, destination.inode]))
+        current.type !== "Directory" ||
+        !Option.contains(nativeEntryIdentity(current), selectedIdentity.value)
       )
-        return yield* new NativeLocationError({ target, reason: "source-overlap" });
-      // Excluded package members are still source-owned bytes. An existing
-      // hardlink could reach one of them without appearing in the read set.
-      if (BigInt(destination.links ?? "1") > 1n)
-        return yield* new NativeLocationError({ target, reason: "hardlink" });
-    }
-    for (const { target } of links) {
-      const destination = yield* resolveNativeEntry(target);
-      yield* assertResolvedNoPhysicalOverlap(target, srcAddress, destination);
-      if (destination.kind !== "absent")
-        return yield* new NativeLocationError({ target, reason: "workspace-conflict" });
+        return yield* new NativeLocationError({ target: dest, reason: "workspace-conflict" });
     }
     yield* Effect.forEach(
       directories,

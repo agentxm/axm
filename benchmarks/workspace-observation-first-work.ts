@@ -1,5 +1,8 @@
 import { confirmedTemporaryLinkChecks } from "./workspace-observation-temporary-links.js";
-import { acquiredCopySelections } from "./workspace-observation-acquired-copy.js";
+import {
+  acquiredCopySelections,
+  confirmedCopyRoots,
+} from "./workspace-observation-acquired-copy.js";
 import { fileLockRouteChecks, lockedReceiptLookups } from "./workspace-observation-file-locks.js";
 import {
   confirmedCandidateAdmissions,
@@ -942,6 +945,7 @@ export const reconcileFirstWork = (
   const retirementCheck = retirementRouteChecks(rows, mutations);
   const skillWork = nativeSkillWorkEvidence(events, mutations);
   const copiedSource = acquiredCopySelections(payloads, mutations);
+  const copyRoots = confirmedCopyRoots(events, mutations);
   const linkAdmission = publishedLinkAdmissions(events, mutations);
   const reviewedFile = reviewedFileSelections(payloads);
   const acquiredCandidate = confirmedCandidateAdmissions(events, payloadByOrdinal);
@@ -1471,6 +1475,10 @@ export const reconcileFirstWork = (
     }
     if (skillWork.census(prior, row, ordinal)) {
       accountable("confirmed-the-first-versioned-directory-census-after-a-live-link-lookup");
+      continue;
+    }
+    if (copyRoots.has(ordinal)) {
+      accountable("confirmed-the-staging-directory-after-selecting-its-absent-output-members");
       continue;
     }
     if (copiedSource(prior, row)) {

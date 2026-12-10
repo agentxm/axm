@@ -453,3 +453,143 @@ export const grantedChildSelections = (
     return true;
   };
 };
+
+/** The journal reads its published package. A sibling write and an earned
+ * directory receipt independently resolve named routes after that read.
+ * Join the native leaf observations to the actual mkdir and staged renames. */
+export const publishedParentAdmissions = (
+  events: readonly { readonly row: FirstWorkRow; readonly ordinal: number }[],
+  writes: readonly DirectoryMutation[],
+) => {
+  const key = (row: FirstWorkRow, target: string) =>
+    JSON.stringify([row.context.port, row.context.unit, row.context.closure, target]);
+  const owned = (write: DirectoryMutation | undefined, row: FirstWorkRow) =>
+    write !== undefined && write.unit === row.context.unit && write.closure === row.context.closure;
+  const parentOf = (entry: string) => entry.slice(0, entry.lastIndexOf("/"));
+  const publications = new Map<number, { parent: FirstWorkRow; leaf: FirstWorkRow }>();
+  const created = new Map<string, number>();
+  const proven = new Map<number, { prior: FirstWorkRow; cause: string }>();
+  const used = new Set<string>();
+  for (const [index, { row, ordinal }] of events.entries()) {
+    const c = row.context;
+    if (
+      !c.holder ||
+      !c.unit ||
+      !c.closure ||
+      c.port === undefined ||
+      c.mutationIndex === undefined ||
+      c.nativeStatus !== "success" ||
+      row.kind !== "metadata" ||
+      row.sources.length !== 1 ||
+      row.sources[0] !== row.input
+    )
+      continue;
+    const sequence = c.mutationIndex;
+    const previous = events[index - 1]?.row;
+    if (!previous || previous.context.port !== c.port) continue;
+    const pair =
+      previous.context.unit === c.unit &&
+      previous.context.closure === c.closure &&
+      previous.context.mutationIndex === sequence;
+    const root = publishedPackageAt(writes, sequence, c.unit, c.closure);
+    if (
+      row.operation === "lstat" &&
+      c.emptyDirectoryPublication &&
+      c.directoryEntry === row.input &&
+      c.directoryJournaledAt !== undefined &&
+      owned(writes[sequence - 1], row) &&
+      writes[sequence - 1]?.operation === "mkdir" &&
+      writes[sequence - 1]?.targets[0] === row.input
+    )
+      created.set(key(row, row.input), c.directoryJournaledAt);
+    if (
+      pair &&
+      root === row.input &&
+      row.operation === "lstat" &&
+      previous.operation === "promises.realpath" &&
+      previous.context.nativeStatus === "success" &&
+      previous.input === parentOf(root) &&
+      c.owner === "axm.publish.directory-readback" &&
+      previous.context.owner === c.owner
+    ) {
+      publications.set(sequence, { parent: previous, leaf: row });
+      continue;
+    }
+    const publication = publications.get(sequence);
+    if (!pair || !publication || publication.parent.context.port !== c.port) continue;
+    const sibling = writes[sequence]?.targets[0];
+    if (
+      sibling &&
+      owned(writes[sequence], row) &&
+      writes[sequence]?.operation === "mkdir" &&
+      previous.operation === "lstat" &&
+      previous.context.nativeStatus === "ENOENT" &&
+      sibling === previous.input + ".axm-staging" &&
+      row.operation === "promises.realpath" &&
+      row.input === parentOf(previous.input)
+    ) {
+      const decision = key(row, sibling);
+      if (
+        publication.leaf.input !== previous.input &&
+        publication.leaf.context.unit !== c.unit &&
+        publication.leaf.context.closure !== c.closure &&
+        publication.parent.input === row.input &&
+        !used.has(decision)
+      ) {
+        used.add(decision);
+        proven.set(ordinal, {
+          prior: publication.parent,
+          cause: "admitted-a-new-absent-sibling-before-creating-its-staging-directory",
+        });
+      }
+    }
+    if (!root) continue;
+    const parent = parentOf(root);
+    const recorded = created.get(key(row, parent));
+    const staged = writes[sequence];
+    const saved = writes[sequence + 1];
+    if (
+      recorded === undefined ||
+      recorded >= ordinal ||
+      !owned(staged, row) ||
+      !owned(saved, row) ||
+      staged?.operation !== "writeFile" ||
+      saved?.operation !== "rename" ||
+      staged.targets[0] !== saved.targets[0] ||
+      saved.targets[1] !== "<workspace>/.axm/projection-containers.json"
+    )
+      continue;
+    const prior =
+      row.operation === "lstat" &&
+      row.input === root &&
+      events[index + 1]?.row.operation === "promises.realpath" &&
+      events[index + 1]?.row.input === root
+        ? publication.leaf
+        : row.operation === "promises.realpath" &&
+            row.input === parent &&
+            previous.operation === "lstat" &&
+            previous.input === parent &&
+            previous.context.nativeStatus === "success"
+          ? publication.parent
+          : undefined;
+    const decision = key(row, JSON.stringify([row.operation, row.input]));
+    if (prior && !used.has(decision)) {
+      used.add(decision);
+      proven.set(ordinal, {
+        prior,
+        cause:
+          "verified-the-published-entry-and-its-created-parent-before-recording-directory-ownership",
+      });
+    }
+  }
+  return (previous: FirstWorkRow, row: FirstWorkRow, ordinal: number) => {
+    const match = proven.get(ordinal);
+    if (
+      match?.prior !== previous ||
+      previous.result !== row.result ||
+      previous.options !== row.options
+    )
+      return undefined;
+    return match.cause;
+  };
+};

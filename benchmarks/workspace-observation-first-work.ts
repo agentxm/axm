@@ -20,6 +20,7 @@ import {
 } from "./workspace-observation-insertion-writes.js";
 import {
   confirmedCreationParents,
+  publishedParentAdmissions,
   confirmedDirectoryListings,
   grantedChildSelections,
 } from "./workspace-observation-directory-publication.js";
@@ -953,6 +954,7 @@ export const reconcileFirstWork = (
   const fileRechecks = journaledFileRechecks(events, mutations);
   const heldPreimage = heldClaimPreimageChecks(rows, fileRechecks);
   const confirmedParents = confirmedCreationParents(events, mutations);
+  const publishedParent = publishedParentAdmissions(events, mutations);
   const journaledDirectories = confirmedDirectoryListings(rows, mutations);
   const grantedChild = grantedChildSelections(rows, journaledDirectories);
   const checkedAfterJournal = new Set<string>();
@@ -1496,6 +1498,11 @@ export const reconcileFirstWork = (
     }
     if (reviewedFile(prior, row)) {
       accountable("rechecked-the-selected-file-for-the-bracketed-execution-review");
+      continue;
+    }
+    const parent = publishedParent(prior, row, ordinal);
+    if (parent) {
+      accountable(parent);
       continue;
     }
     const selectedSkill = skillWork.selection(prior, row, ordinal);

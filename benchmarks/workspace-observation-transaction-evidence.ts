@@ -935,6 +935,13 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
         "an existing Skill directory still requires the configured writer to grant the target",
         ...laterRead,
       ),
+      ...["receipt", "sibling"].map((boundary) =>
+        checks(
+          kernel("acquisition/canonical-parent-receipts.test.ts"),
+          "a replaced canonical parent withholds authority from the next " + boundary,
+          ...laterRead,
+        ),
+      ),
       ...["fresh", "replacement", "failed replacement"].map((mode) =>
         checks(
           kernel("acquisition/canonical-directory.test.ts"),

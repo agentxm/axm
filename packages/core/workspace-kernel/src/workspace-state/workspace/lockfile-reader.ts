@@ -17,6 +17,9 @@ import type { DesiredStateGraph } from "./desired-state-graph.js";
 import { acceptedRowKey } from "./accepted-reachability.js";
 import { DesiredStateReader, type DesiredStateReaderService } from "./desired-state-reader.js";
 import { lockEntries } from "./entry-accessors.js";
+import { stateLoadersFor } from "./state-cells.js";
+import { WorkspaceLocation } from "./location.js";
+import { WorkspaceReads } from "./workspace-operations.js";
 import { WorkspaceDocuments, type WorkspaceDocumentsService } from "./documents.js";
 
 export class LockfileReader extends ServiceMap.Service<LockfileReader, LockfileReaderService>()(
@@ -96,3 +99,11 @@ export const LockfileReaderLive: Layer.Layer<
     );
   }),
 );
+
+/** Strict persisted evidence, including absence, independent of pending logical lock rows. */
+export const persistedWorkspaceLockfile = Effect.gen(function* () {
+  yield* WorkspaceReads;
+  const location = yield* WorkspaceLocation;
+  const state = yield* stateLoadersFor(location, location.scope);
+  return yield* state.lockfile;
+});

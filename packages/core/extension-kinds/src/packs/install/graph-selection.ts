@@ -67,7 +67,7 @@ import {
   type WorkspacePackDependencyResolver,
 } from "@agentxm/workspace-kernel/resolution";
 import { SourceHostProviders } from "@agentxm/workspace-kernel/sources";
-import { sourceRefContentKey } from "@agentxm/workspace-kernel/acquisition";
+import { observeSourceRefContentKey } from "@agentxm/workspace-kernel/acquisition";
 import type { PackRecoveryDependencyResolver } from "@agentxm/workspace-kernel/reconciliation";
 import type { AcceptedMemberMismatch } from "../lifecycle/constraint-gate.js";
 import { expandPackInstallRefsWithReleaseAge } from "../lifecycle/expansion.js";
@@ -112,7 +112,8 @@ export const readProposedGraph = (prospectivePacks: ReadonlyArray<PackRef>) =>
         if (
           Option.isNone(accepted) ||
           accepted.value.type !== "pack" ||
-          sourceRefContentKey(accepted.value) !== sourceRefContentKey(ref)
+          (yield* observeSourceRefContentKey(accepted.value)) !==
+            (yield* observeSourceRefContentKey(ref))
         )
           return true;
         const identity = (pack: PackRef) =>

@@ -3,7 +3,10 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as PlatformError from "effect/PlatformError";
-import { ConfiguredAgentOutcomesProvider } from "@agentxm/workspace-kernel/workspace-state";
+import {
+  ConfiguredAgentOutcomesProvider,
+  workspaceQuery,
+} from "@agentxm/workspace-kernel/workspace-state";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import {
@@ -43,6 +46,67 @@ export const specification = defineSpecification({
 });
 
 describe("Local ordinary inventories", () => {
+  it.effect(
+    "the root and typed inventory consume the same workspace documents and package directory",
+    () => {
+      const fixture = makeAuthoredExtensionFixture("skill");
+      return Effect.gen(function* () {
+        const host = yield* FileSystem.FileSystem;
+        const settings = fixture.root + "/axm.json";
+        const lock = fixture.root + "/axm.lock";
+        const packages = fixture.root + "/skills";
+        const reads: string[] = [];
+        const directories: string[] = [];
+        const counted = FileSystem.make({
+          ...host,
+          readFile: (file) =>
+            Effect.suspend(() => {
+              if (file === settings || file === lock) reads.push(file);
+              return host.readFile(file);
+            }),
+          readDirectory: (dir, options) =>
+            Effect.suspend(() => {
+              if (dir === packages) directories.push(dir);
+              return host.readDirectory(dir, options);
+            }),
+          readDirectoryEntries: (dir) =>
+            Effect.suspend(() => {
+              if (dir === packages) directories.push(dir);
+              return host.readDirectoryEntries(dir);
+            }),
+        });
+        const pair = (installed: boolean) =>
+          workspaceQuery(
+            Effect.gen(function* () {
+              const typed = yield* listSkills({});
+              expect(typed.inventory.items[0]).toMatchObject({ name: "example", installed });
+              const inputReads = [...reads];
+              const listings = [...directories];
+              const all = yield* ListExtensions.query({ filter: "all", types: ["skill"] });
+              expect(all.items[0]).toMatchObject({ name: "example", installed });
+              expect(reads).toEqual(inputReads);
+              expect(directories).toEqual(listings);
+            }),
+          );
+        yield* fixture.provide(
+          Effect.gen(function* () {
+            yield* pair(true);
+            expect(reads.filter((name) => name === settings)).toHaveLength(1);
+            expect(reads.filter((name) => name === lock)).toHaveLength(1);
+            expect(directories.length).toBeGreaterThan(0);
+            const before = directories.length;
+            yield* host.remove(packages + "/example", { recursive: true });
+            yield* pair(false);
+            expect(reads.filter((name) => name === settings)).toHaveLength(2);
+            expect(reads.filter((name) => name === lock)).toHaveLength(2);
+            expect(directories).toHaveLength(before * 2);
+            expect(fixture.requests).toEqual([]);
+          }).pipe(Effect.provideService(FileSystem.FileSystem, counted)),
+        );
+      }).pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
+    },
+  );
+
   it.effect("reports local state without assessing deprecated and archived metadata", () => {
     const fixture = makeInstalledSkillFixture({
       index: {

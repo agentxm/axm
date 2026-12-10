@@ -1,4 +1,3 @@
-import { withWork } from "@agentxm/host-primitives/work-observation";
 /**
  * Snapshot restoration and verification: the mechanics that put a protected
  * path back to its preimage through validated staging and atomic publication,
@@ -6,7 +5,7 @@ import { withWork } from "@agentxm/host-primitives/work-observation";
  * and the closure rollback are the only callers.
  */
 
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -17,9 +16,12 @@ import type { PlatformError } from "effect/PlatformError";
 import { WorkspaceRestorationError } from "./errors.js";
 import { recordFootprint } from "./footprint-recorder.js";
 import type { Snapshot } from "./ledger.js";
+import { observeRetiredEntry } from "./retirement.js";
 import {
   equalPathStates,
+  matchesRestorationSource,
   observeNativeRoute,
+  observeRollbackPreimage,
   observePathEntry,
   observePathState,
   observePathStateExcept,
@@ -55,47 +57,6 @@ export const workspaceRelative = (
   const relative = path.relative(path.dirname(workspaceDir), target);
   return isRelativeWithin(path, relative) ? relative : target;
 };
-
-const sha256 = (input: string | Uint8Array) =>
-  Effect.sync(() => createHash("sha256").update(input).digest("hex")).pipe((effect) =>
-    withWork("axm.hash.preimage", effect, {
-      attributes: {
-        "axm.work.count": 1,
-        "axm.work.bytes": typeof input === "string" ? Buffer.byteLength(input) : input.byteLength,
-      },
-    }),
-  );
-
-/**
- * Deterministic content hash of a path's current state: file bytes, symlink
- * target, recursive directory listing, or the literal `absent`. Every
- * platform error collapses to `unhashable`, which never verifies equal.
- */
-const hashPathState = Effect.fnUntraced(
-  function* (
-    fs: FileSystem.FileSystem,
-    path: Path.Path,
-    target: string,
-  ): Effect.fn.Return<string, PlatformError> {
-    const link = yield* fs.readLink(target).pipe(Effect.option);
-    if (Option.isSome(link)) return yield* sha256(`symlink:${link.value}`);
-    const exists = yield* fs.exists(target);
-    if (!exists) return "absent";
-    const info = yield* fs.stat(target);
-    if (info.type === "Directory") {
-      const entries = [...(yield* fs.readDirectory(target))].sort();
-      const parts: Array<string> = [];
-      for (const entry of entries) {
-        const child = yield* hashPathState(fs, path, path.join(target, entry));
-        parts.push(`${entry}:${child}`);
-      }
-      return yield* sha256(`dir:${parts.join("\n")}`);
-    }
-    const bytes = yield* fs.readFile(target);
-    return yield* sha256(bytes);
-  },
-  Effect.catch(() => Effect.succeed("unhashable")),
-);
 
 const bytesEqual = (left: Uint8Array, right: Uint8Array): boolean =>
   left.byteLength === right.byteLength && Buffer.compare(left, right) === 0;
@@ -220,7 +181,10 @@ const restoreSnapshot = Effect.fnUntraced(function* (
         }),
     ),
   );
-  const current = yield* observePathState(fs, path, snapshot.target);
+  const current =
+    snapshot.state === "copied" && snapshot.versionedFile
+      ? (yield* observeRollbackPreimage(fs, path, snapshot.target, true)).state
+      : yield* observePathState(fs, path, snapshot.target);
   if (!equalPathStates(current, snapshot.expected)) {
     return yield* new WorkspaceRestorationError({
       target: snapshot.target,
@@ -228,6 +192,10 @@ const restoreSnapshot = Effect.fnUntraced(function* (
       cause: undefined,
     });
   }
+  // An already intact preimage needs no restoration. A retained original
+  // can still own an identity that must be moved back from quarantine.
+  if ((snapshot.retirements?.length ?? 0) === 0 && equalPathStates(current, snapshot.preimage))
+    return;
   if (snapshot.state === "absent") {
     if (!(yield* pathPresent(fs, snapshot.target))) return;
     // Publishing absence is one rename: the mutated tree leaves the
@@ -257,7 +225,7 @@ const restoreSnapshot = Effect.fnUntraced(function* (
           cause: "retirement-store-replaced",
         });
       }
-      if (!equalPathStates(yield* observePathState(fs, path, original.backup), original.original)) {
+      if (!equalPathStates(yield* observeRetiredEntry(fs, path, original), original.original)) {
         return yield* new WorkspaceRestorationError({
           target: original.backup,
           step: "foreign-change",
@@ -295,13 +263,11 @@ const restoreSnapshot = Effect.fnUntraced(function* (
       }
     } else {
       yield* fs.copy(snapshot.backup, staging, { preserveTimestamps: true });
-      const stagedHash = yield* hashPathState(fs, path, staging);
-      const backupHash = yield* hashPathState(fs, path, snapshot.backup);
-      if (stagedHash !== backupHash || stagedHash === "unhashable") {
+      if (!(yield* matchesRestorationSource(fs, path, staging, snapshot.backup))) {
         return yield* new WorkspaceRestorationError({
           target: snapshot.target,
           step: "stage",
-          cause: { stagedHash, backupHash },
+          cause: "staged-entry-differs-from-backup",
         });
       }
     }
@@ -409,9 +375,13 @@ export const verifySnapshots = (
             const link = yield* fs.readLink(snapshot.target).pipe(Effect.option);
             return Option.exists(link, (value) => value === snapshot.linkTarget);
           }
-          const restored = yield* hashPathState(fs, path, snapshot.target);
-          const backup = yield* hashPathState(fs, path, snapshot.backup);
-          return restored === backup && restored !== "unhashable";
+          return yield* matchesRestorationSource(
+            fs,
+            path,
+            snapshot.target,
+            snapshot.backup,
+            snapshot.versionedFile,
+          );
         }).pipe(Effect.catch(() => Effect.succeed(false)));
         if (!verified) {
           return yield* new WorkspaceRestorationError({

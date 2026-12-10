@@ -18,10 +18,7 @@ import * as Path from "effect/Path";
 import type { NativeDirectoryInputs } from "@agentxm/workspace-kernel/locations";
 
 import { AGENT_DESCRIPTORS } from "@agentxm/extension-model/unstable/agents/registry";
-import {
-  decodeAbsolutePathSync,
-  makeAbsolutePath,
-} from "@agentxm/extension-model/unstable/path-types";
+import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
 import {
   CodingAgentRepository,
   observeAgentOutputs,
@@ -29,16 +26,15 @@ import {
   type AgentOutputObservation,
 } from "@agentxm/workspace-kernel/projection";
 import type { NativeConfigObservationDiagnostic } from "@agentxm/workspace-kernel/agent-adapters";
-import * as Layer from "effect/Layer";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { parseSkillMd } from "@agentxm/extension-content";
+import { readManifestJsonSyntax, readSkillMd } from "@agentxm/extension-content";
 import type { AxmSkillCompatibilityPolicyService } from "@agentxm/cli-maintenance/official-skill/application";
 import type { AxmSkillCompatibility } from "@agentxm/cli-maintenance/official-skill/domain";
 import {
-  AgentRootResolverLive,
-  WorkspaceReadModelConfig,
-  makeWorkspaceReadModel,
+  workspaceScopeState,
+  type WorkspaceLocation,
+  type WorkspaceReads,
   resolveUserWorkspaceLayout,
   LOCKFILE_VERSION,
   type WorkspaceRootEscape,
@@ -80,37 +76,16 @@ export const observeUserScope = (
 ): Effect.Effect<
   UserScopeObservation,
   Config.ConfigError | WorkspaceRootEscape,
-  CodingAgentRepository | FileSystem.FileSystem | Path.Path
+  WorkspaceLocation | WorkspaceReads | CodingAgentRepository | FileSystem.FileSystem | Path.Path
 > =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const layout = yield* resolveUserWorkspaceLayout(decodeAbsolutePathSync(userHome));
-    // Readable means the same strict decode every other reader makes.
-    const platformLayer = Layer.mergeAll(
-      Layer.succeed(FileSystem.FileSystem, fs),
-      Layer.succeed(Path.Path, path),
-    );
-    const observed = yield* makeWorkspaceReadModel("user").pipe(
-      Effect.flatMap((model) =>
-        Effect.all({
-          settings: Effect.result(model.state.settings),
-          lockfile: Effect.result(model.state.lockfile),
-        }),
-      ),
-      Effect.provide(
-        Layer.mergeAll(
-          platformLayer,
-          Layer.succeed(WorkspaceReadModelConfig, {
-            nativeDirectoryInputs,
-            projectRoot: makeAbsolutePath(path, userHome),
-            userHome: makeAbsolutePath(path, userHome),
-            allowedRoot: Option.none(),
-          }),
-          AgentRootResolverLive.pipe(Layer.provide(platformLayer)),
-        ),
-      ),
-    );
+    const state = yield* workspaceScopeState({ scope: "user", userHome });
+    const observed = yield* Effect.all({
+      settings: Effect.result(state.settings),
+      lockfile: Effect.result(state.lockfile),
+    });
     const outputAuthority = deriveAgentOutputAuthority({
       path,
       baseDir: userHome,
@@ -261,16 +236,15 @@ export const observeExposedOfficialSkills = (args: {
     for (const [source, outputs] of groups) {
       const root = path.basename(source) === "src" ? path.dirname(source) : source;
       const manifest = yield* fs.readFileString(path.join(root, "skill.json")).pipe(
+        Effect.flatMap(readManifestJsonSyntax),
         Effect.flatMap(
           Schema.decodeUnknownEffect(
-            Schema.fromJsonString(
-              Schema.Struct({
-                owner: Schema.Literal("@agentxm"),
-                name: Schema.Literal("axm"),
-                type: Schema.Literal("skill"),
-                version: Schema.String,
-              }),
-            ),
+            Schema.Struct({
+              owner: Schema.Literal("@agentxm"),
+              name: Schema.Literal("axm"),
+              type: Schema.Literal("skill"),
+              version: Schema.String,
+            }),
           ),
         ),
         Effect.result,
@@ -280,7 +254,9 @@ export const observeExposedOfficialSkills = (args: {
       const content = yield* fs
         .readFileString(path.join(source, "SKILL.md"))
         .pipe(Effect.match({ onFailure: () => Option.none<string>(), onSuccess: Option.some }));
-      const skill = Option.flatMap(content, (text) => parseSkillMd(text, "axm"));
+      const skill = Option.isSome(content)
+        ? yield* readSkillMd(content.value, "axm")
+        : Option.none();
       const compatibility = args.policy.evaluate({
         fqn: "@agentxm/skills/axm",
         candidate: {

@@ -30,7 +30,6 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as Scope from "effect/Scope";
 import type { RegistryClientFactory } from "@agentxm/registry-client";
-import { readExtensionManifest } from "@agentxm/extension-content";
 
 import {
   SkillManager,
@@ -84,13 +83,15 @@ import {
 } from "@agentxm/workspace-kernel/operations";
 import type { CodingAgentRepository } from "@agentxm/workspace-kernel/projection";
 import {
-  withWorkspaceReadView,
-  withLiveWorkspaceObservations,
+  WorkspaceOperations,
+  prepareWorkspaceRead,
   AcceptedResolutionWriter,
   DesiredStateWriter,
   SettingsWriter,
   type ConfiguredAgentOutcomesProvider,
   computePackageContentHash,
+  observePackageContentHash,
+  observeWorkspaceExtensionManifest,
   type LockfileReader,
   type LockfileValidationError,
   type PackageContentHashFailed,
@@ -101,7 +102,7 @@ import {
   type WorkspaceSettingsReadFailure,
 } from "@agentxm/workspace-kernel/workspace-state";
 
-import { authoredDeclaration } from "../authored-declaration.js";
+import { authoredDeclaration, authoredPackageSelection } from "../authored-declaration.js";
 import { authoredNativeArtifact, preflightAuthoredNativeProjection } from "../native-projection.js";
 import type { SourceHash } from "@agentxm/extension-model/unstable/sources/source-hash";
 import { preflightCreateOnly } from "../create-preflight.js";
@@ -207,6 +208,7 @@ type ForkExtensionFailure =
 
 /** Everything settling a fork reads before it freezes a candidate. */
 type PrepareForkExtensionRequirements =
+  | WorkspaceOperations
   | ManagerRequirements
   | FileSystem.FileSystem
   | Path.Path
@@ -381,25 +383,27 @@ const prepareForkExtension: (
     });
     yield* createOnly;
 
-    const stagingRoot = yield* withLiveWorkspaceObservations(
-      fs.makeTempDirectoryScoped({ prefix: "axm-fork-" }),
-    ).pipe(
-      Effect.mapError((cause) =>
-        authoringRefused({
-          category: "internal",
-          detail: "Fork staging directory could not be created",
-          cause,
-        }),
-      ),
-    );
-    const stagedPackage = path.join(stagingRoot, "package");
-    const stagedManifestText = yield* forkExtensionPackage({
-      sourceDir: selected.directory,
-      targetDir: stagedPackage,
-      sourceIdentity: selected.identity,
-      target,
-    });
-    const stagedHash = yield* computePackageContentHash(stagedPackage);
+    const { stagedPackage, stagedManifestText, stagedHash } =
+      yield* (yield* WorkspaceOperations).stagePackage(
+        (directory) =>
+          Effect.gen(function* () {
+            const stagedPackage = path.join(directory, "package");
+            const stagedManifestText = yield* forkExtensionPackage({
+              sourceDir: selected.directory,
+              targetDir: stagedPackage,
+              sourceIdentity: selected.identity,
+              target,
+            });
+            const stagedHash = yield* observePackageContentHash(stagedPackage);
+            return { stagedPackage, stagedManifestText, stagedHash };
+          }),
+        (cause) =>
+          authoringRefused({
+            category: "internal",
+            detail: "Fork staging directory could not be created",
+            cause,
+          }),
+      );
 
     const declaration = authoredDeclaration(
       { settings, settingsWriter, accepted, desiredStateWriter },
@@ -422,10 +426,9 @@ const prepareForkExtension: (
         ...(manifestText === undefined
           ? {}
           : {
-              decodedManifest: readExtensionManifest(stagedPackage, target.type, {
+              preparedManifest: observeWorkspaceExtensionManifest(stagedPackage, target.type, {
                 text: manifestText,
               }).pipe(
-                Effect.map(({ manifest }) => manifest),
                 Effect.provideService(FileSystem.FileSystem, fs),
                 Effect.provideService(Path.Path, path),
               ),
@@ -446,17 +449,18 @@ const prepareForkExtension: (
       ],
     };
     const sourceFqn = `${selected.identity.owner}/${extensionTypeToPlural[selected.identity.type]}/${selected.identity.name}`;
+    const authoredTarget = authoredPackageSelection({ owner: target.owner, name, root: targetDir });
     const common = {
       toStepFailure: authoringStepFailure,
       location: targetDir,
-      versionRange: Option.none<string>(),
+
       label: `Fork ${sourceFqn} -> ${fqn}`,
       message: `Forked ${fqn}`,
       enabled,
       nativeInsertionEligible: false,
       allowConfiguredSourceTransition: true,
-      markAuthored: declaration.declare({ enabled: true, mcpPreferences: current.mcpPreferences }),
-      finalizeAuthored: declaration.declare({ enabled, mcpPreferences: current.mcpPreferences }),
+      markAuthored: declaration.declare({ enabled, mcpPreferences: current.mcpPreferences }),
+
       plannedArtifact: artifact,
       buildArtifact: ({ change }: { readonly change: "created" | "updated" | "unchanged" }) =>
         authoredNativeArtifact({ type: target.type, artifact, change, projected: enabled }),
@@ -496,11 +500,14 @@ const prepareForkExtension: (
     const step = yield* Effect.gen(function* () {
       switch (target.type) {
         case "skill":
-          return forkStep(yield* SkillManager, { ...common, target: { type: "skill", name } });
+          return forkStep(yield* SkillManager, {
+            ...common,
+            ...authoredTarget({ type: "skill", name }),
+          });
         case "subagent":
           return forkStep(yield* SubagentManager, {
             ...common,
-            target: { type: "subagent", name },
+            ...authoredTarget({ type: "subagent", name }),
             buildArtifact: ({ change, materialization }) =>
               authoredNativeArtifact({
                 type: "subagent",
@@ -511,23 +518,29 @@ const prepareForkExtension: (
               }),
           });
         case "rule":
-          return forkStep(yield* RuleManager, { ...common, target: { type: "rule", name } });
+          return forkStep(yield* RuleManager, {
+            ...common,
+            ...authoredTarget({ type: "rule", name }),
+          });
         case "hook":
-          return forkStep(yield* HookManager, { ...common, target: { type: "hook", name } });
+          return forkStep(yield* HookManager, {
+            ...common,
+            ...authoredTarget({ type: "hook", name }),
+          });
         case "knowledge":
           return forkStep(yield* KnowledgeManager, {
             ...common,
-            target: { type: "knowledge", name },
+            ...authoredTarget({ type: "knowledge", name }),
           });
         case "pack":
           return forkStep(yield* PackManager, {
             ...common,
-            target: { type: "pack", owner: target.owner, name },
+            ...authoredTarget({ type: "pack", owner: target.owner, name }),
           });
         case "mcp-server":
           return forkStep(yield* McpServerManager, {
             ...common,
-            target: { type: "mcp-server", name },
+            ...authoredTarget({ type: "mcp-server", name }),
             materializeInstall: (ref) =>
               materializeAuthoredMcpServer({
                 ref,
@@ -572,7 +585,7 @@ const prepareForkExtension: (
       enabled,
       execution: yield* prepareExecutionCandidate(plan),
     } satisfies ForkExtensionCandidate;
-  }, withWorkspaceReadView);
+  }, prepareWorkspaceRead("observations"));
 
 // -----------------------------------------------------------------------------
 // previewOrApply

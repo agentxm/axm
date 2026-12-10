@@ -8,6 +8,7 @@ import {
   replaceUnrecordedFlag,
 } from "../../cli-flags/index.js";
 import { CATALOG_EXTENSION_TYPES } from "@agentxm/extension-model/unstable/extension-types";
+import { SyncWorkspace } from "@agentxm/workspace-features/sync";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import {
   withProjectionOutputPosture,
@@ -61,7 +62,10 @@ export const syncCommand = Command.make(
     handleSync({ target, types: type, preview, failOnChange }).pipe(
       withReleaseAgePosture(ignoreReleaseAge),
       withProjectionOutputPosture({ replaceUnrecorded, discardModified }),
-      withWorkspace(scope),
+      withWorkspace(
+        scope,
+        failOnChange && !preview ? undefined : SyncWorkspace.targetFailure(target),
+      ),
       withRuntime(),
     ),
 ).pipe(

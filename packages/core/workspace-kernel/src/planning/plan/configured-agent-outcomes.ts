@@ -16,13 +16,12 @@ import {
   type Plan,
   type PlannedJobStep,
 } from "../../operations/index.js";
-import { withMcpInspectionReadView } from "../../projection/index.js";
 import {
   ConfiguredAgentOutcomesProvider,
   WorkspaceLocation,
   observeConfiguredTargets,
   resolveConfiguredExtensionObservations,
-  withFreshWorkspaceObservationReadView,
+  verifyWorkspaceRead,
   workspaceStateReadFailureToStepFailure,
   type ConfiguredAgentOutcomesProviderService,
 } from "../../workspace-state/index.js";
@@ -339,19 +338,20 @@ export const verifyConfiguredAgentOutcomes = <Output>(
     "verification",
     Effect.gen(function* () {
       yield* enterPhase("verification");
-      const readbacks = yield* withFreshWorkspaceObservationReadView(
-        withMcpInspectionReadView(
-          observeConfiguredTargets(
-            operations
-              .filter((operation) => operation.plannedState === "enabled")
-              .map((operation) => ({
-                type: operation.extensionType,
-                name: operation.name,
-              })),
-            configuredAgents,
-          ),
+      const readbacks = yield* verifyWorkspaceRead(
+        observeConfiguredTargets(
+          operations
+            .filter((operation) => operation.plannedState === "enabled")
+            .map((operation) => ({
+              type: operation.extensionType,
+              name: operation.name,
+            })),
+          configuredAgents,
         ),
       ).pipe(
+        Effect.withSpan("axm.verify.configured-agent-outcomes", {
+          attributes: { "axm.candidate.material-inputs": candidateId },
+        }),
         Effect.mapError((failure) =>
           failure._tag === "ConfiguredAgentOutcomesUnavailable"
             ? new StepFailure({

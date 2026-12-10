@@ -6,21 +6,29 @@ import * as Schema from "effect/Schema";
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 
 import { SettingsSchema, type Settings } from "../desired/settings/index.js";
-import { selectRegistry, type SourceConfigurationSnapshot } from "./registry-selection.js";
+import {
+  selectRegistry,
+  mergeSources,
+  type SourceConfigurationSnapshot,
+} from "./registry-selection.js";
 
 const settings = (value: unknown): Settings => Schema.decodeUnknownSync(SettingsSchema)(value);
 
-const snapshot = (project: unknown = {}, user: unknown = {}): SourceConfigurationSnapshot => ({
-  project: { path: "/project/axm.json", settings: settings(project) },
-  user: { path: "/home/.axm/workspace/axm.json", settings: settings(user) },
-  builtInSources: [
-    {
-      name: "agentxm",
-      type: "registry",
-      location: decodeRegistryEndpointSync("https://registry.agentxm.ai"),
-    },
-  ],
-});
+const snapshot = (project: unknown = {}, user: unknown = {}): SourceConfigurationSnapshot => {
+  const projectDocument = settings(project);
+  const userDocument = settings(user);
+  return {
+    project: { path: "/project/axm.json", settings: projectDocument },
+    user: { path: "/home/.axm/workspace/axm.json", settings: userDocument },
+    sources: mergeSources(projectDocument.sources ?? [], userDocument.sources ?? [], [
+      {
+        name: "agentxm",
+        type: "registry",
+        location: decodeRegistryEndpointSync("https://registry.agentxm.ai"),
+      },
+    ]),
+  };
+};
 
 const corp = { name: "corp", type: "registry", location: "https://registry.corp.test/" };
 

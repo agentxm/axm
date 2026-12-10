@@ -8,6 +8,10 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Semaphore from "effect/Semaphore";
+import { beginWorkspaceDocumentWrite, type WorkspaceDocumentsService } from "./documents.js";
+import * as Schema from "effect/Schema";
+import { SettingsSchema, type Settings } from "../desired/settings/schema.js";
+import type { WorkspaceLocationService } from "./location.js";
 
 export interface WorkspaceStateSharedService {
   /** Serializes every settings and lockfile mutation of one runtime. */
@@ -33,7 +37,9 @@ export const withWorkspaceStateWrite =
             if (span.status._tag === "Ended") return;
             span.end(yield* Clock.currentTimeNanos, exit);
           });
-        const admitted = mutex.withPermits(1)(end(Exit.void).pipe(Effect.andThen(effect)));
+        const admitted = mutex.withPermits(1)(
+          end(Exit.void).pipe(Effect.andThen(beginWorkspaceDocumentWrite), Effect.andThen(effect)),
+        );
         return yield* Effect.onExit(restore(admitted), end);
       }),
     );
@@ -45,3 +51,15 @@ export const makeWorkspaceStateShared: Effect.Effect<WorkspaceStateSharedService
     };
   },
 );
+
+const equivalentSettings = Schema.toEquivalence(SettingsSchema);
+
+/** A writer compares its admitted settings before asking the storage adapter to publish.
+ * Startup may have supplied settings for an absent file, in which case publication still runs.
+ */
+export const publishSettingsChange =
+  (location: WorkspaceLocationService, documents: WorkspaceDocumentsService) =>
+  (base: Settings, next: Settings, options?: { readonly roundTrip?: boolean }) =>
+    location.initialSettings === undefined && equivalentSettings(base, next)
+      ? Effect.void
+      : documents.writeSettings(next, options);

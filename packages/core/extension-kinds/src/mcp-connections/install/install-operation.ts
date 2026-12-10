@@ -31,6 +31,7 @@ import {
 import { CodingAgentRepository } from "@agentxm/workspace-kernel/projection";
 import {
   desiredReachability,
+  prepareWorkspaceRead,
   acceptedRegistryVersionForRef,
   AcceptedResolutionWriter,
   DesiredStateReader,
@@ -131,6 +132,8 @@ const summarizeAgentSync = (
 };
 
 const syncConfiguredAgentsOnInstall = (args: {
+  readonly unknownConfiguredAgentIds: ReadonlyArray<string>;
+  readonly configuredAgentIds: ReadonlyArray<ConfigurableAgentId>;
   readonly wsBaseDir: string;
   readonly nativeDirectoryInputs: NativeDirectoryInputs;
   readonly scope: "project" | "user";
@@ -144,29 +147,16 @@ const syncConfiguredAgentsOnInstall = (args: {
   readonly manifest: Option.Option<McpServerManifest>;
 }) =>
   Effect.gen(function* () {
-    const agentRepo = yield* CodingAgentRepository;
     const warnings: Array<string> = [];
-
-    const unknownConfiguredAgentIds = yield* agentRepo.getUnknownConfiguredAgentIds();
-    if (args.strict && unknownConfiguredAgentIds.length > 0) {
-      return yield* new McpAgentSyncRefused({
-        serverName: args.serverName,
-        fault: "unknown-agents",
-        agentIds: unknownConfiguredAgentIds,
-      });
-    }
-
+    const { unknownConfiguredAgentIds, configuredAgentIds } = args;
     if (unknownConfiguredAgentIds.length > 0) {
       warnings.push(`Skipping unknown configured agents: ${unknownConfiguredAgentIds.join(", ")}`);
     }
 
-    const configuredAgents = yield* agentRepo.getConfiguredAgents();
-    const configuredAgentIds = configuredAgents.map(({ id }) => id);
-
     let outcomes: ReadonlyArray<AgentOutcome>;
     if (args.nothingRunnable) {
-      outcomes = configuredAgents.map((agent) => ({
-        agentId: agent.id,
+      outcomes = configuredAgentIds.map((agentId) => ({
+        agentId,
         outcome: {
           _tag: "nothing-runnable",
           reason: "manifest server has no packages or remotes",
@@ -261,7 +251,17 @@ export const installMcpServer: (
 
     const strictAgentSync = Option.getOrElse(op.args.strictAgentSync ?? Option.none(), () => false);
     const requestedIdentity = yield* requestedMcpSourceIdentity(ref);
-    const desiredGraph = yield* desiredStateReader.graph();
+    const { desiredGraph, acceptedEntry } = yield* prepareWorkspaceRead(
+      "documents",
+      Effect.gen(function* () {
+        const desiredGraph = yield* desiredStateReader.graph();
+        const acceptedEntry =
+          ref.refType === "registry"
+            ? yield* lockfile.entry("mcp-server", McpSourceKey.encode(requestedIdentity))
+            : Option.none<McpServerLockEntry>();
+        return { desiredGraph, acceptedEntry };
+      }),
+    );
     const firstDeclaration =
       desiredReachability(desiredGraph, { type: "mcp-server", name: localName }).decision ===
       "not-reached";
@@ -269,10 +269,6 @@ export const installMcpServer: (
     const existingClosure = desiredGraph.mcpSourceClosures.find((closure) =>
       McpSourceKey.equals(closure.key, sourceKey),
     );
-    const acceptedEntry =
-      ref.refType === "registry"
-        ? yield* lockfile.entry("mcp-server", McpSourceKey.encode(requestedIdentity))
-        : Option.none<McpServerLockEntry>();
     const lockedVersion =
       ref.refType === "registry" ? acceptedRegistryVersionForRef(acceptedEntry, ref) : undefined;
     const facts = yield* manager.materializeInstall({
@@ -425,37 +421,52 @@ export const installMcpServer: (
               enabled,
             });
     yield* writeEffect;
-    const declaredEntries = yield* settings.entries("mcp-server");
-
-    const agentSyncResults = yield* Effect.forEach(
-      projectionNames,
-      (projectionName) =>
-        Effect.gen(function* () {
-          const projectionEntry =
-            projectionName === localName
-              ? (declaredEntries[localName] ?? settingsEntry)
-              : declaredEntries[projectionName];
-          if (projectionEntry === undefined || projectionEntry.kind === "inline") {
-            return undefined;
-          }
-          return yield* syncConfiguredAgentsOnInstall({
-            wsBaseDir: location.baseDir,
-            nativeDirectoryInputs: location.nativeDirectoryInputs,
-            scope: location.scope,
-            strict: strictAgentSync,
-            serverName: projectionName,
-            canonicalPath,
-            nothingRunnable,
-            enabled: projectionEntry.enabled !== false,
-            entry: projectionEntry,
-            manifest,
+    const placement = yield* prepareWorkspaceRead(
+      "documents",
+      Effect.gen(function* () {
+        const declaredEntries = yield* settings.entries("mcp-server");
+        const entries = projectionNames.flatMap((name) => {
+          const entry =
+            name === localName ? (declaredEntries[name] ?? settingsEntry) : declaredEntries[name];
+          return entry === undefined || entry.kind === "inline" ? [] : [{ name, entry }];
+        });
+        const first = entries[0];
+        if (first === undefined) return undefined;
+        const repository = yield* CodingAgentRepository;
+        const unknownConfiguredAgentIds = yield* repository.getUnknownConfiguredAgentIds();
+        if (strictAgentSync && unknownConfiguredAgentIds.length > 0) {
+          return yield* new McpAgentSyncRefused({
+            serverName: first.name,
+            fault: "unknown-agents",
+            agentIds: unknownConfiguredAgentIds,
           });
-        }),
-      { concurrency: 1 },
+        }
+        const configuredAgentIds = (yield* repository.getConfiguredAgents()).map(({ id }) => id);
+        return { entries, unknownConfiguredAgentIds, configuredAgentIds };
+      }),
     );
-    const agentSyncSummaries = agentSyncResults.filter(
-      (summary): summary is AgentSyncSummary => summary !== undefined,
-    );
+    const agentSyncSummaries =
+      placement === undefined
+        ? []
+        : yield* Effect.forEach(
+            placement.entries,
+            ({ name, entry }) =>
+              syncConfiguredAgentsOnInstall({
+                wsBaseDir: location.baseDir,
+                nativeDirectoryInputs: location.nativeDirectoryInputs,
+                scope: location.scope,
+                strict: strictAgentSync,
+                serverName: name,
+                canonicalPath,
+                nothingRunnable,
+                enabled: entry.enabled !== false,
+                entry,
+                manifest,
+                unknownConfiguredAgentIds: placement.unknownConfiguredAgentIds,
+                configuredAgentIds: placement.configuredAgentIds,
+              }),
+            { concurrency: 1 },
+          );
     const agentSync: AgentSyncSummary = {
       status: agentSyncSummaries.some((summary) => summary.status === "degraded")
         ? "degraded"

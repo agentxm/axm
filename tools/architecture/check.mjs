@@ -1,6 +1,11 @@
 import { cruise } from "dependency-cruiser";
 import { resolve } from "node:path";
-import { cycleRootPath, cycleRoots, sliceFolder } from "./config.mjs";
+import {
+  cycleRootPath,
+  cycleRoots,
+  sliceFolder,
+  workspaceObservationBoundaries,
+} from "./config.mjs";
 
 const result = await cruise(cycleRoots, {
   baseDir: resolve(import.meta.dirname, "../.."),
@@ -17,6 +22,7 @@ const result = await cruise(cycleRoots, {
   },
   ruleSet: {
     forbidden: [
+      ...workspaceObservationBoundaries,
       {
         name: "no-file-cycles",
         severity: "error",

@@ -115,6 +115,7 @@ export interface RemoveSubagentArgs {
   readonly decideRemoval: (args: {
     /** Physical path. */
     readonly filePath: string;
+    readonly fileSystem: FileSystem.FileSystem;
     readonly bytes: string;
   }) => Effect.Effect<SubagentRemovalDecision>;
 }

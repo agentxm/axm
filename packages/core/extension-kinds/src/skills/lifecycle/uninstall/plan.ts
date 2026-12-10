@@ -12,7 +12,6 @@
 import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
 import {
-  DesiredStateReader,
   LockfileReader,
   WorkspaceLocation,
   WorkspaceRecords,
@@ -152,12 +151,11 @@ export const planSkillUninstall: (
 > = Effect.fnUntraced(function* (intent: SkillUninstallIntent) {
   const location = yield* WorkspaceLocation;
   const layout = yield* Ref.get(location.layout);
-  const desiredState = yield* DesiredStateReader;
   const lockfile = yield* LockfileReader;
   const skillManager = yield* SkillManager;
   const agentRepo = yield* CodingAgentRepository;
   const path = yield* Path.Path;
-  const retentionPolicy = makeWorkspaceRetentionPolicy(desiredState, kernelFailureToStepFailure);
+  const retentionPolicy = makeWorkspaceRetentionPolicy(kernelFailureToStepFailure);
 
   const configuredAgents = yield* agentRepo.getMaterializationAgents().pipe(
     Effect.mapError((cause) =>

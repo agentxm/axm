@@ -4,9 +4,11 @@
  * retained package. Sharing never hides a refusal the typed walk would raise,
  * and the shared readings end with the selection that made them.
  */
+import { Hash } from "node:crypto";
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
 
+import { vi } from "vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -15,6 +17,11 @@ import * as Option from "effect/Option";
 import { installableExtensionTypes } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { FindOptions } from "@agentxm/extension-model/unstable/sources/source-host-provider";
+import {
+  computeMaterializedTreeIntegrity,
+  workspaceQuery,
+} from "@agentxm/workspace-kernel/workspace-state";
+import { findRetainedSourceComponents } from "./retained-source-components.js";
 import { OperationRefused } from "@agentxm/workspace-kernel/operations";
 import { SourceHostProviders } from "@agentxm/workspace-kernel/sources";
 
@@ -34,7 +41,7 @@ import {
   type InstallWorld,
 } from "../../testing/install-world.js";
 import { InstallExtensions } from "./install-extensions.js";
-import { makeLocatorProbeSources } from "./locator-probe-sharing.js";
+import { locatorProbeSources } from "./locator-probe-sharing.js";
 
 const RETAINED = "agent_extensions/_local/project/source/vendor/review";
 
@@ -114,12 +121,61 @@ describe("a shared broad walk answers exactly what each typed walk would", () =>
       Effect.scoped(
         Effect.gen(function* () {
           const sources = yield* SourceHostProviders;
-          const shared = yield* makeLocatorProbeSources(sources);
+          const shared = locatorProbeSources(sources);
           for (const type of installableExtensionTypes) {
             const typed: ReadonlyArray<ExtensionRef> = yield* sources.find(local, broad(type));
             expect(typed.length, type).toBeGreaterThan(0);
             expect(yield* shared.find(local, broad(type)), type).toEqual(typed);
           }
+        }),
+      ),
+    );
+  });
+
+  it.effect("two locator projections reopen the source and parse only new manifest bytes", () => {
+    const world = makeInstallWorld();
+    cleanups.push(world.cleanup);
+    const source = writeSource(world);
+    const manifestPath = nodePath.join(source.skill, "skill.json");
+    const manifest = fs.readFileSync(manifestPath, "utf8").trim();
+    return run(
+      world,
+      Effect.scoped(
+        Effect.gen(function* () {
+          const providers = yield* SourceHostProviders;
+          const parse = yield* Effect.acquireRelease(
+            Effect.sync(() => vi.spyOn(JSON, "parse")),
+            (spy) => Effect.sync(() => spy.mockRestore()),
+          );
+          const local = { type: "local", path: source.root } as const;
+          const inspect = workspaceQuery(
+            Effect.all(
+              [
+                locatorProbeSources(providers).find(local, broad("skill")),
+                locatorProbeSources(providers).find(local, broad("rule")),
+              ],
+              { concurrency: 2 },
+            ),
+          );
+          const parsed = (text: string) =>
+            parse.mock.calls.filter(([bytes]) => bytes.trim() === text).length;
+          const initial = yield* inspect;
+          expect(initial[0].map((ref) => ref.name)).toEqual(["review"]);
+          expect(initial[1].map((ref) => ref.name)).toEqual(["style"]);
+          expect(parsed(manifest)).toBe(1);
+          writeLocalRulePackage(source.root, { name: "access" });
+          parse.mockClear();
+          const changed = yield* inspect;
+          expect(changed[0].map((ref) => ref.name)).toEqual(["review"]);
+          expect(changed[1].map((ref) => ref.name).sort()).toEqual(["access", "style"]);
+          expect(parsed(manifest)).toBe(0);
+          writeMinimalPackage(source.skill, "skill", { name: "amended" });
+          const amended = fs.readFileSync(manifestPath, "utf8").trim();
+          parse.mockClear();
+          const edited = yield* inspect;
+          expect(edited[0].map((ref) => ref.name)).toEqual(["amended"]);
+          expect(parsed(amended)).toBe(1);
+          expect(parsed(manifest)).toBe(0);
         }),
       ),
     );
@@ -169,18 +225,45 @@ describe("locator probes keep the refusals of their own readings", () => {
       world,
       Effect.gen(function* () {
         yield* retainSkill(source.skill);
+        const accepted = (yield* computeMaterializedTreeIntegrity(retained)).split(":").at(-1);
+        const digest = yield* Effect.acquireRelease(
+          Effect.sync(() => vi.spyOn(Hash.prototype, "digest")),
+          (spy) => Effect.sync(() => spy.mockRestore()),
+        );
+        const completed = (value: string | undefined) =>
+          digest.mock.results.filter((result) => result.type === "return" && result.value === value)
+            .length;
+        const matches = yield* workspaceQuery(
+          Effect.all(
+            [
+              findRetainedSourceComponents({ type: "local", path: source.root }, "skill"),
+              findRetainedSourceComponents({ type: "local", path: source.root }, "rule"),
+            ],
+            { concurrency: 2 },
+          ),
+        );
+        expect(matches[0].map((ref) => ref.name)).toEqual(["review"]);
+        expect(matches[1]).toEqual([]);
+        expect(completed(accepted)).toBe(1);
+        digest.mockClear();
         yield* InstallExtensions.select(locatorAll(source.root));
+        expect(completed(accepted)).toBe(1);
 
         fs.writeFileSync(nodePath.join(retained, "assets", "notes.txt"), "edited\n");
         fs.writeFileSync(nodePath.join(source.skill, "assets", "notes.txt"), "edited\n");
+        const changed = (yield* computeMaterializedTreeIntegrity(retained)).split(":").at(-1);
+        expect(changed).not.toEqual(accepted);
+        digest.mockClear();
         const failure = yield* Effect.flip(InstallExtensions.select(locatorAll(source.root)));
+        expect(completed(changed)).toBe(2);
+        expect(completed(accepted)).toBe(0);
         expect(failure).toBeInstanceOf(OperationRefused);
         expect(failure).toMatchObject({
           category: "conflict",
           detail:
             "Neither the retained package nor the local source contains the accepted snapshot",
         });
-      }),
+      }).pipe(Effect.scoped),
     );
   });
 });

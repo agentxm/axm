@@ -8,6 +8,7 @@ import { RegistryTransportTest } from "@agentxm/registry-client/testing";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type { LocalHookRef } from "@agentxm/extension-model/unstable/extensions/refs/hook";
@@ -185,6 +186,107 @@ describe("canonical acquisition recovery", () => {
       messages: { integrityMismatchDetail: "Fixture integrity" },
       recovered,
     }).pipe(prepared);
+
+  it.effect(
+    "a prepared cold Registry publication recovers once and a failed acquisition restores the interrupted tree",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const port = yield* FileSystem.FileSystem;
+          const { backupPath, stagingPath } = canonicalMaterializationPaths(canonicalPath);
+          let backupProbes = 0;
+          const acquire = acquireCanonicalForRef({
+            ref,
+            type: "subagent",
+            baseDir: workspaceRoot,
+            canonicalPath,
+            accepted: Option.none(),
+            force: false,
+            copyFailure: { code: "internal", detail: (target) => `copy failed: ${target}` },
+          }).pipe(
+            Effect.provideService(FileSystem.FileSystem, {
+              ...port,
+              exists: (target) =>
+                port.exists(target).pipe(
+                  Effect.tap(() =>
+                    Effect.sync(() => {
+                      if (target === backupPath) backupProbes++;
+                    }),
+                  ),
+                ),
+            }),
+          );
+          const published = yield* prepared(acquire);
+          expect(backupProbes).toBe(1);
+          expect(fs.readFileSync(path.join(published.packageRoot, "src/review.md"), "utf8")).toBe(
+            "Review the change.",
+          );
+
+          fs.renameSync(canonicalPath, backupPath);
+          fs.mkdirSync(stagingPath);
+          const failure = yield* acquire.pipe(
+            Effect.provideService(AcquiredContent, {
+              requestedKeys: new Set([sourceRefContentKey(ref)]),
+              filesByKey: new Map(),
+              failuresByKey: new Map(),
+            }),
+            Effect.flip,
+          );
+          expect(failure).toMatchObject({
+            _tag: "PackageMaterializationFailed",
+            step: "prepare-staging",
+          });
+          expect(backupProbes).toBe(2);
+          expect(fs.existsSync(backupPath)).toBe(false);
+          expect(fs.existsSync(stagingPath)).toBe(false);
+          expect(fs.readFileSync(path.join(canonicalPath, "src/review.md"), "utf8")).toBe(
+            "Review the change.",
+          );
+        }),
+      ),
+  );
+
+  it.effect(
+    "a recovery witness cannot suppress a different filesystem's interrupted replacement",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const port = yield* FileSystem.FileSystem;
+          const { recovery } = yield* reusableCanonicalTree({
+            canonicalPath,
+            requested,
+            accepted: Option.none(),
+            force: false,
+          });
+          const { backupPath } = canonicalMaterializationPaths(canonicalPath);
+          fs.mkdirSync(backupPath, { recursive: true });
+          fs.writeFileSync(path.join(backupPath, "original"), "foreign port");
+          let backupProbes = 0;
+          yield* recoverCanonicalDirectory({
+            baseDir: workspaceRoot,
+            canonicalPath,
+            recovered: recovery,
+          }).pipe(
+            Effect.provideService(FileSystem.FileSystem, {
+              ...port,
+              exists: (target) =>
+                port.exists(target).pipe(
+                  Effect.tap(() =>
+                    Effect.sync(() => {
+                      if (target === backupPath) backupProbes++;
+                    }),
+                  ),
+                ),
+            }),
+          );
+          expect(backupProbes).toBe(1);
+          expect(fs.existsSync(backupPath)).toBe(false);
+          expect(fs.readFileSync(path.join(canonicalPath, "original"), "utf8")).toBe(
+            "foreign port",
+          );
+        }),
+      ),
+  );
 
   it.effect("restores a backup left by a failed swap at the replacement recovery", () =>
     run(

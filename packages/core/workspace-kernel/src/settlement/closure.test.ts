@@ -17,7 +17,7 @@ import * as Option from "effect/Option";
 
 import { protectWorkspacePath } from "./context.js";
 import { recordFootprint } from "./footprint-recorder.js";
-import { runWorkspaceTransaction } from "./scope.js";
+import { runWorkspaceTransaction } from "./testing.js";
 import { injectWriteFaults, WorkspaceTransactionScopeTest } from "./testing.js";
 import {
   pendingClosureRestorations,

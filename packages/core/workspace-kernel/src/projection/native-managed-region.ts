@@ -12,7 +12,10 @@ import { AGENTS } from "@agentxm/extension-model/unstable/agent-capabilities";
 import {
   resolveNativeReadLocation,
   captureNativeLocationSet,
-  assertNoPhysicalOverlap,
+  admittedContentAddress,
+  noPhysicalOverlapWith,
+  type NativeContainerAdmission,
+  type NativeEntryAddress,
   assertNativeMutationWithinRoots,
   nativeAuthorityRoots,
   type NativeLocationOutcome,
@@ -31,17 +34,19 @@ import {
   renderManagedRegion,
   verifyRenderedRegion,
   NativeWriteAuthority,
-  preflightNativeConfigReaders,
+  prepareNativeFileWrite,
+  checkConfiguredNativeReaders,
   type RegionName,
 } from "../agent-adapters/index.js";
 import {
+  readTransactionFileText,
   type ProjectionDigest,
   type ProjectionKind,
   type ProjectionRowChange,
   type ProjectionUnitPath,
   type RecordedProjectionRow,
 } from "../workspace-state/index.js";
-import { readFileStringIfPresent } from "@agentxm/host-primitives";
+import { readFileStringIfPresent, writeFilePreservingIdentity } from "@agentxm/host-primitives";
 
 export interface NativeRegionSource {
   readonly name: string;
@@ -116,6 +121,8 @@ export interface NativeManagedRegionArgs {
   readonly region: "rules" | "knowledge";
   /** The region's whole body; empty withdraws the region. */
   readonly body: string;
+  /** A single contributing file can provide a confirmed digest for byte-identical output. */
+  readonly sourceFile?: string;
   readonly gen: ProjectionDigest;
   readonly recorded: Option.Option<RecordedProjectionRow>;
   readonly contributors: ReadonlyArray<NativeRegionSource>;
@@ -196,220 +203,240 @@ export const reconcileNativeManagedRegion = (args: NativeManagedRegionArgs) =>
         detail: `Managed region cannot use comment fences in ${args.displayPath}`,
       });
     const kind = regionKind(args.region);
+    // Admission selects the current body while rendering proposes a replacement.
+    const output = (body: string, role: "current" | "proposed") =>
+      projectionOutputDigest(
+        body,
+        role === "proposed" && args.sourceFile
+          ? { fileSystem: fs, path: args.sourceFile }
+          : JSON.stringify([physical, args.region, role]),
+      );
     // A dry run takes no write lock, so the admission above stands as its
     // target's route check and only the alias is rechecked against it; apply
     // rechecks both routes under the exclusive write.
-    const routes = args.dryRun === true ? [alias] : [args.targetPath, alias];
-    const run = Effect.gen(function* () {
-      for (const route of routes) {
-        const { address: current } = yield* assertNativeMutationWithinRoots(
-          roots,
-          route,
-          "content",
-          args.ownerRoot,
-        ).pipe(
-          Effect.mapError(
-            (cause) => new ProjectionIoFailed({ path: route, step: "inspect", cause }),
+    const routes = new Set([args.targetPath, alias]);
+    const run = (admission?: NativeContainerAdmission) =>
+      Effect.gen(function* () {
+        let target: NativeEntryAddress | undefined;
+        for (const route of routes) {
+          const known =
+            args.dryRun === true && route === args.targetPath
+              ? address
+              : yield* admittedContentAddress(admission, roots, route, args.ownerRoot);
+          const current =
+            known ??
+            (yield* assertNativeMutationWithinRoots(roots, route, "content", args.ownerRoot).pipe(
+              Effect.mapError(
+                (cause) => new ProjectionIoFailed({ path: route, step: "inspect", cause }),
+              ),
+            )).address;
+          if (current.lexicalPath === physical) target = current;
+          if ((current.referentPath ?? current.entryPath) !== physical)
+            return yield* new ManagedRegionViolation({
+              displayPath: args.displayPath,
+              reason: "Native region alias changed after planning",
+            });
+        }
+        const checkSource = yield* noPhysicalOverlapWith(physical, target);
+        for (const source of args.ownership) {
+          yield* checkSource(path.resolve(args.workspaceRoot, source.root)).pipe(
+            Effect.mapError(
+              (cause) => new ProjectionIoFailed({ path: physical, step: "inspect", cause }),
+            ),
+          );
+        }
+        const base =
+          args.dryRun === true
+            ? { readFileString: (file: string) => readTransactionFileText(file, fs) }
+            : fs;
+        const before = yield* readFileStringIfPresent(base, physical).pipe(
+          Effect.withSpan(
+            args.dryRun === true
+              ? "axm.projection.preview-region-base"
+              : "axm.projection.read-region-base",
           ),
-        );
-        if ((current.referentPath ?? current.entryPath) !== physical)
-          return yield* new ManagedRegionViolation({
-            displayPath: args.displayPath,
-            reason: "Native region alias changed after planning",
-          });
-      }
-      for (const source of args.ownership) {
-        yield* assertNoPhysicalOverlap(
-          path.resolve(args.workspaceRoot, source.root),
-          physical,
-        ).pipe(
-          Effect.mapError(
-            (cause) => new ProjectionIoFailed({ path: physical, step: "inspect", cause }),
-          ),
-        );
-      }
-      const before = yield* readFileStringIfPresent(fs, physical).pipe(
-        Effect.mapError((cause) => new ProjectionIoFailed({ path: physical, step: "read", cause })),
-      );
-      const existing = Option.getOrElse(before, () => "");
-      if (args.adoption !== undefined && existing !== args.adoption.expectedRaw)
-        return yield* new ManagedRegionViolation({
-          displayPath: args.displayPath,
-          reason: "Instruction region changed after explicit adoption was planned",
-        });
-      const state = inspectManagedRegion(existing, args.region, syntax.value);
-      if (state.state === "malformed")
-        return yield* new ManagedRegionViolation({
-          displayPath: args.displayPath,
-          reason: state.message,
-          reasonCode: state.reasonCode,
-          region: state.region,
-          problem: state.problem,
-        });
-      const present = state.state === "complete";
-      const unchanged = {
-        changed: false,
-        present,
-        existed: Option.isSome(before),
-        removedFile: false,
-        lastWrite: Option.none<ProjectionLastWrite>(),
-      };
-      if (args.adoption !== undefined) {
-        if (state.state !== "complete")
-          return yield* new ManagedRegionViolation({
-            displayPath: args.displayPath,
-            reason: "Explicit adoption requires an existing complete region",
-          });
-        return {
-          ...unchanged,
-          rowChange: Option.some<ProjectionRowChange>({
-            kind,
-            path: args.displayPath,
-            row: { gen: args.gen, output: yield* projectionOutputDigest(state.body) },
-          }),
-        };
-      }
-      const withdrawing = args.body.length === 0;
-      if (withdrawing && state.state === "absent")
-        return {
-          ...unchanged,
-          rowChange: Option.map(args.recorded, (): ProjectionRowChange => ({
-            kind,
-            path: args.displayPath,
-            row: undefined,
-          })),
-        };
-      if (!withdrawing && projectionIsCurrent(args.recorded, args.gen, present))
-        return { ...unchanged, rowChange: Option.none<ProjectionRowChange>() };
-      const rendered = renderManagedRegion({
-        content: existing,
-        state,
-        region: args.region,
-        syntax: syntax.value,
-        body: args.body,
-      });
-      const updated = Option.match(rendered, {
-        onNone: () => existing,
-        onSome: ({ content }) => content,
-      });
-      const written = verifyRenderedRegion({
-        before: existing,
-        after: updated,
-        region: args.region,
-        syntax: syntax.value,
-        withdrawn: withdrawing,
-      });
-      if (Result.isFailure(written))
-        return yield* new ManagedRegionViolation({
-          displayPath: args.displayPath,
-          reason: `${written.failure}; the region is generated from ${
-            args.contributors.map(({ ref }) => ref).join(", ") || "no contributors"
-          }`,
-        });
-      // A body already equal to the new render also matches, so a merged
-      // lockfile whose `output` lags never reports an unedited region as modified.
-      const lastWrite =
-        state.state === "complete"
-          ? Option.some<ProjectionLastWrite>(
-              Option.isNone(args.recorded)
-                ? "unrecorded"
-                : (yield* projectionOutputDigest(state.body)) === args.recorded.value.row.output ||
-                    (written.success.state === "complete" && written.success.body === state.body)
-                  ? "matches"
-                  : "modified",
-            )
-          : Option.none<ProjectionLastWrite>();
-      const rowChange: ProjectionRowChange = {
-        kind,
-        path: args.displayPath,
-        row:
-          written.success.state === "complete"
-            ? { gen: args.gen, output: yield* projectionOutputDigest(written.success.body) }
-            : undefined,
-      };
-      yield* preflightNativeConfigReaders({
-        workspaceRoot: args.workspaceRoot,
-        scope: args.scope,
-        physicalPath: physical,
-        configuredAgentIds: args.configuredAgentIds,
-        nativeDirectoryInputs: args.nativeDirectoryInputs,
-        writerFormat: "text",
-        raw: existing,
-        proposedRaw: updated,
-      }).pipe(
-        Effect.mapError(
-          (cause) =>
-            new ManagedRegionViolation({ displayPath: args.displayPath, reason: cause.detail }),
-        ),
-      );
-      const result = {
-        changed: true,
-        present,
-        existed: Option.isSome(before),
-        removedFile: false,
-        lastWrite,
-        rowChange: Option.some(rowChange),
-      };
-      if (args.dryRun === true || updated === existing) return result;
-      const receipt = {
-        path: physical,
-        aliases: [alias],
-        unit: JSON.stringify([args.region, args.scope, args.ownerRoot]),
-      };
-      const withdrawal = withdrawing
-        ? yield* authority.withdrawInsertions({
-            path: receipt.path,
-            aliases: receipt.aliases,
-            units: [receipt.unit],
-            raw: existing,
-            retire: { unit: receipt.unit, empty: true, renderedEmpty: updated.length === 0 },
-          })
-        : { resolution: Option.none(), retired: false };
-      if (withdrawal.retired) return { ...result, removedFile: true };
-      const inverse = withdrawal.resolution;
-      const next =
-        Option.isSome(inverse) && inverse.value.kind === "restore-text"
-          ? inverse.value.text
-          : updated;
-      const capture = yield* authority.captureInsertion({
-        ...receipt,
-        beforeRaw: before,
-        eligible: !withdrawing && !present && args.eligible,
-      });
-      yield* authority.protect(physical);
-      const createdDirectories = yield* authority.createParentDirectories(physical);
-      yield* fs
-        .writeFileString(physical, next)
-        .pipe(
-          Effect.mapError(
-            (cause) => new ProjectionIoFailed({ path: physical, step: "reconcile", cause }),
-          ),
-        );
-      yield* authority.record({
-        path: physical,
-        change: Option.isNone(before) ? "created" : "modified",
-      });
-      yield* authority.recordInsertion({
-        capture,
-        afterRaw: next,
-        createdDirectories,
-        forgetUnits: withdrawing ? [receipt.unit] : [],
-      });
-      const observed = yield* fs
-        .readFileString(physical)
-        .pipe(
           Effect.mapError(
             (cause) => new ProjectionIoFailed({ path: physical, step: "read", cause }),
           ),
         );
-      if (observed !== next)
-        return yield* new ManagedRegionViolation({
-          displayPath: args.displayPath,
-          reason: "Native region readback changed",
+        const existing = Option.getOrElse(before, () => "");
+        if (args.adoption !== undefined && existing !== args.adoption.expectedRaw)
+          return yield* new ManagedRegionViolation({
+            displayPath: args.displayPath,
+            reason: "Instruction region changed after explicit adoption was planned",
+          });
+        const state = inspectManagedRegion(existing, args.region, syntax.value);
+        if (state.state === "malformed")
+          return yield* new ManagedRegionViolation({
+            displayPath: args.displayPath,
+            reason: state.message,
+            reasonCode: state.reasonCode,
+            region: state.region,
+            problem: state.problem,
+          });
+        const present = state.state === "complete";
+        const unchanged = {
+          changed: false,
+          present,
+          existed: Option.isSome(before),
+          removedFile: false,
+          lastWrite: Option.none<ProjectionLastWrite>(),
+        };
+        if (args.adoption !== undefined) {
+          if (state.state !== "complete")
+            return yield* new ManagedRegionViolation({
+              displayPath: args.displayPath,
+              reason: "Explicit adoption requires an existing complete region",
+            });
+          return {
+            ...unchanged,
+            rowChange: Option.some<ProjectionRowChange>({
+              kind,
+              path: args.displayPath,
+              row: { gen: args.gen, output: yield* output(state.body, "current") },
+            }),
+          };
+        }
+        const withdrawing = args.body.length === 0;
+        if (withdrawing && state.state === "absent")
+          return {
+            ...unchanged,
+            rowChange: Option.map(args.recorded, (): ProjectionRowChange => ({
+              kind,
+              path: args.displayPath,
+              row: undefined,
+            })),
+          };
+        if (!withdrawing && projectionIsCurrent(args.recorded, args.gen, present))
+          return { ...unchanged, rowChange: Option.none<ProjectionRowChange>() };
+        const rendered = renderManagedRegion({
+          content: existing,
+          state,
+          region: args.region,
+          syntax: syntax.value,
+          body: args.body,
         });
-      return result;
-    });
-    const result = yield* args.dryRun === true ? run : authority.withExclusiveWrite(physical, run);
+        const updated = Option.match(rendered, {
+          onNone: () => existing,
+          onSome: ({ content }) => content,
+        });
+        const written = verifyRenderedRegion({
+          before: existing,
+          after: updated,
+          region: args.region,
+          syntax: syntax.value,
+          withdrawn: withdrawing,
+        });
+        if (Result.isFailure(written))
+          return yield* new ManagedRegionViolation({
+            displayPath: args.displayPath,
+            reason: `${written.failure}; the region is generated from ${
+              args.contributors.map(({ ref }) => ref).join(", ") || "no contributors"
+            }`,
+          });
+        // A body already equal to the new render also matches, so a merged
+        // lockfile whose `output` lags never reports an unedited region as modified.
+        const lastWrite =
+          state.state === "complete"
+            ? Option.some<ProjectionLastWrite>(
+                Option.isNone(args.recorded)
+                  ? "unrecorded"
+                  : (written.success.state === "complete" && written.success.body === state.body) ||
+                      (yield* output(state.body, "current")) === args.recorded.value.row.output
+                    ? "matches"
+                    : "modified",
+              )
+            : Option.none<ProjectionLastWrite>();
+        const rowChange: ProjectionRowChange = {
+          kind,
+          path: args.displayPath,
+          row:
+            written.success.state === "complete"
+              ? { gen: args.gen, output: yield* output(written.success.body, "proposed") }
+              : undefined,
+        };
+        yield* checkConfiguredNativeReaders({
+          workspaceRoot: args.workspaceRoot,
+          scope: args.scope,
+          physicalPath: physical,
+          configuredAgentIds: args.configuredAgentIds,
+          nativeDirectoryInputs: args.nativeDirectoryInputs,
+          writerFormat: "text",
+          raw: existing,
+          proposedRaw: updated,
+        }).pipe(
+          Effect.mapError(
+            (cause) =>
+              new ManagedRegionViolation({ displayPath: args.displayPath, reason: cause.detail }),
+          ),
+        );
+        const result = {
+          changed: true,
+          present,
+          existed: Option.isSome(before),
+          removedFile: false,
+          lastWrite,
+          rowChange: Option.some(rowChange),
+        };
+        if (args.dryRun === true || updated === existing) return result;
+        const receipt = {
+          path: physical,
+          aliases: [alias],
+          unit: JSON.stringify([args.region, args.scope, args.ownerRoot]),
+        };
+        const withdrawal = withdrawing
+          ? yield* authority.withdrawInsertions({
+              path: receipt.path,
+              aliases: receipt.aliases,
+              units: [receipt.unit],
+              raw: existing,
+              retire: { unit: receipt.unit, empty: true, renderedEmpty: updated.length === 0 },
+            })
+          : { resolution: Option.none(), retired: false };
+        if (withdrawal.retired) return { ...result, removedFile: true };
+        const inverse = withdrawal.resolution;
+        const next =
+          Option.isSome(inverse) && inverse.value.kind === "restore-text"
+            ? inverse.value.text
+            : updated;
+        const capture = yield* authority.captureInsertion({
+          ...receipt,
+          beforeRaw: before,
+          eligible: !withdrawing && !present && args.eligible,
+        });
+        const createdDirectories = yield* prepareNativeFileWrite(authority, physical, before);
+        yield* writeFilePreservingIdentity(fs, {
+          targetPath: physical,
+          content: next,
+          mapError: (cause) => new ProjectionIoFailed({ path: physical, step: "reconcile", cause }),
+          onPublished: (publication) =>
+            authority.record(
+              { path: physical, change: Option.isNone(before) ? "created" : "modified" },
+              publication,
+            ),
+        });
+        yield* authority.recordInsertion({
+          capture,
+          afterRaw: next,
+          createdDirectories,
+          forgetUnits: withdrawing ? [receipt.unit] : [],
+        });
+        const observed = yield* fs.readFileString(physical).pipe(
+          Effect.withSpan("axm.publish.verify-complete-region"),
+          Effect.mapError(
+            (cause) => new ProjectionIoFailed({ path: physical, step: "read", cause }),
+          ),
+        );
+        if (observed !== next)
+          return yield* new ManagedRegionViolation({
+            displayPath: args.displayPath,
+            reason: "Native region readback changed",
+          });
+        return result;
+      });
+    const result = yield* args.dryRun === true
+      ? run()
+      : authority.withExclusiveWrite(physical, run);
     const withdrawing = args.body.length === 0;
     const owned = result.present || (args.dryRun !== true && !withdrawing);
     const nativeLocation = {
@@ -495,6 +522,7 @@ export const refreshNativeRegionReaders = (
       }),
     );
     const observed = yield* captureNativeLocationSet({
+      workspaceRoot: context.workspaceRoot,
       entries: [
         ...locations
           .filter((location) => location.address.kind === "region")

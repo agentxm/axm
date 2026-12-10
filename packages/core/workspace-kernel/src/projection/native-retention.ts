@@ -90,6 +90,7 @@ const keyContent = (
     const contents: string[] = [];
     for (const format of formats) {
       let value: unknown = yield* parseNativeConfigRoot({
+        source: unit.address.path,
         format,
         raw,
         onFailure: invalidNativeConfig(format, unit.address.path),

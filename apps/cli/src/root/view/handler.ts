@@ -1,7 +1,8 @@
 import { isHttpRegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { SettingsReader } from "@agentxm/workspace-kernel/workspace-state";
+import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
+import { InvocationProjectSettings } from "../../runtime.js";
 import { DEFAULT_WORKSPACE_SCOPE } from "@agentxm/extension-model/unstable/workspace-scope";
 
 import { observeUnit } from "@agentxm/workspace-kernel/operations";
@@ -64,23 +65,29 @@ const readAndEmit = (args: {
   readonly parts: ExtensionFqnParts;
 }) =>
   Effect.gen(function* () {
-    // The read itself carries the invocation's credential, so a signed-in
-    // person sees their own private extensions here. What being signed in
-    // changes for a miss is only whether signing in is offered as a recovery.
-    const signedIn = isHttpRegistryEndpoint(args.targetRegistry.endpoint)
-      ? yield* isSignedIn(args.targetRegistry.endpoint, args.targetRegistry.defaultEndpoint)
-      : false;
-    const settings = yield* SettingsReader;
-    const agents = yield* settings.configuredAgents;
+    const hookContext =
+      args.parts.type === "hook" && Option.isNone(args.field)
+        ? {
+            scope: DEFAULT_WORKSPACE_SCOPE,
+            agents: yield* (yield* InvocationProjectSettings).configuredAgents,
+          }
+        : undefined;
     const result = yield* withLiveOperation(
       { name: `View ${args.handle}`, mode: "query" },
       observeUnit(
         { id: "index", label: `${args.handle} from ${args.targetRegistry.registryName}` },
         Effect.catchTags(
-          ViewExtension.read({ ...args, hookContext: { scope: DEFAULT_WORKSPACE_SCOPE, agents } }),
+          ViewExtension.read({ ...args, ...(hookContext === undefined ? {} : { hookContext }) }),
           {
             PublishedMetadataUnavailable: (failure: PublishedMetadataUnavailable) =>
-              Effect.fail(publishedMetadataUnavailableToAppError(failure, !signedIn)),
+              Effect.flatMap(
+                failure.reason === "not-found" &&
+                  isHttpRegistryEndpoint(args.targetRegistry.endpoint)
+                  ? isSignedIn(args.targetRegistry.endpoint, args.targetRegistry.defaultEndpoint)
+                  : Effect.succeed(false),
+                (signedIn) =>
+                  Effect.fail(publishedMetadataUnavailableToAppError(failure, !signedIn)),
+              ),
           },
         ),
       ),
@@ -98,22 +105,24 @@ const unresolvable = {
 } as const;
 
 export const handleView = Effect.fn("View.handle")(function* (args: ViewHandlerArgs) {
-  const parts = yield* Effect.catchTags(
-    resolveViewHandle({ handle: args.handle, type: args.type ?? Option.none() }),
-    unresolvable,
+  const selection = yield* workspaceQuery(
+    Effect.gen(function* () {
+      const parts = yield* Effect.catchTags(
+        resolveViewHandle({ handle: args.handle, type: args.type ?? Option.none() }),
+        unresolvable,
+      );
+      return { parts, targetRegistry: yield* resolveViewRegistry(args.registry) };
+    }),
   );
-  const targetRegistry = yield* resolveViewRegistry(args.registry);
-  yield* readAndEmit({ handle: args.handle, field: args.field, targetRegistry, parts });
+  yield* readAndEmit({ handle: args.handle, field: args.field, ...selection });
 });
 
-/** Read a fully qualified handle from the invocation's effective default Registry. */
-export const handleDefaultRegistryFqnView = Effect.fn("View.handleDefaultRegistryFqn")(
-  function* (args: {
-    readonly handle: string;
-    readonly field: Option.Option<string>;
+/** A fully qualified identity needs only the invocation's settings and Registry. */
+export const handleQualifiedView = Effect.fn("View.handleQualified")(function* (
+  args: Pick<ViewHandlerArgs, "handle" | "field" | "registry"> & {
     readonly parts: ExtensionFqnParts;
-  }) {
-    const targetRegistry = yield* resolveViewRegistry(Option.none());
-    yield* readAndEmit({ ...args, targetRegistry });
   },
-);
+) {
+  const targetRegistry = yield* resolveViewRegistry(args.registry);
+  yield* readAndEmit({ ...args, targetRegistry });
+});

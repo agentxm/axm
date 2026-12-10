@@ -109,3 +109,67 @@ describe("makeMcpConfigScanner", () => {
       ),
   );
 });
+
+it.effect(
+  "MCP inventory searches one namespace for missing native routes and rechecks a newly introduced alias",
+  () =>
+    withNode(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const workspaceRoot = yield* fs
+            .makeTempDirectoryScoped()
+            .pipe(Effect.flatMap(fs.realPath));
+          const outside = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath));
+          const configs = [
+            path.join(workspaceRoot, ".codex/config.toml"),
+            path.join(workspaceRoot, ".mcp.json"),
+          ];
+          const lookups: string[] = [];
+          let listings = 0;
+          const port = FileSystem.make({
+            ...fs,
+            lstat: (file) =>
+              Effect.sync(() => lookups.push(file)).pipe(Effect.andThen(fs.lstat(file))),
+            readDirectory: (file, options) =>
+              Effect.sync(() => {
+                if (file === workspaceRoot) listings++;
+              }).pipe(Effect.andThen(fs.readDirectory(file, options))),
+          });
+          const warnings = yield* Ref.make<ReadonlyArray<Warning>>([]);
+          const scan = makeMcpConfigScanner({
+            nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
+            fs: port,
+            path,
+            workspaceRoot,
+            scope: "project",
+            diagnostics: makeDiagnostics(warnings),
+            agentRegistry: {
+              codex: AGENT_DESCRIPTORS.codex,
+              "claude-code": AGENT_DESCRIPTORS["claude-code"],
+            },
+          });
+          expect(yield* scan).toEqual([]);
+          expect(listings).toBe(1);
+          expect(lookups.filter((file) => configs.includes(file))).toEqual([]);
+          yield* fs.writeFileString(
+            path.join(outside, "config.toml"),
+            '[mcp_servers.external]\nurl="https://example.test"',
+          );
+          yield* fs.symlink(outside, path.join(workspaceRoot, ".codex"));
+          yield* fs.writeFileString(
+            path.join(workspaceRoot, ".mcp.json"),
+            JSON.stringify({ mcpServers: { local: { command: "test" } } }),
+          );
+          expect((yield* scan).map((item) => item.name)).toEqual(["local"]);
+          expect(
+            (yield* Ref.get(warnings)).some(
+              (warning) => warning.code === "scanner-config" && warning.path === configs[0],
+            ),
+          ).toBe(true);
+          expect(lookups).toContain(path.join(workspaceRoot, ".codex/config.toml"));
+        }),
+      ),
+    ),
+);

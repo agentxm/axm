@@ -9,7 +9,7 @@ import {
   resolveConfiguredExtensionObservations,
   type ConfiguredExtensionObservation,
 } from "./configured-agent-outcomes-provider.js";
-import { CurrentWorkspaceReadPhase } from "./read-phase.js";
+import { workspaceReadPhaseFor } from "./read-phase.js";
 import { DesiredStateReader } from "./desired-state-reader.js";
 import type { DesiredStateGraph } from "./desired-state-graph.js";
 import type { ExtensionTarget } from "./contracts.js";
@@ -26,11 +26,13 @@ export const observeConfiguredTargets = Effect.fnUntraced(
     agentIds: ReadonlyArray<string>,
     preparedGraph?: DesiredStateGraph,
   ) {
+    const result = new Map<string, ConfiguredExtensionObservation>();
+    if (targets.length === 0) return result;
     const provider = yield* ConfiguredAgentOutcomesProvider;
     const location = yield* WorkspaceLocation;
     const locks = yield* LockfileReader;
     const graph = preparedGraph ?? (yield* (yield* DesiredStateReader).graph());
-    const phase = yield* CurrentWorkspaceReadPhase;
+    const phase = yield* workspaceReadPhaseFor(location);
     const layout = yield* Ref.get(location.layout);
     // Observations made through the active observation phase's own port, of
     // the graph its readers hold, may serve the observers in that phase.
@@ -42,7 +44,6 @@ export const observeConfiguredTargets = Effect.fnUntraced(
       (yield* FileSystem.FileSystem) === phase.fileSystem
         ? phase
         : undefined;
-    const result = new Map<string, ConfiguredExtensionObservation>();
     const selected = graph.nodes.filter((node) =>
       targets.some((target) => target.type === node.type && target.name === node.name),
     );

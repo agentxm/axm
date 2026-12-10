@@ -1,3 +1,4 @@
+import { makeWorkspaceObservation } from "@agentxm/workspace-kernel/operations";
 /**
  * The installed Knowledge corpus every discovery operation reads.
  *
@@ -14,8 +15,11 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import {
+  observeWorkspaceExtensionManifest,
+  workspaceQuery,
+} from "@agentxm/workspace-kernel/workspace-state";
 
-import { readKnowledgePackageManifest } from "@agentxm/extension-content/knowledge";
 import {
   KnowledgeBundleFqnSchema,
   type KnowledgeBundleFqn,
@@ -23,11 +27,16 @@ import {
 
 import { KnowledgeCorpusUnavailable } from "../errors.js";
 import { captureKnowledgeIndexBundles } from "../knowledge-capture.js";
-import { KnowledgeIndex, type KnowledgeIndexSnapshot } from "../knowledge-index.js";
+import {
+  KnowledgeIndex,
+  type KnowledgeIndexService,
+  type KnowledgeIndexSnapshot,
+  type KnowledgeIndexBundleInput,
+} from "../knowledge-index.js";
 import { selectInstalledCorpusBundles } from "./selected-bundles.js";
 
 /** One captured bundle: its workspace name, published identity, and version. */
-export interface CapturedInstalledBundle {
+interface CapturedInstalledBundle {
   readonly name: string;
   readonly bundle: KnowledgeBundleFqn;
   readonly version: string;
@@ -47,12 +56,10 @@ type InstalledKnowledgeCorpus =
  * index snapshot. A corpus that kept changing under the double read is a
  * reported outcome, not a failure: the caller retries rather than recovers.
  */
-export const captureInstalledKnowledgeCorpus = Effect.fnUntraced(function* (options?: {
+const readInstalledKnowledgeCorpus = Effect.fnUntraced(function* (options?: {
   readonly bundle?: string;
 }) {
-  const index = yield* KnowledgeIndex;
-  // Bundle content is captured after the selection's document phase ends,
-  // under its own double read.
+  // Source bytes are independently confirmed even inside a workspace query.
   const selected = yield* selectInstalledCorpusBundles(options?.bundle);
   const prepared = yield* Effect.forEach(
     selected,
@@ -62,7 +69,10 @@ export const captureInstalledKnowledgeCorpus = Effect.fnUntraced(function* (opti
         Option.match(entry.manifest, {
           onSome: Effect.succeed,
           onNone: () =>
-            Effect.map(readKnowledgePackageManifest(entry.packageRoot), ({ manifest }) => manifest),
+            Effect.map(
+              observeWorkspaceExtensionManifest(entry.packageRoot, "knowledge"),
+              ({ manifest }) => manifest,
+            ),
         }),
         (manifest) =>
           Schema.decodeUnknownEffect(KnowledgeBundleFqnSchema)(
@@ -99,6 +109,44 @@ export const captureInstalledKnowledgeCorpus = Effect.fnUntraced(function* (opti
       cause: capturedResult.failure,
     });
   }
-  const snapshot = yield* index.makeSnapshot(capturedResult.success);
-  return { outcome: "ready", snapshot, bundles: prepared } satisfies InstalledKnowledgeCorpus;
+  return { outcome: "ready" as const, inputs: capturedResult.success, bundles: prepared };
 });
+
+type CorpusRead = ReturnType<typeof readInstalledKnowledgeCorpus>;
+const observeCorpus = makeWorkspaceObservation<
+  Effect.Success<CorpusRead>,
+  Effect.Error<CorpusRead>
+>();
+
+// Index implementations can differ even inside the same workspace query.
+const indexObservation = () =>
+  makeWorkspaceObservation<
+    KnowledgeIndexSnapshot,
+    never,
+    ReadonlyArray<KnowledgeIndexBundleInput>
+  >();
+const indexes = new WeakMap<KnowledgeIndexService, ReturnType<typeof indexObservation>>();
+
+export const captureInstalledKnowledgeCorpus = (options?: { readonly bundle?: string }) =>
+  workspaceQuery(
+    Effect.gen(function* () {
+      const index = yield* KnowledgeIndex;
+      const corpus = yield* observeCorpus(
+        JSON.stringify([options?.bundle]),
+        readInstalledKnowledgeCorpus(options),
+      );
+      if (corpus.outcome === "corpus-changing") return corpus;
+      let project = indexes.get(index);
+      if (project === undefined) {
+        project = indexObservation();
+        indexes.set(index, project);
+      }
+      const snapshot = yield* project(corpus.inputs, index.makeSnapshot(corpus.inputs));
+      // Consumers own their byte arrays and may retain them beyond the workspace query.
+      return structuredClone({
+        outcome: "ready",
+        snapshot,
+        bundles: corpus.bundles,
+      } satisfies InstalledKnowledgeCorpus);
+    }),
+  );

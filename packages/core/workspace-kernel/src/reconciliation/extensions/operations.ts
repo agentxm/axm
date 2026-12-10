@@ -30,6 +30,8 @@ import { fromFileLocation } from "@agentxm/host-primitives";
 
 import * as Effect from "effect/Effect";
 import {
+  runWorkspaceTransaction,
+  type WorkspaceOperations,
   SettingsReader,
   settingsEntries,
   SettingsWriter,
@@ -46,9 +48,10 @@ import {
   desiredIdentityOfRef,
   desiredPackageKey,
   desiredReachability,
-  acceptedCanonicalObservation,
-  withFreshWorkspaceObservationReadView,
-  withWorkspaceReadView,
+  acceptedCanonicalOwnership,
+  prepareWorkspaceRead,
+  workspaceQuery,
+  withPublishedPackageReads,
 } from "../../workspace-state/index.js";
 import { declareMaterialization, recordMaterialization } from "./declaration.js";
 import { observeSatisfiedInstall } from "./satisfied-install.js";
@@ -74,9 +77,9 @@ import {
   FootprintRecorder,
   isWorkspaceFootprint,
   readFootprint,
-  runWorkspaceTransaction,
   type FootprintObservation,
 } from "../../settlement/index.js";
+
 import type {
   WorkspaceTransactionFailure,
   WorkspaceRestorationIncomplete,
@@ -258,6 +261,7 @@ export type RecipeRequirements =
   | LockfileReader
   | NativeWriteAuthority
   | NativeEntryRemoval
+  | WorkspaceOperations
   | WorkspaceTransactionScope
   | FootprintRecorder
   | WorkspaceLocation
@@ -292,6 +296,7 @@ const applyManagerProjectionPlans = <F, R>(
   | Path.Path
   | SettingsReader
   | WorkspaceLocation
+  | WorkspaceOperations
   | LockfileReader
   | AcceptedResolutionWriter
 > =>
@@ -402,53 +407,38 @@ export interface InstallOperationArgs<
   readonly sourceReplacements?: ReadonlyArray<Pick<ExtensionTarget, "type" | "name">>;
 }
 
-export interface NewExtensionOperationArgs<
-  TRef extends ExtensionRef,
-  TMaterialization,
-  F = never,
-  R = never,
-> extends Omit<
-  InstallOperationArgs<TRef, TMaterialization, F | ScaffoldedExtensionUnresolved, R>,
-  "force" | "sourceReplacements" | "declaration"
-> {
-  readonly versionRange: Option.Option<string>;
-  readonly target: ExtensionTargetFor<TRef>;
-  /** Read-only artifact forecast rendered by preview before any mutation occurs. */
-  readonly plannedArtifact?: JobStepArtifact;
-  /** Collision checks repeated under the workspace transaction lock before the first write. */
-  readonly preflight?: Effect.Effect<void, CallerStepFailure<F>, R>;
-  /** Only creation introduces intent; adoption/import/fork cannot acquire inverse authority. */
-  readonly nativeInsertionEligible?: boolean;
-  readonly scaffold: Effect.Effect<unknown, CallerStepFailure<F>, R>;
-  readonly markAuthored: Effect.Effect<void, CallerStepFailure<F>, R>;
-  readonly message: string;
-  readonly label?: string;
-}
-
 export interface AuthoredExtensionOperationArgs<
   TRef extends ExtensionRef,
   TMaterialization,
   F = never,
   R = never,
-> extends Omit<NewExtensionOperationArgs<TRef, TMaterialization, F, R>, "ref"> {
+> extends Pick<
+  InstallOperationArgs<TRef, TMaterialization, F | ScaffoldedExtensionUnresolved, R>,
+  "toStepFailure" | "plannedArtifact" | "buildArtifact"
+> {
+  readonly target: ExtensionTargetFor<TRef>;
+  /** Collision checks repeated under the workspace transition lock before the first write. */
+  readonly preflight?: Effect.Effect<void, CallerStepFailure<F>, R>;
+  readonly nativeInsertionEligible?: boolean;
+  readonly scaffold: Effect.Effect<unknown, CallerStepFailure<F>, R>;
+  readonly markAuthored: Effect.Effect<void, CallerStepFailure<F>, R>;
+  /** Resolve the selected canonical package from the published bytes, even when it is inactive. */
+  readonly readDeclaredPackage: Effect.Effect<TRef, CallerStepFailure<F>, R>;
+  readonly message: string;
+  readonly label?: string;
   /** Canonical workspace package path protected by the transaction snapshot. */
   readonly location: string;
   /** Additional files that the authored transition may update transactionally. */
   readonly transactionTargets?: ReadonlyArray<string>;
   /** Whether the new authored extension should remain materialized after creation. */
   readonly enabled?: boolean;
-  /** Commit the caller's final desired-state shape after canonical resolution. */
-  readonly finalizeAuthored?: Effect.Effect<void, CallerStepFailure<F>, R>;
   /** Type-specific projection path for authored packages with specialized installers. */
   readonly materializeInstall?: (
     ref: TRef,
     options: { readonly nativeInsertionEligible: boolean },
   ) => Effect.Effect<Option.Option<TMaterialization>, CallerStepFailure<F>, R>;
-  /**
-   * Project and then deactivate a disabled target when adopting a native
-   * configuration requires the projection writer to perform the transition.
-   */
-  readonly materializeWhenDisabled?: boolean;
+  /** An inactive conversion can withdraw its explicitly selected native source. */
+  readonly settleInactive?: Effect.Effect<Option.Option<TMaterialization>, CallerStepFailure<F>, R>;
   /**
    * Skip the global materializability preflight when replacing an explicitly
    * selected native/configured source with a new workspace-authored package.
@@ -480,51 +470,59 @@ const runInstallOperation = Effect.fnUntraced(
     const target = targetFromRef(args.ref);
     // The write-free preflight shares one document view; it ends before the
     // transaction, whose readers and writers observe the workspace afresh.
-    const { priorGraph, satisfied, priorAuthority } = yield* withWorkspaceReadView(
-      Effect.gen(function* () {
-        // The desired-state graph is the one authority for what the workspace
-        // already holds for this target.
-        const priorGraph = yield* (yield* DesiredStateReader).graph();
-        const configured = priorGraph.nodes.find(
-          (node) => node.type === target.type && node.name === target.name,
-        );
-        const authority = evaluateSourceAuthority({
-          target: {
-            ...target,
-            identity:
-              configured === undefined ? toStepKey(target) : desiredPackageKey(configured.identity),
-          },
-          relationship: { kind: "root" },
-          requested: desiredIdentityOfRef(args.ref),
-          ...(configured === undefined ? {} : { configured: { identity: configured.identity } }),
-          allowWorkspaceReplacement:
-            args.sourceReplacements?.some(
-              (replacement) => replacement.type === target.type && replacement.name === target.name,
-            ) === true,
-        });
-        if (authority.kind === "blocked") {
-          return yield* new SourceAuthorityBlocked({
-            detail: authority.fact.detail,
-            recovery: authority.fact.recovery,
+    const { priorGraph, satisfied, priorAuthority, installedBefore, unchangedPresentation } =
+      yield* prepareWorkspaceRead(
+        "observations",
+        Effect.gen(function* () {
+          // The desired-state graph is the one authority for what the workspace
+          // already holds for this target.
+          const priorGraph = yield* (yield* DesiredStateReader).graph();
+          const configured = priorGraph.nodes.find(
+            (node) => node.type === target.type && node.name === target.name,
+          );
+          const authority = evaluateSourceAuthority({
+            target: {
+              ...target,
+              identity:
+                configured === undefined
+                  ? toStepKey(target)
+                  : desiredPackageKey(configured.identity),
+            },
+            relationship: { kind: "root" },
+            requested: desiredIdentityOfRef(args.ref),
+            ...(configured === undefined ? {} : { configured: { identity: configured.identity } }),
+            allowWorkspaceReplacement:
+              args.sourceReplacements?.some(
+                (replacement) =>
+                  replacement.type === target.type && replacement.name === target.name,
+              ) === true,
           });
-        }
-        const satisfied =
-          args.sourceReplacements?.length || args.hookConfiguration !== undefined
-            ? Option.none()
-            : yield* observeSatisfiedInstall(args);
-        const priorAuthority =
-          Option.isNone(satisfied) &&
-          (target.type === "hook" || target.type === "rule" || target.type === "knowledge")
-            ? yield* captureAgentOutputAuthority()
-            : undefined;
-        return { priorGraph, satisfied, priorAuthority };
-      }),
-    );
+          if (authority.kind === "blocked") {
+            return yield* new SourceAuthorityBlocked({
+              detail: authority.fact.detail,
+              recovery: authority.fact.recovery,
+            });
+          }
+          const satisfied =
+            args.sourceReplacements?.length || args.hookConfiguration !== undefined
+              ? Option.none()
+              : yield* observeSatisfiedInstall(args);
+          const priorAuthority =
+            Option.isNone(satisfied) &&
+            (target.type === "hook" || target.type === "rule" || target.type === "knowledge")
+              ? yield* captureAgentOutputAuthority()
+              : undefined;
+          const installedBefore =
+            Option.isSome(satisfied) || (yield* manager.isInstalled({ target }));
+          const unchangedPresentation =
+            Option.isSome(satisfied) && args.buildArtifact !== undefined
+              ? yield* args.buildArtifact({ change: "unchanged", materialization: Option.none() })
+              : undefined;
+          return { priorGraph, satisfied, priorAuthority, installedBefore, unchangedPresentation };
+        }),
+      );
     if (Option.isSome(satisfied)) {
-      const presentation =
-        args.buildArtifact === undefined
-          ? undefined
-          : yield* args.buildArtifact({ change: "unchanged", materialization: Option.none() });
+      const presentation = unchangedPresentation;
       const registryLifecycle = extensionRefRegistryLifecycle(args.ref);
       return {
         result: "success" as const,
@@ -551,133 +549,144 @@ const runInstallOperation = Effect.fnUntraced(
             }),
       } satisfies JobStepResult;
     }
-    const installedBefore = yield* manager.isInstalled({ target });
-    const { value: transaction, footprint } = yield* observeFootprint(
-      runWorkspaceTransaction({
-        // One lockfile commit carries the resolution with the projection rows
-        // it renders, so exact withdrawal can restore the prior bytes. An
-        // enclosing closure's batch is joined.
-        transition: Effect.flatMap(AcceptedResolutionWriter, (accepted) =>
-          accepted.withBatch(
-            Effect.gen(function* () {
-              const cleanupSupersededCanonical =
-                manager.prepareSourceTransition === undefined
-                  ? Effect.void
-                  : yield* manager.prepareSourceTransition({ ref: args.ref });
-              const materialization = yield* manager.materializeInstall({
-                ref: args.ref,
-                nativeInsertionEligible:
-                  args.nativeInsertionEligible ??
-                  desiredReachability(priorGraph, target).decision === "not-reached",
-                ...(args.force === undefined ? {} : { force: args.force }),
-              });
-              const resolution = yield* manager.acceptedResolution({
-                ref: args.ref,
-                materialization: Option.some(materialization),
-              });
-              if (args.declaration !== undefined) {
-                yield* declareMaterialization({
-                  ref: args.ref,
-                  name: args.declaration.name,
-                  versionRange: args.declaration.versionRange,
-                  resolution,
-                });
-              }
-              if (args.ref.type === "hook" && args.hookConfiguration !== undefined) {
-                const configured = (yield* (yield* SettingsReader).entries("hook"))[target.name];
-                yield* (yield* SettingsWriter).setEntry("hook", target.name, {
-                  ...(configured ?? { kind: "configuration" as const }),
-                  configuration: args.hookConfiguration,
-                });
-              }
-              yield* recordMaterialization({
-                ref: args.ref,
-                name: target.name,
-                resolution,
-                roundTrip: desiredReachability(priorGraph, target).decision === "not-reached",
-              });
-              const graph = yield* (yield* DesiredStateReader).graph();
-              const resulting = graph.nodes.find(
-                (node) => node.type === target.type && node.name === target.name,
-              );
-              if (resulting?.enabled === false && manager.materializeDeactivate !== undefined) {
-                yield* manager.materializeDeactivate({ target });
-              }
-              yield* cleanupSupersededCanonical;
-              // Desired state and canonical content are committed; render every
-              // shared aggregate unit once from the complete contributor set.
-              const projectionWarnings =
-                args.enclosingClosure?.projections.includes(target.type) !== true
-                  ? yield* applyManagerProjectionPlans(manager, {
-                      ...(priorAuthority === undefined ? {} : { priorAuthority }),
-                      nativeInsertionEligibleNames: new Set(
-                        (target.type === "hook" ||
-                          target.type === "rule" ||
-                          target.type === "knowledge") &&
-                          desiredReachability(priorGraph, target).decision === "not-reached"
-                          ? [target.name]
-                          : [],
-                      ),
-                    })
-                  : NO_PROJECTION_WARNINGS;
-              return { materialization, projectionWarnings };
-            }),
-          ),
-        ),
-        validate: () =>
-          Effect.gen(function* () {
-            if (args.enclosingClosure?.postconditions.includes(target.type) !== true) {
-              const installed = yield* manager.isInstalled({ target });
-              if (!installed) {
-                return yield* new LifecyclePostconditionViolated({
-                  postcondition: "install-observable",
-                  targetType: target.type,
-                  targetName: target.name,
-                });
-              }
-            }
-            if (
-              args.declaration !== undefined &&
-              (manager.isConfigured !== undefined || manager.getConfiguredSource !== undefined)
-            ) {
-              const configured = yield* isConfigured(manager, target);
-              if (!configured) {
-                return yield* new LifecyclePostconditionViolated({
-                  postcondition: "install-declared",
-                  targetType: target.type,
-                  targetName: target.name,
-                });
-              }
-            }
+    return yield* withPublishedPackageReads(undefined, (observePublished) =>
+      Effect.gen(function* () {
+        const { value: transaction, footprint } = yield* observeFootprint(
+          runWorkspaceTransaction({
+            // One lockfile commit carries the resolution with the projection rows
+            // it renders, so exact withdrawal can restore the prior bytes. An
+            // enclosing closure's batch is joined.
+            transition: Effect.flatMap(AcceptedResolutionWriter, (accepted) =>
+              accepted.withBatch(
+                Effect.gen(function* () {
+                  const cleanupSupersededCanonical =
+                    manager.prepareSourceTransition === undefined
+                      ? Effect.void
+                      : yield* manager.prepareSourceTransition({ ref: args.ref });
+                  const materialization = yield* manager.materializeInstall({
+                    ref: args.ref,
+                    nativeInsertionEligible:
+                      args.nativeInsertionEligible ??
+                      desiredReachability(priorGraph, target).decision === "not-reached",
+                    ...(args.force === undefined ? {} : { force: args.force }),
+                  });
+                  const resolution = yield* manager.acceptedResolution({
+                    ref: args.ref,
+                    materialization: Option.some(materialization),
+                  });
+                  if (args.declaration !== undefined) {
+                    yield* declareMaterialization({
+                      ref: args.ref,
+                      name: args.declaration.name,
+                      versionRange: args.declaration.versionRange,
+                      resolution,
+                    });
+                  }
+                  if (args.ref.type === "hook" && args.hookConfiguration !== undefined) {
+                    const configured = (yield* (yield* SettingsReader).entries("hook"))[
+                      target.name
+                    ];
+                    yield* (yield* SettingsWriter).setEntry("hook", target.name, {
+                      ...(configured ?? { kind: "configuration" as const }),
+                      configuration: args.hookConfiguration,
+                    });
+                  }
+                  yield* recordMaterialization({
+                    ref: args.ref,
+                    name: target.name,
+                    resolution,
+                    roundTrip: desiredReachability(priorGraph, target).decision === "not-reached",
+                  });
+                  const graph = yield* (yield* DesiredStateReader).graph();
+                  const resulting = graph.nodes.find(
+                    (node) => node.type === target.type && node.name === target.name,
+                  );
+                  if (resulting?.enabled === false && manager.materializeDeactivate !== undefined) {
+                    yield* manager.materializeDeactivate({ target });
+                  }
+                  yield* cleanupSupersededCanonical;
+                  // Desired state and canonical content are committed; render every
+                  // shared aggregate unit once from the complete contributor set.
+                  const projectionWarnings =
+                    args.enclosingClosure?.projections.includes(target.type) !== true
+                      ? yield* applyManagerProjectionPlans(manager, {
+                          ...(priorAuthority === undefined ? {} : { priorAuthority }),
+                          nativeInsertionEligibleNames: new Set(
+                            (target.type === "hook" ||
+                              target.type === "rule" ||
+                              target.type === "knowledge") &&
+                              desiredReachability(priorGraph, target).decision === "not-reached"
+                              ? [target.name]
+                              : [],
+                          ),
+                        })
+                      : NO_PROJECTION_WARNINGS;
+                  return { materialization, projectionWarnings };
+                }).pipe((settle) =>
+                  manager.observedProjectionPlans === undefined ? settle : observePublished(settle),
+                ),
+              ),
+            ),
+            validate: () =>
+              Effect.gen(function* () {
+                if (args.enclosingClosure?.postconditions.includes(target.type) !== true) {
+                  const installed = yield* manager.isInstalled({ target });
+                  if (!installed) {
+                    return yield* new LifecyclePostconditionViolated({
+                      postcondition: "install-observable",
+                      targetType: target.type,
+                      targetName: target.name,
+                    });
+                  }
+                }
+                if (
+                  args.declaration !== undefined &&
+                  (manager.isConfigured !== undefined || manager.getConfiguredSource !== undefined)
+                ) {
+                  const configured = yield* isConfigured(manager, target);
+                  if (!configured) {
+                    return yield* new LifecyclePostconditionViolated({
+                      postcondition: "install-declared",
+                      targetType: target.type,
+                      targetName: target.name,
+                    });
+                  }
+                }
+              }),
           }),
+        );
+        const change = classifyInstallChange({ installedBefore, footprint });
+        const presentation =
+          args.buildArtifact === undefined
+            ? undefined
+            : yield* observePublished(
+                workspaceQuery(
+                  args.buildArtifact({
+                    change,
+                    materialization: Option.some(transaction.materialization),
+                  }),
+                ),
+              );
+        const registryLifecycle = extensionRefRegistryLifecycle(args.ref);
+        const artifact: JobStepArtifact | undefined =
+          presentation === undefined
+            ? undefined
+            : {
+                ...presentation,
+                change,
+                ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
+              };
+        return {
+          result: "success" as const,
+          message: args.message ?? "Applied install operation",
+          ...(change === "unchanged" ? { disposition: "unchanged" as const } : {}),
+          ...(artifact === undefined ? {} : { artifact }),
+          ...(transaction.projectionWarnings.length === 0
+            ? {}
+            : { warnings: transaction.projectionWarnings }),
+        } satisfies JobStepResult;
       }),
     );
-    const change = classifyInstallChange({ installedBefore, footprint });
-    const presentation =
-      args.buildArtifact === undefined
-        ? undefined
-        : yield* args.buildArtifact({
-            change,
-            materialization: Option.some(transaction.materialization),
-          });
-    const registryLifecycle = extensionRefRegistryLifecycle(args.ref);
-    const artifact: JobStepArtifact | undefined =
-      presentation === undefined
-        ? undefined
-        : {
-            ...presentation,
-            change,
-            ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
-          };
-    return {
-      result: "success" as const,
-      message: args.message ?? "Applied install operation",
-      ...(change === "unchanged" ? { disposition: "unchanged" as const } : {}),
-      ...(artifact === undefined ? {} : { artifact }),
-      ...(transaction.projectionWarnings.length === 0
-        ? {}
-        : { warnings: transaction.projectionWarnings }),
-    } satisfies JobStepResult;
   },
   (effect, _manager, args) =>
     Effect.mapError(effect, (failure) =>
@@ -842,20 +851,94 @@ export const buildAuthoredExtensionStep = <
     readiness: "ready",
     ...(args.plannedArtifact === undefined ? {} : { artifact: args.plannedArtifact }),
     run: Effect.gen(function* () {
-      // The read-only preflight shares one document view; it ends before the
-      // transaction, whose readers and writers observe the workspace afresh.
-      const { installedBefore, priorGraph, priorAuthority } = yield* withWorkspaceReadView(
-        Effect.gen(function* () {
-          if (args.allowConfiguredSourceTransition !== true) yield* manager.listMaterializable();
-          const installedBefore = yield* manager.isInstalled({ target });
-          const priorGraph = yield* (yield* DesiredStateReader).graph();
-          const priorAuthority =
-            target.type === "hook" || target.type === "rule" || target.type === "knowledge"
-              ? yield* captureAgentOutputAuthority()
-              : undefined;
-          return { installedBefore, priorGraph, priorAuthority };
-        }),
-      );
+      // The authored declaration and physical installation are observed together before
+      // the transaction begins. The transition validates its writes independently.
+      const aggregate =
+        target.type === "hook" || target.type === "rule" || target.type === "knowledge";
+      const { installedBefore, nativeInsertionEligible, priorAuthority } =
+        yield* prepareWorkspaceRead(
+          "observations",
+          Effect.gen(function* () {
+            if (args.allowConfiguredSourceTransition !== true) yield* manager.listMaterializable();
+            const installedBefore = yield* manager.isInstalled({ target });
+            const nativeInsertionEligible =
+              args.nativeInsertionEligible === true &&
+              args.enabled !== false &&
+              desiredReachability(yield* (yield* DesiredStateReader).graph(), target).decision ===
+                "not-reached";
+            const priorAuthority =
+              aggregate && args.enabled !== false
+                ? yield* captureAgentOutputAuthority()
+                : undefined;
+            return { installedBefore, nativeInsertionEligible, priorAuthority };
+          }),
+        );
+      const inspectPublishedSource =
+        manager.publishedPackageReadOnly === true &&
+        args.enabled !== false &&
+        args.materializeInstall === undefined;
+      const acquire = Effect.gen(function* () {
+        const ref = yield* prepareWorkspaceRead("observations", args.readDeclaredPackage);
+        if (
+          ref.refType !== "workspace" ||
+          ref.location !== args.location ||
+          toStepKey(targetFromRef(ref)) !== toStepKey(target)
+        ) {
+          return yield* new ScaffoldedExtensionUnresolved({
+            targetType: target.type,
+            targetName: target.name,
+          });
+        }
+        let materialization = Option.none<TMaterialization>();
+        if (args.enabled !== false) {
+          // The exact canonical read follows scaffolding. Nothing changes
+          // that package before installation consumes the observed hash.
+          const preparedSourceHash = listedSourceHash(ref);
+          materialization =
+            args.materializeInstall === undefined
+              ? Option.some(
+                  yield* manager.materializeInstall({
+                    ref,
+                    nativeInsertionEligible,
+                    ...(preparedSourceHash === undefined ? {} : { preparedSourceHash }),
+                  }),
+                )
+              : yield* args.materializeInstall(ref, {
+                  nativeInsertionEligible,
+                });
+        } else if (args.settleInactive !== undefined) {
+          materialization = yield* args.settleInactive;
+        }
+        return { ref, materialization };
+      });
+      const settlePublished = Effect.gen(function* () {
+        const { ref, materialization } = yield* inspectPublishedSource
+          ? prepareWorkspaceRead("observations", acquire)
+          : acquire;
+        const resolution = yield* manager.acceptedResolution({ ref, materialization });
+        yield* recordMaterialization({ ref, name: target.name, resolution });
+        if (args.enabled !== false) {
+          // Desired state is committed; render shared aggregate units once
+          // from the complete contributor set.
+          return {
+            materialization,
+            projectionWarnings: yield* applyManagerProjectionPlans(manager, {
+              ...(priorAuthority === undefined ? {} : { priorAuthority }),
+              nativeInsertionEligibleNames: new Set(
+                aggregate &&
+                  nativeInsertionEligible &&
+                  args.allowConfiguredSourceTransition !== true
+                  ? [target.name]
+                  : [],
+              ),
+            }),
+          };
+        }
+        return {
+          materialization,
+          projectionWarnings: NO_PROJECTION_WARNINGS,
+        };
+      });
       const { value: transaction, footprint } = yield* observeFootprint(
         runWorkspaceTransaction({
           targets: Array.from(new Set([args.location, ...(args.transactionTargets ?? [])])).sort(),
@@ -863,87 +946,13 @@ export const buildAuthoredExtensionStep = <
             if (args.preflight !== undefined) yield* args.preflight;
             yield* args.scaffold;
             yield* args.markAuthored;
-            const materializable = yield* manager.listMaterializable();
-            const ref = materializable.find(
-              (candidate) => toStepKey(targetFromRef(candidate)) === toStepKey(target),
-            );
-            if (ref === undefined) {
-              return yield* new ScaffoldedExtensionUnresolved({
-                targetType: target.type,
-                targetName: target.name,
-              });
-            }
-            let materialization = Option.none<TMaterialization>();
-            if (args.enabled !== false || args.materializeWhenDisabled === true) {
-              // This listing hashed a workspace ref's package after the
-              // scaffold and authored marking wrote it; nothing writes that
-              // tree before the install records the hash.
-              const preparedSourceHash = listedSourceHash(ref);
-              materialization =
-                args.materializeInstall === undefined
-                  ? Option.some(
-                      yield* manager.materializeInstall({
-                        ref,
-                        nativeInsertionEligible:
-                          args.nativeInsertionEligible === true &&
-                          desiredReachability(priorGraph, target).decision === "not-reached",
-                        ...(preparedSourceHash === undefined ? {} : { preparedSourceHash }),
-                      }),
-                    )
-                  : yield* args.materializeInstall(ref, {
-                      nativeInsertionEligible:
-                        args.nativeInsertionEligible === true &&
-                        desiredReachability(priorGraph, target).decision === "not-reached",
-                    });
-            }
-            const resolution = yield* manager.acceptedResolution({ ref, materialization });
-            yield* declareMaterialization({
-              ref,
-              name: targetFromRef(ref).name,
-              versionRange: args.versionRange,
-              resolution,
-            });
-            yield* recordMaterialization({ ref, name: targetFromRef(ref).name, resolution });
-            if (args.finalizeAuthored !== undefined) {
-              yield* args.finalizeAuthored;
-            }
-            if (
-              args.enabled === false &&
-              args.materializeWhenDisabled === true &&
-              manager.materializeDeactivate !== undefined
-            ) {
-              materialization = Option.some(yield* manager.materializeDeactivate({ target }));
-            } else if (args.enabled !== false) {
-              // Desired state is committed; render shared aggregate units once
-              // from the complete contributor set.
-              return {
-                ref,
-                materialization,
-                projectionWarnings: yield* applyManagerProjectionPlans(manager, {
-                  ...(priorAuthority === undefined ? {} : { priorAuthority }),
-                  nativeInsertionEligibleNames: new Set(
-                    (target.type === "hook" ||
-                      target.type === "rule" ||
-                      target.type === "knowledge") &&
-                      args.nativeInsertionEligible === true &&
-                      args.allowConfiguredSourceTransition !== true &&
-                      desiredReachability(priorGraph, target).decision === "not-reached"
-                      ? [target.name]
-                      : [],
-                  ),
-                }),
-              };
-            }
-            return {
-              ref,
-              materialization,
-              projectionWarnings: NO_PROJECTION_WARNINGS,
-            };
+            return yield* inspectPublishedSource
+              ? withPublishedPackageReads(args.location, (observe) => observe(settlePublished))
+              : settlePublished;
           }),
           validate: () =>
             Effect.gen(function* () {
-              const installed = yield* manager.isInstalled({ target });
-              if (args.enabled !== false && !installed) {
+              if (args.enabled !== false && !(yield* manager.isInstalled({ target }))) {
                 return yield* new LifecyclePostconditionViolated({
                   postcondition: "new-observable",
                   targetType: target.type,
@@ -967,7 +976,9 @@ export const buildAuthoredExtensionStep = <
       const presentation =
         args.buildArtifact === undefined
           ? undefined
-          : yield* args.buildArtifact({ change, materialization: transaction.materialization });
+          : yield* workspaceQuery(
+              args.buildArtifact({ change, materialization: transaction.materialization }),
+            );
       return {
         result: "success" as const,
         message: args.message,
@@ -976,37 +987,6 @@ export const buildAuthoredExtensionStep = <
       } satisfies JobStepResult;
     }).pipe(Effect.mapError(args.toStepFailure)),
   } satisfies PlannedJobStep<R | RecipeRequirements>;
-};
-
-/**
- * Build a PlannedJobStep for existing `new` commands.
- *
- * New commands remain enabled by default while sharing the authored-package
- * transaction used by fork and native import.
- */
-export const buildNewExtensionStep = <
-  TRef extends ExtensionRef,
-  TMaterialization,
-  F = never,
-  R = never,
->(
-  manager: AuthorMaterialization<TRef, TMaterialization, CallerStepFailure<F>, R>,
-  args: NewExtensionOperationArgs<TRef, TMaterialization, F, R>,
-): PlannedJobStep<R | RecipeRequirements> => {
-  if (args.ref.refType !== "workspace") {
-    return {
-      key: toStepKey(args.target),
-      label: args.label ?? toLabel(args.target),
-      readiness: "error",
-      errorMessage: "New authored extensions require a workspace source",
-    };
-  }
-  return buildAuthoredExtensionStep(manager, {
-    ...args,
-    location: args.ref.location,
-    nativeInsertionEligible: true,
-    enabled: true,
-  });
 };
 
 // -----------------------------------------------------------------------------
@@ -1036,56 +1016,73 @@ export interface MaterializeOperationArgs<
     readonly materialization: TMaterialization;
   }) => Effect.Effect<JobStepArtifact, CallerStepFailure<F>, R>;
   readonly message?: string;
+  readonly warnings?: ReadonlyArray<string>;
 }
 
-const runMaterializeOperation = Effect.fnUntraced(
+/** A single Sync unit can run this materialization in the transaction that checks its native outputs. */
+export type MaterializationStep<R> = PlannedJobStep<R> & {
+  readonly materialize?: Effect.Effect<
+    {
+      readonly result: JobStepResult;
+      readonly verify: Effect.Effect<void, StepFailure, R>;
+    },
+    StepFailure,
+    R
+  >;
+};
+
+const materializeAndRecord = Effect.fnUntraced(
   function* <TRef extends ExtensionRef, TMaterialization, F, R>(
     manager: SynchronizeMaterialization<TRef, TMaterialization, CallerStepFailure<F>, R>,
     args: MaterializeOperationArgs<TRef, TMaterialization, F, R>,
-  ): Effect.fn.Return<JobStepResult, CallerStepFailure<F>, R | RecipeRequirements> {
+  ) {
     const target = targetFromRef(args.ref);
-    const materialization = yield* runWorkspaceTransaction({
-      transition: Effect.gen(function* () {
-        const observed = yield* (
-          args.desiredActivation === false ? manager.acquireCanonical : manager.materializeInstall
-        )({
-          ref: args.ref,
-          ...(args.nativeInsertionEligiblePaths === undefined
-            ? {}
-            : { nativeInsertionEligiblePaths: args.nativeInsertionEligiblePaths }),
-          ...(args.force === undefined ? {} : { force: args.force }),
-        });
-        if (args.validateMaterialized !== undefined) {
-          yield* args.validateMaterialized({ materialization: observed });
-        }
-        const resolution = yield* manager.acceptedResolution({
-          ref: args.ref,
-          materialization: Option.some(observed),
-        });
-        yield* recordMaterialization({ ref: args.ref, name: target.name, resolution });
-        return observed;
-      }),
-      // The presence check observes the result in one fresh read phase.
-      validate: () =>
-        withFreshWorkspaceObservationReadView(manager.isInstalled({ target })).pipe(
-          Effect.flatMap((installed) =>
-            installed
-              ? Effect.void
-              : new LifecyclePostconditionViolated({
-                  postcondition: "materialize-observable",
-                  targetType: target.type,
-                  targetName: target.name,
-                }),
-          ),
-        ),
+    const materialization = yield* (
+      args.desiredActivation === false ? manager.acquireCanonical : manager.materializeInstall
+    )({
+      ref: args.ref,
+      ...(args.nativeInsertionEligiblePaths === undefined
+        ? {}
+        : { nativeInsertionEligiblePaths: args.nativeInsertionEligiblePaths }),
+      ...(args.force === undefined ? {} : { force: args.force }),
     });
-    const artifact =
-      args.buildArtifact === undefined ? undefined : yield* args.buildArtifact({ materialization });
-    return {
-      result: "success" as const,
-      message: args.message ?? "Synced agent artifacts",
-      ...(artifact === undefined ? {} : { artifact }),
-    } satisfies JobStepResult;
+    if (args.validateMaterialized !== undefined)
+      yield* args.validateMaterialized({ materialization });
+    const resolution = yield* manager.acceptedResolution({
+      ref: args.ref,
+      materialization: Option.some(materialization),
+    });
+    yield* recordMaterialization({ ref: args.ref, name: target.name, resolution });
+    const verify = manager
+      .isInstalled({
+        target,
+        ...(Option.isSome(resolution) ? { published: resolution.value.entry } : {}),
+      })
+      .pipe(
+        Effect.flatMap((installed) =>
+          installed
+            ? Effect.void
+            : new LifecyclePostconditionViolated({
+                postcondition: "materialize-observable",
+                targetType: target.type,
+                targetName: target.name,
+              }),
+        ),
+        Effect.mapError(args.toStepFailure),
+      );
+    const present = Effect.gen(function* () {
+      const artifact =
+        args.buildArtifact === undefined
+          ? undefined
+          : yield* workspaceQuery(args.buildArtifact({ materialization }));
+      return {
+        result: "success" as const,
+        message: args.message ?? "Synced agent artifacts",
+        ...(args.warnings?.length ? { warnings: args.warnings } : {}),
+        ...(artifact === undefined ? {} : { artifact }),
+      } satisfies JobStepResult;
+    }).pipe(Effect.mapError(args.toStepFailure));
+    return { verify, present };
   },
   (effect, _manager, args) => Effect.mapError(effect, args.toStepFailure),
 );
@@ -1098,7 +1095,8 @@ export const buildMaterializeOperation = <
 >(
   manager: SynchronizeMaterialization<TRef, TMaterialization, CallerStepFailure<F>, R>,
   args: MaterializeOperationArgs<TRef, TMaterialization, F, R>,
-): PlannedJobStep<R | RecipeRequirements> => {
+): MaterializationStep<R | RecipeRequirements> => {
+  const apply = materializeAndRecord(manager, args);
   const target = targetFromRef(args.ref);
   const companionPkgs = args.ref.refType === "registry" ? args.ref.packages : [];
   const lifecycleWarnings = extensionRefLifecycleWarnings(args.ref);
@@ -1118,8 +1116,16 @@ export const buildMaterializeOperation = <
     ...(args.ref.refType === "workspace" || args.desiredActivation === false
       ? {}
       : { exposureRefs: [args.ref] }),
-    run: runMaterializeOperation(manager, args),
-  } satisfies PlannedJobStep<R | RecipeRequirements>;
+    materialize: Effect.flatMap(apply, ({ verify, present }) =>
+      Effect.map(present, (result) => ({ result, verify })),
+    ),
+    run: runWorkspaceTransaction({ transition: apply, validate: ({ verify }) => verify }).pipe(
+      Effect.flatMap(({ present }) => present),
+      Effect.mapError((failure) =>
+        failure._tag === "StepFailure" ? failure : args.toStepFailure(failure),
+      ),
+    ),
+  } satisfies MaterializationStep<R | RecipeRequirements>;
 };
 
 // -----------------------------------------------------------------------------
@@ -1272,41 +1278,129 @@ const retiresAcceptedResolution = Effect.fnUntraced(function* <
 const runUninstallOperation = Effect.fnUntraced(
   function* <TTarget extends ExtensionTarget, TMaterialization, F, R>(
     manager: UninstallMaterialization<TTarget, TMaterialization, CallerStepFailure<F>, R>,
-    retentionPolicy: UninstallRetentionPolicy<F, R>,
+    retentionPolicy: UninstallRetentionPolicy<F | StepFailure, R | DesiredStateReader>,
     args: UninstallOperationArgs<TTarget, TMaterialization, F, R>,
   ): Effect.fn.Return<JobStepResult, CallerStepFailure<F> | StepFailure, R | RecipeRequirements> {
-    const priorAuthority =
-      args.target.type === "hook" || args.target.type === "rule" || args.target.type === "knowledge"
-        ? yield* captureAgentOutputAuthority()
-        : undefined;
-    const configuredSource =
-      manager.getConfiguredSource === undefined
-        ? Option.none<string>()
-        : yield* manager.getConfiguredSource({ target: args.target });
-    // Without a configured query of its own, a target is configured exactly
-    // when the source just read is present; nothing writes in between.
-    const configured =
-      manager.isConfigured === undefined
-        ? Option.isSome(configuredSource)
-        : yield* manager.isConfigured({ target: args.target });
     const transition = Effect.gen(function* () {
-      if (
-        priorAuthority !== undefined &&
-        manager.observedProjectionPlans !== undefined &&
-        args.enclosingClosure?.projections.includes(args.target.type) !== true
-      ) {
-        const desired = yield* DesiredStateReader;
-        const base = yield* desired.evaluate();
-        const proposed = yield* desired.propose(
-          base,
-          settingsEntries[args.target.type].remove(base.inputs.settings, args.target.name),
-        );
-        // The manager's eager observation is the refusal; nothing consumes it.
-        yield* manager.observedProjectionPlans(
-          { priorAuthority, desiredGraph: proposed.graph },
-          () => Effect.void,
-        );
-      }
+      const {
+        priorAuthority,
+        configuredSource,
+        configured,
+        stillRequiredByPack,
+        mcpEntry,
+        installed,
+        canonical,
+        unlocated,
+        withdraw,
+      } = yield* prepareWorkspaceRead(
+        "observations",
+        Effect.gen(function* () {
+          const priorAuthority =
+            args.target.type === "hook" ||
+            args.target.type === "rule" ||
+            args.target.type === "knowledge"
+              ? yield* captureAgentOutputAuthority()
+              : undefined;
+          const configuredSource =
+            manager.getConfiguredSource === undefined
+              ? Option.none<string>()
+              : yield* manager.getConfiguredSource({ target: args.target });
+          // Without a configured query of its own, a target is configured exactly
+          // when the source just read is present; nothing writes in between.
+          const configured =
+            manager.isConfigured === undefined
+              ? Option.isSome(configuredSource)
+              : yield* manager.isConfigured({ target: args.target });
+          if (
+            priorAuthority !== undefined &&
+            manager.observedProjectionPlans !== undefined &&
+            args.enclosingClosure?.projections.includes(args.target.type) !== true
+          ) {
+            const desired = yield* DesiredStateReader;
+            const base = yield* desired.evaluate();
+            const proposed = yield* desired.propose(
+              base,
+              settingsEntries[args.target.type].remove(base.inputs.settings, args.target.name),
+            );
+            // The manager's eager observation is the refusal; nothing consumes it.
+            yield* manager.observedProjectionPlans(
+              { priorAuthority, desiredGraph: proposed.graph },
+              () => Effect.void,
+            );
+          }
+
+          const stillRequiredByPack =
+            args.retirement === undefined &&
+            (yield* retentionPolicy.isRequiredByInstalledPack({ target: args.target }));
+          const mcpEntry =
+            stillRequiredByPack && args.target.type === "mcp-server"
+              ? (yield* (yield* SettingsReader).entries("mcp-server"))[args.target.name]
+              : undefined;
+          const installed =
+            args.retirement === undefined &&
+            !stillRequiredByPack &&
+            (yield* manager.isInstalled({ target: args.target }));
+          const canonical = installed
+            ? yield* acceptedCanonicalOwnership(args.target).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new StepFailure({
+                      category: "conflict",
+                      detail: `Accepted package ownership could not be read for ${args.target.name}`,
+                      cause,
+                    }),
+                ),
+              )
+            : Option.none();
+          // An installed target AXM did not configure directly is withdrawn
+          // through the desired route that reaches it. Without one, the removal
+          // cannot locate what the target owns: content with no accepted
+          // resolution is preserved as unowned, and an accepted resolution is
+          // not retired, which would leave its package and outputs unowned.
+          const unlocated =
+            installed && Option.isNone(configuredSource) && Option.isNone(canonical);
+          if (unlocated && (yield* retiresAcceptedResolution(manager, args.target))) {
+            return yield* new StepFailure({
+              category: "conflict",
+              detail: `${toLabel(args.target)} is installed, but no desired route locates its accepted package; AXM left its state unchanged`,
+              suggestions: [
+                {
+                  description: "Inspect workspace facts",
+                  invocation: { command: ["lint"], arguments: [] },
+                },
+              ],
+            });
+          }
+          const request = {
+            target: args.target,
+            nativeCleanup: args.nativeCleanup ?? "selected",
+          } as const;
+          const prepared =
+            args.retirement === undefined &&
+            !stillRequiredByPack &&
+            (installed || configured) &&
+            manager.prepareUninstall !== undefined
+              ? yield* manager.prepareUninstall({ ...request, ...(installed ? { canonical } : {}) })
+              : undefined;
+          const withdraw = Effect.suspend(() =>
+            manager.materializeUninstall({
+              ...request,
+              ...(prepared === undefined ? {} : { prepared }),
+            }),
+          );
+          return {
+            priorAuthority,
+            configuredSource,
+            configured,
+            stillRequiredByPack,
+            mcpEntry,
+            installed,
+            canonical,
+            unlocated,
+            withdraw,
+          };
+        }),
+      );
       const applyProjections = () =>
         args.enclosingClosure?.projections.includes(args.target.type) !== true
           ? applyManagerProjectionPlans(
@@ -1334,15 +1428,9 @@ const runUninstallOperation = Effect.fnUntraced(
         };
       }
 
-      const stillRequiredByPack = yield* retentionPolicy.isRequiredByInstalledPack({
-        target: args.target,
-      });
       if (stillRequiredByPack) {
         const writer = yield* SettingsWriter;
-        const mcpEntry =
-          args.target.type === "mcp-server"
-            ? (yield* (yield* SettingsReader).entries("mcp-server"))[args.target.name]
-            : undefined;
+
         // Removing the direct acquisition route must retain the invocation
         // preferences of the connection still reached through a Pack.
         if (
@@ -1377,15 +1465,11 @@ const runUninstallOperation = Effect.fnUntraced(
         };
       }
 
-      const isInstalled = yield* manager.isInstalled({ target: args.target });
-      if (!isInstalled) {
+      if (!installed) {
         if (configured) {
           // Configured extensions may still own native agent projections even
           // when they have no canonical managed package on disk.
-          const withdrawn = yield* manager.materializeUninstall({
-            target: args.target,
-            nativeCleanup: args.nativeCleanup ?? "selected",
-          });
+          const withdrawn = yield* withdraw;
           const unmaterialization = Option.some(withdrawn);
           yield* (yield* SettingsWriter).removeEntry(args.target.type, args.target.name);
           yield* retireMaterialization(manager, {
@@ -1413,40 +1497,7 @@ const runUninstallOperation = Effect.fnUntraced(
         };
       }
 
-      const canonical = yield* acceptedCanonicalObservation(args.target).pipe(
-        Effect.mapError(
-          (cause) =>
-            new StepFailure({
-              category: "conflict",
-              detail: `Accepted package ownership could not be read for ${args.target.name}`,
-              cause,
-            }),
-        ),
-      );
-      // An installed target AXM did not configure directly is withdrawn
-      // through the desired route that reaches it. Without one, the removal
-      // cannot locate what the target owns: content with no accepted
-      // resolution is preserved as unowned, and an accepted resolution is
-      // not retired, which would leave its package and outputs unowned.
-      const unlocated = Option.isNone(configuredSource) && Option.isNone(canonical);
-      if (unlocated && (yield* retiresAcceptedResolution(manager, args.target))) {
-        return yield* new StepFailure({
-          category: "conflict",
-          detail: `${toLabel(args.target)} is installed, but no desired route locates its accepted package; AXM left its state unchanged`,
-          suggestions: [
-            {
-              description: "Inspect workspace facts",
-              invocation: { command: ["lint"], arguments: [] },
-            },
-          ],
-        });
-      }
-      const unmaterialization = Option.some(
-        yield* manager.materializeUninstall({
-          target: args.target,
-          nativeCleanup: args.nativeCleanup ?? "selected",
-        }),
-      );
+      const unmaterialization = Option.some(yield* withdraw);
       yield* (yield* SettingsWriter).removeEntry(args.target.type, args.target.name);
       yield* retireMaterialization(manager, {
         target: args.target,
@@ -1524,10 +1575,12 @@ const runUninstallOperation = Effect.fnUntraced(
     const artifact =
       args.buildArtifact === undefined
         ? args.artifact
-        : yield* args.buildArtifact({
-            settlement: result.settlement,
-            unmaterialization: result.unmaterialization,
-          });
+        : yield* workspaceQuery(
+            args.buildArtifact({
+              settlement: result.settlement,
+              unmaterialization: result.unmaterialization,
+            }),
+          );
     return {
       result: "success",
       message: uninstallSettlementMessage(args.target, result.settlement),
@@ -1555,7 +1608,7 @@ export const buildUninstallOperation = <
   R = never,
 >(
   manager: UninstallMaterialization<TTarget, TMaterialization, CallerStepFailure<F>, R>,
-  retentionPolicy: UninstallRetentionPolicy<F, R>,
+  retentionPolicy: UninstallRetentionPolicy<F | StepFailure, R | DesiredStateReader>,
   args: UninstallOperationArgs<TTarget, TMaterialization, F, R>,
 ): PlannedJobStep<R | RecipeRequirements> => {
   return {

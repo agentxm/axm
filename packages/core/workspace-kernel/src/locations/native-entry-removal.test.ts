@@ -9,7 +9,7 @@ import { CanonicalNativePathLive } from "./live.js";
 import { NativeEntryRemoval } from "./native-entry-removal.js";
 import { resolveNativeReferent } from "./native-address.js";
 
-const platform = Layer.merge(NativePlatformTest, CanonicalNativePathLive);
+const platform = Layer.provideMerge(CanonicalNativePathLive, NativePlatformTest);
 
 const fixture = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;

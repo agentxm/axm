@@ -5,7 +5,7 @@ import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
 import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { withWorkspaceObservationReadView } from "@agentxm/workspace-kernel/workspace-state";
+import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 import { applyPlanExecution } from "@agentxm/workspace-kernel/operations";
 import { prepare, previewOrApply } from "../index.js";
 import {
@@ -61,7 +61,7 @@ describe("prepared distribution freshness", () => {
           if (change === "edited-ancestor") fs.writeFileSync(policy, "missing-*\n");
           fs.writeFileSync(nodePath.join(packageRoot, "notes.txt"), "before");
           yield* world.provide(
-            withWorkspaceObservationReadView(
+            workspaceQuery(
               Effect.gen(function* () {
                 const ready = yield* prepare(requestFor(world, { preview: false }));
                 expect(ready._tag).toBe("Ready");
@@ -128,6 +128,60 @@ describe("prepared distribution freshness", () => {
     );
   }
 });
+
+it.effect(
+  "ignore selection and archive assembly share one directory listing and publishing refuses a redirected directory",
+  () =>
+    Effect.gen(function* () {
+      const listed: Array<{ directory: string; names: ReadonlyArray<string> }> = [];
+      const bytes: string[] = [];
+      const world = makePublishWorld({
+        settings: { skills: { review: "workspace" } },
+        onDirectoryRead: (directory, names) => listed.push({ directory, names: [...names] }),
+        onFileRead: (file) => bytes.push(file),
+      });
+      try {
+        const root = world.write("skill", { name: "review" });
+        const selected = nodePath.join(root, "examples");
+        fs.mkdirSync(selected);
+        fs.writeFileSync(nodePath.join(selected, "local.md"), "local example");
+        const outside = nodePath.join(nodePath.dirname(nodePath.dirname(root)), "elsewhere");
+        fs.mkdirSync(outside);
+        fs.writeFileSync(nodePath.join(outside, "foreign.md"), "private example");
+        yield* world.provide(
+          workspaceQuery(
+            Effect.gen(function* () {
+              const ready = yield* prepare(requestFor(world, { preview: false }));
+              expect(ready._tag).toBe("Ready");
+              if (ready._tag !== "Ready") throw new Error("Expected a prepared candidate");
+              expect(
+                listed.filter((read) => read.directory === selected).map((read) => read.names),
+              ).toEqual([["local.md"]]);
+              expect(bytes).toContain(nodePath.join(selected, "local.md"));
+              fs.renameSync(selected, selected + "-moved");
+              fs.symlinkSync(outside, selected, "dir");
+              const outcome = yield* previewOrApply(
+                ready.candidate,
+                applyPlanExecution({
+                  approval: "preapproved",
+                  acceptedPolicies: new Set(),
+                  recovery: { command: [], arguments: [] },
+                }),
+              );
+              expect(publishDocument(outcome).counts.published).toBe(0);
+              expect(world.target.storedFiles()).toEqual([]);
+              expect(fs.realpathSync(selected)).toBe(outside);
+              expect(fs.readFileSync(nodePath.join(outside, "foreign.md"), "utf8")).toBe(
+                "private example",
+              );
+            }),
+          ),
+        );
+      } finally {
+        world.cleanup();
+      }
+    }),
+);
 
 it.effect("source changed while authoritative preview is pending: true", () =>
   Effect.gen(function* () {

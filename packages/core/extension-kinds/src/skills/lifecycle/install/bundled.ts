@@ -13,6 +13,9 @@ import { nativeAuthorityRoots } from "@agentxm/workspace-kernel/locations";
  */
 
 import {
+  runWorkspaceTransaction,
+  workspaceQuery,
+  type WorkspaceLocationService,
   bundledSkillCanonicalRoot,
   AcceptedResolutionWriter,
   DesiredStateReader,
@@ -32,8 +35,16 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
-import { groupInstallTargetsByDirectory } from "@agentxm/workspace-kernel/materialization";
-import { ensureSkillAgentArtifact, inspectSkillAgentArtifact } from "../../materialization.js";
+import { protectWorkspacePath } from "@agentxm/workspace-kernel/settlement";
+import {
+  groupInstallTargetsByDirectory,
+  type InstallableSkillTarget,
+} from "@agentxm/workspace-kernel/materialization";
+import {
+  ensureSkillAgentArtifact,
+  inspectSkillAgentArtifact,
+  skillPlacementSource,
+} from "../../materialization.js";
 import {
   assessOfficialAxmSkill,
   selectOfficialAxmSkill,
@@ -44,6 +55,7 @@ import {
   renderAxmSkillRecovery,
 } from "@agentxm/cli-maintenance/official-skill/domain";
 import {
+  makeWorkspaceObservation,
   operationPresentation,
   type JobStepArtifact,
   type JobStepResult,
@@ -53,7 +65,6 @@ import {
   OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
 import { CodingAgentRepository } from "@agentxm/workspace-kernel/projection";
-import { runWorkspaceTransaction } from "@agentxm/workspace-kernel/settlement";
 
 import {
   StepFailureConversion,
@@ -98,7 +109,12 @@ const BUNDLED_AXM_SKILL_AUTHORED_BLOCKER =
   "The official AXM skill is workspace-authored; bundled recovery will not overwrite its in-flight source.";
 
 type BundledAxmSkillReadiness =
-  | { readonly readiness: "ready"; readonly canonicalPath: string }
+  | {
+      readonly readiness: "ready";
+      readonly canonicalPath: string;
+      readonly targets: ReadonlyArray<InstallableSkillTarget>;
+      readonly insertionEligible: boolean;
+    }
   | {
       readonly readiness: "error";
       readonly canonicalPath: string;
@@ -111,7 +127,7 @@ const bundledAxmSkillCanonicalPath = (layout: WorkspaceLayout, path: Path.Path):
   bundledSkillCanonicalRoot(path.join, layout, BUNDLED_AXM_SKILL_NAME);
 
 /** Whether bundled recovery may write, or must preserve an authored copy. */
-const inspectBundledAxmSkillReadiness = Effect.gen(function* () {
+const readBundledAxmSkillReadiness = Effect.gen(function* () {
   const location = yield* WorkspaceLocation;
   const layout = yield* Ref.get(location.layout);
   const settings = yield* SettingsReader;
@@ -132,6 +148,7 @@ const inspectBundledAxmSkillReadiness = Effect.gen(function* () {
   // skipped. Other spellings, aliases included, are inspected on their own,
   // from the native roots and canonical source the first inspection resolved.
   const inspectedDirs = new Set<string>();
+  const targets: InstallableSkillTarget[] = [];
   const nativeRoots = nativeAuthorityRoots(
     path,
     { workspaceRoot: location.baseDir, scope: location.scope },
@@ -150,7 +167,9 @@ const inspectBundledAxmSkillReadiness = Effect.gen(function* () {
         errorMessage: `Agent ${agent.id} has invalid skills directory settings`,
         blocker: "native-artifact",
       } satisfies BundledAxmSkillReadiness;
-    if (target._tag !== "supported" || inspectedDirs.has(target.dir)) continue;
+    if (target._tag !== "supported") continue;
+    targets.push({ agentId: agent.id, targetDir: target.dir });
+    if (inspectedDirs.has(target.dir)) continue;
     const inspection = yield* inspectSkillAgentArtifact(
       {
         nativeRoots,
@@ -173,11 +192,27 @@ const inspectBundledAxmSkillReadiness = Effect.gen(function* () {
     inspectedDirs.add(target.dir);
     observed ??= {
       rootResolutions: inspection.success.rootResolutions,
-      source: inspection.success.source,
+      sourceAddress: inspection.success.sourceAddress,
     };
   }
-  return { readiness: "ready", canonicalPath } satisfies BundledAxmSkillReadiness;
+  return {
+    readiness: "ready",
+    canonicalPath,
+    targets,
+    insertionEligible: existing === undefined,
+  } satisfies BundledAxmSkillReadiness;
 });
+
+const observeReadiness = makeWorkspaceObservation<
+  BundledAxmSkillReadiness,
+  Effect.Error<typeof readBundledAxmSkillReadiness>,
+  WorkspaceLocationService
+>();
+const inspectBundledAxmSkillReadiness = workspaceQuery(
+  Effect.flatMap(WorkspaceLocation, (location) =>
+    observeReadiness(location, readBundledAxmSkillReadiness),
+  ),
+);
 
 const writeFailed = (filePath: string) => (cause: unknown) =>
   installRefused({
@@ -186,108 +221,104 @@ const writeFailed = (filePath: string) => (cause: unknown) =>
     cause,
   });
 
-const materializeBundledAxmSkill = Effect.gen(function* () {
-  const location = yield* WorkspaceLocation;
-  const layout = yield* Ref.get(location.layout);
-  const configuredBefore = yield* (yield* SettingsReader).entries("skill");
-  const nativeInsertionEligible = configuredBefore[BUNDLED_AXM_SKILL_NAME] === undefined;
-  const settingsWriter = yield* SettingsWriter;
-  const accepted = yield* AcceptedResolutionWriter;
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const agentRepo = yield* CodingAgentRepository;
-  const asset = yield* BundledAxmSkillAsset;
-  const canonicalPath = bundledAxmSkillCanonicalPath(layout, path);
-  const skillSrcPath = path.join(canonicalPath, "src");
+const materializeBundledAxmSkill = (
+  readiness: Extract<BundledAxmSkillReadiness, { readonly readiness: "ready" }>,
+) =>
+  Effect.gen(function* () {
+    const location = yield* WorkspaceLocation;
+    const nativeInsertionEligible = readiness.insertionEligible;
+    const settingsWriter = yield* SettingsWriter;
+    const accepted = yield* AcceptedResolutionWriter;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const asset = yield* BundledAxmSkillAsset;
+    const canonicalPath = readiness.canonicalPath;
+    const skillSrcPath = path.join(canonicalPath, "src");
 
-  yield* replaceCanonicalDirectory({
-    baseDir: location.baseDir,
-    canonicalPath,
-    prepareParents: prepareCanonicalParents({
+    const distinctTargets = yield* groupInstallTargetsByDirectory(
+      readiness.targets,
+      location.baseDir,
+    );
+    // The admitted settings choose these targets. Register every spelling before
+    // the first write, including the workspace-wide shared Skills directory.
+    const protectedPaths = new Set([
       canonicalPath,
-      eligible: nativeInsertionEligible,
-    }).pipe(
-      Effect.mapError(writeFailed(canonicalPath)),
-      Effect.map((record) => record.pipe(Effect.mapError(writeFailed(canonicalPath)))),
-    ),
-    populate: (stagingPath) => {
-      const stagingSrcPath = path.join(stagingPath, "src");
-      const skillJsonPath = path.join(stagingPath, manifestFilenameForType("skill"));
-      return Effect.gen(function* () {
-        yield* fs
-          .makeDirectory(stagingSrcPath, { recursive: true })
-          .pipe(Effect.mapError(writeFailed(stagingSrcPath)));
-        yield* fs
-          .writeFileString(skillJsonPath, asset.manifestJson)
-          .pipe(Effect.mapError(writeFailed(skillJsonPath)));
-        yield* Effect.forEach(
-          asset.sourceFiles,
-          (sourceFile) => {
-            const destination = path.join(stagingSrcPath, sourceFile.path);
-            return fs
-              .makeDirectory(path.dirname(destination), { recursive: true })
-              .pipe(
-                Effect.andThen(fs.writeFile(destination, Buffer.from(sourceFile.base64, "base64"))),
-                Effect.mapError(writeFailed(destination)),
-              );
-          },
-          { concurrency: 16, discard: true },
-        );
-      });
-    },
-  });
+      path.join(location.baseDir, ".agents/skills", BUNDLED_AXM_SKILL_NAME),
+      ...readiness.targets.map(({ targetDir }) => path.join(targetDir, BUNDLED_AXM_SKILL_NAME)),
+    ]);
+    yield* Effect.forEach(protectedPaths, protectWorkspacePath, { discard: true });
 
-  const configuredAgents = yield* agentRepo.getConfiguredAgents();
-  const resolvedAgents = yield* Effect.forEach(
-    configuredAgents,
-    (agent) =>
-      agent
-        .resolveEffectiveSkillsDir({ workspaceRoot: location.baseDir, scope: location.scope })
-        .pipe(Effect.map((outcome) => ({ agentId: agent.id, outcome }))),
-    // eslint-disable-next-line axm-policy/no-unbounded-io -- configured agents are a subset of the fixed agent catalog
-    { concurrency: "unbounded" },
-  );
-  const misconfigured = resolvedAgents.filter(({ outcome }) => outcome._tag === "misconfigured");
-  if (misconfigured.length > 0) {
-    return yield* installRefused({
-      category: "validation",
-      detail: "One or more configured agents have invalid skills directory settings",
+    yield* replaceCanonicalDirectory({
+      baseDir: location.baseDir,
+      canonicalPath,
+      prepareParents: prepareCanonicalParents({
+        canonicalPath,
+        eligible: nativeInsertionEligible,
+      }).pipe(
+        Effect.mapError(writeFailed(canonicalPath)),
+        Effect.map((record) => record.pipe(Effect.mapError(writeFailed(canonicalPath)))),
+      ),
+      populate: (stagingPath) => {
+        const stagingSrcPath = path.join(stagingPath, "src");
+        const skillJsonPath = path.join(stagingPath, manifestFilenameForType("skill"));
+        return Effect.gen(function* () {
+          yield* fs
+            .makeDirectory(stagingSrcPath, { recursive: true })
+            .pipe(Effect.mapError(writeFailed(stagingSrcPath)));
+          yield* fs
+            .writeFileString(skillJsonPath, asset.manifestJson)
+            .pipe(Effect.mapError(writeFailed(skillJsonPath)));
+          yield* Effect.forEach(
+            asset.sourceFiles,
+            (sourceFile) => {
+              const destination = path.join(stagingSrcPath, sourceFile.path);
+              return fs
+                .makeDirectory(path.dirname(destination), { recursive: true })
+                .pipe(
+                  Effect.andThen(
+                    fs.writeFile(destination, Buffer.from(sourceFile.base64, "base64")),
+                  ),
+                  Effect.mapError(writeFailed(destination)),
+                );
+            },
+            { concurrency: 16, discard: true },
+          );
+        });
+      },
     });
-  }
 
-  const distinctTargets = yield* groupInstallTargetsByDirectory(
-    resolvedAgents.flatMap(({ agentId, outcome }) =>
-      outcome._tag === "supported" ? [{ agentId, targetDir: outcome.dir }] : [],
-    ),
-    location.baseDir,
-  );
+    const nativeRoots = nativeAuthorityRoots(
+      path,
+      { workspaceRoot: location.baseDir, scope: location.scope },
+      location.nativeDirectoryInputs,
+    );
+    const placementSource = yield* skillPlacementSource(
+      skillSrcPath,
+      distinctTargets.length,
+      nativeRoots,
+    );
+    yield* Effect.forEach(
+      distinctTargets,
+      ({ targetDir }) =>
+        ensureSkillAgentArtifact({
+          nativeRoots,
+          nativeInsertionEligible,
+          ...placementSource,
+          targetDir,
+          sanitizedName: BUNDLED_AXM_SKILL_NAME,
+          baseDir: location.baseDir,
+        }),
+      // eslint-disable-next-line axm-policy/no-unbounded-io -- distinct target directories come from the fixed agent catalog
+      { concurrency: "unbounded" },
+    );
 
-  yield* Effect.forEach(
-    distinctTargets,
-    ({ targetDir }) =>
-      ensureSkillAgentArtifact({
-        nativeRoots: nativeAuthorityRoots(
-          path,
-          { workspaceRoot: location.baseDir, scope: location.scope },
-          location.nativeDirectoryInputs,
-        ),
-        nativeInsertionEligible,
-        canonicalSkillSrcPath: skillSrcPath,
-        targetDir,
-        sanitizedName: BUNDLED_AXM_SKILL_NAME,
-        baseDir: location.baseDir,
-      }),
-    // eslint-disable-next-line axm-policy/no-unbounded-io -- distinct target directories come from the fixed agent catalog
-    { concurrency: "unbounded" },
-  );
-
-  yield* settingsWriter.setEntry("skill", BUNDLED_AXM_SKILL_NAME, {
-    source: "workspace",
-    enabled: true,
-    origin: "bundled",
+    yield* settingsWriter.setEntry("skill", BUNDLED_AXM_SKILL_NAME, {
+      source: "workspace",
+      enabled: true,
+      origin: "bundled",
+    });
+    yield* accepted.removeAccepted("skill", BUNDLED_AXM_SKILL_NAME);
   });
-  yield* accepted.removeAccepted("skill", BUNDLED_AXM_SKILL_NAME);
-});
 
 /**
  * Install the embedded official AXM skill as one rollback-safe transition. It
@@ -295,73 +326,32 @@ const materializeBundledAxmSkill = Effect.gen(function* () {
  * what it reads and writes rather than a plan step's requirements.
  */
 export const installBundledAxmSkill = Effect.gen(function* () {
-  const location = yield* WorkspaceLocation;
-  const settings = yield* SettingsReader;
-  const lockfile = yield* LockfileReader;
-  const desiredState = yield* DesiredStateReader;
-  const path = yield* Path.Path;
-  const agentRepo = yield* CodingAgentRepository;
   const asset = yield* BundledAxmSkillAsset;
-  const readiness = yield* inspectBundledAxmSkillReadiness.pipe(
-    Effect.mapError((cause) =>
-      installRefused({
-        category: "internal",
-        detail: "Bundled AXM skill readiness could not be inspected",
-        cause,
-      }),
-    ),
-  );
-  if (readiness.readiness === "error") {
-    return yield* installRefused({
-      category: "conflict",
-      detail: readiness.errorMessage,
-      recover: "Preserve the conflicting artifact and inspect workspace ownership",
-      invocation: { command: ["lint"], arguments: [] },
-    });
-  }
-  const configuredAgents = yield* agentRepo.getConfiguredAgents().pipe(
-    Effect.mapError((cause) =>
-      installRefused({
-        category: "internal",
-        detail: "Configured agents could not be read",
-        cause,
-      }),
-    ),
-  );
-  const targetDirectories = yield* Effect.forEach(
-    configuredAgents,
-    (agent) =>
-      agent
-        .resolveEffectiveSkillsDir({ workspaceRoot: location.baseDir, scope: location.scope })
-        .pipe(
-          Effect.map((outcome) =>
-            outcome._tag === "supported"
-              ? [path.join(path.normalize(outcome.dir), BUNDLED_AXM_SKILL_NAME)]
-              : [],
-          ),
-        ),
-    // eslint-disable-next-line axm-policy/no-unbounded-io -- configured agents are a subset of the fixed agent catalog
-    { concurrency: "unbounded" },
-  ).pipe(
-    Effect.map((paths) => paths.flat()),
-    Effect.mapError((cause) =>
-      installRefused({
-        category: "internal",
-        detail: "Configured skill placement could not be resolved",
-        cause,
-      }),
-    ),
-  );
-
   yield* runWorkspaceTransaction({
-    targets: [
-      readiness.canonicalPath,
-      path.join(location.baseDir, ".agents/skills", BUNDLED_AXM_SKILL_NAME),
-      ...targetDirectories,
-    ],
-    transition: materializeBundledAxmSkill,
+    transition: Effect.gen(function* () {
+      const readiness = yield* inspectBundledAxmSkillReadiness.pipe(
+        Effect.mapError((cause) =>
+          installRefused({
+            category: "internal",
+            detail: "Bundled AXM skill readiness could not be inspected",
+            cause,
+          }),
+        ),
+      );
+      if (readiness.readiness === "error")
+        return yield* installRefused({
+          category: "conflict",
+          detail: readiness.errorMessage,
+          recover: "Preserve the conflicting artifact and inspect workspace ownership",
+          invocation: { command: ["lint"], arguments: [] },
+        });
+      yield* materializeBundledAxmSkill(readiness);
+    }),
     validate: () =>
       Effect.gen(function* () {
+        const settings = yield* SettingsReader;
+        const lockfile = yield* LockfileReader;
+        const desiredState = yield* DesiredStateReader;
         const configured = yield* settings.entries("skill");
         const installedEntry = configured[BUNDLED_AXM_SKILL_NAME];
         if (installedEntry?.source !== "workspace" || installedEntry.origin !== "bundled") {

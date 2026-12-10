@@ -1,3 +1,5 @@
+import { runWorkspaceTransaction } from "../settlement/testing.js";
+
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -8,7 +10,7 @@ import * as Path from "effect/Path";
 
 import { NativeWriteAuthority } from "../agent-adapters/index.js";
 import { NativePlatformTest } from "../locations/testing.js";
-import { runWorkspaceTransaction } from "../settlement/index.js";
+
 import { WorkspaceFileWriteLocksLive } from "../settlement/live.js";
 import { WorkspaceTransactionScopeTest } from "../settlement/testing.js";
 import { WorkspaceReadTest } from "../workspace-state/testing.js";

@@ -1,3 +1,7 @@
+import { makeWorkspaceObservation } from "../../operations/index.js";
+import { WorkspaceReads } from "./workspace-operations.js";
+import { stateLoadersFor } from "./state-cells.js";
+import { workspaceReadPhaseFor } from "./read-phase.js";
 import type { SettingsReaderService } from "./read-contracts.js";
 export type { SettingsReaderService } from "./read-contracts.js";
 import { copyWorkspaceDocument } from "../desired/copy-document.js";
@@ -18,13 +22,12 @@ import * as ServiceMap from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Ref from "effect/Ref";
 
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import type { ScopedReleaseAgeExcludePattern } from "@agentxm/extension-model/unstable/extensions/release-age";
 import { resolveKnowledgeDiscoveryConfig } from "../desired/discovery-config.js";
 import { DEFAULT_MINIMUM_RELEASE_AGE } from "../desired/settings/index.js";
-import type { MinimumReleaseAge, SourceHostConfig } from "../desired/settings/index.js";
+import type { MinimumReleaseAge, Settings, SourceHostConfig } from "../desired/settings/index.js";
 import { settingsEntries } from "./entry-accessors.js";
 import { WorkspaceDocuments, type WorkspaceDocumentsService } from "./documents.js";
 import { WorkspaceLocation, type WorkspaceLocationService } from "./location.js";
@@ -52,11 +55,49 @@ export class SettingsReader extends ServiceMap.Service<SettingsReader, SettingsR
   "@agentxm/workspace-kernel/workspace-state/SettingsReader",
 ) {}
 
+type RegistrySettings = Pick<Settings, "defaultRegistry" | "sources" | "agents">;
+interface SourceSelection {
+  readonly project: RegistrySettings;
+  readonly user: RegistrySettings;
+  readonly sources: ReadonlyArray<SourceHostConfig>;
+}
+
+const registrySettings = (settings: Settings): RegistrySettings => ({
+  ...(settings.agents === undefined ? {} : { agents: settings.agents }),
+  ...(settings.defaultRegistry === undefined ? {} : { defaultRegistry: settings.defaultRegistry }),
+  ...(settings.sources === undefined ? {} : { sources: settings.sources }),
+});
+
+const observeSources = makeWorkspaceObservation<SourceSelection, WorkspaceSettingsReadFailure>(
+  "documents",
+);
+
+/** Merge once from the same strict documents, preserving the provenance of each source. */
+export const readConfiguredSourceSelection = (
+  documents: Pick<WorkspaceDocumentsService, "settings">,
+  builtInSources: ReadonlyArray<SourceHostConfig>,
+  observed: boolean,
+) => {
+  const load = Effect.gen(function* () {
+    const project = registrySettings(yield* documents.settings("project"));
+    const user = registrySettings(yield* documents.settings("user"));
+    const sources = mergeSources(project.sources ?? [], user.sources ?? [], builtInSources);
+    return freezeWorkspaceValue(copyWorkspaceDocument({ project, user, sources }));
+  });
+  if (!observed) return load;
+  const key = JSON.stringify(
+    builtInSources.map((source) => [source.name, source.type, source.location.href]),
+  );
+  return observeSources(key, load);
+};
+
 export const makeSettingsReader = (
   location: WorkspaceLocationService,
   documents: WorkspaceDocumentsService,
-  sourcesCache?: Ref.Ref<Option.Option<ReadonlyArray<SourceHostConfig>>>,
-  isActive: () => boolean = () => true,
+  lifetime?: {
+    readonly isActive: () => boolean;
+    readonly successor: () => SettingsReaderService | undefined;
+  },
 ): SettingsReaderService => {
   const settings = documents.settings();
   const userSettings = documents.settings("user");
@@ -67,19 +108,16 @@ export const makeSettingsReader = (
   }).pipe(Effect.withSpan("SettingsReader.defaultRegistry"));
 
   const configuredSources: Read<ReadonlyArray<SourceHostConfig>> = Effect.gen(function* () {
-    const cached = sourcesCache === undefined ? Option.none() : yield* Ref.get(sourcesCache);
-    if (isActive() && Option.isSome(cached)) return cached.value;
-    const merged = mergeSources(
-      (yield* projectSettings).sources ?? [],
-      (yield* userSettings).sources ?? [],
+    const current =
+      lifetime === undefined
+        ? (yield* workspaceReadPhaseFor(location))?.readers.settings
+        : lifetime.successor();
+    if (current !== undefined) return yield* current.configuredSources;
+    return (yield* readConfiguredSourceSelection(
+      documents,
       location.builtInSources,
-    );
-    if (sourcesCache !== undefined && isActive()) {
-      const shared = freezeWorkspaceValue(merged.map(copyWorkspaceDocument));
-      yield* Ref.set(sourcesCache, Option.some(shared));
-      return shared;
-    }
-    return merged;
+      lifetime?.isActive() === true,
+    )).sources;
   }).pipe(Effect.withSpan("SettingsReader.configuredSources"));
 
   const registrySourceHosts: Read<ReadonlyArray<RegistrySourceHost>> = configuredSources.pipe(
@@ -176,3 +214,12 @@ export const SettingsReaderLive: Layer.Layer<
     return makeSettingsReader(location, yield* WorkspaceDocuments);
   }),
 );
+
+/** The selected persisted settings, including absence before first use. */
+export const persistedWorkspaceSettings = Effect.gen(function* () {
+  yield* WorkspaceReads;
+  const location = yield* WorkspaceLocation;
+  if (location.scope === "user" && location.observationView?.kind === "git-index")
+    return Option.none<Settings>();
+  return yield* (yield* stateLoadersFor(location, location.scope)).settings;
+});

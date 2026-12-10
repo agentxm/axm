@@ -9,7 +9,24 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as nodePath from "node:path";
-import type * as FileSystem from "effect/FileSystem";
+import * as FileSystem from "effect/FileSystem";
+import * as ConfigProvider from "effect/ConfigProvider";
+import * as Result from "effect/Result";
+import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
+import { NativePlatformTest } from "../../../locations/testing.js";
+import { WorkspaceFileWriteLocksLive } from "../../../settlement/live.js";
+import { WorkspaceStateTest } from "../../../workspace-state/testing.js";
+import { CurrentOperationUnit } from "../../../operations/index.js";
+import { prepareWorkspaceRead } from "../../../workspace-state/index.js";
+import { makePlanningPackageReader } from "./prepared-package.js";
+import {
+  readPackageForPlanning,
+  SourceHostProviders,
+  type SourceHostProvidersService,
+} from "../../service.js";
+import { SourceHostProvidersTest } from "../../testing.js";
+import { RegistryContentAccess } from "./content-access.js";
+import { RegistryClientFactoryTest, OfflineHttpClient } from "@agentxm/registry-client/testing";
 import type * as Path from "effect/Path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
@@ -20,6 +37,8 @@ import { describe, expect, it } from "@effect/vitest";
 
 import {
   RegistryOperationFailed,
+  RegistryAuthorityContext,
+  RegistryClientFactory,
   VerifiedArchive,
   type RegistryClient,
 } from "@agentxm/registry-client";
@@ -138,6 +157,156 @@ describe("Registry archive integrity", () => {
     integrity: Option.some(sha512(archive)),
     packages: [],
   });
+
+  it.effect(
+    "pinned planning inspections share one extraction, reauthorize independent exposure, and release with their caller",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const state = WorkspaceStateTest({
+          projectRoot: decodeAbsolutePathSync(root),
+          scope: "project",
+          allowUninitialized: true,
+        }).pipe(
+          Layer.provide(WorkspaceFileWriteLocksLive),
+          Layer.provide(
+            ConfigProvider.layer(
+              ConfigProvider.fromEnv({ env: { AXM_USER_HOME: nodePath.join(root, "home") } }),
+            ),
+          ),
+        );
+        const original = skillRef(skillArchive());
+        if (original.refType !== "registry")
+          throw new Error("Fixture requires pinned Registry content");
+        let generation = 0;
+        let denied = false;
+        let downloads = 0;
+        let validations = 0;
+        const folders: string[] = [];
+        const client = packageClient(notImplemented);
+        const transport = yield* RegistryClientFactory;
+        const factory = RegistryClientFactory.of({
+          ...transport,
+          forEndpoint: () =>
+            Effect.succeed({
+              ...client,
+              validateExtensionAccessBatch: (items) =>
+                Effect.sync(() => {
+                  expect(items).toHaveLength(1);
+                  validations++;
+                  return [
+                    denied
+                      ? Result.fail(
+                          new RegistryOperationFailed({
+                            category: "forbidden",
+                            detail: "Withdrawn",
+                          }),
+                        )
+                      : Result.succeed(undefined),
+                  ];
+                }),
+            }),
+          authorityContext: () =>
+            Effect.sync(() => new RegistryAuthorityContext({ id: "reader", generation })),
+        });
+        const fetch: SourceHostProvidersService["fetch"] = (ref) =>
+          Effect.gen(function* () {
+            if (denied)
+              return yield* new RegistryOperationFailed({
+                category: "forbidden",
+                detail: "Withdrawn",
+              });
+            const directory = yield* fs.makeTempDirectoryScoped();
+            yield* fs.writeFileString(
+              nodePath.join(directory, "selection.txt"),
+              ref.name + "/" + generation,
+            );
+            folders.push(directory);
+            downloads++;
+            return { directory };
+          }).pipe(
+            Effect.mapError((cause) =>
+              cause instanceof RegistryOperationFailed
+                ? cause
+                : new RegistryOperationFailed({
+                    category: "internal",
+                    detail: "Fixture staging failed",
+                    cause,
+                  }),
+            ),
+          );
+        const source = SourceHostProvidersTest({
+          fetch,
+          inspectRegistry: makePlanningPackageReader(factory, fetch),
+        });
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const providers = yield* SourceHostProviders;
+            const read = (ref: ExtensionRef = original) => readPackageForPlanning(providers, ref);
+            const external = prepareWorkspaceRead("live-source", read());
+            yield* prepareWorkspaceRead(
+              "observations",
+              Effect.gen(function* () {
+                const [first, next] = yield* Effect.all(
+                  [Effect.scoped(read()), Effect.scoped(read())],
+                  { concurrency: 2 },
+                );
+                expect(next).toBe(first);
+                expect(yield* fs.readFileString(nodePath.join(first, "selection.txt"))).toBe(
+                  original.name + "/0",
+                );
+                expect([downloads, validations]).toEqual([1, 0]);
+                expect(yield* external).toBe(first);
+                expect([downloads, validations]).toEqual([1, 1]);
+                denied = true;
+                expect((yield* external.pipe(Effect.flip))._tag).toBe("RegistryOperationFailed");
+                expect([downloads, validations]).toEqual([1, 2]);
+                denied = false;
+                generation++;
+                expect(yield* external).not.toBe(first);
+                expect([downloads, validations]).toEqual([2, 2]);
+                expect(yield* read({ ...original, publisherBindingId: "hbnd_rotated" })).not.toBe(
+                  first,
+                );
+                expect(yield* read({ ...original, integrity: Option.none() })).not.toBe(first);
+                expect(
+                  yield* read().pipe(
+                    Effect.provideService(RegistryContentAccess, {
+                      read: () => Effect.die("Fixture provider fetches through its physical read"),
+                    }),
+                  ),
+                ).not.toBe(first);
+                expect(downloads).toBe(5);
+              }),
+            );
+            expect(yield* fs.exists(folders[0] ?? "")).toBe(true);
+            yield* prepareWorkspaceRead("observations", read());
+            expect(downloads).toBe(6);
+            const visible = (unitId: string) =>
+              Effect.scoped(read().pipe(Effect.provideService(CurrentOperationUnit, { unitId })));
+            yield* prepareWorkspaceRead(
+              "observations",
+              Effect.gen(function* () {
+                const offered = yield* visible("collect");
+                const distinct = yield* visible("second progress receiver");
+                expect(distinct).not.toBe(offered);
+                expect(yield* fs.exists(distinct)).toBe(false);
+                expect(yield* external).toBe(offered);
+                expect(yield* fs.exists(offered)).toBe(true);
+                expect([downloads, validations]).toEqual([8, 3]);
+              }),
+            );
+          }).pipe(Effect.provide(Layer.merge(state, source))),
+        );
+        for (const directory of folders) expect(yield* fs.exists(directory)).toBe(false);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.provideMerge(RegistryClientFactoryTest(OfflineHttpClient), NativePlatformTest),
+        ),
+      ),
+  );
 
   it.effect("refuses changed bytes the client supplies without evidence", () => {
     const original = skillArchive();

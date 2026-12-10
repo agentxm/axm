@@ -1,5 +1,6 @@
 /** Exact native ownership facts derived from the selected workspace's authority. */
 import * as Effect from "effect/Effect";
+import { makeWorkspaceObservation, observationInputIdentity } from "../operations/index.js";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import { type HookNativeDeclaration } from "../agent-adapters/index.js";
@@ -14,6 +15,7 @@ import {
   type DesiredStateReaderService,
   type Lockfile,
   type Settings,
+  type SkillLockEntry,
   type WorkspaceLayout,
 } from "../workspace-state/index.js";
 
@@ -39,7 +41,6 @@ interface OutputAuthorityInputs {
 }
 
 export const deriveAgentOutputAuthority = (args: OutputAuthorityInputs): AgentOutputAuthority => {
-  const expectedSubagentNames = new Set<string>();
   const declaredMcpNames = new Set<string>();
   const expectedHooks: HookNativeDeclaration[] = [];
   const expectedRegions: Record<"rule" | "knowledge", NativeRegionSource[]> = {
@@ -93,8 +94,6 @@ export const deriveAgentOutputAuthority = (args: OutputAuthorityInputs): AgentOu
       expectedHooks.push({ name, ref, root, scope: args.layout.scope });
     }
   };
-  for (const name of Object.keys(args.acceptedResolutions.subagents ?? {}))
-    expectedSubagentNames.add(name);
   for (const [name, entry] of Object.entries(args.acceptedResolutions.hooks ?? {})) {
     if (!args.desired.nodes.some((node) => node.type === "hook" && node.name === name)) continue;
     const paths = computeExtensionPathsForLayout(
@@ -105,10 +104,6 @@ export const deriveAgentOutputAuthority = (args: OutputAuthorityInputs): AgentOu
       entry.identity.name,
     );
     addHook(name, `${entry.identity.owner}/hooks/${entry.identity.name}`, paths.canonicalPath);
-  }
-  for (const [name, entry] of Object.entries(args.settings.subagents ?? {})) {
-    if (entry.source === "workspace" && args.layout.scope === "project")
-      expectedSubagentNames.add(name);
   }
   for (const node of args.desired.nodes) {
     if (
@@ -135,104 +130,107 @@ export const deriveAgentOutputAuthority = (args: OutputAuthorityInputs): AgentOu
       );
     }
     if (node.type === "mcp-server") declaredMcpNames.add(node.name);
-    if (
-      node.type === "subagent" &&
-      node.identity.authority === "workspace" &&
-      args.layout.scope === "project"
-    )
-      expectedSubagentNames.add(node.name);
   }
   return {
-    expectedSkillSources: deriveSkillOutputSources(args),
-    expectedSubagentNames,
+    expectedSkillSources: deriveSkillOutputSources({
+      path: args.path,
+      layout: args.layout,
+      accepted: args.acceptedResolutions.skills,
+      configured: args.settings.skills,
+    }),
+    expectedSubagentNames: declaredSubagentNames(args),
     declaredMcpNames,
     expectedHooks,
     expectedRegions,
   };
 };
 
-/** Derive only skill ownership; a selected name never enumerates other accepted rows. */
-export const deriveSkillOutputSources = (
-  args: Pick<
-    OutputAuthorityInputs,
-    "path" | "layout" | "acceptedResolutions" | "settings" | "desired"
-  >,
-  selectedName?: string,
-): Readonly<Record<string, ReadonlyArray<string>>> => {
-  const skillSources: Record<string, string[]> = {};
-  const addSkill = (name: string, source: string) => {
-    const sources = skillSources[name] ?? [];
-    if (!sources.includes(source)) sources.push(source);
-    skillSources[name] = sources;
-  };
-  const accepted = args.acceptedResolutions.skills;
-  const configured = args.settings.skills ?? {};
-  const acceptedEntries =
-    selectedName === undefined
-      ? Object.entries(accepted)
-      : accepted[selectedName] === undefined
-        ? []
-        : [[selectedName, accepted[selectedName]] as const];
-  const configuredEntries =
-    selectedName === undefined
-      ? Object.entries(configured)
-      : configured[selectedName] === undefined
-        ? []
-        : [[selectedName, configured[selectedName]] as const];
-  for (const [name, entry] of acceptedEntries) {
-    const paths = computeExtensionPathsForLayout(
-      args.path.join,
-      args.layout,
-      extensionPathSourceFromLockEntry(entry),
-      "skills",
-      entry.identity.name,
-    );
-    addSkill(name, paths.extensionSrcPath);
-  }
-  for (const [name, entry] of configuredEntries) {
-    if (entry.origin === "bundled") {
-      addSkill(
-        name,
-        args.path.join(bundledSkillCanonicalRoot(args.path.join, args.layout, name), "src"),
-      );
-    } else if (entry.source === "workspace" && args.layout.scope === "project") {
-      addSkill(name, args.path.join(args.layout.authoredRoot("skill"), name, "src"));
+const declaredSubagentNames = (
+  args: Pick<OutputAuthorityInputs, "layout" | "settings" | "acceptedResolutions" | "desired">,
+): ReadonlySet<string> => {
+  const names = new Set(Object.keys(args.acceptedResolutions.subagents ?? {}));
+  if (args.layout.scope === "project") {
+    for (const [name, entry] of Object.entries(args.settings.subagents ?? {})) {
+      if (entry.source === "workspace") names.add(name);
+    }
+    for (const node of args.desired.nodes) {
+      if (node.type === "subagent" && node.identity.authority === "workspace") names.add(node.name);
     }
   }
-  for (const node of args.desired.nodes) {
-    if (node.type !== "skill" || (selectedName !== undefined && node.name !== selectedName))
-      continue;
-    if (node.identity.authority === "bundled") {
-      addSkill(
-        node.name,
-        args.path.join(bundledSkillCanonicalRoot(args.path.join, args.layout, node.name), "src"),
-      );
-    } else if (node.identity.authority === "workspace" && args.layout.scope === "project") {
-      addSkill(node.name, args.path.join(args.layout.authoredRoot("skill"), node.name, "src"));
-    }
-  }
-  return skillSources;
+  return names;
 };
 
-export const captureSkillOutputSources = (name: string) =>
+export const captureSubagentOutputNames = () =>
   Effect.gen(function* () {
-    const path = yield* Path.Path;
     const location = yield* WorkspaceLocation;
     const layout = yield* Ref.get(location.layout);
     const evaluation = yield* (yield* DesiredStateReader).evaluate();
-    return (
-      deriveSkillOutputSources(
-        {
-          path,
-          layout,
-          acceptedResolutions: evaluation.inputs.acceptedResolutions,
-          desired: evaluation.graph,
-          settings: evaluation.inputs.settings,
-        },
-        name,
-      )[name] ?? []
-    );
+    return declaredSubagentNames({
+      layout,
+      acceptedResolutions: evaluation.inputs.acceptedResolutions,
+      desired: evaluation.graph,
+      settings: evaluation.inputs.settings,
+    });
   });
+
+/** A Pack route can request a Skill. Its accepted row identifies the physical
+ * source after install. Only a direct workspace or bundled declaration grants
+ * a second source without an accepted row, including when it is disabled. */
+export const skillOutputSources = (args: {
+  readonly path: Path.Path;
+  readonly layout: WorkspaceLayout;
+  readonly name: string;
+  readonly accepted: SkillLockEntry | undefined;
+  readonly configured: NonNullable<Settings["skills"]>[string] | undefined;
+}): ReadonlyArray<string> => {
+  const { path, layout, name, accepted, configured } = args;
+  const sources = new Set<string>();
+  if (accepted !== undefined)
+    sources.add(
+      computeExtensionPathsForLayout(
+        path.join,
+        layout,
+        extensionPathSourceFromLockEntry(accepted),
+        "skills",
+        accepted.identity.name,
+      ).extensionSrcPath,
+    );
+  if (configured?.origin === "bundled") {
+    sources.add(path.join(bundledSkillCanonicalRoot(path.join, layout, name), "src"));
+  } else if (configured?.source === "workspace" && layout.scope === "project") {
+    sources.add(path.join(layout.authoredRoot("skill"), name, "src"));
+  }
+  return [...sources];
+};
+
+export const deriveSkillOutputSources = (
+  args: Pick<OutputAuthorityInputs, "path" | "layout"> & {
+    readonly accepted: Lockfile["skills"];
+    readonly configured: Settings["skills"];
+  },
+  selectedName?: string,
+): Readonly<Record<string, ReadonlyArray<string>>> => {
+  const result: Record<string, ReadonlyArray<string>> = {};
+  const configured = args.configured ?? {};
+  const accepted = args.accepted;
+  const names =
+    selectedName === undefined
+      ? new Set([...Object.keys(accepted), ...Object.keys(configured)])
+      : [selectedName];
+  for (const name of names) {
+    const sources = skillOutputSources({
+      path: args.path,
+      layout: args.layout,
+      name,
+      accepted: accepted[name],
+      configured: configured[name],
+    });
+    if (sources.length > 0) result[name] = sources;
+  }
+  return result;
+};
+
+const readOutputAuthority = makeWorkspaceObservation<AgentOutputAuthority, never>("documents");
 
 /**
  * The output authority of `evaluation`, under the workspace's layout as it is
@@ -251,14 +249,26 @@ export const agentOutputAuthorityFrom = <E, R>(
     const location = yield* WorkspaceLocation;
     const layout = yield* Ref.get(location.layout);
     const evaluated = yield* evaluation;
-    return deriveAgentOutputAuthority({
-      path,
-      baseDir: location.baseDir,
-      layout,
-      acceptedResolutions: evaluated.inputs.acceptedResolutions,
-      desired: evaluated.graph,
-      settings: evaluated.inputs.settings,
-    });
+    const key = JSON.stringify([
+      location.baseDir,
+      observationInputIdentity(layout),
+      observationInputIdentity(evaluated.graph),
+      observationInputIdentity(evaluated.inputs.acceptedResolutions),
+      observationInputIdentity(evaluated.inputs.settings),
+    ]);
+    return yield* readOutputAuthority(
+      key,
+      Effect.sync(() =>
+        deriveAgentOutputAuthority({
+          path,
+          baseDir: location.baseDir,
+          layout,
+          acceptedResolutions: evaluated.inputs.acceptedResolutions,
+          desired: evaluated.graph,
+          settings: evaluated.inputs.settings,
+        }),
+      ),
+    ).pipe(Effect.map((authority) => structuredClone(authority)));
   });
 
 /** Capture before publishing a transition; retirement keeps its original authority. */

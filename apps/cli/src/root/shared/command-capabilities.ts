@@ -76,7 +76,9 @@ export const withCommandCapabilities =
   <Name extends string, Input, ContextInput, E, R>(
     self: Command.Command<Name, Input, ContextInput, E, R>,
   ): Command.Command<Name, Input, ContextInput, E, R> =>
-    Command.annotate(self, CommandCapabilitiesAnnotation, capabilities);
+    Command.annotate(self, CommandCapabilitiesAnnotation, capabilities).pipe(
+      Command.provideSync(CommandCapabilitiesAnnotation, capabilities),
+    );
 
 const readCommandCapabilities = (command: Command.Command.Any): CommandCapabilities | undefined =>
   ServiceMap.get(command.annotations, CommandCapabilitiesAnnotation);

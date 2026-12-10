@@ -74,6 +74,7 @@ const normalizeFileBackedName = (name: string): string => {
 // ---------------------------------------------------------------------------
 
 export interface AgentDirScannerDeps {
+  readonly type: AgentDirSubjectType;
   readonly nativeDirectoryInputs: NativeDirectoryInputs;
   readonly fs: FileSystem.FileSystem;
   readonly path: Path.Path;
@@ -105,21 +106,19 @@ const subjectsForAgent = (
   descriptor: AgentDescriptor,
   deps: AgentDirScannerDeps,
 ): ReadonlyArray<SubjectDir> =>
-  (["skill", "subagent"] as const).flatMap((type) =>
-    resolveDeclaredNativeLocations(
-      deps.path,
-      descriptor,
-      type,
-      deps,
-      deps.nativeDirectoryInputs,
-    ).map((location) => ({
-      type,
-      relativeDir: location.path,
-      isFile: location.declaration.shape === "file",
-      readPathStatus:
-        location.declaration.role === "primary" ? "primary" : location.declaration.status,
-    })),
-  );
+  resolveDeclaredNativeLocations(
+    deps.path,
+    descriptor,
+    deps.type,
+    deps,
+    deps.nativeDirectoryInputs,
+  ).map((location) => ({
+    type: deps.type,
+    relativeDir: location.path,
+    isFile: location.declaration.shape === "file",
+    readPathStatus:
+      location.declaration.role === "primary" ? "primary" : location.declaration.status,
+  }));
 
 /**
  * Map a directory-style subject + name to the canonical primary file inside
@@ -269,16 +268,21 @@ const scanAgentDirs = Effect.fn("workspace.read-model.scanner.agent-dir")(functi
 ) {
   const registry = deps.agentRegistry ?? AGENT_DESCRIPTORS;
 
-  const declarations = Object.values(registry).flatMap((descriptor) =>
+  const candidates = Object.values(registry).flatMap((descriptor) =>
     subjectsForAgent(descriptor, deps).map((subject) => ({ agentId: descriptor.id, subject })),
   );
   const observed = yield* captureNativeLocationSet({
-    referents: declarations.map((request) => request.subject.relativeDir),
+    workspaceRoot: deps.workspaceRoot,
+    existingReferentsOnly: true,
+    referents: candidates.map(({ subject }) => subject.relativeDir),
   }).pipe(
     Effect.provideService(FileSystem.FileSystem, deps.fs),
     Effect.provideService(Path.Path, deps.path),
   );
-  const requests = yield* Effect.forEach(declarations, (request) =>
+  const present = candidates.filter(
+    (request) => !observed.isAbsentReferent(request.subject.relativeDir),
+  );
+  const requests = yield* Effect.forEach(present, (request) =>
     observed.referent(request.subject.relativeDir).pipe(
       Effect.map((physical) => [
         { ...request, subject: { ...request.subject, relativeDir: physical } },

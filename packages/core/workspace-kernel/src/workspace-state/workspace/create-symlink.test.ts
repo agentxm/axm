@@ -1,3 +1,5 @@
+import { runWorkspaceTransaction } from "../../settlement/testing.js";
+
 import type { NativeEntryRemoval } from "../../locations/index.js";
 import { NativePlatformTest } from "../../locations/testing.js";
 import * as fs from "node:fs";
@@ -12,7 +14,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
 import { afterEach, beforeEach } from "vitest";
-import { runWorkspaceTransaction } from "../../settlement/index.js";
+
 import { WorkspaceTransactionScopeTest } from "../../settlement/testing.js";
 import { createSymlink } from "./create-symlink.js";
 

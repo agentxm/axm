@@ -14,6 +14,7 @@ import type * as Config from "effect/Config";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Result from "effect/Result";
 import type { Version } from "@agentxm/extension-model/unstable/version-constraints";
 import {
   RegistryClientFactory,
@@ -28,14 +29,12 @@ import type {
 } from "@agentxm/extension-model/unstable/extensions/common";
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import { makeThrottledUnitProgress, observeChildUnit } from "../operations/index.js";
-import {
-  computeMaterializedTreeIntegrity,
-  type MaterializedTreeInvalid,
-  type TreeIntegrity,
-} from "../workspace-state/index.js";
+import { type MaterializedTreeInvalid, type TreeIntegrity } from "../workspace-state/index.js";
 import { acquiredRegistryPackageFiles } from "./acquired-content.js";
 import {
   recoverCanonicalDirectory,
+  inspectMaterializedPackage,
+  type MaterializedPackageValidation,
   replaceCanonicalDirectoryWithInspection,
   type CanonicalDirectoryReplacementError,
   type RecoverCanonicalDirectoryArgs,
@@ -50,7 +49,10 @@ interface RegistryPackageMaterializationMessages {
   readonly integrityMismatchDetail: string;
 }
 
-export interface MaterializeRegistryPackageArgs<E = never, R = never> {
+export interface MaterializeRegistryPackageArgs<
+  E = never,
+  R = never,
+> extends MaterializedPackageValidation<E, R> {
   readonly baseDir: string;
   readonly transient?: boolean;
   readonly prepareParents?: Effect.Effect<Effect.Effect<void, E, R>, E, R>;
@@ -68,9 +70,6 @@ export interface MaterializeRegistryPackageArgs<E = never, R = never> {
   readonly publisherBindingId: string;
   readonly lifecycleWarnings?: ReadonlyArray<string>;
   readonly messages: RegistryPackageMaterializationMessages;
-  readonly validate?: (
-    stagingPath: string,
-  ) => Effect.Effect<void, E, FileSystem.FileSystem | Path.Path>;
   /** The reuse decision's recovery of `destinationPath` earlier in this acquisition. */
   readonly recovered?: RecoverCanonicalDirectoryArgs["recovered"];
 }
@@ -100,30 +99,39 @@ export const materializeRegistryPackageWithTreeIntegrity = Effect.fnUntraced(fun
   | MaterializedTreeInvalid,
   R | FileSystem.FileSystem | Path.Path | RegistryClientFactory
 > {
-  if (args.transient !== true)
+  // Reading the transition's acquisition table performs no source I/O. A ready
+  // directory goes directly to replacement, which recovers the destination
+  // immediately before staging. Recover before any actual fetch or lookup failure.
+  const acquisition = yield* Effect.result(
+    acquiredRegistryPackageFiles({
+      sourceLocation: args.sourceLocation,
+      owner: args.owner,
+      type: args.type,
+      name: args.name,
+      version: args.version,
+      integrity: args.integrity,
+      publisherBindingId: args.publisherBindingId,
+    }),
+  );
+  if (
+    args.transient !== true &&
+    (args.recovered !== undefined ||
+      Result.isFailure(acquisition) ||
+      Option.isNone(acquisition.success))
+  ) {
     yield* recoverCanonicalDirectory({
       baseDir: args.baseDir,
       canonicalPath: args.destinationPath,
       ...(args.recovered === undefined ? {} : { recovered: args.recovered }),
     });
-  const acquired = yield* acquiredRegistryPackageFiles({
-    sourceLocation: args.sourceLocation,
-    owner: args.owner,
-    type: args.type,
-    name: args.name,
-    version: args.version,
-    integrity: args.integrity,
-    publisherBindingId: args.publisherBindingId,
-  }).pipe(
-    Effect.mapError(
-      (cause) =>
-        new PackageMaterializationFailed({
-          path: args.destinationPath,
-          step: "prepare-staging",
-          cause,
-        }),
-    ),
-  );
+  }
+  if (Result.isFailure(acquisition))
+    return yield* new PackageMaterializationFailed({
+      path: args.destinationPath,
+      step: "prepare-staging",
+      cause: acquisition.failure,
+    });
+  const acquired = acquisition.success;
 
   const publish = (
     populate: (
@@ -140,12 +148,15 @@ export const materializeRegistryPackageWithTreeIntegrity = Effect.fnUntraced(fun
       ...(args.transient === undefined ? {} : { transient: args.transient }),
       ...(args.prepareParents === undefined ? {} : { prepareParents: args.prepareParents }),
       populate,
-      ...(args.validate === undefined ? {} : { validate: args.validate }),
-      inspect: computeMaterializedTreeIntegrity,
+      ...(args.publicationReadback === undefined
+        ? {}
+        : { publicationReadback: args.publicationReadback }),
+      inspect: (stage) => inspectMaterializedPackage(stage, args),
     }).pipe(
       Effect.map((result): MaterializedPackage => ({
         canonicalPath: result.canonicalPath,
         treeIntegrity: result.inspection,
+        ...(result.publishedFiles === undefined ? {} : { publishedFiles: result.publishedFiles }),
       })),
     );
 
@@ -236,10 +247,3 @@ export const materializeRegistryPackageWithTreeIntegrity = Effect.fnUntraced(fun
     }),
   );
 });
-
-export const materializeRegistryPackage = <E = never, R = never>(
-  args: MaterializeRegistryPackageArgs<E, R>,
-) =>
-  materializeRegistryPackageWithTreeIntegrity(args).pipe(
-    Effect.map(({ canonicalPath }) => canonicalPath),
-  );

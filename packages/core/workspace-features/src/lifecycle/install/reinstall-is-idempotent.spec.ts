@@ -268,7 +268,7 @@ describe("Repeat installs are safe", () => {
                 }),
               );
               const before = durableState(world);
-              repository.advance();
+              repository.advance({ name: "sibling", description: "Sibling guidance." });
               const sources = yield* SourceHostProviders;
               const planSources = yield* PlanSources;
               const unexpected = () =>
@@ -276,7 +276,7 @@ describe("Repeat installs are safe", () => {
               const repeated = yield* applyInstall(
                 installRequest({
                   subject: { kind: "source", source: repository.url },
-                  names: ["repeat"],
+                  selectors: { skill: ["repeat"] },
                 }),
               ).pipe(
                 Effect.provideService(SourceHostProviders, {
@@ -303,6 +303,16 @@ describe("Repeat installs are safe", () => {
               );
               expect(deriveOperationOutcome(repeated), JSON.stringify(repeated)).toBe("no-op");
               expect(durableState(world)).toEqual(before);
+              const broad = yield* applyInstall(
+                installRequest({ subject: { kind: "source", source: repository.url }, all: true }),
+              );
+              expect(deriveOperationOutcome(broad), JSON.stringify(broad)).toBe("applied");
+              expect(world.workspace.readFile(".claude/skills/repeat/SKILL.md")).not.toContain(
+                "New guidance.",
+              );
+              expect(world.workspace.readFile(".claude/skills/sibling/SKILL.md")).toContain(
+                "Sibling guidance.",
+              );
             }),
           )
           .pipe(Effect.provide(NodeServices.layer));

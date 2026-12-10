@@ -1,8 +1,19 @@
+import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
+import { WorkspaceFileWriteLocksLive } from "@agentxm/workspace-kernel/settlement/live";
+import * as ConfigProvider from "effect/ConfigProvider";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import { NativeEntryRemoval } from "@agentxm/workspace-kernel/locations";
 import * as Layer from "effect/Layer";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { buildFixture, type FixtureSpec } from "@agentxm/workspace-kernel/workspace-state/testing";
+import {
+  buildFixture,
+  makeWorkspaceReadModel,
+  WorkspaceReadModelTest,
+  WorkspaceStateTest,
+  type FixtureSpec,
+} from "@agentxm/workspace-kernel/workspace-state/testing";
 import {
   buildPackRuleContexts,
   buildSkillRuleContexts,
@@ -129,6 +140,9 @@ const buildAndEvaluate = (spec: FixtureSpec) =>
   Effect.gen(function* () {
     const deps = yield* buildFixture(spec);
     const lintWorkspace = yield* buildLintWorkspace({
+      readModel: yield* makeWorkspaceReadModel("project").pipe(
+        Effect.provide(WorkspaceReadModelTest(spec)),
+      ),
       nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
       platform: { fs: deps.fs, path: deps.path },
       workspaceRoot: deps.workspaceRoot,
@@ -161,6 +175,20 @@ it.layer(noNativeRemoval)("buildLintWorkspace manifest JSON population", (it) =>
   it.effect("evaluates selected package catalogs", () =>
     Effect.gen(function* () {
       const deps = yield* buildFixture(fixture);
+      const state = WorkspaceStateTest({
+        scope: "project",
+        projectRoot: decodeAbsolutePathSync(deps.workspaceRoot),
+        allowUninitialized: true,
+      }).pipe(
+        Layer.provide(WorkspaceFileWriteLocksLive),
+        Layer.provide(
+          Layer.mergeAll(
+            Layer.succeed(FileSystem.FileSystem, deps.fs),
+            Layer.succeed(Path.Path, deps.path),
+            ConfigProvider.layer(ConfigProvider.fromUnknown({ AXM_USER_HOME: deps.userHome })),
+          ),
+        ),
+      );
       const result = yield* lintSelectedSubjects({
         nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
         platform: { fs: deps.fs, path: deps.path },
@@ -171,7 +199,7 @@ it.layer(noNativeRemoval)("buildLintWorkspace manifest JSON population", (it) =>
           { type: "skill", name: "bad-skill" },
           { type: "pack", name: "bad-pack" },
         ],
-      });
+      }).pipe(Effect.provide(state));
       expect(result.findings.some(({ ruleId }) => ruleId === "skill/manifest-schema-valid")).toBe(
         true,
       );

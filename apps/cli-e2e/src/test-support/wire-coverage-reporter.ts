@@ -1,8 +1,16 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as Schema from "effect/Schema";
 import type { Reporter, TestModule, TestSpecification, Vitest } from "vitest/node";
-import { WireReceiptSchema, WireRegisterSchema, WireWitnessSchema } from "./wire-contracts.js";
+import {
+  artifactStamp,
+  WireReceiptSchema,
+  WireRegisterSchema,
+  WireWitnessSchema,
+} from "./wire-contracts.js";
 import { wireCoverage } from "./wire-coverage.js";
 
 interface Options {
@@ -12,9 +20,27 @@ interface Options {
   readonly suiteFiles: ReadonlyArray<string>;
 }
 
+const checkout = fileURLToPath(new URL("../../../../", import.meta.url));
+const currentSource = () => {
+  const git = (...args: string[]) =>
+    execFileSync("git", args, { cwd: checkout, encoding: "utf8" }).trim();
+  return {
+    revision: git("rev-parse", "HEAD"),
+    modified: git("status", "--porcelain=v1").length !== 0,
+  };
+};
+
+const artifactDigest = async (artifact: string) => {
+  const file = artifact.startsWith("file:") ? fileURLToPath(artifact) : artifact;
+  const hash = createHash("sha256");
+  for await (const bytes of fs.createReadStream(file)) hash.update(bytes);
+  return hash.digest("hex");
+};
+
 /** The report contains captured document hashes and gaps, never credentials or raw stdout. */
 export default class WireCoverageReporter implements Reporter {
   private context?: Vitest;
+  private start?: ReturnType<typeof currentSource>;
   private suiteSelected = false;
   private shard: Vitest["config"]["shard"];
   constructor(private readonly options: Options) {}
@@ -27,6 +53,7 @@ export default class WireCoverageReporter implements Reporter {
   async onTestRunStart(
     specifications: ReadonlyArray<Pick<TestSpecification, "moduleId">>,
   ): Promise<void> {
+    this.start = currentSource();
     fs.rmSync(this.options.output, { force: true });
     fs.rmSync(this.options.directory, { recursive: true, force: true });
     const selected = new Set(specifications.map((specification) => specification.moduleId));
@@ -49,11 +76,11 @@ export default class WireCoverageReporter implements Reporter {
       expected.every((file) => selected.has(file));
   }
 
-  onTestRunEnd(
+  async onTestRunEnd(
     _modules: ReadonlyArray<TestModule>,
     _errors: ReadonlyArray<unknown>,
     reason: "passed" | "failed" | "interrupted",
-  ): void {
+  ): Promise<void> {
     const files = fs.existsSync(this.options.directory)
       ? fs.readdirSync(this.options.directory)
       : [];
@@ -91,7 +118,30 @@ export default class WireCoverageReporter implements Reporter {
       ...coverage.unregisteredRequirements,
       ...coverage.unfrozenAdapters,
     ];
+    const end = currentSource();
+    const source = {
+      revision: end.revision,
+      modified:
+        end.modified || this.start?.modified !== false || this.start.revision !== end.revision,
+    };
+    const artifacts = [...new Set(registers.map((entry) => entry.artifact))];
+    const artifactHashes = Object.fromEntries(
+      await Promise.all(
+        artifacts.map(async (artifact) => {
+          const before = artifactStamp(artifact);
+          const hash = await artifactDigest(artifact);
+          if (
+            artifactStamp(artifact) !== before ||
+            registers.some((entry) => entry.artifact === artifact && entry.artifactStamp !== before)
+          )
+            throw new Error("The CLI artifact changed during wire verification.");
+          return [artifact, hash];
+        }),
+      ),
+    );
     const report = {
+      source,
+      artifactHashes,
       ...coverage,
       testRun: reason,
       completeSuite,
@@ -100,7 +150,7 @@ export default class WireCoverageReporter implements Reporter {
       enforced: enforceComplete,
       complete: reason === "passed" && gaps.length === 0 && schemaHashes.length === 1,
       schemaHashes,
-      artifacts: [...new Set(registers.map((entry) => entry.artifact))],
+      artifacts,
       validatedDocuments: receipts.filter((entry) => entry.schemaSha256 !== undefined).length,
       registers,
       receipts,

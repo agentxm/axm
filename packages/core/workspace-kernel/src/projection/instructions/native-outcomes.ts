@@ -54,6 +54,7 @@ export const observeInstructionNativeLocations = (args: {
     );
     // One finite inventory shares ancestor reads; the next observation captures anew.
     const observed = yield* captureNativeLocationSet({
+      workspaceRoot: args.workspaceRoot,
       entries: [
         ...declaredReaders.map((reader) => reader.lexical),
         ...items.map((item) => item.targetFile),

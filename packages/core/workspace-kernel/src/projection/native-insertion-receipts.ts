@@ -1,11 +1,12 @@
+import { isRelativeWithin } from "@agentxm/host-primitives";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import { writeFileAtomic } from "@agentxm/host-primitives";
 
 import {
   NativeWriteRefused,
+  type NativeDirectoryPreparation,
   type NativeInsertionCapture,
   type NativeInsertionTarget,
   type NativeWriteAuthorityService,
@@ -13,10 +14,13 @@ import {
 import {
   NativeEntryRemoval,
   applyDigestedStructuralInverse,
+  admitAndCaptureContainerIdentity,
   assertNativeMutationWithinRoots,
-  captureNativeAuthorityRoots,
+  prepareNativeAuthorityRoots,
   nativeAuthorityRoots,
   captureContainerIdentity,
+  matchesRecordedParent,
+  sameContainerIdentity,
   deriveStructuralInverse,
   digestText,
   readContainerReceipts,
@@ -25,18 +29,16 @@ import {
   verifyContainerIdentity,
   type ContainerIdentity,
   type ContainerReceipt,
-  type ContainerReceiptMutation,
   type NativeEntryAddress,
 } from "../locations/index.js";
 import {
-  createWorkspaceDirectories,
-  createdWorkspaceDirectories,
-  protectCreatedAncestors,
-  protectWorkspacePath,
-  recordFootprint,
-  recordFilePublication,
+  prepareWorkspaceDirectories,
+  makeReceiptStoreMutation,
+  protectSelectedWorkspaceEntry,
+  recordCreatedDirectory,
   retireWorkspacePath,
   WorkspaceFileWriteLocks,
+  selectedWorkspaceNativeRoots,
 } from "../settlement/index.js";
 import { WorkspaceLocation } from "../workspace-state/index.js";
 
@@ -45,10 +47,6 @@ type NativeInsertionResolution = Option.Option.Value<
   Effect.Success<ReturnType<NativeWriteAuthorityService["resolveInsertions"]>>
 >;
 type ReceiptChange = (entries: ReadonlyArray<ContainerReceipt>) => ReadonlyArray<ContainerReceipt>;
-const sameRoute = (before: ContainerIdentity, after: ContainerIdentity): boolean => {
-  return JSON.stringify(before) === JSON.stringify(after);
-};
-
 /** The owning workspace supplies persistence, authority, and transaction capabilities once. */
 export const makeNativeInsertionAuthority = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -61,18 +59,31 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
     { workspaceRoot: location.baseDir, scope: location.scope },
     location.nativeDirectoryInputs,
   );
-  const witnesses = yield* captureNativeAuthorityRoots(roots);
+  const witnesses = yield* prepareNativeAuthorityRoots(
+    roots,
+    selectedWorkspaceNativeRoots(location.runtimeDir, roots, fs, path),
+  );
   const ownerRoot = path.dirname(location.runtimeDir);
   const authorize = (target: string, mutation: "entry" | "content" = "entry") =>
-    assertNativeMutationWithinRoots(roots, target, mutation, ownerRoot, witnesses);
+    Effect.flatMap(witnesses, (initial) =>
+      assertNativeMutationWithinRoots(roots, target, mutation, ownerRoot, initial),
+    );
   const contextOf = (args: Omit<NativeInsertionTarget, "unit">, nativeRoot: string) => ({
     nativeRoot,
     ownerRoot,
     target: args.path,
     ...(args.aliases === undefined ? {} : { aliases: args.aliases }),
   });
-  const context = (args: Omit<NativeInsertionTarget, "unit">) =>
-    Effect.map(authorize(args.path, "content"), ({ nativeRoot }) => contextOf(args, nativeRoot));
+  const captureIdentity = (args: Omit<NativeInsertionTarget, "unit">) =>
+    Effect.flatMap(witnesses, (initial) =>
+      admitAndCaptureContainerIdentity({
+        nativeRoots: roots,
+        witnesses: initial,
+        ownerRoot,
+        target: args.path,
+        ...(args.aliases ? { aliases: args.aliases } : {}),
+      }),
+    ).pipe(Effect.map(({ identity }) => identity));
   const identityContext = (identity: ContainerIdentity) => ({
     nativeRoot: identity.nativeRoot,
     ownerRoot,
@@ -80,13 +91,41 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
     aliases: identity.aliases.map((alias) => alias.path),
   });
   const currentIdentity = (identity: ContainerIdentity) =>
+    captureIdentity({
+      path: identity.target,
+      aliases: identity.aliases.map((alias) => alias.path),
+    }).pipe(
+      Effect.map((current) => sameContainerIdentity(current, identity)),
+      Effect.catch(() => Effect.succeed(false)),
+    );
+  // Creation returns parents from the nearest existing ancestor down to the leaf.
+  // Verify the last receipt in full after all target admissions. Its ancestor identities
+  // can settle compatible earlier receipts in this same read-only verification.
+  const verifyCreatedDirectories = (
+    directories: ReadonlyArray<ContainerIdentity>,
+    missing: ReadonlyArray<string>,
+    target: string,
+  ) =>
     Effect.gen(function* () {
-      const selected = yield* authorize(identity.target, "content").pipe(Effect.option);
-      return (
-        Option.isSome(selected) &&
-        selected.value.nativeRoot === identity.nativeRoot &&
-        (yield* verifyContainerIdentity(identity, identityContext(identity)))
-      );
+      const last = directories.at(-1);
+      for (const directory of directories) {
+        const refused = () =>
+          new NativeWriteRefused({ path: target, cause: "created-parent-changed-before-record" });
+        if (!missing.includes(directory.physicalPath)) return yield* refused();
+        const selected = yield* authorize(directory.target, "content").pipe(Effect.option);
+        if (Option.isNone(selected) || selected.value.nativeRoot !== directory.nativeRoot)
+          return yield* refused();
+        if (
+          last !== undefined &&
+          last !== directory &&
+          matchesRecordedParent(directory, last, selected.value.address, selected.value.referent)
+        )
+          continue;
+        if (
+          !(yield* verifyContainerIdentity(directory, identityContext(directory), selected.value))
+        )
+          return yield* refused();
+      }
     });
   const finish = <A, E>(
     target: string,
@@ -102,84 +141,61 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
           : new NativeWriteRefused({ path: target, cause }),
       ),
     );
+  const createParents = Effect.fnUntraced(function* (
+    admission: Effect.Success<ReturnType<typeof authorize>>,
+    captureOwnerAnchor: boolean,
+  ) {
+    const parent = path.dirname(admission.address.entryPath);
+    // authorize just admitted this physical child. An ordinary existing parent
+    // needs neither creation nor a durable ownership receipt.
+    if (
+      admission.address.kind !== "absent" ||
+      (yield* fs.lstat(parent).pipe(
+        Effect.map((info) => info.type === "Directory"),
+        Effect.orElseSucceed(() => false),
+      ))
+    )
+      return { createdDirectories: [], missingDirectories: [], ownerAnchor: undefined };
+    return yield* prepareWorkspaceDirectories(
+      {
+        nativeRoot: admission.nativeRoot,
+        workspaceDir: location.runtimeDir,
+        target: parent,
+        prepare: protectSelectedWorkspaceEntry,
+        record: recordCreatedDirectory,
+      },
+      captureOwnerAnchor,
+    );
+  });
   const createParentDirectories: NativeWriteAuthorityService["createParentDirectories"] = (
     target,
+    expectedFile,
   ) =>
     finish(
       target,
       Effect.gen(function* () {
-        const { address, nativeRoot } = yield* authorize(target);
-        return yield* createWorkspaceDirectories({
-          nativeRoot,
-          workspaceDir: location.runtimeDir,
-          target: path.dirname(address.entryPath),
-          prepare: protectWorkspacePath,
-          record: (identity) => recordFootprint({ path: identity.physicalPath, change: "created" }),
-        });
+        const admission = yield* authorize(target);
+        if (
+          expectedFile !== undefined &&
+          (admission.address.kind !== expectedFile ||
+            admission.address.entryPath !== path.resolve(target))
+        )
+          return yield* new NativeWriteRefused({
+            path: target,
+            cause: "native-file-changed-before-publication",
+          });
+        return (yield* createParents(admission, false)).createdDirectories;
       }),
     );
-  const mutation: ContainerReceiptMutation<NativeWriteRefused, never> = {
-    inheritedDirectories: createdWorkspaceDirectories,
-    withLock: (target, effect) =>
-      locks
-        .withLock(target, effect)
-        .pipe(
-          Effect.catchTag("WorkspaceSnapshotError", (cause) =>
-            Effect.fail(new NativeWriteRefused({ path: target, cause })),
-          ),
-        ),
-    createDirectory: (target) =>
-      finish(
-        target,
-        Effect.uninterruptible(
-          Effect.gen(function* () {
-            yield* authorize(target);
-            yield* protectWorkspacePath(target);
-            const created = yield* fs.makeDirectory(target).pipe(
-              Effect.as(true),
-              Effect.catch((cause) =>
-                cause.reason._tag === "AlreadyExists" ? Effect.succeed(false) : Effect.fail(cause),
-              ),
-            );
-            if (created) yield* recordFootprint({ path: target, change: "created" });
-            return created;
-          }),
-        ),
-      ),
-    write: (target, contents, prior) =>
-      finish(
-        target,
-        Effect.gen(function* () {
-          // Only bytes equal to the locked read can be a no-op; that path re-reads
-          // the store after protection so a foreign deletion or replacement heals.
-          const heldEqual = Option.contains(prior.text, contents);
-          const existed = heldEqual ? yield* fs.exists(target) : Option.isSome(prior.text);
-          yield* authorize(target);
-          yield* protectCreatedAncestors(fs, path, path.dirname(target));
-          yield* protectWorkspacePath(target);
-          yield* fs.makeDirectory(path.dirname(target), { recursive: true });
-          yield* writeFileAtomic(fs, {
-            targetPath: target,
-            content: contents,
-            ...(heldEqual ? { skipIfUnchanged: "ignore-read-errors" as const } : {}),
-            onPublished: (publication) =>
-              recordFilePublication(
-                { path: target, change: existed ? "modified" : "created" },
-                publication,
-              ),
-            mapError: (cause) => new NativeWriteRefused({ path: target, cause }),
-          });
-        }),
-      ),
-    retire: (target) =>
-      finish(
-        target,
-        Effect.gen(function* () {
-          const { address } = yield* authorize(target);
-          yield* retireWorkspacePath(target, { emptyOnly: address.kind === "directory" });
-        }),
-      ),
-  };
+  const mutation = makeReceiptStoreMutation({
+    fs,
+    path,
+    removal,
+    locks,
+    authorize,
+    mapFailure: (target, cause) =>
+      cause instanceof NativeWriteRefused ? cause : new NativeWriteRefused({ path: target, cause }),
+  });
   /** Read the content an admission just addressed. */
   const readAdmitted = (target: string, address: NativeEntryAddress) =>
     Effect.gen(function* () {
@@ -196,7 +212,11 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
    * The digest runs only when some receipt addresses the path, and each distinct
    * stored identity is proven live once within this one call.
    */
-  const validReceipts = (current: Effect.Effect<DigestedText>, physicalPath: string) =>
+  const validReceipts = (
+    current: Effect.Effect<DigestedText>,
+    physicalPath: string,
+    selected: ContainerIdentity,
+  ) =>
     Effect.gen(function* () {
       const entries = (yield* readContainerReceipts(location.runtimeDir)).entries;
       const valid: Array<ContainerReceipt> = [];
@@ -207,6 +227,7 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
           receipt.contentSha256 !== (yield* current).sha256
         )
           continue;
+        if (verdicts.size === 0) verdicts.set(JSON.stringify(selected), true);
         const key = JSON.stringify(receipt.identity);
         const known = verdicts.get(key);
         const verdict = known ?? (yield* currentIdentity(receipt.identity));
@@ -221,7 +242,9 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
       Effect.gen(function* () {
         const { address, nativeRoot } = yield* authorize(args.path, "content");
         const selectedContext = contextOf(args, nativeRoot);
-        const actual = yield* readAdmitted(args.path, address);
+        const actual = yield* readAdmitted(args.path, address).pipe(
+          Effect.withSpan("axm.publish.confirm-insertion-base"),
+        );
         if (
           !Option.makeEquivalence<string>((left, right) => left === right)(actual, args.beforeRaw)
         )
@@ -231,31 +254,46 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
           });
         const physicalPath = address.referentPath ?? address.entryPath;
         const beforeIdentity = Option.isSome(actual)
-          ? Option.some(yield* captureContainerIdentity(yield* context(args)))
+          ? Option.some(yield* captureIdentity(args))
           : Option.none<ContainerIdentity>();
+        // A present file's complete preimage already contains its owner, physical root,
+        // every ancestor and each declared alias. A missing entry needs a separate anchor.
         const missingDirectories: Array<string> = [];
-        let ancestor = path.dirname(physicalPath);
-        while (!(yield* fs.exists(ancestor))) {
-          missingDirectories.push(ancestor);
-          const parent = path.dirname(ancestor);
-          if (parent === ancestor)
-            return yield* new NativeWriteRefused({ path: args.path, cause: "native-root-absent" });
-          ancestor = parent;
+        let anchor = Option.none<ContainerIdentity>();
+        if (Option.isNone(beforeIdentity)) {
+          let ancestor = path.dirname(physicalPath);
+          while (!(yield* fs.exists(ancestor))) {
+            missingDirectories.push(ancestor);
+            const parent = path.dirname(ancestor);
+            if (parent === ancestor)
+              return yield* new NativeWriteRefused({
+                path: args.path,
+                cause: "native-root-absent",
+              });
+            ancestor = parent;
+          }
+          anchor = Option.some(
+            yield* captureContainerIdentity({
+              nativeRoot: ancestor,
+              ownerRoot,
+              target: ancestor,
+            }),
+          );
         }
-        const anchor = yield* captureContainerIdentity({
-          nativeRoot: ancestor,
-          ownerRoot,
-          target: ancestor,
-        });
-        const receipts = Option.isSome(actual)
-          ? yield* validReceipts(yield* Effect.cached(digestText(actual.value)), physicalPath)
-          : [];
+        const receipts =
+          Option.isSome(actual) && Option.isSome(beforeIdentity)
+            ? yield* validReceipts(
+                yield* Effect.cached(digestText(actual.value, { fs, file: physicalPath })),
+                physicalPath,
+                beforeIdentity.value,
+              )
+            : [];
         return {
           target: args,
           context: selectedContext,
           beforeRaw: actual,
           beforeIdentity,
-          anchor: Option.some(anchor),
+          anchor,
           physicalPath,
           eligible: args.eligible,
           receipts,
@@ -292,17 +330,26 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
     finish(
       capture.target.path,
       Effect.gen(function* () {
-        const actual = yield* currentRaw(capture.target.path);
+        const actual = yield* currentRaw(capture.target.path).pipe(
+          Effect.withSpan("axm.publish.confirm-insertion-result"),
+        );
         if (!Option.contains(actual, afterRaw))
           return yield* new NativeWriteRefused({
             path: capture.target.path,
             cause: "native-content-changed-after-write",
           });
-        const identity = yield* captureContainerIdentity(capture.context);
+        const relative = path.relative(ownerRoot, capture.physicalPath);
+        const identity = yield* captureContainerIdentity(capture.context).pipe(
+          Effect.withSpan("axm.publish.confirm-insertion-identity", {
+            attributes: isRelativeWithin(path, relative)
+              ? { "axm.native.workspace-entry": relative }
+              : {},
+          }),
+        );
         if (
           identity.physicalPath !== capture.physicalPath ||
           (Option.isSome(capture.beforeIdentity) &&
-            !sameRoute(capture.beforeIdentity.value, identity)) ||
+            !sameContainerIdentity(capture.beforeIdentity.value, identity)) ||
           (Option.isSome(capture.anchor) &&
             !(yield* verifyContainerIdentity(
               capture.anchor.value,
@@ -315,18 +362,19 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
           });
         }
         // One post-write recapture per distinct stored prior identity in this
-        // call; an identity is remembered only after its sameRoute check passed.
+        // call; an identity is remembered only after its identity check passed.
         const recaptured = new Map<string, ContainerIdentity>();
         const priors: Array<{
           readonly prior: ContainerReceipt;
           readonly nextIdentity: ContainerIdentity;
         }> = [];
         for (const prior of capture.receipts) {
+          if (recaptured.size === 0) recaptured.set(JSON.stringify(identity), identity);
           const key = JSON.stringify(prior.identity);
           let nextIdentity = recaptured.get(key);
           if (nextIdentity === undefined) {
             nextIdentity = yield* captureContainerIdentity(proofContext(prior));
-            if (!sameRoute(prior.identity, nextIdentity))
+            if (!sameContainerIdentity(prior.identity, nextIdentity))
               return yield* new NativeWriteRefused({
                 path: capture.target.path,
                 cause: "native-alias-changed-during-write",
@@ -339,23 +387,16 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
           ? yield* deriveStructuralInverse(
               Option.getOrElse(capture.beforeRaw, () => ""),
               afterRaw,
+              { fs, file: capture.physicalPath },
             )
           : Option.none();
-        const created: Array<ContainerIdentity> = [];
-        if (capture.eligible && Option.isNone(capture.beforeRaw))
-          for (const directory of createdDirectories) {
-            if (
-              !capture.missingDirectories.includes(directory.physicalPath) ||
-              !(yield* currentIdentity(directory))
-            )
-              return yield* new NativeWriteRefused({
-                path: capture.target.path,
-                cause: "created-parent-changed-before-record",
-              });
-            created.push(directory);
-          }
+        const created =
+          capture.eligible && Option.isNone(capture.beforeRaw) ? createdDirectories : [];
+        yield* verifyCreatedDirectories(created, capture.missingDirectories, capture.target.path);
         // The derived inverse already hashed exactly `afterRaw`.
-        const afterDigest = yield* Effect.cached(digestText(afterRaw));
+        const afterDigest = yield* Effect.cached(
+          digestText(afterRaw, { fs, file: capture.physicalPath }),
+        );
         const contentSha256 = Option.isSome(inverse)
           ? Effect.succeed(inverse.value.afterSha256)
           : Effect.map(afterDigest, (text) => text.sha256);
@@ -427,9 +468,11 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
   ) =>
     Effect.gen(function* () {
       if (!Option.contains(yield* currentRaw(args.path), args.raw)) return Option.none();
-      const identity = yield* captureContainerIdentity(yield* context(args));
-      const rawDigest = yield* Effect.cached(digestText(args.raw));
-      const receipts = yield* validReceipts(rawDigest, identity.physicalPath);
+      const identity = yield* captureIdentity(args);
+      const rawDigest = yield* Effect.cached(
+        digestText(args.raw, { fs, file: identity.physicalPath }),
+      );
+      const receipts = yield* validReceipts(rawDigest, identity.physicalPath, identity);
       return Option.some({ identity, rawDigest, receipts });
     });
   type LiveInsertionState = Option.Option.Value<
@@ -442,7 +485,7 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
         (receipt) =>
           receipt.kind === "inserted-key" &&
           receipt.inverse !== undefined &&
-          sameRoute(receipt.identity, state.identity),
+          sameContainerIdentity(receipt.identity, state.identity),
       );
       const remaining = new Set(units);
       if (remaining.size === 0) return Option.none<NativeInsertionResolution>();
@@ -484,7 +527,8 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
       const { identity } = state;
       if (
         !state.receipts.some(
-          (receipt) => receipt.kind === "created-file" && sameRoute(receipt.identity, identity),
+          (receipt) =>
+            receipt.kind === "created-file" && sameContainerIdentity(receipt.identity, identity),
         )
       )
         return false;
@@ -561,35 +605,39 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
         return Option.isSome(state) && (yield* retireFrom(state.value, args));
       }),
     );
+  const captureDirectoryAnchor = (
+    args: NativeInsertionTarget & { readonly eligible: boolean },
+    address: NativeEntryAddress,
+  ) =>
+    Effect.gen(function* () {
+      const missingDirectories: string[] = [];
+      let ancestor = path.dirname(address.entryPath);
+      while (!(yield* fs.exists(ancestor))) {
+        missingDirectories.push(ancestor);
+        const parent = path.dirname(ancestor);
+        if (parent === ancestor)
+          return yield* new NativeWriteRefused({ path: args.path, cause: "native-root-absent" });
+        ancestor = parent;
+      }
+      const anchor = yield* captureContainerIdentity({
+        nativeRoot: ancestor,
+        ownerRoot,
+        target: ancestor,
+      });
+      return {
+        target: args,
+        physicalPath: address.entryPath,
+        anchor,
+        missingDirectories,
+        eligible: args.eligible && address.kind === "absent",
+      };
+    });
   const captureCreatedDirectories: NativeWriteAuthorityService["captureCreatedDirectories"] = (
     args,
   ) =>
     finish(
       args.path,
-      Effect.gen(function* () {
-        const { address } = yield* authorize(args.path);
-        const missingDirectories: string[] = [];
-        let ancestor = path.dirname(address.entryPath);
-        while (!(yield* fs.exists(ancestor))) {
-          missingDirectories.push(ancestor);
-          const parent = path.dirname(ancestor);
-          if (parent === ancestor)
-            return yield* new NativeWriteRefused({ path: args.path, cause: "native-root-absent" });
-          ancestor = parent;
-        }
-        const anchor = yield* captureContainerIdentity({
-          nativeRoot: ancestor,
-          ownerRoot,
-          target: ancestor,
-        });
-        return {
-          target: args,
-          physicalPath: address.entryPath,
-          anchor,
-          missingDirectories,
-          eligible: args.eligible && address.kind === "absent",
-        };
-      }),
+      Effect.flatMap(authorize(args.path), ({ address }) => captureDirectoryAnchor(args, address)),
     );
   const recordCreatedDirectories: NativeWriteAuthorityService["recordCreatedDirectories"] = ({
     capture,
@@ -610,23 +658,49 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
             cause: "native-entry-route-changed-during-creation",
           });
         }
-        const added: ContainerReceipt[] = [];
-        for (const identity of createdDirectories) {
-          if (
-            !capture.missingDirectories.includes(identity.physicalPath) ||
-            !(yield* currentIdentity(identity))
-          )
-            return yield* new NativeWriteRefused({
-              path: capture.target.path,
-              cause: "created-parent-changed-before-record",
-            });
-          added.push({ unit: capture.target.unit, kind: "created-directory", identity });
-        }
+        yield* verifyCreatedDirectories(
+          createdDirectories,
+          capture.missingDirectories,
+          capture.target.path,
+        );
+        const added = createdDirectories.map((identity): ContainerReceipt => ({
+          unit: capture.target.unit,
+          kind: "created-directory",
+          identity,
+        }));
         yield* updateContainerReceipts(
           location.runtimeDir,
           (entries) => [...entries, ...added],
           mutation,
         );
+      }),
+    );
+  const prepareParentDirectories = (args: NativeDirectoryPreparation) =>
+    finish(
+      args.path,
+      Effect.gen(function* () {
+        const admission = yield* authorize(args.path);
+        const { address } = admission;
+        const target = {
+          ...args,
+          unit: typeof args.unit === "string" ? args.unit : args.unit(address.entryPath),
+        };
+        const eligible = args.eligible && address.kind === "absent";
+        const { ownerAnchor, missingDirectories, createdDirectories } = yield* createParents(
+          admission,
+          eligible,
+        );
+        if (ownerAnchor === undefined || createdDirectories.length === 0) return Effect.void;
+        return recordCreatedDirectories({
+          capture: {
+            target,
+            physicalPath: address.entryPath,
+            anchor: ownerAnchor,
+            missingDirectories,
+            eligible,
+          },
+          createdDirectories,
+        });
       }),
     );
   const retireCreatedDirectories: NativeWriteAuthorityService["retireCreatedDirectories"] = (
@@ -666,6 +740,7 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
     );
   return {
     authorize: (target: string) => finish(target, authorize(target)),
+    prepareParentDirectories,
     createParentDirectories,
     captureInsertion,
     recordInsertion,

@@ -20,7 +20,7 @@ import { observeSettledInstalls } from "@agentxm/workspace-kernel/reconciliation
 import {
   LockfileReader,
   retainedPackageBindings,
-  withWorkspaceReadView,
+  workspaceQuery,
 } from "@agentxm/workspace-kernel/workspace-state";
 
 import {
@@ -95,7 +95,7 @@ const installToolkit = applyInstallAcceptingExecutionChanges(
  * with the release-age records of the plan.
  */
 const swept = (settled: Parameters<typeof buildWorkspaceUpdatePlan>[0]["settled"]) =>
-  withWorkspaceReadView(
+  workspaceQuery(
     buildWorkspaceUpdatePlan({
       type: Option.none(),
       planName: "Update extensions",

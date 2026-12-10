@@ -1,13 +1,103 @@
 import { withWork } from "@agentxm/host-primitives/work-observation";
 // Host adapter: Effect's realPath retains caller spelling. These OS interfaces
 // return the spelling of resolved directory entries without enumerating ancestors.
-import { open, readlink, realpath, rmdir, stat, unlink } from "node:fs/promises";
+import { constants } from "node:fs";
+import { access, open, readlink, realpath, rmdir, stat, unlink } from "node:fs/promises";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as FileSystem from "effect/FileSystem";
+import { ReadableFileVersions } from "./file-versions.js";
 import * as Result from "effect/Result";
 import * as PlatformError from "effect/PlatformError";
 import { CanonicalNativePath, NativeLocationError } from "./native-address.js";
 import { NativeEntryRemoval } from "./native-entry-removal.js";
+
+/** Some filesystems have coarse change clocks or no usable inode. Their readers
+ * keep their normal byte-read path. Admission and publication always have their
+ * own material witnesses regardless of a metadata match. */
+const nativeVersion = (
+  file: string,
+  kind: "readable-file" | "readable-directory" | "directory-entries",
+) =>
+  Effect.gen(function* () {
+    const info = yield* Effect.tryPromise({
+      try: () => stat(file, { bigint: true }),
+      catch: (cause) => cause,
+    });
+    if (
+      (kind === "readable-file" ? !info.isFile() : !info.isDirectory()) ||
+      info.ino === 0n ||
+      info.ctimeNs % 1_000_000n === 0n
+    )
+      return undefined;
+    if (kind !== "directory-entries")
+      yield* Effect.tryPromise({
+        try: () =>
+          access(
+            file,
+            kind === "readable-directory" ? constants.R_OK | constants.X_OK : constants.R_OK,
+          ),
+        catch: (cause) => cause,
+      });
+    const version = [
+      info.dev,
+      info.ino,
+      info.mode,
+      info.uid,
+      info.gid,
+      info.size,
+      info.ctimeNs,
+      info.mtimeNs,
+      info.birthtimeNs,
+    ].join("/");
+    return { version, info };
+  }).pipe(
+    Effect.catch((cause) =>
+      typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT"
+        ? Effect.fail(
+            PlatformError.systemError({
+              _tag: "NotFound",
+              module: "FileSystem",
+              method: "stat",
+              pathOrDescriptor: file,
+              cause,
+            }),
+          )
+        : Effect.succeed(undefined),
+    ),
+  );
+
+const readableVersion = (file: string, kind: "readable-file" | "readable-directory") =>
+  Effect.map(nativeVersion(file, kind), (result) => result?.version);
+
+export const ReadableFileVersionsLive = Layer.effect(
+  ReadableFileVersions,
+  Effect.map(FileSystem.FileSystem, (fileSystem) => ({
+    fileSystem,
+    version: (file: string) =>
+      readableVersion(file, "readable-file").pipe(Effect.catch(() => Effect.succeed(undefined))),
+    versionOrMissing: (file: string) => readableVersion(file, "readable-file"),
+    directoryEntryVersion: (directory: string) =>
+      Effect.map(nativeVersion(directory, "directory-entries"), (observed) => {
+        if (!observed) return undefined;
+        const { info, version } = observed;
+        return {
+          version,
+          referent: {
+            type: "Directory" as const,
+            device: info.dev.toString(),
+            inode: info.ino.toString(),
+            mode: Number(info.mode),
+            birthtime: info.birthtime.getTime(),
+          },
+        };
+      }),
+    directoryVersion: (directory: string) =>
+      readableVersion(directory, "readable-directory").pipe(
+        Effect.catch(() => Effect.succeed(undefined)),
+      ),
+  })),
+);
 
 const removalFailure = (method: string, target: string, cause: unknown) => {
   const code =
@@ -113,8 +203,7 @@ const linuxCanonicalPath = (target: string) => {
   );
 };
 
-export const CanonicalNativePathLive = Layer.succeed(
-  CanonicalNativePath,
+const hostCanonicalPath =
   process.platform === "darwin"
     ? (target: string) =>
         Effect.tryPromise({
@@ -125,5 +214,18 @@ export const CanonicalNativePathLive = Layer.succeed(
         )
     : process.platform === "linux"
       ? linuxCanonicalPath
-      : undefined,
+      : undefined;
+export const CanonicalNativePathLive = Layer.effect(
+  CanonicalNativePath,
+  Effect.map(FileSystem.FileSystem, (fileSystem) =>
+    hostCanonicalPath === undefined
+      ? undefined
+      : Object.assign((target: string) => hostCanonicalPath(target), {
+          fileSystem,
+          spellsAncestors: true as const,
+          spellsDirectDirectoryLinks: true as const,
+        }),
+  ),
 );
+
+export { NativeRootCaptureTiming } from "./native-authority-roots.js";

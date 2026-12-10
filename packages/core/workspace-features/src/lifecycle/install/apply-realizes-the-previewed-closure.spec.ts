@@ -1,6 +1,10 @@
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as Layer from "effect/Layer";
+import { FileSystemRecorder, layerRecordingFileSystem } from "@agentxm/test-support";
+import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
@@ -10,7 +14,7 @@ import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/tes
 import { InstallExtensions } from "./install-extensions.js";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { writeLocalSkillPackage } from "../../testing/local-packages.js";
+import { writeLocalRulePackage, writeLocalSkillPackage } from "../../testing/local-packages.js";
 import {
   applyInstall,
   installRequest,
@@ -78,6 +82,56 @@ describe("Install apply realizes the previewed closure", () => {
           }),
         )
         .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+
+  it.effect(
+    "an install preview reads instruction status only on demand and shares it across consumers",
+    () => {
+      const { workspace, cleanup } = makeInstallWorld();
+      cleanups.push(cleanup);
+      const source = writeLocalRulePackage(workspace.root, { name: "writing-style" });
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            const candidate = yield* InstallExtensions.prepare(
+              installRequest({ type: "rule", subject: { kind: "source", source } }),
+            );
+            const path = yield* Path.Path;
+            const settings = path.join(workspace.root, "axm.json");
+            const recorder = yield* FileSystemRecorder;
+            const initial = workspace.snapshot();
+            const before = recorder.contentReads(settings);
+            const simple = yield* InstallExtensions.previewOrApply(
+              candidate,
+              previewPlanExecution,
+              { instructionStatus: false },
+            );
+            expect(simple).not.toHaveProperty("instructionFilesPending");
+            expect(deriveOperationOutcome(simple.resolution)).toBe("previewed");
+            expect(recorder.contentReads(settings)).toBe(before);
+            const detailed = InstallExtensions.previewOrApply(candidate, previewPlanExecution);
+            const both = yield* workspaceQuery(
+              Effect.all([detailed, detailed], { concurrency: 2 }),
+            );
+            expect(both.map((result) => result.instructionFilesPending)).toEqual([true, true]);
+            expect(both.map((result) => result.resolution.candidateId)).toEqual([
+              simple.resolution.candidateId,
+              simple.resolution.candidateId,
+            ]);
+            expect(recorder.contentReads(settings)).toBe(before + 1);
+            expect(workspace.snapshot()).toEqual(initial);
+            workspace.writeFile("axm.json", JSON.stringify({ instructionFiles: false }));
+            const changed = yield* detailed;
+            expect(changed.instructionFilesPending).toBe(false);
+            expect(recorder.contentReads(settings)).toBe(before + 2);
+          }),
+        )
+        .pipe(
+          Effect.provide(
+            Layer.merge(NodeServices.layer, layerRecordingFileSystem(NodeFileSystem.layer)),
+          ),
+        );
     },
   );
 

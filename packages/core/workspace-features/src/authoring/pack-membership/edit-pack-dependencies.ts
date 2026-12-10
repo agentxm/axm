@@ -20,11 +20,14 @@ import type {
 } from "@agentxm/extension-model/unstable/extensions";
 import type { OperationHandler } from "@agentxm/workspace-kernel/planning";
 import type { Operation, JobStepResult } from "@agentxm/workspace-kernel/operations";
-import { SettingsReader, WorkspaceLocation } from "@agentxm/workspace-kernel/workspace-state";
 import {
-  WorkspaceTransactionScope,
   runWorkspaceTransaction,
-} from "@agentxm/workspace-kernel/settlement";
+  type WorkspaceOperations,
+  SettingsReader,
+  WorkspaceLocation,
+} from "@agentxm/workspace-kernel/workspace-state";
+import { type WorkspaceTransactionScope } from "@agentxm/workspace-kernel/settlement";
+
 import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
 import {
   PackManifestSchema,
@@ -156,10 +159,14 @@ const editRules = (edit: PackDependencyEdit): PackDependencyEditRules => {
  */
 export const editPackDependencies: OperationHandler<
   EditPackDependenciesOperation,
-  FileSystem.FileSystem | Path.Path | SettingsReader | WorkspaceLocation | WorkspaceTransactionScope
+  | FileSystem.FileSystem
+  | Path.Path
+  | SettingsReader
+  | WorkspaceLocation
+  | WorkspaceOperations
+  | WorkspaceTransactionScope
 > = (op) =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const location = yield* WorkspaceLocation;
     const layout = yield* Ref.get(location.layout);
@@ -191,7 +198,8 @@ export const editPackDependencies: OperationHandler<
     );
     yield* runWorkspaceTransaction({
       targets: [manifestPath],
-      transition: Effect.gen(function* () {
+      precondition: Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
         // Read and stale-check under the workspace lock.
         const manifestContent = yield* fs.readFileString(manifestPath).pipe(
           Effect.mapError((e) =>
@@ -212,7 +220,9 @@ export const editPackDependencies: OperationHandler<
             suggestions: [{ description: "Re-run the command to create a fresh plan" }],
           });
         }
-
+      }),
+      transition: Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
         // 4. Apply the delta to a copy of the prepared manifest
         const manifest = prepared.manifest;
         const dependencies = rules.apply(manifest.dependencies);
@@ -251,7 +261,7 @@ export const editPackDependencies: OperationHandler<
           );
       }),
       validate: () =>
-        fs.readFileString(manifestPath).pipe(
+        Effect.flatMap(FileSystem.FileSystem, (fs) => fs.readFileString(manifestPath)).pipe(
           Effect.flatMap((content) =>
             Effect.try({
               try: (): unknown => JSON.parse(content),

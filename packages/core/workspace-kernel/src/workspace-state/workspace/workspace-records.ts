@@ -1,7 +1,8 @@
+/** Inventory and lifecycle rows for the selected workspace scope. */
+import { makeWorkspaceObservation } from "../../operations/index.js";
+import { canonicalSubjectIsInstalled } from "./observed-installed.js";
 import type { WorkspaceRecordsService } from "./read-contracts.js";
 export type { WorkspaceRecordsService } from "./read-contracts.js";
-/** Inventory and lifecycle rows for the selected workspace scope. */
-
 import * as ServiceMap from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -18,6 +19,7 @@ import { freezeWorkspaceValue } from "../desired/freeze-value.js";
 import { createDefaultSettings } from "../desired/settings/index.js";
 import type { WorkspaceStateReadFailure } from "./contracts.js";
 import { packMemberBindings } from "./desired-pack-members.js";
+import type { DesiredStateEvaluation } from "./read-contracts.js";
 import { DesiredStateReader, type DesiredStateReaderService } from "./desired-state-reader.js";
 import { observeInstallRoot, type InstallRootInventory } from "./install-root.js";
 import type { WorkspaceReadModel } from "../observed/service.js";
@@ -38,7 +40,6 @@ import type { SettingsReadError } from "../desired/settings/errors.js";
 import { inspectExtensionInventory } from "./inventory-inspection.js";
 import {
   ConfiguredAgentOutcomesProvider,
-  type ConfiguredAgentOutcomesProviderService,
   type WorkspaceReadViewReaders,
 } from "./configured-agent-outcomes-provider.js";
 import { readScopedModel } from "./state-cells.js";
@@ -60,45 +61,18 @@ export const makeWorkspaceRecords = (
     readonly readers: WorkspaceReadViewReaders;
   },
 ): WorkspaceRecordsService => {
-  const rowCells = new Map<
-    InstallableExtensionType,
-    Effect.Effect<ReadonlyArray<WorkspaceRecordRow>, SettingsReadError | LockfileReadError>
-  >();
-  const withScoped = <A>(
-    use: (context: {
-      readonly configuredAgents: ReadonlyArray<string>;
-      readonly provider: ConfiguredAgentOutcomesProviderService;
-      readonly diagnostics: Effect.Effect<ReadonlyArray<Warning>>;
-      readonly project: (
-        type: InstallableExtensionType,
-      ) => Effect.Effect<ReadonlyArray<WorkspaceRecordRow>, SettingsReadError | LockfileReadError>;
-    }) => Effect.Effect<A, SettingsReadError | LockfileReadError>,
-  ): Read<A> =>
+  // The canonical paths, installed roots and subject model describe the selected
+  // workspace. Its native outcome provider is consulted independently on detailed demand.
+  const loadInputs = (selected?: DesiredStateEvaluation) =>
     Effect.gen(function* () {
-      const provider: ConfiguredAgentOutcomesProviderService = Option.getOrElse(
-        yield* Effect.serviceOption(ConfiguredAgentOutcomesProvider),
-        () => ({ byExtensionType: {} }),
-      );
-      const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const provide = <X, E>(effect: Effect.Effect<X, E, FileSystem.FileSystem | Path.Path>) =>
-        effect.pipe(
-          Effect.provideService(FileSystem.FileSystem, fs),
-          Effect.provideService(Path.Path, path),
-        );
-      // Without a captured view, the evaluation reads the accepted resolutions
-      // through the documents `locks` reads, and this call writes nothing
-      // after it: the evaluation's owned copy serves the expected paths and the
-      // install root, so all three observe one document. With a view, `locks`
-      // keeps its own phase-bounded read.
-      const evaluation = view === undefined ? yield* provide(desiredState.evaluate()) : undefined;
-      const graph =
-        evaluation === undefined ? yield* provide(desiredState.graph()) : evaluation.graph;
+      const evaluation = selected ?? (yield* desiredState.evaluate());
+      const graph = evaluation.graph;
       const layout = yield* Ref.get(location.layout);
       const accepted =
-        evaluation === undefined
-          ? yield* locks.lockfile
-          : freezeWorkspaceValue(evaluation.inputs.acceptedResolutions);
+        view === undefined
+          ? freezeWorkspaceValue(evaluation.inputs.acceptedResolutions)
+          : yield* locks.lockfile;
       const expectedPaths = new Map<string, string>();
       for (const node of graph.nodes) {
         const key = acceptedRowKey(node);
@@ -108,45 +82,63 @@ export const makeWorkspaceRecords = (
         const expected = canonicalPathForAcceptedExtension(path, layout, node, entry);
         if (expected !== undefined) expectedPaths.set(`${node.type}:${node.name}`, expected);
       }
-      const installRoot = yield* provide(
+      const installRoot = yield* (
         view?.installRoot ??
-          observeInstallRoot({ layout, graph, locks: { lockfile: Effect.succeed(accepted) } }),
+        observeInstallRoot({
+          layout,
+          graph,
+          locks: { lockfile: Effect.succeed(accepted) },
+        })
       );
-      const useModel = (scoped: WorkspaceReadModel) =>
-        Effect.gen(function* () {
-          const settings = Option.getOrElse(yield* scoped.state.settings, () =>
-            createDefaultSettings(),
-          );
-          const configuredAgents = settings.agents ?? [];
-          const project = (type: InstallableExtensionType) =>
-            projectWorkspaceRecords(scoped, type, {
-              bindings: packMemberBindings(graph, location.scope, type),
-              expectedPaths,
-              installRoot,
-              configuredAgents,
-              relative: (absolute) => path.relative(location.baseDir, absolute),
-              isWithin: (root, target) => isLexicallyWithin(path, root, target),
-            });
-          const shared = (type: InstallableExtensionType) =>
-            Effect.gen(function* () {
-              if (view === undefined) return yield* project(type);
-              const created = yield* Effect.cached(project(type));
-              const selected = rowCells.get(type) ?? created;
-              rowCells.set(type, selected);
-              return yield* selected;
-            });
-          return yield* use({
+      const model = yield* (
+        view?.model ?? readScopedModel(location, location.runtimeDir, Effect.succeed)
+      );
+      const settings = Option.getOrElse(yield* model.state.settings, createDefaultSettings);
+      const configuredAgents = settings.agents ?? [];
+      return { path, graph, expectedPaths, installRoot, model, configuredAgents };
+    });
+  type Inputs = Effect.Success<ReturnType<typeof loadInputs>>;
+  const observeInputs = makeWorkspaceObservation<
+    Inputs,
+    Effect.Error<ReturnType<typeof loadInputs>>,
+    WorkspaceLocationService
+  >();
+  const observeRows = makeWorkspaceObservation<
+    ReadonlyArray<WorkspaceRecordRow>,
+    SettingsReadError | LockfileReadError,
+    InstallableExtensionType
+  >();
+  const withScoped = <A>(
+    use: (facts: {
+      readonly configuredAgents: ReadonlyArray<string>;
+      readonly diagnostics: Effect.Effect<ReadonlyArray<Warning>>;
+      readonly project: (
+        type: InstallableExtensionType,
+      ) => Effect.Effect<ReadonlyArray<WorkspaceRecordRow>, SettingsReadError | LockfileReadError>;
+    }) => Effect.Effect<A, SettingsReadError | LockfileReadError>,
+    selected?: DesiredStateEvaluation,
+  ): Read<A> =>
+    Effect.gen(function* () {
+      const { path, graph, expectedPaths, installRoot, model, configuredAgents } = yield* view ===
+      undefined
+        ? loadInputs(selected)
+        : observeInputs(location, loadInputs(selected));
+      const project = (type: InstallableExtensionType) => {
+        const load = Effect.suspend(() =>
+          projectWorkspaceRecords(model, type, {
+            bindings: packMemberBindings(graph, location.scope, type),
+            expectedPaths,
+            installRoot,
             configuredAgents,
-            provider,
-            diagnostics: scoped.diagnostics,
-            project: shared,
-          });
-        });
-      return yield* provide(
-        view === undefined
-          ? readScopedModel(location, location.runtimeDir, useModel)
-          : view.model.pipe(Effect.flatMap(useModel)),
-      );
+            relative: (absolute) => path.relative(location.baseDir, absolute),
+            isWithin: (root, target) => isLexicallyWithin(path, root, target),
+          }),
+        );
+        return view === undefined
+          ? load
+          : observeRows(type, load).pipe(Effect.map((rows) => structuredClone(rows)));
+      };
+      return yield* use({ configuredAgents, diagnostics: model.diagnostics, project });
     });
 
   const inventoryFor = (rows: ReadonlyArray<WorkspaceRecordRow>, agents?: ReadonlyArray<string>) =>
@@ -155,19 +147,57 @@ export const makeWorkspaceRecords = (
       ...(agents === undefined ? {} : { agents }),
     });
 
+  const rows = (type: InstallableExtensionType, selected?: DesiredStateEvaluation) =>
+    withScoped(({ project }) => project(type), selected);
+  const installation: WorkspaceRecordsService["installation"] = (type, name) =>
+    Effect.gen(function* () {
+      const evaluation = yield* desiredState.evaluate();
+      const node = evaluation.graph.nodes.find(
+        (candidate) => candidate.type === type && candidate.name === name,
+      );
+      if (node?.source !== undefined) {
+        const path = yield* Path.Path;
+        const layout = yield* Ref.get(location.layout);
+        const key = acceptedRowKey(node);
+        const accepted = Option.isNone(key)
+          ? undefined
+          : Option.getOrUndefined(
+              lockEntries[type].entry(evaluation.inputs.acceptedResolutions, key.value),
+            );
+        const root = canonicalPathForAcceptedExtension(path, layout, node, accepted);
+        if (root !== undefined) {
+          // The same name, kind and content directory that produce a canonical scanner row.
+          // A lock row alone says nothing about whether the directory is still there.
+          if (yield* canonicalSubjectIsInstalled(root, type, name))
+            return { name, installed: true, paths: [path.relative(location.baseDir, root)] };
+        }
+      }
+      // A different physical route, a native-only entry or an unreadable directory
+      // requires the inventory's scanner diagnostics and attribution.
+      return (yield* rows(type, evaluation)).find((row) => row.name === name);
+    });
+
   return {
-    rows: (type) => withScoped(({ project }) => project(type)),
+    rows,
+    installation,
     getExtensionInventory: (type, options) =>
-      withScoped(({ project, diagnostics, configuredAgents, provider }) =>
+      withScoped(({ project, diagnostics, configuredAgents }) =>
         Effect.gen(function* () {
           const base = inventoryFor(yield* project(type), options.agents);
           const inventory =
             options.details === true
-              ? yield* inspectExtensionInventory(base, provider, {
-                  scope: location.scope,
-                  agentIds: configuredAgents,
-                  ...(view === undefined ? {} : { readers: view.readers }),
-                })
+              ? yield* inspectExtensionInventory(
+                  base,
+                  Option.getOrElse(
+                    yield* Effect.serviceOption(ConfiguredAgentOutcomesProvider),
+                    () => ({ byExtensionType: {} }),
+                  ),
+                  {
+                    scope: location.scope,
+                    agentIds: configuredAgents,
+                    ...(view === undefined ? {} : { readers: view.readers }),
+                  },
+                )
               : base;
           const warnings = yield* diagnostics;
           return {

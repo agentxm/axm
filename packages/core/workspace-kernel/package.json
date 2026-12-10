@@ -185,7 +185,7 @@
     "simple-git": "catalog:",
     "smol-toml": "catalog:",
     "tar-stream": "catalog:",
-    "toml-eslint-parser": "1.0.3",
+    "toml-eslint-parser": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {

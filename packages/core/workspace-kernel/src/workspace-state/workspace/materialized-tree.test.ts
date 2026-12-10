@@ -1,3 +1,4 @@
+import * as Option from "effect/Option";
 import * as nodeFs from "node:fs";
 import * as nodeOs from "node:os";
 import * as nodePath from "node:path";
@@ -11,6 +12,7 @@ import * as Path from "effect/Path";
 import {
   computeMaterializedTreeDigests,
   computeMaterializedTreeIntegrity,
+  computeMaterializedTreeIntegrityReading,
 } from "./materialized-tree.js";
 import { computePackageContentHash } from "./package-hash.js";
 
@@ -31,6 +33,46 @@ describe("computeMaterializedTreeIntegrity", () => {
         "sha256-tree-v2:42310023912ae6c902e6d85f3181c2b6d615edd8b018f59e8c9707303be9d903",
       );
     }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
+  it.effect(
+    "a package validator and source hash use the same regular file bytes and refresh a changed tree",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped();
+        const file = path.join(root, "agent.md");
+        const alias = path.join(root, "alias.md");
+        yield* fs.writeFileString(file, "first");
+        yield* fs.symlink("agent.md", alias);
+        const expected = yield* computePackageContentHash(root);
+        const reads: string[] = [];
+        const counting = {
+          ...fs,
+          readFile: (target: string) =>
+            Effect.sync(() => reads.push(target)).pipe(Effect.andThen(fs.readFile(target))),
+        };
+        const capture = computeMaterializedTreeIntegrityReading(root, "package-content").pipe(
+          Effect.provideService(FileSystem.FileSystem, counting),
+        );
+        const initial = yield* capture;
+        expect(initial.read.text(file)).toEqual(Option.some("first"));
+        expect(initial.read.text(alias)).toEqual(Option.none());
+        expect(yield* Option.getOrThrow(Option.fromUndefinedOr(initial.read.contentHash))).toBe(
+          expected,
+        );
+        expect(reads).toEqual([file]);
+        yield* fs.writeFileString(file, "second");
+        const fresh = yield* capture;
+        expect(fresh.read.text(file)).toEqual(Option.some("second"));
+        expect(initial.read.text(file)).toEqual(Option.some("first"));
+        expect(fresh.integrity).not.toBe(initial.integrity);
+        expect(yield* Option.getOrThrow(Option.fromUndefinedOr(fresh.read.contentHash))).not.toBe(
+          expected,
+        );
+        expect(reads).toEqual([file, file]);
+      }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
   it.effect("is deterministic and changes for edits, additions, and removals", () =>

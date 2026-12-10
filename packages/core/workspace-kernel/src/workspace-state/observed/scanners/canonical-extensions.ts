@@ -44,11 +44,12 @@ import {
   manifestFilenameForType,
 } from "@agentxm/extension-model/unstable/extensions/common";
 import { HandleSchema, type Handle } from "@agentxm/extension-model/unstable/extensions/handle";
-import { extractSkillMetadata } from "@agentxm/extension-content";
+import { readManifestJsonSyntax, readSkillMetadata } from "@agentxm/extension-content";
 import { DISCOVERY_SKIPPED_DIRECTORIES } from "@agentxm/extension-model/unstable/discovery-walk";
 import { makeAbsolutePath } from "@agentxm/extension-model/unstable/path-types";
 import type { Diagnostics } from "../diagnostics.js";
 import { isInstallRootStagingName } from "../../workspace/constants.js";
+import { canonicalSubjectDirectory } from "../../workspace/extension-paths.js";
 import type { WorkspaceLayout } from "../../workspace/layout.js";
 import {
   childEntries,
@@ -73,16 +74,6 @@ export interface CanonicalExtensionsScannerDeps {
   readonly workspaceRoot: string;
   readonly diagnostics: Diagnostics;
   readonly layout: WorkspaceLayout;
-  /**
-   * Receives the JSON value parsed from an acquired Knowledge bundle's
-   * manifest, with the path and exact text it was parsed from. The scanner
-   * never reads or mutates the value after handing it over.
-   */
-  readonly receiveKnowledgeManifestParse?: (
-    manifestPath: string,
-    text: string,
-    parsed: unknown,
-  ) => void;
 }
 
 /**
@@ -201,17 +192,7 @@ const readNativeIdentity = (
         manifestRead: false,
       });
     }
-    // Parse once into a value and decode the identity from it, so an acquired
-    // Knowledge manifest's parse can be handed to its receiver.
-    const parsed = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(
-      raw.value,
-    ).pipe(Effect.option);
-    if (
-      Option.isSome(parsed) &&
-      filenameType === "knowledge" &&
-      deps.receiveKnowledgeManifestParse !== undefined
-    )
-      deps.receiveKnowledgeManifestParse(manifestPath, raw.value, parsed.value);
+    const parsed = yield* readManifestJsonSyntax(raw.value, manifestPath).pipe(Effect.option);
     const identity = Option.isNone(parsed)
       ? Option.none()
       : yield* Schema.decodeUnknownEffect(ScannableManifestIdentitySchema)(parsed.value).pipe(
@@ -250,11 +231,8 @@ const inspectAcquiredDirectory = (
     if (nativeIdentities.length > 0) {
       const occurrences = yield* Effect.forEach(nativeIdentities, ({ identity, manifestRead }) =>
         Effect.gen(function* () {
-          const isPackageRoot =
-            identity.type === "pack" ||
-            identity.type === "mcp-server" ||
-            identity.type === "subagent";
-          const contentDir = isPackageRoot ? dir : deps.path.join(dir, "src");
+          const contentDir = canonicalSubjectDirectory(deps.path.join, dir, identity.type);
+          const isPackageRoot = contentDir === dir;
           if (
             !(isPackageRoot && classifiedAsDirectory) &&
             !(yield* directoryExists(SCANNER_NAME, deps.fs, deps.diagnostics, contentDir))
@@ -283,7 +261,9 @@ const inspectAcquiredDirectory = (
         deps.diagnostics,
         deps.path.join(dir, "SKILL.md"),
       );
-      const parsed = Option.map(raw, (content) => extractSkillMetadata(content));
+      const parsed = Option.isSome(raw)
+        ? Option.some(yield* readSkillMetadata(raw.value, deps.path.join(dir, "SKILL.md")))
+        : Option.none();
       if (Option.isSome(parsed)) {
         const directoryName = yield* Schema.decodeUnknownEffect(ExtensionNameSchema)(
           deps.path.basename(dir),
@@ -404,12 +384,9 @@ const scanAuthoredType = (
       packageDirs,
       (packageDir) =>
         Effect.gen(function* () {
-          const isPackageRoot =
-            extensionType === "pack" ||
-            extensionType === "mcp-server" ||
-            extensionType === "subagent";
+          const nameDir = canonicalSubjectDirectory(deps.path.join, packageDir, extensionType);
           // `filterDirectories` just classified `packageDir` as a directory.
-          const nameDir = isPackageRoot ? packageDir : deps.path.join(packageDir, "src");
+          const isPackageRoot = nameDir === packageDir;
           if (
             isPackageRoot &&
             !(yield* fileExists(

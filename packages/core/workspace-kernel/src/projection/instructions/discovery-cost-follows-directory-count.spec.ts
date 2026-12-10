@@ -111,7 +111,7 @@ const recorded = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
     Effect.provide(layerRecordingFileSystem(NodeServices.layer)),
     Effect.scoped,
-    Effect.provide(Layer.mergeAll(NativePlatformTest, CanonicalNativePathLive)),
+    Effect.provide(Layer.provideMerge(CanonicalNativePathLive, NativePlatformTest)),
   );
 
 describe("instruction discovery cost", () => {

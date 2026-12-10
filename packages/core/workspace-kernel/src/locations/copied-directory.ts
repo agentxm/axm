@@ -4,17 +4,20 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as Result from "effect/Result";
 import {
   NativeLocationError,
-  observeNativeReferent,
   resolveNativeEntry,
   resolveObservedNativeEntry,
   type NativeEntryAddress,
-  type NativeReferentObservation,
   type ObservedNativeEntry,
 } from "./native-address.js";
 import { containedLinkValidator } from "./contained-link.js";
-import { nativeLinkIdentity } from "./native-inode.js";
+import {
+  nativeLinkIdentity,
+  observeNativeReferent,
+  type NativeReferentObservation,
+} from "./native-inode.js";
 
 /** Management evidence is a sibling, never an upstream payload member. */
 export const copiedDirectoryReceiptPath = (directory: string) =>
@@ -180,42 +183,51 @@ const readResolvedCopiedDirectory = (directory: string, address: NativeEntryAddr
   });
 
 /** Only unchanged, ordinary files from the receipt are eligible for retirement. */
-const unchangedCopiedFiles = (directory: string, receipt: CopiedDirectoryReceipt) =>
+export const unchangedCopiedFiles = (directory: string, receipt: CopiedDirectoryReceipt) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    return yield* Effect.filter(receipt.files, (file) =>
+    return yield* Effect.filterMapEffect(receipt.files, (file) =>
       Effect.gen(function* () {
         const absolute = path.join(directory, file.path);
         const observed = yield* resolveObservedNativeEntry(absolute);
         const address = observed.address;
-        if (address.kind !== "file" || address.entryPath !== absolute) return false;
         const identity = observedIdentity(observed);
-        if (Option.isNone(identity) || !sameIdentity(identity.value, file.identity)) return false;
-        return sha512Integrity(yield* fs.readFile(absolute)) === file.integrity;
-      }).pipe(Effect.catch(() => Effect.succeed(false))),
+        if (
+          address.kind !== "file" ||
+          address.entryPath !== absolute ||
+          !Option.exists(identity, (value) => sameIdentity(value, file.identity)) ||
+          sha512Integrity(yield* fs.readFile(absolute)) !== file.integrity
+        )
+          return Result.fail(undefined);
+        return Result.succeed(observed);
+      }).pipe(Effect.catch(() => Effect.succeed(Result.fail(undefined)))),
     );
   });
 
 /** Link ownership requires the original link entry and unchanged target text. */
-const unchangedCopiedLinks = (directory: string, receipt: CopiedDirectoryReceipt) =>
+export const unchangedCopiedLinks = (directory: string, receipt: CopiedDirectoryReceipt) =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    return yield* Effect.filter(receipt.links, (link) =>
+    return yield* Effect.filterMapEffect(receipt.links, (link) =>
       Effect.gen(function* () {
         const absolute = path.join(directory, link.path);
-        const address = yield* resolveNativeEntry(absolute);
-        if (address.kind !== "symlink" || address.entryPath !== absolute) return false;
-        const identity = yield* nativeLinkIdentity(absolute);
-        return (
-          Option.isSome(identity) &&
-          identity.value.device === link.identity.device &&
-          identity.value.inode === link.identity.inode &&
-          identity.value.birthtime === link.identity.birthtime &&
-          (yield* fs.readLink(absolute)) === link.target
-        );
-      }).pipe(Effect.catch(() => Effect.succeed(false))),
+        const observed = yield* resolveObservedNativeEntry(absolute);
+        const address = observed.address;
+        const info = observed.entryInfo;
+        const identity = info && Option.getOrUndefined(identityOf(info));
+        if (
+          address.kind !== "symlink" ||
+          address.entryPath !== absolute ||
+          address.linkTarget !== link.target ||
+          !identity ||
+          identity.device !== link.identity.device ||
+          identity.inode !== link.identity.inode ||
+          identity.birthtime !== link.identity.birthtime
+        )
+          return Result.fail(undefined);
+        return Result.succeed(observed);
+      }).pipe(Effect.catch(() => Effect.succeed(Result.fail(undefined)))),
     );
   });
 
@@ -284,46 +296,18 @@ export const copiedDirectoryCanReplaceWith = (directory: string, receipt: Copied
     return observed === expected.size;
   }).pipe(Effect.catch(() => Effect.succeed(false)));
 
-/** Retire receipt-listed content only; additions and modified files remain foreign. */
-export const retireCopiedDirectory = <E = never, R = never>(
-  directory: string,
-  remove?: (path: string) => Effect.Effect<void, E, R>,
+/** Reopen a directory named by a creation receipt at its exact physical spelling. */
+export const selectOwnedCopiedDirectory = (
+  target: string,
+  expected: CopiedDirectoryReceipt["identity"],
 ) =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const receipt = yield* readCopiedDirectory(directory);
-    if (Option.isNone(receipt)) return false;
-    for (const file of yield* unchangedCopiedFiles(directory, receipt.value)) {
-      const target = path.join(directory, file.path);
-      yield* remove === undefined ? fs.remove(target) : remove(target);
-    }
-    for (const link of yield* unchangedCopiedLinks(directory, receipt.value)) {
-      const target = path.join(directory, link.path);
-      yield* remove === undefined ? fs.remove(target) : remove(target);
-    }
-    for (const entry of [...receipt.value.directories].sort(
-      (a, b) => b.path.length - a.path.length,
-    )) {
-      const child = path.join(directory, entry.path);
-      const observed = yield* resolveObservedNativeEntry(child);
-      const address = observed.address;
-      if (address.kind !== "directory" || address.entryPath !== child) continue;
-      const identity = observedIdentity(observed);
-      if (
-        Option.isSome(identity) &&
-        sameIdentity(identity.value, entry.identity) &&
-        (yield* fs.readDirectory(child)).length === 0
-      ) {
-        yield* remove === undefined ? fs.remove(child, { recursive: true }) : remove(child);
-      }
-    }
-    const receiptPath = yield* copiedDirectoryReceiptPath(directory);
-    yield* remove === undefined ? fs.remove(receiptPath) : remove(receiptPath);
-    if ((yield* fs.readDirectory(directory)).length === 0) {
-      yield* remove === undefined ? fs.remove(directory, { recursive: true }) : remove(directory);
-    }
-    return true;
+    const observed = yield* resolveObservedNativeEntry(target);
+    if (observed.address.kind !== "directory" || observed.address.entryPath !== target)
+      return Option.none<ObservedNativeEntry>();
+    return Option.exists(observedIdentity(observed), (identity) => sameIdentity(identity, expected))
+      ? Option.some(observed)
+      : Option.none<ObservedNativeEntry>();
   });
 
 /**

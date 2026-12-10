@@ -6,11 +6,12 @@ import * as Serialize from "@cyclonedx/cyclonedx-library/Serialize";
 import * as Spec from "@cyclonedx/cyclonedx-library/Spec";
 import { PackageURL } from "packageurl-js";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import {
   LockfileSchema,
-  readLockfileAtPath,
-  WorkspaceLocation,
+  persistedWorkspaceLockfile,
+  workspaceQuery,
   type Lockfile,
 } from "@agentxm/workspace-kernel/workspace-state";
 import { WorkspaceInspectionFailed } from "./errors.js";
@@ -282,14 +283,13 @@ export const exportAcceptedResolutions = Effect.fnUntraced(function* (lockfile: 
 /** Capture one strict lockfile without loading manifests, settings or installed content. */
 export const ExportLock = {
   query: Effect.fn("ExportLock.query")(function* () {
-    const location = yield* WorkspaceLocation;
-    const lock = yield* readLockfileAtPath(location.lockPath);
-    if (lock === undefined)
+    const lock = yield* persistedWorkspaceLockfile;
+    if (Option.isNone(lock))
       return yield* new WorkspaceInspectionFailed({
         category: "validation",
         detail:
           "No axm.lock exists in this scope. Accept external resolutions before exporting them.",
       });
-    return yield* exportAcceptedResolutions(lock);
-  }),
+    return yield* exportAcceptedResolutions(lock.value);
+  }, workspaceQuery),
 };

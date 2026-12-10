@@ -3,6 +3,10 @@ import * as nodePath from "node:path";
 
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import type * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import { FileSystemRecorder } from "@agentxm/test-support";
+import { NativeReadableFileVersionsTest } from "@agentxm/workspace-kernel/locations/testing";
 import * as Tracer from "effect/Tracer";
 import { afterEach } from "vitest";
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
@@ -64,6 +68,67 @@ describe("authored-step preflight", () => {
         expect(created.read(file)).toContain("| [review](knowledge/review/src/index.md) |");
     }).pipe(Effect.provide(recordingAuthoringWorkspaceLayer(created)));
   });
+
+  for (const type of ["rule", "knowledge"] as const) {
+    it.effect.each([false, true])(
+      `new ${type} shares its published body until an external replacement %s`,
+      (replace) => {
+        const created = workspaceFor();
+        const source = nodePath.join(
+          created.root,
+          type === "rule" ? "rules/review/src/RULE.md" : "knowledge/review/src/index.md",
+        );
+        const materializer =
+          type === "rule"
+            ? "RuleManager.materializeInstall"
+            : "KnowledgeManager.materializeInstall";
+        return Effect.gen(function* () {
+          const recorder = yield* FileSystemRecorder;
+          const candidate = yield* CreateExtension.prepare(createRequestFor(type, "review"));
+          let before = -1;
+          let after = -1;
+          const tracer = Tracer.make({
+            span(options) {
+              if (options.name !== materializer) return new Tracer.NativeSpan(options);
+              before = recorder.contentReads(source);
+              return new (class extends Tracer.NativeSpan {
+                override end(time: bigint, exit: Exit.Exit<unknown, unknown>) {
+                  super.end(time, exit);
+                  after = recorder.contentReads(source);
+                  if (replace) {
+                    const previous = fs.statSync(source);
+                    const bytes = fs.readFileSync(source, "utf8");
+                    const edited = bytes.replace("# review", "# change");
+                    expect(edited).not.toBe(bytes);
+                    fs.writeFileSync(source, edited);
+                    fs.utimesSync(source, previous.atime, previous.mtime);
+                  }
+                }
+              })(options);
+            },
+          });
+          const outcome = yield* CreateExtension.previewOrApply(candidate, applyExecution).pipe(
+            Effect.withTracer(tracer),
+            Effect.withTracerEnabled(true),
+          );
+          expect(deriveOperationOutcome(outcome)).toBe("applied");
+          expect(before).toBe(2); // Journal readback and independent admitted inspection.
+          expect(after).toBe(before);
+          expect(recorder.contentReads(source)).toBe(after + Number(replace));
+          expect(fs.readFileSync(source, "utf8")).toContain(replace ? "# change" : "# review");
+          if (type === "rule")
+            expect(created.read("AGENTS.md")).toContain(replace ? "# change" : "# review");
+        }).pipe(
+          Effect.provide(
+            Layer.provideMerge(
+              NativeReadableFileVersionsTest,
+              recordingAuthoringWorkspaceLayer(created),
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   it.effect("preserves a settings edit made after the preflight through fresh writes", () => {
     const created = workspaceFor();

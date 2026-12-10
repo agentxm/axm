@@ -1,4 +1,15 @@
-import type { NativeDirectoryInputs } from "../../locations/index.js";
+import type {
+  WorkspaceReadModel,
+  ScopedStateApi,
+  ScopedSourceHostsApi,
+  ScopedOwnerApi,
+} from "./model-contract.js";
+export type { WorkspaceReadModel } from "./model-contract.js";
+import {
+  CanonicalNativePath,
+  CurrentDirectoryFacts,
+  type NativeDirectoryInputs,
+} from "../../locations/index.js";
 /** Per-scope read-only workspace model factory and configuration. */
 
 import * as Brand from "effect/Brand";
@@ -7,14 +18,13 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Predicate from "effect/Predicate";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
+import { currentWorkspaceReadPhase } from "../workspace/read-phase.js";
 import type { WorkspaceLayoutError } from "../workspace/errors.js";
 import { AgentPresenceProbe } from "../../agent-adapters/index.js";
 import { AGENT_DESCRIPTORS } from "@agentxm/extension-model/unstable/agents/registry";
 import type { ConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
-import { type Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import type { Settings, SourceHostConfig } from "../desired/settings/schema.js";
 import { makeAbsolutePath, type AbsolutePath } from "@agentxm/extension-model/unstable/path-types";
 import { isLexicallyWithin } from "@agentxm/host-primitives";
@@ -32,8 +42,6 @@ import {
 } from "./agents.js";
 import { makeDiagnostics, type Diagnostics, type Warning } from "./diagnostics.js";
 import { WorkspaceRootEscape } from "./errors.js";
-import type { LockfileIoError, LockfileVersionUnsupported } from "../desired/lockfile/errors.js";
-import type { SettingsIoError, SettingsReadError } from "../desired/settings/errors.js";
 import {
   makeHookExtensionsApi,
   makeKnowledgeExtensionsApi,
@@ -42,13 +50,6 @@ import {
   makeRuleExtensionsApi,
   makeSkillExtensionsApi,
   makeSubagentExtensionsApi,
-  type HookExtensionsApi,
-  type KnowledgeExtensionsApi,
-  type McpServerExtensionsApi,
-  type PackExtensionsApi,
-  type RuleExtensionsApi,
-  type SkillExtensionsApi,
-  type SubagentExtensionsApi,
 } from "./extensions/index.js";
 import {
   makeAgentDirScanner,
@@ -62,79 +63,8 @@ import {
   type CanonicalExtensionOccurrence,
 } from "./scanners/index.js";
 import { makeScopedStateApi, type ScopedStateLoaders } from "./state.js";
-import type { RawSourceBytes } from "../desired/source-bytes.js";
 import { makeScannerFileSystem } from "./scanners/fs-helpers.js";
-import { freezeWorkspaceValue } from "../desired/freeze-value.js";
 import type { Scope } from "./types.js";
-
-// ---------------------------------------------------------------------------
-// Public surface types
-// ---------------------------------------------------------------------------
-
-/** Scoped state cells; `raw(source)` reads cached bytes (absent → `Option.none`). */
-interface ScopedStateApi {
-  readonly settings: ScopedStateLoaders["settings"];
-  readonly lockfile: ScopedStateLoaders["lockfile"];
-  readonly raw: (
-    source: "settings" | "lockfile",
-  ) => Effect.Effect<
-    Option.Option<RawSourceBytes>,
-    SettingsIoError | LockfileIoError | LockfileVersionUnsupported
-  >;
-  /**
-   * The settings text parsed as plain JSON, deep-frozen and without schema
-   * decoding; none when the file is absent or its text is not JSON. Parsed
-   * once per read model, from the same cached bytes as `raw("settings")`.
-   */
-  readonly settingsJson: Effect.Effect<Option.Option<unknown>, SettingsIoError>;
-}
-
-/** Scoped source-host views over the cached settings loader. */
-interface ScopedSourceHostsApi {
-  readonly declared: Effect.Effect<ReadonlyArray<SourceHostConfig>, SettingsReadError>;
-  readonly effective: Effect.Effect<ReadonlyArray<SourceHostConfig>, SettingsReadError>;
-  readonly registryHosts: Effect.Effect<
-    ReadonlyArray<Extract<SourceHostConfig, { type: "registry" }>>,
-    SettingsReadError
-  >;
-  readonly byName: (
-    name: string,
-  ) => Effect.Effect<Option.Option<SourceHostConfig>, SettingsReadError>;
-}
-
-/** Scoped owner view over the cached settings loader (declared owner; no fallback). */
-type ScopedOwnerApi = Effect.Effect<Option.Option<Handle>, SettingsReadError>;
-
-/**
- * Workspace read model for a single scope (project or user).
- *
- * Returned by {@link makeWorkspaceReadModel}. Each invocation builds its own
- * scoped cells; cells cache for the lifetime of the returned value.
- */
-export interface WorkspaceReadModel {
-  readonly scope: Scope;
-  readonly skills: SkillExtensionsApi;
-  readonly mcpServers: McpServerExtensionsApi;
-  readonly subagents: SubagentExtensionsApi;
-  readonly rules: RuleExtensionsApi;
-  readonly hooks: HookExtensionsApi;
-  readonly knowledge: KnowledgeExtensionsApi;
-  readonly packs: PackExtensionsApi;
-  readonly agents: ScopedAgentsApi;
-  readonly state: ScopedStateApi;
-  readonly sourceHosts: ScopedSourceHostsApi;
-  readonly owner: ScopedOwnerApi;
-  readonly diagnostics: Effect.Effect<ReadonlyArray<Warning>>;
-  readonly canonicalExtensions: Effect.Effect<ReadonlyArray<CanonicalExtensionOccurrence>>;
-  /** The resolved storage layout, or none when the layout could not be resolved. */
-  readonly layout: Option.Option<WorkspaceLayout>;
-  /**
-   * The deep-frozen JSON value the canonical scan parsed from an acquired
-   * Knowledge manifest at exactly `manifestPath`, when its text was exactly
-   * `text`. Never starts the scan: none until the scan has parsed it.
-   */
-  readonly knowledgeManifestParse: (manifestPath: string, text: string) => Option.Option<unknown>;
-}
 
 // ---------------------------------------------------------------------------
 // Factory configuration
@@ -205,66 +135,65 @@ interface BuildScopeDeps {
   readonly diagnosticsRef: Ref.Ref<ReadonlyArray<Warning>>;
 }
 
-/**
- * Deep-freeze a value produced by `JSON.parse`. The walk keeps its own work
- * stack, so nesting as deep as the parser accepts cannot exhaust the call stack.
- */
-const freezeParsedJson = (root: unknown): unknown => {
-  const pending: Array<unknown> = [root];
-  while (pending.length > 0) {
-    const next = pending.pop();
-    if (Predicate.isObjectOrArray(next) && !Object.isFrozen(next)) {
-      Object.freeze(next);
-      for (const child of Object.values(next)) pending.push(child);
-    }
-  }
-  return root;
-};
-
-/** Parse text as plain JSON into a deep-frozen value; none when it is not JSON. */
-const parseLooseJson = (text: string): Option.Option<unknown> => {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return Option.none();
-  }
-  return Option.some(freezeParsedJson(value));
-};
+/** A retained read model binds each raw/decoded pair at first demand. A
+ * document first needed after retirement uses the model's own selected port. */
+const modelStateLoaders = (deps: BuildScopeDeps) =>
+  Effect.gen(function* () {
+    if (deps.loaders !== undefined) return deps.loaders;
+    const fresh = makeScopedStateApi(deps.scope, deps);
+    const phase = yield* currentWorkspaceReadPhase;
+    if (
+      !phase?.isActive() ||
+      phase.fileSystem !== deps.fs ||
+      phase.path !== deps.path ||
+      (deps.scope === "user" && phase.location.observationView?.kind === "git-index") ||
+      String(deps.workspaceRoot) !==
+        (deps.scope === "project" ? phase.location.projectRoot : phase.location.userHome)
+    )
+      return yield* fresh;
+    const shared = yield* phase.stateLoaders(deps.scope);
+    const fallback = yield* Effect.cached(fresh);
+    const choose = Effect.suspend(() => (phase.isActive() ? Effect.succeed(shared) : fallback));
+    const settings = yield* Effect.cached(choose);
+    const lock = yield* Effect.cached(choose);
+    return {
+      settings: Effect.flatMap(settings, (source) => source.settings),
+      settingsRaw: Effect.flatMap(settings, (source) => source.settingsRaw),
+      lockfile: Effect.flatMap(lock, (source) => source.lockfile),
+      lockfileRaw: Effect.flatMap(lock, (source) => source.lockfileRaw),
+    } satisfies ScopedStateLoaders;
+  });
 
 const buildScope = Effect.fn("workspace.read-model.build-scope")(function* (deps: BuildScopeDeps) {
-  const {
-    scope,
-    fs,
-    path,
-    workspaceRoot,
-    settingsPath,
-    lockfilePath,
-    rootResolverState,
-    diagnosticsRef,
-  } = deps;
+  const { scope, fs, path, workspaceRoot, rootResolverState, diagnosticsRef } = deps;
 
   // Diagnostics buffer (Ref provided by the factory so collision warnings
   // detected by the resolver layer can be pre-seeded for the project scope).
   const diagnostics: Diagnostics = makeDiagnostics(diagnosticsRef);
 
   // Cached state-source cells: settings/settingsRaw + lockfile/lockfileRaw.
-  const loaders =
-    deps.loaders ??
-    (yield* makeScopedStateApi(scope, {
-      fs,
-      path,
-      settingsPath,
-      lockfilePath,
-    }));
+  const loaders = yield* modelStateLoaders(deps);
 
   const settingsResult = yield* Effect.result(loaders.settings);
   const layoutSettings: Settings = Result.isSuccess(settingsResult)
     ? Option.getOrElse(settingsResult.success, () => ({}))
     : {};
+  const phase = yield* currentWorkspaceReadPhase;
+  const physical =
+    phase?.isActive() &&
+    phase.fileSystem === fs &&
+    phase.path === path &&
+    String(workspaceRoot) === phase.location.projectRoot
+      ? phase
+      : undefined;
+  const confirmed = physical?.confirmAuthoredRoot;
   const resolveLayout = (): Effect.Effect<WorkspaceLayout, WorkspaceLayoutError> =>
     scope === "project"
-      ? resolveProjectWorkspaceLayout(makeAbsolutePath(path, workspaceRoot), layoutSettings).pipe(
+      ? resolveProjectWorkspaceLayout(
+          makeAbsolutePath(path, workspaceRoot),
+          layoutSettings,
+          confirmed ? { confirmed } : undefined,
+        ).pipe(
           Effect.provideService(FileSystem.FileSystem, fs),
           Effect.provideService(Path.Path, path),
         )
@@ -282,12 +211,19 @@ const buildScope = Effect.fn("workspace.read-model.build-scope")(function* (deps
 
   // Scanner cells — eagerly enumerate the closed scanner key set.
   const scannerFs = yield* makeScannerFileSystem(fs);
-  // Owned by the canonical scan cell; consumers receive only frozen values.
-  const knowledgeManifestParses = new Map<
-    string,
-    { readonly text: string; readonly parsed: unknown }
-  >();
-  const canonicalScanner = yield* Effect.cached(
+  const search = yield* CurrentDirectoryFacts;
+  const scannerSearch =
+    search?.fileSystem === fs && search.path === path
+      ? { ...search, fileSystem: scannerFs }
+      : undefined;
+  const captureScan = <A, E, R>(read: Effect.Effect<A, E, R>) =>
+    Effect.cached(
+      read.pipe(
+        Effect.provideService(CanonicalNativePath, scannerFs.canonicalPath),
+        Effect.provideService(CurrentDirectoryFacts, scannerSearch),
+      ),
+    );
+  const canonicalScanner = yield* captureScan(
     Result.isFailure(layoutResult)
       ? Effect.succeed<ReadonlyArray<CanonicalExtensionOccurrence>>([])
       : makeCanonicalExtensionsScanner({
@@ -296,32 +232,24 @@ const buildScope = Effect.fn("workspace.read-model.build-scope")(function* (deps
           workspaceRoot,
           diagnostics,
           layout: layoutResult.success,
-          receiveKnowledgeManifestParse: (manifestPath, text, parsed) => {
-            knowledgeManifestParses.set(manifestPath, { text, parsed });
-          },
         }),
   );
-  const knowledgeManifestParse: WorkspaceReadModel["knowledgeManifestParse"] = (
-    manifestPath,
-    text,
-  ) => {
-    const recorded = knowledgeManifestParses.get(manifestPath);
-    return recorded === undefined || recorded.text !== text
-      ? Option.none()
-      : Option.some(freezeWorkspaceValue(recorded.parsed));
-  };
-  const agentDirScanner = yield* Effect.cached(
-    makeAgentDirScanner({
-      nativeDirectoryInputs: deps.nativeDirectoryInputs,
-      fs: scannerFs,
-      path,
-      workspaceRoot,
-      scope,
-      diagnostics,
-      agentRegistry: AGENT_DESCRIPTORS,
-    }),
-  );
-  const mcpConfigScanner = yield* Effect.cached(
+  const agentDirScanner = (type: "skill" | "subagent") =>
+    captureScan(
+      makeAgentDirScanner({
+        type,
+        nativeDirectoryInputs: deps.nativeDirectoryInputs,
+        fs: scannerFs,
+        path,
+        workspaceRoot,
+        scope,
+        diagnostics,
+        agentRegistry: AGENT_DESCRIPTORS,
+      }),
+    );
+  const skillDirectories = yield* agentDirScanner("skill");
+  const subagentDirectories = yield* agentDirScanner("subagent");
+  const mcpConfigScanner = yield* captureScan(
     makeMcpConfigScanner({
       nativeDirectoryInputs: deps.nativeDirectoryInputs,
       fs: scannerFs,
@@ -332,7 +260,7 @@ const buildScope = Effect.fn("workspace.read-model.build-scope")(function* (deps
       agentRegistry: AGENT_DESCRIPTORS,
     }),
   );
-  const agentSettingsScanner = yield* Effect.cached(
+  const agentSettingsScanner = yield* captureScan(
     makeAgentSettingsScanner({
       fs: scannerFs,
       path,
@@ -355,7 +283,7 @@ const buildScope = Effect.fn("workspace.read-model.build-scope")(function* (deps
   const skills = yield* makeSkillExtensionsApi({
     scope,
     loaders,
-    scanners: { canonical: canonicalScanner, agentDir: agentDirScanner },
+    scanners: { canonical: canonicalScanner, agentDir: skillDirectories },
   });
 
   const mcpServers = yield* makeMcpServerExtensionsApi({
@@ -367,7 +295,7 @@ const buildScope = Effect.fn("workspace.read-model.build-scope")(function* (deps
   const subagents = yield* makeSubagentExtensionsApi({
     scope,
     loaders,
-    scanners: { canonical: canonicalScanner, agentDir: agentDirScanner },
+    scanners: { canonical: canonicalScanner, agentDir: subagentDirectories },
   });
 
   const rules = yield* makeRuleExtensionsApi({
@@ -388,10 +316,13 @@ const buildScope = Effect.fn("workspace.read-model.build-scope")(function* (deps
     scanners: { canonical: canonicalScanner },
   });
 
-  // Cached fold of the three scanner cells into the shape agents expects.
+  // Per-agent reports consume both kinds of native directory.
   const observations: Effect.Effect<AgentScannerObservations> = yield* Effect.cached(
     Effect.gen(function* () {
-      const agentDir: ReadonlyArray<AgentDirOccurrence> = yield* agentDirScanner;
+      const agentDir: ReadonlyArray<AgentDirOccurrence> = [
+        ...(yield* skillDirectories),
+        ...(yield* subagentDirectories),
+      ];
       const agentSettings: ReadonlyArray<AgentSettingsOccurrence> = yield* agentSettingsScanner;
       const mcpConfig: ReadonlyArray<McpConfigOccurrence> = yield* mcpConfigScanner;
       return { agentDir, agentSettings, mcpConfig };
@@ -467,10 +398,14 @@ const buildScope = Effect.fn("workspace.read-model.build-scope")(function* (deps
   // Raw-bytes accessor reads from the cached raw cell; absent (`Option.none`)
   // is distinct from unreadable (IO error in the channel).
   const raw: ScopedStateApi["raw"] = (source) =>
-    source === "settings" ? loaders.settingsRaw : loaders.lockfileRaw;
+    source === "settings"
+      ? loaders.settingsRaw.pipe(Effect.map(Option.map(({ path, bytes }) => ({ path, bytes }))))
+      : loaders.lockfileRaw;
 
-  const settingsJson: ScopedStateApi["settingsJson"] = yield* Effect.cached(
-    loaders.settingsRaw.pipe(Effect.map(Option.flatMap(({ bytes }) => parseLooseJson(bytes)))),
+  const settingsJson: ScopedStateApi["settingsJson"] = loaders.settingsRaw.pipe(
+    Effect.flatMap(
+      Option.match({ onNone: () => Effect.succeedNone, onSome: (source) => source.syntax }),
+    ),
   );
 
   const state: ScopedStateApi = {
@@ -496,7 +431,6 @@ const buildScope = Effect.fn("workspace.read-model.build-scope")(function* (deps
     diagnostics: diagnostics.snapshot,
     canonicalExtensions: canonicalScanner,
     layout: Result.isFailure(layoutResult) ? Option.none() : Option.some(layoutResult.success),
-    knowledgeManifestParse,
   } satisfies WorkspaceReadModel;
 });
 

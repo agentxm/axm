@@ -297,19 +297,23 @@ describe("Selected lint filesystem view", () => {
         Effect.provide(lintSelectionLayer(selection)),
       );
       const selectedSettings = nodePath.join(selection.workspaceRoot, "axm.json");
+      let deniedReads = 0;
       const denied = FileSystem.make({
         ...captured,
-        access: (target, options) =>
+        readFile: (target) =>
           target === selectedSettings
-            ? Effect.fail(
-                PlatformError.systemError({
-                  _tag: "PermissionDenied",
-                  module: "FileSystem",
-                  method: "access",
-                  pathOrDescriptor: target,
-                }),
-              )
-            : captured.access(target, options),
+            ? Effect.suspend(() => {
+                deniedReads++;
+                return Effect.fail(
+                  PlatformError.systemError({
+                    _tag: "PermissionDenied",
+                    module: "FileSystem",
+                    method: "readFile",
+                    pathOrDescriptor: target,
+                  }),
+                );
+              })
+            : captured.readFile(target),
       });
       const result = yield* queryLintWorkspace(selection, { strict: false }).pipe(
         Effect.provide(
@@ -327,6 +331,7 @@ describe("Selected lint filesystem view", () => {
         ),
         Effect.result,
       );
+      expect(deniedReads).toBeGreaterThan(0);
       expect(result._tag).toBe("Failure");
       if (result._tag === "Failure") expect(result.failure._tag).toBe("SettingsIoError");
     }).pipe(Effect.scoped, Effect.provide(viewServices));

@@ -7,6 +7,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
+import { NativeResolutionRoot } from "../locations/index.js";
+import { WorkspaceTransactionScope } from "../settlement/index.js";
 import { NativeWriteAuthority } from "../agent-adapters/index.js";
 import { makeWorkspaceTransactionScope, WorkspaceFileWriteLocksLive } from "../settlement/live.js";
 import { WorkspaceLocation } from "../workspace-state/index.js";
@@ -91,6 +93,65 @@ const fixture = Effect.gen(function* () {
 });
 
 describe("captured external native roots", () => {
+  it.effect(
+    "settlement and native writers share one selected root capture and refuse its replacement",
+    () =>
+      Effect.gen(function* () {
+        const f = yield* fixture;
+        const external = f.path.join(f.parent, "previous");
+        yield* f.fs.makeDirectory(f.external);
+        let captures = 0;
+        const counted = FileSystem.make({
+          ...f.fs,
+          lstat: (target) =>
+            Effect.suspend(() => {
+              if (target === f.external) captures++;
+              return f.fs.lstat(target);
+            }),
+        });
+        yield* Effect.gen(function* () {
+          const scope = yield* makeWorkspaceTransactionScope({
+            nativeRoot: f.home,
+            nativeRoots: [f.home, f.external],
+            workspaceDir: f.path.join(f.home, ".axm"),
+            settingsPath: f.path.join(f.home, "axm.json"),
+            lockPath: f.path.join(f.home, "axm.lock"),
+          });
+          expect(captures).toBe(1);
+          const roots = [f.home, f.external];
+          expect(
+            yield* scope.selectedNativeRoots(f.path.join(f.home, ".axm"), roots, f.fs, f.path),
+          ).toBeUndefined();
+          expect(yield* scope.selectedNativeRoots(f.home, roots, counted, f.path)).toBeUndefined();
+          expect(
+            yield* scope.selectedNativeRoots(
+              f.path.join(f.home, ".axm"),
+              [f.home],
+              counted,
+              f.path,
+            ),
+          ).toBeUndefined();
+          expect(
+            yield* scope
+              .selectedNativeRoots(f.path.join(f.home, ".axm"), roots, counted, f.path)
+              .pipe(Effect.provideService(NativeResolutionRoot, f.parent)),
+          ).toBeUndefined();
+          yield* Effect.gen(function* () {
+            const writer = yield* NativeWriteAuthority;
+            expect(captures).toBe(1);
+            yield* f.fs.rename(f.external, external);
+            yield* f.fs.makeDirectory(f.external);
+            expect((yield* writer.protect(f.target.path).pipe(Effect.result))._tag).toBe("Failure");
+            expect(captures).toBeGreaterThan(1);
+            expect(yield* f.fs.readDirectory(f.external)).toEqual([]);
+          }).pipe(
+            Effect.provide(f.authority),
+            Effect.provideService(WorkspaceTransactionScope, scope),
+          );
+        }).pipe(Effect.provideService(FileSystem.FileSystem, counted));
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
   it.effect(
     "expires external native cleanup proof when the owning workspace is copied at the same path",
     () =>

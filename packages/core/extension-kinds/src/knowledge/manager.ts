@@ -11,26 +11,27 @@ import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Ref from "effect/Ref";
 import {
+  runWorkspaceTransaction,
   AcceptedResolutionWriter,
+  WorkspaceOperations,
   contributorSetBlockers,
   contributorSetComplete,
   computeExtensionPathsForLayout,
   observeCanonicalExtensionCapturing,
   capturedManifestFor,
   type DesiredExtensionNode,
-  computePackageContentHash,
+  observePackageContentHash,
   type TreeIntegrity,
   type KnowledgeLockEntry,
   type KnowledgeMap,
   lockEntryToRef,
-  acceptedCanonicalObservation,
-  removableAcceptedCanonicalPath,
+  acceptedCanonicalOwnership,
   isSourcedDesiredExtension,
   type DesiredStateGraph,
   type ResolvedKnowledgeDiscoveryConfig,
   workspaceReadPhaseFor,
-  inspectKnowledgePackageInPhase,
-  CurrentWorkspaceReadPhase,
+  inspectWorkspaceKnowledgePackage,
+  currentWorkspaceReadPhase,
 } from "@agentxm/workspace-kernel/workspace-state";
 
 import { fromFileLocation } from "@agentxm/host-primitives";
@@ -84,6 +85,7 @@ import {
   resolveKnowledgeInstructionEntry,
   captureAgentOutputAuthority,
   withObservedProjectionPlans,
+  observeProjectionPlans,
   withHandedProjectionObservations,
   handedOverCanonicalObservation,
   type NativeRegionSource,
@@ -99,8 +101,11 @@ import {
   makeWorkspaceRelativeSourcePath,
   makeWorkspaceRelativePath,
 } from "@agentxm/extension-model/unstable/path-types";
-import { runWorkspaceTransaction } from "@agentxm/workspace-kernel/settlement";
-import { withSharedGitDiscoveryCheckouts } from "@agentxm/workspace-kernel/sources";
+
+import {
+  readPackageForPlanning,
+  withSharedGitDiscoveryCheckouts,
+} from "@agentxm/workspace-kernel/sources";
 import {
   KNOWLEDGE_SOURCE_DIR,
   type KnowledgeManifest,
@@ -166,6 +171,7 @@ export const KnowledgeManagerLive = Layer.effect(
       Effect.map((phase) => phase?.readers.settings ?? settings),
     );
     const accepted = yield* AcceptedResolutionWriter;
+    const operations = yield* WorkspaceOperations;
     const currentLayout = () => Ref.getUnsafe(location.layout);
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -265,7 +271,7 @@ export const KnowledgeManagerLive = Layer.effect(
             invalid: (detail) => new KnowledgeDefinitionInvalid({ detail }),
           });
           const root = ref.location;
-          const inspected = yield* inspectPackage(root);
+          const inspected = yield* judgeInspection(inspectWorkspaceKnowledgePackage(root));
           return {
             root,
             inspected,
@@ -275,6 +281,9 @@ export const KnowledgeManagerLive = Layer.effect(
         }
         const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "axm-knowledge-package-" });
         const stagedPath = path.join(tempDir, "staged");
+        // The same integrity walk can frame the advisory hash from its selected bytes.
+        // A reuse decision without a walked tree keeps the independent source-hash fallback.
+        let walkedHash: SourceHash | undefined;
         // Reuse is judged against canonicalPath; acquired bytes go to stagedPath.
         const acquired = yield* acquireCanonicalForRef({
           ref,
@@ -284,6 +293,13 @@ export const KnowledgeManagerLive = Layer.effect(
           accepted: yield* lockfile.entry("knowledge", ref.knowledge.name),
           force,
           stage: { baseDir: tempDir, destinationPath: stagedPath },
+          validationFiles: "package-content",
+          validate: (_root, walked) =>
+            walked?.contentHash === undefined
+              ? Effect.void
+              : Effect.map(walked.contentHash, (hash) => {
+                  walkedHash = hash;
+                }),
           ...(observedMismatch === undefined ? {} : { observedMismatch }),
           copyFailure: {
             code: "validation",
@@ -294,14 +310,14 @@ export const KnowledgeManagerLive = Layer.effect(
           return {
             root: canonicalPath,
             inspected: yield* inspectPackage(canonicalPath),
-            sourceHash: yield* provide(computePackageContentHash(canonicalPath)),
+            sourceHash: walkedHash ?? (yield* provide(observePackageContentHash(canonicalPath))),
             treeIntegrity: acquired.treeIntegrity,
             commit: Effect.void,
           };
         }
         const stagedRoot = acquired.packageRoot;
         const inspected = yield* inspectPackage(stagedRoot);
-        const sourceHash = yield* provide(computePackageContentHash(stagedRoot));
+        const sourceHash = walkedHash ?? (yield* provide(observePackageContentHash(stagedRoot)));
         const treeIntegrity = acquired.treeIntegrity;
         // Scoped acquisition is read-only with respect to canonical state. The
         // enclosing workspace transaction alone owns publication and rollback.
@@ -404,7 +420,7 @@ export const KnowledgeManagerLive = Layer.effect(
     /** The read phase and filesystem port an observation reads through. */
     const currentReadPort = Effect.gen(function* () {
       return {
-        phase: yield* CurrentWorkspaceReadPhase,
+        phase: yield* currentWorkspaceReadPhase,
         fileSystem: yield* FileSystem.FileSystem,
       };
     });
@@ -613,12 +629,9 @@ export const KnowledgeManagerLive = Layer.effect(
             const decoded = capturedManifestFor(path, capturedManifest, root, "knowledge");
             const inspection = yield* Effect.result(
               judgeInspection(
-                inspectKnowledgePackageInPhase(
-                  root,
-                  Option.isSome(decoded)
-                    ? inspectKnowledgePackageWithManifest(root, decoded.value)
-                    : inspectKnowledgePackage(root),
-                ),
+                inspectWorkspaceKnowledgePackage(root, {
+                  manifest: Option.getOrUndefined(decoded),
+                }),
               ),
             );
             if (Result.isFailure(inspection)) {
@@ -871,9 +884,19 @@ export const KnowledgeManagerLive = Layer.effect(
       options,
       use,
     ) =>
-      makeKnowledgeProjectionPlan([], options).pipe(
-        Effect.flatMap((plan) => withObservedProjectionPlans([plan], use)),
-      );
+      operations
+        .prepare(
+          "observations",
+          Effect.gen(function* () {
+            const plans = [yield* makeKnowledgeProjectionPlan([], options)];
+            return { plans, observations: yield* observeProjectionPlans(plans) };
+          }),
+        )
+        .pipe(
+          Effect.flatMap(({ plans, observations }) =>
+            withHandedProjectionObservations(plans, observations, use),
+          ),
+        );
     const projectionPlans: KnowledgeManagerService["projectionPlans"] = (options) =>
       observedProjectionPlans(options, (observed) => Effect.succeed(observed.plans));
     const observedPrepareProjection: KnowledgeManagerService["observedPrepareProjection"] = (
@@ -893,7 +916,7 @@ export const KnowledgeManagerLive = Layer.effect(
               Effect.gen(function* () {
                 const source =
                   ref.refType === "registry"
-                    ? (yield* sources.fetch(ref)).directory
+                    ? yield* readPackageForPlanning(sources, ref)
                     : ref.refType === "http"
                       ? (yield* sources.acquireForTransition(ref)).directory
                       : fromFileLocation(ref.location);
@@ -963,7 +986,11 @@ export const KnowledgeManagerLive = Layer.effect(
     // apply's alias reconciliation; the write still re-reads under its lock.
     const applyKnowledgeProjection = observedProjectionPlans(undefined, (observed) =>
       applyObservedInstructionSurfacePlans(observed),
-    ).pipe(Effect.asVoid, Effect.provideService(AcceptedResolutionWriter, accepted));
+    ).pipe(
+      Effect.asVoid,
+      Effect.provideService(AcceptedResolutionWriter, accepted),
+      Effect.provideService(WorkspaceOperations, operations),
+    );
 
     /**
      * Reconcile the discovery region from the projection inputs its sync
@@ -1196,7 +1223,10 @@ export const KnowledgeManagerLive = Layer.effect(
               : observedProjectionPlans(nativeProjection, (observed) =>
                   applyObservedInstructionSurfacePlans(observed, aliases),
                 );
-          yield* apply.pipe(Effect.provideService(AcceptedResolutionWriter, accepted));
+          yield* apply.pipe(
+            Effect.provideService(AcceptedResolutionWriter, accepted),
+            Effect.provideService(WorkspaceOperations, operations),
+          );
         }
         return {
           changed: prepared.length > 0 || discovery.changed,
@@ -1213,16 +1243,16 @@ export const KnowledgeManagerLive = Layer.effect(
       "KnowledgeManager.materializeUninstall",
     )(function* ({ target }) {
       const canonical = yield* provide(
-        acceptedCanonicalObservation({
-          type: "knowledge",
-          name: target.name,
-        }),
+        operations.prepare(
+          "observations",
+          acceptedCanonicalOwnership({ type: "knowledge", name: target.name }),
+        ),
       );
       // Only content the canonical observation ties to accepted ownership is
       // removed; a lock row alone owns nothing on disk.
-      const ownedRoot = removableAcceptedCanonicalPath(canonical);
-      if (Option.isSome(ownedRoot)) {
-        yield* retireCanonicalDirectory(ownedRoot.value);
+      const ownedRoot = Option.getOrUndefined(canonical)?.removablePath;
+      if (ownedRoot !== undefined) {
+        yield* retireCanonicalDirectory(ownedRoot);
       }
       return withdrawn;
     });
@@ -1281,6 +1311,7 @@ export const KnowledgeManagerLive = Layer.effect(
         retained: ({ target }) => materializeDeactivate({ target }),
       }),
       materializeInstall: acquireCanonical,
+      publishedPackageReadOnly: true,
       acquireCanonical,
       /**
        * Every enabled entry's accepted canonical package, read from accepted

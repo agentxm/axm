@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as PlatformError from "effect/PlatformError";
 import { WorkspaceReadModelTest } from "./__fixtures__/test-layer.js";
-import { makeWorkspaceReadModel } from "../index.js";
+import { makeWorkspaceReadModel } from "./service.js";
 
 export const specification = defineSpecification({
   requirement: "workspace-inventory/unreadable-paths-remain-visible",

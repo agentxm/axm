@@ -14,7 +14,9 @@ import { afterEach } from "vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { acquireWorkspaceTransition, runWorkspaceTransaction } from "./index.js";
+import { runWorkspaceTransaction } from "./testing.js";
+import { acquireWorkspaceTransition } from "./index.js";
+
 import { startWorkspaceTransitionProcess } from "./testing/contention-process.js";
 import { makeMemoryTransitionLockWorld, WorkspaceTransactionScopeTest } from "./testing.js";
 

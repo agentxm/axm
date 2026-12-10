@@ -28,18 +28,13 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Path from "effect/Path";
 import type { NativeDirectoryInputs } from "@agentxm/workspace-kernel/locations";
-import { makeAbsolutePath } from "@agentxm/extension-model/unstable/path-types";
 import {
-  AgentRootResolverLive,
-  makeWorkspaceReadModel,
-  WorkspaceReadModelConfig,
   type WorkspaceReadModel,
   USER_WORKSPACE_DIRECTORY,
   packMemberBindings,
   type DesiredStateGraph,
   type LockfileReadError,
   type SettingsReadError,
-  type WorkspaceRootEscape,
   type ActualMcpServer,
   type ActualPack,
   type ActualSkill,
@@ -128,8 +123,7 @@ interface LintWorkspaceView {
 // -----------------------------------------------------------------------------
 
 /**
- * Inspect one Knowledge package, decoding any manifest text and parse the
- * caller hands over in place of reading and parsing the manifest again.
+ * Inspect a Knowledge package using the manifest text observed through the same file accessor.
  */
 type KnowledgePackageInspector = (
   packageRoot: string,
@@ -146,6 +140,8 @@ type KnowledgePackageInspector = (
  * @experimental This API is unstable and may change without notice.
  */
 export interface BuildLintWorkspaceArgs {
+  /** The full workspace report returns managed instructions as well as package findings. */
+  readonly reportInstructions?: true;
   /** Selected packages, including required contributors; omitted for workspace lint. */
   readonly selectsPackage?: (type: ExtensionType, name: string) => boolean;
   readonly nativeDirectoryInputs: NativeDirectoryInputs;
@@ -155,9 +151,7 @@ export interface BuildLintWorkspaceArgs {
   };
   readonly workspaceRoot: string;
   /**
-   * User home directory used by {@link makeWorkspaceReadModel} to validate
-   * the alternate scope's root against `allowedRoot`. Supplied even when
-   * only one scope is queried so root-escape checks stay symmetric.
+   * Home directory anchoring user-scope paths.
    */
   readonly userHome: string;
   readonly scope: "project" | "user";
@@ -188,12 +182,7 @@ export interface BuildLintWorkspaceArgs {
    * workspace rules still see its manifest.
    */
   readonly defersExtensionRules?: (type: ExtensionType, name: string) => boolean;
-  /**
-   * The settings and lockfile cells the read model decides against, when the
-   * caller already owns cells for exactly these roots and this scope. The
-   * read model reads its own fresh documents otherwise.
-   */
-  readonly stateLoaders?: NonNullable<Parameters<typeof makeWorkspaceReadModel>[1]>;
+  readonly readModel: WorkspaceReadModel;
 }
 
 /**
@@ -215,36 +204,19 @@ export interface LintWorkspaceBuild {
 
 /**
  * Build the per-rule `WorkspaceRuleContext` and the flat `LintWorkspaceView`
- * via a single {@link makeWorkspaceReadModel} invocation.
- *
- * `WorkspaceRootEscape` is surfaced in the error channel by the factory when
- * `workspaceRoot` or `userHome` escape the filesystem root.
+ * from the caller's selected workspace read model.
  *
  * @experimental This API is unstable and may change without notice.
  */
 export const buildLintWorkspace = (
   args: BuildLintWorkspaceArgs,
-): Effect.Effect<
-  LintWorkspaceBuild,
-  WorkspaceRootEscape | SettingsReadError | LockfileReadError,
-  NativeEntryRemoval
-> => {
+): Effect.Effect<LintWorkspaceBuild, SettingsReadError | LockfileReadError, NativeEntryRemoval> => {
   const platformLayer = Layer.mergeAll(
     Layer.succeed(FileSystem.FileSystem, args.platform.fs),
     Layer.succeed(Path.Path, args.platform.path),
   );
-  const env = Layer.mergeAll(
-    platformLayer,
-    Layer.succeed(WorkspaceReadModelConfig, {
-      nativeDirectoryInputs: args.nativeDirectoryInputs,
-      projectRoot: makeAbsolutePath(args.platform.path, args.workspaceRoot),
-      userHome: makeAbsolutePath(args.platform.path, args.userHome),
-      allowedRoot: Option.none(),
-    }),
-    AgentRootResolverLive.pipe(Layer.provide(platformLayer)),
-  );
   return Effect.gen(function* () {
-    const readModel = yield* makeWorkspaceReadModel(args.scope, args.stateLoaders);
+    const readModel = args.readModel;
     const axmDir =
       args.scope === "user"
         ? args.platform.path.join(
@@ -258,6 +230,17 @@ export const buildLintWorkspace = (
       args.desiredState === undefined
         ? []
         : packMemberBindings(args.desiredState, args.scope, type);
+    const instructions = yield* makeInstructionAccessor({
+      nativeDirectoryInputs: args.nativeDirectoryInputs,
+      platform: args.platform,
+      workspaceRoot: args.workspaceRoot,
+      scope: args.scope,
+      readModel,
+      gitIndexView: args.gitIndexView === true,
+    });
+    // The report already requires these typed directory entries. Selecting them
+    // before the package view also supplies native-container names from that listing.
+    if (args.reportInstructions) yield* instructions.snapshot;
     const projection = yield* buildLintWorkspaceView({
       platform: args.platform,
       workspaceRoot: args.workspaceRoot,
@@ -272,14 +255,7 @@ export const buildLintWorkspace = (
       subject: { root: args.workspaceRoot, scope: args.scope },
       workspace: readModel,
       axmDirExists: args.platform.fs.exists(axmDir).pipe(Effect.catch(() => Effect.succeed(false))),
-      instructions: yield* makeInstructionAccessor({
-        nativeDirectoryInputs: args.nativeDirectoryInputs,
-        platform: args.platform,
-        workspaceRoot: args.workspaceRoot,
-        scope: args.scope,
-        readModel,
-        gitIndexView: args.gitIndexView === true,
-      }),
+      instructions,
       ...(yield* makeProjectionOutputAccessors({
         platform: args.platform,
         workspaceRoot: args.workspaceRoot,
@@ -294,7 +270,7 @@ export const buildLintWorkspace = (
       displayRoot: args.displayRoot ?? "",
     };
     return { rule, view: projection.view, observedPackages: projection.observedPackages };
-  }).pipe(Effect.provide(env));
+  }).pipe(Effect.provide(platformLayer));
 };
 
 /**
@@ -813,7 +789,7 @@ const populateRuleManifestJson = (
  */
 const populateKnowledgeManifestJson = (
   entries: ReadonlyArray<NamedContext<KnowledgeRuleContext>>,
-  args: Pick<BuildLintWorkspaceViewArgs, "inspectKnowledge" | "platform" | "readModel">,
+  args: Pick<BuildLintWorkspaceViewArgs, "inspectKnowledge" | "platform">,
 ): Effect.Effect<
   ReadonlyArray<NamedContext<KnowledgeRuleContext>>,
   never,
@@ -842,7 +818,6 @@ const populateKnowledgeManifestJson = (
                 onSome: (text) =>
                   args.inspectKnowledge(packageRoot, {
                     manifestText: text,
-                    parsedManifestText: args.readModel.knowledgeManifestParse,
                   }),
               }).pipe(
                 Effect.map((result) => result.inspection),

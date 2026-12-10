@@ -50,6 +50,7 @@
       "entry": [
         "allurerc.ts",
         "benchmarks/**/*.bench.ts",
+        "benchmarks/workspace-observation-probe.ts",
         "scripts/axm-local.ts",
         "specifications/product-goals.ts",
         "tools/architecture/check.mjs",

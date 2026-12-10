@@ -94,7 +94,7 @@ const handleAgentsAddBody = Effect.fn("Agents.add")(function* (args: AgentsAddAr
   // The reconciliation feature plans the steps that realize installed
   // extensions for the resulting membership; the configuration feature
   // applies them inside the membership closure.
-  const materialize = yield* observeUnit(
+  const materialize = observeUnit(
     { id: "materialization", label: "installed extension materialization" },
     SyncWorkspace.planMaterialization({
       selection: { target: Option.none(), types: [] },
@@ -111,7 +111,7 @@ const handleAgentsAddBody = Effect.fn("Agents.add")(function* (args: AgentsAddAr
     args.force ? ["accept-warnings"] : [],
   );
   const resolution = yield* ConfigureAgents.add
-    .previewOrApply(candidate, execution, { steps: materialize.steps })
+    .previewOrApply(candidate, execution, materialize)
     .pipe(Effect.mapError(failureToAppError));
   const outcome = deriveOperationOutcome(resolution);
   const suggestions =

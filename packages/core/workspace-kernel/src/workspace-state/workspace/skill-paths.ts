@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import { extractSkillMetadata, skillDirectoryName } from "@agentxm/extension-content";
+import { readSkillMetadata, skillDirectoryName } from "@agentxm/extension-content";
 import { sanitizeName } from "./extension-name.js";
 /**
  * Centralized skill path computation.
@@ -53,18 +53,35 @@ export const computeSkillPathsForLayout = (
 };
 
 const directoryNameFromContent = (content: Option.Option<string>, packageName: string) =>
-  skillDirectoryName(
-    extractSkillMetadata(Option.getOrElse(content, () => "")).name,
-    sanitizeName(packageName),
-  );
+  Option.isNone(content)
+    ? Effect.succeed(skillDirectoryName(undefined, sanitizeName(packageName)))
+    : readSkillMetadata(content.value).pipe(
+        Effect.map(({ name }) => skillDirectoryName(name, sanitizeName(packageName))),
+      );
 
 /** Read native identity from content; absent content retains a diagnostic fallback. */
-export const readSkillDirectoryName = (contentRoot: string, packageName: string) =>
+export const readSkillDirectoryName = (
+  contentRoot: string,
+  packageName: string,
+  receiveBytes?: (bytes: Uint8Array) => void,
+) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const content = yield* readFileStringIfPresent(fs, path.join(contentRoot, "SKILL.md"));
-    return directoryNameFromContent(content, packageName);
+    const source =
+      receiveBytes === undefined
+        ? fs
+        : {
+            readFileString: (file: string) =>
+              fs.readFile(file).pipe(
+                Effect.map((bytes) => {
+                  receiveBytes(bytes);
+                  return new TextDecoder().decode(bytes);
+                }),
+              ),
+          };
+    const content = yield* readFileStringIfPresent(source, path.join(contentRoot, "SKILL.md"));
+    return yield* directoryNameFromContent(content, packageName);
   });
 
 /**
@@ -77,7 +94,7 @@ export const skillDirectoryNameFromRead = (
   packageName: string,
 ): Effect.Effect<string, PlatformError> =>
   Result.isSuccess(outcome)
-    ? Effect.succeed(directoryNameFromContent(Option.some(outcome.success), packageName))
+    ? directoryNameFromContent(Option.some(outcome.success), packageName)
     : isNotFound(outcome.failure)
-      ? Effect.succeed(directoryNameFromContent(Option.none(), packageName))
+      ? directoryNameFromContent(Option.none(), packageName)
       : Effect.fail(outcome.failure);

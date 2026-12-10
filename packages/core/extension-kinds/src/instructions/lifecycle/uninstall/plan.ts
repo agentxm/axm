@@ -22,10 +22,7 @@ import {
   installRefused,
   type OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
-import {
-  DesiredStateReader,
-  type RuleExtensionTarget,
-} from "@agentxm/workspace-kernel/workspace-state";
+import { type RuleExtensionTarget } from "@agentxm/workspace-kernel/workspace-state";
 
 /** One rule removal. */
 export interface RuleUninstallIntent {
@@ -67,9 +64,8 @@ export const planRuleUninstall: (
   OperationRefused,
   InstallStepRequirements | RuleManager
 > = Effect.fnUntraced(function* (intent: RuleUninstallIntent) {
-  const desiredState = yield* DesiredStateReader;
   const ruleManager = yield* RuleManager;
-  const retentionPolicy = makeWorkspaceRetentionPolicy(desiredState, kernelFailureToStepFailure);
+  const retentionPolicy = makeWorkspaceRetentionPolicy(kernelFailureToStepFailure);
   return {
     _tag: "Plan",
     name: "Uninstall rule",

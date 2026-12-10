@@ -12,7 +12,8 @@ import {
   type NativeLocationOutcome,
 } from "../locations/index.js";
 import {
-  DesiredStateReader,
+  LockfileReader,
+  SettingsReader,
   readSkillDirectoryName,
   WorkspaceLocation,
   type ConfiguredAgentOutcomesRequest,
@@ -29,15 +30,14 @@ export const observeConfiguredSkillLocations = (request: ConfiguredAgentOutcomes
     const path = yield* Path.Path;
     const fs = yield* FileSystem.FileSystem;
     const agents = yield* (yield* CodingAgentRepository).all;
-    const desired = request.readers?.desired ?? (yield* DesiredStateReader);
-    const evaluation = yield* desired.evaluate();
+    const locks = request.readers?.locks ?? (yield* LockfileReader);
+    const settings = request.readers?.settings ?? (yield* SettingsReader);
     const sourcesByName = deriveSkillOutputSources(
       {
         path,
         layout: yield* Ref.get(location.layout),
-        acceptedResolutions: evaluation.inputs.acceptedResolutions,
-        desired: evaluation.graph,
-        settings: evaluation.inputs.settings,
+        accepted: yield* locks.entries("skill"),
+        configured: yield* settings.entries("skill"),
       },
       request.rows.length === 1 ? request.rows[0]?.name : undefined,
     );
@@ -63,6 +63,7 @@ export const observeConfiguredSkillLocations = (request: ConfiguredAgentOutcomes
         ),
     )).flat();
     const locations = yield* captureNativeLocationSet({
+      workspaceRoot: location.baseDir,
       entries: namedRows.flatMap((row) => [
         path.join(location.baseDir, ".agents/skills", row.directoryName),
         ...readers.map((reader) => path.join(reader.path, row.directoryName)),
@@ -78,19 +79,7 @@ export const observeConfiguredSkillLocations = (request: ConfiguredAgentOutcomes
       kind: "skill" as const,
       location,
     }));
-    // Readers that share a location, and links that share a source, name the
-    // same SKILL.md; nothing writes during this call, so each exact path is
-    // probed once. Only a successful probe is kept: a failure ends the call.
-    const skillFilePresence = new Map<string, boolean>();
-    const skillFilePresent = (directory: string) =>
-      Effect.gen(function* () {
-        const file = path.join(directory, "SKILL.md");
-        const known = skillFilePresence.get(file);
-        if (known !== undefined) return known;
-        const present = yield* fs.exists(file);
-        skillFilePresence.set(file, present);
-        return present;
-      });
+    const skillFilePresent = (directory: string) => fs.exists(path.join(directory, "SKILL.md"));
     const results = new Map<string, ConfiguredExtensionObservation>();
     for (const row of namedRows) {
       const sources = yield* Effect.forEach(sourcesByName[row.name] ?? [], locations.referent);
@@ -103,8 +92,8 @@ export const observeConfiguredSkillLocations = (request: ConfiguredAgentOutcomes
         const target = path.join(reader.path, row.directoryName);
         const address = yield* locations.entry(target);
         if (
-          (address.kind !== "absent" &&
-            (address.kind === "symlink" || (yield* skillFilePresent(target)))) ||
+          address.kind === "symlink" ||
+          (address.kind === "directory" && (yield* skillFilePresent(target))) ||
           (row.targetState !== "absent" &&
             request.agentIds.includes(reader.agentId) &&
             reader.declaration.role === "primary")
@@ -117,13 +106,17 @@ export const observeConfiguredSkillLocations = (request: ConfiguredAgentOutcomes
           let mechanism: NativeLocationOutcome["mechanism"] =
             address.kind === "symlink" ? "symlink" : undefined;
           let owned = sources.includes(address.entryPath);
-          let current = owned && (yield* skillFilePresent(address.entryPath));
+          let current =
+            owned && address.kind === "directory" && (yield* skillFilePresent(address.entryPath));
           if (address.kind === "symlink" && address.linkTarget !== undefined) {
             const immediate = yield* locations.entry(
               path.resolve(path.dirname(address.entryPath), address.linkTarget),
             );
             owned = immediate.kind !== "symlink" && sources.includes(immediate.entryPath);
-            current = owned && (yield* skillFilePresent(immediate.entryPath));
+            current =
+              owned &&
+              immediate.kind === "directory" &&
+              (yield* skillFilePresent(immediate.entryPath));
           } else if (address.kind === "directory" && !owned) {
             const receipt = yield* readCopiedDirectory(address.entryPath);
             if (Option.isSome(receipt)) mechanism = "copied-directory";

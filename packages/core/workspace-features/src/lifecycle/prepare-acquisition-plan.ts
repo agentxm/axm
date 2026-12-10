@@ -20,6 +20,7 @@ import {
   observeInstructions,
 } from "@agentxm/workspace-kernel/projection";
 import {
+  type WorkspaceOperations,
   acceptedLockedCanonicalPath,
   acceptedLockedResolutionRef,
   DesiredStateReader,
@@ -122,6 +123,7 @@ export const prepareAcquisitionPlan = <R>(
                     });
                   const offersOtherContent = (accepted: Option.Option<ExtensionRef>) =>
                     Option.isNone(accepted) ||
+                    accepted.value.refType !== "registry" ||
                     sourceRefContentKey(accepted.value) !== sourceRefContentKey(ref);
                   // An observation the planner made of exactly this package in
                   // this phase decides as observing it again would.
@@ -249,7 +251,9 @@ export const prepareAcquisitionPlan = <R>(
     const acceptedWriter = yield* AcceptedResolutionWriter;
     const conversion = yield* StepFailureConversion;
     const location = yield* WorkspaceLocation;
-    const grouped: Plan<R | FileSystem.FileSystem | Path.Path | WorkspaceTransactionScope> = {
+    const grouped: Plan<
+      R | FileSystem.FileSystem | Path.Path | WorkspaceOperations | WorkspaceTransactionScope
+    > = {
       ...gated,
       jobs: yield* Effect.forEach(gated.jobs, (job) =>
         groupRetainedPackageSteps({

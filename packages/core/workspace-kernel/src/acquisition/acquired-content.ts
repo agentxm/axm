@@ -12,7 +12,10 @@ import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/
 import type { ExtensionFiles } from "@agentxm/extension-model/unstable/sources/source-host-provider";
 import type { StepFailure } from "../operations/index.js";
 import { PackageMaterializationFailed } from "./errors.js";
-import { gitTransportContextFingerprint } from "./git-transport-context.js";
+import {
+  gitTransportContextFingerprint,
+  selectedGitTransportFingerprint,
+} from "./git-transport-context.js";
 
 import type { RegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 export interface RegistryContentIdentity {
@@ -51,7 +54,7 @@ const registryRefContentKey = (
   });
 
 /** Distinguish sources by the immutable selection and its origin. */
-export const sourceRefContentKey = (ref: ExtensionRef): string => {
+const contentKeyFor = (ref: ExtensionRef, transport: () => string): string => {
   switch (ref.refType) {
     case "registry":
       return registryRefContentKey(ref);
@@ -69,7 +72,7 @@ export const sourceRefContentKey = (ref: ExtensionRef): string => {
       return JSON.stringify([
         "git",
         ref.source.url.href,
-        gitTransportContextFingerprint(),
+        transport(),
         ref.gitCommitSha,
         ref.gitTreeSha,
         ref.distribution?.packageRoot ?? ref.sourcePath ?? ".",
@@ -87,6 +90,15 @@ export const sourceRefContentKey = (ref: ExtensionRef): string => {
       return JSON.stringify(["workspace", ref.location, ref.type, ref.name]);
   }
 };
+
+export const sourceRefContentKey = (ref: ExtensionRef): string =>
+  contentKeyFor(ref, gitTransportContextFingerprint);
+
+/** Only a Git selection needs an inherited transport fingerprint. */
+export const observeSourceRefContentKey = (ref: ExtensionRef) =>
+  ref.refType === "git-hosted"
+    ? Effect.map(selectedGitTransportFingerprint, (digest) => contentKeyFor(ref, () => digest))
+    : Effect.succeed(sourceRefContentKey(ref));
 
 export interface AcquiredContentService {
   /** Bounded by the candidate's selected source packages; discarded after execution. */
@@ -111,7 +123,7 @@ export const recordMaterializedPackage = (
     const acquired = yield* Effect.serviceOption(AcquiredContent);
     const cache = Option.isSome(acquired) ? acquired.value.materializedPackages : undefined;
     if (cache === undefined) return;
-    const key = JSON.stringify([sourceRefContentKey(ref), destination]);
+    const key = JSON.stringify([yield* observeSourceRefContentKey(ref), destination]);
     yield* Ref.update(cache, (current) => new Map(current).set(key, integrity));
   });
 
@@ -172,7 +184,7 @@ export const acquiredFilesForRef = (
   Effect.gen(function* () {
     if (ref.refType === "workspace") return Option.none();
     const captured = yield* acquiredContentForKey(
-      sourceRefContentKey(ref),
+      yield* observeSourceRefContentKey(ref),
       `${ref.type} ${ref.name}`,
       retrieval,
     );

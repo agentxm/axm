@@ -4,6 +4,12 @@ import * as nodePath from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { afterEach } from "vitest";
+import { FileSystemRecorder } from "@agentxm/test-support";
+import {
+  observePackageContentHash,
+  workspaceQuery,
+} from "@agentxm/workspace-kernel/workspace-state";
+import { recordingAuthoringWorkspaceLayer } from "../test-support/recording-authoring-workspace.js";
 
 import {
   seedAcceptedRegistryResolution,
@@ -72,6 +78,41 @@ describe("Adopt refuses a workspace changed after prepare", () => {
         });
       return { packageRoot, fqn: `@acme/${row.plural}/review` };
     });
+
+  it.effect.each([
+    { mode: "in-place", second: false },
+    { mode: "in-place", second: true },
+    { mode: "move", second: false },
+    { mode: "move", second: true },
+  ] as const)(
+    "package digest and adoption share source work ($mode, second demand $second)",
+    ({ mode, second }) => {
+      const created = workspace();
+      return Effect.gen(function* () {
+        const { packageRoot, fqn } = yield* arrange(created, mode);
+        const recorder = yield* FileSystemRecorder;
+        const payload = nodePath.join(packageRoot, "notes.txt");
+        const manifest = nodePath.join(packageRoot, "rule.json");
+        recorder.reset();
+        const candidate = yield* workspaceQuery(
+          Effect.gen(function* () {
+            if (second) yield* observePackageContentHash(packageRoot);
+            return yield* AdoptExtension.prepare({ fqn, nonInteractive: true });
+          }),
+        );
+        // Both forms commit to the package observed by the adoption decision.
+        expect(recorder.contentReads(payload)).toBe(1);
+        expect(recorder.contentReads(manifest)).toBe(1);
+        const settings = created.read("axm.json");
+        nodeFs.writeFileSync(manifest, "{ replaced manifest");
+        const resolution = yield* AdoptExtension.previewOrApply(candidate, applyExecution);
+        expect(resolution.blocking ?? resolution.failure).toBeDefined();
+        expect(resolution.units.filter((unit) => unit.state === "committed")).toHaveLength(0);
+        expect(nodeFs.readFileSync(manifest, "utf8")).toBe("{ replaced manifest");
+        expect(created.read("axm.json")).toBe(settings);
+      }).pipe(Effect.provide(recordingAuthoringWorkspaceLayer(created)));
+    },
+  );
 
   const outcomeOf = (
     created: AuthoringWorkspace,

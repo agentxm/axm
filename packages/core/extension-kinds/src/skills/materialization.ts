@@ -13,10 +13,13 @@ import { fromFileLocation } from "@agentxm/host-primitives";
 import * as Path from "effect/Path";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import { PlatformError } from "effect/PlatformError";
 import {
   assertNativeMutationWithinRoots,
-  assertNoPhysicalOverlap,
+  concurrentNativeEntryReads,
+  type ConcurrentNativeEntryReader,
+  assertResolvedNoPhysicalOverlap,
   resolveNativeEntry,
   resolveNativeReferent,
   NativeLocationError,
@@ -28,9 +31,11 @@ import {
   copiedDirectoryCanReplaceWith,
   readCopiedDirectory,
   readCopiedDirectoryAt,
-  retireCopiedDirectory,
 } from "@agentxm/workspace-kernel/locations";
-import { NativeWriteAuthority } from "@agentxm/workspace-kernel/agent-adapters";
+import {
+  NativeWriteAuthority,
+  prepareNativeParentDirectories,
+} from "@agentxm/workspace-kernel/agent-adapters";
 import { SkillActivationUnsupported, SkillMaterializationFailed } from "./errors.js";
 import { acquireCanonicalForRef } from "@agentxm/workspace-kernel/materialization";
 import {
@@ -40,6 +45,7 @@ import {
   computeSkillPathsForLayout,
   type SkillPathSource,
   type WorkspaceLayout,
+  type WalkedFileText,
   createSymlink,
 } from "@agentxm/workspace-kernel/workspace-state";
 import type {
@@ -49,7 +55,7 @@ import type {
 import {
   protectWorkspacePath,
   recordFootprint,
-  retireWorkspacePath,
+  retireCopiedDirectory,
 } from "@agentxm/workspace-kernel/settlement";
 import {
   validateAxmSkillCandidate,
@@ -81,16 +87,27 @@ const materializeFromDisk = (
     );
     yield* validatePathSafety(pathService, baseDir, canonicalPath);
     const packageRoot = yield* acquiredDirectoryForRef(ref, fromFileLocation(ref.location));
-    const sourceSkillPath =
-      ref.portable === true
-        ? pathService.join(packageRoot, ref.distribution?.componentPath ?? ".")
-        : pathService.join(packageRoot, "src");
-    yield* validateAxmSkillCandidate({
-      ref,
-      packageRoot,
-      skillSourcePath: sourceSkillPath,
-    });
+    const bodyPath = pathService.join(skillSrcPath, "SKILL.md");
+    const bodyEntry = pathService
+      .relative(canonicalPath, bodyPath)
+      .split(pathService.sep)
+      .join("/");
+    const validate = (root: string, observedText?: WalkedFileText) =>
+      validateAxmSkillCandidate({
+        ref,
+        packageRoot: root,
+        skillSourcePath: pathService.dirname(pathService.join(root, bodyEntry)),
+        ...(observedText === undefined ? {} : { observedText }),
+      }).pipe(Effect.asVoid);
     const acquired = yield* acquireCanonicalForRef({
+      validationFiles: ["skill.json", bodyEntry],
+      validate: (root, observedText) =>
+        // Reusing a canonical tree never copies its current source. Both selections must still pass.
+        (root === canonicalPath && pathService.resolve(packageRoot) !== pathService.resolve(root)
+          ? validate(packageRoot)
+          : Effect.void
+        ).pipe(Effect.andThen(validate(root, observedText))),
+      publicationReadback: { bytes: [bodyEntry] },
       ref,
       type: "skill",
       baseDir,
@@ -103,8 +120,17 @@ const materializeFromDisk = (
         detail: (target) => `Failed to copy skill files to ${target}`,
       },
       external: { reuse: true },
-    });
-    return { skillSrcPath, treeIntegrity: acquired.treeIntegrity };
+    }).pipe(
+      // A source that cannot be copied still reports the original compatibility refusal.
+      Effect.tapErrorTag("PackageCopyFailed", () => validate(packageRoot)),
+    );
+    const body = acquired.publishedFiles?.get(bodyEntry);
+    const materialized: MaterializedSkillCanonical = {
+      skillSrcPath,
+      treeIntegrity: acquired.treeIntegrity,
+      ...(body === undefined ? {} : { publishedFiles: new Map([["SKILL.md", body]]) }),
+    };
+    return { materialized, skillMd: publishedSkillBody(bodyPath, body) };
   });
 
 const materializeRegistry = (
@@ -144,8 +170,11 @@ const materializeRegistry = (
           code: "internal",
           detail: (target) => `Failed to copy skill files to ${target}`,
         },
-        validate: (stagingPath) =>
+        validationFiles: ["skill.json", "src/SKILL.md"],
+        publicationReadback: { bytes: ["skill.json", "src/SKILL.md"] },
+        validate: (stagingPath, observedText) =>
           validateAxmSkillCandidateReadingSkillMd({
+            ...(observedText === undefined ? {} : { observedText }),
             ref,
             packageRoot: stagingPath,
             skillSourcePath: pathService.join(stagingPath, "src"),
@@ -161,10 +190,16 @@ const materializeRegistry = (
       const materialized: MaterializedSkillCanonical = {
         skillSrcPath,
         treeIntegrity: acquired.treeIntegrity,
+        ...(acquired.publishedFiles === undefined
+          ? {}
+          : { publishedFiles: acquired.publishedFiles }),
       };
+      const body = acquired.publishedFiles?.get("src/SKILL.md");
       return {
         materialized,
-        skillMd: acquired.reused ? Option.fromUndefinedOr(validatedSkillMd) : Option.none(),
+        skillMd: acquired.reused
+          ? Option.fromUndefinedOr(validatedSkillMd)
+          : publishedSkillBody(pathService.join(skillSrcPath, "SKILL.md"), body),
       };
     }),
   );
@@ -192,6 +227,7 @@ export type CanonicalReuseContext = {
 };
 
 interface MaterializedSkillCanonical {
+  readonly publishedFiles?: ReadonlyMap<string, Uint8Array>;
   readonly skillSrcPath: string;
   readonly treeIntegrity?: TreeIntegrity;
 }
@@ -201,12 +237,20 @@ type ValidatedSkillMd = Effect.Success<
   ReturnType<typeof validateAxmSkillCandidateReadingSkillMd>
 >["skillMd"];
 
+const publishedSkillBody = (
+  path: string,
+  bytes: Uint8Array | undefined,
+): Option.Option<ValidatedSkillMd> =>
+  bytes === undefined
+    ? Option.none()
+    : Option.some({ path, outcome: Result.succeed(new TextDecoder().decode(bytes)) });
+
 const defaultReuse = { force: false, accepted: Option.none<SkillLockEntry>() };
 
 /**
  * Materialize the canonical tree, with the SKILL.md read its compatibility
  * check made when nothing is written after that check: an authored package's
- * own source, or a reused Registry tree. A copied or fetched tree reports none.
+ * own source, a reused Registry tree, or the newly published bytes read back by its journal.
  */
 export const materializeSkillCanonicalReadingSkillMd = (args: {
   readonly ref: SkillExtensionRef;
@@ -225,11 +269,6 @@ export const materializeSkillCanonicalReadingSkillMd = (args: {
         args.baseDir,
         args.layout,
         args.reuse ?? defaultReuse,
-      ).pipe(
-        Effect.map((materialized) => ({
-          materialized,
-          skillMd: Option.none<ValidatedSkillMd>(),
-        })),
       );
     case "registry":
       return materializeRegistry(
@@ -265,8 +304,30 @@ const unsupportedSymlink = (cause: unknown): boolean => {
   );
 };
 
+/** Join a still-running read for projections of the same Skill. A completed
+ * resolution and a different native port both require their own inspection. */
+export const skillPlacementSource = (
+  canonicalSkillSrcPath: string,
+  targetCount: number,
+  nativeRoots: readonly string[],
+): Effect.Effect<
+  Pick<SkillAgentArtifactArgs, "canonicalSkillSrcPath" | "readNativeEntry">,
+  never,
+  FileSystem.FileSystem | Path.Path
+> =>
+  Effect.gen(function* () {
+    if (targetCount < 2) return { canonicalSkillSrcPath };
+    const readNativeEntry = yield* concurrentNativeEntryReads([
+      canonicalSkillSrcPath,
+      ...nativeRoots,
+    ]);
+    return { canonicalSkillSrcPath, readNativeEntry };
+  });
+
 interface SkillAgentArtifactArgs {
   readonly canonicalSkillSrcPath: string;
+  /** Concurrent projections of this source may join its currently running inspection. */
+  readonly readNativeEntry?: ConcurrentNativeEntryReader | undefined;
   readonly requiresPackageContext?: boolean;
   readonly previousCanonicalSkillSrcPaths?: ReadonlyArray<string>;
   readonly targetDir: string;
@@ -289,7 +350,7 @@ export const inspectSkillAgentArtifact = (
     readonly rootResolutions: Effect.Success<
       ReturnType<typeof assertNativeMutationWithinRoots>
     >["rootResolutions"];
-    readonly source: string;
+    readonly sourceAddress: NativeEntryAddress;
   },
 ) =>
   Effect.gen(function* () {
@@ -301,43 +362,68 @@ export const inspectSkillAgentArtifact = (
       "entry",
       args.baseDir,
       undefined,
-      observed?.rootResolutions,
+      observed?.rootResolutions ?? args.readNativeEntry,
     );
-    const source = observed?.source ?? (yield* resolveNativeReferent(args.canonicalSkillSrcPath));
+    const immediatePath =
+      address.kind === "symlink" && address.linkTarget !== undefined
+        ? path.resolve(path.dirname(address.entryPath), address.linkTarget)
+        : undefined;
+    const canonical = path.resolve(args.canonicalSkillSrcPath);
+    const readSource = (
+      args.readNativeEntry
+        ? Effect.map(args.readNativeEntry(canonical), (found) => found.address)
+        : resolveNativeEntry(canonical)
+    ).pipe(Effect.withSpan("axm.skill.inspect-proposed-source"));
+    const immediate =
+      immediatePath === undefined
+        ? undefined
+        : yield* immediatePath === canonical ? readSource : resolveNativeEntry(immediatePath);
+    // Resolve the selected source once. Its entry identity and physical path are
+    // both needed if ownership permits this output to be written.
+    const sourceAddress =
+      observed?.sourceAddress ??
+      (immediatePath === canonical ? immediate : undefined) ??
+      (yield* readSource);
+    const source = sourceAddress.referentPath ?? (yield* resolveNativeReferent(canonical));
     // An authored source already occupies this physical entry. Never copy it onto itself.
     if (address.entryPath === source)
       return {
         address,
         source,
+        sourceAddress,
         rootResolutions,
         state: "current" as const,
         ownedPreviousLink: false,
       };
     let ownedPreviousLink = false;
-    const previousSources = yield* Effect.forEach(
-      args.previousCanonicalSkillSrcPaths ?? [],
-      resolveNativeReferent,
-    );
-    if (address.kind === "symlink" && address.linkTarget !== undefined) {
-      const immediate = yield* resolveNativeEntry(
-        path.resolve(path.dirname(address.entryPath), address.linkTarget),
-      );
+    const wasPreviousSource = (target: string) =>
+      Effect.gen(function* () {
+        for (const previous of new Set(args.previousCanonicalSkillSrcPaths)) {
+          const selected =
+            path.resolve(previous) === canonical ? source : yield* resolveNativeReferent(previous);
+          if (selected === target) return true;
+        }
+        return false;
+      });
+    if (immediate !== undefined) {
       if (immediate.entryPath === source && immediate.kind !== "symlink")
         return {
           address,
           source,
+          sourceAddress,
           rootResolutions,
           state: "current" as const,
           ownedPreviousLink: false,
         };
       ownedPreviousLink =
-        previousSources.includes(immediate.entryPath) && immediate.kind !== "symlink";
+        immediate.kind !== "symlink" && (yield* wasPreviousSource(immediate.entryPath));
     }
     // The admission just resolved this entry; only other paths were read since.
     if (!args.requiresPackageContext && (yield* copiedDirectoryIsCurrentAt(address, source)))
       return {
         address,
         source,
+        sourceAddress,
         rootResolutions,
         state: "current" as const,
         ownedPreviousLink: false,
@@ -350,7 +436,7 @@ export const inspectSkillAgentArtifact = (
           : yield* readCopiedDirectoryAt(address);
       if (
         Option.isNone(receipt) ||
-        (receipt.value.source !== source && !previousSources.includes(receipt.value.source))
+        (receipt.value.source !== source && !(yield* wasPreviousSource(receipt.value.source)))
       ) {
         return yield* new SkillMaterializationFailed({
           detail: `Preserved unowned skill artifact at ${agentSkillPath}${address.referentPath === undefined ? "" : ` (resolved target: ${address.referentPath})`}. No accepted source link or copy receipt proves ownership. Preserve the target content, then have its owner move this entry outside agent skill discovery directories without deleting its target. Review every other link to that target before retrying installation${args.sanitizedName === "axm" ? " with axm skills install @agentxm/skills/axm --bundled --preview (add --user for user scope)" : ""}. --replace-unrecorded does not authorize replacing this unowned artifact.`,
@@ -364,8 +450,17 @@ export const inspectSkillAgentArtifact = (
           cause: undefined,
         });
     }
-    yield* assertNoPhysicalOverlap(source, address.entryPath);
-    return { address, source, rootResolutions, state: "ready" as const, ownedPreviousLink };
+    const physicalSource =
+      sourceAddress.kind === "symlink" ? yield* resolveNativeEntry(source) : sourceAddress;
+    yield* assertResolvedNoPhysicalOverlap(address.entryPath, physicalSource, address);
+    return {
+      address,
+      source,
+      sourceAddress,
+      rootResolutions,
+      state: "ready" as const,
+      ownedPreviousLink,
+    };
   });
 
 export const ensureSkillAgentArtifact = (args: SkillAgentArtifactArgs) =>
@@ -378,7 +473,7 @@ export const ensureSkillAgentArtifact = (args: SkillAgentArtifactArgs) =>
     if (address.kind !== "absent" && !ownedPreviousLink) {
       // A copied projection is updated only through its bounded receipt, never recursive deletion.
       yield* protectWorkspacePath(address.entryPath);
-      yield* retireCopiedDirectory(address.entryPath, retireWorkspacePath);
+      yield* retireCopiedDirectory(address.entryPath);
       yield* recordFootprint({ path: address.entryPath, change: "modified" });
       const remaining = yield* resolveNativeEntry(address.entryPath);
       if (remaining.kind !== "absent") {
@@ -392,12 +487,12 @@ export const ensureSkillAgentArtifact = (args: SkillAgentArtifactArgs) =>
       path: address.entryPath,
       unit: JSON.stringify(["skill-parent-directories", address.entryPath]),
     };
-    const capture = yield* authority.captureCreatedDirectories({
+    const recordDirectories = yield* prepareNativeParentDirectories(authority, {
       ...parentTarget,
       eligible: args.nativeInsertionEligible,
     });
-    const createdDirectories = yield* authority.createParentDirectories(address.entryPath);
     yield* createSymlink({ target: source, link: address.entryPath }).pipe(
+      Effect.withSpan("axm.skill.publish-selected-link"),
       Effect.catchTag("SymlinkCreationError", (error) =>
         Effect.gen(function* () {
           if (error.step !== "symlink" || !unsupportedSymlink(error.cause)) return yield* error;
@@ -450,7 +545,7 @@ export const ensureSkillAgentArtifact = (args: SkillAgentArtifactArgs) =>
         }),
       ),
     );
-    yield* authority.recordCreatedDirectories({ capture, createdDirectories });
+    yield* recordDirectories;
     return address.kind === "absent" ? ("created" as const) : ("updated" as const);
   }).pipe(
     Effect.mapError((cause) =>
@@ -495,7 +590,7 @@ const retireOwnedCopy = (entryPath: string) =>
   Effect.gen(function* () {
     const authority = yield* NativeWriteAuthority;
     yield* protectWorkspacePath(entryPath);
-    if (yield* retireCopiedDirectory(entryPath, retireWorkspacePath))
+    if (yield* retireCopiedDirectory(entryPath))
       yield* recordFootprint({ path: entryPath, change: "modified" });
     yield* authority.retireCreatedDirectories(parentDirectoriesTarget(entryPath));
   });

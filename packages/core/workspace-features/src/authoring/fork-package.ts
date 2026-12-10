@@ -12,6 +12,7 @@ import {
 } from "./authored-package-errors.js";
 import {
   ManifestIdentitySchema,
+  readManifestJsonSyntax,
   manifestSchemaForType,
   type ManifestIdentity,
 } from "@agentxm/extension-content";
@@ -40,23 +41,24 @@ export interface ForkExtensionPackageArgs {
 
 const readJson = (
   filePath: string,
-): Effect.Effect<unknown, ForkPackageInvalid, FileSystem.FileSystem> =>
+): Effect.Effect<{ raw: unknown; bytes: Uint8Array }, ForkPackageInvalid, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const text = yield* fs
-      .readFileString(filePath)
+    const bytes = yield* fs
+      .readFile(filePath)
       .pipe(
         Effect.mapError(
           (cause) =>
             new ForkPackageInvalid({ detail: `Manifest could not be read: ${filePath}`, cause }),
         ),
       );
-    return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(text).pipe(
+    const raw = yield* readManifestJsonSyntax(new TextDecoder().decode(bytes), filePath).pipe(
       Effect.mapError(
         (cause) =>
           new ForkPackageInvalid({ detail: `Manifest contains invalid JSON: ${filePath}`, cause }),
       ),
     );
+    return { raw, bytes };
   });
 
 const validateSourceIdentity = (
@@ -77,7 +79,10 @@ const validateSourceIdentity = (
  * observed so the copy that immediately follows need not list the tree or read
  * its links again.
  */
-const validateContainedSymlinks = (sourceRoot: string) =>
+const validateContainedSymlinks = (
+  sourceRoot: string,
+  manifest: { relativePath: string; bytes: Uint8Array },
+) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -126,7 +131,7 @@ const validateContainedSymlinks = (sourceRoot: string) =>
         }),
       { concurrency: 16 },
     );
-    return yield* observeCopySource(sourceRoot, listing);
+    return yield* observeCopySource(sourceRoot, listing, manifest);
   });
 
 /**
@@ -166,7 +171,7 @@ export const forkExtensionPackage = (
       args.sourceDir,
       manifestFilenameForType(args.sourceIdentity.type),
     );
-    const raw = yield* readJson(sourceManifestPath).pipe(
+    const { raw, bytes } = yield* readJson(sourceManifestPath).pipe(
       Effect.provideService(FileSystem.FileSystem, fs),
     );
     const identity = yield* Schema.decodeUnknownEffect(ManifestIdentitySchema)(raw).pipe(
@@ -186,7 +191,10 @@ export const forkExtensionPackage = (
     }
     // The walk's observation lives only for the copy that immediately follows
     // it; nothing writes the source in between.
-    const sourceObservation = yield* validateContainedSymlinks(args.sourceDir).pipe(
+    const sourceObservation = yield* validateContainedSymlinks(args.sourceDir, {
+      relativePath: path.basename(sourceManifestPath),
+      bytes,
+    }).pipe(
       Effect.provideService(FileSystem.FileSystem, fs),
       Effect.provideService(Path.Path, path),
     );

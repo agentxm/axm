@@ -78,7 +78,7 @@ const malformed = (message: string, entry?: string) =>
   });
 
 const bytesEqual = (left: Uint8Array, right: Uint8Array) =>
-  left.length === right.length && left.every((byte, index) => byte === right[index]);
+  left.byteLength === right.byteLength && Buffer.compare(left, right) === 0;
 
 /**
  * Locate the one end-of-central-directory record whose comment ends exactly at
@@ -672,6 +672,11 @@ export class ValidatedArchive {
 
   get byteLength(): number {
     return this.#bytes.byteLength;
+  }
+
+  /** Compare a rebuilt archive with the admitted bytes without copying or exposing either buffer. */
+  matchesBytes(current: Uint8Array): boolean {
+    return bytesEqual(this.#bytes, current);
   }
 
   copyBytes(): Uint8Array {

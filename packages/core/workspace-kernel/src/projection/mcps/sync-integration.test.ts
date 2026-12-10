@@ -86,7 +86,11 @@ const entryForTransports = (transports: ReadonlyArray<string>): McpServerEntry =
 const withNode = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
     Effect.provide(
-      Layer.mergeAll(NodeServices.layer, NativeWriteAuthorityPermissive, CanonicalNativePathLive),
+      Layer.mergeAll(
+        NodeServices.layer,
+        NativeWriteAuthorityPermissive,
+        Layer.provide(CanonicalNativePathLive, NodeServices.layer),
+      ),
     ),
   );
 

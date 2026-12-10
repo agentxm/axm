@@ -3,6 +3,7 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
@@ -20,6 +21,8 @@ import {
   configuredRowsByName,
   enabledConfiguredEntries,
   isObservedInstalled,
+  publishedCanonicalIsInstalled,
+  type LockEntry,
   prepareAcceptedCanonicalTransition,
   resolveWorkspaceExtensionRef,
   SCANNER_IO_CONCURRENCY,
@@ -74,8 +77,24 @@ export const makeBaseManagerMembers = <
 >(
   args: BaseManagerMembersArgs<T, TFacts, R>,
 ) => ({
-  isInstalled: ({ target }: { readonly target: ExtensionTarget }) =>
+  isInstalled: ({
+    target,
+    published,
+  }: {
+    readonly target: ExtensionTarget;
+    readonly published?: LockEntry;
+  }) =>
     Effect.gen(function* () {
+      if (
+        published !== undefined &&
+        (yield* publishedCanonicalIsInstalled(
+          yield* Ref.get(args.location.layout),
+          args.type,
+          target.name,
+          published,
+        ))
+      )
+        return true;
       const phase = yield* workspaceReadPhaseFor(args.location);
       return yield* isObservedInstalled(phase?.records ?? args.records, args.type, target.name);
     }).pipe(Effect.withSpan(`${args.spanPrefix}.isInstalled`)),

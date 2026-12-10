@@ -1,7 +1,6 @@
 import { annotateWork, withWork } from "@agentxm/host-primitives/work-observation";
 import { createHash } from "node:crypto";
 import { platform } from "node:os";
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
@@ -10,7 +9,6 @@ import * as Scope from "effect/Scope";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import { fromFileLocation } from "@agentxm/host-primitives";
-import { readExtensionManifest } from "@agentxm/extension-content";
 import { isConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import { resolveHookImplementation } from "@agentxm/extension-model/unstable/hooks/resolution";
 import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
@@ -26,29 +24,33 @@ import {
 import {
   acquiredDirectoryForRef,
   copyExtensionDirectory,
-  sourceRefContentKey,
+  observeSourceRefContentKey,
 } from "../../acquisition/index.js";
 import {
   CurrentOperationUnit,
+  makeWorkspaceObservation,
+  observationInputIdentity,
   StepFailure,
   type ExecutionChange,
   type Plan,
   type PlanRiskCondition,
 } from "../../operations/index.js";
-import { SourceHostProviders } from "../../sources/index.js";
+import { readPackageForPlanning, SourceHostProviders } from "../../sources/index.js";
 import {
   ConfiguredAgentOutcomesProvider,
-  CurrentWorkspaceReadPhase,
   DesiredStateReader,
   resolveConfiguredExtensionObservations,
   acceptedLockedCanonicalPath,
   acceptedLockedResolutionRef,
-  computeMaterializedTreeIntegrity,
+  observeMaterializedTreeIntegrity,
   retainedPackageKeyForRef,
   LockfileReader,
   SettingsReader,
   WorkspaceLocation,
-  WorkspaceReadViews,
+  prepareWorkspaceRead,
+  observeWorkspaceExtensionManifest,
+  freezeWorkspaceValue,
+  WorkspaceOperations,
   type TreeIntegrity,
 } from "../../workspace-state/index.js";
 import {
@@ -98,65 +100,29 @@ const configurationJson = (value: unknown): string =>
       : child,
   ) ?? "null";
 
-/** Deeply freeze a decoded package declaration before more than one review reads it. */
-const frozen = <A>(value: A): A => {
-  if (Predicate.isObjectOrArray(value) && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    for (const child of Object.values(value)) frozen(child);
-  }
-  return value;
-};
-
-/**
- * Reuse a successful read of immutable content under `key` when its owner
- * supplies a cache; a failure is never kept, so a later reader repeats it.
- */
-const remembered = <A, E, R>(
-  cache: Map<string, A> | undefined,
-  key: string,
-  read: Effect.Effect<A, E, R>,
-): Effect.Effect<A, E, R> =>
-  cache === undefined
-    ? read
-    : Effect.suspend(() => {
-        const known = cache.get(key);
-        return known !== undefined
-          ? Effect.succeed(known)
-          : Effect.tap(read, (value) =>
-              Effect.sync(() => {
-                cache.set(key, value);
-              }),
-            );
-      });
+export const requiresExecutionReview = (plan: Plan<unknown, unknown>) =>
+  plan.jobs.some((job) =>
+    job.steps.some(
+      (step) =>
+        step.readiness !== "error" &&
+        step.exposureRefs?.some(
+          (ref) =>
+            ref.refType !== "workspace" && (ref.type === "hook" || ref.type === "mcp-server"),
+        ),
+    ),
+  );
 
 /** Derive review facts from verified package declarations before an execution candidate is sealed. */
 export const executionExposureRisks = Effect.fn("executionExposureRisks")(function* (
   plan: Plan<unknown, unknown>,
 ) {
-  if (
-    !plan.jobs.some((job) =>
-      job.steps.some(
-        (step) =>
-          step.readiness !== "error" &&
-          step.exposureRefs?.some(
-            (ref) =>
-              ref.refType !== "workspace" && (ref.type === "hook" || ref.type === "mcp-server"),
-          ),
-      ),
-    )
-  )
-    return [];
-  // The review reads the workspace documents as one stable observation. Planning's
-  // phase has retired, so this document-only phase is captured fresh through the
-  // live port and ends with the review; physical observations stay live.
-  const views = yield* Effect.serviceOption(WorkspaceReadViews);
-  if (Option.isNone(views)) return yield* reviewExposure(plan);
-  const readers = yield* views.value.capture({ observations: false });
-  return yield* reviewExposure(plan).pipe(
-    Effect.provideContext(readers),
-    Effect.ensuring(Effect.sync(() => Context.get(readers, CurrentWorkspaceReadPhase)?.close())),
-  );
+  if (!requiresExecutionReview(plan)) return [];
+  // Candidate preparation fingerprints the materials independently before and
+  // after review. All decisions within the review read one freshly selected source.
+  return yield* prepareWorkspaceRead("live-source", reviewExposure(plan));
 });
+
+const observeVerifiedTargets = makeWorkspaceObservation<ReadonlyArray<string>, never>();
 
 const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>) {
   const changes: ExecutionChange[] = [];
@@ -170,24 +136,15 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
   const path = yield* Path.Path;
   // A review fetch can publish download progress only under an operation unit.
   const outsideOperationUnit = Option.isNone(yield* Effect.serviceOption(CurrentOperationUnit));
-  // Every step reviews the same configured agents' current registrations; each
-  // observation is kept as a frozen list of verified targets and copied per use.
-  const verifiedByObservation = new Map<string, ReadonlyArray<string>>();
   for (const step of plan.jobs.flatMap((job) => job.steps)) {
     if (step.readiness === "error") continue;
     yield* Effect.scoped(
       Effect.gen(function* () {
         // Local names of one exact, warning-free Registry MCP package reviewed outside
         // an operation unit read the same verified content: the fetched tree lives
-        // until this step's refs are reviewed, and its digests and decoded manifest
-        // are shared by path. Each name still makes its own reuse decision.
+        // until this step's refs are reviewed. Each name makes its own reuse decision.
         const stepScope = yield* Scope.Scope;
         const fetchedDirectories = new Map<string, string>();
-        const treeDigests = new Map<string, TreeIntegrity>();
-        const mcpManifests = new Map<
-          string,
-          Parameters<typeof resolveMcpInvocation>[0]["manifest"]
-        >();
         const reviewedRefs = new Set<string>();
         for (const ref of step.exposureRefs ?? []) {
           if (ref.refType === "workspace" || (ref.type !== "hook" && ref.type !== "mcp-server"))
@@ -227,20 +184,6 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
             Option.isSome(ref.integrity) &&
             (ref.lifecycleWarnings ?? []).length === 0 &&
             outsideOperationUnit;
-          const treeIntegrityOf = (root: string) =>
-            remembered(
-              sharedContent ? treeDigests : undefined,
-              root,
-              computeMaterializedTreeIntegrity(root),
-            );
-          const mcpManifestAt = (manifestPath: string) =>
-            sharedContent
-              ? remembered(
-                  mcpManifests,
-                  manifestPath,
-                  decodeMcpServerManifestAt(manifestPath).pipe(Effect.map(frozen)),
-                )
-              : decodeMcpServerManifestAt(manifestPath);
           const change = yield* Effect.scoped(
             Effect.gen(function* () {
               const prior = yield* lock.acceptedEntry(ref.type, name);
@@ -252,33 +195,43 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
               );
               const verifiedTargets = yield* Effect.gen(function* () {
                 if (Option.isNone(observer) || priorNode?.enabled !== true) return [];
-                // The observation depends only on these inputs within one review.
-                const key = configurationJson([ref.type, name, targets, Option.isSome(prior)]);
-                const known = verifiedByObservation.get(key);
-                if (known !== undefined) return [...known];
-                const current = yield* resolveConfiguredExtensionObservations(observer.value, {
-                  type: ref.type,
-                  state: "current",
-                  scope: location.scope,
-                  agentIds: targets,
-                  ...(priorGraph === undefined ? {} : { desiredGraph: priorGraph }),
-                  rows: [{ name, targetState: "enabled", installed: Option.isSome(prior) }],
-                }).pipe(Effect.option);
-                const verified = Option.isSome(current)
-                  ? (current.value
-                      .get(name)
-                      ?.agentOutcomes.filter((outcome) => outcome.outcome === "current")
-                      .map((outcome) => outcome.agentId) ?? [])
-                  : [];
-                verifiedByObservation.set(key, Object.freeze([...verified]));
-                return verified;
+                const key = configurationJson([
+                  observationInputIdentity(observer.value),
+                  observationInputIdentity(priorGraph),
+                  location.scope,
+                  ref.type,
+                  name,
+                  targets,
+                  Option.isSome(prior),
+                ]);
+                return yield* observeVerifiedTargets(
+                  key,
+                  Effect.gen(function* () {
+                    const current = yield* resolveConfiguredExtensionObservations(observer.value, {
+                      type: ref.type,
+                      state: "current",
+                      scope: location.scope,
+                      agentIds: targets,
+                      ...(priorGraph === undefined ? {} : { desiredGraph: priorGraph }),
+                      rows: [{ name, targetState: "enabled", installed: Option.isSome(prior) }],
+                    }).pipe(Effect.option);
+                    const verified = Option.isSome(current)
+                      ? (current.value
+                          .get(name)
+                          ?.agentOutcomes.filter((outcome) => outcome.outcome === "current")
+                          .map((outcome) => outcome.agentId) ?? [])
+                      : [];
+                    return Object.freeze(verified);
+                  }),
+                );
               });
 
               const sameSource =
                 Option.isSome(priorRef) &&
                 (ref.refType === "local" && priorRef.value.refType === "local"
                   ? retainedPackageKeyForRef(priorRef.value) === retainedPackageKeyForRef(ref)
-                  : sourceRefContentKey(priorRef.value) === sourceRefContentKey(ref));
+                  : (yield* observeSourceRefContentKey(priorRef.value)) ===
+                    (yield* observeSourceRefContentKey(ref)));
               const source = yield* Effect.gen(function* () {
                 // The existing canonical tree was hashed and differs from the accepted integrity.
                 let canonicalDiverged = false;
@@ -295,7 +248,9 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
                   sameSource &&
                   (yield* fs.exists(canonical.value))
                 ) {
-                  const observed = yield* treeIntegrityOf(canonical.value).pipe(Effect.option);
+                  const observed = yield* observeMaterializedTreeIntegrity(canonical.value).pipe(
+                    Effect.option,
+                  );
                   if (Option.isSome(observed) && observed.value === prior.value.treeIntegrity)
                     return { root: canonical.value, reused: observed, canonicalDiverged: false };
                   canonicalDiverged = Option.isSome(observed);
@@ -306,18 +261,24 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
                     category: "internal",
                     detail: "Executable source content is unavailable for review.",
                   });
-                const fetch = sources.value.fetch(ref).pipe(Effect.map((files) => files.directory));
-                return {
-                  root: sharedContent
-                    ? yield* remembered(
-                        fetchedDirectories,
-                        sourceRefContentKey(ref),
-                        fetch.pipe(Scope.provide(stepScope)),
-                      )
-                    : yield* fetch,
-                  reused: Option.none<TreeIntegrity>(),
-                  canonicalDiverged,
-                };
+                const fetch = readPackageForPlanning(sources.value, ref);
+                if (sources.value.inspectRegistry !== undefined || !sharedContent)
+                  return {
+                    root: yield* fetch,
+                    reused: Option.none<TreeIntegrity>(),
+                    canonicalDiverged,
+                  };
+                const key = yield* observeSourceRefContentKey(ref);
+                const existing = fetchedDirectories.get(key);
+                if (existing !== undefined)
+                  return {
+                    root: existing,
+                    reused: Option.none<TreeIntegrity>(),
+                    canonicalDiverged,
+                  };
+                const root = yield* fetch.pipe(Scope.provide(stepScope));
+                fetchedDirectories.set(key, root);
+                return { root, reused: Option.none<TreeIntegrity>(), canonicalDiverged };
               });
               const sourceRoot = source.root;
               const sourcePackageRoot = yield* acquiredDirectoryForRef(ref, sourceRoot);
@@ -325,13 +286,13 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
               const packageRoot =
                 ref.refType === "registry"
                   ? sourcePackageRoot
-                  : yield* Effect.gen(function* () {
-                      const snapshot = yield* fs.makeTempDirectoryScoped({
-                        prefix: "axm-execution-review-",
-                      });
-                      yield* copyExtensionDirectory(sourcePackageRoot, snapshot);
-                      return snapshot;
-                    });
+                  : yield* (yield* WorkspaceOperations).stagePackage(
+                      (snapshot) =>
+                        copyExtensionDirectory(sourcePackageRoot, snapshot).pipe(
+                          Effect.as(snapshot),
+                        ),
+                      (cause) => cause,
+                    );
               const root = path.join(packageRoot, path.relative(sourcePackageRoot, sourceRoot));
               // The canonical tree that just matched the accepted integrity is the reviewed
               // package itself when no acquired tree replaces it; its digest is not recomputed.
@@ -342,7 +303,7 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
               const reviewsAcceptedTree = Option.isSome(reusedTree) && root === sourcePackageRoot;
               const tree = Option.isSome(reusedTree)
                 ? reusedTree.value
-                : yield* treeIntegrityOf(packageRoot);
+                : yield* observeMaterializedTreeIntegrity(packageRoot);
               // Previous input requests of the accepted tree, when the reviewed declarations are it.
               let previousFromReviewed = Option.none<() => Option.Option<string[]>>();
               const native = step.artifact?.nativeLocations ?? [];
@@ -351,7 +312,7 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
               let configured: unknown;
               let previousConfiguration: unknown;
               if (ref.type === "hook") {
-                const { manifest } = yield* readExtensionManifest(root, "hook");
+                const { manifest } = yield* observeWorkspaceExtensionManifest(root, "hook");
                 const proposed = step.executionPreferences?.find(
                   (value) => value.type === "hook" && value.name === name,
                 );
@@ -359,7 +320,7 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
                 previousConfiguration = accepted;
                 configured = proposed?.type === "hook" ? proposed.configuration : accepted;
                 if (reviewsAcceptedTree) {
-                  const reviewed = frozen(manifest);
+                  const reviewed = freezeWorkspaceValue(manifest);
                   previousFromReviewed = Option.some(() =>
                     Option.some(hookReferences(reviewed, accepted, targets, location.scope)),
                   );
@@ -407,11 +368,11 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
                     });
                   details.push(`${definition.transport}: ${destination(definition.url)}`);
                 } else {
-                  const manifest = yield* mcpManifestAt(
+                  const manifest = yield* decodeMcpServerManifestAt(
                     path.join(root, manifestFilenameForType("mcp-server")),
                   );
                   if (reviewsAcceptedTree) {
-                    const reviewed = frozen(manifest);
+                    const reviewed = freezeWorkspaceValue(manifest);
                     previousFromReviewed = Option.some(() => mcpReferences(reviewed, previous));
                   }
                   const selected = selectMcpDistribution({
@@ -489,12 +450,15 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
                 )
                   return Option.none<string[]>();
                 if (
-                  (yield* computeMaterializedTreeIntegrity(canonical.value)) !==
+                  (yield* observeMaterializedTreeIntegrity(canonical.value)) !==
                   prior.value.treeIntegrity
                 )
                   return Option.none<string[]>();
                 if (ref.type === "hook") {
-                  const { manifest } = yield* readExtensionManifest(canonical.value, "hook");
+                  const { manifest } = yield* observeWorkspaceExtensionManifest(
+                    canonical.value,
+                    "hook",
+                  );
                   return Option.some(
                     hookReferences(manifest, previousConfiguration, targets, location.scope),
                   );

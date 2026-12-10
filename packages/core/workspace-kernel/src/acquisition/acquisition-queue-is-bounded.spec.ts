@@ -1,11 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions";
 import type { SkillExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/skill";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { MAX_QUEUED_ACQUISITIONS, selectAcquisitionQueue } from "./acquisition-queue.js";
+import { MAX_QUEUED_ACQUISITIONS, observeAcquisitionQueue } from "./acquisition-queue.js";
 
 export const specification = defineSpecification({
   requirement: "workspace/acquisition-queue-is-bounded",
@@ -36,25 +37,29 @@ const sourceRef: SkillExtensionRef = {
 };
 
 describe("Bounded source acquisition queue", () => {
-  it("admits the scale fixture and refuses the next distinct source", () => {
-    const refs = Array.from({ length: MAX_QUEUED_ACQUISITIONS + 1 }, (_, index) => ({
-      ...sourceRef,
-      location: `file:///source/${index}`,
-    }));
-    const admitted = selectAcquisitionQueue(refs.slice(0, MAX_QUEUED_ACQUISITIONS));
-    expect(admitted.type).toBe("ready");
-    if (admitted.type === "ready") expect(admitted.refs).toHaveLength(MAX_QUEUED_ACQUISITIONS);
+  it.effect("admits the scale fixture and refuses the next distinct source", () =>
+    Effect.gen(function* () {
+      const refs = Array.from({ length: MAX_QUEUED_ACQUISITIONS + 1 }, (_, index) => ({
+        ...sourceRef,
+        location: `file:///source/${index}`,
+      }));
+      const admitted = yield* observeAcquisitionQueue(refs.slice(0, MAX_QUEUED_ACQUISITIONS));
+      expect(admitted.type).toBe("ready");
+      if (admitted.type === "ready") expect(admitted.refs).toHaveLength(MAX_QUEUED_ACQUISITIONS);
 
-    expect(selectAcquisitionQueue(refs)).toEqual({
-      type: "limit",
-      limit: MAX_QUEUED_ACQUISITIONS,
-    });
-  });
+      expect(yield* observeAcquisitionQueue(refs)).toEqual({
+        type: "limit",
+        limit: MAX_QUEUED_ACQUISITIONS,
+      });
+    }),
+  );
 
-  it("deduplicates repeated refs before applying the limit", () => {
-    const refs = Array.from({ length: MAX_QUEUED_ACQUISITIONS + 1 }, () => sourceRef);
-    const selected = selectAcquisitionQueue(refs);
-    expect(selected.type).toBe("ready");
-    if (selected.type === "ready") expect(selected.refs).toEqual([sourceRef]);
-  });
+  it.effect("deduplicates repeated refs before applying the limit", () =>
+    Effect.gen(function* () {
+      const refs = Array.from({ length: MAX_QUEUED_ACQUISITIONS + 1 }, () => sourceRef);
+      const selected = yield* observeAcquisitionQueue(refs);
+      expect(selected.type).toBe("ready");
+      if (selected.type === "ready") expect(selected.refs).toEqual([sourceRef]);
+    }),
+  );
 });

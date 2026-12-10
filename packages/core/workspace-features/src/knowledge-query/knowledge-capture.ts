@@ -1,6 +1,7 @@
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
+import type * as FileSystem from "effect/FileSystem";
+import { readWorkspaceSourceBytes } from "@agentxm/workspace-kernel/workspace-state";
 import * as Path from "effect/Path";
 import type { PlatformError } from "effect/PlatformError";
 import type { KnowledgeBundleFqn } from "@agentxm/extension-model/unstable/knowledge/concept-ref";
@@ -50,7 +51,6 @@ export const captureKnowledgeIndexBundles = (
   FileSystem.FileSystem | Path.Path
 > =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const prepared: ReadonlyArray<PreparedBundleCapture> = yield* Effect.forEach(
       [...descriptors].sort((left, right) => left.bundle.localeCompare(right.bundle)),
@@ -68,7 +68,11 @@ export const captureKnowledgeIndexBundles = (
     );
     const readSource = (
       source: KnowledgeCorpusSource,
-    ): Effect.Effect<Uint8Array, PlatformError | KnowledgeCapturedSourceMissingError> => {
+    ): Effect.Effect<
+      Uint8Array,
+      PlatformError | KnowledgeCapturedSourceMissingError,
+      FileSystem.FileSystem
+    > => {
       const root = roots.get(source.bundle);
       return root === undefined
         ? Effect.fail(
@@ -77,7 +81,7 @@ export const captureKnowledgeIndexBundles = (
               relativePath: source.relativePath,
             }),
           )
-        : fs.readFile(path.join(root, source.relativePath));
+        : readWorkspaceSourceBytes(path.join(root, source.relativePath));
     };
     const captured = yield* captureKnowledgeCorpus(corpusSources, readSource, options);
     const byPath = new Map(

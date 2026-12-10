@@ -13,7 +13,7 @@ import { DEFAULT_WORKSPACE_SCOPE } from "@agentxm/extension-model/unstable/works
 
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import { readOnlyCapabilities, withCommandCapabilities } from "../shared/command-capabilities.js";
-import { handleDefaultRegistryFqnView, handleView } from "./handler.js";
+import { handleQualifiedView, handleView } from "./handler.js";
 
 const viewConfig = {
   handle: Argument.String("extension").pipe(
@@ -43,17 +43,11 @@ export const viewCommand = Command.make("view", viewConfig, ({ handle, field, re
       }),
     );
   }
-  // A fully qualified handle needs no workspace to name what it views; the
-  // effective default Registry is still the settings-selected one, so the
-  // workspace is read as it is, initialized or not.
-  if (Option.isNone(registry) && Option.isNone(type) && parts !== undefined) {
-    return handleDefaultRegistryFqnView({ handle, field, parts }).pipe(
-      withWorkspace({ scope: DEFAULT_WORKSPACE_SCOPE, allowUninitialized: true }),
-      withRuntime(),
-    );
+  if (parts !== undefined) {
+    return handleQualifiedView({ handle, field, registry, parts }).pipe(withRuntime({ registry }));
   }
   return handleView({ handle, field, registry, type }).pipe(
-    withWorkspace({ scope: DEFAULT_WORKSPACE_SCOPE, allowUninitialized: parts !== undefined }),
+    withWorkspace({ scope: DEFAULT_WORKSPACE_SCOPE }),
     withRuntime({ registry }),
   );
 }).pipe(

@@ -97,19 +97,16 @@ const walkAcquiredTree = (
     while (pending.length > 0) {
       const current = pending.pop();
       if (current === undefined) break;
-      const link =
-        current === directory
-          ? Option.none<string>()
-          : yield* fs.readLink(current).pipe(Effect.option);
-      if (Option.isSome(link)) {
-        yield* validateContainedLink(directory, current, link.value);
+      const info = yield* current === directory ? fs.stat(current) : fs.lstat(current);
+      if (info.type === "SymbolicLink") {
+        const link = yield* fs.readLink(current);
+        yield* validateContainedLink(directory, current, link);
         if (record) visited.push([path.resolve(current), { link: true }]);
-        bytes += new TextEncoder().encode(link.value).byteLength;
+        bytes += new TextEncoder().encode(link).byteLength;
         if (bytes > maxBytes)
           return yield* new AcquiredTreeLimitExceeded({ resource: "bytes", limit: maxBytes });
         continue;
       }
-      const info = yield* fs.stat(current);
       if (record && current !== directory)
         visited.push([path.resolve(current), { link: false, type: info.type }]);
       if (info.type === "Directory") {

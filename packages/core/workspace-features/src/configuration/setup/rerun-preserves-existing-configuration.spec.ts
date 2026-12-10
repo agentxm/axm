@@ -289,6 +289,14 @@ describe("Repeated setup", () => {
           const rerun = yield* runSetup({ ...request, instructions: { fileName: "TEAM.md" } });
           expect(rerun.outcome.instructions).toEqual({ enabled: false });
           expect(rerun.outcome.message).toContain("axm instructions enable");
+          const ignored = yield* runSetup({
+            ...request,
+            instructions: { fileName: "../unselected.md" },
+          });
+          expect(ignored.outcome).toMatchObject({
+            status: "already-initialized",
+            instructions: { enabled: false },
+          });
           expect(fixture.snapshot()).toEqual(before);
         }),
       )

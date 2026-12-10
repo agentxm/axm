@@ -11,7 +11,6 @@ import {
   assertNativeMutationWithinRoots,
   nativeAuthorityRoots,
   resolveNativeReferent,
-  retireCopiedDirectory,
   type NativeLocationOutcome,
 } from "../locations/index.js";
 import type * as Config from "effect/Config";
@@ -42,9 +41,16 @@ import {
   SettingsReader,
   WorkspaceLocation,
   recordedProjectionRows,
+  prepareWorkspaceRead,
+  verifyWorkspaceRead,
+  type WorkspaceOperations,
   type ProjectionRowChange,
 } from "../workspace-state/index.js";
-import { protectWorkspacePath, recordFootprint, retireWorkspacePath } from "../settlement/index.js";
+import {
+  protectWorkspacePath,
+  recordFootprint,
+  retireCopiedDirectory,
+} from "../settlement/index.js";
 import { type WorkspaceSyncCleanupFailure, syncRefused } from "./errors.js";
 import type { OperationRefused } from "../operations/index.js";
 
@@ -149,7 +155,7 @@ const removeOwnedFile = (
     yield* protectWorkspacePath(address.entryPath);
     const recordRemoval = recordFootprint({ path: address.entryPath, change: "removed" });
     if (output.proof === "copied-directory-receipt") {
-      yield* retireCopiedDirectory(address.entryPath, retireWorkspacePath);
+      yield* retireCopiedDirectory(address.entryPath);
       yield* recordRemoval;
     } else if (address.kind === "symlink") {
       // Record the completed mutation before interruption can start restoration.
@@ -158,7 +164,7 @@ const removeOwnedFile = (
       );
     } else {
       // Directory-wide markers cannot authorize removal of foreign children.
-      if (address.kind === "directory") return;
+      if (address.kind === "directory") return false;
       yield* fs.remove(address.entryPath);
       yield* recordRemoval;
     }
@@ -168,28 +174,16 @@ const removeOwnedFile = (
       path: address.entryPath,
       unit: JSON.stringify([unit, address.entryPath]),
     });
+    // unlink/remove completed on this specific entry. Copied-directory retirement
+    // can preserve the original directory around its foreign contents.
+    return output.proof !== "copied-directory-receipt";
   }).pipe(
     Effect.mapError((error) =>
       cleanupFailure(`Failed to remove managed agent artifact: ${output.path}`, error),
     ),
   );
 
-/** Converge all AXM-owned per-agent outputs on desired workspace state. */
-export const reconcileAgentOutputs = (
-  args: ReconcileAgentOutputsArgs,
-): Effect.Effect<
-  ReconcileAgentOutputsResult,
-  WorkspaceSyncCleanupFailure,
-  | CodingAgentRepository
-  | FileSystem.FileSystem
-  | Path.Path
-  | SettingsReader
-  | DesiredStateReader
-  | WorkspaceLocation
-  | NativeWriteAuthority
-  | LockfileReader
-  | NativeEntryRemoval
-> =>
+const observeCleanup = (args: ReconcileAgentOutputsArgs) =>
   Effect.gen(function* () {
     const authority =
       args.authority ??
@@ -213,7 +207,6 @@ export const reconcileAgentOutputs = (
           subject.name === (output.extensionName ?? output.entryName),
       );
     const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
     const posture = yield* ProjectionOutputPosture;
     // Reading the rows decodes the lockfile, so a lockfile this CLI cannot
     // read refuses before any native output is removed.
@@ -238,6 +231,7 @@ export const reconcileAgentOutputs = (
         if (Option.isNone(unit) || Option.isNone(recorded))
           return { _tag: "unrecorded" } satisfies SubagentResidueDecision;
         const decision = yield* decideOutputDeletion({
+          source: { fileSystem: fs, path: output.path },
           bytes: yield* fs.readFileString(output.path).pipe(Effect.option),
           recorded,
           expectedRender: Option.none(),
@@ -413,26 +407,55 @@ export const reconcileAgentOutputs = (
       ...nativeRetentions,
       ...observedArtifacts.flat().filter((unit) => unit.state === "retained"),
     ];
-    if (args.dryRun === true) {
-      return {
-        removedPaths: [...new Set(candidates.map(({ path }) => path))].sort(),
-        preservedPaths,
-        nativeLocations: combineNativeLocationOutcomes([
-          ...unverifiedLocations,
-          ...nativeRetentions,
-          ...observedArtifacts.flat(),
-        ]),
-        rowChanges,
-        warnings,
-      };
-    }
-    const nativeLocations: NativeLocationOutcome[] = [...retainedLocations];
+    const preview = {
+      removedPaths: [...new Set(candidates.map(({ path }) => path))].sort(),
+      preservedPaths,
+      nativeLocations: combineNativeLocationOutcomes([
+        ...unverifiedLocations,
+        ...nativeRetentions,
+        ...observedArtifacts.flat(),
+      ]),
+      rowChanges,
+      warnings,
+    };
     const artifactBefore = observedArtifacts.map((locations) =>
       locations.filter((unit) => unit.state === "removed"),
     );
+    return { authorizedArgs, before, candidates, retainedLocations, preview, artifactBefore };
+  });
+
+/** Converge all AXM-owned per-agent outputs on desired workspace state. */
+export const reconcileAgentOutputs = (
+  args: ReconcileAgentOutputsArgs,
+): Effect.Effect<
+  ReconcileAgentOutputsResult,
+  WorkspaceSyncCleanupFailure,
+  | CodingAgentRepository
+  | FileSystem.FileSystem
+  | Path.Path
+  | SettingsReader
+  | DesiredStateReader
+  | WorkspaceLocation
+  | NativeWriteAuthority
+  | LockfileReader
+  | WorkspaceOperations
+  | NativeEntryRemoval
+> =>
+  Effect.gen(function* () {
+    const observation = observeCleanup(args);
+    const { authorizedArgs, before, candidates, retainedLocations, preview, artifactBefore } =
+      yield* args.dryRun === true
+        ? prepareWorkspaceRead("observations", observation)
+        : verifyWorkspaceRead(observation).pipe(Effect.withSpan("Sync.authorizeCleanup"));
+    if (args.dryRun === true || candidates.length === 0) return preview;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const location = yield* WorkspaceLocation;
+    const nativeLocations: NativeLocationOutcome[] = [...retainedLocations];
+    const unlinked = new Set<string>();
     for (const output of candidates) {
       if (output.extensionType === "skill" || output.extensionType === "subagent") {
-        yield* removeOwnedFile(
+        const removed = yield* removeOwnedFile(
           fs,
           output,
           location.baseDir,
@@ -442,21 +465,41 @@ export const reconcileAgentOutputs = (
             location.nativeDirectoryInputs,
           ),
         );
+        if (removed) unlinked.add(output.path);
       }
     }
-    nativeLocations.push(
-      ...(yield* retiredNativeArtifactLocationOutcomes(artifactBefore.flat()).pipe(
-        Effect.mapError((cause) =>
-          cleanupFailure("Cannot observe withdrawn native artifacts", cause),
-        ),
-      )),
+    const retainedOwned = before.outputs.filter(
+      (output) => output.desired && output.ownership === "owned",
     );
-    const after = yield* inventory(authorizedArgs);
+    const { retiredLocations, after } = yield* verifyWorkspaceRead(
+      Effect.gen(function* () {
+        const retiredLocations = yield* retiredNativeArtifactLocationOutcomes(
+          artifactBefore.flat(),
+        ).pipe(
+          Effect.mapError((cause) =>
+            cleanupFailure("Cannot observe withdrawn native artifacts", cause),
+          ),
+        );
+        const removed = new Set(
+          retiredLocations
+            .filter((unit) => unit.ownership === "absent")
+            .flatMap((unit) => [unit.address.path, ...unit.aliases]),
+        );
+        const needsInventory =
+          retainedOwned.length > 0 || candidates.some((output) => !removed.has(output.path));
+        // Native entry inspection already proved these exact withdrawals. Only surviving entries need classification.
+        return {
+          retiredLocations,
+          after: needsInventory ? yield* inventory(authorizedArgs) : undefined,
+        };
+      }),
+    ).pipe(Effect.withSpan("Sync.verifyCleanup"));
+    nativeLocations.push(...retiredLocations);
     // Membership changes must verify entries retained for remaining consumers,
     // including read-only additional paths, before publishing the transition.
-    for (const retained of before.outputs.filter(
-      (output) => output.desired && output.ownership === "owned",
-    )) {
+    if (after === undefined)
+      return { ...preview, nativeLocations: combineNativeLocationOutcomes(nativeLocations) };
+    for (const retained of retainedOwned) {
       if (
         !after.outputs.some(
           (output) =>
@@ -473,8 +516,17 @@ export const reconcileAgentOutputs = (
         );
       }
     }
+    // An entry observed after a successful unlink is a new entry. It cannot
+    // inherit ownership just because its link text or file content is identical.
+    const reappeared = new Set(
+      retiredLocations
+        .filter((unit) => unit.state === "retained")
+        .flatMap((unit) => [unit.address.path, ...unit.aliases])
+        .filter((file) => unlinked.has(file)),
+    );
     for (const retired of candidates) {
       if (
+        !reappeared.has(retired.path) &&
         after.outputs.some(
           (output) =>
             output.extensionType === retired.extensionType &&
@@ -503,11 +555,11 @@ export const reconcileAgentOutputs = (
       .map(({ path: outputPath }) => outputPath);
     return {
       removedPaths: [...new Set(removedPaths)].sort(),
-      preservedPaths,
+      preservedPaths: [...new Set([...preview.preservedPaths, ...reappeared])].sort(),
       ...(nativeLocations.length === 0
         ? {}
         : { nativeLocations: combineNativeLocationOutcomes(nativeLocations) }),
-      rowChanges,
-      warnings,
+      rowChanges: preview.rowChanges,
+      warnings: preview.warnings,
     };
   });

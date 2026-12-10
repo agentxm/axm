@@ -10,6 +10,7 @@ import * as Result from "effect/Result";
 import { parse as parseToml } from "smol-toml";
 import type { McpConfigTarget } from "@agentxm/extension-model/unstable/agent-capabilities";
 import * as Layer from "effect/Layer";
+import { NativeWriteAuthority } from "../native-write-authority.js";
 import { makeRecordingNativeWriteAuthority, NativeWriteAuthorityPermissive } from "../testing.js";
 import {
   removeAgentMcpConfigs,
@@ -41,6 +42,149 @@ const withFailingConfigWrite = <A, E, R>(effect: Effect.Effect<A, E, R>, configP
   }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NativeWriteAuthorityPermissive)));
 
 describe("agent MCP config writer", () => {
+  it.effect(
+    "previews an MCP removal without acquiring a publication lock and reopens the live file on apply",
+    () =>
+      withNode(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const fs = yield* FileSystem.FileSystem;
+            const root = yield* fs.makeTempDirectoryScoped();
+            const file = nodePath.join(root, ".mcp.json");
+            const initial = '{"servers":{"chosen":{"command":"first"}}}';
+            yield* fs.writeFileString(file, initial);
+            const base = yield* NativeWriteAuthority;
+            const locks: string[] = [];
+            const counted = NativeWriteAuthority.of({
+              ...base,
+              withExclusiveWrite: (target, body) =>
+                Effect.suspend(() => {
+                  locks.push(target);
+                  return base.withExclusiveWrite(target, body);
+                }),
+            });
+            const run = (dryRun: boolean) =>
+              removeAgentMcpConfigs({
+                workspaceRoot: root,
+                target: {
+                  scope: "project",
+                  path: ".mcp.json",
+                  format: "json",
+                  attribution: "agent",
+                },
+                serverNames: ["chosen"],
+                serversPath: ["servers"],
+                activationField: { required: null, accepted: [null] },
+                disableOnly: false,
+                dryRun,
+              }).pipe(Effect.provideService(NativeWriteAuthority, counted));
+            const preview = yield* run(true);
+            expect(preview.targets).toHaveLength(1);
+            expect(locks).toEqual([]);
+            expect(yield* fs.readFileString(file)).toBe(initial);
+            yield* fs.writeFileString(
+              file,
+              '{"servers":{"chosen":{"command":"second"},"other":{"command":"preserve"}}}',
+            );
+            yield* run(false);
+            expect(locks).toHaveLength(1);
+            const applied = yield* fs.readFileString(file);
+            expect(applied).toContain("preserve");
+            expect(applied).not.toContain("chosen");
+          }),
+        ),
+      ),
+  );
+
+  it.effect(
+    "a grouped MCP withdrawal checks an identical declaration once and rejects a different authority or redirected alias",
+    () =>
+      withNode(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const fs = yield* FileSystem.FileSystem;
+            const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+            const file = nodePath.join(root, ".mcp.json");
+            const alias = nodePath.join(root, "alternate.json");
+            const foreign = nodePath.join(root, "foreign.json");
+            const restricted = nodePath.join(root, "restricted");
+            yield* fs.makeDirectory(restricted);
+            const raw = '{"servers":{"keep":{"command":"kept"}}}';
+            yield* fs.writeFileString(file, raw);
+            yield* fs.writeFileString(foreign, raw);
+            yield* fs.symlink(file, alias);
+            const declared: McpConfigTarget = {
+              scope: "project",
+              path: ".mcp.json",
+              format: "json",
+              attribution: "agent",
+            };
+            const check = (routes: ReadonlyArray<McpConfigTarget>, redirect = false) =>
+              Effect.gen(function* () {
+                let hasRead = false;
+                const lookups: string[] = [];
+                const port: FileSystem.FileSystem = {
+                  ...fs,
+                  lstat: (target) =>
+                    Effect.suspend(() => {
+                      if (hasRead) lookups.push(target);
+                      return fs.lstat(target);
+                    }),
+                  readFileString: (target, encoding) =>
+                    fs.readFileString(target, encoding).pipe(
+                      Effect.tap(() =>
+                        Effect.gen(function* () {
+                          if (target !== file || hasRead) return;
+                          hasRead = true;
+                          if (redirect) {
+                            yield* fs.remove(alias);
+                            yield* fs.symlink(foreign, alias);
+                          }
+                        }),
+                      ),
+                    ),
+                };
+                const result = yield* removeAgentMcpConfigs(
+                  {
+                    workspaceRoot: root,
+                    target: declared,
+                    serverNames: ["unconfigured"],
+                    serversPath: ["servers"],
+                    activationField: { required: null, accepted: [null] },
+                    disableOnly: false,
+                  },
+                  { path: file, declaredTargets: routes },
+                ).pipe(Effect.provideService(FileSystem.FileSystem, port), Effect.result);
+                expect(hasRead).toBe(true);
+                return { result, lookups };
+              });
+            const one = yield* check([declared]);
+            const shared = yield* check([declared, { ...declared, format: "jsonc" }]);
+            expect(one.result._tag).toBe("Success");
+            expect(shared.result._tag).toBe("Success");
+            expect(shared.lookups.filter((entry) => entry === file)).toEqual(
+              one.lookups.filter((entry) => entry === file),
+            );
+            const alternate = { ...declared, path: alias };
+            expect((yield* check([declared, alternate])).result._tag).toBe("Success");
+            expect(
+              (yield* check([declared, { ...declared, nativeRoot: restricted }])).result,
+            ).toMatchObject({
+              _tag: "Failure",
+              failure: { _tag: "McpConfigInvalid" },
+            });
+            const redirected = yield* check([declared, alternate], true);
+            expect(redirected.result).toMatchObject({
+              _tag: "Failure",
+              failure: { _tag: "McpConfigInvalid" },
+            });
+            expect(yield* fs.readFileString(file)).toBe(raw);
+            expect(yield* fs.readFileString(foreign)).toBe(raw);
+          }),
+        ),
+      ),
+  );
+
   const retirement = (workspaceRoot: string, target: McpConfigTarget) =>
     retireAgentMcpConfig({
       workspaceRoot,

@@ -17,7 +17,7 @@ import {
 } from "@agentxm/workspace-kernel/projection";
 import {
   capturedManifestFor,
-  withWorkspaceReadView,
+  prepareWorkspaceRead,
 } from "@agentxm/workspace-kernel/workspace-state";
 
 import { KnowledgeCorpusUnavailable } from "../errors.js";
@@ -40,7 +40,7 @@ export const selectInstalledCorpusBundles = Effect.fnUntraced(function* (bundle?
         }),
       ),
     ),
-    withWorkspaceReadView,
+    prepareWorkspaceRead("documents"),
   );
   return selected.map((entry) => ({
     name: entry.name,

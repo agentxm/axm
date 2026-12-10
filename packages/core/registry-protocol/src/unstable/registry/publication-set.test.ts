@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+vi.mock("node:crypto", { spy: true });
 
 import {
   decodeExtensionNameSync,
@@ -9,6 +11,7 @@ import type { VisibilityEvaluation } from "../publish/index.js";
 import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
 import {
   archiveSha256Hex,
+  preparePublicationSet,
   publicationDescriptorDigest,
   publicationSetDigest,
   validatePublicationDescriptors,
@@ -69,6 +72,42 @@ describe("publication set contract", () => {
     expect(() =>
       validatePublicationDescriptors([{ ...skill, pack: { dependencies: [] } }]),
     ).toThrow("Pack declarations");
+  });
+
+  it("derives each local decision digest once and independently verifies a returned response", () => {
+    const candidate = {
+      kind: "resolved",
+      target: skill.target,
+      participation: skill.participation,
+      visibility: evaluation(skill, "public"),
+      condition: '"pv2-vector"',
+    } as const;
+    const input = {
+      contract: "publication-set-v2",
+      status: "admitted",
+      candidates: [candidate],
+      packs: [],
+    } as const;
+    const hashes = vi.mocked(createHash).mock.calls;
+    const before = hashes.length;
+    const prepared = preparePublicationSet([skill]);
+    const outgoing = prepared.descriptors[0];
+    if (outgoing === undefined) throw new Error("Expected the selected descriptor");
+    Reflect.set(outgoing.target, "name", "changed-after-admission");
+    const response = prepared.bind(input);
+    expect(hashes.length - before).toBe(2);
+    expect(validatePublicationSetResponse([skill], response)).toEqual(response);
+    expect(hashes.length - before).toBe(4);
+    expect(() =>
+      validatePublicationSetResponse(
+        [{ ...skill, visibility: { intent: null, request: "private" } }],
+        response,
+      ),
+    ).toThrow("digest does not match");
+    expect(hashes.length - before).toBe(5);
+    expect(() =>
+      preparePublicationSet([skill, pack]).bind({ ...input, candidates: [candidate, candidate] }),
+    ).toThrow("incompatible candidate");
   });
 
   it("accepts only complete digest-bound admitted responses", () => {

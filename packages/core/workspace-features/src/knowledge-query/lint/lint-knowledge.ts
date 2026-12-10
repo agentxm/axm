@@ -14,12 +14,12 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
+import { type KnowledgeDiagnostic } from "@agentxm/extension-content/knowledge";
 import {
-  inspectKnowledgePackage,
-  inspectKnowledgePackageWithManifest,
-  type KnowledgeDiagnostic,
-} from "@agentxm/extension-content/knowledge";
-import { WorkspaceLocation } from "@agentxm/workspace-kernel/workspace-state";
+  inspectWorkspaceKnowledgePackage,
+  workspaceQuery,
+  WorkspaceLocation,
+} from "@agentxm/workspace-kernel/workspace-state";
 
 import { selectInstalledCorpusBundles } from "../corpus/selected-bundles.js";
 import type { KnowledgeLintQueryResult } from "../documents.js";
@@ -46,9 +46,8 @@ const flatten = (bundles: ReadonlyArray<InspectedBundle>) =>
 const inspectAuthored = Effect.fnUntraced(function* (packagePath: string) {
   const location = yield* WorkspaceLocation;
   const path = yield* Path.Path;
-  const inspected = yield* inspectKnowledgePackage(
-    path.resolve(location.baseDir, packagePath),
-  ).pipe(
+  const root = path.resolve(location.baseDir, packagePath);
+  const inspected = yield* inspectWorkspaceKnowledgePackage(root).pipe(
     Effect.mapError(
       (cause) =>
         new KnowledgeCorpusUnavailable({
@@ -62,15 +61,13 @@ const inspectAuthored = Effect.fnUntraced(function* (packagePath: string) {
 });
 
 const inspectInstalled = Effect.fnUntraced(function* (bundle?: string) {
-  // Bundle content is inspected after the selection's document phase ends.
   const selected = yield* selectInstalledCorpusBundles(bundle);
   return yield* Effect.forEach(
     selected,
     (entry) =>
       // The captured manifest; otherwise the inspection reads it.
-      Option.match(entry.manifest, {
-        onSome: (manifest) => inspectKnowledgePackageWithManifest(entry.packageRoot, manifest),
-        onNone: () => inspectKnowledgePackage(entry.packageRoot),
+      inspectWorkspaceKnowledgePackage(entry.packageRoot, {
+        manifest: Option.getOrUndefined(entry.manifest),
       }).pipe(
         Effect.map((inspected) => ({ ...inspected, name: entry.name })),
         Effect.mapError(
@@ -113,4 +110,4 @@ export const lintKnowledge = Effect.fn("Knowledge.lint")(function* (request: Lin
     bundleCount: bundles.length,
     errorCount,
   } satisfies LintKnowledgeResult;
-});
+}, workspaceQuery);

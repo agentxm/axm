@@ -1,3 +1,9 @@
+import {
+  makeReadCellTable,
+  makeWorkspaceObservation,
+  makeWorkspaceValueObservation,
+  hasWorkspaceDocumentObservation,
+} from "../operations/index.js";
 import { withWork } from "@agentxm/host-primitives/work-observation";
 /** Whole-file grammar shared by every structured native reader. */
 import * as Context from "effect/Context";
@@ -114,36 +120,62 @@ const parseDocument = (
         }),
       );
 
+// A writer validates both its source and its proposal. Neither can displace
+// the other before the writer independently rereads the physical document.
+const ProposedNativeText = Context.Reference<string | undefined>(
+  "@agentxm/workspace-kernel/agent-adapters/ProposedNativeText",
+  { defaultValue: () => undefined },
+);
+export const withProposedNativeText = (source: string, proposed: string | undefined) =>
+  Effect.provideService(ProposedNativeText, proposed !== source ? proposed : undefined);
+const syntaxByValue = () => ({
+  source: makeWorkspaceValueObservation<NativeDocument, NativeConfigRootFailure>(
+    "selected-live-input",
+  ),
+  proposal: makeWorkspaceValueObservation<NativeDocument, NativeConfigRootFailure>(
+    "selected-live-input",
+  ),
+});
+const selectedSyntax = {
+  json: syntaxByValue(),
+  jsonc: syntaxByValue(),
+  toml: syntaxByValue(),
+  yaml: syntaxByValue(),
+  starlark: syntaxByValue(),
+  "vscode-settings": syntaxByValue(),
+} satisfies Record<McpConfigTarget["format"], ReturnType<typeof syntaxByValue>>;
+const parseSelectedDocument = (format: McpConfigTarget["format"], raw: string, source?: string) =>
+  raw.trim().length === 0
+    ? Effect.succeed({})
+    : Effect.gen(function* () {
+        const selected = selectedSyntax[format];
+        const read = raw === (yield* ProposedNativeText) ? selected.proposal : selected.source;
+        return yield* read(raw, parseDocument(format, raw), source);
+      });
+
 class NativeConfigReadView extends Context.Service<
   NativeConfigReadView,
   {
-    readonly parse: typeof parseDocument;
+    readonly parse: typeof parseSelectedDocument;
     readonly mode: NativeConfigCopyMode;
     readonly isActive: () => boolean;
   }
 >()("@agentxm/workspace-kernel/agent-adapters/NativeConfigReadView") {}
 
 const openNativeConfigReadView =
-  (mode: NativeConfigCopyMode) =>
+  (mode: NativeConfigCopyMode, independent = false) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
     Effect.gen(function* () {
-      const cells = new Map<
-        McpConfigTarget["format"],
-        Map<string, ReturnType<typeof parseDocument>>
-      >();
+      const cells = makeReadCellTable<NativeDocument, NativeConfigRootFailure>();
       let active = true;
-      const parse: typeof parseDocument = (format, raw) =>
+      const parse: typeof parseSelectedDocument = (format, raw, source) =>
         Effect.gen(function* () {
-          if (!active) return yield* parseDocument(format, raw);
-          const documents =
-            cells.get(format) ?? new Map<string, ReturnType<typeof parseDocument>>();
-          cells.set(format, documents);
-          const previous = documents.get(raw);
-          if (previous !== undefined) return yield* previous;
-          const created = yield* Effect.cached(parseDocument(format, raw));
-          const selected = documents.get(raw) ?? created;
-          documents.set(raw, selected);
-          return yield* selected;
+          const parsed = parseSelectedDocument(format, raw, source);
+          if (!active) return yield* parsed;
+          const key = JSON.stringify([format, raw]);
+          return yield* !independent && (yield* hasWorkspaceDocumentObservation)
+            ? observeSyntax(key, parsed)
+            : cells.read(key, parsed);
         });
       return yield* effect.pipe(
         Effect.provideService(NativeConfigReadView, { parse, mode, isActive: () => active }),
@@ -174,31 +206,52 @@ export const withNativeConfigObservationView = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<A, E, R> =>
   Effect.flatMap(activeNativeConfigReadView, (view) =>
-    Option.isSome(view) ? effect : openNativeConfigReadView("faithful")(effect),
+    Option.isSome(view)
+      ? effect
+      : Effect.flatMap(hasWorkspaceDocumentObservation, (active) =>
+          !active ? openNativeConfigReadView("faithful")(effect) : effect,
+        ),
   );
 
 /**
- * One locked publication: never reuses another run's results, and gives each
- * consumer the copies it receives today inside or outside an enclosing view.
+ * Publication owns the current input and caller copies. Its independently
+ * acquired text may reuse deterministic syntax for that exact grammar.
  */
 export const withNativeConfigPublicationView = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
+  mode?: NativeConfigCopyMode,
 ): Effect.Effect<A, E, R> =>
   Effect.flatMap(activeNativeConfigReadView, (view) =>
-    openNativeConfigReadView(Option.isSome(view) ? view.value.mode : "faithful")(effect),
+    openNativeConfigReadView(
+      mode ?? (Option.isSome(view) ? view.value.mode : "faithful"),
+      true,
+    )(effect),
   );
+
+const observeSyntax = makeWorkspaceObservation<NativeDocument, NativeConfigRootFailure>(
+  "documents",
+);
 
 /** Parse the exact grammar; sharing never substitutes a weaker reader or its error vocabulary. */
 export const parseNativeConfigRoot = <E>(args: {
   readonly format: McpConfigTarget["format"];
   readonly raw: string;
+  readonly source?: string;
   readonly onFailure: (failure: NativeConfigRootFailure) => E;
 }): Effect.Effect<NativeDocument, E> =>
   Effect.gen(function* () {
     const view = yield* Effect.serviceOption(NativeConfigReadView);
-    if (Option.isNone(view))
-      return yield* parseDocument(args.format, args.raw).pipe(Effect.mapError(args.onFailure));
-    return yield* view.value.parse(args.format, args.raw).pipe(
+    if (Option.isNone(view) || !view.value.isActive()) {
+      const parsed = parseSelectedDocument(args.format, args.raw, args.source);
+      const selected = (yield* hasWorkspaceDocumentObservation)
+        ? observeSyntax(JSON.stringify([args.format, args.raw]), parsed)
+        : parsed;
+      return yield* selected.pipe(
+        Effect.map((document) => copyDocument("faithful", args.format, document)),
+        Effect.mapError(args.onFailure),
+      );
+    }
+    return yield* view.value.parse(args.format, args.raw, args.source).pipe(
       // Shared syntax remains private; readers keep independently owned values.
       Effect.map((root) => copyDocument(view.value.mode, args.format, root)),
       Effect.mapError(args.onFailure),

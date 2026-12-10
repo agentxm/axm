@@ -10,6 +10,7 @@
  */
 
 import * as Effect from "effect/Effect";
+import { readManifestJsonSyntax } from "@agentxm/extension-content";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -33,7 +34,7 @@ import {
   acceptedCanonicalObservationCapturing,
   SettingsReader,
   WorkspaceLocation,
-  withWorkspaceReadView,
+  prepareWorkspaceRead,
 } from "@agentxm/workspace-kernel/workspace-state";
 
 import { declaredVisibilityIntent } from "../publish/publication.js";
@@ -121,7 +122,8 @@ const declaredRepositoryIntent = Effect.fnUntraced(function* (parts: FqnParts) {
         ? Effect.succeed(captured.value.text)
         : fs.readFileString(manifestPath);
       return text.pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(ManifestVisibilitySchema))),
+        Effect.flatMap(readManifestJsonSyntax),
+        Effect.flatMap(Schema.decodeUnknownEffect(ManifestVisibilitySchema)),
         Effect.map(Option.some),
         Effect.mapError((cause) =>
           publishRefused({
@@ -165,21 +167,7 @@ const repositoryVisibilityIntent = Effect.fn("Visibility.repositoryIntent")(func
       validation("Repository visibility can be configured only for project workspaces."),
     );
   }
-  // The phase ends once the intent is derived, before any Registry request.
-  // Every read inside reports its own refusal; only acquiring the phase can
-  // fail beyond them, and it is reported as the observation it prevented.
-  const derived = yield* declaredRepositoryIntent(parts).pipe(
-    Effect.result,
-    withWorkspaceReadView,
-    Effect.mapError((cause) =>
-      publishRefused({
-        category: "validation",
-        detail: `Unable to observe the declared package for ${formatFqn(parts)}.`,
-        cause,
-      }),
-    ),
-  );
-  return yield* Effect.fromResult(derived);
+  return yield* prepareWorkspaceRead("documents", declaredRepositoryIntent(parts));
 });
 
 /** Compare the repository's declared intent with the Registry's state. */

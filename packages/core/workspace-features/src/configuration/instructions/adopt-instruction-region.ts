@@ -18,7 +18,8 @@ import {
   resolveInstructionsConfig,
 } from "@agentxm/workspace-kernel/projection";
 import {
-  withWorkspaceReadView,
+  runWorkspaceTransaction,
+  prepareWorkspaceRead,
   AcceptedResolutionWriter,
   SettingsReader,
   WorkspaceLocation,
@@ -28,7 +29,7 @@ import {
   resolveExecutionCandidate,
 } from "@agentxm/workspace-kernel/planning";
 import { type Plan, type PlanExecution } from "@agentxm/workspace-kernel/operations";
-import { runWorkspaceTransaction } from "@agentxm/workspace-kernel/settlement";
+
 import { workspaceChangeFailedToStepFailure, configurationRefused } from "../errors.js";
 import type { ManageInstructionsRequirements } from "./manage-instructions.js";
 
@@ -181,7 +182,7 @@ export const prepareAdoptInstructionRegion = Effect.fn("Instructions.prepareAdop
     };
     return yield* prepareExecutionCandidate(plan);
   },
-  withWorkspaceReadView,
+  prepareWorkspaceRead("observations"),
 );
 
 export const AdoptInstructionRegion = {

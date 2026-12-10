@@ -1,9 +1,9 @@
+import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import { loadSubagentPackage } from "@agentxm/extension-content";
 import {
   isConfigurableAgentId,
   type AgentId,
@@ -14,6 +14,7 @@ import {
 } from "@agentxm/workspace-kernel/projection";
 import {
   acceptedCanonicalObservation,
+  observeWorkspaceSubagentPackage,
   WorkspaceLocation,
 } from "@agentxm/workspace-kernel/workspace-state";
 
@@ -79,7 +80,7 @@ export const RenderSubagent = {
       });
     }
     const packageRoot = path.resolve(location.baseDir, canonicalPath.value);
-    const pkg = yield* loadSubagentPackage(packageRoot).pipe(
+    const pkg = yield* observeWorkspaceSubagentPackage(packageRoot).pipe(
       Effect.mapError(
         (cause) =>
           new WorkspaceInspectionFailed({ category: "validation", detail: cause.detail, cause }),
@@ -159,5 +160,5 @@ export const RenderSubagent = {
       })),
       qualifications: [...compiled.qualifications, ...placement.warnings],
     } satisfies SubagentRenderResult;
-  }),
+  }, workspaceQuery),
 };

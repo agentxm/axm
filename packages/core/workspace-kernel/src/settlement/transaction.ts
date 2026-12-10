@@ -58,11 +58,11 @@ import type {
 import type { HeldWorkspaceTransition } from "./transition-lock.js";
 import { assertNativeMutationWithin, type NativeAuthorityRootWitness } from "../locations/index.js";
 import { makeBoundaryClaims } from "./boundary-claims.js";
-import { cleanupRetirements, recoveryEntries } from "./retirement.js";
+import { cleanupRetirements, recoveryEntries, makeRetirementFileDigests } from "./retirement.js";
 
 export interface FilesystemTransactionRuntime extends WorkspaceTransactionPaths {
   readonly boundaryClaimsDirectory: string | null | undefined;
-  readonly nativeRootWitnesses: ReadonlyArray<NativeAuthorityRootWitness>;
+  readonly nativeRootWitnesses: Effect.Effect<ReadonlyArray<NativeAuthorityRootWitness>>;
   readonly fs: FileSystem.FileSystem;
   readonly removal: Context.Service.Shape<typeof NativeEntryRemoval>;
   readonly path: Path.Path;
@@ -98,7 +98,7 @@ export const settleWorkspaceClosure = (closureId: string): Effect.Effect<void> =
                 onSuccess: () => Effect.succeed(withoutClosure(ledger, closureId)),
                 onFailure: (restorationCause) =>
                   Effect.map(
-                    recoveryEntries(context.fs, context.path, closureSnapshots(ledger, closureId)),
+                    recoveryEntries(context.fs, closureSnapshots(ledger, closureId)),
                     (recovery) =>
                       withPendingRestoration(withoutClosure(ledger, closureId), {
                         closureId,
@@ -137,7 +137,7 @@ export const rollbackWorkspaceClosure = (closureId: string): Effect.Effect<void>
                 Effect.andThen(cleanupRetirements(fs, path, owned)),
                 Effect.matchEffect({
                   onFailure: (restorationCause) =>
-                    Effect.map(recoveryEntries(fs, path, owned), (recovery) =>
+                    Effect.map(recoveryEntries(fs, owned), (recovery) =>
                       withPendingRestoration(withoutClosure(ledger, closureId), {
                         closureId,
                         restorationCause,
@@ -287,9 +287,12 @@ export const runFilesystemTransaction = Effect.fnUntraced(function* <A, E, R>(
             fs,
             path,
             workspaceDir,
+            documentPaths: [path.resolve(scope.settingsPath), path.resolve(scope.lockPath)],
+            documentBackups: new WeakMap(),
+            retirementDigests: makeRetirementFileDigests(),
             nativeRoot: scope.nativeRoot ?? path.dirname(workspaceDir),
             nativeRoots: scope.nativeRoots ?? [scope.nativeRoot ?? path.dirname(workspaceDir)],
-            nativeRootWitnesses: scope.nativeRootWitnesses,
+            nativeRootWitnesses: yield* scope.nativeRootWitnesses,
             ledger,
           };
           // The store is removed only when nothing in it is still needed:
@@ -346,7 +349,7 @@ export const runFilesystemTransaction = Effect.fnUntraced(function* <A, E, R>(
               restorationCause,
               snapshotDir: state.snapshotDir,
               recovery: [
-                ...(yield* recoveryEntries(fs, path, state.snapshots)),
+                ...(yield* recoveryEntries(fs, state.snapshots)),
                 ...state.pendingRestorations.flatMap((failure) => failure.recovery),
               ],
               retained: (restorationCause instanceof WorkspaceRestorationError &&

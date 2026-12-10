@@ -35,6 +35,14 @@ export interface AcquiredSourceFiles extends ExtensionFiles {
   readonly scratchRoot?: string;
 }
 
+/** A current, integrity-verified local Skill can satisfy exactly its advertised HTTP offer. */
+export interface SourceFindOptions extends FindOptions {
+  readonly verifiedHttpSkill?: Extract<
+    ExtensionRef,
+    { readonly refType: "http"; readonly type: "skill" }
+  >;
+}
+
 /**
  * Service interface for source host providers.
  *
@@ -47,7 +55,7 @@ export interface SourceHostProvidersService {
   /** Find extensions matching the given source and search criteria. */
   readonly find: (
     source: Source,
-    options: FindOptions,
+    options: SourceFindOptions,
     accepted?: Extract<ExtensionRef, { readonly refType: "http" | "git-hosted" }>,
   ) => Effect.Effect<ReadonlyArray<ExtensionRef>, SourceResolutionFailure, Scope.Scope>;
   /** Resolve one explicit Registry target with a typed selection outcome. */
@@ -59,6 +67,10 @@ export interface SourceHostProvidersService {
   readonly fetch: (
     ref: ExtensionRef,
   ) => Effect.Effect<ExtensionFiles, SourceResolutionFailure, Scope.Scope>;
+  /** Read-only, pinned Registry workspace planning can retain a validated extraction. */
+  readonly inspectRegistry?: (
+    ref: Extract<ExtensionRef, { refType: "registry" }>,
+  ) => Effect.Effect<string, SourceResolutionFailure, Scope.Scope>;
   /** Acquire an immutable tree for a workspace transition before its lock. */
   readonly acquireForTransition: (
     ref: ExtensionRef,
@@ -78,6 +90,12 @@ export class SourceHostProviders extends ServiceMap.Service<
   SourceHostProviders,
   SourceHostProvidersService
 >()("@agentxm/workspace-kernel/sources/service/SourceHostProviders") {}
+
+/** Inspect a package through the provider that owns its actual authorization and source ports. */
+export const readPackageForPlanning = (sources: SourceHostProvidersService, ref: ExtensionRef) =>
+  ref.refType === "registry" && sources.inspectRegistry !== undefined
+    ? sources.inspectRegistry(ref)
+    : sources.fetch(ref).pipe(Effect.map((files) => files.directory));
 
 // -----------------------------------------------------------------------------
 // Clone URL Building

@@ -174,6 +174,7 @@ export const WorkspaceInitializationInteractionTest = (overrides?: {
     readonly defaultFileName: string;
     readonly choices: ReadonlyArray<InstructionSourceChoice>;
   }) => Effect.Effect<string, WorkspaceInitializationCancelled | OperationRefused>;
+  readonly presentSetupPlan?: WorkspaceInitializationInteractionService["presentSetupPlan"];
   readonly confirmSetupPlan?: () => Effect.Effect<
     boolean,
     WorkspaceInitializationCancelled | OperationRefused
@@ -221,8 +222,9 @@ export const WorkspaceInitializationInteractionTest = (overrides?: {
         state.presentAgentScanCalls.push(scan);
       }),
     presentSetupPlan: (rows) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
         state.presentSetupPlanCalls.push(rows);
+        if (overrides?.presentSetupPlan !== undefined) yield* overrides.presentSetupPlan(rows);
       }),
   } satisfies WorkspaceInitializationInteractionService);
 

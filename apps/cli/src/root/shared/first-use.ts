@@ -37,7 +37,7 @@ import { makeAppError } from "../../app-error/index.js";
 import type { ExpectedCliError } from "../../cli-runtime/index.js";
 import { ExecutionDirectory } from "../../execution-directory.js";
 import { coerceConfigurationFailure } from "../../feature-errors.js";
-import { setupProjectionLayer, withWorkspace } from "../../runtime.js";
+import { setupWorkspaceLayer, withWorkspace } from "../../runtime.js";
 import { Screen, headlineDoc } from "../../screen/index.js";
 import { setupTitleDoc } from "../setup/view.js";
 import { formatDisplayPath } from "./display-path.js";
@@ -200,7 +200,7 @@ export const setUpFirstUse = (args: {
       .pipe(Effect.mapError(screenFailure));
     const transition = yield* SetupWorkspace.previewOrApply(prepared).pipe(
       Effect.provide(
-        setupProjectionLayer({ scope: args.scope, projectRoot: executionDirectory.path }),
+        setupWorkspaceLayer({ scope: args.scope, projectRoot: executionDirectory.path }),
       ),
       Effect.mapError(coerceConfigurationFailure),
     );

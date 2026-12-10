@@ -17,8 +17,12 @@ import {
 } from "@agentxm/workspace-kernel/projection";
 import { type LintConfig, composePath } from "@agentxm/extension-content/lint";
 import type { NativeDirectoryInputs } from "@agentxm/workspace-kernel/locations";
-import { AcceptedResolutionWriter, type Settings } from "@agentxm/workspace-kernel/workspace-state";
-import { runWorkspaceTransaction } from "@agentxm/workspace-kernel/settlement";
+import {
+  runWorkspaceTransaction,
+  AcceptedResolutionWriter,
+  type Settings,
+} from "@agentxm/workspace-kernel/workspace-state";
+
 import { type WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import type { LintSummary } from "../runner.js";
 import { isRelativeWithin } from "@agentxm/host-primitives";

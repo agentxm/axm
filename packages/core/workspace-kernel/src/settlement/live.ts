@@ -1,4 +1,9 @@
-import { NativeEntryRemoval } from "../locations/index.js";
+import {
+  CanonicalNativePath,
+  NativeEntryRemoval,
+  NativeResolutionRoot,
+  withTransactionObservations,
+} from "../locations/index.js";
 import type * as Context from "effect/Context";
 /** Filesystem transaction composition, with one admission permit and lock instance per runtime. */
 
@@ -18,7 +23,7 @@ import {
 import { runFilesystemTransaction, type FilesystemTransactionRuntime } from "./transaction.js";
 import { makeWorkspaceTransitionLock, type WorkspaceTransitionLock } from "./transition-lock.js";
 import { makeWorkspaceFileWriteLocks, WorkspaceFileWriteLocks } from "./file-write-locks.js";
-import { assertNativeMutationWithin, captureNativeAuthorityRoots } from "../locations/index.js";
+import { assertNativeMutationWithin, prepareNativeAuthorityRoots } from "../locations/index.js";
 import { BoundaryClaimsDirectory } from "./boundary-claims.js";
 import { WorkspaceDirectoryError } from "./errors.js";
 
@@ -40,26 +45,27 @@ const makeFilesystemScope = Effect.fnUntraced(function* (
   const lock = providedLock ?? (yield* makeWorkspaceTransitionLock);
   const workspaceDir = path.resolve(paths.workspaceDir);
   const nativeRoots = paths.nativeRoots ?? [paths.nativeRoot ?? path.dirname(workspaceDir)];
-  const nativeRootWitnesses = yield* captureNativeAuthorityRoots(nativeRoots).pipe(
+  const spelling = yield* CanonicalNativePath;
+  const resolutionRoot = yield* NativeResolutionRoot;
+  const nativeRootWitnesses = yield* prepareNativeAuthorityRoots(nativeRoots).pipe(
     Effect.provideService(FileSystem.FileSystem, fs),
     Effect.provideService(Path.Path, path),
   );
   const held = lock.held(workspaceDir);
   const acquire: WorkspaceTransactionScopeService["acquire"] = Effect.fnUntraced(
     function* (request: Parameters<WorkspaceTransactionScopeService["acquire"]>[0]) {
+      yield* nativeRootWitnesses;
       const nativeRoot = paths.nativeRoot ?? path.dirname(workspaceDir);
-      for (const target of [workspaceDir, path.join(workspaceDir, "tmp")]) {
-        yield* assertNativeMutationWithin(
-          nativeRoot,
-          target,
-          "content",
-          path.dirname(workspaceDir),
-        ).pipe(
+      const inspect = (target: string) =>
+        assertNativeMutationWithin(nativeRoot, target, "content", path.dirname(workspaceDir)).pipe(
           Effect.mapError(
             (cause) => new WorkspaceDirectoryError({ path: target, step: "inspect", cause }),
           ),
         );
-      }
+      const directory = yield* inspect(workspaceDir);
+      // An absent directory cannot contain a separately addressable scratch
+      // entry. The lock owner admits each physical mkdir on every attempt.
+      if (directory.kind !== "absent") yield* inspect(path.join(workspaceDir, "tmp"));
       return yield* lock.acquire({
         workspaceDir,
         nativeRoot,
@@ -89,14 +95,31 @@ const makeFilesystemScope = Effect.fnUntraced(function* (
     held,
   };
   const service: WorkspaceTransactionScopeService = {
+    selectedNativeRoots: (directory, roots, source, paths) =>
+      Effect.gen(function* () {
+        if (
+          directory !== workspaceDir ||
+          fs !== source ||
+          path !== paths ||
+          roots.length !== nativeRoots.length ||
+          !roots.every((root, i) => root === nativeRoots[i]) ||
+          spelling !== (yield* CanonicalNativePath) ||
+          resolutionRoot !== (yield* NativeResolutionRoot)
+        )
+          return undefined;
+        return yield* nativeRootWitnesses;
+      }),
     acquire,
     isHeld: Effect.map(held, Option.isSome),
     createdDirectories: Effect.flatMap(held, (value) =>
       Option.isSome(value) ? value.value.createdDirectories : Effect.succeed([]),
     ),
     run: (args) =>
-      runFilesystemTransaction(runtime, args).pipe(
-        Effect.provideService(WorkspaceTransactionScope, service),
+      withTransactionObservations(
+        service,
+        runFilesystemTransaction(runtime, args).pipe(
+          Effect.provideService(WorkspaceTransactionScope, service),
+        ),
       ),
   };
   return service;

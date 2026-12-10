@@ -10,9 +10,12 @@ import * as Path from "effect/Path";
 import { commitLockfileSnapshotUpdateAtPath } from "../../../desired/lockfile/index.js";
 import { LockfileValidationError } from "../../../desired/lockfile/errors.js";
 import { writeSettingsAtPath } from "../../../desired/settings/index.js";
+import { selectedSettingsSource, selectedLockfileSource } from "../../../observed/state.js";
 import { WorkspaceDocuments, batchableWorkspaceDocuments } from "../../documents.js";
+import { readCurrentWorkspaceDocumentText } from "../../transaction-file-reads.js";
 import { ensureWorkspaceTransientIgnores } from "../../runtime-ignores.js";
 import { SettingsWriteError } from "../../../desired/settings/errors.js";
+import { workspaceReadPhaseFor } from "../../read-phase.js";
 import { WorkspaceLocation } from "../../location.js";
 import { readLockfileCell, readSettingsOrDefault } from "../../state-cells.js";
 import { WorkspaceFileWriteLocks } from "../../../../settlement/index.js";
@@ -36,22 +39,33 @@ export const FilesystemWorkspaceDocuments: Layer.Layer<
       Context.add(WorkspaceFileWriteLocks, locks),
       Context.add(NativeEntryRemoval, yield* NativeEntryRemoval),
     );
-    const acceptedResolutions = readLockfileCell(location, location.runtimeDir).pipe(
+    const persistedResolutions = readLockfileCell(location, location.runtimeDir).pipe(
       Effect.provideContext(io),
     );
+    const phaseDocuments = Effect.map(workspaceReadPhaseFor(location), (phase) => phase?.documents);
     return batchableWorkspaceDocuments({
       settings: (scope) =>
-        readSettingsOrDefault(
-          location,
-          scope === undefined
-            ? location.runtimeDir
-            : scope === "user"
-              ? location.userRuntimeDir
-              : location.projectRuntimeDir,
-          scope,
-        ).pipe(Effect.provideContext(io)),
-      acceptedResolutions,
+        Effect.flatMap(
+          phaseDocuments,
+          (selected) =>
+            selected?.settings(scope) ??
+            readSettingsOrDefault(
+              location,
+              scope === undefined
+                ? location.runtimeDir
+                : scope === "user"
+                  ? location.userRuntimeDir
+                  : location.projectRuntimeDir,
+              scope,
+            ).pipe(Effect.provideContext(io)),
+        ),
+      acceptedResolutions: Effect.flatMap(
+        phaseDocuments,
+        (selected) => selected?.acceptedResolutions ?? persistedResolutions,
+      ),
       acceptedResolutionState: Effect.gen(function* () {
+        const selected = yield* phaseDocuments;
+        if (selected !== undefined) return yield* selected.acceptedResolutionState;
         const exists = yield* fs
           .exists(location.lockPath)
           .pipe(
@@ -61,7 +75,7 @@ export const FilesystemWorkspaceDocuments: Layer.Layer<
             ),
           );
         if (!exists) return "missing";
-        return yield* acceptedResolutions.pipe(
+        return yield* persistedResolutions.pipe(
           Effect.as("ok" as const),
           Effect.catchTag(
             [
@@ -89,19 +103,35 @@ export const FilesystemWorkspaceDocuments: Layer.Layer<
             );
             if (!exists) yield* ensureWorkspaceTransientIgnores(location.baseDir);
           }
-          yield* writeSettingsAtPath(location.settingsPath, next, {
-            nativeRoot: location.baseDir,
-            runtimeDir: location.runtimeDir,
-            eligible: options?.roundTrip !== false,
-            locks,
-          });
+          yield* writeSettingsAtPath(
+            location.settingsPath,
+            next,
+            {
+              nativeRoot: location.baseDir,
+              runtimeDir: location.runtimeDir,
+              eligible: options?.roundTrip !== false,
+              locks,
+            },
+            {
+              selected: yield* selectedSettingsSource(location, fs, location.settingsPath),
+              current: readCurrentWorkspaceDocumentText(fs, location.settingsPath),
+            },
+          );
         }).pipe(Effect.provideContext(io)),
       commitAcceptedResolutions: (base, next, options) =>
-        commitLockfileSnapshotUpdateAtPath(location.lockPath, base, next, {
-          nativeRoot: location.baseDir,
-          runtimeDir: location.runtimeDir,
-          eligible: options?.roundTrip === true,
-          locks,
+        Effect.gen(function* () {
+          yield* commitLockfileSnapshotUpdateAtPath(
+            location.lockPath,
+            base,
+            next,
+            {
+              nativeRoot: location.baseDir,
+              runtimeDir: location.runtimeDir,
+              eligible: options?.roundTrip === true,
+              locks,
+            },
+            yield* selectedLockfileSource(location, fs, location.lockPath),
+          );
         }).pipe(Effect.provideContext(io)),
     });
   }),

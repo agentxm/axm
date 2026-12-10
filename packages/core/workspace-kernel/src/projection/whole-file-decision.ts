@@ -33,7 +33,7 @@ export const recordedOutputComparison = (
   rendered: string,
 ): Effect.Effect<"matches" | "modified"> =>
   Effect.gen(function* (): Effect.fn.Return<"matches" | "modified"> {
-    return (yield* projectionOutputDigest(bytes)) === recorded.row.output || bytes === rendered
+    return bytes === rendered || (yield* projectionOutputDigest(bytes)) === recorded.row.output
       ? "matches"
       : "modified";
   });

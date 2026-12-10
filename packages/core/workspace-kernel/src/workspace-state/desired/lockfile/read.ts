@@ -1,3 +1,4 @@
+import { readFileStringIfPresent } from "@agentxm/host-primitives";
 import { annotateWork, withWork } from "@agentxm/host-primitives/work-observation";
 /** The strict `axm.lock` read: raw bytes, then TOML parse, version gate, and schema decode. */
 
@@ -7,6 +8,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Predicate from "effect/Predicate";
 import { formatSchemaIssuesToLines } from "@agentxm/extension-model/unstable/schema-issues";
+import { freezeWorkspaceValue } from "../freeze-value.js";
 import type { RawSourceBytes } from "../source-bytes.js";
 import {
   LockfileDecodeError,
@@ -14,29 +16,44 @@ import {
   LockfileParseError,
   LockfileVersionUnsupported,
 } from "./errors.js";
-import { LOCKFILE_VERSION, LockfileSchema } from "./schema.js";
+import { LOCKFILE_VERSION, LockfileSchema, type Lockfile } from "./schema.js";
 import {
   LockfileTomlValueError,
   parseLockfileToml,
   type ParsedLockfileToml,
 } from "./toml-values.js";
 
+/** Lossless grammar is private to readers and writers of this exact lockfile text. */
+export interface LockfileSourceBytes extends RawSourceBytes {
+  readonly syntax: Effect.Effect<ParsedLockfileToml, LockfileDecodeError | LockfileParseError>;
+  readonly accepted: Effect.Effect<
+    Lockfile,
+    LockfileDecodeError | LockfileParseError | LockfileVersionUnsupported
+  >;
+}
+
 export const readLockfileBytes = Effect.fn("workspace.read-model.state.lockfile.raw")(function* (
   fs: FileSystem.FileSystem,
   lockfilePath: string,
-) {
-  const exists = yield* fs
-    .exists(lockfilePath)
-    .pipe(Effect.mapError((cause) => new LockfileIoError({ path: lockfilePath, cause })));
-  if (!exists) return Option.none<RawSourceBytes>();
-  const bytes = yield* fs
-    .readFileString(lockfilePath)
-    .pipe(Effect.mapError((cause) => new LockfileIoError({ path: lockfilePath, cause })));
-  return Option.some<RawSourceBytes>({ path: lockfilePath, bytes });
+  readText: FileSystem.FileSystem["readFileString"] = fs.readFileString,
+): Effect.fn.Return<Option.Option<LockfileSourceBytes>, LockfileIoError> {
+  const text = yield* readFileStringIfPresent({ readFileString: readText }, lockfilePath).pipe(
+    Effect.mapError((cause) => new LockfileIoError({ path: lockfilePath, cause })),
+  );
+  if (Option.isNone(text)) return Option.none();
+  const bytes = text.value;
+  const syntax = yield* Effect.cached(parseLockfileBytes(lockfilePath, bytes));
+  const accepted = yield* Effect.cached(
+    syntax.pipe(
+      Effect.flatMap((parsed) => decodeLockfileDocument(lockfilePath, parsed)),
+      Effect.map(freezeWorkspaceValue),
+    ),
+  );
+  return Option.some(Object.freeze({ path: lockfilePath, bytes, syntax, accepted }));
 });
 
 /** Parse once, retaining tool-owned kinds independently of the accepted-resolution view. */
-export const parseLockfileBytes = (path: string, bytes: string) =>
+const parseLockfileBytes = (path: string, bytes: string) =>
   Effect.try({
     try: () => parseLockfileToml(bytes),
     catch: (cause) =>

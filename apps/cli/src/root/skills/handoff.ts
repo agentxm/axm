@@ -3,7 +3,6 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { Command, Flag } from "effect/cli";
 import { HandoffSkills, type HandoffRequest } from "@agentxm/workspace-features/lifecycle";
-import { SettingsReader } from "@agentxm/workspace-kernel/workspace-state";
 import {
   protectedRecoveryValue,
   publicRecoveryValue,
@@ -14,7 +13,6 @@ import { agentFlag } from "../../cli-flags/index.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
-import { makeAppError } from "../../app-error/index.js";
 import { emitOperationResolution } from "../../operation-output.js";
 import { withOperationLifecycle } from "../../operation-lifecycle.js";
 import { withRuntime } from "../../runtime.js";
@@ -29,7 +27,6 @@ import { makeConfirmationRecovery, makePlanInvocation } from "../shared/confirma
 export const handleHandoff = (
   args: HandoffRequest & {
     readonly preview: boolean;
-    readonly agents: ReadonlyArray<string>;
   },
 ) =>
   withOperationLifecycle(
@@ -38,20 +35,6 @@ export const handleHandoff = (
       planName: "Transfer skill management",
     },
     Effect.gen(function* () {
-      // Only an explicit --agent selection needs the configured set here;
-      // preparation reads the settings for itself.
-      if (args.agents.length > 0) {
-        const configured = yield* (yield* SettingsReader).configuredAgents;
-        if (
-          args.agents.some((agent) => !configured.includes(agent)) ||
-          configured.some((agent) => !args.agents.includes(agent))
-        )
-          return yield* makeAppError({
-            code: "usage",
-            detail:
-              "--agent initializes workspace destinations; the existing workspace has a different configured agent set",
-          });
-      }
       const candidate = yield* HandoffSkills.prepare(args).pipe(Effect.mapError(failureToAppError));
       const { execution, recovery } = yield* makePlanInvocation(
         { preview: args.preview },
@@ -92,7 +75,7 @@ export const handoffCommand = Command.make("handoff", config, (args) =>
   handleHandoff({
     skills: args.skill,
     all: args.all,
-    agents: args.agent,
+    workspaceAgents: args.agent,
     preview: args.preview,
     ...(Option.isSome(args.lock) ? { lockPath: args.lock.value } : {}),
   }).pipe(

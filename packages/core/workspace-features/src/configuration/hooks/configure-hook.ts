@@ -3,7 +3,6 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Result from "effect/Result";
-import { readExtensionManifest } from "@agentxm/extension-content";
 import {
   resolveHookConfiguration,
   type HookConfigurationValues,
@@ -15,9 +14,10 @@ import {
   resolveExecutionCandidate,
 } from "@agentxm/workspace-kernel/planning";
 import { projectionExposureRefs } from "@agentxm/workspace-kernel/reconciliation";
-import { runWorkspaceTransaction } from "@agentxm/workspace-kernel/settlement";
+
 import {
-  withWorkspaceReadView,
+  runWorkspaceTransaction,
+  prepareWorkspaceRead,
   DesiredStateReader,
   SettingsReader,
   SettingsWriter,
@@ -25,7 +25,8 @@ import {
   acceptedCanonicalObservationCapturing,
   capturedManifestFor,
   usableAcceptedCanonicalObservation,
-  computePackageContentHash,
+  observePackageContentHash,
+  observeWorkspaceExtensionManifest,
 } from "@agentxm/workspace-kernel/workspace-state";
 import { type PlanExecution } from "@agentxm/workspace-kernel/operations";
 import { workspaceChangeFailedToStepFailure, configurationRefused } from "../errors.js";
@@ -66,7 +67,10 @@ export const prepareConfigureHook = Effect.fn("Hook.prepareConfiguration")(funct
   const manifest = yield* Option.match(capturedManifestFor(path, captured, packageRoot, "hook"), {
     onSome: Effect.succeed,
     onNone: () =>
-      Effect.map(readExtensionManifest(packageRoot, "hook"), ({ manifest }) => manifest),
+      Effect.map(
+        observeWorkspaceExtensionManifest(packageRoot, "hook"),
+        ({ manifest }) => manifest,
+      ),
   });
   const resolved = resolveHookConfiguration(manifest, request.configuration);
   if (Result.isFailure(resolved))
@@ -75,7 +79,7 @@ export const prepareConfigureHook = Effect.fn("Hook.prepareConfiguration")(funct
     );
   const entries = yield* settings.entries("hook");
   const previous = entries[request.name];
-  const contentHash = yield* computePackageContentHash(packageRoot);
+  const contentHash = yield* observePackageContentHash(packageRoot);
   const next = {
     ...(previous ?? { kind: "configuration" as const }),
     configuration: request.configuration,
@@ -111,36 +115,39 @@ export const prepareConfigureHook = Effect.fn("Hook.prepareConfiguration")(funct
   };
   const run = runWorkspaceTransaction({
     transition: Effect.gen(function* () {
-      const currentCanonical = yield* usableAcceptedCanonicalObservation({
-        type: "hook",
-        name: request.name,
-      });
-      const current = (yield* settings.entries("hook"))[request.name];
-      // The package is hashed under the lock only once the canonical
-      // observation, its path, and the settings entry are all unchanged.
-      const lockedContentHash =
-        Option.isSome(currentCanonical) &&
-        currentCanonical.value.observation.path === packageRoot &&
-        JSON.stringify(current) === JSON.stringify(previous)
-          ? yield* computePackageContentHash(packageRoot)
-          : undefined;
-      if (Option.isNone(currentCanonical) || lockedContentHash !== contentHash) {
-        return yield* fail(
-          "Hook extension content or configuration changed after preview; prepare the change again",
-        );
-      }
-      // Validate every active target before the first write: the manager's eager
-      // observation is that validation, taken before the settings write. Native
-      // plans retain aggregate ownership. A disabled hook has no native plans.
-      if (currentCanonical.value.desired.enabled)
-        yield* hooks.observedProjectionPlans(projectionOptions(lockedContentHash), (observed) =>
-          Effect.gen(function* () {
-            yield* observeObservedPlans(observed);
-            yield* writer.setEntry("hook", request.name, next);
-            yield* applyProjectionPlans(observed.plans);
-          }),
-        );
-      else yield* writer.setEntry("hook", request.name, next);
+      const plans = yield* prepareWorkspaceRead(
+        "observations",
+        Effect.gen(function* () {
+          const currentCanonical = yield* Effect.gen(function* () {
+            const selected = yield* usableAcceptedCanonicalObservation({
+              type: "hook",
+              name: request.name,
+            });
+            const current = (yield* (yield* SettingsReader).entries("hook"))[request.name];
+            if (
+              Option.isNone(selected) ||
+              selected.value.observation.path !== packageRoot ||
+              JSON.stringify(current) !== JSON.stringify(previous) ||
+              (yield* observePackageContentHash(packageRoot)) !== contentHash
+            )
+              return yield* fail(
+                "Hook extension content or configuration changed after preview; prepare the change again",
+              );
+            return selected.value;
+          }).pipe(
+            Effect.withSpan("Hook.confirmConfigurationInput", {
+              attributes: { "axm.hook.configuration-root": packageRoot },
+            }),
+          );
+          return currentCanonical.desired.enabled
+            ? yield* hooks.observedProjectionPlans(projectionOptions(contentHash), (observed) =>
+                Effect.succeed(observed.plans),
+              )
+            : [];
+        }),
+      );
+      yield* writer.setEntry("hook", request.name, next);
+      yield* applyProjectionPlans(plans);
     }),
     validate: () => Effect.void,
   }).pipe(
@@ -179,7 +186,7 @@ export const prepareConfigureHook = Effect.fn("Hook.prepareConfiguration")(funct
       },
     ],
   });
-}, withWorkspaceReadView);
+}, prepareWorkspaceRead("observations"));
 
 export const ConfigureHook = {
   prepare: prepareConfigureHook,

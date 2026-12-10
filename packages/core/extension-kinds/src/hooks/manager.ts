@@ -1,7 +1,9 @@
+import { readPackageForPlanning } from "@agentxm/workspace-kernel/sources";
+import { makeWorkspaceObservation } from "@agentxm/workspace-kernel/operations";
 import { resolveHookImplementation } from "@agentxm/extension-model/unstable/hooks/resolution";
 import { platform } from "node:os";
 import {
-  sourceRefContentKey,
+  observeSourceRefContentKey,
   retireCanonicalDirectory,
 } from "@agentxm/workspace-kernel/acquisition";
 import {
@@ -32,8 +34,9 @@ import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import {
-  computePackageContentHash,
-  hookConfigurationHash,
+  observePackageContentHash,
+  observeWorkspaceExtensionManifest,
+  observeHookConfigurationHash,
   readHookEvidence,
   computeMaterializedTreeIntegrity,
   computeMaterializedTreeDigests,
@@ -42,12 +45,11 @@ import {
   computeExtensionPathsForLayout,
   type DesiredStateGraph,
   validatePathSafety,
-  acceptedCanonicalObservation,
   capturedManifestFor,
   isRegistryLockEntry,
   type LockEntry,
-  removableAcceptedCanonicalPath,
   usableAcceptedCanonicalCapturing,
+  WorkspaceOperations,
   workspaceReadPhaseFor,
 } from "@agentxm/workspace-kernel/workspace-state";
 
@@ -68,8 +70,9 @@ import {
   type ProjectionUnitObservation,
   captureAgentOutputAuthority,
   agentOutputAuthorityFrom,
-  nativePackageReferences,
-  withObservedProjectionPlans,
+  inspectAcceptedPackageRetirement,
+  observeProjectionPlans,
+  withHandedProjectionObservations,
   type ObservedProjectionPlans,
 } from "@agentxm/workspace-kernel/projection";
 import {
@@ -105,7 +108,6 @@ import type {
   HookExtensionRef,
   RegistryHookRef,
 } from "@agentxm/extension-model/unstable/extensions/refs/hook";
-import { readExtensionManifest } from "@agentxm/extension-content";
 import {
   assertNativeMutationWithinRoots,
   nativeAuthorityRoots,
@@ -253,8 +255,8 @@ const preparedContentHash = (
   observed: Option.Option<{ readonly root: string; readonly contentHash: SourceHash }>,
 ): Effect.Effect<
   string,
-  Effect.Error<ReturnType<typeof computePackageContentHash>>,
-  Effect.Services<ReturnType<typeof computePackageContentHash>>
+  Effect.Error<ReturnType<typeof observePackageContentHash>>,
+  Effect.Services<ReturnType<typeof observePackageContentHash>>
 > => {
   const entry = prepared?.get(name);
   if (entry !== undefined && entry.packageRoot === packageRoot)
@@ -263,7 +265,7 @@ const preparedContentHash = (
     Option.filter(observed, ({ root }) => root === packageRoot),
     {
       onSome: ({ contentHash }) => Effect.succeed(contentHash),
-      onNone: () => computePackageContentHash(packageRoot),
+      onNone: () => observePackageContentHash(packageRoot),
     },
   );
 };
@@ -383,6 +385,7 @@ export const HookManagerLive = Layer.effect(
   Effect.gen(function* () {
     const { location, settings, lockfile, desiredState, records, sources, provide, provideRead } =
       yield* captureManagerServices;
+    const operations = yield* WorkspaceOperations;
     const planningSettings = workspaceReadPhaseFor(location).pipe(
       Effect.map((phase) => phase?.readers.settings ?? settings),
     );
@@ -401,7 +404,6 @@ export const HookManagerLive = Layer.effect(
       ),
     );
     const currentLayout = () => Ref.getUnsafe(location.layout);
-    const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const baseDir = location.baseDir;
     // Writer routes this manager issued are read back only by this manager.
@@ -497,13 +499,15 @@ export const HookManagerLive = Layer.effect(
       });
 
     const readManifest = (packageRoot: string) =>
-      readExtensionManifest(packageRoot, "hook").pipe(
+      observeWorkspaceExtensionManifest(packageRoot, "hook").pipe(
         Effect.map(({ manifest }) => manifest),
         Effect.mapError((cause) => new HookDefinitionInvalid({ detail: cause.detail, cause })),
       );
 
     const validatePackageFiles = (packageRoot: string, manifest: HookManifest) =>
       Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
         // The package root's real path, resolved when the first file needs it
         // and held for the rest of this call; each file is still resolved,
         // contained and inspected on its own.
@@ -645,6 +649,7 @@ export const HookManagerLive = Layer.effect(
       readonly marker: string;
       readonly manifest: HookManifest;
       readonly configuration?: HookConfigurationValues;
+      readonly proposedConfiguration?: boolean;
       readonly contentHash?: string;
       readonly root: string;
     }
@@ -671,21 +676,23 @@ export const HookManagerLive = Layer.effect(
               cause,
             }),
         ),
-        Effect.map(({ usable: canonical, manifest, digests }) => {
-          const observed: AcceptedContentObservation = Object.freeze({
-            type: "hook",
-            name,
-            ...(Option.isSome(canonical)
-              ? {
-                  usable: Object.freeze({
-                    path: canonical.value.observation.path,
-                    contentKey: sourceRefContentKey(canonical.value.ref),
-                  }),
-                }
-              : {}),
-          });
-          return { observed, captured: { manifest, digests } };
-        }),
+        Effect.flatMap(({ usable: canonical, manifest, digests }) =>
+          Effect.gen(function* () {
+            const observed: AcceptedContentObservation = Object.freeze({
+              type: "hook",
+              name,
+              ...(Option.isSome(canonical)
+                ? {
+                    usable: Object.freeze({
+                      path: canonical.value.observation.path,
+                      contentKey: yield* observeSourceRefContentKey(canonical.value.ref),
+                    }),
+                  }
+                : {}),
+            });
+            return { observed, captured: { manifest, digests } };
+          }),
+        ),
       );
 
     /**
@@ -727,33 +734,67 @@ export const HookManagerLive = Layer.effect(
             : { observed: handedObservation, captured: undefined };
         if (
           observed.usable !== undefined &&
-          observed.usable.contentKey === sourceRefContentKey(ref)
+          observed.usable.contentKey === (yield* observeSourceRefContentKey(ref))
         )
           return { root: observed.usable.path, observed, captured };
-        return { root: (yield* sources.fetch(ref)).directory, observed, captured: undefined };
+        return { root: yield* readPackageForPlanning(sources, ref), observed, captured: undefined };
       });
-    /**
-     * The manifest at the ref's root. For a ref that is not a Registry ref, a
-     * decode `prepared` by the same owner call for this name and root stands
-     * for the read.
-     */
+    // A private scratch directory may be gone before a second decision asks for the
+    // decoded manifest. The execution retains the decode, keyed by the issuing token.
+    const pinnedHookManifest = makeWorkspaceObservation<
+      Option.Option<HookManifest>,
+      never,
+      object
+    >();
+    const retainManifest = (ref: HookExtensionRef, root: string, manifest: HookManifest) =>
+      Effect.gen(function* () {
+        if (ref.refType !== "registry")
+          return Object.freeze({
+            name: ref.hook.name,
+            packageRoot: root,
+            manifest: deepFreeze(manifest),
+          });
+        if (Option.isNone(ref.integrity)) return undefined;
+        const token = Object.freeze({
+          name: ref.hook.name,
+          registryContentKey: yield* observeSourceRefContentKey(ref),
+        });
+        yield* pinnedHookManifest(token, Effect.succeed(Option.some(deepFreeze(manifest))));
+        return token;
+      });
     const readManifestForRef = (
       ref: HookExtensionRef,
       handed?: ReadonlyArray<AcceptedContentObservation>,
       prepared?: ConfiguredOutcomeOptions["preparedManifests"],
     ) =>
       Effect.scoped(
-        rootForRef(ref, handed).pipe(
-          Effect.flatMap(({ root }) => {
-            const decoded =
-              ref.refType === "registry"
-                ? undefined
-                : prepared?.find(
-                    (entry) => entry.name === ref.hook.name && entry.packageRoot === root,
-                  );
-            return decoded === undefined ? readManifest(root) : Effect.succeed(decoded.manifest);
-          }),
-        ),
+        Effect.gen(function* () {
+          if (
+            ref.refType === "registry" &&
+            Option.isSome(ref.integrity) &&
+            prepared !== undefined
+          ) {
+            const key = yield* observeSourceRefContentKey(ref);
+            const token = prepared.find(
+              (entry) =>
+                "registryContentKey" in entry &&
+                entry.name === ref.hook.name &&
+                entry.registryContentKey === key,
+            );
+            if (token !== undefined) {
+              const manifest = yield* pinnedHookManifest(token, Effect.succeedNone);
+              if (Option.isSome(manifest)) return manifest.value;
+            }
+          }
+          const { root } = yield* rootForRef(ref, handed);
+          const decoded = prepared?.find(
+            (entry) =>
+              "packageRoot" in entry && entry.name === ref.hook.name && entry.packageRoot === root,
+          );
+          return decoded !== undefined && "manifest" in decoded && ref.refType !== "registry"
+            ? decoded.manifest
+            : yield* readManifest(root);
+        }),
       );
 
     /**
@@ -775,13 +816,17 @@ export const HookManagerLive = Layer.effect(
       readonly resolvedRoots?: ReadonlyArray<ResolvedPackageRoot>;
     }) =>
       Effect.gen(function* () {
-        const entries = yield* args.hookEntries ?? hookEntriesRead;
+        const entries = args.contributors.some(
+          (contributor) => contributor.configuration === undefined,
+        )
+          ? yield* args.hookEntries ?? hookEntriesRead
+          : undefined;
         const groups = yield* Effect.forEach(
           args.contributors,
           (contributor) =>
             Effect.gen(function* () {
               const configuration =
-                contributor.configuration ?? entries[contributor.name]?.configuration ?? {};
+                contributor.configuration ?? entries?.[contributor.name]?.configuration ?? {};
               const resolved = resolveHookConfiguration(contributor.manifest, configuration);
               let fixtureEvidence: HookEvidenceStatus = {
                 state: "absent",
@@ -790,7 +835,12 @@ export const HookManagerLive = Layer.effect(
               let reading: FixtureEvidenceReading | undefined;
               if (contributor.contentHash !== undefined && Result.isSuccess(resolved)) {
                 const contentHash = contributor.contentHash;
-                const configurationHash = hookConfigurationHash(resolved.success);
+                const canonical = (yield* Path.Path).resolve(baseDir, contributor.root);
+                const configurationHash = yield* observeHookConfigurationHash(
+                  resolved.success,
+                  canonical,
+                  contributor.proposedConfiguration ? "proposed" : "configured",
+                );
                 const prior = args.readings?.find(
                   (candidate) =>
                     candidate.root === contributor.root &&
@@ -799,7 +849,7 @@ export const HookManagerLive = Layer.effect(
                 );
                 if (prior !== undefined) fixtureEvidence = structuredClone(prior.status);
                 else {
-                  const canonical = path.resolve(baseDir, contributor.root);
+                  const fs = yield* FileSystem.FileSystem;
                   // The real path this call's validation resolved for exactly
                   // this root; otherwise it is resolved here.
                   const resolved = args.resolvedRoots?.find(({ root }) => root === canonical);
@@ -905,8 +955,8 @@ export const HookManagerLive = Layer.effect(
             return yield* new HookDefinitionInvalid({
               detail: `Hook ${rendered.name} has no unique compatible implementation for ${target.agent.id}`,
             });
-          const entry = (yield* hookEntries)[rendered.name];
-          const values = rendered.configuration ?? entry?.configuration;
+          const values =
+            rendered.configuration ?? (yield* hookEntries)[rendered.name]?.configuration;
           const configuration = resolveHookConfiguration(rendered.manifest, values);
           if (Result.isFailure(configuration))
             return yield* new HookDefinitionInvalid({
@@ -1043,252 +1093,271 @@ export const HookManagerLive = Layer.effect(
         readonly resolvedRoots?: ReadonlyArray<ResolvedPackageRoot>;
       },
     ) =>
-      Effect.gen(function* () {
-        const phase = yield* workspaceReadPhaseFor(location);
-        const currentSettings = phase?.readers.settings ?? settings;
-        const currentLocks = phase?.readers.locks ?? lockfile;
-        const configuredAgents =
-          options?.configuredAgents ?? (yield* currentSettings.configuredAgents);
-        const targets = yield* configuredHookWriterTargets(
-          configuredAgents,
-          location.scope,
-          baseDir,
-          path.dirname(location.runtimeDir),
-          location.nativeDirectoryInputs,
-        );
-        // A plan that reads desired state live through the reader its output
-        // authority reads evaluates once; the authority is derived from that
-        // same evaluation in this call.
-        const evaluation =
-          options?.desiredGraph === undefined &&
-          phase === undefined &&
-          (yield* DesiredStateReader) === desiredState
-            ? Option.some(prepared?.evaluation ?? (yield* desiredState.evaluate()))
-            : Option.none();
-        const graph =
-          options?.desiredGraph ??
-          (Option.isSome(evaluation)
-            ? evaluation.value.graph
-            : yield* (phase?.readers.desired ?? desiredState).graph());
-        const locked = yield* currentLocks.entries("hook");
-        // This call's selection and projected evaluation share one read of
-        // the configured entries; the plans' observations and applies, and
-        // `use`, read their own.
-        const hookEntries = yield* sharedHookEntries;
-        const selection = yield* selectHookContributors({
-          hookEntries,
-          graph: {
-            ...graph,
-            nodes: graph.nodes.filter(
-              (node) => node.type !== "hook" || !prospective.some(({ name }) => name === node.name),
-            ),
-          },
-          locked,
-          preparedContentHashes: options?.preparedContentHashes,
-        });
-        const disabledNames = new Set(
-          graph.nodes
-            .filter((node) => node.type === "hook" && !node.enabled)
-            .map((node) => node.name),
-        );
-        const disabledWithdrawals = (yield* Option.match(evaluation, {
-          onNone: () => captureAgentOutputAuthority(),
-          onSome: (evaluated) => agentOutputAuthorityFrom(Effect.succeed(evaluated)),
-        })).expectedHooks.filter(({ name }) => disabledNames.has(name));
-        // Each prospective contributor keeps its position, so its outcomes
-        // are found again by position rather than by a name it may share.
-        const resolvedRoots = Object.freeze([
-          ...selection.resolvedRoots,
-          ...(prepared?.resolvedRoots ?? []),
-        ]);
-        const positioned: ReadonlyArray<{
-          readonly contributor: RenderedHookContributor;
-          readonly prospectiveIndex?: number;
-        }> = [
-          ...selection.contributors.map((contributor) => ({ contributor })),
-          ...prospective.map((contributor, prospectiveIndex) => ({
-            contributor,
-            prospectiveIndex,
-          })),
-        ];
-        const evaluated = positioned
-          .filter(
-            ({ contributor: { name } }) =>
-              !options?.hookWithdrawals?.some((declaration) => declaration.name === name),
-          )
-          .map((entry) => {
-            const configuration = options?.hookConfigurations?.get(entry.contributor.name);
-            return configuration === undefined
-              ? entry
-              : { ...entry, contributor: { ...entry.contributor, configuration } };
-          })
-          .sort((a, b) => a.contributor.marker.localeCompare(b.contributor.marker));
-        const contributors = evaluated.map(({ contributor }) => contributor);
-        const {
-          outcomes,
-          groups: outcomeGroups,
-          readings,
-        } = yield* evaluateConfiguredOutcomesWithEvidence({
-          configuredAgents,
-          targets,
-          contributors,
-          state: "projected",
-          record: prospective.map(({ name }) => name),
-          hookEntries,
-          resolvedRoots,
-        });
-        const blocked = outcomes.filter(({ outcome }) => outcome === "blocked");
-        if (blocked.length > 0) {
-          return yield* new HookDefinitionInvalid({
-            detail: blocked
-              .map(
-                ({ name, agentId, reason }) => `Hook ${name} is blocked for ${agentId}: ${reason}`,
-              )
-              .join("; "),
-          });
-        }
-        const projected: ProjectedEvaluation = Object.freeze({
-          configuredAgents: Object.freeze([...configuredAgents]),
-          targets,
-          prospectiveOutcomes: Object.freeze(
-            prospective.map((_, index) => {
-              const group =
-                outcomeGroups[
-                  evaluated.findIndex(({ prospectiveIndex }) => prospectiveIndex === index)
-                ];
-              return group === undefined ? undefined : deepFrozenCopy(group);
-            }),
-          ),
-        });
-        // Every reachable Hook contributor is decided from desired state
-        // alone, so hook units never exclude one.
-        const selectNative = (agentId: string) => () =>
-          Effect.succeed({
-            contributors: contributors.filter((contributor) =>
-              outcomes.some(
-                (outcome) =>
-                  outcome.name === contributor.name &&
-                  outcome.agentId === agentId &&
-                  outcome.mechanism === "native" &&
-                  (outcome.outcome === "projected" || outcome.outcome === "current"),
-              ),
-            ),
-            exclusions: [],
-          });
-        const materialization = {
-          agents: configuredAgents,
-          targets: [
-            ...[...new Set(targets.map(({ configPath }) => configPath))]
-              .sort()
-              .map((configPath) => ({
-                path: path.relative(baseDir, configPath),
-                agentIds: targets
-                  .filter((target) => target.configPath === configPath)
-                  .map(({ agent }) => agent.id)
-                  .sort(),
-              })),
-          ],
-        };
-        const recordMaterialization = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-          effect.pipe(
-            Effect.tap(() =>
-              Ref.update(lastProjection, (prior) => ({
-                ...materialization,
-                nativeLocations: prior.nativeLocations ?? [],
-              })),
-            ),
-          );
-        const ownership: ReadonlyArray<HookNativeDeclaration> = [
-          ...disabledWithdrawals,
-          ...(options?.hookWithdrawals ?? []),
-          ...contributors.map(({ name, marker, root }) => ({
-            name,
-            ref: marker,
-            root: path.resolve(baseDir, root),
-            scope: location.scope,
-          })),
-        ];
-        const groups = new Map<string, HookWriterTarget[]>();
-        for (const target of targets) {
-          const group = groups.get(target.configPath) ?? [];
-          group.push(target);
-          groups.set(target.configPath, group);
-        }
-        const nativePlans = yield* Effect.forEach([...groups.values()], (group) =>
+      operations
+        .prepare(
+          "observations",
           Effect.gen(function* () {
-            const target = group[0];
-            if (target === undefined)
-              return yield* new HookDefinitionInvalid({
-                detail: "Hook location has no configured reader",
-              });
-            const selected = yield* selectNative(target.agent.id)();
-            // Every configured reader sharing a physical file must accept the same contributors.
-            for (const consumer of group) {
-              const other = yield* selectNative(consumer.agent.id)();
-              if (
-                JSON.stringify(selected.contributors.map(({ marker }) => marker)) !==
-                JSON.stringify(other.contributors.map(({ marker }) => marker))
-              ) {
-                return yield* new HookDefinitionInvalid({
-                  detail: `Hook consumers require incompatible native projections at ${target.configPath}`,
-                });
-              }
-            }
-            const nativeArgs = { targets: group, ownership, configuredAgentIds: configuredAgents };
-            const plan = yield* planAggregateProjection({
-              unitId: "hook:agent-hook-entries",
-              targetFile: target.configPath,
-              graph,
-              select: () => Effect.succeed(selected),
-              adapter: {
-                observe: (input) =>
-                  reconcileNativeHookTarget({ ...nativeArgs, input, dryRun: true }),
-                apply: (input) =>
-                  recordMaterialization(reconcileNativeHookTarget({ ...nativeArgs, input })).pipe(
-                    Effect.asVoid,
-                  ),
+            const phase = yield* workspaceReadPhaseFor(location);
+            const currentSettings = phase?.readers.settings ?? settings;
+            const currentLocks = phase?.readers.locks ?? lockfile;
+            const configuredAgents =
+              options?.configuredAgents ?? (yield* currentSettings.configuredAgents);
+            const targets = yield* configuredHookWriterTargets(
+              configuredAgents,
+              location.scope,
+              baseDir,
+              path.dirname(location.runtimeDir),
+              location.nativeDirectoryInputs,
+            );
+            const graph =
+              options?.desiredGraph ??
+              prepared?.evaluation?.graph ??
+              (yield* (phase?.readers.desired ?? desiredState).graph());
+            const locked = yield* currentLocks.entries("hook");
+            // This call's selection and projected evaluation share one read of
+            // the configured entries; the plans' observations and applies, and
+            // `use`, read their own.
+            const hookEntries = yield* sharedHookEntries;
+            const selection = yield* selectHookContributors({
+              hookEntries,
+              graph: {
+                ...graph,
+                nodes: graph.nodes.filter(
+                  (node) =>
+                    node.type !== "hook" || !prospective.some(({ name }) => name === node.name),
+                ),
               },
+              locked,
+              preparedContentHashes: options?.preparedContentHashes,
             });
-            return plan;
+            const disabledNames = new Set(
+              graph.nodes
+                .filter((node) => node.type === "hook" && !node.enabled)
+                .map((node) => node.name),
+            );
+            const authority =
+              prepared?.evaluation === undefined
+                ? yield* captureAgentOutputAuthority()
+                : yield* agentOutputAuthorityFrom(Effect.succeed(prepared.evaluation));
+            const disabledWithdrawals = authority.expectedHooks.filter(({ name }) =>
+              disabledNames.has(name),
+            );
+            // Each prospective contributor keeps its position, so its outcomes
+            // are found again by position rather than by a name it may share.
+            const resolvedRoots = Object.freeze([
+              ...selection.resolvedRoots,
+              ...(prepared?.resolvedRoots ?? []),
+            ]);
+            const positioned: ReadonlyArray<{
+              readonly contributor: RenderedHookContributor;
+              readonly prospectiveIndex?: number;
+            }> = [
+              ...selection.contributors.map((contributor) => ({ contributor })),
+              ...prospective.map((contributor, prospectiveIndex) => ({
+                contributor,
+                prospectiveIndex,
+              })),
+            ];
+            const evaluated = positioned
+              .filter(
+                ({ contributor: { name } }) =>
+                  !options?.hookWithdrawals?.some((declaration) => declaration.name === name),
+              )
+              .map((entry) => {
+                const configuration = options?.hookConfigurations?.get(entry.contributor.name);
+                return configuration === undefined
+                  ? entry
+                  : {
+                      ...entry,
+                      contributor: {
+                        ...entry.contributor,
+                        configuration,
+                        proposedConfiguration: true,
+                      },
+                    };
+              })
+              .sort((a, b) => a.contributor.marker.localeCompare(b.contributor.marker));
+            const contributors = evaluated.map(({ contributor }) => contributor);
+            const {
+              outcomes,
+              groups: outcomeGroups,
+              readings,
+            } = yield* evaluateConfiguredOutcomesWithEvidence({
+              configuredAgents,
+              targets,
+              contributors,
+              state: "projected",
+              record: prospective.map(({ name }) => name),
+              hookEntries,
+              resolvedRoots,
+            });
+            const blocked = outcomes.filter(({ outcome }) => outcome === "blocked");
+            if (blocked.length > 0) {
+              return yield* new HookDefinitionInvalid({
+                detail: blocked
+                  .map(
+                    ({ name, agentId, reason }) =>
+                      `Hook ${name} is blocked for ${agentId}: ${reason}`,
+                  )
+                  .join("; "),
+              });
+            }
+            const projected: ProjectedEvaluation = Object.freeze({
+              configuredAgents: Object.freeze([...configuredAgents]),
+              targets,
+              prospectiveOutcomes: Object.freeze(
+                prospective.map((_, index) => {
+                  const group =
+                    outcomeGroups[
+                      evaluated.findIndex(({ prospectiveIndex }) => prospectiveIndex === index)
+                    ];
+                  return group === undefined ? undefined : deepFrozenCopy(group);
+                }),
+              ),
+            });
+            // Every reachable Hook contributor is decided from desired state
+            // alone, so hook units never exclude one.
+            const selectNative = (agentId: string) => () =>
+              Effect.succeed({
+                contributors: contributors.filter((contributor) =>
+                  outcomes.some(
+                    (outcome) =>
+                      outcome.name === contributor.name &&
+                      outcome.agentId === agentId &&
+                      outcome.mechanism === "native" &&
+                      (outcome.outcome === "projected" || outcome.outcome === "current"),
+                  ),
+                ),
+                exclusions: [],
+              });
+            const materialization = {
+              agents: configuredAgents,
+              targets: [
+                ...[...new Set(targets.map(({ configPath }) => configPath))]
+                  .sort()
+                  .map((configPath) => ({
+                    path: path.relative(baseDir, configPath),
+                    agentIds: targets
+                      .filter((target) => target.configPath === configPath)
+                      .map(({ agent }) => agent.id)
+                      .sort(),
+                  })),
+              ],
+            };
+            const recordMaterialization = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+              effect.pipe(
+                Effect.tap(() =>
+                  Ref.update(lastProjection, (prior) => ({
+                    ...materialization,
+                    nativeLocations: prior.nativeLocations ?? [],
+                  })),
+                ),
+              );
+            const ownership: ReadonlyArray<HookNativeDeclaration> = [
+              ...disabledWithdrawals,
+              ...(options?.hookWithdrawals ?? []),
+              ...contributors.map(({ name, marker, root }) => ({
+                name,
+                ref: marker,
+                root: path.resolve(baseDir, root),
+                scope: location.scope,
+              })),
+            ];
+            const groups = new Map<string, HookWriterTarget[]>();
+            for (const target of targets) {
+              const group = groups.get(target.configPath) ?? [];
+              group.push(target);
+              groups.set(target.configPath, group);
+            }
+            const nativePlans = yield* Effect.forEach([...groups.values()], (group) =>
+              Effect.gen(function* () {
+                const target = group[0];
+                if (target === undefined)
+                  return yield* new HookDefinitionInvalid({
+                    detail: "Hook location has no configured reader",
+                  });
+                const selected = yield* selectNative(target.agent.id)();
+                // Every configured reader sharing a physical file must accept the same contributors.
+                for (const consumer of group) {
+                  const other = yield* selectNative(consumer.agent.id)();
+                  if (
+                    JSON.stringify(selected.contributors.map(({ marker }) => marker)) !==
+                    JSON.stringify(other.contributors.map(({ marker }) => marker))
+                  ) {
+                    return yield* new HookDefinitionInvalid({
+                      detail: `Hook consumers require incompatible native projections at ${target.configPath}`,
+                    });
+                  }
+                }
+                const nativeArgs = {
+                  targets: group,
+                  ownership,
+                  configuredAgentIds: configuredAgents,
+                };
+                const plan = yield* planAggregateProjection({
+                  unitId: "hook:agent-hook-entries",
+                  targetFile: target.configPath,
+                  graph,
+                  select: () => Effect.succeed(selected),
+                  adapter: {
+                    observe: (input) =>
+                      reconcileNativeHookTarget({ ...nativeArgs, input, dryRun: true }),
+                    apply: (input) =>
+                      recordMaterialization(
+                        reconcileNativeHookTarget({ ...nativeArgs, input }),
+                      ).pipe(Effect.asVoid),
+                  },
+                });
+                return plan;
+              }),
+            );
+            const observations = yield* observeProjectionPlans(nativePlans);
+            return { nativePlans, observations, readings, projected };
           }),
+        )
+        .pipe(
+          Effect.flatMap(({ nativePlans, observations, readings, projected }) =>
+            withHandedProjectionObservations(nativePlans, observations, (observed) =>
+              use(observed, readings, projected),
+            ),
+          ),
         );
-        return yield* withObservedProjectionPlans(nativePlans, (observed) =>
-          use(observed, readings, projected),
-        );
-      });
 
     const configuredAgentOutcomes = (
       state: "projected" | "current",
       proposedGraph?: DesiredStateGraph,
     ) =>
-      Effect.gen(function* () {
-        const phase = yield* workspaceReadPhaseFor(location);
-        const configuredAgents = yield* (phase?.readers.settings ?? settings).configuredAgents;
-        const targets = yield* configuredHookWriterTargets(
-          configuredAgents,
-          location.scope,
-          baseDir,
-          path.dirname(location.runtimeDir),
-          location.nativeDirectoryInputs,
-        );
-        const graph = proposedGraph ?? (yield* (phase?.readers.desired ?? desiredState).graph());
-        const locked = yield* (phase?.readers.locks ?? lockfile).entries("hook");
-        // The selection and the evaluation share one read of the configured entries.
-        const hookEntries = yield* sharedHookEntries;
-        const { contributors, resolvedRoots } = yield* selectHookContributors({
-          graph,
-          locked,
-          hookEntries,
-        });
-        return yield* evaluateConfiguredOutcomes({
-          configuredAgents,
-          targets,
-          contributors,
-          state,
-          hookEntries,
-          resolvedRoots,
-        });
-      });
+      operations.prepare(
+        "observations",
+        Effect.gen(function* () {
+          const phase = yield* workspaceReadPhaseFor(location);
+          const configuredAgents = yield* (phase?.readers.settings ?? settings).configuredAgents;
+          const targets = yield* configuredHookWriterTargets(
+            configuredAgents,
+            location.scope,
+            baseDir,
+            path.dirname(location.runtimeDir),
+            location.nativeDirectoryInputs,
+          );
+          const graph = proposedGraph ?? (yield* (phase?.readers.desired ?? desiredState).graph());
+          const locked = yield* (phase?.readers.locks ?? lockfile).entries("hook");
+          // The selection and the evaluation share one read of the configured entries.
+          const hookEntries = yield* sharedHookEntries;
+          const { contributors, resolvedRoots } = yield* selectHookContributors({
+            graph,
+            locked,
+            hookEntries,
+          });
+          return yield* evaluateConfiguredOutcomes({
+            configuredAgents,
+            targets,
+            contributors,
+            state,
+            hookEntries,
+            resolvedRoots,
+          });
+        }),
+      );
 
     const configuredAgentOutcomesForRef: NonNullable<
       HookManagerService["configuredAgentOutcomesForRef"]
@@ -1420,17 +1489,7 @@ export const HookManagerLive = Layer.effect(
                     validatedRoot,
                     ({ root: validated }) => validated === path.resolve(canonicalPath),
                   ),
-                  // A Registry package's root may be a fetch released with
-                  // this scope, so only other roots' decodes are handed on,
-                  // frozen with the contributor that holds the same decode.
-                  decoded:
-                    ref.refType === "registry"
-                      ? undefined
-                      : Object.freeze({
-                          name: ref.hook.name,
-                          packageRoot: root,
-                          manifest: deepFreeze(manifest),
-                        }),
+                  decoded: yield* retainManifest(ref, root, manifest),
                 };
               }),
             ),
@@ -1537,7 +1596,6 @@ export const HookManagerLive = Layer.effect(
         Option.isNone(preparedHash),
       );
       const packageRoot = materialized.packageRoot;
-      yield* readManifest(packageRoot);
 
       const workspaceRelativeLocalSourcePath =
         ref.refType === "local"
@@ -1550,9 +1608,18 @@ export const HookManagerLive = Layer.effect(
 
       // Otherwise a workspace package's strict walk framed the hash; any
       // other package is hashed here.
-      const sourceHash = yield* Option.match(
-        Option.orElse(preparedHash, () => materialized.contentHash),
-        { onSome: Effect.succeed, onNone: () => computePackageContentHash(packageRoot) },
+      const sourceHash = yield* operations.prepare(
+        "observations",
+        Effect.gen(function* () {
+          yield* readManifest(packageRoot);
+          return yield* Option.match(
+            Option.orElse(preparedHash, () => materialized.contentHash),
+            {
+              onSome: Effect.succeed,
+              onNone: () => observePackageContentHash(packageRoot),
+            },
+          );
+        }),
       );
       return {
         observation: NO_MATERIALIZATION_OBSERVATION,
@@ -1573,12 +1640,12 @@ export const HookManagerLive = Layer.effect(
       acquired: Option.none(),
     };
     /**
-     * Withdraw the native registrations the current output authority expects
+     * Select the native registrations the current output authority expects
      * for `name`, re-rendering every other contributor. Read live through this
      * manager's own reader, the desired state is evaluated once for both the
      * withdrawal and its projection run; nothing is written between them.
      */
-    const withdrawNativeRegistrations = (name: string) =>
+    const prepareNativeWithdrawal = (name: string) =>
       Effect.gen(function* () {
         const evaluation =
           (yield* workspaceReadPhaseFor(location)) === undefined &&
@@ -1589,44 +1656,48 @@ export const HookManagerLive = Layer.effect(
           onNone: () => captureAgentOutputAuthority(),
           onSome: (evaluated) => agentOutputAuthorityFrom(Effect.succeed(evaluated)),
         })).expectedHooks.filter((declaration) => declaration.name === name);
-        yield* observedHookProjectionPlans(
+        return yield* observedHookProjectionPlans(
           [],
           { hookWithdrawals },
           (observed) => Effect.succeed(observed.plans),
           Option.isSome(evaluation) ? { evaluation: evaluation.value } : undefined,
-        ).pipe(Effect.flatMap(applyProjectionPlans));
+        );
       });
 
+    const prepareUninstall = Effect.fn("HookManager.prepareUninstall")(function* ({
+      target,
+      nativeCleanup,
+    }: Parameters<NonNullable<HookManagerService["prepareUninstall"]>>[0]) {
+      const plans = nativeCleanup === "retain" ? [] : yield* prepareNativeWithdrawal(target.name);
+      return Effect.gen(function* () {
+        yield* applyProjectionPlans(plans);
+        // A writer can introduce a reference while registrations are being withdrawn.
+        // Select the remaining package and inspect all native references after the write.
+        const retirement = yield* provide(
+          operations.prepare("observations", inspectAcceptedPackageRetirement(target)),
+        );
+        if (Option.isSome(retirement)) {
+          const { directory, references: retained } = retirement.value;
+          if (retained.length > 0)
+            return yield* new HookDefinitionInvalid({
+              detail: `Cannot remove Hook package while native registrations still reference it at ${retained.join(", ")}. Remove those exact registrations explicitly, then retry uninstall.`,
+            });
+          yield* retireCanonicalDirectory(directory);
+        }
+        return withdrawn;
+      });
+    });
     const materializeUninstall: HookManagerService["materializeUninstall"] = Effect.fn(
       "HookManager.materializeUninstall",
-    )(function* ({ target, nativeCleanup }) {
-      if (nativeCleanup !== "retain") yield* withdrawNativeRegistrations(target.name);
-      const canonical = yield* provide(
-        acceptedCanonicalObservation({
-          type: "hook",
-          name: target.name,
-        }),
-      );
-      const packageRoot = removableAcceptedCanonicalPath(canonical);
-      if (Option.isSome(packageRoot)) {
-        const retained = yield* nativePackageReferences({
-          workspaceRoot: baseDir,
-          nativeDirectoryInputs: location.nativeDirectoryInputs,
-          scope: location.scope,
-          packageRoot: packageRoot.value,
-        });
-        if (retained.length > 0)
-          return yield* new HookDefinitionInvalid({
-            detail: `Cannot remove Hook package while native registrations still reference it at ${retained.join(", ")}. Remove those exact registrations explicitly, then retry uninstall.`,
-          });
-        yield* retireCanonicalDirectory(packageRoot.value);
-      }
-      return withdrawn;
+    )(function* (args) {
+      const withdraw =
+        args.prepared ?? (yield* operations.prepare("observations", prepareUninstall(args)));
+      return yield* withdraw;
     });
     const materializeDeactivate: HookManagerService["materializeDeactivate"] = Effect.fn(
       "HookManager.materializeDeactivate",
     )(function* ({ target }) {
-      yield* withdrawNativeRegistrations(target.name);
+      yield* prepareNativeWithdrawal(target.name).pipe(Effect.flatMap(applyProjectionPlans));
       return withdrawn;
     });
 
@@ -1669,6 +1740,7 @@ export const HookManagerLive = Layer.effect(
             ),
         }),
 
+      prepareUninstall,
       materializeUninstall,
       materializeDeactivate,
 

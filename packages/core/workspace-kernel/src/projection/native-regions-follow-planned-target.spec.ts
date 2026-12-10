@@ -612,7 +612,7 @@ for (const kind of ["rules", "knowledge"] as const) {
                   fs.remove(alias).pipe(
                     Effect.andThen(fs.symlink("replacement.md", alias)),
                     Effect.mapError((cause) => new NativeWriteRefused({ path: target, cause })),
-                    Effect.andThen(effect),
+                    Effect.andThen(typeof effect === "function" ? effect(undefined) : effect),
                   ),
                 ),
             }),

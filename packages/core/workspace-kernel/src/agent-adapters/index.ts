@@ -19,13 +19,12 @@ export {
   invalidNativeConfig,
   parseNativeConfigRoot,
   withNativeConfigObservationView,
-  withNativeConfigReadView,
 } from "./native-config-syntax.js";
 export {
   nativeConfigObservationReason,
   type NativeConfigObservationDiagnostic,
 } from "./native-config-observation.js";
-export { preflightNativeConfigReaders } from "./native-config-readers.js";
+export { checkConfiguredNativeReaders } from "./native-config-readers.js";
 export {
   AgentExecutableResolver,
   AgentDetectionRoots,
@@ -53,8 +52,11 @@ export {
 // Native-write port
 export {
   NativeWriteAuthority,
+  prepareNativeParentDirectories,
+  prepareNativeFileWrite,
   NativeWriteRefused,
   type NativeWriteAuthorityService,
+  type NativeDirectoryPreparation,
   type NativeInsertionCapture,
   type NativeInsertionTarget,
 } from "./native-write-authority.js";
@@ -155,6 +157,7 @@ export {
   previewMcpServerWithdrawal,
   type ObservedMcpWithdrawal,
   syncInlineMcpServerToAgents,
+  projectionCoversMcpAdoption,
   syncManifestMcpServerToAgents,
   syncPluginMcpServerToAgents,
   validatePluginMcpServerTargets,

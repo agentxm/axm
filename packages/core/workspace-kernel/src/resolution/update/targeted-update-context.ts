@@ -1,4 +1,3 @@
-import { annotateWork, withWork } from "@agentxm/host-primitives/work-observation";
 /**
  * Ownership, authority, and blocker classification for a targeted update.
  *
@@ -22,7 +21,6 @@ import { annotateWork, withWork } from "@agentxm/host-primitives/work-observatio
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as crypto from "node:crypto";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -48,11 +46,14 @@ import {
   LockfileReader,
   SettingsReader,
   WorkspaceRecords,
+  makeSelectedSourceHash,
   configuredRowsByName,
   desiredStateProblemText,
   effectiveDesiredConstraint,
 } from "../../workspace-state/index.js";
 import { desiredPackageKey } from "../../workspace-state/index.js";
+
+const targetedHash = makeSelectedSourceHash("axm.hash.targeted-update");
 
 export type TargetedUpdateBlocker =
   | "not-desired"
@@ -229,17 +230,7 @@ const canonicalSourceAuthority = (authority: DesiredSourceAuthority) => {
 };
 
 const publicFingerprint = (value: unknown): Effect.Effect<string> =>
-  Effect.gen(function* () {
-    const input = JSON.stringify(value);
-    const digest = yield* Effect.sync(() =>
-      crypto.createHash("sha256").update(input).digest("hex"),
-    );
-    yield* annotateWork({
-      "axm.work.count": 1,
-      "axm.work.bytes": Buffer.byteLength(input),
-    });
-    return digest;
-  }).pipe((effect) => withWork("axm.hash.targeted-update", effect));
+  Effect.suspend(() => targetedHash(JSON.stringify(value)));
 
 export const classifyTargetedUpdate = (
   args: ClassifyTargetedUpdateArgs,

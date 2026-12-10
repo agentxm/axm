@@ -13,17 +13,16 @@
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Effect from "effect/Effect";
-import * as Context from "effect/Context";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import { hasWorkspaceObservation, makeWorkspaceObservation } from "../../operations/index.js";
 import type * as PlatformError from "effect/PlatformError";
 import { isNotFound, readFileStringIfPresent } from "@agentxm/host-primitives";
 import type { McpConfigTarget } from "@agentxm/extension-model/unstable/agent-capabilities";
 import type { McpInspectionError } from "./errors.js";
 import type { ConfiguredAgentOutcome } from "../../operations/index.js";
-import { CurrentWorkspaceReadPhase, type McpServerEntry } from "../../workspace-state/index.js";
+import type { McpServerEntry } from "../../workspace-state/index.js";
 import {
-  withNativeConfigReadView,
   decodeMcpServerManifestAt,
   decodeMcpServerManifestRead,
   readPluginMcpDefinition,
@@ -37,6 +36,7 @@ import {
   planMcpServerTargets,
   unresolvedMcpAgentTargets,
   readNativeMcpConfig,
+  withNativeConfigObservationView,
   readNativeMcpEntry,
   resolveAgentMcpConfigTargetPath,
   type ExpectedAgentEntry,
@@ -460,7 +460,7 @@ const inspectDisabledMcpServer = (
   resolveTargets: InspectionTargetResolver,
 ) =>
   Effect.gen(function* () {
-    const { groups } = yield* resolveTargets(args);
+    const { groups, observedConfig } = yield* resolveTargets(args);
     const targets: Array<ObservedMcpWithdrawal["targets"][number]> = [];
     const inspections: AgentMcpServerInspection[] = [];
     const nativeLocations: NativeLocationOutcome[] = [];
@@ -472,7 +472,7 @@ const inspectDisabledMcpServer = (
       );
     }
     for (const group of groups) {
-      const raw = yield* readNativeMcpConfig(group.path);
+      const raw = observedConfig(group.path) ?? (yield* readNativeMcpConfig(group.path));
       targets.push({ group, raw });
       for (const member of group.members.filter((member) => member.configured)) {
         const actual = Option.isNone(raw)
@@ -632,7 +632,7 @@ const inspectEnabledMcpServer = (
                   Effect.fromResult(read),
                 ),
             });
-      const { groups, admitted } = yield* resolveTargets(args);
+      const { groups, admitted, observedConfig } = yield* resolveTargets(args);
       const plan = planMcpServerTargets({
         groups,
         agentIds: args.agentIds,
@@ -674,8 +674,16 @@ const inspectEnabledMcpServer = (
                   ),
                 ],
                 (path) =>
-                  Effect.map(Effect.cached(readNativeMcpConfig(path)), (read) =>
-                    Object.freeze({ path, read }),
+                  Effect.map(
+                    Effect.cached(
+                      Effect.suspend(() => {
+                        const observed = observedConfig(path);
+                        return observed === undefined
+                          ? readNativeMcpConfig(path)
+                          : Effect.succeed(observed);
+                      }),
+                    ),
+                    (read) => Object.freeze({ path, read }),
                   ),
               ),
             );
@@ -871,22 +879,6 @@ type InspectDesiredMcpServer = (
   FileSystem.FileSystem | Path.Path
 >;
 
-class McpInspectionReadView extends Context.Service<
-  McpInspectionReadView,
-  {
-    readonly observe: (
-      args: InspectDesiredMcpServerArgs,
-    ) => Effect.Effect<
-      ObservedDesiredMcpServer,
-      McpInspectionError,
-      FileSystem.FileSystem | Path.Path
-    >;
-    readonly phase: Effect.Success<typeof CurrentWorkspaceReadPhase>;
-    readonly isActive: () => boolean;
-    readonly close: () => void;
-  }
->()("@agentxm/workspace-kernel/projection/McpInspectionReadView") {}
-
 /** Native document payloads belong to each consumer, not to the reusable observation. */
 const copyMcpInspection = (value: DesiredMcpServerInspection): DesiredMcpServerInspection => ({
   ...value,
@@ -910,96 +902,52 @@ const copyMcpWithdrawal = (value: ObservedMcpWithdrawal): ObservedMcpWithdrawal 
   })),
 });
 
-/** Share detailed MCP observations only for the duration of one read phase. */
-export const withMcpInspectionReadView = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+const readTargetGroups = makeWorkspaceObservation<
+  Effect.Success<ReturnType<typeof resolveConfiguredMcpTargets>>,
+  Effect.Error<ReturnType<typeof resolveConfiguredMcpTargets>>
+>();
+const readInspection = makeWorkspaceObservation<ObservedDesiredMcpServer, McpInspectionError>();
+
+const resolveObservedTargets: InspectionTargetResolver = (args) =>
   Effect.gen(function* () {
-    const phase = yield* CurrentWorkspaceReadPhase;
-    const inherited = yield* Effect.serviceOption(McpInspectionReadView);
-    if (Option.isSome(inherited)) {
-      if (inherited.value.isActive() && inherited.value.phase === phase) return yield* effect;
-      inherited.value.close();
-    }
-    const cells = new Map<string, ReturnType<typeof observeDesiredMcpServer>>();
-    const targetCells = new Map<
-      string,
-      {
-        readonly fs: FileSystem.FileSystem;
-        readonly path: Path.Path;
-        readonly groups: ReturnType<typeof resolveConfiguredMcpTargets>;
-      }
-    >();
-    let active = true;
-    const isActive = () => active && (phase === undefined || phase.isActive());
-    const close = () => {
-      active = false;
-      cells.clear();
-      targetCells.clear();
+    if (!(yield* hasWorkspaceObservation)) return yield* resolveInspectionTargets(args);
+    const target = {
+      workspaceRoot: args.workspaceRoot,
+      scope: args.scope,
+      agentIds: args.agentIds,
+      nativeDirectoryInputs: args.nativeDirectoryInputs,
     };
-    // Configured targets do not depend on the connection, so every inspection
-    // in the phase plans against one resolution, each with its own copy.
-    // Admissions made by another inspection's resolution are not this
-    // inspection's own, so they carry no admission keys.
-    const resolveTargets: InspectionTargetResolver = (args) =>
-      Effect.gen(function* () {
-        if (!isActive() || (yield* CurrentWorkspaceReadPhase) !== phase)
-          return yield* resolveConfiguredMcpTargetAdmissions(args);
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const targetArgs = {
-          workspaceRoot: args.workspaceRoot,
-          scope: args.scope,
-          agentIds: args.agentIds,
-          nativeDirectoryInputs: args.nativeDirectoryInputs,
-        };
-        const key = JSON.stringify({
-          ...targetArgs,
-          nativeResolutionRoot: (yield* NativeResolutionRoot) ?? null,
-        });
-        const previous = targetCells.get(key);
-        // A consumer observing through another file system resolves live.
-        if (previous !== undefined && (previous.fs !== fs || previous.path !== path))
-          return yield* resolveConfiguredMcpTargetAdmissions(args);
-        const groups =
-          previous?.groups ?? (yield* Effect.cached(resolveConfiguredMcpTargets(targetArgs)));
-        if (previous === undefined && isActive()) targetCells.set(key, { fs, path, groups });
-        return { groups: structuredClone(yield* groups), admitted: Object.freeze([]) };
-      });
-    const observe = (args: InspectDesiredMcpServerArgs) =>
-      Effect.gen(function* () {
-        if (!isActive() || (yield* CurrentWorkspaceReadPhase) !== phase)
-          return yield* observeDesiredMcpServer(args, resolveInspectionTargets);
-        const key = JSON.stringify({
-          nativeDirectoryInputs: args.nativeDirectoryInputs,
-          workspaceRoot: args.workspaceRoot,
-          scope: args.scope,
-          agentIds: args.agentIds,
-          node: args.node,
-          entry: args.entry,
-          canonicalPaths: args.canonicalPaths,
-          state: args.state ?? "current",
-        });
-        const previous = cells.get(key);
-        if (previous !== undefined) return yield* previous;
-        const cell = yield* Effect.cached(observeDesiredMcpServer(args, resolveTargets));
-        const selected = cells.get(key) ?? cell;
-        if (isActive()) cells.set(key, selected);
-        return yield* selected;
-      });
-    return yield* withNativeConfigReadView(
-      effect.pipe(
-        Effect.provideService(McpInspectionReadView, { observe, phase, isActive, close }),
-      ),
-    ).pipe(Effect.ensuring(Effect.sync(close)));
+    const key = JSON.stringify([target, yield* NativeResolutionRoot]);
+    const groups = yield* readTargetGroups(key, resolveConfiguredMcpTargets(target));
+    // A resolved group is a location observation. Each inspection admits its own writer targets.
+    return {
+      groups: structuredClone(groups),
+      admitted: Object.freeze([]),
+      observedConfig: () => undefined,
+    };
   });
 
-/** Use the phase's detailed observation when one is explicitly in scope. */
-export const inspectDesiredMcpServer: InspectDesiredMcpServer = (args) =>
+const inspectConnection = (args: InspectDesiredMcpServerArgs) =>
   Effect.gen(function* () {
-    const view = yield* Effect.serviceOption(McpInspectionReadView);
-    return Option.isSome(view)
-      ? copyMcpInspection((yield* view.value.observe(args)).inspection)
-      : (yield* observeDesiredMcpServer(args, resolveInspectionTargets)).inspection;
+    const key = JSON.stringify([
+      args.workspaceRoot,
+      args.scope,
+      args.nativeDirectoryInputs,
+      args.agentIds,
+      args.node,
+      args.entry,
+      args.canonicalPaths,
+      args.state ?? "current",
+      yield* NativeResolutionRoot,
+    ]);
+    return yield* readInspection(
+      key,
+      withNativeConfigObservationView(observeDesiredMcpServer(args, resolveObservedTargets)),
+    );
   });
+
+export const inspectDesiredMcpServer: InspectDesiredMcpServer = (args) =>
+  Effect.map(inspectConnection(args), (observed) => copyMcpInspection(observed.inspection));
 
 /**
  * Inspect a disabled connection as `inspectDesiredMcpServer` does, with what
@@ -1013,18 +961,13 @@ export const inspectDisabledMcpServerForWithdrawal = (
   },
 ) =>
   Effect.gen(function* () {
-    const view = yield* Effect.serviceOption(McpInspectionReadView);
-    const observed = Option.isSome(view)
-      ? yield* view.value.observe(args)
-      : yield* observeDesiredMcpServer(args, resolveInspectionTargets);
+    const observed = yield* inspectConnection(args);
     const withdrawal = observed.withdrawal;
     // The observation of a disabled connection is always its disabled inspection.
     if (withdrawal === undefined)
       return yield* Effect.die(`MCP connection ${args.node.name} was not inspected as disabled`);
     return {
-      inspection: Option.isSome(view)
-        ? copyMcpInspection(observed.inspection)
-        : observed.inspection,
+      inspection: copyMcpInspection(observed.inspection),
       withdrawal: Effect.sync(() => copyMcpWithdrawal(withdrawal)),
     };
   });

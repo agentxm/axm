@@ -24,12 +24,13 @@
 
 import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
-import type * as FileSystem from "effect/FileSystem";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import type * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
 import * as Result from "effect/Result";
 import * as Semaphore from "effect/Semaphore";
+import { CanonicalNativePath, delegateCanonicalNativePath } from "../../../locations/index.js";
 import type { Diagnostics } from "../diagnostics.js";
 
 // Reuse the local filesystem allowance of sixteen. Scanners share this owner,
@@ -50,7 +51,13 @@ export const makeScannerFileSystem = (fs: FileSystem.FileSystem) =>
       readFile: (...args) => permits.withPermit(fs.readFile(...args)),
       readFileString: (...args) => permits.withPermit(fs.readFileString(...args)),
     };
-    return bounded;
+    const canonical = yield* CanonicalNativePath;
+    const spelling =
+      canonical &&
+      ((file: string) =>
+        permits.withPermit(canonical(file).pipe(Effect.provideService(FileSystem.FileSystem, fs))));
+    const canonicalPath = delegateCanonicalNativePath(canonical, fs, bounded, spelling);
+    return Object.assign(bounded, { canonicalPath });
   });
 
 /**

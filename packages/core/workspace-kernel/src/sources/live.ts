@@ -1,5 +1,3 @@
-import { ArtifactHttpClient } from "./http-download.js";
-import { createHttpSourceHostProvider, findHttpSource } from "./providers/http.js";
 /**
  * Environment-backed Live layers for `SourceHostProviders` and the workspace
  * catalog port.
@@ -18,11 +16,14 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import { makePlanningPackageReader } from "./providers/registry/prepared-package.js";
 import { RegistryClientFactory } from "@agentxm/registry-client";
 import { fromFileLocation, isRelativeWithin } from "@agentxm/host-primitives";
 import type * as Scope from "effect/Scope";
 
 import {
+  freezeWorkspaceValue,
+  workspaceReadPhaseFor,
   acquiredPackageRelativePath,
   LockfileReader,
   WorkspaceLocation,
@@ -34,8 +35,6 @@ import {
 } from "../workspace-state/index.js";
 import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
-import type { FindOptions } from "@agentxm/extension-model/unstable/sources/source-host-provider";
-import type { AcquiredSourceFiles } from "./service.js";
 import type { Source } from "@agentxm/extension-model/unstable/sources/types";
 import { makeWorkspaceRelativeSourcePath } from "@agentxm/extension-model/unstable/path-types";
 import { AxmSkillCandidateGate } from "./axm-skill-gate.js";
@@ -45,7 +44,14 @@ import {
   SourceNotResolvable,
   type SourceResolutionFailure,
 } from "./errors.js";
-import { createGitSourceHostProvider } from "./providers/git.js";
+import { makeWorkspaceObservation } from "../operations/index.js";
+import { ArtifactHttpClient } from "./http-download.js";
+import {
+  createHttpSourceHostProvider,
+  discoverHttpOffers,
+  findHttpSource,
+} from "./providers/http.js";
+import { createGitSourceHostProvider, withBoundGitCheckouts } from "./providers/git.js";
 import { createLocalSourceHostProvider } from "./providers/local.js";
 import {
   buildCloneUrlFromSource,
@@ -53,7 +59,11 @@ import {
   getOriginFromSource,
   SourceHostProviders,
 } from "./service.js";
-import type { SourceHostProvidersService } from "./service.js";
+import type {
+  AcquiredSourceFiles,
+  SourceFindOptions,
+  SourceHostProvidersService,
+} from "./service.js";
 import { WorkspaceCatalog } from "./workspace-catalog.js";
 import { GitDirectoryComparison } from "./git/directory-comparison.js";
 import { compareDirectoryToHead } from "./git/operations.js";
@@ -131,6 +141,22 @@ export const SourceHostProvidersLive: Layer.Layer<
       Layer.succeed(RegistryClientFactory, registryClients),
     );
 
+    // A bound source can enlist the executing workspace's read port only for the
+    // same filesystem and path authority. Private checkout allocation uses its own port.
+    const withObservedSourceFiles = <A, E, R>(read: Effect.Effect<A, E, R>) =>
+      Effect.gen(function* () {
+        const workspace = yield* Effect.serviceOption(WorkspaceLocation);
+        const phase = Option.isSome(workspace)
+          ? yield* workspaceReadPhaseFor(workspace.value)
+          : undefined;
+        const source =
+          phase?.sourceFileSystem === fs && phase.path === path ? phase.fileSystem : fs;
+        return yield* read.pipe(
+          Effect.provideService(FileSystem.FileSystem, source),
+          Effect.provide(depLayer),
+        );
+      });
+
     const localSourceForWorkspace = (source: Extract<Source, { readonly type: "local" }>) => ({
       ...source,
       path: path.isAbsolute(source.path)
@@ -153,9 +179,21 @@ export const SourceHostProvidersLive: Layer.Layer<
         : Effect.succeed(normalized);
     };
 
+    // The bound provider owns discovery. A typed lookup and an unfiltered
+    // locator can request the same walk through different feature decisions.
+    const localDiscoveries = makeWorkspaceObservation<
+      ReadonlyArray<ExtensionRef>,
+      SourceResolutionFailure
+    >();
+    type HttpOffers = ReturnType<typeof discoverHttpOffers>;
+    // This owner is bound to the selected public, credential-free HTTP transport.
+    const httpOffers = makeWorkspaceObservation<
+      Effect.Success<HttpOffers>,
+      Effect.Error<HttpOffers>
+    >("documents");
     const findImpl = (
       source: Source,
-      options: FindOptions,
+      options: SourceFindOptions,
       accepted?: Extract<ExtensionRef, { readonly refType: "http" | "git-hosted" }>,
     ) => {
       if (
@@ -171,17 +209,43 @@ export const SourceHostProvidersLive: Layer.Layer<
           }),
         );
       switch (source.type) {
-        case "http":
-          return findHttpSource(
-            source,
-            options,
-            accepted?.refType === "http" ? accepted.snapshot : undefined,
-          ).pipe(Effect.provide(depLayer));
-        case "local":
-          return localProvider.find(localSourceForWorkspace(source), options).pipe(
-            Effect.provide(depLayer),
-            Effect.flatMap((refs) => Effect.forEach(refs, normalizeLocalRefSourcePath)),
-          );
+        case "http": {
+          const snapshot = accepted?.refType === "http" ? accepted.snapshot : undefined;
+          if (
+            snapshot === undefined &&
+            source.kind === "index" &&
+            (options.type === "skill" || options.type === "*")
+          ) {
+            return httpOffers(
+              source.url.href,
+              discoverHttpOffers(source).pipe(
+                Effect.map(freezeWorkspaceValue),
+                Effect.provideService(ArtifactHttpClient, artifactClient),
+              ),
+            ).pipe(
+              Effect.flatMap((offers) =>
+                findHttpSource(source, options, undefined, offers).pipe(Effect.provide(depLayer)),
+              ),
+            );
+          }
+          return findHttpSource(source, options, snapshot).pipe(Effect.provide(depLayer));
+        }
+        case "local": {
+          const selected = localSourceForWorkspace(source);
+          const inputs = JSON.stringify([
+            selected.path,
+            options.type,
+            options.names,
+            Option.getOrNull(options.owner),
+          ]);
+          return localDiscoveries(
+            inputs,
+            localProvider.find(selected, options).pipe(
+              Effect.flatMap((refs) => Effect.forEach(refs, normalizeLocalRefSourcePath)),
+              Effect.map((refs) => freezeWorkspaceValue(refs)),
+            ),
+          ).pipe(withObservedSourceFiles);
+        }
         case "git":
           return gitProvider
             .find(
@@ -190,7 +254,7 @@ export const SourceHostProvidersLive: Layer.Layer<
                 : source,
               options,
             )
-            .pipe(Effect.provide(depLayer));
+            .pipe(withObservedSourceFiles, withBoundGitCheckouts(fs, path));
         case "registry":
           return registryMetaProvider.find(source, options).pipe(Effect.provide(depLayer));
         case "workspace":
@@ -261,9 +325,24 @@ export const SourceHostProvidersLive: Layer.Layer<
           ref.refType !== "http" && ref.refType !== "git-hosted"
             ? undefined
             : yield* Effect.gen(function* () {
-                const reader = yield* Effect.serviceOption(LockfileReader);
                 const workspace = yield* Effect.serviceOption(WorkspaceLocation);
-                if (Option.isNone(reader) || Option.isNone(workspace)) return undefined;
+                if (Option.isNone(workspace)) return undefined;
+                const layout = yield* Ref.get(workspace.value.layout);
+                const canonicalPath = computeExtensionPathsForLayout(
+                  path.join,
+                  layout,
+                  ref,
+                  toExtensionTypePlural(ref.type),
+                  ref.name,
+                ).canonicalPath;
+                const componentPath = ref.distribution?.componentPath ?? ".";
+                if (
+                  path.resolve(fromFileLocation(ref.location)) !==
+                  path.resolve(canonicalPath, componentPath)
+                )
+                  return undefined;
+                const reader = yield* Effect.serviceOption(LockfileReader);
+                if (Option.isNone(reader)) return undefined;
                 const lock = yield* reader.value.lockfile.pipe(
                   Effect.mapError(
                     (cause) =>
@@ -279,20 +358,6 @@ export const SourceHostProvidersLive: Layer.Layer<
                 );
                 if (binding === undefined || !retainedBindingMatchesRef(binding.entry, ref))
                   return undefined;
-                const layout = yield* Ref.get(workspace.value.layout);
-                const canonicalPath = computeExtensionPathsForLayout(
-                  path.join,
-                  layout,
-                  ref,
-                  toExtensionTypePlural(ref.type),
-                  ref.name,
-                ).canonicalPath;
-                const componentPath = ref.distribution?.componentPath ?? ".";
-                if (
-                  path.resolve(fromFileLocation(ref.location)) !==
-                  path.resolve(canonicalPath, componentPath)
-                )
-                  return undefined;
                 const integrity = yield* Effect.option(
                   computeMaterializedTreeIntegrity(canonicalPath).pipe(Effect.provide(depLayer)),
                 );
@@ -303,7 +368,7 @@ export const SourceHostProvidersLive: Layer.Layer<
                   packageDirectory: canonicalPath,
                   componentPath,
                 };
-              });
+              }).pipe(Effect.withSpan("SourceHostProviders.checkRetainedPlacement"));
         const files = retained ?? (yield* fetchImpl(ref.source, ref));
         if (ref.refType !== "local" && retained === undefined) return files;
         // Path sources are mutable. The transition consumes captured bytes,
@@ -321,6 +386,11 @@ export const SourceHostProvidersLive: Layer.Layer<
           (scratch) => fs.remove(scratch, { recursive: true }).pipe(Effect.ignore),
         );
         yield* copyExtensionDirectory(files.packageDirectory ?? files.directory, directory).pipe(
+          Effect.withSpan(
+            ref.refType === "local"
+              ? "SourceHostProviders.captureLocalPackage"
+              : "SourceHostProviders.captureRetainedPackage",
+          ),
           Effect.provide(depLayer),
           Effect.mapError((cause) =>
             cause instanceof DirectoryCopyLimitExceeded
@@ -362,10 +432,12 @@ export const SourceHostProvidersLive: Layer.Layer<
           Effect.provideService(Path.Path, path),
           Effect.withSpan("SourceHostProviders.fetch"),
         ),
+      inspectRegistry: (ref) => inspectRegistry(ref),
       cloneUrl: buildCloneUrlFromSource,
       origin: getOriginFromSource,
     };
 
+    const inspectRegistry = makePlanningPackageReader(registryClients, service.fetch);
     return service;
   }),
 );

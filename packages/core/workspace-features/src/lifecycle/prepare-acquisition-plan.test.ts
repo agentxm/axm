@@ -12,7 +12,7 @@ import {
   acceptedLockedResolutionRef,
   LockfileParseError,
   LockfileReader,
-  withWorkspaceReadView,
+  prepareWorkspaceRead,
 } from "@agentxm/workspace-kernel/workspace-state";
 
 import {
@@ -80,7 +80,8 @@ describe("Acquisition reuse of accepted Registry content", () => {
       // The second Hook only proposes its accepted publisher binding, and its
       // accepted row cannot be read in the settlement.
       const plan = yield* world.workspace.provide(
-        withWorkspaceReadView(
+        prepareWorkspaceRead(
+          "documents",
           Effect.gen(function* () {
             const hook = yield* acceptedLockedResolutionRef({ type: "hook", name: HOOK });
             const other = yield* acceptedLockedResolutionRef({ type: "hook", name: OTHER_HOOK });
@@ -125,7 +126,8 @@ describe("Acquisition reuse of accepted Registry content", () => {
       fs.writeFileSync(nodePath.join(canonical, "drift.txt"), "Local drift.\n");
 
       const settled = yield* world.workspace.provide(
-        withWorkspaceReadView(
+        prepareWorkspaceRead(
+          "documents",
           Effect.gen(function* () {
             const accepted = yield* acceptedLockedResolutionRef({ type: "hook", name: HOOK });
             if (Option.isNone(accepted)) throw new Error("The Hook was not accepted");
@@ -183,7 +185,8 @@ describe("Instruction readiness of planned and settled steps", () => {
       });
 
       const plan = yield* world.workspace.provide(
-        withWorkspaceReadView(
+        prepareWorkspaceRead(
+          "documents",
           prepareAcquisitionPlan(
             planOf([ruleStep("style", { settled: { members: [] } }), ruleStep("naming", {})]),
             false,

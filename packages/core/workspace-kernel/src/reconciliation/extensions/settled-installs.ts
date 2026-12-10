@@ -24,7 +24,7 @@ import {
   type ExtensionRef,
 } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
-import { sourceRefContentKey } from "../../acquisition/index.js";
+import { observeSourceRefContentKey } from "../../acquisition/index.js";
 import {
   acceptedLockedResolutionRef,
   acceptedRowKey,
@@ -35,7 +35,8 @@ import {
   retainedPackageBindings,
   SettingsReader,
   WorkspaceLocation,
-  withWorkspaceObservationReadView,
+  workspaceQuery,
+  type WorkspaceOperations,
   type AcceptedCanonicalObservation,
   type ConfiguredExtensionObservation,
   type DesiredExtensionNode,
@@ -80,6 +81,7 @@ export type SettledInstalls = ReadonlyMap<string, SettledInstall>;
 
 /** What observing settled installs reads; the native observer is optional. */
 type SettledInstallRequirements =
+  | WorkspaceOperations
   | FileSystem.FileSystem
   | Path.Path
   | WorkspaceLocation
@@ -89,11 +91,7 @@ type SettledInstallRequirements =
 
 const settledKey = (type: ExtensionType, name: string) => `${type}:${name}`;
 
-/**
- * Native observers run in this order. Rule and Knowledge come last: their
- * instruction observation may write a transient probe, which retires a
- * shared observation for every read after it.
- */
+/** Extension types with locally verifiable native outputs. */
 const nativeObservationOrder: ReadonlyArray<ExtensionType> = [
   "skill",
   "subagent",
@@ -104,6 +102,7 @@ const nativeObservationOrder: ReadonlyArray<ExtensionType> = [
 
 /** A node that passed every check the preflight makes before asking a native observer. */
 interface DocumentedNode {
+  readonly acceptedContentKey: string;
   readonly node: DesiredExtensionNode;
   readonly declaration: SettledDeclarationFacts;
   readonly accepted: ExtensionRef;
@@ -116,7 +115,7 @@ const observeSettled = (
   select: (node: DesiredExtensionNode) => boolean,
   packages: "whole" | "per-entry",
 ): Effect.Effect<SettledInstalls, never, SettledInstallRequirements> =>
-  withWorkspaceObservationReadView(
+  workspaceQuery(
     Effect.gen(function* () {
       const desired = yield* DesiredStateReader;
       const settings = yield* SettingsReader;
@@ -148,6 +147,7 @@ const observeSettled = (
             node,
             declaration: declarationFactsOf(node, source),
             accepted: accepted.value,
+            acceptedContentKey: yield* observeSourceRefContentKey(accepted.value),
             canonical,
             canonicalPath: path.relative(location.baseDir, canonical.observation.path),
             packageKey: binding.packageKey,
@@ -163,7 +163,7 @@ const observeSettled = (
           type: entry.node.type,
           name: entry.node.name,
           acceptedRef: entry.accepted,
-          acceptedContentKey: sourceRefContentKey(entry.accepted),
+          acceptedContentKey: entry.acceptedContentKey,
           declaration: entry.declaration,
           canonicalPath: entry.canonicalPath,
           scope: location.scope,

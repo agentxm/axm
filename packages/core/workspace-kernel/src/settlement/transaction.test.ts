@@ -4,6 +4,8 @@ import * as os from "node:os";
 import * as nodePath from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Deferred from "effect/Deferred";
+import { makeWorkspaceFileWriteLocks } from "./file-write-locks.js";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -15,15 +17,24 @@ import * as Tracer from "effect/Tracer";
 
 import * as Data from "effect/Data";
 
-import { recordFootprint } from "./footprint-recorder.js";
-import { WorkspaceRestorationIncomplete, type WorkspaceTransactionFailure } from "./errors.js";
+import { protectSelectedWorkspaceEntry, protectWorkspacePath } from "./context.js";
+import { createWorkspaceDirectories } from "./runtime-directories.js";
+import {
+  rollbackWorkspaceClosure,
+  settleWorkspaceClosure,
+  withWorkspaceClosure,
+} from "./transaction.js";
+import { recordCreatedDirectory, recordFootprint } from "./footprint-recorder.js";
+import {
+  TransitionLockError,
+  WorkspaceRestorationIncomplete,
+  type WorkspaceTransactionFailure,
+} from "./errors.js";
 import { WorkspaceTransactionScope } from "./scope.js";
 import { makeWorkspaceTransactionScope } from "./live.js";
 import { makeWorkspaceTransitionLock, type WorkspaceTransitionLock } from "./transition-lock.js";
-import {
-  runWorkspaceTransaction as runWorkspaceTransactionInScope,
-  type WorkspaceTransactionArgs,
-} from "./scope.js";
+import { runWorkspaceTransaction as runWorkspaceTransactionInScope } from "./testing.js";
+import type { WorkspaceTransactionArgs } from "./scope.js";
 
 /** The step failure a transition raises in these tests: a typed, detailed reason. */
 class StepFailure extends Data.TaggedError("StepFailure")<{
@@ -90,6 +101,486 @@ describe("runWorkspaceTransaction", () => {
   afterEach(() => {
     nodeFs.rmSync(tempDir, { recursive: true, force: true });
   });
+
+  it.effect(
+    "a queued workspace file claim uses its original bounded selection and refuses a retarget before entering the writer",
+    () =>
+      withContext(
+        Effect.gen(function* () {
+          const host = yield* FileSystem.FileSystem;
+          const root = yield* host.realPath(tempDir);
+          const first = nodePath.join(root, "first"),
+            second = nodePath.join(root, "second"),
+            alias = nodePath.join(root, "alias");
+          yield* host.writeFileString(first, "original");
+          yield* host.writeFileString(second, "external");
+          yield* host.symlink(first, alias);
+          let resolves = 0,
+            prepared = false,
+            entered = false;
+          const fs: FileSystem.FileSystem = {
+            ...host,
+            realPath: (file) =>
+              Effect.suspend(() => {
+                if (file === alias) resolves++;
+                return host.realPath(file);
+              }),
+          };
+          yield* Effect.gen(function* () {
+            const locks = yield* makeWorkspaceFileWriteLocks;
+            const active = yield* Deferred.make<void>(),
+              release = yield* Deferred.make<void>(),
+              waiting = yield* Deferred.make<void>();
+            const owner = yield* locks.service
+              .withLock(
+                first,
+                Deferred.succeed(active, undefined).pipe(Effect.andThen(Deferred.await(release))),
+              )
+              .pipe(Effect.forkChild);
+            yield* Deferred.await(active);
+            const trace = Tracer.make({
+              span(options) {
+                if (prepared && options.name === "axm.wait.file-lock")
+                  Deferred.doneUnsafe(waiting, Effect.void);
+                return new Tracer.NativeSpan(options);
+              },
+            });
+            const waiter = yield* runWorkspaceTransaction({
+              workspaceDir,
+              transition: Effect.sync(() => {
+                prepared = true;
+              }).pipe(
+                Effect.andThen(
+                  locks.service
+                    .withLock(
+                      alias,
+                      Effect.sync(() => {
+                        entered = true;
+                      }),
+                    )
+                    .pipe(Effect.result),
+                ),
+              ),
+              validate: () => Effect.void,
+            }).pipe(Effect.withTracer(trace), Effect.forkChild);
+            yield* Deferred.await(waiting);
+            expect(resolves).toBe(1);
+            yield* fs.remove(alias);
+            yield* fs.symlink(second, alias);
+            yield* Deferred.succeed(release, undefined);
+            yield* Fiber.join(owner);
+            const result = yield* Fiber.join(waiter);
+            expect(result._tag).toBe("Failure");
+            if (result._tag === "Failure")
+              expect(result.failure.cause).toBe("native-alias-changed");
+            expect(entered).toBe(false);
+            expect(resolves).toBe(2);
+            expect(yield* fs.readFileString(first)).toBe("original");
+            expect(yield* fs.readFileString(second)).toBe("external");
+          }).pipe(Effect.provideService(FileSystem.FileSystem, fs));
+        }).pipe(Effect.scoped),
+      ),
+  );
+
+  it.effect(
+    "recording a nested publication reads its ancestors without opening an unrelated sibling",
+    () =>
+      withContext(
+        Effect.gen(function* () {
+          const host = yield* FileSystem.FileSystem;
+          const root = yield* host.realPath(tempDir);
+          const parent = nodePath.join(root, "new");
+          const nested = nodePath.join(parent, "nested");
+          const owned = nodePath.join(nested, "owned");
+          const foreign = nodePath.join(nested, "foreign");
+          const payloads: string[] = [];
+          let recording = false;
+          const fs = {
+            ...host,
+            readFile: (target: string) =>
+              Effect.suspend(() => {
+                if (recording) payloads.push(target);
+                return host.readFile(target);
+              }),
+          };
+          const outcome = yield* runWorkspaceTransaction({
+            workspaceDir,
+            targets: [parent],
+            transition: Effect.gen(function* () {
+              yield* fs.makeDirectory(nested, { recursive: true });
+              yield* fs.writeFileString(owned, "AXM");
+              yield* fs.writeFileString(foreign, "external");
+              recording = true;
+              yield* recordFootprint({ path: owned, change: "created" }).pipe(
+                Effect.ensuring(
+                  Effect.sync(() => {
+                    recording = false;
+                  }),
+                ),
+              );
+              return yield* new StepFailure({ category: "internal", detail: "forced rollback" });
+            }),
+            validate: () => Effect.void,
+          }).pipe(Effect.provideService(FileSystem.FileSystem, fs), Effect.result);
+          expect(payloads).toEqual([owned]);
+          expect(outcome._tag === "Failure" && outcome.failure._tag).toBe(
+            "WorkspaceRestorationIncomplete",
+          );
+          expect(yield* host.readFileString(foreign)).toBe("external");
+        }),
+      ),
+  );
+
+  it.effect.each(["unchanged", "foreign child", "replacement"] as const)(
+    "an exclusive directory publication preserves concurrent state during rollback: %s",
+    (change) =>
+      withContext(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const root = yield* fs.realPath(tempDir);
+          const dir = nodePath.join(root, "publication");
+          const child = nodePath.join(dir, "external.txt");
+          let reached = false;
+          let replacement: number | undefined;
+          const outcome = yield* runWorkspaceTransaction({
+            workspaceDir,
+            targets: [],
+            transition: createWorkspaceDirectories({
+              nativeRoot: root,
+              workspaceDir,
+              target: dir,
+              prepare: protectSelectedWorkspaceEntry,
+              record: (identity) =>
+                Effect.gen(function* () {
+                  reached = true;
+                  if (change === "replacement") {
+                    nodeFs.renameSync(dir, dir + ".ours");
+                    nodeFs.mkdirSync(dir);
+                    replacement = nodeFs.lstatSync(dir).ino;
+                  }
+                  if (change === "foreign child") nodeFs.writeFileSync(child, "other writer");
+                  yield* recordCreatedDirectory(identity);
+                }),
+            }).pipe(
+              Effect.andThen(
+                Effect.fail(new StepFailure({ category: "internal", detail: "forced rollback" })),
+              ),
+            ),
+            validate: () => Effect.void,
+          }).pipe(Effect.result);
+          expect(reached).toBe(true);
+          expect(outcome._tag).toBe("Failure");
+          expect(yield* fs.exists(dir)).toBe(change !== "unchanged");
+          if (change === "foreign child")
+            expect(yield* fs.readFileString(child)).toBe("other writer");
+          if (change === "replacement") {
+            expect(nodeFs.lstatSync(dir).ino).toBe(replacement);
+            expect(yield* fs.readDirectory(dir)).toEqual([]);
+          }
+        }),
+      ),
+  );
+
+  it.effect.each(["current", "retargeted", "foreign port", "after mkdir"] as const)(
+    "the native directory journal confirms its selected entry before and after mkdir: %s",
+    (mode) =>
+      withContext(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const root = nodeFs.realpathSync(tempDir);
+          const native = nodePath.join(root, "native");
+          const parent = nodePath.join(native, "parent");
+          const target = nodePath.join(parent, "directory");
+          const outside = nodePath.join(root, "external");
+          yield* fs.makeDirectory(parent, { recursive: true });
+          yield* fs.makeDirectory(outside);
+          let watching = false;
+          let prepared = false;
+          let created = 0;
+          let selects = 0;
+          let admits = 0;
+          const trace = Tracer.make({
+            span(options) {
+              if (watching && options.name === "axm.native.select-claim") selects++;
+              if (watching && options.name === "axm.native.admit-claim") admits++;
+              return new Tracer.NativeSpan(options);
+            },
+          });
+          const counted = FileSystem.make({
+            ...fs,
+            makeDirectory: (file, options) =>
+              fs.makeDirectory(file, options).pipe(
+                Effect.tap(() =>
+                  Effect.gen(function* () {
+                    if (file !== target) return;
+                    created++;
+                    if (mode === "after mkdir") {
+                      yield* fs.rename(target, target + "-original");
+                      yield* fs.symlink(outside, target);
+                    }
+                  }),
+                ),
+              ),
+          });
+          const source = mode === "foreign port" ? FileSystem.make({ ...counted }) : counted;
+          const recorded: string[] = [];
+          const result = yield* runWorkspaceTransaction({
+            workspaceDir: nodePath.join(root, ".axm"),
+            targets: [],
+            transition: createWorkspaceDirectories({
+              nativeRoot: native,
+              workspaceDir: nodePath.join(root, ".axm"),
+              target,
+              prepare: (entry, selected) =>
+                Effect.gen(function* () {
+                  prepared = true;
+                  if (mode === "retargeted") {
+                    yield* fs.rename(parent, parent + "-original");
+                    yield* fs.symlink(outside, parent);
+                  }
+                  watching = true;
+                  yield* protectSelectedWorkspaceEntry(entry, selected).pipe(
+                    Effect.ensuring(
+                      Effect.sync(() => {
+                        watching = false;
+                      }),
+                    ),
+                  );
+                }),
+              record: (identity) =>
+                Effect.sync(() => {
+                  recorded.push(identity.physicalPath);
+                }),
+            }).pipe(Effect.provideService(FileSystem.FileSystem, source), Effect.result),
+            validate: () => Effect.void,
+          }).pipe(Effect.provideService(FileSystem.FileSystem, counted), Effect.withTracer(trace));
+          expect(prepared).toBe(true);
+          expect(selects).toBe(mode === "foreign port" ? 1 : 0);
+          expect(admits).toBe(1);
+          expect(created).toBe(mode === "retargeted" ? 0 : 1);
+          if (mode === "retargeted" || mode === "after mkdir") {
+            expect(result._tag).toBe("Failure");
+            expect(recorded).toEqual([]);
+            expect(yield* fs.readDirectory(outside)).toEqual([]);
+          } else {
+            expect(result._tag).toBe("Success");
+            expect(recorded).toEqual([target]);
+            expect((yield* fs.lstat(target)).type).toBe("Directory");
+          }
+        }),
+      ),
+  );
+
+  it.effect("rechecks a held target after claiming it and refuses a newly nested workspace", () =>
+    withContext(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const root = nodeFs.realpathSync(tempDir);
+        const folder = nodePath.join(root, "agent_extensions", "demo");
+        const target = nodePath.join(folder, "content.txt");
+        const marker = nodePath.join(folder, "axm.json");
+        const reads: string[] = [];
+        const counted = {
+          ...fs,
+          exists: (file: string) =>
+            Effect.suspend(() => {
+              if (file === marker) reads.push(file);
+              return fs.exists(file);
+            }),
+        };
+        yield* runWorkspaceTransaction({
+          workspaceDir: nodePath.join(root, ".axm"),
+          targets: [target],
+          transition: Effect.gen(function* () {
+            const before = reads.length;
+            yield* protectWorkspacePath(target);
+            expect(reads.length - before).toBe(1);
+            yield* fs.writeFileString(marker, "{}");
+            const refusal = yield* protectWorkspacePath(target).pipe(Effect.flip);
+            expect(refusal.cause).toMatchObject({ reason: "workspace-conflict" });
+            expect(reads.length - before).toBe(2);
+          }),
+          validate: () => Effect.void,
+        }).pipe(Effect.provideService(FileSystem.FileSystem, counted));
+        expect(yield* fs.readFileString(target)).toBe("before\n");
+        expect(yield* fs.readFileString(marker)).toBe("{}");
+      }),
+    ),
+  );
+
+  it.effect.each(["initial", "repeated"] as const)(
+    "the %s rollback claim inspects a native link substituted after admitting an ordinary file without opening its referent",
+    (claim) =>
+      withContext(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const root = nodeFs.realpathSync(tempDir);
+          const target = nodePath.join(root, "agent_extensions", "demo", "content.txt");
+          const foreign = yield* fs.makeTempFileScoped();
+          yield* fs.writeFileString(foreign, "outside the workspace");
+          const statuses: string[] = [];
+          const opened: string[] = [];
+          let armed = false;
+          let replaced = false;
+          const checked = FileSystem.make({
+            ...fs,
+            lstat: (file) =>
+              fs.lstat(file).pipe(
+                Effect.tap((info) =>
+                  Effect.gen(function* () {
+                    if (!armed || file !== target) return;
+                    const active = yield* Effect.option(Effect.currentSpan);
+                    if (Option.isSome(active)) statuses.push(active.value.name + ":" + info.type);
+                  }),
+                ),
+              ),
+            readFile: (file) =>
+              fs.readFile(file).pipe(
+                Effect.tap((bytes) =>
+                  Effect.sync(() => {
+                    if (armed && (file === target || file === foreign))
+                      opened.push(new TextDecoder().decode(bytes));
+                  }),
+                ),
+              ),
+          });
+          const trace = Tracer.make({
+            span(options) {
+              const span = new Tracer.NativeSpan(options);
+              const end = span.end.bind(span);
+              span.end = (time, exit) => {
+                end(time, exit);
+                if (!armed || replaced || span.name !== "axm.native.admit-claim") return;
+                replaced = true;
+                nodeFs.unlinkSync(target);
+                nodeFs.symlinkSync(foreign, target);
+              };
+              return span;
+            },
+          });
+          yield* runWorkspaceTransaction({
+            workspaceDir,
+            targets: claim === "repeated" ? [target] : [],
+            transition: Effect.gen(function* () {
+              armed = true;
+              const result = yield* protectWorkspacePath(target).pipe(Effect.result);
+              if (claim === "repeated")
+                expect(result).toMatchObject({
+                  _tag: "Failure",
+                  failure: { cause: "foreign-change" },
+                });
+              else expect(result._tag).toBe("Success");
+            }),
+            validate: () => Effect.void,
+          }).pipe(Effect.provideService(FileSystem.FileSystem, checked), Effect.withTracer(trace));
+          expect(replaced).toBe(true);
+          expect(statuses).toContain("axm.native.admit-claim:File");
+          const captured =
+            claim === "initial"
+              ? "axm.publish.capture-rollback-preimage"
+              : "axm.publish.recheck-existing-claim";
+          expect(statuses).toContain(captured + ":SymbolicLink");
+          expect(opened).toEqual([]);
+          expect(yield* fs.readLink(target)).toBe(foreign);
+          expect(yield* fs.readFileString(foreign)).toBe("outside the workspace");
+        }).pipe(Effect.scoped),
+      ),
+  );
+
+  it.effect(
+    "refuses replacement of the protected entry while its rollback preimage is being selected",
+    () =>
+      withContext(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const root = nodeFs.realpathSync(tempDir);
+          const target = nodePath.join(root, "agent_extensions", "demo", "content.txt");
+          const replacement = nodePath.join(root, "replacement.txt");
+          yield* fs.writeFileString(replacement, "edited!\n");
+          let reads = 0;
+          const racing = FileSystem.make({
+            ...fs,
+            readFile: (file) =>
+              fs.readFile(file).pipe(
+                Effect.tap(() =>
+                  Effect.suspend(() => {
+                    if (file !== target || reads++ > 0) return Effect.void;
+                    return fs.rename(replacement, target);
+                  }),
+                ),
+              ),
+          });
+          const failure = yield* runWorkspaceTransaction({
+            workspaceDir: nodePath.join(root, ".axm"),
+            targets: [],
+            transition: protectWorkspacePath(target),
+            validate: () => Effect.void,
+          }).pipe(Effect.provideService(FileSystem.FileSystem, racing), Effect.flip);
+          expect(failure).toMatchObject({ step: "inspect-target", cause: "foreign-change" });
+          expect(reads).toBe(1);
+          expect(yield* fs.readFileString(target)).toBe("edited!\n");
+        }),
+      ),
+  );
+
+  it.effect(
+    "separate journal targets capture the current parent route and roll back only the later directory",
+    () =>
+      withContext(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const parent = nodeFs.realpathSync(canonicalPath);
+          const first = nodePath.join(parent, "content.txt");
+          const second = nodePath.join(parent, "second.txt");
+          const moved = parent + "-moved";
+          const receipts: string[] = [];
+          const observe = (method: typeof fs.stat, target: string) =>
+            Effect.gen(function* () {
+              if (target === parent) {
+                const span = Option.getOrUndefined(yield* Effect.currentSpan.pipe(Effect.option));
+                if (span?.name === "axm.publish.capture-ancestor-route")
+                  receipts.push(String(span.attributes.get("axm.native.workspace-entry")));
+              }
+              return yield* method(target);
+            });
+          const port = FileSystem.make({
+            ...fs,
+            stat: (target) => observe(fs.stat, target),
+            lstat: (target) => observe(fs.lstat, target),
+          });
+          yield* runWorkspaceTransaction({
+            workspaceDir,
+            targets: [],
+            claimDefaultTargets: false,
+            transition: Effect.gen(function* () {
+              yield* withWorkspaceClosure("first")(protectWorkspacePath(first));
+              yield* settleWorkspaceClosure("first");
+              yield* fs.rename(parent, moved);
+              yield* fs.makeDirectory(parent);
+              yield* fs.writeFileString(second, "foreign owner");
+              yield* withWorkspaceClosure("second")(
+                Effect.gen(function* () {
+                  yield* protectWorkspacePath(second);
+                  yield* fs.writeFileString(second, "our change");
+                  yield* recordFootprint({ path: second, change: "modified" });
+                }),
+              );
+              yield* rollbackWorkspaceClosure("second");
+            }),
+            validate: () => Effect.void,
+          }).pipe(
+            Effect.provideService(FileSystem.FileSystem, port),
+            Effect.withTracerEnabled(true),
+          );
+          expect(receipts).toEqual([
+            "agent_extensions/demo/content.txt",
+            "agent_extensions/demo/second.txt",
+          ]);
+          expect(yield* fs.readFileString(second)).toBe("foreign owner");
+          expect(yield* fs.readFileString(nodePath.join(moved, "content.txt"))).toBe("before\n");
+        }),
+      ),
+  );
 
   it.effect("rolls back when postcondition validation fails", () =>
     withContext(
@@ -416,3 +907,57 @@ describe("runWorkspaceTransaction", () => {
     ),
   );
 });
+
+it.effect.each(["absent", "existing alias", "introduced alias"] as const)(
+  "transition admission checks scratch only under a present parent and still refuses its replacement: %s",
+  (mode) =>
+    Effect.gen(function* () {
+      const host = yield* FileSystem.FileSystem;
+      const root = yield* host.makeTempDirectoryScoped().pipe(Effect.flatMap(host.realPath));
+      const runtime = nodePath.join(root, ".axm"),
+        scratch = nodePath.join(runtime, "tmp");
+      const other = yield* host.makeTempDirectoryScoped().pipe(Effect.flatMap(host.realPath));
+      const installAlias = host
+        .makeDirectory(runtime)
+        .pipe(Effect.andThen(host.symlink(other, scratch)));
+      if (mode === "existing alias") yield* installAlias;
+      let scratchLookups = 0,
+        admissions = 0;
+      const observed = FileSystem.make({
+        ...host,
+        lstat: (file) =>
+          Effect.sync(() => {
+            if (file === scratch && admissions === 0) scratchLookups++;
+          }).pipe(Effect.andThen(host.lstat(file))),
+      });
+      const actual = yield* makeWorkspaceTransitionLock;
+      const lock: WorkspaceTransitionLock = {
+        ...actual,
+        acquire: (args) =>
+          Effect.gen(function* () {
+            admissions++;
+            if (mode === "introduced alias")
+              yield* installAlias.pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new TransitionLockError({ path: scratch, step: "create-scratch", cause }),
+                ),
+              );
+            return yield* actual.acquire(args);
+          }),
+      };
+      const attempt = yield* Effect.scoped(
+        Effect.gen(function* () {
+          return yield* (yield* WorkspaceTransactionScope).acquire({ command: "fixture" });
+        }),
+      ).pipe(
+        Effect.provide(scopeFor(runtime, lock)),
+        Effect.provideService(FileSystem.FileSystem, observed),
+        Effect.result,
+      );
+      expect(attempt._tag).toBe(mode === "absent" ? "Success" : "Failure");
+      expect(admissions).toBe(mode === "existing alias" ? 0 : 1);
+      if (mode !== "existing alias") expect(scratchLookups).toBe(0);
+      expect(yield* host.readDirectory(other)).toEqual([]);
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+);

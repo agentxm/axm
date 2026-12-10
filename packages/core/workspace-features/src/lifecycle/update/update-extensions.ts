@@ -103,7 +103,8 @@ import {
 } from "@agentxm/workspace-kernel/planning";
 import {
   desiredStateSettled,
-  withWorkspaceReadView,
+  prepareWorkspaceRead,
+  type WorkspaceOperations,
   DesiredStateReader,
   WorkspaceRecords,
   acceptedResolutionRef,
@@ -301,6 +302,7 @@ type UpdateFailure =
 
 /** Everything settling an update reads before it freezes a candidate. */
 type PrepareUpdateRequirements =
+  | WorkspaceOperations
   | PrepareInstallRequirements
   | UpdateRequirements
   | UpdateManagers
@@ -949,26 +951,23 @@ const prepareConfigured = Effect.fnUntraced(function* (
  * Settle an update: read the request, decide what may advance, and freeze
  * either the execution candidate or the reason there is nothing to execute.
  *
- * A sweep first observes which entries are settled in place, in its own
- * observation phase beside the document phase it plans in, so that the
- * observation shares physical reads; reacquiring accepted content observes
- * nothing.
+ * Selection, settled-entry inspection and planning share the preparation.
+ * A reinstall reacquires accepted content and skips the settled-entry scan.
  */
 const prepareUpdate: (
   request: UpdateRequest,
 ) => Effect.Effect<UpdateCandidate, UpdateFailure, PrepareUpdateRequirements> = Effect.fn(
   "UpdateExtensions.prepare",
 )(function* (request) {
-  if (request.kind === "targeted") return yield* withWorkspaceReadView(prepareTargeted(request));
-  // A Pack's members are of other types, so a sweep of Packs observes them all.
+  if (request.kind === "targeted") return yield* prepareTargeted(request);
   const settled: SettledInstalls =
     request.reinstall === true
       ? new Map()
       : yield* observeSettledInstalls({
           type: Option.filter(request.type, (type) => type !== "pack"),
         });
-  return yield* withWorkspaceReadView(prepareConfigured(request, settled));
-});
+  return yield* prepareConfigured(request, settled);
+}, prepareWorkspaceRead("observations"));
 
 // -----------------------------------------------------------------------------
 // previewOrApply

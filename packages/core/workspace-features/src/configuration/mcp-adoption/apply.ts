@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { inspectDesiredMcpServer } from "@agentxm/workspace-kernel/projection";
 /**
  * Inline MCP adoption policy: discover import sources from configured agents'
@@ -30,10 +29,11 @@ import {
   resolveAgentMcpConfigTargetPath,
   writeAgentMcpConfig,
   validateAgentMcpConfigWrite,
-  preflightNativeConfigReaders,
+  checkConfiguredNativeReaders,
   validateInlineMcpServerTargets,
   validateInlineMcpServerTargetsInOrder,
   syncInlineMcpServerToAgents,
+  projectionCoversMcpAdoption,
   withNativeConfigObservationView,
   NativeWriteAuthority,
   type CodingAgentFailure,
@@ -46,6 +46,11 @@ import {
   type NativeLocationOutcome,
 } from "@agentxm/workspace-kernel/locations";
 import {
+  runWorkspaceTransaction,
+  digestSelectedWorkspaceText,
+  makeSelectedSourceHash,
+  prepareWorkspaceRead,
+  type WorkspaceOperations,
   SettingsReader,
   SettingsWriter,
   WorkspaceLocation,
@@ -54,7 +59,7 @@ import {
   type McpServerEntry,
 } from "@agentxm/workspace-kernel/workspace-state";
 import { kernelFailureToStepFailure } from "@agentxm/workspace-kernel/reconciliation";
-import { runWorkspaceTransaction } from "@agentxm/workspace-kernel/settlement";
+
 import type { McpNativeAdoption, McpAdoptionCandidate, McpNativeSource } from "./preflight.js";
 import type { OperationRefused } from "@agentxm/workspace-kernel/operations";
 import { configurationRefused } from "../errors.js";
@@ -89,6 +94,10 @@ interface McpDiscoveredText {
   readonly raw: string;
 }
 
+const hashConfig = makeSelectedSourceHash();
+const nativeConfigFingerprint = (fs: FileSystem.FileSystem, file: string, raw: string) =>
+  digestSelectedWorkspaceText(fs, file, raw, hashConfig(raw, file));
+
 /**
  * Discover the native MCP config sources the configured agents contribute for
  * this workspace scope, with unsupported-format findings and the text of every
@@ -104,6 +113,7 @@ export const collectMcpNativeSources = (
   settings: SettingsReaderService,
 ) =>
   Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const sources: Array<McpNativeSource> = [];
     const skipped = new Map<string, { readonly name: string; readonly reason: string }>();
@@ -129,12 +139,13 @@ export const collectMcpNativeSources = (
         Effect.mapError(readFailureToConfigurationFailed),
       );
     };
-    const fingerprintOf = (filePath: string, raw: string): string => {
+    const fingerprintOf = (filePath: string, raw: string) => {
       const known = fingerprints.get(filePath);
-      if (known !== undefined) return known;
-      const computed = createHash("sha256").update(raw).digest("hex");
-      fingerprints.set(filePath, computed);
-      return computed;
+      return known !== undefined
+        ? Effect.succeed(known)
+        : nativeConfigFingerprint(fs, filePath, raw).pipe(
+            Effect.tap((computed) => Effect.sync(() => fingerprints.set(filePath, computed))),
+          );
     };
     const addSource = (
       filePath: string,
@@ -178,7 +189,7 @@ export const collectMcpNativeSources = (
           agentId,
           dialect,
           workspaceRoot: location.baseDir,
-          fingerprint: fingerprintOf(filePath, raw.value),
+          fingerprint: yield* fingerprintOf(filePath, raw.value),
           filePath,
           serversPath,
           target,
@@ -291,51 +302,57 @@ const adoptNativeMcpEntry = (
 ): Effect.Effect<
   ReadonlyArray<NativeLocationOutcome>,
   OperationRefused,
-  FileSystem.FileSystem | Path.Path | NativeWriteAuthority
+  FileSystem.FileSystem | Path.Path | NativeWriteAuthority | WorkspaceOperations
 > =>
   Effect.gen(function* () {
-    const raw = yield* readNativeMcpConfig(adoption.filePath).pipe(
-      Effect.mapError(readFailureToConfigurationFailed),
-    );
-    const entry = Option.isNone(raw)
-      ? Option.none()
-      : yield* readNativeMcpEntry({
-          format: adoption.target.format,
-          configPath: adoption.filePath,
-          raw: raw.value,
-          serversPath: adoption.serversPath,
+    const ready = yield* prepareWorkspaceRead(
+      "observations",
+      Effect.gen(function* () {
+        const raw = yield* readNativeMcpConfig(adoption.filePath).pipe(
+          Effect.mapError(readFailureToConfigurationFailed),
+        );
+        const entry = Option.isNone(raw)
+          ? Option.none()
+          : yield* readNativeMcpEntry({
+              format: adoption.target.format,
+              configPath: adoption.filePath,
+              raw: raw.value,
+              serversPath: adoption.serversPath,
+              serverName: adoption.name,
+            }).pipe(Effect.mapError(readFailureToConfigurationFailed));
+        if (Option.isNone(entry) || !Equal.equals(entry.value, adoption.expectedEntry)) {
+          return yield* configurationRefused({
+            category: "conflict",
+            detail: `MCP server ${adoption.name} changed before import`,
+          });
+        }
+        const write = {
+          workspaceRoot: location.baseDir,
           serverName: adoption.name,
-        }).pipe(Effect.mapError(readFailureToConfigurationFailed));
-    if (Option.isNone(entry) || !Equal.equals(entry.value, adoption.expectedEntry)) {
-      return yield* configurationRefused({
-        category: "conflict",
-        detail: `MCP server ${adoption.name} changed before import`,
-      });
-    }
-    const write = {
-      workspaceRoot: location.baseDir,
-      serverName: adoption.name,
-      serversPath: adoption.serversPath,
-      target: adoption.target,
+          serversPath: adoption.serversPath,
+          target: adoption.target,
 
-      adoption: { filePath: adoption.filePath, expectedEntry: adoption.expectedEntry },
-      entry: entry.value,
-    };
-    const proposedRaw = yield* validateAgentMcpConfigWrite(write).pipe(
-      Effect.mapError(nativeFailureToConfigurationFailed),
+          adoption: { filePath: adoption.filePath, expectedEntry: adoption.expectedEntry },
+          entry: entry.value,
+        };
+        const proposedRaw = yield* validateAgentMcpConfigWrite(write).pipe(
+          Effect.mapError(nativeFailureToConfigurationFailed),
+        );
+        yield* checkConfiguredNativeReaders({
+          workspaceRoot: location.baseDir,
+          nativeDirectoryInputs: location.nativeDirectoryInputs,
+          scope: location.scope,
+          physicalPath: adoption.filePath,
+          configuredAgentIds,
+          writerFormat: adoption.target.format,
+          raw: Option.getOrElse(raw, () => ""),
+          proposedRaw,
+          preserveMcpSemantics: true,
+        }).pipe(Effect.mapError(nativeFailureToConfigurationFailed));
+        return write;
+      }),
     );
-    yield* preflightNativeConfigReaders({
-      workspaceRoot: location.baseDir,
-      nativeDirectoryInputs: location.nativeDirectoryInputs,
-      scope: location.scope,
-      physicalPath: adoption.filePath,
-      configuredAgentIds,
-      writerFormat: adoption.target.format,
-      raw: Option.getOrElse(raw, () => ""),
-      proposedRaw,
-      preserveMcpSemantics: true,
-    }).pipe(Effect.mapError(nativeFailureToConfigurationFailed));
-    const result = yield* writeAgentMcpConfig(write).pipe(
+    const result = yield* writeAgentMcpConfig(ready).pipe(
       Effect.mapError(nativeFailureToConfigurationFailed),
     );
     return result.targets.flatMap((target) =>
@@ -488,7 +505,7 @@ const plannedWriteLocations = (
  * candidates share one resolution of their targets, and a target that is one
  * of those documents is validated against discovery's text.
  */
-export const prepareMcpAdoptionTargets = (
+const selectMcpAdoptionTargets = (
   candidates: ReadonlyArray<McpAdoptionCandidate>,
   sources:
     "verify" | { readonly discoveredInThisReadPhase: ReadonlyArray<McpDiscoveredText> } = "verify",
@@ -498,6 +515,7 @@ export const prepareMcpAdoptionTargets = (
     const path = yield* Path.Path;
     const agentIds = yield* (yield* SettingsReader).configuredAgents;
     const locations: Array<NativeLocationOutcome> = [];
+    const covered = new Set<McpNativeAdoption>();
     if (sources !== "verify") {
       for (const { serverName, plan } of yield* validateCandidatesTargetsInOrder(
         agentIds,
@@ -506,8 +524,9 @@ export const prepareMcpAdoptionTargets = (
         sources.discoveredInThisReadPhase,
       ))
         locations.push(...plannedWriteLocations(location, path, serverName, plan));
-      return combineNativeLocationOutcomes(locations);
+      return { locations: combineNativeLocationOutcomes(locations), covered };
     }
+    const fs = yield* FileSystem.FileSystem;
     for (const candidate of candidates) {
       for (const adoption of candidate.adoptions) {
         const raw = yield* readNativeMcpConfig(adoption.filePath).pipe(
@@ -515,7 +534,8 @@ export const prepareMcpAdoptionTargets = (
         );
         if (
           Option.isNone(raw) ||
-          createHash("sha256").update(raw.value).digest("hex") !== adoption.fingerprint
+          (yield* nativeConfigFingerprint(fs, adoption.filePath, raw.value)) !==
+            adoption.fingerprint
         )
           return yield* configurationRefused({
             category: "conflict",
@@ -523,51 +543,78 @@ export const prepareMcpAdoptionTargets = (
           });
       }
       const plan = yield* validateCandidateTargets(agentIds, location, candidate);
+      for (const adoption of candidate.adoptions)
+        if (plan.writes.some((write) => projectionCoversMcpAdoption(write, adoption)))
+          covered.add(adoption);
       locations.push(...plannedWriteLocations(location, path, candidate.name, plan));
     }
-    return combineNativeLocationOutcomes(locations);
+    return { locations: combineNativeLocationOutcomes(locations), covered };
   });
+
+export const prepareMcpAdoptionTargets = (...args: Parameters<typeof selectMcpAdoptionTargets>) =>
+  Effect.map(selectMcpAdoptionTargets(...args), (selection) => selection.locations);
 
 /**
  * Adopt the losslessly importable candidates as inline settings entries and
  * project their declared native values, in one validated workspace
  * transaction.
  */
-export const applyMcpAdoption = (candidates: ReadonlyArray<McpAdoptionCandidate>) => {
+export const applyMcpAdoption = (
+  candidates: ReadonlyArray<McpAdoptionCandidate>,
+  admittedLocations: ReadonlyArray<NativeLocationOutcome>,
+) => {
   const adoptions = candidates.flatMap((candidate) => candidate.adoptions);
   return Effect.gen(function* () {
-    const settings = yield* SettingsReader;
     const settingsWriter = yield* SettingsWriter;
     const location = yield* WorkspaceLocation;
-    const planned = yield* prepareMcpAdoptionTargets(candidates);
-    const agentIds = yield* settings.configuredAgents;
-    const originals = yield* Effect.forEach(
-      Array.from(new Map(adoptions.map((adoption) => [adoption.filePath, adoption])).values()),
-      (adoption) =>
-        readNativeMcpConfig(adoption.filePath).pipe(
-          Effect.mapError(readFailureToConfigurationFailed),
-          Effect.map((raw) => ({ adoption, raw })),
-        ),
-    );
     return yield* runWorkspaceTransaction({
       targets: Array.from(
         new Set([
-          ...planned.map((target) => target.address.path),
+          ...admittedLocations.map((target) => target.address.path),
           ...adoptions.map((adoption) => adoption.filePath),
         ]),
       ).sort(),
       transition: Effect.gen(function* () {
+        const { agentIds, originals, covered } = yield* prepareWorkspaceRead(
+          "observations",
+          Effect.gen(function* () {
+            // Claims protect the locations admitted with the candidate; a later alias
+            // or membership change must never expand that set while applying.
+            const current = yield* selectMcpAdoptionTargets(candidates);
+            if (!Equal.equals(current.locations, admittedLocations))
+              return yield* configurationRefused({
+                category: "conflict",
+                detail: "Native MCP targets changed after adoption planning",
+              });
+            const agentIds = yield* (yield* SettingsReader).configuredAgents;
+            const originals = yield* Effect.forEach(
+              Array.from(
+                new Map(adoptions.map((adoption) => [adoption.filePath, adoption])).values(),
+              ),
+              (adoption) =>
+                readNativeMcpConfig(adoption.filePath).pipe(
+                  Effect.mapError(readFailureToConfigurationFailed),
+                  Effect.map((raw) => ({ adoption, raw })),
+                ),
+            );
+            return { agentIds, originals, covered: current.covered };
+          }),
+        );
         const locations: Array<NativeLocationOutcome> = [];
         for (const candidate of candidates) {
           yield* settingsWriter.setEntry("mcp-server", candidate.name, settingsEntry(candidate), {
             roundTrip: false,
           });
         }
+        // Other configured readers are served by the normal projection. Native
+        // sources outside that exact file/key/format still need their own writer.
         for (const adoption of adoptions) {
+          if (covered.has(adoption)) continue;
           locations.push(...(yield* adoptNativeMcpEntry(location, adoption, agentIds)));
         }
         for (const candidate of candidates) {
           const outcomes = yield* syncInlineMcpServerToAgents(agentIds, {
+            adoptions: candidate.adoptions.filter((adoption) => covered.has(adoption)),
             nativeDirectoryInputs: location.nativeDirectoryInputs,
             workspaceRoot: location.baseDir,
             scope: location.scope,
@@ -585,11 +632,15 @@ export const applyMcpAdoption = (candidates: ReadonlyArray<McpAdoptionCandidate>
             }
           }
         }
-        return combineNativeLocationOutcomes([...planned, ...locations]);
+        return {
+          locations: combineNativeLocationOutcomes([...admittedLocations, ...locations]),
+          agentIds,
+          originals,
+        };
       }),
-      validate: () =>
+      validate: ({ agentIds, originals }) =>
         Effect.gen(function* () {
-          const configured = yield* settings.entries("mcp-server");
+          const configured = yield* (yield* SettingsReader).entries("mcp-server");
           for (const candidate of candidates) {
             if (!candidateMatchesSettings(candidate, configured[candidate.name])) {
               return yield* configurationRefused({
@@ -619,7 +670,7 @@ export const applyMcpAdoption = (candidates: ReadonlyArray<McpAdoptionCandidate>
             const after = yield* readNativeMcpConfig(adoption.filePath).pipe(
               Effect.mapError(readFailureToConfigurationFailed),
             );
-            yield* preflightNativeConfigReaders({
+            yield* checkConfiguredNativeReaders({
               workspaceRoot: location.baseDir,
               nativeDirectoryInputs: location.nativeDirectoryInputs,
               scope: location.scope,
@@ -632,6 +683,6 @@ export const applyMcpAdoption = (candidates: ReadonlyArray<McpAdoptionCandidate>
             }).pipe(Effect.mapError(nativeFailureToConfigurationFailed));
           }
         }),
-    });
+    }).pipe(Effect.map(({ locations }) => locations));
   });
 };

@@ -3,7 +3,6 @@ import * as crypto from "node:crypto";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import { validateContainedLink } from "../locations/index.js";
 import {
@@ -113,23 +112,24 @@ export const computeDistributionTreeIntegrity = (
         }
         const relative = parent === "" ? name : `${parent}/${name}`;
         const absolute = path.join(root, relative);
-        const listed = listedFacts(parent, name);
-        const link =
-          listed === undefined
-            ? yield* fs.readLink(absolute).pipe(Effect.option)
-            : listed.kind === "link"
-              ? Option.some(listed.target)
-              : Option.none();
-        if (Option.isSome(link)) {
-          yield* validateContainedLink(root, absolute, link.value);
+        const info =
+          listedFacts(parent, name) ??
+          (yield* Effect.gen(function* () {
+            const stat = yield* fs.lstat(absolute);
+            return stat.type === "SymbolicLink"
+              ? { kind: "link" as const, target: yield* fs.readLink(absolute) }
+              : { kind: "entry" as const, type: stat.type, mode: stat.mode };
+          }));
+        if (info.kind === "link") {
+          const target = info.target;
+          yield* validateContainedLink(root, absolute, target);
           const included =
             selection?.evaluate({ path: relative, kind: "symlink" }).included !== false;
-          candidates.push({ path: relative, included, linkTarget: link.value });
+          candidates.push({ path: relative, included, linkTarget: target });
           if (included)
-            retain(relative, { kind: "symlink", bytes: new TextEncoder().encode(link.value) });
+            retain(relative, { kind: "symlink", bytes: new TextEncoder().encode(target) });
           continue;
         }
-        const info = listed?.kind === "entry" ? listed : yield* fs.stat(absolute);
         const included =
           selection?.evaluate({
             path: relative,

@@ -50,22 +50,27 @@ import {
   captureNativeDirectoryInputs,
   LOCK_FILENAME,
   acquiredDisplayPath,
-  resolveUserWorkspaceRoot,
+  locateWorkspace,
   resolveUserHome,
   scanAllSubagentFiles,
+  persistedWorkspaceSettings,
+  WorkspaceLocation,
+  type WorkspaceOperations,
+  workspaceQuery,
+  withLiveWorkspaceObservations,
+  verifyWorkspaceRead,
   type AgentSubagentSummary,
   type LocatedWorkspace,
   type Settings,
   type WorkspaceStateOptions,
 } from "@agentxm/workspace-kernel/workspace-state";
-import { AXM_DIR_NAME, isRelativeWithin } from "@agentxm/host-primitives";
+import { isRelativeWithin } from "@agentxm/host-primitives";
 import {
   resolveNativeEntry,
   resolveNativeReferent,
   nativeAuthorityRoots,
 } from "@agentxm/workspace-kernel/locations";
 import {
-  runWorkspaceTransaction,
   FootprintRecorder,
   makeFootprintRecorder,
   readFootprint,
@@ -84,7 +89,11 @@ import {
   type SetupPlanDetail,
   WorkspaceInitializationInteraction,
 } from "./initialization-interaction.js";
-import { bootstrapWorkspace, setupCompletesInstructionChoice } from "./initialization.js";
+import {
+  bootstrapWorkspace,
+  completesInstructionChoice,
+  resolveInstructionSourcePath,
+} from "./initialization.js";
 import type { SetupAgentCandidate } from "./agent-selection.js";
 import { configurationRefused } from "../errors.js";
 
@@ -303,15 +312,10 @@ export const prepareSetupWorkspace = (
         detail: "--instructions is project-only",
       });
     const path = yield* Path.Path;
-    const userWorkspaceRoot = yield* resolveUserWorkspaceRoot();
-    const workspaceDir =
-      request.scope === "user"
-        ? path.join(userWorkspaceRoot, AXM_DIR_NAME)
-        : path.join(request.projectRoot, AXM_DIR_NAME);
-    const settingsPath =
-      request.scope === "user"
-        ? path.join(userWorkspaceRoot, SETTINGS_FILENAME)
-        : path.join(request.projectRoot, SETTINGS_FILENAME);
+    const location = yield* locateWorkspace(request.scope, request.projectRoot);
+    const nativeRoot = location.baseDir;
+    const userHome = request.scope === "user" ? nativeRoot : yield* resolveUserHome();
+    const settingsPath = location.settingsPath;
     const fileSystem = yield* FileSystem.FileSystem;
     const settingsExist =
       request.observedSettings?.settingsPath === settingsPath
@@ -320,7 +324,7 @@ export const prepareSetupWorkspace = (
             Effect.mapError((cause) =>
               configurationRefused({
                 category: "internal",
-                detail: `Failed to inspect setup state: ${workspaceDir}`,
+                detail: `Failed to inspect setup state: ${location.path}`,
                 cause,
               }),
             ),
@@ -367,13 +371,14 @@ export const prepareSetupWorkspace = (
       } satisfies SetupApprovalRequired;
     }
 
-    const userHome = yield* resolveUserHome();
-    const nativeRoot = request.scope === "user" ? userHome : request.projectRoot;
     const nativeRoots = nativeAuthorityRoots(
       path,
       { workspaceRoot: nativeRoot, scope: request.scope },
       yield* captureNativeDirectoryInputs(userHome),
     );
+    if (!settingsExist && request.instructions)
+      yield* resolveInstructionSourcePath(nativeRoot, request.instructions.fileName);
+
     return {
       _tag: "SetupWorkspace",
       nativeRoot,
@@ -381,7 +386,7 @@ export const prepareSetupWorkspace = (
       request,
       settingsExist,
       settingsPath,
-      workspaceDir,
+      workspaceDir: location.path,
     } satisfies SetupWorkspaceCandidate;
   });
 
@@ -438,7 +443,9 @@ const previewOrApplySetupWorkspace = <BundledSkillError = never, BundledSkillReq
 ): Effect.Effect<
   SetupTransition,
   SetupWorkspaceFailure | BundledSkillError,
-  | BundledSkillRequirements
+  | Exclude<BundledSkillRequirements, WorkspaceTransactionScope>
+  | WorkspaceOperations
+  | WorkspaceLocation
   | NativeWriteAuthority
   | NativeEntryRemoval
   | WorkspaceTransactionScopes
@@ -464,32 +471,43 @@ const previewOrApplySetupWorkspace = <BundledSkillError = never, BundledSkillReq
       ...(candidate.request.preview !== undefined ? { preview: candidate.request.preview } : {}),
     };
     const recorder = yield* makeFootprintRecorder;
-    const initialize = (observed?: Parameters<typeof bootstrapWorkspace>[1]) =>
-      Effect.gen(function* () {
-        const settled = yield* bootstrapWorkspace(workspaceOptions, observed);
-        if (settled.initialized && options?.bundledSkill !== undefined) {
-          yield* options.bundledSkill;
-        }
-        return { ...settled, footprint: yield* readFootprint };
-      }).pipe(Effect.provideService(FootprintRecorder, recorder));
-    // A workspace that exists changes only when setup settles the instruction
-    // choice it left open, and that change needs the same transaction.
-    const decision = candidate.settingsExist
-      ? yield* setupCompletesInstructionChoice(workspaceOptions)
-      : { completes: false, settings: Option.none<Settings>() };
-    if (candidate.request.preview === true || (candidate.settingsExist && !decision.completes)) {
-      // Nothing is written under a transaction here, so initialization works
-      // from the settings this call has just read rather than reading them
-      // again. A missing file is never carried forward: initialization checks
-      // for it again itself.
-      return yield* Option.match(decision.settings, {
-        onNone: () => initialize(),
-        onSome: (settings) =>
-          initialize({
-            settingsPath: path.join(workspaceOptions.projectRoot, SETTINGS_FILENAME),
-            settings,
-          }),
+    const selected = yield* WorkspaceLocation;
+    if (
+      selected.scope !== candidate.request.scope ||
+      (selected.settingsPath !== candidate.settingsPath &&
+        (yield* resolveNativeReferent(path.dirname(selected.settingsPath))) !==
+          (yield* resolveNativeReferent(path.dirname(candidate.settingsPath))))
+    ) {
+      return yield* configurationRefused({
+        category: "validation",
+        detail: "Setup candidate belongs to a different workspace",
       });
+    }
+    const existing = persistedWorkspaceSettings.pipe(
+      Effect.mapError((cause) =>
+        configurationRefused({
+          category: "validation",
+          detail: "Workspace settings could not be read",
+          cause,
+        }),
+      ),
+    );
+    const initialize = (observed: Option.Option<Settings>) =>
+      bootstrapWorkspace(workspaceOptions, observed);
+    const reportTransition = (settled: Effect.Success<ReturnType<typeof initialize>>) =>
+      Effect.map(readFootprint, (footprint) => ({ ...settled, footprint }));
+    if (candidate.request.preview === true)
+      return yield* workspaceQuery(Effect.flatMap(existing, initialize)).pipe(
+        Effect.flatMap(reportTransition),
+        Effect.provideService(FootprintRecorder, recorder),
+      );
+    if (candidate.settingsExist) {
+      const settings = yield* workspaceQuery(existing);
+      if (Option.isSome(settings) && !completesInstructionChoice(settings.value, workspaceOptions))
+        return yield* initialize(settings).pipe(
+          Effect.flatMap(reportTransition),
+          Effect.provideService(FootprintRecorder, recorder),
+        );
     }
     const scopes = yield* WorkspaceTransactionScopes;
     const scope = yield* scopes.forWorkspace({
@@ -501,11 +519,20 @@ const previewOrApplySetupWorkspace = <BundledSkillError = never, BundledSkillReq
     });
     // The transaction reads the settings again under its lock, so a change
     // made before the lock is taken is never overwritten.
-    return yield* runWorkspaceTransaction({
-      claimDefaultTargets: false,
-      transition: initialize(),
-      validate: () => Effect.void,
-    }).pipe(Effect.provideService(WorkspaceTransactionScope, scope));
+    return yield* scope
+      .run({
+        claimDefaultTargets: false,
+        transition: withLiveWorkspaceObservations(
+          Effect.gen(function* () {
+            const settled = yield* initialize(yield* workspaceQuery(existing));
+            if (settled.initialized && options?.bundledSkill !== undefined)
+              yield* options.bundledSkill;
+            return yield* reportTransition(settled);
+          }).pipe(Effect.provideService(FootprintRecorder, recorder)),
+        ),
+        validate: () => Effect.void,
+      })
+      .pipe(Effect.provideService(WorkspaceTransactionScope, scope));
   });
 
 // -----------------------------------------------------------------------------
@@ -582,7 +609,11 @@ const reportSetupWorkspace = (
 ): Effect.Effect<
   SetupOutcome,
   SetupReportFailure,
-  FileSystem.FileSystem | Path.Path | NativeEntryRemoval | CodingAgentRepository
+  | FileSystem.FileSystem
+  | Path.Path
+  | NativeEntryRemoval
+  | CodingAgentRepository
+  | WorkspaceOperations
 > =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
@@ -889,7 +920,11 @@ const reportSetupWorkspace = (
           }
         : {}),
     } satisfies SetupOutcome;
-  });
+  }).pipe(
+    request.transition.initialized || request.transition.completed
+      ? verifyWorkspaceRead
+      : workspaceQuery,
+  );
 
 /** The workspace setup use case. */
 export const SetupWorkspace = {

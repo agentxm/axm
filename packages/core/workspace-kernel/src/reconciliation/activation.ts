@@ -29,6 +29,7 @@ import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/
 import {
   SettingsReader,
   WorkspaceLocation,
+  type WorkspaceOperations,
   settingsEntries,
   type AcceptedCanonicalObservation,
   type AcceptedResolutionWriter,
@@ -381,7 +382,12 @@ const reconcileAggregateProjections = Effect.fnUntraced(function* (
 ): Effect.fn.Return<
   ReadonlyArray<string>,
   ExtensionManagerFailure,
-  RuleManager | HookManager | KnowledgeManager | ManagerRequirements | AcceptedResolutionWriter
+  | RuleManager
+  | HookManager
+  | KnowledgeManager
+  | ManagerRequirements
+  | AcceptedResolutionWriter
+  | WorkspaceOperations
 > {
   if (!types.has("rule") && !types.has("hook") && !types.has("knowledge")) return [];
   // Each owner's eager observation is handed to the aggregate render, which

@@ -17,14 +17,24 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as SynchronizedRef from "effect/SynchronizedRef";
-import { updateTransactionLedger } from "./ledger-admission.js";
+import { modifyTransactionLedger } from "./ledger-admission.js";
 
 import {
+  admittedFileContent,
+  nativeEntryIdentity,
+  type AdmittedFileContent,
+  type ContainerIdentity,
+  type ObservedNativeEntry,
+  CanonicalNativePath,
+  NativeResolutionRoot,
+  type NativeLocationError,
+  resolveObservedNativeEntry,
+  sameObservedNativeEntry,
   assertNativeMutationWithinRoots,
-  resolveNativeEntry,
   resolveNativeReferent,
   type NativeAuthorityRootWitness,
 } from "../locations/index.js";
+import type { SelectedWorkspaceEntry } from "./scope.js";
 import type { BoundaryClaims } from "./boundary-claims.js";
 import { WorkspaceSnapshotError } from "./errors.js";
 import { isProtected, withSnapshot, type Snapshot, type TransactionLedger } from "./ledger.js";
@@ -32,13 +42,15 @@ import {
   equalPathStates,
   observeNativeRoute,
   observePathState,
-  observePathStateExcept,
+  observePathEntry,
   observePublishedFile,
-  publicationIdentity,
+  observeRollbackPreimage,
   replacePathState,
   type PathState,
+  type ObserveFileDigest,
+  type ObservedRegularFile,
 } from "./path-state.js";
-import { isRelativeWithin, type FilePublication } from "@agentxm/host-primitives";
+import { isNotFound, isRelativeWithin, type FilePublication } from "@agentxm/host-primitives";
 
 export interface WorkspaceTransactionContext {
   readonly claims: BoundaryClaims;
@@ -46,6 +58,13 @@ export interface WorkspaceTransactionContext {
   readonly fs: FileSystem.FileSystem;
   readonly path: Path.Path;
   readonly workspaceDir: string;
+  readonly documentPaths: ReadonlyArray<string>;
+  readonly retirementDigests: ObserveFileDigest;
+  /** A closure keeps its own copy; a previously confirmed private copy may supply the unchanged source. */
+  readonly documentBackups: WeakMap<
+    AdmittedFileContent,
+    { readonly file: string; readonly current: Effect.Effect<boolean> }
+  >;
   readonly nativeRoot: string;
   readonly nativeRoots: ReadonlyArray<string>;
   readonly nativeRootWitnesses: ReadonlyArray<NativeAuthorityRootWitness>;
@@ -72,17 +91,15 @@ export const CurrentWorkspaceClosure = ServiceMap.Reference<string | undefined>(
   { defaultValue: () => undefined },
 );
 
-/** Claim the content referent before any shared-file decision read. */
-export const claimWorkspaceContent = Effect.fnUntraced(function* (
+const resolveClaim = (
+  context: WorkspaceTransactionContext,
   target: string,
-): Effect.fn.Return<void, WorkspaceSnapshotError> {
-  const current = yield* CurrentWorkspaceTransaction;
-  if (Option.isNone(current)) return;
-  const context = current.value;
-  const resolve = assertNativeMutationWithinRoots(
+  mutation: "entry" | "content",
+) =>
+  assertNativeMutationWithinRoots(
     context.nativeRoots,
     target,
-    "content",
+    mutation,
     context.path.dirname(context.workspaceDir),
     context.nativeRootWitnesses,
   ).pipe(
@@ -92,18 +109,74 @@ export const claimWorkspaceContent = Effect.fnUntraced(function* (
       (cause) => new WorkspaceSnapshotError({ target, step: "inspect-target", cause }),
     ),
   );
-  const before = yield* resolve;
-  yield* context.claims.claim([before.address.referentPath ?? before.address.entryPath]);
-  const after = yield* resolve;
-  if (
-    (before.address.referentPath ?? before.address.entryPath) !==
-    (after.address.referentPath ?? after.address.entryPath)
-  )
+
+/** Select the physical address to claim, then authorize it at the end of the shared admission. */
+const claimNativeMutation = Effect.fn("axm.native.claim")(function* (
+  context: WorkspaceTransactionContext,
+  target: string,
+  mutation: "entry" | "content",
+  priorBoundary?: string,
+) {
+  const relative = context.path.relative(context.nativeRoot, target);
+  if (isRelativeWithin(context.path, relative))
+    yield* Effect.annotateCurrentSpan("axm.native.workspace-entry", relative);
+  const resolve = resolveClaim(context, target, mutation);
+  const boundaryOf = ({ address }: Effect.Success<typeof resolve>) =>
+    mutation === "entry" ? address.entryPath : (address.referentPath ?? address.entryPath);
+  const boundary =
+    priorBoundary ?? boundaryOf(yield* resolve.pipe(Effect.withSpan("axm.native.select-claim")));
+  yield* context.claims.claim([boundary]).pipe(Effect.withSpan("axm.native.acquire-claim"));
+  const admitted = yield* resolve.pipe(Effect.withSpan("axm.native.admit-claim"));
+  if (boundaryOf(admitted) !== boundary)
     return yield* new WorkspaceSnapshotError({
       target,
       step: "inspect-target",
       cause: "native-alias-changed",
     });
+  return admitted;
+});
+
+/** Nominate the semaphore key now and reauthorize it after waiting. A compatible
+ * workspace claim can use this same bounded selection to acquire its native lease. */
+export const selectWorkspaceFileLock = Effect.fnUntraced(function* (
+  target: string,
+  fs: FileSystem.FileSystem,
+  path: Path.Path,
+) {
+  const transaction = Option.getOrUndefined(yield* CurrentWorkspaceTransaction);
+  if (transaction && transaction.fs === fs && transaction.path === path) {
+    const relative = path.relative(transaction.nativeRoot, target);
+    const selected = yield* resolveClaim(transaction, target, "content").pipe(
+      Effect.withSpan("axm.native.select-file-lock", {
+        attributes: isRelativeWithin(path, relative)
+          ? { "axm.native.workspace-entry": relative }
+          : {},
+      }),
+    );
+    const physical = selected.address.referentPath ?? selected.address.entryPath;
+    return {
+      physical,
+      confirm: claimNativeMutation(transaction, target, "content", physical),
+    };
+  }
+  const resolve = resolveNativeReferent(target).pipe(
+    Effect.provideService(FileSystem.FileSystem, fs),
+    Effect.provideService(Path.Path, path),
+    Effect.mapError(
+      (cause) => new WorkspaceSnapshotError({ target, step: "inspect-target", cause }),
+    ),
+  );
+  const physical = yield* resolve;
+  const confirm = Effect.gen(function* () {
+    if (transaction) yield* claimNativeMutation(transaction, target, "content");
+    if ((yield* resolve) !== physical)
+      return yield* new WorkspaceSnapshotError({
+        target,
+        step: "inspect-target",
+        cause: "native-alias-changed",
+      });
+  });
+  return { physical, confirm: confirm.pipe(Effect.as(undefined)) };
 });
 
 /**
@@ -118,9 +191,17 @@ export const protectInContext = (
   target: string,
   closure: string | undefined,
 ): Effect.Effect<void, WorkspaceSnapshotError> =>
-  updateTransactionLedger(context.ledger, (ledger) =>
-    protectTransition(context, ledger, target, closure).pipe(
-      Effect.map((protection) => protection.ledger),
+  protectAndObserve(context, target, closure).pipe(Effect.asVoid);
+
+const protectAndObserve = (
+  context: WorkspaceTransactionContext,
+  target: string,
+  closure: string | undefined,
+  proposedEntry?: string,
+) =>
+  modifyTransactionLedger(context.ledger, (ledger) =>
+    protectTransition(context, ledger, target, closure, { proposedEntry }).pipe(
+      Effect.map(({ observed, ledger: next }) => [observed, next] as const),
     ),
   ).pipe(Effect.withSpan("axm.publish.snapshot"));
 
@@ -142,56 +223,39 @@ export const protectTransition = (
   ledger: TransactionLedger,
   target: string,
   closure: string | undefined,
+  options?: {
+    readonly digest?: ObserveFileDigest | undefined;
+    readonly proposedEntry?: string | undefined;
+    readonly expectedEntry?: ObservedNativeEntry | undefined;
+  },
 ): Effect.Effect<
   { readonly ledger: TransactionLedger; readonly observed: Option.Option<ProtectObservation> },
   WorkspaceSnapshotError
 > =>
   Effect.gen(function* () {
     const { fs, path } = context;
-    const workspaceRoot = path.dirname(context.workspaceDir);
-    const { address: beforeAddress, nativeRoot } = yield* assertNativeMutationWithinRoots(
-      context.nativeRoots,
+    const digest = options?.digest;
+    const relative = path.relative(context.nativeRoot, target);
+    const attributes = isRelativeWithin(path, relative)
+      ? { "axm.native.workspace-entry": relative }
+      : {};
+    yield* Effect.annotateCurrentSpan(attributes);
+    // The ledger names the boundary to claim. The claim still reauthorizes
+    // its current route and the workspace markers before using the ledger.
+    const afterAdmission = yield* claimNativeMutation(
+      context,
       target,
       "entry",
-      workspaceRoot,
-      context.nativeRootWitnesses,
-    ).pipe(
-      Effect.provideService(FileSystem.FileSystem, fs),
-      Effect.provideService(Path.Path, path),
-      Effect.mapError(
-        (cause) => new WorkspaceSnapshotError({ target, step: "inspect-target", cause }),
-      ),
+      ledger.resolvedEntries.get(path.resolve(target)) ?? options?.proposedEntry,
     );
-    const normalized = beforeAddress.entryPath;
-    yield* context.claims.claim([normalized]);
-    const afterAdmission = yield* assertNativeMutationWithinRoots(
-      context.nativeRoots,
-      target,
-      "entry",
-      workspaceRoot,
-      context.nativeRootWitnesses,
-    ).pipe(
-      Effect.provideService(FileSystem.FileSystem, fs),
-      Effect.provideService(Path.Path, path),
-      Effect.mapError(
-        (cause) => new WorkspaceSnapshotError({ target, step: "inspect-target", cause }),
-      ),
-    );
-    if (afterAdmission.address.entryPath !== normalized)
+    const { address, nativeRoot } = afterAdmission;
+    if (options?.expectedEntry && !sameObservedNativeEntry(options.expectedEntry, afterAdmission))
       return yield* new WorkspaceSnapshotError({
         target,
         step: "inspect-target",
-        cause: "native-alias-changed",
+        cause: "selected-entry-replaced",
       });
-    const address = afterAdmission.address;
-    const captured = ledger.resolvedEntries.get(address.lexicalPath);
-    if (captured !== undefined && captured !== normalized) {
-      return yield* new WorkspaceSnapshotError({
-        target,
-        step: "inspect-target",
-        cause: "native-alias-changed",
-      });
-    }
+    const normalized = address.entryPath;
     if (address.kind === "file" && BigInt(address.links ?? "1") > 1n) {
       return yield* new WorkspaceSnapshotError({
         target,
@@ -209,9 +273,13 @@ export const protectTransition = (
     const exact = ledger.snapshots.find(
       (snapshot) => snapshot.closure === closure && snapshot.target === normalized,
     );
+    const selectedDocument = context.documentPaths.includes(address.lexicalPath);
+    const readPreimage = observeRollbackPreimage(fs, path, normalized, selectedDocument, digest);
     let rechecked: Option.Option<ProtectObservation> = Option.none();
     if (exact !== undefined) {
-      const state = yield* observePathState(fs, path, normalized);
+      const { state } = yield* readPreimage.pipe(
+        Effect.withSpan("axm.publish.recheck-existing-claim", { attributes }),
+      );
       if (!equalPathStates(state, exact.expected)) {
         return yield* new WorkspaceSnapshotError({
           target,
@@ -232,7 +300,10 @@ export const protectTransition = (
       return { ledger: observedLedger, observed: rechecked };
     }
     yield* Effect.annotateCurrentSpan("axm.cache.outcome", "miss");
-    const expected = yield* observePathState(fs, path, normalized);
+    const initial = yield* readPreimage.pipe(
+      Effect.withSpan("axm.publish.capture-rollback-preimage", { attributes }),
+    );
+    const expected = initial.state;
     // The snapshot retains `expected`; the caller receives its own copy.
     const observed = Option.some({ target: normalized, state: new Map(expected) });
     if ([...expected.values()].includes("unreadable")) {
@@ -243,10 +314,14 @@ export const protectTransition = (
       });
     }
     const route = yield* Effect.gen(function* () {
-      const parents = yield* observeNativeRoute(fs, path, normalized, nativeRoot);
+      const parents = yield* observeNativeRoute(fs, path, normalized, nativeRoot).pipe(
+        Effect.withSpan("axm.publish.capture-ancestor-route", {
+          attributes,
+        }),
+      );
       // The admission's own route assertion has just resolved an ordinary
       // root live: its referent is the root itself and it is not a link.
-      if (afterAdmission.nativeRoot === nativeRoot && afterAdmission.root.ordinary)
+      if (afterAdmission.root.ordinary)
         return {
           parents,
           nativeRoot,
@@ -269,8 +344,28 @@ export const protectTransition = (
         step: "inspect-target",
         cause: "unreadable-parent-route",
       });
-    const link = yield* fs.readLink(normalized).pipe(Effect.option);
-    if (Option.isSome(link)) {
+    // Recheck the entry after walking its ancestor route. A replacement
+    // must not turn the earlier observation into a different rollback action.
+    const entry = yield* fs.lstat(normalized).pipe(
+      Effect.withSpan("axm.publish.verify-preimage-entry", { attributes }),
+      Effect.map(Option.some),
+      Effect.catchIf(isNotFound, () => Effect.succeedNone),
+      Effect.mapError(
+        (cause) => new WorkspaceSnapshotError({ target, step: "inspect-target", cause }),
+      ),
+    );
+    const root = expected.get("");
+    const changed = () =>
+      new WorkspaceSnapshotError({ target, step: "inspect-target", cause: "foreign-change" });
+    if (Option.isSome(entry) && entry.value.type === "SymbolicLink") {
+      const link = yield* fs
+        .readLink(normalized)
+        .pipe(
+          Effect.mapError(
+            (cause) => new WorkspaceSnapshotError({ target, step: "inspect-target", cause }),
+          ),
+        );
+      if (root !== `link:${link}`) return yield* changed();
       const snapshot: Snapshot = {
         closure,
         route,
@@ -278,19 +373,13 @@ export const protectTransition = (
         preimage: expected,
         target: normalized,
         state: "symlink",
-        linkTarget: link.value,
+        linkTarget: link,
       };
       return { ledger: withSnapshot(observedLedger, snapshot, observedLedger), observed };
     }
-    const exists = yield* fs
-      .exists(normalized)
-      .pipe(
-        Effect.mapError(
-          (cause) =>
-            new WorkspaceSnapshotError({ target: normalized, step: "inspect-target", cause }),
-        ),
-      );
-    if (!exists) {
+    if ((root === "absent") !== Option.isNone(entry) || root?.startsWith("link:"))
+      return yield* changed();
+    if (Option.isNone(entry)) {
       // Initial admission can protect a missing leaf before publication
       // protects its missing parent. They restore as one absent boundary.
       const descendants = ledger.snapshots.filter(
@@ -327,6 +416,14 @@ export const protectTransition = (
         observed,
       };
     }
+    const identity = nativeEntryIdentity(entry.value);
+    if (
+      Option.isNone(identity) ||
+      (entry.value.type === "Directory"
+        ? root !== `directory:${identity.value}`
+        : !root?.startsWith(`file:${identity.value}:`))
+    )
+      return yield* changed();
     const snapshotDir =
       ledger.snapshotDir ??
       (yield* fs
@@ -340,13 +437,58 @@ export const protectTransition = (
     const backup = path.join(snapshotDir, `${ledger.snapshotSequence}.snap`);
     // The pre-change bytes are preserved before the path is first mutated;
     // a path that cannot be snapshotted is never mutated.
-    yield* fs
-      .copy(normalized, backup, { preserveTimestamps: true })
-      .pipe(
-        Effect.mapError(
-          (cause) => new WorkspaceSnapshotError({ target: normalized, step: "copy", cause }),
+    const admitted = initial.admittedFile;
+    const copy = (source: string) =>
+      fs
+        .copy(source, backup, { preserveTimestamps: true })
+        .pipe(
+          Effect.mapError(
+            (cause) => new WorkspaceSnapshotError({ target: normalized, step: "copy", cause }),
+          ),
+        );
+    if (
+      admitted?.current !== undefined &&
+      entry.value.type === "File" &&
+      Option.isSome(initial.bytes)
+    ) {
+      const contents = initial.bytes.value;
+      const current = admitted.current;
+      const preserve = Effect.gen(function* () {
+        const previous = selectedDocument ? context.documentBackups.get(admitted) : undefined;
+        const donor = previous !== undefined && (yield* previous.current) ? previous : undefined;
+        yield* copy(donor?.file ?? normalized);
+        // Native copying preserves the same metadata as any other rollback copy. Check both
+        // independently named sources around that copy before installing this closure's snapshot.
+        if (
+          !(yield* current.pipe(Effect.withSpan("axm.publish.confirm-rollback-copy"))) ||
+          (donor !== undefined && !(yield* donor.current))
+        )
+          return yield* changed();
+        // Independently repeated workspace documents can share a verified backup donor.
+        // A locked native configuration only needs to preserve the bytes under its current claim.
+        if (!selectedDocument || donor !== undefined) return;
+        const stored = yield* admittedFileContent(fs, backup, "once").pipe(
+          Effect.mapError(
+            (cause) => new WorkspaceSnapshotError({ target: normalized, step: "copy", cause }),
+          ),
+        );
+        if (Option.isNone(stored)) return;
+        if (
+          stored.value.current === undefined ||
+          Buffer.compare(stored.value.copyBytes(), contents) !== 0
+        )
+          return yield* changed();
+        context.documentBackups.set(admitted, { file: backup, current: stored.value.current });
+      });
+      yield* preserve.pipe(
+        Effect.onError(() =>
+          (ledger.snapshotDir === undefined
+            ? fs.remove(snapshotDir, { recursive: true, force: true })
+            : fs.remove(backup, { force: true })
+          ).pipe(Effect.ignore),
         ),
       );
+    } else yield* copy(normalized);
     // If a broader directory is protected after one of its children, its
     // live tree already includes that earlier AXM write. Rewind those child
     // preimages in the backup before coalescing them into one boundary.
@@ -396,6 +538,7 @@ export const protectTransition = (
           preimage,
           target: normalized,
           state: "copied",
+          ...(admitted?.current !== undefined ? { versionedFile: true } : {}),
           backup,
           retirements: descendants.flatMap((snapshot) => snapshot.retirements ?? []),
         },
@@ -405,142 +548,211 @@ export const protectTransition = (
     };
   });
 
-/** The observed postimage; `bytes` is the content a file readback read, when it read one. */
+/** State of the native entry and its match against an explicitly observed publication. */
 interface Readback {
   readonly state: PathState;
-  readonly bytes: Option.Option<Uint8Array>;
+  readonly matchesPublication?: boolean;
 }
 
 /** Capture a completed AXM mutation, independently of whether output recording is enabled. */
-const recordPostimage = <E>(
+const recordPostimage = <Entry extends { readonly address: { readonly entryPath: string } }, E>(
   target: string,
-  observe: (fs: FileSystem.FileSystem, path: Path.Path, target: string) => Effect.Effect<Readback>,
+  select: (
+    target: string,
+  ) => Effect.Effect<Entry, NativeLocationError, FileSystem.FileSystem | Path.Path>,
+  observe: (
+    fs: FileSystem.FileSystem,
+    path: Path.Path,
+    target: string,
+    entry: Entry,
+  ) => Effect.Effect<Readback>,
   validate: (actual: Readback | undefined) => Effect.Effect<void, E>,
-): Effect.Effect<void, E> =>
+): Effect.Effect<Option.Option<PathState>, E> =>
   Effect.gen(function* () {
     const current = yield* CurrentWorkspaceTransaction;
-    if (Option.isNone(current)) return;
+    if (Option.isNone(current)) return Option.none();
     const context = current.value;
     const closure = yield* CurrentWorkspaceClosure;
     const { fs, path } = context;
-    const address = yield* resolveNativeEntry(target).pipe(
-      Effect.provideService(FileSystem.FileSystem, fs),
-      Effect.provideService(Path.Path, path),
-      Effect.option,
-    );
-    // Unresolvable state can never become authority to overwrite it during rollback.
-    if (Option.isNone(address)) {
-      yield* validate(undefined);
-      return;
-    }
-    yield* updateTransactionLedger(context.ledger, (ledger) =>
+    return yield* modifyTransactionLedger(context.ledger, (ledger) =>
       Effect.gen(function* () {
-        // Validation consumes the readback bytes; only the observed state is kept.
-        const actual = yield* observe(fs, path, address.value.entryPath).pipe(
+        const physical = yield* select(target).pipe(
+          Effect.provideService(FileSystem.FileSystem, fs),
+          Effect.provideService(Path.Path, path),
+          Effect.option,
+        );
+        if (Option.isNone(physical)) {
+          yield* validate(undefined);
+          return [Option.none<PathState>(), ledger] as const;
+        }
+        const entry = physical.value.address.entryPath;
+        // Only a successful verification may update the journal.
+        const actual = yield* observe(fs, path, entry, physical.value).pipe(
           Effect.tap(validate),
           Effect.map(({ state }) => state),
         );
-        // Paths whose whole subtree this admission has already observed.
-        const observedSubtrees = new Set([address.value.entryPath]);
         const snapshots: Array<Snapshot> = [];
         for (const snapshot of ledger.snapshots) {
-          const relative = path.relative(snapshot.target, address.value.entryPath);
+          const relative = path.relative(snapshot.target, entry);
           if (snapshot.closure === closure && isRelativeWithin(path, relative)) {
             const expected = new Map(replacePathState(path, snapshot.expected, relative, actual));
             // Recursive creation adds ancestor entries too. Observe only each
             // directory entry, never absorb unrecorded siblings into AXM's delta.
             if (relative !== "" && actual.get("") !== "absent") {
-              let child = address.value.entryPath;
-              let parent = path.dirname(child);
+              let parent = path.dirname(entry);
               while (
                 parent === snapshot.target ||
                 parent.startsWith(`${snapshot.target}${path.sep}`)
               ) {
                 const key = path.relative(snapshot.target, parent);
                 if (expected.get(key) === undefined || expected.get(key) === "absent") {
-                  // The chain child's subtree was read just before; its
-                  // siblings are still observed in full.
-                  const parentState = yield* observedSubtrees.has(child)
-                    ? observePathStateExcept(fs, path, parent, path.basename(child))
-                    : observePathState(fs, path, parent);
-                  observedSubtrees.add(parent);
-                  const entry = parentState.get("");
-                  if (entry !== undefined) expected.set(key, entry);
+                  expected.set(key, yield* observePathEntry(fs, path, parent));
                 }
                 if (parent === snapshot.target) break;
-                child = parent;
                 parent = path.dirname(parent);
               }
             }
             snapshots.push({ ...snapshot, expected });
           } else snapshots.push(snapshot);
         }
-        return { ...ledger, snapshots };
+        return [Option.some(actual), { ...ledger, snapshots }] as const;
       }),
     );
   });
 
 /** Legacy directory/removal changes have no staged file identity. */
-export const recordWorkspacePostimage = (target: string): Effect.Effect<void> =>
+export const observeWorkspacePostimage = (target: string, regularFile?: ObservedRegularFile) =>
   recordPostimage(
     target,
+    resolveObservedNativeEntry,
     (fs, path, entry) =>
-      observePathState(fs, path, entry).pipe(
-        Effect.map((state) => ({ state, bytes: Option.none() })),
-      ),
+      observePathState(
+        fs,
+        path,
+        entry,
+        regularFile === undefined
+          ? undefined
+          : (absolute, bytes, digest) =>
+              regularFile(path.relative(entry, absolute).split(path.sep).join("/"), bytes, digest),
+      ).pipe(Effect.map((state) => ({ state }))),
     () => Effect.void,
   );
 
-/**
- * Whether a readback shows the publication's own entry holding exactly its
- * intended bytes: the identity captured before the write became visible and
- * the whole content, compared byte for byte with what the readback digested.
- */
-const matchesPublication = (
-  { info, content }: FilePublication,
-  { state, bytes }: Readback,
-): boolean => {
-  const identity = publicationIdentity(info);
-  const observed = state.get("");
-  if (Option.isNone(identity) || Option.isNone(bytes) || observed === undefined) return false;
-  const prefix = `file:${identity.value}:`;
-  if (
-    state.size !== 1 ||
-    !observed.startsWith(prefix) ||
-    observed.slice(prefix.length).includes(":")
-  )
-    return false;
-  const intended = typeof content === "string" ? Buffer.from(content, "utf8") : content;
-  return (
-    intended.byteLength === bytes.value.byteLength && Buffer.compare(intended, bytes.value) === 0
+export const recordWorkspacePostimage = (target: string) =>
+  observeWorkspacePostimage(target).pipe(
+    Effect.withSpan("axm.publish.record-native-postimage"),
+    Effect.asVoid,
   );
-};
+
+/** An exclusive mkdir only creates an empty directory. The journal can record that
+ * inode; foreign children or a replacement must never enter the rollback postimage. */
+export const recordWorkspaceDirectoryCreation = (identity: ContainerIdentity) =>
+  recordPostimage(
+    identity.physicalPath,
+    resolveObservedNativeEntry,
+    (fs, _path, entry, physical) =>
+      Effect.gen(function* () {
+        const expected = identity.entry;
+        const current = Option.getOrUndefined(physical.referent);
+        const matches =
+          entry === identity.physicalPath &&
+          physical.address.kind === "directory" &&
+          current?.device === expected.device &&
+          current.inode === expected.inode &&
+          current.birthtime === expected.birthtime &&
+          current.mode === expected.mode;
+        const empty =
+          matches &&
+          (yield* fs.readDirectory(entry).pipe(
+            Effect.map((names) => names.length === 0),
+            Effect.catch(() => Effect.succeed(false)),
+          ));
+        const stamp = `directory:${expected.device}:${expected.inode}:${expected.birthtime}:${expected.mode}`;
+        return { state: new Map([["", stamp]]), matchesPublication: empty };
+      }),
+    (actual) =>
+      actual?.matchesPublication
+        ? Effect.void
+        : Effect.fail(
+            new WorkspaceSnapshotError({
+              target: identity.physicalPath,
+              step: "verify-publication",
+              cause: "created-directory-changed-before-recording",
+            }),
+          ),
+  ).pipe(Effect.asVoid, Effect.withSpan("axm.publish.record-created-directory"));
+
+/** For a canonical published file the consumer still reads its current no-follow status and
+ * bytes. An alias, unknown spelling or substituted filesystem needs full entry resolution. */
+const selectPublishedEntry = (target: string) =>
+  Effect.gen(function* () {
+    const canonical = yield* CanonicalNativePath;
+    if (
+      canonical?.fileSystem !== undefined &&
+      canonical.fileSystem === (yield* FileSystem.FileSystem) &&
+      (yield* NativeResolutionRoot) === undefined &&
+      Option.contains(yield* canonical(target).pipe(Effect.option), target)
+    )
+      return { address: { entryPath: target } };
+    return yield* resolveObservedNativeEntry(target);
+  });
 
 /** Verify the complete published file before it can become rollback authority. */
 export const recordWorkspaceFilePostimage = (target: string, publication: FilePublication) =>
-  recordPostimage(target, observePublishedFile, (actual) =>
-    Effect.gen(function* () {
-      if (actual === undefined || !matchesPublication(publication, actual))
-        return yield* new WorkspaceSnapshotError({
-          target,
-          step: "verify-publication",
-          cause:
-            actual === undefined
-              ? "publication-route-unresolvable"
-              : "publication-changed-before-recording",
-        });
-    }).pipe(Effect.withSpan("axm.verify.publication", { attributes: { "axm.work.count": 1 } })),
-  );
+  recordPostimage(
+    target,
+    selectPublishedEntry,
+    (fs, path, entry) => observePublishedFile(fs, path, entry, publication),
+    (actual) =>
+      Effect.gen(function* () {
+        if (!actual?.matchesPublication)
+          return yield* new WorkspaceSnapshotError({
+            target,
+            step: "verify-publication",
+            cause:
+              actual === undefined
+                ? "publication-route-unresolvable"
+                : "publication-changed-before-recording",
+          });
+      }).pipe(Effect.withSpan("axm.verify.publication", { attributes: { "axm.work.count": 1 } })),
+  ).pipe(Effect.asVoid);
 
-/** Snapshot a path before its first mutation when a workspace transaction is active. */
-export const protectWorkspacePath = Effect.fnUntraced(function* (
+/** The fresh native preimage when the current closure actually observed this exact target. */
+export const protectWorkspacePathObserving = Effect.fnUntraced(function* (target: string) {
+  const current = yield* CurrentWorkspaceTransaction;
+  if (Option.isNone(current)) return Option.none<ProtectObservation>();
+  return yield* protectAndObserve(current.value, target, yield* CurrentWorkspaceClosure);
+});
+
+/** A proposal supplies the claim key only for the same host and lexical target. */
+export const selectedWorkspaceEntryPath = (
+  context: WorkspaceTransactionContext,
   target: string,
-): Effect.fn.Return<void, WorkspaceSnapshotError> {
+  selected?: SelectedWorkspaceEntry,
+): string | undefined =>
+  selected !== undefined &&
+  selected.fs === context.fs &&
+  selected.path === context.path &&
+  selected.address.lexicalPath === context.path.resolve(target)
+    ? selected.address.entryPath
+    : undefined;
+
+/** Reuse a mutation preparer's physical proposal for claim selection only. The real
+ * holder always checks the current route and root authority after admission. */
+export const protectSelectedWorkspaceEntry = Effect.fnUntraced(function* (
+  target: string,
+  selected: SelectedWorkspaceEntry,
+) {
   const current = yield* CurrentWorkspaceTransaction;
   if (Option.isNone(current)) return;
-  const closure = yield* CurrentWorkspaceClosure;
-  yield* protectInContext(current.value, target, closure);
+  const context = current.value;
+  const proposed = selectedWorkspaceEntryPath(context, target, selected);
+  yield* protectAndObserve(context, target, yield* CurrentWorkspaceClosure, proposed);
 });
+
+/** Snapshot a path before its first mutation when a workspace transaction is active. */
+export const protectWorkspacePath = (target: string) =>
+  protectWorkspacePathObserving(target).pipe(Effect.asVoid);
 
 /**
  * Protect the first ancestor a recursive directory creation is about to

@@ -6,19 +6,20 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
 
+import { runWorkspaceTransaction } from "./testing.js";
 import {
   protectCreatedAncestors,
   protectWorkspacePath,
   recordFootprint,
+  retireCopiedDirectory,
   retireWorkspacePath,
-  runWorkspaceTransaction,
 } from "./index.js";
+
 import { WorkspaceTransactionScopeTest } from "./testing.js";
 import {
   captureCopiedDirectory,
   copiedDirectoryReceiptPath,
   readCopiedDirectory,
-  retireCopiedDirectory,
 } from "../locations/index.js";
 
 export const specification = defineSpecification({
@@ -450,6 +451,61 @@ describe("physical restoration boundaries", () => {
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 
+  it.effect.each(["standalone", "journaled"] as const)(
+    "copied-directory withdrawal preserves a foreign child created after the empty listing: %s",
+    (mode) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const directory = path.join(root, "native");
+        const nested = path.join(directory, "scripts");
+        const foreign = path.join(nested, "foreign");
+        yield* fs.makeDirectory(nested, { recursive: true });
+        yield* fs.writeFileString(path.join(nested, "owned"), "owned");
+        yield* captureCopiedDirectory(directory, path.join(root, "source"));
+        let introduced = false;
+        const port: FileSystem.FileSystem = {
+          ...fs,
+          readDirectory: (target, options) =>
+            fs.readDirectory(target, options).pipe(
+              Effect.tap((names) =>
+                Effect.gen(function* () {
+                  if (!introduced && target === nested && names.length === 0) {
+                    introduced = true;
+                    yield* fs.writeFileString(foreign, "a competing writer");
+                  }
+                }),
+              ),
+            ),
+        };
+        const remove =
+          mode === "standalone"
+            ? retireCopiedDirectory(directory)
+            : runWorkspaceTransaction({
+                claimDefaultTargets: false,
+                transition: retireCopiedDirectory(directory),
+                validate: () => Effect.void,
+              }).pipe(
+                Effect.provide(
+                  WorkspaceTransactionScopeTest({
+                    workspaceDir: path.join(root, ".axm"),
+                    settingsPath: path.join(root, "axm.json"),
+                    lockPath: path.join(root, "axm.lock"),
+                  }),
+                ),
+              );
+        const outcome = yield* remove.pipe(
+          Effect.provideService(FileSystem.FileSystem, port),
+          Effect.result,
+        );
+        expect(outcome._tag).toBe("Failure");
+        expect(introduced).toBe(true);
+        expect(yield* fs.exists(foreign)).toBe(true);
+        expect(yield* fs.readFileString(foreign)).toBe("a competing writer");
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
   it.effect("keeps copied-directory ownership receipts valid after a failed removal", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -464,7 +520,7 @@ describe("physical restoration boundaries", () => {
       const before = yield* fs.readFileString(yield* copiedDirectoryReceiptPath(directory));
       const result = yield* runWorkspaceTransaction({
         claimDefaultTargets: false,
-        transition: retireCopiedDirectory(directory, retireWorkspacePath).pipe(
+        transition: retireCopiedDirectory(directory).pipe(
           Effect.andThen(Effect.fail("later-step")),
         ),
         validate: () => Effect.void,

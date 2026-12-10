@@ -24,7 +24,7 @@ import type { AcceptedCanonicalObservation } from "./accepted-canonical-ref.js";
 import type { CanonicalObservation, CapturedManifest } from "./canonical-observation.js";
 import type { LockEntry } from "./lock-entry.js";
 import type { WorkspaceLayout } from "./layout.js";
-import type { WorkspaceReadPhaseState } from "./read-phase.js";
+import type { WorkspaceReadPhase } from "./read-phase.js";
 import { configuredAgentLifecycleOutcomes } from "../../agent-adapters/index.js";
 
 /**
@@ -95,7 +95,7 @@ export interface ConfiguredAgentOutcomesRequest {
      * for the identical node, row and layout instead of observing again.
      */
     readonly canonicalObservation?: {
-      readonly phase: WorkspaceReadPhaseState;
+      readonly phase: WorkspaceReadPhase;
       readonly desired: DesiredExtensionNode;
       readonly accepted: LockEntry | undefined;
       readonly layout: WorkspaceLayout;

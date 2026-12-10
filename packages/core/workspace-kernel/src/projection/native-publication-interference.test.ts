@@ -1,3 +1,5 @@
+import { runWorkspaceTransaction } from "../settlement/testing.js";
+
 /** Real native publication must not turn an intervening edit into rollback authority. */
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -6,7 +8,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import { writeAgentMcpConfig, WriteBackupRetained } from "../agent-adapters/index.js";
 import { NativePlatformTest } from "../locations/testing.js";
-import { runWorkspaceTransaction } from "../settlement/index.js";
+
 import { WorkspaceFileWriteLocksLive } from "../settlement/live.js";
 import { WorkspaceTransactionScopeTest } from "../settlement/testing.js";
 import { WorkspaceReadTest } from "../workspace-state/testing.js";

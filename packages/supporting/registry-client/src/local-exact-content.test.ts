@@ -5,11 +5,12 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as HttpClient from "effect/http/HttpClient";
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import { makeRegistryClientFactory } from "./registry-client-factory.js";
-import { exactVersion, extensionName, handle } from "./test-helpers.js";
+import { exactVersion, extensionName, handle, versionRange } from "./test-helpers.js";
 
 it.effect("admits file Registry items independently without HTTP or credential lookup", () =>
   Effect.gen(function* () {
@@ -114,6 +115,46 @@ describe("file Registry single-item content reads", () => {
     name: extensionName("single"),
     exact: { version: exactVersion("1.0.0"), integrity, publisherBindingId: "publisher" },
   };
+
+  it.effect(
+    "a selected range and an exact local request each open one archive and refuse changed bytes",
+    () =>
+      Effect.gen(function* () {
+        const host = yield* FileSystem.FileSystem;
+        const opens: string[] = [];
+        const counted = FileSystem.make({
+          ...host,
+          open: (file, options) =>
+            Effect.suspend(() => {
+              if (file.endsWith(".zip")) opens.push(file);
+              return host.open(file, options);
+            }),
+        });
+        const { client, dir } = yield* Effect.provideService(
+          fixture,
+          FileSystem.FileSystem,
+          counted,
+        );
+        const file = (yield* Path.Path).join(dir, "1.0.0.zip");
+        const byRange = {
+          owner: exact.owner,
+          type: exact.type,
+          name: exact.name,
+          version: Option.some(versionRange("^1.0.0")),
+        };
+        for (const selection of [exact, byRange]) {
+          yield* host.writeFile(file, bytes);
+          opens.length = 0;
+          expect((yield* client.getExtensionPackage(selection)).archive).toEqual(bytes);
+          expect(opens).toEqual([file]);
+          yield* host.writeFile(file, new Uint8Array([4]));
+          expect(yield* client.getExtensionPackage(selection).pipe(Effect.flip)).toMatchObject({
+            category: "conflict",
+          });
+          expect(opens).toEqual([file, file]);
+        }
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
 
   it.effect("refuses a missing, tampered or reassigned archive as admission does", () =>
     Effect.gen(function* () {

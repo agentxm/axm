@@ -246,6 +246,7 @@ const inspect = (ref: SkillExtensionRef) =>
       namedLocations.length === 0
         ? undefined
         : yield* captureNativeLocationSet({
+            workspaceRoot: workspaceLocation.baseDir,
             entries: namedLocations.map(({ linkPath }) => linkPath),
             referents: [skillSrcPath],
           });
@@ -361,13 +362,14 @@ const inspect = (ref: SkillExtensionRef) =>
     } satisfies SkillInstallationInspection<NativeLocationOutcome>;
   });
 
-const readContent = (ref: SkillExtensionRef) =>
+const readContent = (ref: SkillExtensionRef, materializedPath?: string) =>
   Effect.gen(function* () {
-    const paths = yield* ExtensionPaths;
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const { skillSrcPath } = yield* paths.skillDir(ref.skill.name, ref);
-    return { fileCount: yield* countFiles(fs, path, skillSrcPath) };
+    const directory =
+      materializedPath ??
+      (yield* (yield* ExtensionPaths).skillDir(ref.skill.name, ref)).skillSrcPath;
+    return { fileCount: yield* countFiles(fs, path, directory) };
   });
 
 const unavailable = (ref: SkillExtensionRef) => (cause: unknown) =>
@@ -380,7 +382,8 @@ const unavailable = (ref: SkillExtensionRef) => (cause: unknown) =>
 export const skillInstallationFacts = {
   inspect: (ref) => inspect(ref).pipe(Effect.mapError(unavailable(ref))),
   releaseAge,
-  readContent: (ref) => readContent(ref).pipe(Effect.mapError(unavailable(ref))),
+  readContent: (ref, materializedPath) =>
+    readContent(ref, materializedPath).pipe(Effect.mapError(unavailable(ref))),
 } satisfies SkillInstallationFacts<
   OperationRefused | Config.ConfigError,
   InstallStepRequirements | SkillManager,

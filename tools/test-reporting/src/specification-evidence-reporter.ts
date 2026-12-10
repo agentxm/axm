@@ -46,12 +46,14 @@ export default class SpecificationEvidenceReporter implements Reporter {
   private outputs: readonly string[] | undefined;
   private task: EvidenceRun["task"] = null;
   private startedAt = "";
+  private functionCoverageDigest?: string;
   private selected = new Map<string, { readonly digest: string; readonly filtered: boolean }>();
 
   constructor(private readonly options: Options) {}
 
   onTestRunStart(specifications: readonly TestSpecification[]): void {
     this.startedAt = new Date().toISOString();
+    delete this.functionCoverageDigest;
     const project = process.env["NX_TASK_TARGET_PROJECT"];
     const target = process.env["NX_TASK_TARGET_TARGET"];
     const configuration = process.env["NX_TASK_TARGET_CONFIGURATION"];
@@ -64,6 +66,9 @@ export default class SpecificationEvidenceReporter implements Reporter {
       runtimeMode: this.options.runtimeMode,
       runtimeOutputs: this.outputs,
     });
+    const expectedRevision = process.env["AXM_WORKSPACE_OPERATION_COVERAGE"];
+    if (expectedRevision && expectedRevision !== "1" && this.inputs.revision !== expectedRevision)
+      throw new Error("The requested workspace coverage SHA differs from the checked-out source.");
     this.selected = new Map(
       specifications.map((specification) => [
         specification.moduleId,
@@ -82,6 +87,16 @@ export default class SpecificationEvidenceReporter implements Reporter {
     fs.rmSync(path.join(this.options.outputDirectory, "evidence.json"), { force: true });
   }
 
+  onCoverage(coverage: unknown): void {
+    // Vitest reports its native V8 map before onTestRunEnd. Bind that exact map
+    // to the same revision, source digest, runtime outputs and test outcomes.
+    if (!process.env["AXM_WORKSPACE_OPERATION_COVERAGE"]) return;
+    const content = JSON.stringify(coverage);
+    if (!content) throw new Error("Vitest supplied no native coverage map.");
+    fs.writeFileSync(path.join(this.options.outputDirectory, "workspace-functions.json"), content);
+    this.functionCoverageDigest = digestContent(content);
+  }
+
   onTestRunEnd(
     modules: readonly TestModule[],
     errors: readonly unknown[],
@@ -96,12 +111,18 @@ export default class SpecificationEvidenceReporter implements Reporter {
       path.relative(this.options.repoRoot, file).split(path.sep).join("/");
     const run: EvidenceRun = {
       format: 3,
+      ...(this.functionCoverageDigest
+        ? { functionCoverageDigest: this.functionCoverageDigest }
+        : {}),
       suite: this.options.suite,
       task: this.task,
       startedAt: this.startedAt,
       finishedAt: new Date().toISOString(),
       inputs: this.inputs,
-      inputsStable: sameEvidenceInputs(this.inputs, inputsAfter),
+      inputsStable:
+        sameEvidenceInputs(this.inputs, inputsAfter) &&
+        (!process.env["AXM_WORKSPACE_OPERATION_COVERAGE"] ||
+          this.inputs.revision === inputsAfter.revision),
       environment: {
         node: process.version,
         platform: process.platform,
@@ -122,6 +143,9 @@ export default class SpecificationEvidenceReporter implements Reporter {
           contentDigest: selected?.digest ?? "uncollected",
           tests: tests.length,
           passed: count("passed"),
+          passedCases: tests
+            .filter((test) => test.result().state === "passed")
+            .map((test) => test.fullName),
           failed: count("failed"),
           skipped: count("skipped"),
           pending: count("pending"),

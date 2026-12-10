@@ -1,3 +1,5 @@
+import { vi } from "vitest";
+import { verifyWorkspaceRead, workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -30,6 +32,74 @@ export const specification = defineSpecification({
 });
 
 describe("Subagent render inspection", () => {
+  it.effect(
+    "two runtime render decisions share one contained package and fresh inspection renders an edited portable source",
+    () => {
+      const file = "subagents/reviewer/subagent.json";
+      const manifest = JSON.stringify({
+        owner: "@acme",
+        type: "subagent",
+        name: "reviewer",
+        version: "1.0.0",
+        description: "Review",
+        core: { instructions: "core.md" },
+        implementations: { cursor: { kind: "native", source: "cursor.md" } },
+      });
+      const fixture = makeInspectionFixture({
+        settings: {
+          owner: "@acme",
+          agents: [],
+          subagents: { reviewer: { source: "workspace", enabled: false } },
+        },
+        files: {
+          [file]: manifest,
+          "subagents/reviewer/core.md": "Original portable bytes.",
+          "subagents/reviewer/cursor.md":
+            "---\nname: cursor-review\ndescription: Review\n---\nNative cursor bytes.",
+        },
+      });
+      return fixture
+        .provide(
+          workspaceQuery(
+            Effect.gen(function* () {
+              const parse = yield* Effect.acquireRelease(
+                Effect.sync(() => vi.spyOn(JSON, "parse")),
+                (spy) => Effect.sync(() => spy.mockRestore()),
+              );
+              const count = (text = manifest) =>
+                parse.mock.calls.filter(([source]) => source === text).length;
+              const portable = () =>
+                RenderSubagent.query({ name: "reviewer", agentId: "claude-code" });
+              const left = yield* portable();
+              expect(left.artifacts[0]?.content).toContain("Original portable bytes.");
+              const first = count();
+              const right = yield* RenderSubagent.query({ name: "reviewer", agentId: "cursor" });
+              expect(right.artifacts[0]?.content).toContain("Native cursor bytes.");
+              expect([first, count()]).toEqual([1, 1]);
+              fixture.writeFile("subagents/reviewer/core.md", "Edited portable bytes.");
+              const fresh = yield* verifyWorkspaceRead(portable());
+              expect(fresh.artifacts[0]?.content).toContain("Edited portable bytes.");
+              expect(count()).toBe(1);
+              const redirected = manifest.replace('"core.md"', '"replacement.md"');
+              fixture.writeFile(file, redirected);
+              fixture.writeFile(
+                "subagents/reviewer/replacement.md",
+                "Selected by the changed manifest.",
+              );
+              const changed = yield* verifyWorkspaceRead(portable());
+              expect(changed.artifacts[0]?.content).toContain("Selected by the changed manifest.");
+              expect([count(), count(redirected)]).toEqual([1, 1]);
+            }),
+          ),
+        )
+        .pipe(
+          Effect.scoped,
+          Effect.provide(NativePlatformTest),
+          Effect.ensuring(Effect.sync(fixture.cleanup)),
+        );
+    },
+  );
+
   for (const agentId of ["codex", "opencode"] as const)
     it.effect(`binds ${agentId} package resources without writing the inspected package`, () => {
       const source = agentId === "codex" ? "native/review.toml" : "native/review.md";

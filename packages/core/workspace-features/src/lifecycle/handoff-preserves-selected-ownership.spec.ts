@@ -12,6 +12,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
+import { previewPlanExecution } from "@agentxm/workspace-kernel/operations";
 import { HandoffSkills } from "./index.js";
 import { makeLifecycleFixture } from "./testing.js";
 
@@ -41,8 +42,12 @@ describe("Skills management handoff", () => {
       "clean",
       "modified",
       "stale",
+      "replaced-directory",
+      "replaced-symlink",
+      "different-preparation-directory",
       "rollback",
       "linked-lock-rollback",
+      "preparation-only-port",
       "unsupported",
     ] as const) {
       it.effect(`${scope}: ${condition}`, () =>
@@ -100,56 +105,158 @@ describe("Skills management handoff", () => {
           const settingsBefore = readState("axm.json");
           const acceptedBefore = readState("axm.lock");
           const filesystem = yield* FileSystem.FileSystem;
-          const prepare = HandoffSkills.prepare({ lockPath, skills: ["review"], all: false }).pipe(
-            Effect.provideService(
-              FileSystem.FileSystem,
-              condition.endsWith("rollback")
-                ? {
-                    ...filesystem,
-                    writeFileString: (target, contents, options) =>
-                      target === lockPath ||
-                      target === storage ||
-                      target.startsWith(`${lockPath}.tmp.`) ||
-                      target.startsWith(`${storage}.tmp.`)
-                        ? filesystem.writeFileString(target, "partial write").pipe(
-                            Effect.andThen(
-                              Effect.fail(
-                                PlatformError.systemError({
-                                  _tag: "PermissionDenied",
-                                  module: "FileSystem",
-                                  method: "writeFileString",
-                                  pathOrDescriptor: target,
-                                  description: "Exercise manager-lock failure after installation.",
-                                }),
-                              ),
-                            ),
-                          )
-                        : filesystem.writeFileString(target, contents, options),
-                  }
-                : filesystem,
-            ),
-          );
-          if (condition === "modified" || condition === "unsupported") {
-            yield* workspace.provide(prepare).pipe(Effect.flip);
-          } else {
-            const candidate = yield* workspace.provide(prepare);
-            expect(fs.readFileSync(lockPath, "utf8")).toBe(JSON.stringify(oldLock));
-            if (condition === "stale") {
-              fs.appendFileSync(path.join(canonical, "SKILL.md"), "Changed after preview\n");
-              const stale = yield* workspace.provide(
-                HandoffSkills.previewOrApply(candidate, preapprovedPlanExecution),
+          let failedWrites = 0;
+          const failurePort: FileSystem.FileSystem = {
+            ...filesystem,
+            writeFileString: (target, contents, options) => {
+              if (
+                target !== lockPath &&
+                target !== storage &&
+                !target.startsWith(`${lockPath}.tmp.`) &&
+                !target.startsWith(`${storage}.tmp.`)
+              )
+                return filesystem.writeFileString(target, contents, options);
+              return filesystem.writeFileString(target, "partial write").pipe(
+                Effect.andThen(() => {
+                  failedWrites++;
+                  return Effect.fail(
+                    PlatformError.systemError({
+                      _tag: "PermissionDenied",
+                      module: "FileSystem",
+                      method: "writeFileString",
+                      pathOrDescriptor: target,
+                      description: "Exercise manager-lock failure after installation.",
+                    }),
+                  );
+                }),
               );
+            },
+          };
+          // Preparation may run against an alternate read port. Publication and rollback
+          // belong to the live workspace graph acquired at the execution boundary.
+          const differentSource = condition === "different-preparation-directory";
+          const swap =
+            condition === "replaced-directory" ||
+            condition === "replaced-symlink" ||
+            differentSource;
+          const renames: [string, string][] = [];
+          const copied: string[] = [];
+          const canonicalInode = fs.lstatSync(canonical, { bigint: true }).ino;
+          const holder = path.join(
+            workspace.workspaceRoot,
+            ".axm/tmp/workspace-transition.lock/holder.json",
+          );
+          const observations: boolean[] = [];
+          const audited: FileSystem.FileSystem = {
+            ...filesystem,
+            copy: (from, to, options) =>
+              filesystem.copy(from, to, options).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    copied.push(from);
+                  }),
+                ),
+              ),
+            rename: (from, to) =>
+              filesystem.rename(from, to).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    renames.push([from, to]);
+                  }),
+                ),
+              ),
+            readDirectory: (file, options) =>
+              filesystem.readDirectory(file, options).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    if (file === canonical) observations.push(fs.existsSync(holder));
+                  }),
+                ),
+              ),
+          };
+          const live = condition.endsWith("rollback") ? failurePort : swap ? audited : filesystem;
+          const sourceFor = (file: string) =>
+            file === canonical || file.startsWith(canonical + path.sep)
+              ? path.join(source, path.relative(canonical, file))
+              : file;
+          let alternateEntryReads = 0;
+          const alternate: FileSystem.FileSystem = {
+            ...audited,
+            lstat: (file) =>
+              filesystem.lstat(sourceFor(file)).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    if (file === canonical) alternateEntryReads++;
+                  }),
+                ),
+              ),
+            readDirectory: (file, options) => audited.readDirectory(sourceFor(file), options),
+            readFile: (file) => audited.readFile(sourceFor(file)),
+          };
+          const plan = HandoffSkills.prepare({ lockPath, skills: ["review"], all: false });
+          const prepare = workspace
+            .provide(
+              condition === "preparation-only-port"
+                ? plan.pipe(Effect.provideService(FileSystem.FileSystem, failurePort))
+                : differentSource
+                  ? plan.pipe(Effect.provideService(FileSystem.FileSystem, alternate))
+                  : plan,
+            )
+            .pipe(Effect.provideService(FileSystem.FileSystem, live));
+          if (condition === "modified" || condition === "unsupported") {
+            yield* prepare.pipe(Effect.flip);
+          } else {
+            const candidate = yield* prepare;
+            const apply = workspace
+              .provide(HandoffSkills.previewOrApply(candidate, preapprovedPlanExecution))
+              .pipe(Effect.provideService(FileSystem.FileSystem, live));
+            expect(fs.readFileSync(lockPath, "utf8")).toBe(JSON.stringify(oldLock));
+            if (swap) {
+              const preview = yield* workspace
+                .provide(HandoffSkills.previewOrApply(candidate, previewPlanExecution))
+                .pipe(Effect.provideService(FileSystem.FileSystem, live));
+              expect(preview.blocking).toBeUndefined();
+              if (differentSource) expect(alternateEntryReads).toBeGreaterThan(0);
+              else expect(observations).toContain(false);
+              const target = condition === "replaced-symlink" ? projection : canonical;
+              const previous = target + "-original";
+              if (!differentSource) fs.renameSync(target, previous);
+              if (condition === "replaced-directory") {
+                fs.mkdirSync(target);
+                fs.writeFileSync(path.join(target, "SKILL.md"), body);
+              } else if (!differentSource) {
+                fs.symlinkSync(fs.readlinkSync(previous), target);
+              }
+              const replacement = fs.lstatSync(target, { bigint: true }).ino;
+              expect(replacement).not.toBe(
+                fs.lstatSync(differentSource ? source : previous, { bigint: true }).ino,
+              );
+              const result = yield* apply;
+              expect(observations).toContain(true);
+              expect(result.units.some((unit) => unit.state === "committed")).toBe(false);
+              expect(fs.lstatSync(target, { bigint: true }).ino).toBe(replacement);
+              expect(
+                fs.readFileSync(path.join(differentSource ? source : previous, "SKILL.md"), "utf8"),
+              ).toBe(body);
+              expect(copied).not.toContain(target);
+              expect(renames.some(([from]) => from === target)).toBe(false);
+              if (condition === "replaced-symlink") {
+                expect(renames.some(([from]) => from === canonical)).toBe(true);
+                expect(renames.some(([, to]) => to === canonical)).toBe(true);
+                expect(fs.lstatSync(canonical, { bigint: true }).ino).toBe(canonicalInode);
+              }
+            } else if (condition === "stale") {
+              fs.appendFileSync(path.join(canonical, "SKILL.md"), "Changed after preview\n");
+              const stale = yield* apply;
               expect(stale.blocking?.class).toBe("stale-candidate");
             } else if (condition.endsWith("rollback")) {
-              const result = yield* workspace.provide(
-                HandoffSkills.previewOrApply(candidate, preapprovedPlanExecution),
-              );
+              const result = yield* apply;
+              expect(failedWrites).toBe(1);
               expect(result.units[0]?.state).toBe("failed");
               expect(fs.readFileSync(path.join(canonical, "SKILL.md"), "utf8")).toBe(body);
             } else {
-              const result = yield* workspace.provide(
-                HandoffSkills.previewOrApply(candidate, preapprovedPlanExecution),
-              );
+              const result = yield* apply;
+              expect(failedWrites).toBe(0);
               expect(result.units[0]?.state).toBe("committed");
               const retained: unknown = JSON.parse(fs.readFileSync(lockPath, "utf8"));
               expect(retained).toEqual({

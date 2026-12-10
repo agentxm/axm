@@ -1,0 +1,231 @@
+import * as Schema from "effect/Schema";
+import * as path from "node:path";
+import type { FirstWorkRow } from "./workspace-observation-first-work.js";
+import type { FirstWorkContext } from "./workspace-observation-first-receipt.js";
+
+const parse = JSON.parse;
+const isTableContents = Schema.is(
+  Schema.Array(
+    Schema.Struct({
+      token: Schema.String,
+      owner: Schema.String,
+      targets: Schema.Array(Schema.String),
+    }),
+  ),
+);
+const decode = (raw: unknown): unknown => {
+  const text =
+    typeof raw === "string"
+      ? raw
+      : raw instanceof Uint8Array
+        ? new TextDecoder().decode(raw)
+        : undefined;
+  if (text === undefined) return undefined;
+  try {
+    return parse(text);
+  } catch {
+    return undefined;
+  }
+};
+const holder = Schema.is(
+  Schema.Struct({
+    command: Schema.Literal("physical-boundary-claims"),
+    pid: Schema.Int,
+    candidateId: Schema.String,
+    token: Schema.String,
+  }),
+);
+const records = (raw: unknown) => {
+  const decoded = decode(raw);
+  if (!isTableContents(decoded)) return undefined;
+  const owners = new Map<string, { owner: string; targets: Set<string> }>();
+  for (const value of decoded) {
+    if (owners.has(value.token)) return undefined;
+    owners.set(value.token, { owner: value.owner, targets: new Set(value.targets) });
+  }
+  return owners;
+};
+
+/** The native table changed from excluding to including this operand under the same
+ * lease. A previously held claim, an unsuccessful rename, and a different lease grant no evidence. */
+export const observeNativeClaimGrants = (mark: () => number) => {
+  const reads = new Map<
+    string,
+    { table: string; rows: NonNullable<ReturnType<typeof records>>; ordinal: number }
+  >();
+  const grants = new Map<string, NonNullable<FirstWorkContext["claimGrant"]>>();
+  const held = new Map<string, NonNullable<FirstWorkContext["claimHold"]>>();
+  const isTable = (file: string) =>
+    file.endsWith(path.sep + path.join(".axm-runtime", "physical-boundaries", "active.json"));
+  return {
+    isTable,
+    read: (claim: string, table: string, bytes: unknown) => {
+      const rows = records(bytes);
+      if (rows && isTable(table)) reads.set(claim, { table, rows, ordinal: mark() });
+    },
+    confirm: (
+      claim: string,
+      target: string,
+      entry: string,
+      owner: string,
+      pid: number,
+      readHolder: (file: string) => unknown,
+    ) => {
+      const prior = reads.get(claim);
+      if (!prior) return;
+      const candidates = [...prior.rows].filter(
+        ([, row]) => row.owner === owner && row.targets.has(target),
+      );
+      if (candidates.length !== 1) return;
+      const token = candidates[0]?.[0];
+      if (!token || !/^[\da-f-]{36}$/u.test(token)) return;
+      const namespace = path.dirname(prior.table);
+      const receipt = (directory: string) =>
+        decode(
+          readHolder(
+            path.join(namespace, directory, "tmp", "workspace-transition.lock", "holder.json"),
+          ),
+        );
+      const admission = receipt("admission"),
+        lease = receipt(path.join("leases", token));
+      if (
+        holder(admission) &&
+        holder(lease) &&
+        admission.candidateId === token &&
+        lease.candidateId === token &&
+        admission.pid === pid &&
+        lease.pid === pid &&
+        admission.token.length > 0 &&
+        lease.token.length > 0 &&
+        admission.token !== lease.token
+      )
+        held.set(claim, { entry, read: prior.ordinal });
+    },
+    hold: (claim: string) => held.get(claim),
+    published: (
+      claim: string,
+      from: string,
+      to: string,
+      bytes: unknown,
+      target: string,
+      entry: string,
+    ) => {
+      const prior = reads.get(claim);
+      reads.delete(claim);
+      if (!prior || prior.table !== to || path.dirname(from) !== path.dirname(to)) return;
+      const token = /^([\da-f-]{36})\.tmp$/u.exec(path.basename(from))?.[1];
+      if (!token) return;
+      const before = prior.rows.get(token),
+        after = records(bytes)?.get(token);
+      if (
+        before &&
+        after &&
+        before.owner === after.owner &&
+        !before.targets.has(target) &&
+        after.targets.has(target)
+      )
+        grants.set(claim, { entry, read: prior.ordinal, published: mark() });
+    },
+    grant: (claim: string) => grants.get(claim),
+  };
+};
+
+const claimedLookup = (row: FirstWorkRow, entry: string) => {
+  const c = row.context,
+    source = row.sources[0];
+  if (
+    row.kind !== "metadata" ||
+    !c.holder ||
+    !c.claimAcquired ||
+    c.claimStage !== "admit" ||
+    !c.claimOperation ||
+    c.transaction === undefined ||
+    row.sources.length !== 1 ||
+    !source ||
+    !["lstat", "stat", "access", "readlink", "realpath"].includes(
+      row.operation.replace(/^promises\./u, "").replace(/Sync$/u, ""),
+    )
+  )
+    return false;
+  if (c.claimRelation === "entry") return source === entry;
+  const parent =
+    c.claimRelation === "ancestor"
+      ? source
+      : c.claimRelation === "marker" && /\/(axm\.json|\.axm)$/u.test(source)
+        ? source.slice(0, source.lastIndexOf("/"))
+        : undefined;
+  return parent !== undefined && entry.startsWith(parent.endsWith("/") ? parent : parent + "/");
+};
+
+/** Only the first check of a selected route after its independently recorded grant can receive credit. */
+export const newClaimRequiredLookup = (
+  previous: number | undefined,
+  row: FirstWorkRow,
+  ordinal: number,
+) => {
+  const grant = row.context.claimGrant;
+  return (
+    previous !== undefined &&
+    grant !== undefined &&
+    previous < grant.read &&
+    grant.read < grant.published &&
+    grant.published < ordinal &&
+    claimedLookup(row, grant.entry)
+  );
+};
+
+/** The first preimage for this closure is a new rollback decision even when an
+ * earlier closure already acquired the native path. Require the real later no-follow
+ * preimage and a matching table entry with both its live native holders. */
+export const heldClaimPreimageChecks = (rows: readonly FirstWorkRow[]) => {
+  const preimages = new Map<string, FirstWorkRow>();
+  for (const row of rows) {
+    const c = row.context;
+    if (
+      row.kind === "metadata" &&
+      row.operation === "lstat" &&
+      row.count === 1 &&
+      c.holder &&
+      (c.unit || c.closure) &&
+      c.snapshot &&
+      c.snapshotClaim &&
+      c.snapshotStage === "capture" &&
+      c.entryKind &&
+      c.entryKind === c.capturedKind &&
+      c.snapshotEntry &&
+      row.sources.length === 1 &&
+      row.sources[0] === c.snapshotEntry
+    )
+      preimages.set(c.snapshotClaim, row);
+  }
+  const credited = new Set<string>();
+  return (previous: number | undefined, row: FirstWorkRow, ordinal: number) => {
+    const c = row.context,
+      hold = c.claimHold;
+    const preimage = c.claimOperation && preimages.get(c.claimOperation);
+    if (
+      !preimage ||
+      !hold ||
+      !claimedLookup(row, hold.entry) ||
+      previous === undefined ||
+      !(previous < hold.read && hold.read < ordinal && ordinal < (preimage.ordinals?.[0] ?? 0)) ||
+      preimage.context.snapshot !== c.snapshot ||
+      preimage.context.unit !== c.unit ||
+      preimage.context.closure !== c.closure ||
+      preimage.sources[0] !== hold.entry
+    )
+      return false;
+    const key = JSON.stringify([
+      c.transaction,
+      c.unit,
+      c.closure,
+      hold.entry,
+      row.operation,
+      row.input,
+      row.options,
+    ]);
+    if (credited.has(key)) return false;
+    credited.add(key);
+    return true;
+  };
+};

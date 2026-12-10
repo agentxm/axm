@@ -57,6 +57,55 @@ const scoped = <A, E>(
 ) => effect.pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
 describe("native Hook configuration runs", () => {
+  it.effect.each([true, false])(
+    "each Hook source checks overlap without reopening the admitted native target in dry run %s",
+    (dryRun) =>
+      scoped(
+        Effect.gen(function* () {
+          const f = yield* makeFixture;
+          const owners = [f.owner("audit"), f.owner("build")];
+          for (const owner of owners) yield* f.base.makeDirectory(owner.root, { recursive: true });
+          yield* f.write(settings({}));
+          const observe = (declarations: ReadonlyArray<HookNativeDeclaration>) =>
+            Effect.gen(function* () {
+              const probes: string[] = [];
+              let reading = false;
+              const port: FileSystem.FileSystem = {
+                ...f.base,
+                lstat: (file) =>
+                  Effect.suspend(() => {
+                    if (!reading) probes.push(file);
+                    return f.base.lstat(file);
+                  }),
+                readFile: (file) =>
+                  Effect.suspend(() => {
+                    if (file === f.file) reading = true;
+                    return f.base.readFile(file);
+                  }),
+                readFileString: (file, encoding) =>
+                  Effect.suspend(() => {
+                    if (file === f.file) reading = true;
+                    return f.base.readFileString(file, encoding);
+                  }),
+              };
+              const authority = yield* makeRecordingNativeWriteAuthority;
+              yield* reconcileNativeHookConfig(f.args({ rendered: {}, declarations, dryRun })).pipe(
+                Effect.provide(authority.layer),
+                Effect.provideService(FileSystem.FileSystem, port),
+              );
+              expect(reading).toBe(true);
+              return probes;
+            });
+          const baseline = yield* observe([]);
+          const selected = yield* observe(owners);
+          for (const owner of owners) expect(selected).toContain(owner.root);
+          expect(selected.filter((file) => file === f.file)).toEqual(
+            baseline.filter((file) => file === f.file),
+          );
+        }),
+      ),
+  );
+
   it.effect("refuses a later declaration whose root contains the target before any write", () =>
     scoped(
       Effect.gen(function* () {

@@ -64,9 +64,21 @@ const isExcluded = (name: string, forAgentArtifact: boolean): boolean => {
  */
 interface CopySourceObservation {
   readonly root: string;
+  /** Bytes already read to validate this regular entry immediately before copying. */
+  readonly regularFile?: { readonly relativePath: string; readonly bytes: Uint8Array };
   readonly links: HashMap.HashMap<string, Option.Option<string>>;
   readonly children: HashMap.HashMap<string, ReadonlyArray<string>>;
 }
+
+/** One selected root listing; its descendants and link targets still require inspection. */
+export const observeCopyRoot = (
+  root: string,
+  entries: readonly string[],
+): CopySourceObservation => ({
+  root,
+  links: HashMap.empty(),
+  children: HashMap.make(["", Object.freeze([...entries])]),
+});
 
 /**
  * Record a walk of `root` for the copy that immediately follows it.
@@ -80,6 +92,7 @@ interface CopySourceObservation {
 export const observeCopySource = (
   root: string,
   listing: Iterable<readonly [relativePath: string, link: Option.Option<string>]>,
+  regularFile?: CopySourceObservation["regularFile"],
 ): Effect.Effect<CopySourceObservation, never, Path.Path> =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
@@ -95,6 +108,7 @@ export const observeCopySource = (
     }
     return Object.freeze({
       root,
+      ...(regularFile ? { regularFile } : {}),
       links: HashMap.fromIterable(links),
       children: HashMap.fromIterable(
         Array.from(grouped, ([key, names]) => [key, Object.freeze(names)] as const),
@@ -113,14 +127,17 @@ const scanCopy = (
   observation: CopySourceObservation | undefined,
 ) =>
   Effect.gen(function* () {
-    // An entry the walk did not list is read live.
-    const readLink = (source: string, key: string): Effect.Effect<Option.Option<string>> => {
-      const observed =
-        observation === undefined ? Option.none() : HashMap.get(observation.links, key);
-      return Option.isSome(observed)
-        ? Effect.succeed(observed.value)
-        : fs.readLink(source).pipe(Effect.option);
-    };
+    const inspectEntry = (source: string, key: string) =>
+      Effect.gen(function* () {
+        // A selected root can itself be an alias. Inspect descendants without
+        // following links, including links leading back to the selected root.
+        if (source === src) return yield* fs.stat(source);
+        const selected = observation && Option.getOrUndefined(HashMap.get(observation.links, key));
+        if (selected)
+          return yield* Option.isSome(selected) ? Effect.succeed(selected.value) : fs.stat(source);
+        const info = yield* fs.lstat(source);
+        return yield* info.type === "SymbolicLink" ? fs.readLink(source) : Effect.succeed(info);
+      });
     const readDirectory = (
       source: string,
       key: string,
@@ -134,7 +151,7 @@ const scanCopy = (
     };
     const pending = [{ source: src, target: dest, key: "" }];
     const directories: Array<string> = [];
-    const files: Array<{ source: string; target: string; mode: number }> = [];
+    const files: Array<{ source: string; target: string; key: string; mode: number }> = [];
     const links: Array<{ source: string; target: string; value: string }> = [];
     let entries = 0;
     let bytes = 0;
@@ -142,19 +159,15 @@ const scanCopy = (
     while (pending.length > 0) {
       const next = pending.pop();
       if (next === undefined) break;
-      // The selected source root may itself be an alias. Preserve links within
-      // its payload without traversing them, including links back to the root.
-      const link =
-        next.source === src ? Option.none<string>() : yield* readLink(next.source, next.key);
-      if (Option.isSome(link)) {
-        yield* validateContainedLink(src, next.source, link.value);
-        bytes += new TextEncoder().encode(link.value).byteLength;
+      const info = yield* inspectEntry(next.source, next.key);
+      if (typeof info === "string") {
+        yield* validateContainedLink(src, next.source, info);
+        bytes += new TextEncoder().encode(info).byteLength;
         if (bytes > maxBytes)
           return yield* new DirectoryCopyLimitExceeded({ resource: "bytes", limit: maxBytes });
-        links.push({ ...next, value: link.value });
+        links.push({ ...next, value: info });
         continue;
       }
-      const info = yield* fs.stat(next.source);
       if (info.type === "Directory") {
         directories.push(next.target);
         const children = (yield* readDirectory(next.source, next.key)).filter(
@@ -317,11 +330,16 @@ export const copyExtensionDirectory = (
         discard: true,
       },
     );
+    const observedFile =
+      options?.sourceObservation?.root === src ? options.sourceObservation.regularFile : undefined;
     const copiedBytes = yield* Ref.make(0);
     yield* Effect.forEach(
       files,
-      ({ source, target, mode }) =>
-        fs.stream(source, { chunkSize: 64 * 1024 }).pipe(
+      ({ source, target, mode, key }) =>
+        (observedFile?.relativePath === key
+          ? Stream.succeed(observedFile.bytes)
+          : fs.stream(source, { chunkSize: 64 * 1024 })
+        ).pipe(
           Stream.mapEffect((chunk) =>
             Effect.gen(function* () {
               const total = yield* Ref.updateAndGet(

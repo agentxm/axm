@@ -27,12 +27,7 @@ import {
 import { LockfileWriteError } from "./errors.js";
 import { LOCKFILE_VERSION, type Lockfile, LockfileSchema } from "./schema.js";
 import { patchProjections } from "./projections.js";
-import {
-  decodeLockfileBytes,
-  readLockfileBytes,
-  parseLockfileBytes,
-  decodeLockfileDocument,
-} from "./read.js";
+import { readLockfileBytes, type LockfileSourceBytes, decodeLockfileDocument } from "./read.js";
 import type { LockfileReadError } from "./errors.js";
 import type { DocumentRoundTripContext } from "../document-round-trip.js";
 import { prepareLockfileRoundTrip, priorRoundTripUnits } from "./round-trip.js";
@@ -137,7 +132,8 @@ export const readLockfileAtPath = (
     const raw = yield* readLockfileBytes(fs, lockfilePath);
     return yield* Option.match(raw, {
       onNone: () => Effect.succeed(undefined),
-      onSome: ({ path, bytes }) => decodeLockfileBytes(path, bytes),
+      onSome: ({ path, syntax }) =>
+        Effect.flatMap(syntax, (parsed) => decodeLockfileDocument(path, parsed)),
     });
   });
 
@@ -187,13 +183,17 @@ const observeLockfileForReplacement = (lockfilePath: string) =>
   });
 
 /** Patches also validate the current joined view, under the same live file lock. */
-const observeLockfileForPatch = (lockfilePath: string) =>
+const observeLockfileForPatch = (lockfilePath: string, selected?: LockfileSourceBytes) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const raw = yield* readLockfileBytes(fs, lockfilePath);
     if (Option.isNone(raw)) return { observation: absentLockfile, current: undefined };
-    const parsed = yield* parseLockfileBytes(lockfilePath, raw.value.bytes);
-    const current = yield* decodeLockfileDocument(lockfilePath, parsed);
+    // File admission is live under the keyed mutex. Grammar is a pure function
+    // of these bytes, including tool-owned values outside the strict view.
+    const matching = selected?.path === lockfilePath && selected.bytes === raw.value.bytes;
+    const confirmed = matching ? selected : raw.value;
+    const parsed = yield* confirmed.syntax;
+    const current = yield* confirmed.accepted;
     const observation: LockfileWriteObservation = {
       kind: "present",
       raw: raw.value.bytes,
@@ -344,13 +344,17 @@ export const commitLockfileSnapshotUpdateAtPath = (
   base: Lockfile,
   next: Lockfile,
   roundTrip?: DocumentRoundTripContext,
+  selected?: LockfileSourceBytes,
 ) =>
   Effect.gen(function* () {
     yield* ensureLockfileParent(lockfilePath);
     const updated = yield* withLockfileLock(
       lockfilePath,
       Effect.gen(function* () {
-        const { current, observation } = yield* observeLockfileForPatch(lockfilePath);
+        const { current, observation } = yield* observeLockfileForPatch(
+          lockfilePath,
+          selected,
+        ).pipe(Effect.withSpan("axm.publish.patch-base"));
         const updated = applyLockfileSnapshotPatch(current ?? base, base, next);
         yield* writeLockfileUnlocked(lockfilePath, updated, observation, roundTrip);
         return updated;

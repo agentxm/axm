@@ -1,4 +1,4 @@
-import { nativePackageReferences } from "@agentxm/workspace-kernel/projection";
+import { inspectAcceptedPackageRetirement } from "@agentxm/workspace-kernel/projection";
 import {
   type PackManagerService,
   PackManager,
@@ -22,16 +22,16 @@ import * as Path from "effect/Path";
 import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
 import {
+  acceptedCanonicalOwnership,
   LockfileReader,
   SettingsReader,
   WorkspaceLocation,
+  WorkspaceOperations,
   workspaceReadPhaseFor,
   WorkspaceRecords,
   type SetPackArgs,
   computePackPathsForLayout,
   validateExactResolvedVersion,
-  acceptedCanonicalObservation,
-  removableAcceptedCanonicalPath,
   computePackManifestContentIdentity,
   gitSourceLockFields,
   pathSourceLockFields,
@@ -170,6 +170,7 @@ export const PackManagerLive = Layer.effect(
   PackManager,
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;
+    const operations = yield* WorkspaceOperations;
     const settings = yield* SettingsReader;
     const lockfile = yield* LockfileReader;
     const records = yield* WorkspaceRecords;
@@ -244,9 +245,8 @@ export const PackManagerLive = Layer.effect(
           reuse: Option.isSome(accepted) && accepted.value.manifestContentIdentity === expected,
         },
         copyFailure: { code: "internal", detail: (target) => `Failed to retain Pack at ${target}` },
-        // A kept accepted tree's manifest is validated from the text its
-        // integrity walk read; anything else reads the manifest itself.
-        reuseValidationFiles: [manifestFilenameForType("pack")],
+        // Validate the exact manifest text read by this staged or retained tree's integrity walk.
+        validationFiles: [manifestFilenameForType("pack")],
         validate: (stagingPath, reused) =>
           Effect.gen(function* () {
             const manifestPath = path.join(stagingPath, manifestFilenameForType("pack"));
@@ -283,28 +283,34 @@ export const PackManagerLive = Layer.effect(
       );
       return acquired(materialized.treeIntegrity);
     });
+    const prepareUninstall = Effect.fn("PackManager.prepareUninstall")(function* ({
+      target,
+      canonical,
+    }: Parameters<NonNullable<PackManagerService["prepareUninstall"]>>[0]) {
+      const admitted = canonical ?? (yield* acceptedCanonicalOwnership(target));
+      // Retaining the selected binding does not settle whether a native registration still uses it.
+      return Effect.gen(function* () {
+        const retirement = yield* operations.prepare(
+          "observations",
+          inspectAcceptedPackageRetirement(target, admitted),
+        );
+        if (Option.isSome(retirement)) {
+          const { directory, references } = retirement.value;
+          if (references.length > 0)
+            return yield* new PackDefinitionInvalid({
+              detail: `Cannot remove Pack package while native registrations still reference it at ${references.join(", ")}. Remove those exact registrations explicitly, then retry uninstall.`,
+            });
+          yield* retireCanonicalDirectory(directory);
+        }
+        return noContent;
+      });
+    });
     const materializeUninstall: PackManagerService["materializeUninstall"] = Effect.fn(
       "PackManager.materializeUninstall",
-    )(function* ({ target }) {
-      const canonical = yield* acceptedCanonicalObservation({
-        type: "pack",
-        name: target.name,
-      });
-      const packDir = removableAcceptedCanonicalPath(canonical);
-      if (Option.isSome(packDir)) {
-        const retained = yield* nativePackageReferences({
-          workspaceRoot: location.baseDir,
-          nativeDirectoryInputs: location.nativeDirectoryInputs,
-          scope: location.scope,
-          packageRoot: packDir.value,
-        });
-        if (retained.length > 0)
-          return yield* new PackDefinitionInvalid({
-            detail: `Cannot remove Pack package while native registrations still reference it at ${retained.join(", ")}. Remove those exact registrations explicitly, then retry uninstall.`,
-          });
-        yield* retireCanonicalDirectory(packDir.value);
-      }
-      return noContent;
+    )(function* (args) {
+      const withdraw =
+        args.prepared ?? (yield* operations.prepare("observations", prepareUninstall(args)));
+      return yield* withdraw;
     });
 
     const buildCurrentPackArgs = (
@@ -368,6 +374,7 @@ export const PackManagerLive = Layer.effect(
             },
           });
         }),
+      prepareUninstall,
       materializeUninstall,
 
       acceptedResolution: Effect.fn("PackManager.acceptedResolution")(function* ({

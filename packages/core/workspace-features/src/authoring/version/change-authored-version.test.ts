@@ -1,7 +1,14 @@
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
+import * as path from "node:path";
+import { FileSystemRecorder } from "@agentxm/test-support";
+import {
+  observePackageContentHash,
+  workspaceQuery,
+} from "@agentxm/workspace-kernel/workspace-state";
+import { recordingAuthoringWorkspaceLayer } from "../test-support/recording-authoring-workspace.js";
 
 import {
   applyExecution,
@@ -33,6 +40,43 @@ describe("Changing an authored version", () => {
     writeAuthoringPackage(created.root, authoringTypeFor("skill"), "review", { parent: "skills" });
     return created;
   };
+
+  it.effect(
+    "the package digest, canonical identity and version decision share a manifest before independent admission",
+    () => {
+      const created = authoredWorkspace();
+      const packageRoot = path.join(created.root, "skills", "review");
+      const file = path.join(created.root, manifestRelative);
+      return Effect.gen(function* () {
+        const recorder = yield* FileSystemRecorder;
+        const text = created.read(manifestRelative);
+        if (!text) return expect.unreachable("Expected a skill manifest");
+        const parser = vi.spyOn(JSON, "parse");
+        try {
+          const [hash, candidate] = yield* workspaceQuery(
+            Effect.gen(function* () {
+              const hash = yield* observePackageContentHash(packageRoot);
+              const change = yield* ChangeAuthoredVersion.prepare({ fqn, change: minor });
+              return [hash, change] as const;
+            }),
+          );
+          expect(candidate.from).toBe("1.2.3");
+          expect(candidate.to).toBe("1.3.0");
+          expect(parser.mock.calls.filter(([raw]) => raw === text)).toHaveLength(1);
+          // The package identity and candidate commit to the version the planner decoded.
+          expect(recorder.contentReads(file)).toBe(1);
+          created.write(manifestRelative, text.replace("1.2.3", "2.0.0"));
+          recorder.reset();
+          const resolution = yield* ChangeAuthoredVersion.previewOrApply(candidate, applyExecution);
+          expect(resolution.blocking?.class).toBe("stale-candidate");
+          expect(recorder.contentReads(file)).toBe(1);
+          expect(yield* workspaceQuery(observePackageContentHash(packageRoot))).not.toBe(hash);
+        } finally {
+          parser.mockRestore();
+        }
+      }).pipe(Effect.provide(recordingAuthoringWorkspaceLayer(created)));
+    },
+  );
 
   it.effect("a bump preserves manifest fields the schema does not name", () =>
     Effect.gen(function* () {

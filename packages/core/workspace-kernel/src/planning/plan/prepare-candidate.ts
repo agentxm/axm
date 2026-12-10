@@ -13,9 +13,9 @@
  */
 
 import * as Effect from "effect/Effect";
+import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import {
-  StaleExecutionCandidate,
   StepFailure,
   observeUnit,
   publishPhaseStarted,
@@ -27,16 +27,21 @@ import {
   SettingsReader,
   WorkspaceLocation,
   withLiveWorkspaceObservations,
-  withWorkspaceReadView,
+  prepareWorkspaceRead,
 } from "../../workspace-state/index.js";
 import { augmentPlanWithReconciliation } from "../operations/augment-plan.js";
 import { projectConfiguredAgentOutcomes } from "./configured-agent-outcomes.js";
-import { executionExposureRisks } from "./execution-exposure.js";
+import { executionExposureRisks, requiresExecutionReview } from "./execution-exposure.js";
 import {
   withExecutionWithdrawals,
   type ExecutionWithdrawalSubject,
 } from "./execution-withdrawal.js";
-import { makeExecutionCandidate, observeCompositeChildMaterials } from "./execution-candidate.js";
+import {
+  captureExecutionMaterials,
+  makeExecutionCandidate,
+  resolveMaterialPaths,
+  type ChildPlanMaterials,
+} from "./execution-candidate.js";
 import { withPhaseSpan } from "./operation-phase.js";
 import { preflightPackagePlacement } from "./package-placement.js";
 import { acquisitionRefsForStep } from "./registry-exposure.js";
@@ -69,6 +74,8 @@ export const readinessBlockersOf = <Requirements, Output>(plan: Plan<Requirement
 };
 
 export interface PrepareExecutionCandidateOptions {
+  /** The enclosing seal covers every child selection and reconfirms any reviewed bytes. */
+  readonly childMaterials?: ReadonlyArray<ChildPlanMaterials>;
   /** Operations whose configured-agent outcomes the candidate projects and, after apply, verifies. */
   readonly configuredAgentOperations?: ReadonlyArray<ConfiguredAgentOperation>;
   /** Subjects losing execution, including Pack members; actual native outcomes determine withdrawals. */
@@ -147,18 +154,11 @@ const augmentExecutionPlan = Effect.fnUntraced(function* <Requirements, Output>(
   };
   // The reviewed source must not change before its preimage is sealed. Apply's
   // freshness check then protects the interval from sealing to mutation.
-  const beforeReview = augmentedPlan.jobs.some((job) =>
-    job.steps.some(
-      (step) =>
-        step.readiness !== "error" &&
-        step.exposureRefs?.some(
-          (ref) =>
-            ref.refType !== "workspace" && (ref.type === "hook" || ref.type === "mcp-server"),
-        ),
-    ),
-  )
+  const beforeReview = requiresExecutionReview(augmentedPlan)
     ? yield* withLiveWorkspaceObservations(
-        makeExecutionCandidate(augmentedPlan, materialBoundary, operations),
+        captureExecutionMaterials(augmentedPlan, materialBoundary, options?.childMaterials).pipe(
+          Effect.withSpan("axm.candidate.review-preimage"),
+        ),
       )
     : undefined;
 
@@ -181,21 +181,23 @@ const augmentExecutionPlan = Effect.fnUntraced(function* <Requirements, Output>(
   );
   const riskConditions = [
     ...(augmentedPlan.riskConditions ?? []),
-    ...(yield* withLiveWorkspaceObservations(executionExposureRisks(augmentedPlan)).pipe(
-      Effect.catch((cause) =>
-        Effect.succeed([
-          {
-            level: "blocked" as const,
-            id: "execution-review-unavailable",
-            errorCode: "validation" as const,
-            detail:
-              cause instanceof StepFailure
-                ? cause.detail
-                : "External execution review could not establish the exact content and configuration.",
-          },
-        ]),
-      ),
-    )),
+    ...(beforeReview === undefined
+      ? []
+      : yield* executionExposureRisks(augmentedPlan).pipe(
+          Effect.catch((cause) =>
+            Effect.succeed([
+              {
+                level: "blocked" as const,
+                id: "execution-review-unavailable",
+                errorCode: "validation" as const,
+                detail:
+                  cause instanceof StepFailure
+                    ? cause.detail
+                    : "External execution review could not establish the exact content and configuration.",
+              },
+            ]),
+          ),
+        )),
     ...readinessBlockersOf(augmentedPlan),
     ...preconditionBlockers,
   ];
@@ -203,7 +205,13 @@ const augmentExecutionPlan = Effect.fnUntraced(function* <Requirements, Output>(
     ...augmentedPlan,
     ...(riskConditions.length === 0 ? {} : { riskConditions }),
   };
-  return { candidatePlan, operations, materialBoundary, beforeReview };
+  return {
+    candidatePlan,
+    operations,
+    materialBoundary,
+    beforeReview,
+    childMaterials: options?.childMaterials,
+  };
 });
 
 type AugmentedExecutionPlan<Requirements, Output> = Effect.Success<
@@ -214,24 +222,23 @@ type AugmentedExecutionPlan<Requirements, Output> = Effect.Success<
  * Seal an augmented plan: fingerprint every material preimage and derive the
  * candidate identity, refusing a plan whose inputs changed during its review.
  */
-const sealExecutionCandidate = Effect.fnUntraced(function* <Requirements, Output>(
-  planName: string,
+const sealExecutionCandidate = <Requirements, Output>(
   augmented: AugmentedExecutionPlan<Requirements, Output>,
-) {
-  const candidate = yield* withLiveWorkspaceObservations(
-    makeExecutionCandidate(
-      augmented.candidatePlan,
-      augmented.materialBoundary,
-      augmented.operations,
-    ),
-  );
-  if (
-    augmented.beforeReview !== undefined &&
-    augmented.beforeReview.materialFingerprint !== candidate.materialFingerprint
-  )
-    return yield* new StaleExecutionCandidate({ candidate: planName });
-  return candidate;
-});
+) => {
+  const seal = makeExecutionCandidate(
+    augmented.candidatePlan,
+    augmented.materialBoundary,
+    augmented.operations,
+    augmented.childMaterials,
+    augmented.beforeReview?.materialFingerprint,
+  ).pipe(Effect.withSpan("axm.candidate.seal"));
+  // An ordinary plan commits to what planning saw. External reviews, including
+  // a child's review, must independently confirm the material they approved.
+  return augmented.beforeReview !== undefined ||
+    augmented.childMaterials?.some((child) => child.materialFingerprint !== undefined)
+    ? withLiveWorkspaceObservations(seal)
+    : seal;
+};
 
 /**
  * Prepare the immutable execution candidate for a plan: augment with lockfile
@@ -243,7 +250,7 @@ const prepareExecutionCandidateInPlanning = Effect.fnUntraced(function* <Require
   plan: Plan<Requirements, Output>,
   options?: PrepareExecutionCandidateOptions,
 ) {
-  return yield* sealExecutionCandidate(plan.name, yield* augmentExecutionPlan(plan, options));
+  return yield* sealExecutionCandidate(yield* augmentExecutionPlan(plan, options));
 });
 
 export const prepareExecutionCandidate = <Requirements, Output>(
@@ -252,7 +259,7 @@ export const prepareExecutionCandidate = <Requirements, Output>(
 ) =>
   withPhaseSpan(
     "planning",
-    withWorkspaceReadView(prepareExecutionCandidateInPlanning(plan, options)),
+    prepareWorkspaceRead("observations", prepareExecutionCandidateInPlanning(plan, options)),
   );
 
 /**
@@ -261,6 +268,7 @@ export const prepareExecutionCandidate = <Requirements, Output>(
  * the composite's own candidate can be previewed, confirmed or applied.
  */
 interface CompositeChildPlan<Requirements = never, Output = never> {
+  readonly materials: ChildPlanMaterials;
   readonly plan: Plan<Requirements, Output>;
   readonly configuredAgentOperations: ReadonlyArray<ConfiguredAgentOperation>;
 }
@@ -268,7 +276,7 @@ interface CompositeChildPlan<Requirements = never, Output = never> {
 /** A composite child derives no identity, so no observed input enters one. */
 export type CompositeChildPlanOptions = Omit<
   PrepareExecutionCandidateOptions,
-  "observedInputFingerprint"
+  "observedInputFingerprint" | "childMaterials"
 >;
 
 const prepareCompositeChildPlanInPlanning = Effect.fnUntraced(function* <Requirements, Output>(
@@ -279,19 +287,30 @@ const prepareCompositeChildPlanInPlanning = Effect.fnUntraced(function* <Require
   if (augmented.beforeReview !== undefined) {
     // The reviewed preimage stays bracketed by this child's own seal: the
     // review's text travels into the composite's risk conditions.
-    const candidate = yield* sealExecutionCandidate(plan.name, augmented);
+    const candidate = yield* sealExecutionCandidate(augmented);
     return {
       plan: candidate.plan,
+      materials: {
+        baseDir: candidate.baseDir,
+        materialPaths: candidate.materialPaths,
+        materialFingerprint: candidate.materialFingerprint,
+      },
       configuredAgentOperations: candidate.configuredAgentOperations,
     } satisfies CompositeChildPlan<Requirements, Output>;
   }
-  // The child's own materials stay observed here; the composite's seal
-  // fingerprints the workspace settings and lockfile and derives the identity.
-  yield* withLiveWorkspaceObservations(
-    observeCompositeChildMaterials(augmented.candidatePlan, augmented.materialBoundary),
-  );
+  const { baseDir, settingsPath, lockPath } = augmented.materialBoundary;
   return {
     plan: augmented.candidatePlan,
+    materials: {
+      baseDir,
+      materialPaths: resolveMaterialPaths(
+        augmented.candidatePlan,
+        settingsPath,
+        lockPath,
+        baseDir,
+        yield* Path.Path,
+      ),
+    },
     configuredAgentOperations: augmented.operations,
   } satisfies CompositeChildPlan<Requirements, Output>;
 });
@@ -307,5 +326,5 @@ export const prepareCompositeChildPlan = <Requirements, Output>(
 ) =>
   withPhaseSpan(
     "planning",
-    withWorkspaceReadView(prepareCompositeChildPlanInPlanning(plan, options)),
+    prepareWorkspaceRead("observations", prepareCompositeChildPlanInPlanning(plan, options)),
   );

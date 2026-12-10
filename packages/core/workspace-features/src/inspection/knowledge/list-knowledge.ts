@@ -8,7 +8,7 @@ import {
   ExtensionInventoryDocumentSchema,
   type ExtensionListItem,
 } from "../inventory-document.js";
-import { withInspectionReadView } from "../read-view.js";
+import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 
 export const KnowledgeListQueryResultSchema = ExtensionInventoryDocumentSchema;
 
@@ -57,5 +57,5 @@ export const ListKnowledge = {
       readonly document: typeof KnowledgeListQueryResultSchema.Type;
       readonly rows: ReadonlyArray<KnowledgeListRow>;
     };
-  }, withInspectionReadView),
+  }, workspaceQuery),
 };

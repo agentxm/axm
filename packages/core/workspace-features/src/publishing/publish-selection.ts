@@ -43,7 +43,6 @@ export const resolvePublishSelection = (
         ? yield* observeGitIgnoreInputs({
             packageRoot: directory,
             ...(options.boundaryRoot === undefined ? {} : { boundaryRoot: options.boundaryRoot }),
-            retainListing: true,
           }).pipe(
             Effect.mapError((cause) =>
               publishRefused({ category: "validation", detail: cause.detail, cause }),
@@ -53,7 +52,6 @@ export const resolvePublishSelection = (
             packageDirectory: "",
             rules: [],
             fingerprint: "explicit",
-            listing: undefined,
             gitRoot: undefined,
           };
     const authoredSelection = resolveFileSelection({
@@ -91,8 +89,6 @@ export const resolvePublishSelection = (
     }
     return {
       selection,
-      /** The package tree the ignore observation listed, for this selection's own walk. */
-      ...(snapshot.listing === undefined ? {} : { listing: snapshot.listing }),
       /** The Git root the ignore observation's walk from the package found. */
       ...(snapshot.gitRoot === undefined ? {} : { gitRoot: snapshot.gitRoot }),
       policyFingerprint: JSON.stringify({

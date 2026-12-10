@@ -71,6 +71,19 @@ describe("axm knowledge lifecycle", () => {
       const packageRoot = path.join(temp.path, "knowledge");
       createKnowledgePackage(packageRoot);
       const conceptPath = path.join(packageRoot, "src", "architecture.md");
+      const original =
+        "---\ntype: reference\ndescription: Architecture\ntags: [platform]\n---\n# Architecture\n";
+      fs.writeFileSync(conceptPath, original);
+      fs.appendFileSync(
+        path.join(packageRoot, "src", "index.md"),
+        "\n- [Architecture](architecture.md)\n",
+      );
+      const clean = await runCli(["knowledge", "lint", "--path", packageRoot, "--json"], {
+        cwd: temp.path,
+      });
+      expect(clean.exitCode, clean.stdout + clean.stderr).toBe(0);
+      expect(JSON.parse(clean.stdout)).toMatchObject({ result: { valid: true, diagnostics: [] } });
+      expect(fs.readFileSync(conceptPath, "utf8")).toBe(original);
       fs.writeFileSync(
         conceptPath,
         "---\ntype: reference\ndescription: Architecture\ntags: [platform]\nresource: ./missing.txt\n---\n# Architecture\n",
@@ -234,6 +247,7 @@ describe("axm knowledge lifecycle", () => {
           "# Architecture",
           "",
           "[Security](security.md)",
+          "[Shared reference](alpha.md)",
           "",
         ].join("\n"),
       );
@@ -340,6 +354,20 @@ describe("axm knowledge lifecycle", () => {
         { cwd: temp.path },
       );
       expect(noImplicitFuzzy.exitCode).toBe(3);
+      const fuzzy = await runCli(
+        ["knowledge", "concepts", "resolve", "Shared", "--fuzzy", "--json"],
+        { cwd: temp.path },
+      );
+      expect(fuzzy.exitCode, fuzzy.stdout + fuzzy.stderr).toBe(6);
+      expect(JSON.parse(fuzzy.stdout)).toMatchObject({
+        result: {
+          outcome: "ambiguous",
+          candidates: expect.arrayContaining([
+            expect.objectContaining({ ref: expect.objectContaining({ conceptId: "alpha" }) }),
+            expect.objectContaining({ ref: expect.objectContaining({ conceptId: "beta" }) }),
+          ]),
+        },
+      });
       const related = await runCli(
         ["knowledge", "concepts", "related", "@acme/knowledge/platform#security", "--json"],
         { cwd: temp.path },
@@ -350,6 +378,36 @@ describe("axm knowledge lifecycle", () => {
           count: 1,
           includesIndexBacklinks: false,
           items: [{ relation: "backlink", evidence: { sourceRelativePath: "architecture.md" } }],
+        },
+      });
+      const deep = await runCli(
+        [
+          "knowledge",
+          "concepts",
+          "related",
+          "@acme/knowledge/platform#security",
+          "--depth",
+          "2",
+          "--include-index-backlinks",
+          "--json",
+        ],
+        { cwd: temp.path },
+      );
+      expect(deep.exitCode, deep.stdout + deep.stderr).toBe(0);
+      expect(JSON.parse(deep.stdout)).toMatchObject({
+        result: {
+          includesIndexBacklinks: true,
+          items: expect.arrayContaining([
+            expect.objectContaining({
+              depth: 1,
+              relation: "backlink",
+              ref: expect.objectContaining({ conceptId: "index" }),
+            }),
+            expect.objectContaining({
+              depth: 2,
+              ref: expect.objectContaining({ conceptId: "alpha" }),
+            }),
+          ]),
         },
       });
       const get = await runCli(

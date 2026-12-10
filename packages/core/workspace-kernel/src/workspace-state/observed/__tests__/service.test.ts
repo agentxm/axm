@@ -20,6 +20,62 @@ import { makeWorkspaceReadModel, validateWorkspaceReadRoot } from "../service.js
 const WORKSPACE_ROOT = "/test/workspace";
 const USER_HOME = "/test/home";
 
+describe("native directory demand", () => {
+  it.effect(
+    "selected Subagent and Skill inventories share their native readers with a combined agent report",
+    () => {
+      const directories: string[] = [];
+      const subagentDirectory = WORKSPACE_ROOT + "/.claude/agents";
+      const skillDirectory = WORKSPACE_ROOT + "/.claude/skills";
+      const count = (directory: string) => directories.filter((path) => path === directory).length;
+      const live = WorkspaceReadModelTest(
+        {
+          workspaceRoot: WORKSPACE_ROOT,
+          userHome: USER_HOME,
+          project: {
+            agentDirs: {
+              "claude-code": {
+                "agents/planner.md": "You plan.",
+                "skills/review/SKILL.md": "# Review",
+              },
+            },
+          },
+        },
+        {
+          wrapFileSystem: (fs) => ({
+            ...fs,
+            readDirectory: (path, options) =>
+              Effect.suspend(() => {
+                directories.push(path);
+                return fs.readDirectory(path, options);
+              }),
+          }),
+        },
+      );
+      return Effect.gen(function* () {
+        const model = yield* makeWorkspaceReadModel("project");
+        const subagents = yield* model.subagents.actual;
+        expect(subagents.some((entry) => entry.key.name === "planner")).toBe(true);
+        expect(count(skillDirectory)).toBe(0);
+        const subagentReads = count(subagentDirectory);
+        expect(subagentReads).toBeGreaterThan(0);
+        const skills = yield* model.skills.actual;
+        expect(skills.some((entry) => entry.key.name === "review")).toBe(true);
+        const skillReads = count(skillDirectory);
+        expect(skillReads).toBeGreaterThan(0);
+        const actual = yield* model.agents.actual("claude-code");
+        expect(
+          Option.isSome(actual) && actual.value.agentDirOccurrences.map((item) => item.name),
+        ).toEqual(expect.arrayContaining(["planner", "review"]));
+        expect([count(subagentDirectory), count(skillDirectory)]).toEqual([
+          subagentReads,
+          skillReads,
+        ]);
+      }).pipe(Effect.provide(live));
+    },
+  );
+});
+
 describe("workspace-root escape", () => {
   it.effect(
     "factory fails with WorkspaceRootEscape when workspace root escapes the allowed root",

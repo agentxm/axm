@@ -8,10 +8,7 @@ import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/
 import type { HttpArtifactSnapshot } from "@agentxm/extension-model/unstable/sources/http-artifact";
 import { discoverConventionRefs } from "./convention-discovery.js";
 import { AcceptedSourceAcquisitions } from "../shared-acquisitions.js";
-import type {
-  FindOptions,
-  SourceHostProvider,
-} from "@agentxm/extension-model/unstable/sources/source-host-provider";
+import type { SourceHostProvider } from "@agentxm/extension-model/unstable/sources/source-host-provider";
 import {
   MAX_ACQUIRED_TREE_ENTRIES,
   observeAcquiredTree,
@@ -27,9 +24,10 @@ import {
   type HttpPackageOffer,
 } from "../http-package.js";
 import { parseWellKnownIndex } from "../well-known-index.js";
+import type { SourceFindOptions } from "../service.js";
 import { SourceNetworkFailure, SourceNotResolvable, type SourceError } from "../errors.js";
 
-const discoverOffers = (source: HttpSource) =>
+export const discoverHttpOffers = (source: HttpSource) =>
   Effect.gen(function* () {
     if (source.kind !== "index") {
       const parts = source.url.pathname.split("/").filter(Boolean);
@@ -134,17 +132,49 @@ export const bindHttpPackageRef = (
   }
 };
 
+/** Local content and native output were verified for this name, source entry and accepted snapshot. */
+const verifiedOffer = (
+  source: HttpSource,
+  offer: HttpPackageOffer,
+  selection: SourceFindOptions,
+) => {
+  const ref = selection.verifiedHttpSkill;
+  if (
+    ref === undefined ||
+    source.kind !== "index" ||
+    selection.type !== "skill" ||
+    selection.names.length !== 1 ||
+    selection.names[0] !== ref.name ||
+    Option.isSome(selection.owner) ||
+    Option.isSome(selection.versionRange) ||
+    ref.source.kind !== "index" ||
+    ref.source.url.href !== source.url.href ||
+    ref.source.entry !== offer.name ||
+    ref.snapshot.format === "files" ||
+    offer.artifacts.length !== 1
+  )
+    return undefined;
+  const artifact = offer.artifacts[0];
+  if (artifact?.digest !== ref.snapshot.digest || artifact.url.href !== ref.snapshot.url.href)
+    return undefined;
+  // For an archive the digest identifies the same bytes previously decoded as the accepted container format.
+  return offer.format === (ref.snapshot.format === "skill-md" ? "skill-md" : "archive")
+    ? ref
+    : undefined;
+};
+
 /** Discover against current offers, or replay an explicitly accepted immutable artifact view. */
 export const findHttpSource = (
   source: HttpSource,
-  options: FindOptions,
+  options: SourceFindOptions,
   accepted?: HttpArtifactSnapshot,
+  currentOffers?: ReadonlyArray<HttpPackageOffer>,
 ) =>
   Effect.gen(function* () {
     if (source.kind !== "archive" && options.type !== "skill" && options.type !== "*") return [];
     const offers =
       accepted === undefined
-        ? yield* discoverOffers(source)
+        ? (currentOffers ?? (yield* discoverHttpOffers(source)))
         : [
             {
               name: source.entry ?? "accepted",
@@ -161,6 +191,11 @@ export const findHttpSource = (
     for (const offer of offers) {
       if (source.kind === "index" && source.entry !== undefined && source.entry !== offer.name)
         continue;
+      const verified = accepted === undefined ? verifiedOffer(source, offer, options) : undefined;
+      if (verified !== undefined) {
+        refs.push(verified);
+        continue;
+      }
       const acquired = yield* Effect.gen(function* () {
         const reservation = yield* budget.reserve(MAX_ACQUIRED_TREE_BYTES);
         const acquired =

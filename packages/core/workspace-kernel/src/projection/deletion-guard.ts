@@ -17,6 +17,7 @@ export type DeletionDecision =
 export const decideOutputDeletion = (args: {
   /** `None` when the path is already absent. */
   readonly bytes: Option.Option<string>;
+  readonly source?: Parameters<typeof projectionOutputDigest>[1];
   readonly recorded: Option.Option<RecordedProjectionRow>;
   /** The render AXM would write now, when the caller can compute it. */
   readonly expectedRender: Option.Option<string>;
@@ -27,10 +28,12 @@ export const decideOutputDeletion = (args: {
     if (Option.isNone(args.bytes)) return { _tag: "delete" };
     if (Option.isNone(args.recorded)) return { _tag: "retain", reason: "unrecorded" };
     const bytes = args.bytes.value;
-    if ((yield* projectionOutputDigest(bytes)) === args.recorded.value.row.output)
+    if (
+      args.discardModified ||
+      Option.contains(args.expectedRender, bytes) ||
+      (yield* projectionOutputDigest(bytes, args.source)) === args.recorded.value.row.output
+    )
       return { _tag: "delete" };
-    if (Option.contains(args.expectedRender, bytes)) return { _tag: "delete" };
-    if (args.discardModified) return { _tag: "delete" };
     return { _tag: "retain", reason: "modified" };
   });
 

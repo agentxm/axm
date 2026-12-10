@@ -23,6 +23,7 @@ export {
 export {
   FRONTMATTER_PARSE_FALLBACK_REASON,
   FrontmatterParseFailure,
+  type FrontmatterYaml,
   type FrontmatterResult,
   parseFrontmatterEffect,
   parseFrontmatterSync,
@@ -33,9 +34,12 @@ export {
   type SkillFrontmatterValidation,
   parseSkillMd,
   extractSkillMetadata,
+  readSkillMetadata,
+  readSkillMd,
   skillDirectoryName,
   validateSkillFrontmatter,
 } from "./content/skill-content.js";
+export { CurrentContentSyntax, readManifestJsonSyntax } from "./content/syntax.js";
 export { type Skill } from "./content/skill-types.js";
 export {
   type DecodedSubagentPackage,
@@ -98,4 +102,8 @@ export {
   resolveManifest,
   validateDeclaredManifestAlignment,
 } from "./packaging/manifest-policy.js";
-export { readExtensionManifest, readExtensionManifestCapture } from "./packaging/manifest-file.js";
+export {
+  readExtensionManifest,
+  readExtensionManifestCapture,
+  type ParsedManifestSource,
+} from "./packaging/manifest-file.js";

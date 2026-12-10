@@ -69,7 +69,9 @@ import {
   readInstructionRows,
 } from "@agentxm/workspace-kernel/projection";
 import {
-  withWorkspaceReadView,
+  type WorkspaceOperations,
+  prepareWorkspaceRead,
+  workspaceQuery,
   unresolvedPackRoutes,
   unresolvedPackRoutesText,
   ConfiguredAgentOutcomesProvider,
@@ -82,7 +84,10 @@ import {
   settingsDisplayPath,
   type WorkspaceStateReadFailure,
 } from "@agentxm/workspace-kernel/workspace-state";
-import { FootprintRecorder, WorkspaceTransactionScope } from "@agentxm/workspace-kernel/settlement";
+import {
+  FootprintRecorder,
+  type WorkspaceTransactionScope,
+} from "@agentxm/workspace-kernel/settlement";
 
 import { workspaceChangeFailedToStepFailure, configurationRefused } from "../errors.js";
 import { agentLifecycle, isRetiredAgent, lifecycleWarning } from "./agent-lifecycle.js";
@@ -183,7 +188,12 @@ const prepareAddConfiguredAgents = (
 ): Effect.Effect<
   AddConfiguredAgentsCandidate | ConfiguredAgentsUnchanged,
   ConfigureAgentsFailure,
-  SettingsReader | WorkspaceLocation | FileSystem.FileSystem | Path.Path | NativeEntryRemoval
+  | WorkspaceOperations
+  | SettingsReader
+  | WorkspaceLocation
+  | FileSystem.FileSystem
+  | Path.Path
+  | NativeEntryRemoval
 > =>
   Effect.gen(function* () {
     const settings = yield* SettingsReader;
@@ -268,7 +278,7 @@ const prepareAddConfiguredAgents = (
       acceptWarnings: request.acceptWarnings ?? false,
       scope: location.scope,
     } satisfies AddConfiguredAgentsCandidate;
-  }).pipe(withWorkspaceReadView);
+  }).pipe(prepareWorkspaceRead("observations"));
 
 /**
  * Steps the application planned through the reconciliation feature, applied
@@ -300,6 +310,7 @@ type MembershipExecutionRequirements<Requirements> =
   | WorkspaceLocation
   | SettingsWriter
   | WorkspaceRecords
+  | WorkspaceOperations
   | WorkspaceTransactionScope;
 
 const addAgentStep = <Output>(
@@ -434,16 +445,22 @@ const addPlan = <Requirements, Output>(
  * transaction only settles once the workspace reports the arriving agents as
  * configured.
  */
-const previewOrApplyAddConfiguredAgents = <MaterializeRequirements = never, Output = void>(
+const previewOrApplyAddConfiguredAgents = <
+  MaterializeRequirements = never,
+  Output = void,
+  E = never,
+  R = never,
+>(
   candidate: AddConfiguredAgentsCandidate,
   execution: PlanExecution,
-  reconciliation?: MembershipReconciliation<MaterializeRequirements, Output>,
+  reconcile?: Effect.Effect<MembershipReconciliation<MaterializeRequirements, Output>, E, R>,
 ): Effect.Effect<
   OperationResolution<Output>,
-  PlanResolutionFailure,
-  MembershipExecutionRequirements<MaterializeRequirements>
+  PlanResolutionFailure | E,
+  MembershipExecutionRequirements<MaterializeRequirements> | R
 > =>
   Effect.gen(function* () {
+    const reconciliation = reconcile && (yield* reconcile);
     const materialization = (reconciliation?.steps ?? []).map((step) =>
       attributeToArrivingAgents(candidate.scope, candidate.agentIds, step),
     );
@@ -455,9 +472,11 @@ const previewOrApplyAddConfiguredAgents = <MaterializeRequirements = never, Outp
       steps,
       transition: { kind: "add", agentIds: candidate.agentIds },
     });
-    const prepared = yield* prepareExecutionCandidate(addPlan(candidate, atomicSteps));
-    return yield* resolveExecutionCandidate(prepared, execution);
-  });
+    return yield* prepareExecutionCandidate(addPlan(candidate, atomicSteps));
+  }).pipe(
+    prepareWorkspaceRead("observations"),
+    Effect.flatMap((prepared) => resolveExecutionCandidate(prepared, execution)),
+  );
 
 // -----------------------------------------------------------------------------
 // Remove
@@ -500,7 +519,7 @@ const prepareRemoveConfiguredAgents = (
 ): Effect.Effect<
   RemoveConfiguredAgentsCandidate | ConfiguredAgentsUnchanged,
   ConfigureAgentsFailure,
-  SettingsReader | DesiredStateReader | WorkspaceLocation
+  WorkspaceOperations | SettingsReader | DesiredStateReader | WorkspaceLocation
 > =>
   Effect.gen(function* () {
     const settings = yield* SettingsReader;
@@ -557,7 +576,7 @@ const prepareRemoveConfiguredAgents = (
       baseDir: location.baseDir,
       scope: location.scope,
     } satisfies RemoveConfiguredAgentsCandidate;
-  }).pipe(withWorkspaceReadView);
+  }).pipe(prepareWorkspaceRead("observations"));
 
 const removeAgentStep = <Output>(
   scope: WorkspaceScope,
@@ -600,16 +619,22 @@ const removePlan = <Requirements, Output>(
  * planned run before the membership writes and inside the same transaction,
  * so a cleanup that cannot complete leaves the agent configured.
  */
-const previewOrApplyRemoveConfiguredAgents = <CleanupRequirements = never, Output = void>(
+const previewOrApplyRemoveConfiguredAgents = <
+  CleanupRequirements = never,
+  Output = void,
+  E = never,
+  R = never,
+>(
   candidate: RemoveConfiguredAgentsCandidate,
   execution: PlanExecution,
-  reconciliation?: MembershipReconciliation<CleanupRequirements, Output>,
+  reconcile?: Effect.Effect<MembershipReconciliation<CleanupRequirements, Output>, E, R>,
 ): Effect.Effect<
   OperationResolution<Output>,
-  PlanResolutionFailure,
-  MembershipExecutionRequirements<CleanupRequirements>
+  PlanResolutionFailure | E,
+  MembershipExecutionRequirements<CleanupRequirements> | R
 > =>
   Effect.gen(function* () {
+    const reconciliation = reconcile && (yield* reconcile);
     const steps: ReadonlyArray<PlannedJobStep<CleanupRequirements | SettingsWriter, Output>> = [
       ...(reconciliation?.steps ?? []),
       ...candidate.agentIds.map((agentId) => removeAgentStep<Output>(candidate.scope, agentId)),
@@ -618,9 +643,11 @@ const previewOrApplyRemoveConfiguredAgents = <CleanupRequirements = never, Outpu
       steps,
       transition: { kind: "remove", agentIds: candidate.agentIds },
     });
-    const prepared = yield* prepareExecutionCandidate(removePlan(candidate, atomicSteps));
-    return yield* resolveExecutionCandidate(prepared, execution);
-  });
+    return yield* prepareExecutionCandidate(removePlan(candidate, atomicSteps));
+  }).pipe(
+    prepareWorkspaceRead("observations"),
+    Effect.flatMap((prepared) => resolveExecutionCandidate(prepared, execution)),
+  );
 
 // -----------------------------------------------------------------------------
 // List
@@ -669,6 +696,7 @@ export const listConfiguredAgents = (
 ): Effect.Effect<
   ConfiguredAgentInventory,
   ConfigureAgentsFailure,
+  | WorkspaceOperations
   | SettingsReader
   | WorkspaceLocation
   | FileSystem.FileSystem
@@ -731,7 +759,7 @@ export const listConfiguredAgents = (
       available: [...AGENT_IDS],
       count: items.length,
     } satisfies ConfiguredAgentInventory;
-  }).pipe(withWorkspaceReadView);
+  }).pipe(workspaceQuery);
 
 /** The configured-agent membership use case. */
 export const ConfigureAgents = {

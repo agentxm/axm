@@ -16,6 +16,7 @@ import type { SkillExtensionRef } from "@agentxm/extension-model/unstable/extens
 import type { SubagentExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/subagent";
 import type { FindOptions } from "@agentxm/extension-model/unstable/sources/source-host-provider";
 import type { GitBasedSource, LocalSource } from "@agentxm/extension-model/unstable/sources/types";
+import { coalesceSuccessful } from "../shared-acquisitions.js";
 import { getCommitSha, getTreeSha } from "../git/operations.js";
 import {
   discoverExtensionPackages,
@@ -74,33 +75,26 @@ const relativeDir = (basePath: string, directory: string) =>
  * commit, and the tree of each package directory, each read the first time a
  * discovered extension needs it and reused by the others of that discovery.
  */
-interface CheckoutMetadata {
+export interface CheckoutMetadata {
   readonly commitSha: Effect.Effect<string, GitOperationFailed>;
   readonly treeShaFor: (directory: string) => Effect.Effect<string, GitOperationFailed, Path.Path>;
 }
 
-const checkoutMetadata = (basePath: string) =>
-  Effect.gen(function* () {
-    const commitSha = yield* Effect.cached(getCommitSha(basePath));
-    // Only successful reads are kept, as strings, for this one discovery.
-    const trees = new Map<string, string>();
-    const treeShaFor = (directory: string) =>
+export const checkoutMetadata = (basePath: string): CheckoutMetadata => {
+  const commits = coalesceSuccessful<string>();
+  const trees = coalesceSuccessful<string>();
+  const readCommit = getCommitSha(basePath);
+  return {
+    commitSha: commits("HEAD", readCommit, readCommit),
+    treeShaFor: (directory) =>
       relativeDir(basePath, directory).pipe(
-        Effect.flatMap((dir) => {
-          const known = trees.get(dir);
-          return known !== undefined
-            ? Effect.succeed(known)
-            : getTreeSha(basePath, dir).pipe(
-                Effect.tap((sha) =>
-                  Effect.sync(() => {
-                    trees.set(dir, sha);
-                  }),
-                ),
-              );
+        Effect.flatMap((relative) => {
+          const read = getTreeSha(basePath, relative);
+          return trees(relative, read, read);
         }),
-      );
-    return { commitSha, treeShaFor } satisfies CheckoutMetadata;
-  });
+      ),
+  };
+};
 
 const subPathForSource = (source: ExternalSource): Option.Option<string> => {
   switch (source.type) {
@@ -356,6 +350,7 @@ export const discoverConventionRefs = (
     readonly rootName?: string;
     /** A completed measure of a local source's tree, with nothing written since. */
     readonly acquiredTree?: AcquiredTreeObservation;
+    readonly checkoutMetadata?: CheckoutMetadata;
   } = {},
 ): Effect.Effect<ReadonlyArray<ExtensionRef>, SourceError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
@@ -380,7 +375,7 @@ export const discoverConventionRefs = (
           }
         : discoveryOptions,
     );
-    const metadata = yield* checkoutMetadata(basePath);
+    const metadata = discoveryOptions.checkoutMetadata ?? checkoutMetadata(basePath);
     const refs = yield* Effect.forEach(
       candidates,
       (candidate) => refForCandidate(source, basePath, candidate, metadata),

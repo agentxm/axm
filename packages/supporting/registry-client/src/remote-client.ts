@@ -174,7 +174,6 @@ import type { ArchiveCache } from "./archive-cache.js";
 import { VerifiedArchive } from "./verified-archive.js";
 import {
   PreviewPublicationSetResponseSchema,
-  validatePublicationDescriptors,
   validatePublicationSetResponse,
 } from "@agentxm/registry-protocol/unstable/registry/publication-set";
 
@@ -1231,11 +1230,7 @@ export const createRemoteRegistryClient = (
             decodePublicationSetResponse(response).pipe(
               Effect.flatMap((decoded) =>
                 Effect.try({
-                  try: () =>
-                    validatePublicationSetResponse(
-                      validatePublicationDescriptors(args.candidates),
-                      decoded,
-                    ),
+                  try: () => validatePublicationSetResponse(args.candidates, decoded),
                   catch: (cause) => cause,
                 }),
               ),

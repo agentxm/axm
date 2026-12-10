@@ -11,7 +11,9 @@ import * as nodePath from "node:path";
 
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { afterEach } from "vitest";
+import * as FileSystem from "effect/FileSystem";
+import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
+import { afterEach, vi } from "vitest";
 
 import { reconcile, status } from "../lifecycle/visibility.js";
 import { jsonRegistryResponse, observedRevision, registryTarget } from "../test-helpers.js";
@@ -79,6 +81,55 @@ describe("Repository visibility intent", () => {
         },
       });
     }),
+  );
+
+  it.effect(
+    "status and a second manifest reader share bytes, then a later evaluation observes changed intent",
+    () =>
+      Effect.gen(function* () {
+        const world = makeVisibilityWorld(() => jsonRegistryResponse(visibilityEvaluation(null)), {
+          manifest: "private",
+        });
+        cleanups.push(world.cleanup);
+        const manifest = nodePath.join(world.root, "skills", "review", "skill.json");
+        const reads: Array<string> = [];
+        const parse = vi.spyOn(JSON, "parse");
+        cleanups.push(() => parse.mockRestore());
+        const parses = (text: string) =>
+          parse.mock.calls.filter(([input]) => input === text).length;
+        yield* world.provide(
+          Effect.gen(function* () {
+            const host = yield* FileSystem.FileSystem;
+            const counted = FileSystem.make({
+              ...host,
+              readFile: (file) =>
+                host.readFile(file).pipe(
+                  Effect.tap((bytes) =>
+                    Effect.sync(() => {
+                      if (file === manifest) reads.push(new TextDecoder().decode(bytes));
+                    }),
+                  ),
+                ),
+            });
+            const read = workspaceQuery(
+              Effect.gen(function* () {
+                yield* status(registryTarget);
+                return yield* (yield* FileSystem.FileSystem).readFileString(manifest);
+              }),
+            ).pipe(Effect.provideService(FileSystem.FileSystem, counted));
+            const first = yield* read;
+            expect(reads).toEqual([first]);
+            expect(parses(first)).toBe(1);
+            expect(world.requests[0]?.url.searchParams.get("intentVisibility")).toBe("private");
+            const changed = first.replace('"private"', '"public"');
+            yield* host.writeFileString(manifest, changed);
+            expect(yield* read).toBe(changed);
+            expect(reads).toEqual([first, changed]);
+            expect(parses(changed)).toBe(1);
+            expect(world.requests[1]?.url.searchParams.get("intentVisibility")).toBe("public");
+          }),
+        );
+      }),
   );
 
   it.effect("a manifest of another origin declares no intent", () =>

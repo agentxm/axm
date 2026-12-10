@@ -5,24 +5,24 @@
  * @packageDocumentation
  */
 
+import { NetworkDisabled } from "@agentxm/host-primitives";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Scope from "effect/Scope";
 
-import type { GitRemoteRefs } from "./git/operations.js";
+import { makeWorkspaceObservation } from "../operations/index.js";
+import { selectedGitTransportFingerprint } from "../acquisition/index.js";
 
 /**
  * Values acquired once per key. Only successful acquisitions are shared: the
  * first request for a key runs `attempt`, and a waiter whose awaited attempt
  * failed or was interrupted runs its own `retry` without coalescing, so
  * waiters retry concurrently and every failure belongs to the attempt that
- * met it. `shared`, when given, turns the first request's value into the one
- * every request receives; it runs once that attempt has succeeded and cannot
- * be interrupted, so a value that was acquired is always shared.
+ * met it. Completion publishes the shared value before delivering interruption.
  */
-const coalesceSuccessful = <V>(shared?: (value: V) => V) => {
+export const coalesceSuccessful = <V>() => {
   const attempts = new Map<string, Deferred.Deferred<Option.Option<V>>>();
   return <E, R>(
     key: string,
@@ -45,8 +45,7 @@ const coalesceSuccessful = <V>(shared?: (value: V) => V) => {
           );
         const own = Deferred.makeUnsafe<Option.Option<V>>();
         attempts.set(key, own);
-        const acquired = restore(attempt);
-        return (shared === undefined ? acquired : Effect.map(acquired, shared)).pipe(
+        return restore(attempt).pipe(
           Effect.onExit((exit) =>
             Effect.suspend(() => {
               if (exit._tag === "Success") return Deferred.succeed(own, Option.some(exit.value));
@@ -65,10 +64,12 @@ const coalesceSuccessful = <V>(shared?: (value: V) => V) => {
  * its own attempt without coalescing, so waiters retry concurrently and every
  * failure belongs to the attempt that met it.
  */
-export const sharedDirectories = (scope: Scope.Scope) => {
-  const coalesce = coalesceSuccessful<string>();
-  return <E, R>(key: string, acquire: Effect.Effect<string, E, R>): Effect.Effect<string, E, R> =>
-    coalesce(key, Effect.provideService(acquire, Scope.Scope, scope), acquire);
+export const sharedAcquisitions = <A>(scope: Scope.Scope) => {
+  const coalesce = coalesceSuccessful<A>();
+  return <E, R>(key: string, acquire: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => {
+    const owned = Effect.provideService(acquire, Scope.Scope, scope);
+    return coalesce(key, owned, owned);
+  };
 };
 
 /**
@@ -109,56 +110,39 @@ export const withSharedAcceptedSourceAcquisitions = <A, E, R>(
     self,
     AcceptedSourceAcquisitions,
     Effect.gen(function* () {
-      return { acquire: sharedDirectories(yield* Scope.Scope) };
+      return { acquire: sharedAcquisitions<string>(yield* Scope.Scope) };
     }),
   );
 
-/**
- * Remote ref listings one caller shares across the Git selectors it assesses.
- *
- * While a caller provides this service, each exact URL's advertised branches
- * and tags are listed once and every later listing of the same URL receives
- * that frozen result. Only successful listings are shared: each listing that
- * awaited one that failed or was interrupted makes its own unshared attempt,
- * so every failure belongs to the listing that attempted it.
- *
- * @experimental This API is unstable and may change without notice.
- */
-export class GitRemoteRefListings extends Context.Service<
-  GitRemoteRefListings,
-  {
-    readonly list: <E, R>(
-      url: string,
-      acquire: Effect.Effect<GitRemoteRefs, E, R>,
-    ) => Effect.Effect<GitRemoteRefs, E, R>;
-  }
->()("@agentxm/workspace-kernel/sources/providers/git/GitRemoteRefListings") {}
+/** A remote's advertised default commit, branch tips and tag names. */
+export interface GitRemoteRefs {
+  readonly head?: string;
+  readonly branches: Readonly<Record<string, string>>;
+  readonly tags: ReadonlyArray<string>;
+}
 
-/**
- * Run `self` with remote ref listings shared across its Git selector
- * assessments. The record of which listings exist ends with `self`.
- *
- * @experimental This API is unstable and may change without notice.
- */
-export const withSharedGitRemoteRefListings = <A, E, R>(
-  self: Effect.Effect<A, E, R>,
-): Effect.Effect<A, E, Exclude<R, GitRemoteRefListings>> =>
-  Effect.provideServiceEffect(
-    self,
-    GitRemoteRefListings,
-    Effect.sync(() => {
-      const coalesce = coalesceSuccessful<GitRemoteRefs>((listed) =>
-        Object.freeze({
-          branches: Object.freeze([...listed.branches]),
-          tags: Object.freeze([...listed.tags]),
-        }),
-      );
-      const list = <E2, R2>(
-        url: string,
-        acquire: Effect.Effect<GitRemoteRefs, E2, R2>,
-      ): Effect.Effect<GitRemoteRefs, E2, R2> =>
-        // A listing whose awaited attempt failed makes its own attempt.
-        coalesce(url, acquire, acquire);
-      return { list };
-    }),
-  );
+// Failed transport attempts belong to each caller. Only a successful remote advertisement
+// is reusable, and only until the selected workspace segment is retired.
+const remoteListings = makeWorkspaceObservation<
+  ReturnType<typeof coalesceSuccessful<GitRemoteRefs>>,
+  never,
+  void
+>("documents");
+
+export const observeGitRemoteRefs = <E, R>(
+  url: string,
+  directory: string,
+  acquire: Effect.Effect<GitRemoteRefs, E, R>,
+) =>
+  Effect.gen(function* () {
+    if (yield* NetworkDisabled) return yield* acquire;
+    const list = yield* remoteListings(
+      undefined,
+      Effect.sync(() => coalesceSuccessful<GitRemoteRefs>()),
+    );
+    return yield* list(
+      JSON.stringify([url, directory, yield* selectedGitTransportFingerprint]),
+      acquire,
+      acquire,
+    );
+  });

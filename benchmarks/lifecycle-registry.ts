@@ -40,14 +40,14 @@ export interface LifecycleRegistry {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-// This fixture serves only the generated @acme bench-NNN skills and bench-pack-a/b packs.
+// Only generated benchmark identities have a resolution or archive endpoint.
 const FixtureResolutionRequestSchema = ResolutionRequestSchema.check(
   Schema.makeFilter(
     (request) =>
       request.items.every(
         ({ identity }) =>
           identity.owner === "@acme" &&
-          (identity.type === "skill" || identity.type === "pack") &&
+          (identity.type === "skill" || identity.type === "hook" || identity.type === "pack") &&
           /^bench-(?:\d{3}|pack-[ab])$/u.test(identity.name),
       ) || "Identity is outside the benchmark fixture",
   ),
@@ -161,7 +161,12 @@ export const startLifecycleRegistry = async (
           requestKey += ` ${JSON.stringify(body)}`;
           const observedAt = new Date().toISOString();
           const results = body.items.map((item) => {
-            const plural = item.identity.type === "skill" ? "skills" : "packs";
+            const plural =
+              item.identity.type === "hook"
+                ? "hooks"
+                : item.identity.type === "skill"
+                  ? "skills"
+                  : "packs";
             const indexPath = path.join(
               fixtureRoot,
               "extensions",
@@ -250,7 +255,7 @@ export const startLifecycleRegistry = async (
     const name = segments[4];
     if (
       owner !== "@acme" ||
-      (plural !== "skills" && plural !== "packs") ||
+      (plural !== "skills" && plural !== "hooks" && plural !== "packs") ||
       name === undefined ||
       !/^bench-(?:\d{3}|pack-[ab])$/.test(name)
     ) {
@@ -293,7 +298,7 @@ export const startLifecycleRegistry = async (
             JSON.stringify({
               name,
               owner,
-              type: plural === "skills" ? "skill" : "pack",
+              type: plural === "hooks" ? "hook" : plural === "skills" ? "skill" : "pack",
               version,
               published: selected["published"],
               publisherBindingId: index["publisherBindingId"],

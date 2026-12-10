@@ -1,3 +1,4 @@
+import { readManifestJsonSyntax } from "@agentxm/extension-content";
 // @effect-diagnostics globalDate:off — ZIP's driver API requires one fixed Date value and never reads the ambient clock
 /**
  * Build a deterministic zip archive of a directory.
@@ -12,7 +13,6 @@
 
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { sha512Integrity } from "@agentxm/host-primitives";
@@ -42,8 +42,8 @@ const READ_CONCURRENCY = 16;
 const distributionManifest = (bytes: Uint8Array) =>
   Effect.gen(function* () {
     const object = Schema.Record(Schema.String, Schema.Unknown);
-    const manifest = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(object))(
-      new TextDecoder().decode(bytes),
+    const manifest = yield* readManifestJsonSyntax(new TextDecoder().decode(bytes)).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(object)),
     );
     const publish = manifest["publish"];
     if (!Schema.is(object)(publish)) return { bytes, removed: [] };
@@ -146,9 +146,7 @@ const zipDistribution = (
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    // The listing stays with this walk; neither it nor the Git root reaches
-    // the returned plan.
-    const { listing, gitRoot, ...resolved } = yield* resolvePublishSelection(
+    const { gitRoot, ...resolved } = yield* resolvePublishSelection(
       dir,
       options ?? {},
       options?.skillEnvelope === undefined
@@ -201,28 +199,13 @@ const zipDistribution = (
           payload: envelope,
         });
       }
-      // Each directory is listed once: by the ignore observation that walked
-      // this tree for the selection, or here, where a directory's emptiness
-      // probe also supplies the names its descent walks.
-      const list = (relative: string) =>
-        Effect.suspend(() => {
-          const listed = listing?.names(relative);
-          return listed === undefined
-            ? fs.readDirectory(path.join(dir, relative))
-            : Effect.succeed(listed);
-        });
-      // An entry's link and kind come from the same observation when it
-      // examined that entry; `.git` it never examines, so that reads live.
-      const observe = (parent: string, name: string, abs: string) =>
+      const list = (relative: string) => fs.readDirectory(path.join(dir, relative));
+      const observe = (absolute: string) =>
         Effect.gen(function* () {
-          const facts = listing?.facts(parent, name);
-          if (facts !== undefined)
-            return facts.kind === "link"
-              ? { kind: "link" as const, target: facts.target }
-              : { kind: "entry" as const, info: facts };
-          const link = yield* fs.readLink(abs).pipe(Effect.option);
-          if (Option.isSome(link)) return { kind: "link" as const, target: link.value };
-          return { kind: "entry" as const, info: yield* fs.stat(abs) };
+          const info = yield* fs.lstat(absolute);
+          if (info.type === "SymbolicLink")
+            return { kind: "link" as const, target: yield* fs.readLink(absolute) };
+          return { kind: "entry" as const, info };
         });
       const pending = [{ parent: "", children: yield* list("") }];
       while (pending.length > 0) {
@@ -236,7 +219,7 @@ const zipDistribution = (
           const rel = options?.skillEnvelope === undefined ? relativePath : `src/${relativePath}`;
           const publicationControl = name.toLowerCase() === ".gitignore";
           if (name === ".git" || publicationControl) {
-            const observed = yield* observe(parent, name, abs);
+            const observed = yield* observe(abs);
             const kind =
               observed.kind === "link"
                 ? "symlink"
@@ -265,7 +248,7 @@ const zipDistribution = (
             });
             continue;
           }
-          const observed = yield* observe(parent, name, abs);
+          const observed = yield* observe(abs);
           if (observed.kind === "link") {
             if (options?.skillEnvelope === undefined && relativePath === manifestName) {
               return yield* publishRefused({
@@ -566,13 +549,17 @@ export const prepareZipArchive = (
 
 /**
  * Rebuild a publication archive from current sources without admitting it:
- * the caller compares the digest and selection policy with what it prepared
+ * the caller compares its bytes and selection policy with the admitted archive
  * and admits the rebuild only when it differs.
  */
-export const rebuildDistributionDigest = (dir: string, options?: BuildZipArchiveOptions) =>
+export const compareDistribution = (
+  prepared: ValidatedArchive,
+  dir: string,
+  options?: BuildZipArchiveOptions,
+) =>
   zipDistribution(dir, options).pipe(
     Effect.map(({ zipBytes, policyFingerprint }) => ({
-      integrity: sha512Integrity(zipBytes),
+      matches: prepared.matchesBytes(zipBytes),
       policyFingerprint,
       admit: () => admitDistribution(zipBytes),
     })),

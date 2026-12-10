@@ -92,6 +92,38 @@ it, but planning preserves the distinction among missing, invalid, unsupported,
 and valid inputs. Closure-local isolation begins at this post-construction
 boundary; it does not substitute for an unavailable settings prerequisite.
 
+### Execution owns observation lifetime
+
+A feature enters an ordinary workspace query or a stable preparation and asks
+the owning reader for the facts its decision uses. Nested compatible readers
+share work, including concurrent requests for the same input. Their identity
+includes the selected workspace, filesystem and path services, the reader's
+policy, and the input to the decision. A staged query therefore reads the
+selected index. A directory or Registry operation that needs no workspace facts
+can run without opening a workspace query.
+
+An invocation selects its Registry on first demand. When that demand occurs
+inside a compatible working-tree query, Registry selection and the workspace
+catalog use the same strict project and user documents and source precedence.
+The invocation keeps its selected Registry. A later workspace query observes
+edits. A Registry command can read those two documents without initializing a
+workspace. Staged data and proposed first-use settings have separate authority.
+
+Setup admits the requested scope before constructing workspace readers.
+Preview, completion of an existing setup, and its report use the selected
+workspace's ordinary readers. A write acquires the initialization lock and
+reads persisted settings again there. An explicitly selected publication source
+uses live package bytes during preparation and independently rebuilds the
+distribution before upload.
+
+Preparation can acquire resources that application still needs, such as a
+downloaded archive. Its caller owns their lifetime across preview and settlement.
+Reusable observations expire when preparation ends. Admission under the lock
+obtains independent evidence, and final verification reads the postcondition
+that the closure promised. Neither a cached digest nor an inspection of a
+native file grants permission to write it. External execution and publication
+retain their own integrity checks where AXM cannot roll back the effect.
+
 ## Planning and semantic closures
 
 Planning, network acquisition, preview, and confirmation occur before AXM takes

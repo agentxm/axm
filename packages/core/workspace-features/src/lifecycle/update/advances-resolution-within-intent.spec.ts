@@ -813,9 +813,19 @@ describe("update of a skill that follows a Git branch", () => {
   const acquiringUpdate = () =>
     Effect.gen(function* () {
       const sources = yield* PlanSources;
+      const providers = yield* SourceHostProviders;
       const acquired: Array<string> = [];
+      let discoveries = 0;
       const resolution = expectResolved(
         yield* applyUpdate(configuredUpdateRequest({})).pipe(
+          Effect.provideService(SourceHostProviders, {
+            ...providers,
+            find: (...args) =>
+              Effect.suspend(() => {
+                discoveries++;
+                return providers.find(...args);
+              }),
+          }),
           Effect.provideService(PlanSources, {
             ...sources,
             acquire: (ref) =>
@@ -826,47 +836,76 @@ describe("update of a skill that follows a Git branch", () => {
           }),
         ),
       );
-      return { resolution, acquired };
+      return { resolution, acquired, discoveries };
     });
 
-  const installedFromBranch = Effect.gen(function* () {
-    const remote = yield* makeGitSkillRepository({ name: REVIEW });
-    cleanups.push(remote.cleanup);
-    const workspace = makeLifecycleFixture({
-      sources: "live",
-      settings: { owner: "@acme", agents: ["claude-code"] },
-    });
-    cleanups.push(workspace.cleanup);
-    yield* workspace.provide(
-      applyInstall(installRequest({ subject: { kind: "source", source: remote.url } })),
-    );
-    expect(workspace.readFile("axm.lock")).toContain(remote.acceptedCommit);
-    return { remote, workspace };
-  });
-
-  it.effect("is a no-op that acquires nothing while the branch has not moved", () =>
+  const installedFromBranch = (selector = "") =>
     Effect.gen(function* () {
-      const { workspace } = yield* installedFromBranch;
-      const lockBefore = workspace.readFile("axm.lock");
-      const projection = workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`);
+      const remote = yield* makeGitSkillRepository({ name: REVIEW });
+      cleanups.push(remote.cleanup);
+      const workspace = makeLifecycleFixture({
+        sources: "live",
+        settings: { owner: "@acme", agents: ["claude-code"] },
+      });
+      cleanups.push(workspace.cleanup);
+      yield* workspace.provide(
+        applyInstall(
+          installRequest({ subject: { kind: "source", source: remote.url + selector } }),
+        ),
+      );
+      expect(workspace.readFile("axm.lock")).toContain(remote.acceptedCommit);
+      return { remote, workspace };
+    });
 
-      const { resolution, acquired } = yield* workspace.provide(acquiringUpdate());
+  it.effect.each(["", "#main"])(
+    "does no discovery or acquisition for the current selector %s",
+    (selector) =>
+      Effect.gen(function* () {
+        const { workspace } = yield* installedFromBranch(selector);
+        const lockBefore = workspace.readFile("axm.lock");
+        const projection = workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`);
 
-      expect(deriveOperationOutcome(resolution)).toBe("no-op");
+        const { resolution, acquired, discoveries } = yield* workspace.provide(acquiringUpdate());
+
+        expect(deriveOperationOutcome(resolution)).toBe("no-op");
+        expect(discoveries).toBe(0);
+        expect(acquired).toEqual([]);
+        expect(workspace.readFile("axm.lock")).toBe(lockBefore);
+        expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).toBe(projection);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("checks a newly declared subdirectory even at the accepted commit", () =>
+    Effect.gen(function* () {
+      const { remote, workspace } = yield* installedFromBranch("#main");
+      const lock = workspace.readFile("axm.lock");
+      const settings = readSettings(workspace);
+      workspace.writeFile(
+        "axm.json",
+        JSON.stringify({
+          ...settings,
+          skills: {
+            [REVIEW]: { source: remote.url + "#axm:path=unused&ref=main" },
+          },
+        }),
+      );
+      const { resolution, discoveries, acquired } = yield* workspace.provide(acquiringUpdate());
+      expect(deriveOperationOutcome(resolution)).toBe("failed");
+      expect(discoveries).toBe(1);
       expect(acquired).toEqual([]);
-      expect(workspace.readFile("axm.lock")).toBe(lockBefore);
-      expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).toBe(projection);
+      expect(workspace.readFile("axm.lock")).toBe(lock);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("advances to the commit the branch moved to", () =>
     Effect.gen(function* () {
-      const { remote, workspace } = yield* installedFromBranch;
+      const { remote, workspace } = yield* installedFromBranch();
       remote.advance();
 
-      const { resolution, acquired } = yield* workspace.provide(acquiringUpdate());
+      const { resolution, acquired, discoveries } = yield* workspace.provide(acquiringUpdate());
 
       expect(deriveOperationOutcome(resolution)).toBe("applied");
+      expect(discoveries).toBe(1);
       expect(acquired).toEqual([REVIEW]);
       expect(workspace.readFile("axm.lock")).not.toContain(remote.acceptedCommit);
       expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).toContain("New guidance.");

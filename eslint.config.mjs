@@ -1,5 +1,6 @@
 import effectEslint from "@effect/eslint-plugin";
 import nxPlugin from "@nx/eslint-plugin";
+import tseslint from "typescript-eslint";
 import * as jsoncParser from "jsonc-eslint-parser";
 import { capabilityBoundaries } from "@agentxm/workspace-conventions/capability-boundaries";
 import { sliceBoundaries } from "./tools/architecture/slices.mjs";
@@ -14,6 +15,23 @@ import {
 
 const axmPolicyPlugin = {
   rules: {
+    // Use the upstream rule under a distinct key so another import policy cannot replace it.
+    "settlement-authority": tseslint.plugin.rules["no-restricted-imports"],
+    "observation-authority": tseslint.plugin.rules["no-restricted-imports"],
+    "admitted-file-authority": tseslint.plugin.rules["no-restricted-imports"],
+    "published-package-selection": tseslint.plugin.rules["no-restricted-imports"],
+    "native-root-selection": tseslint.plugin.rules["no-restricted-imports"],
+    "directory-read-lifetime": tseslint.plugin.rules["no-restricted-imports"],
+    "transaction-observation-lifetime": tseslint.plugin.rules["no-restricted-imports"],
+    "workspace-transition-documents": tseslint.plugin.rules["no-restricted-imports"],
+    "content-confirmation": tseslint.plugin.rules["no-restricted-imports"],
+    "independent-source-read": tseslint.plugin.rules["no-restricted-imports"],
+    "phase-lifetime": tseslint.plugin.rules["no-restricted-imports"],
+    "observation-prerequisite": tseslint.plugin.rules["no-restricted-imports"],
+    "observation-bootstrap": tseslint.plugin.rules["no-restricted-imports"],
+    "preparation-resource": tseslint.plugin.rules["no-restricted-imports"],
+    "observation-storage": tseslint.plugin.rules["no-restricted-imports"],
+    "observation-model": tseslint.plugin.rules["no-restricted-imports"],
     "no-terminal-control-literals": {
       meta: {
         type: "problem",
@@ -740,6 +758,30 @@ const testPurposeFiles = [
   "**/*.spec.mts",
 ];
 
+// Workspace-state exposes admission and integrity ports to their domain owners.
+const observationOwnerPolicy = (rule, importNames, owners) => ({
+  files: ["{apps,packages}/**/src/**/*.{ts,tsx}"],
+  ignores: [...testPurposeFiles, "**/testing.ts", "**/testing/**", ...owners],
+  plugins: { "axm-policy": axmPolicyPlugin },
+  rules: {
+    [`axm-policy/${rule}`]: [
+      "error",
+      {
+        patterns: [
+          {
+            regex:
+              "(?:^@agentxm/extension-content$|^@agentxm/workspace-kernel/(?:workspace-state|operations|settlement|locations(?:/live)?)$|(?:^|/)(?:(?:workspace-state|operations|locations|settlement)/index|settlement/scope|locations/live|native-authority-roots|initialized-documents|file-versions|admitted-file|directory-listings|transaction-observations|transaction-file-reads|workspace-operations|read-phase|observation-cell|observation-prerequisite|verified-file-reads|syntax)\\.js$)",
+            importNames,
+            allowTypeImports: true,
+            message:
+              "Workspace observation authority belongs to the execution or verification owner.",
+          },
+        ],
+      },
+    ],
+  },
+});
+
 export default [
   ...nxPlugin.configs["flat/base"],
   ...nxPlugin.configs["flat/typescript"],
@@ -1285,6 +1327,215 @@ export default [
       ],
     },
   },
+  {
+    files: ["{apps,packages}/**/src/**/*.{ts,tsx}"],
+    ignores: [
+      ...testPurposeFiles,
+      "**/testing.ts",
+      "**/testing/**",
+      "packages/core/workspace-kernel/src/settlement/**",
+      "packages/core/workspace-kernel/src/workspace-state/live.ts",
+      "packages/core/workspace-kernel/src/workspace-state/workspace/transaction.ts",
+      "packages/core/workspace-kernel/src/planning/plan/resolve-plan.ts",
+      // Bootstrap can run before there is a workspace graph; external publication
+      // supplies an isolated admission directory for the candidate resolver.
+      "packages/core/workspace-features/src/configuration/setup/setup-workspace.ts",
+      "packages/core/workspace-features/src/publishing/publish/use-case.ts",
+    ],
+    plugins: { "axm-policy": axmPolicyPlugin },
+    rules: {
+      "axm-policy/settlement-authority": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "(?:^@agentxm/workspace-kernel/settlement$|/settlement/(?:index|scope)\\.js$)",
+              importNames: [
+                "WorkspaceTransactionScope",
+                "WorkspaceTransactionScopes",
+                "acquireWorkspaceTransition",
+              ],
+              allowTypeImports: true,
+              message:
+                "Run workspace changes through runWorkspaceTransaction or the candidate resolver.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  observationOwnerPolicy(
+    "observation-authority",
+    ["verifyWorkspaceRead", "withLiveWorkspaceObservations"],
+    [
+      "packages/core/workspace-kernel/src/workspace-state/index.ts",
+      "packages/core/workspace-kernel/src/planning/plan/{prepare-candidate,resolve-plan,configured-agent-outcomes}.ts",
+      "packages/core/workspace-kernel/src/reconciliation/rendered-file-cleanup.ts",
+      "packages/core/workspace-kernel/src/projection/instructions/reconciliation.ts",
+      "packages/core/workspace-features/src/authoring/hooks/{export-hook,test-hook}.ts",
+      "packages/core/workspace-features/src/configuration/setup/setup-workspace.ts",
+      "packages/core/workspace-features/src/sync/sync-workspace.ts",
+      "packages/core/workspace-features/src/lifecycle/install/install-extensions.ts",
+    ],
+  ),
+  {
+    files: [
+      "{apps/cli,packages/core/workspace-features,packages/core/extension-kinds}/src/**/*.{ts,tsx}",
+    ],
+    ignores: [
+      ...testPurposeFiles,
+      "**/src/**/test-helpers.ts",
+      "**/__fixtures__/**",
+      "**/__tests__/**",
+      "**/*.type-test.ts",
+      "**/testing/**",
+    ],
+    plugins: { "axm-policy": axmPolicyPlugin },
+    rules: {
+      "axm-policy/observation-model": [
+        "error",
+        {
+          patterns: [
+            {
+              regex:
+                "(?:^@agentxm/workspace-kernel/workspace-state$|/workspace-state(?:/index|/observed/service)\\.js$)",
+              importNames: ["makeWorkspaceReadModel", "WorkspaceReadModelConfig"],
+              allowTypeImports: true,
+              message: "Use the selected workspace readers for this query or preparation.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  observationOwnerPolicy(
+    "observation-prerequisite",
+    ["makeWorkspaceObservationPrerequisite"],
+    [
+      "packages/core/workspace-kernel/src/workspace-state/index.ts",
+      "packages/core/workspace-kernel/src/projection/instructions/instructions.ts",
+    ],
+  ),
+  observationOwnerPolicy(
+    "admitted-file-authority",
+    ["admittedFileContent", "makeTransactionObservationTable", "selectedFileTextMatches"],
+    [
+      "packages/core/workspace-kernel/src/locations/{index,admitted-file,container-receipts,workspace-markers}.ts",
+      "packages/core/workspace-kernel/src/settlement/{context,path-state}.ts",
+      "packages/core/workspace-kernel/src/workspace-state/workspace/{transaction,transaction-file-reads}.ts",
+    ],
+  ),
+  observationOwnerPolicy(
+    "native-root-selection",
+    ["NativeRootCaptureTiming", "prepareNativeAuthorityRoots", "selectedWorkspaceNativeRoots"],
+    [
+      "apps/cli/src/runtime.ts",
+      "packages/core/workspace-kernel/src/locations/{index,live,native-authority-roots}.ts",
+      "packages/core/workspace-kernel/src/settlement/{index,scope,live}.ts",
+      "packages/core/workspace-kernel/src/projection/native-insertion-receipts.ts",
+    ],
+  ),
+  observationOwnerPolicy(
+    "published-package-selection",
+    ["selectPublishedPackage", "withPublishedPackageReads", "readPublishedPackageDirectory"],
+    [
+      "packages/core/workspace-kernel/src/workspace-state/index.ts",
+      "packages/core/workspace-kernel/src/workspace-state/workspace/observation-read-view.ts",
+      "packages/core/workspace-kernel/src/materialization/acquire-canonical.ts",
+      "packages/core/workspace-kernel/src/reconciliation/extensions/operations.ts",
+    ],
+  ),
+  observationOwnerPolicy(
+    "workspace-transition-documents",
+    ["withHeldWorkspaceDocuments"],
+    [
+      "packages/core/workspace-kernel/src/locations/index.ts",
+      "packages/core/workspace-kernel/src/planning/plan/resolve-plan.ts",
+    ],
+  ),
+  observationOwnerPolicy(
+    "directory-read-lifetime",
+    ["withWorkspaceDirectoryReads"],
+    [
+      "packages/core/workspace-kernel/src/locations/index.ts",
+      "packages/core/workspace-kernel/src/workspace-state/workspace/read-view.ts",
+    ],
+  ),
+  observationOwnerPolicy(
+    "transaction-observation-lifetime",
+    ["withTransactionObservations"],
+    [
+      "packages/core/workspace-kernel/src/locations/index.ts",
+      "packages/core/workspace-kernel/src/settlement/live.ts",
+    ],
+  ),
+  observationOwnerPolicy(
+    "observation-bootstrap",
+    [
+      "makeInitializedDocuments",
+      "initializedDocuments",
+      "initializedSettings",
+      "ReadableFileVersions",
+      "ReadableFileVersionsLive",
+    ],
+    [
+      "apps/cli/src/runtime.ts",
+      "packages/core/workspace-kernel/src/locations/{index,live,admitted-file,directory-listings,selected-directory-links,workspace-markers}.ts",
+      "packages/core/workspace-kernel/src/workspace-state/live.ts",
+      "packages/core/workspace-kernel/src/workspace-state/workspace/{location,read-view,verified-file-reads}.ts",
+    ],
+  ),
+  observationOwnerPolicy(
+    "preparation-resource",
+    ["makePreparationResource"],
+    [
+      "packages/core/workspace-kernel/src/workspace-state/index.ts",
+      "packages/core/workspace-kernel/src/workspace-state/workspace/read-view.ts",
+      "packages/core/workspace-kernel/src/sources/providers/registry/prepared-package.ts",
+    ],
+  ),
+  observationOwnerPolicy(
+    "observation-storage",
+    ["makeReadCellTable"],
+    [
+      "packages/core/workspace-kernel/src/operations/index.ts",
+      "packages/core/workspace-kernel/src/workspace-state/workspace/{desired-state-reader,observation-read-view,read-view,verified-file-reads}.ts",
+      "packages/core/workspace-kernel/src/agent-adapters/native-config-syntax.ts",
+      "packages/core/workspace-kernel/src/projection/instructions/instructions.ts",
+    ],
+  ),
+  observationOwnerPolicy(
+    "content-confirmation",
+    ["withContentRequest", "makeContentEvidence", "makeVerifiedFileReader"],
+    [
+      "packages/core/workspace-kernel/src/workspace-state/workspace/{observation-read-view,read-view,verified-file-reads}.ts",
+    ],
+  ),
+  observationOwnerPolicy(
+    "independent-source-read",
+    ["readWorkspaceSourceBytes"],
+    [
+      "packages/core/workspace-kernel/src/workspace-state/index.ts",
+      "packages/core/workspace-features/src/knowledge-query/knowledge-capture.ts",
+    ],
+  ),
+  observationOwnerPolicy(
+    "phase-lifetime",
+    [
+      "independentWorkspaceReads",
+      "withPreparationResources",
+      "CurrentObservationScope",
+      "LiveWorkspaceValues",
+      "CurrentWorkspaceReadPhase",
+      "CurrentContentRequest",
+      "CurrentContentSyntax",
+    ],
+    [
+      "packages/core/extension-content/src/{index,content/frontmatter,content/syntax}.ts",
+      "packages/core/workspace-kernel/src/operations/index.ts",
+      "packages/core/workspace-kernel/src/workspace-state/workspace/{read-view,transaction,transaction-file-reads,test-stubs,observation-read-view}.ts",
+    ],
+  ),
   {
     // Closure settlement is transition planning's alone: every plan unit is
     // one semantic closure that operations settles or rolls back at its

@@ -5,6 +5,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
+import * as Layer from "effect/Layer";
+import { FileSystemRecorder, layerRecordingFileSystem } from "@agentxm/test-support";
 
 import { ForkPackageInvalid } from "./authored-package-errors.js";
 import { extensionName, handle } from "./test-helpers.js";
@@ -24,6 +26,46 @@ describe("forkExtensionPackage", () => {
   afterEach(() => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
+
+  it.effect("validates and copies a regular source manifest with one physical content read", () =>
+    Effect.gen(function* () {
+      fs.mkdirSync(sourceDir);
+      const source = path.join(sourceDir, "skill.json");
+      fs.writeFileSync(
+        source,
+        JSON.stringify({
+          owner: "@source",
+          type: "skill",
+          name: "review",
+          version: "4.2.0",
+          description: "original",
+        }),
+      );
+      const recorder = yield* FileSystemRecorder;
+      const converted = yield* forkExtensionPackage({
+        sourceDir,
+        targetDir,
+        sourceIdentity: {
+          owner: handle("@source"),
+          type: "skill",
+          name: extensionName("review"),
+          version: "4.2.0",
+        },
+        target: { owner: handle("@target"), type: "skill", name: extensionName("review-plus") },
+      });
+      expect(recorder.contentReads(source)).toBe(1);
+      expect(recorder.calls({ path: source, method: "open" })).toHaveLength(0);
+      expect(JSON.parse(converted)).toMatchObject({
+        owner: "@target",
+        name: "review-plus",
+        version: "0.1.0",
+        description: "original",
+      });
+      expect(fs.readFileSync(path.join(targetDir, "skill.json"), "utf8")).toBe(converted);
+    }).pipe(
+      Effect.provide(Layer.merge(NodeServices.layer, layerRecordingFileSystem(NodeServices.layer))),
+    ),
+  );
 
   it.effect("refuses a link that escapes the package root", () =>
     Effect.gen(function* () {

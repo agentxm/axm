@@ -1,4 +1,7 @@
-import { withInspectionReadView } from "../read-view.js";
+import {
+  type WorkspaceOperations,
+  workspaceQuery,
+} from "@agentxm/workspace-kernel/workspace-state";
 /**
  * What one extension type's inventory means.
  *
@@ -126,7 +129,7 @@ export const listSkills = Effect.fn("Inspection.listSkills")(function* (request:
     })),
     rows,
   });
-}, withInspectionReadView);
+}, workspaceQuery);
 
 /** Subagents: an empty agent list means every configured agent receives it. */
 export const listSubagents = Effect.fn("Inspection.listSubagents")(function* (request: {
@@ -134,7 +137,7 @@ export const listSubagents = Effect.fn("Inspection.listSubagents")(function* (re
 }) {
   const inventory = yield* inventoryFor("subagent", request.agents ?? []);
   return yield* withListDocument({ inventory, rows: inventory.items.map(baseRow) });
-}, withInspectionReadView);
+}, workspaceQuery);
 
 const sourcedRows = (
   inventory: ExtensionInventory,
@@ -168,7 +171,7 @@ export const listRules = Effect.fn("Inspection.listRules")(function* (request: {
   const configured = yield* settings.entries("rule");
   const locked = yield* lockfile.entries("rule");
   return yield* withListDocument(sourcedRows(inventory, configured, locked));
-}, withInspectionReadView);
+}, workspaceQuery);
 
 /** Hooks consume the resolved per-agent outcomes carried by inventory rows. */
 export const listHooks = Effect.fn("Inspection.listHooks")(function* (request: {
@@ -180,7 +183,7 @@ export const listHooks = Effect.fn("Inspection.listHooks")(function* (request: {
   const configured = yield* settings.entries("hook");
   const locked = yield* lockfile.entries("hook");
   return yield* withListDocument(sourcedRows(inventory, configured, locked));
-}, withInspectionReadView);
+}, workspaceQuery);
 
 /**
  * Packs: the owner comes from the accepted entry, then the source-qualified
@@ -220,7 +223,7 @@ export const listPacks = Effect.fn("Inspection.listPacks")(function* (request: {
     }),
     rows,
   });
-}, withInspectionReadView);
+}, workspaceQuery);
 
 /** MCP servers: the inventory join plus the projection's per-agent drift facts. */
 // The MCP inventory is the one per-type list that reads native agent
@@ -232,6 +235,7 @@ export const listMcpServers: (request: {
 }) => Effect.Effect<
   TypeListResult<McpServerListRow, McpServerListQueryResult>,
   WorkspaceStateReadFailure | McpInspectionError,
+  | WorkspaceOperations
   | FileSystem.FileSystem
   | Path.Path
   | WorkspaceRecords
@@ -280,6 +284,6 @@ export const listMcpServers: (request: {
   });
   const document = yield* buildInventoryDocument(augmented);
   return { inventory: augmented, rows, document: mcpServerListDocument({ document, rows }) };
-}, withInspectionReadView);
+}, workspaceQuery);
 
 export type { McpServerListRow };

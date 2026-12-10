@@ -24,7 +24,12 @@ import type * as PlatformError from "effect/PlatformError";
 import { simpleGit, type SimpleGit, type SimpleGitOptions } from "simple-git";
 
 import { GitOperationFailed, type GitOperation } from "../errors.js";
-import { inheritedGitEnvironment } from "../../acquisition/index.js";
+import { observeGitRemoteRefs, type GitRemoteRefs } from "../shared-acquisitions.js";
+import { makeWorkspaceObservation } from "../../operations/index.js";
+import {
+  selectedGitTransportFingerprint,
+  inheritedGitEnvironment,
+} from "../../acquisition/index.js";
 
 // -----------------------------------------------------------------------------
 // Internal Helpers
@@ -115,6 +120,20 @@ const mapGitError =
     });
   };
 
+/** Read policy before acquiring scratch storage or returning a previously selected Git resource. */
+export const requireGitExecution = (operation: GitOperation) =>
+  Effect.flatMap(NetworkDisabled, (offline) =>
+    offline
+      ? Effect.fail(
+          new GitOperationFailed({
+            operation,
+            detail:
+              "network-required: --offline refuses Git execution without enforced network isolation.",
+          }),
+        )
+      : Effect.void,
+  );
+
 /**
  * Refuse unisolated Git execution offline and interrupt children that stop responding.
  *
@@ -130,17 +149,8 @@ export const withGitOperationBoundary =
   <A, R>(
     effect: Effect.Effect<A, GitOperationFailed, R>,
   ): Effect.Effect<A, GitOperationFailed, R> =>
-    Effect.flatMap(NetworkDisabled, (offline) =>
-      offline
-        ? Effect.fail(
-            new GitOperationFailed({
-              operation,
-              detail:
-                "network-required: --offline refuses Git execution without enforced network isolation.",
-            }),
-          )
-        : effect,
-    ).pipe(
+    requireGitExecution(operation).pipe(
+      Effect.andThen(effect),
       Effect.timeoutOrElse({
         duration,
         orElse: () =>
@@ -318,36 +328,48 @@ export const shallowFetchCommit = Effect.fn("Git.shallowFetchCommit")(function* 
   });
 }, withGitOperationBoundary("fetch-commit"));
 
-/** Remote branch and tag names advertised by a Git repository. */
-export interface GitRemoteRefs {
-  readonly branches: ReadonlyArray<string>;
-  readonly tags: ReadonlyArray<string>;
-}
+const observeRemoteUrl = makeWorkspaceObservation<Option.Option<string>, GitOperationFailed>();
+const observeExactTag = makeWorkspaceObservation<Option.Option<string>, GitOperationFailed>();
 
 const parseRemoteRefs = (output: string): GitRemoteRefs => {
-  const branches = new Set<string>();
+  const branches = new Map<string, string>();
   const tags = new Set<string>();
+  let head: string | undefined;
+  const isObjectId = Schema.is(GitObjectIdSchema);
   for (const line of output.split("\n")) {
-    const ref = line.trim().split(/\s+/u).at(1);
-    if (ref?.startsWith("refs/heads/")) branches.add(ref.slice("refs/heads/".length));
-    if (ref?.startsWith("refs/tags/")) {
+    const [objectId, ref] = line.trim().split(/\s+/u);
+    if (!isObjectId(objectId) || ref === undefined) continue;
+    if (ref === "HEAD") head = objectId;
+    else if (ref.startsWith("refs/heads/")) branches.set(ref.slice("refs/heads/".length), objectId);
+    else if (ref.startsWith("refs/tags/"))
       tags.add(ref.slice("refs/tags/".length).replace(/\^\{\}$/u, ""));
-    }
   }
-  return { branches: [...branches], tags: [...tags] };
+  return Object.freeze({
+    ...(head === undefined ? {} : { head }),
+    branches: Object.freeze(Object.fromEntries(branches)),
+    tags: Object.freeze([...tags]),
+  });
 };
 
 /** List the remote's advertised branches and tags without cloning it. */
 export const listRemoteRefs = Effect.fn("Git.listRemoteRefs")(function* (url: string) {
   const path = yield* Path.Path;
-  return yield* withGitRequestPermit(
+  const listing = withGitRequestPermit(
     url,
     Effect.tryPromise({
       try: (signal) =>
-        createGit(path.resolve("."), signal).raw(["ls-remote", "--heads", "--tags", url]),
+        createGit(path.resolve("."), signal).raw([
+          "ls-remote",
+          "--",
+          url,
+          "HEAD",
+          "refs/heads/*",
+          "refs/tags/*",
+        ]),
       catch: mapGitError("list-remote-refs", `Failed to list remote Git refs from ${url}`),
     }).pipe(Effect.map(parseRemoteRefs)),
   );
+  return yield* observeGitRemoteRefs(url, path.resolve("."), listing);
 }, withGitOperationBoundary("list-remote-refs"));
 
 /** Read one configured remote URL from a local repository. */
@@ -360,7 +382,15 @@ export const getRemoteUrl = (repoPath: string, remoteName: string) =>
       return url === undefined || url.length === 0 ? Option.none<string>() : Option.some(url);
     },
     catch: mapGitError("get-remote-url", `Failed to read Git remote '${remoteName}'`),
-  }).pipe(withGitOperationBoundary("get-remote-url"), Effect.withSpan("Git.getRemoteUrl"));
+  }).pipe(
+    Effect.map((value) => Object.freeze(value)),
+    (load) =>
+      Effect.flatMap(selectedGitTransportFingerprint, (fingerprint) =>
+        observeRemoteUrl(JSON.stringify([repoPath, remoteName, fingerprint]), load),
+      ),
+    withGitOperationBoundary("get-remote-url"),
+    Effect.withSpan("Git.getRemoteUrl"),
+  );
 
 /** Get the immutable commit checked out at HEAD. */
 export const getCommitSha = (repoPath: string) =>
@@ -381,7 +411,15 @@ export const getExactTag = (repoPath: string) =>
       return tags.length === 1 ? Option.some(tags[0] ?? "") : Option.none<string>();
     },
     catch: mapGitError("get-exact-tag", "Failed to read the tag at the checked-out commit"),
-  }).pipe(withGitOperationBoundary("get-exact-tag"), Effect.withSpan("Git.getExactTag"));
+  }).pipe(
+    Effect.map((value) => Object.freeze(value)),
+    (load) =>
+      Effect.flatMap(selectedGitTransportFingerprint, (fingerprint) =>
+        observeExactTag(JSON.stringify([repoPath, fingerprint]), load),
+      ),
+    withGitOperationBoundary("get-exact-tag"),
+    Effect.withSpan("Git.getExactTag"),
+  );
 
 /**
  * Get the git tree SHA for a path within a repository.

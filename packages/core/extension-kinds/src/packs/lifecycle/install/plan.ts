@@ -44,8 +44,7 @@ import {
   desiredReachability,
   usableAcceptedCanonical,
   capturedManifestFor,
-  acceptedCanonicalObservation,
-  removableAcceptedCanonicalPath,
+  acceptedCanonicalOwnership,
   desiredMcpSourceKey,
   McpSourceKey,
   type DesiredStateGraph,
@@ -117,7 +116,7 @@ import {
   type PackGraphSelectionRequest,
   type ScannedMemberManifest,
 } from "../../install/graph-selection.js";
-import { sourceRefContentKey } from "@agentxm/workspace-kernel/acquisition";
+import { observeSourceRefContentKey } from "@agentxm/workspace-kernel/acquisition";
 
 /** One pack graph transition and the policy that governs it. */
 export interface PackInstallIntent extends PackGraphSelectionRequest {
@@ -1096,22 +1095,24 @@ export const planPackInstall: (
                 cause,
               }),
             ),
-            Effect.map((canonical): AcceptedContentObservation =>
-              Object.freeze({
-                ...target,
-                ...(Option.isSome(canonical)
-                  ? {
-                      usable: Object.freeze({
-                        path: canonical.value.observation.path,
-                        contentKey: sourceRefContentKey(canonical.value.ref),
-                      }),
-                    }
-                  : {}),
+            Effect.flatMap((canonical) =>
+              Effect.gen(function* (): Effect.fn.Return<AcceptedContentObservation> {
+                return Object.freeze({
+                  ...target,
+                  ...(Option.isSome(canonical)
+                    ? {
+                        usable: Object.freeze({
+                          path: canonical.value.observation.path,
+                          contentKey: yield* observeSourceRefContentKey(canonical.value.ref),
+                        }),
+                      }
+                    : {}),
+                });
               }),
             ),
           ));
         return observed.usable !== undefined &&
-          observed.usable.contentKey === sourceRefContentKey(ref)
+          observed.usable.contentKey === (yield* observeSourceRefContentKey(ref))
           ? { ref: undefined, observed }
           : { ref, observed };
       }),
@@ -1163,8 +1164,8 @@ export const planPackInstall: (
     for (const { target } of droppedTargets) {
       if (target.type !== "hook" && target.type !== "mcp-server") continue;
       if (target.type === "mcp-server" && sharesMcpSource(graph, target.name)) continue;
-      const packageRoot = removableAcceptedCanonicalPath(
-        yield* acceptedCanonicalObservation({ type: target.type, name: target.name }).pipe(
+      const packageRoot = Option.getOrUndefined(
+        yield* acceptedCanonicalOwnership({ type: target.type, name: target.name }).pipe(
           Effect.mapError((cause) =>
             installRefused({
               category: "internal",
@@ -1173,13 +1174,13 @@ export const planPackInstall: (
             }),
           ),
         ),
-      );
-      if (Option.isNone(packageRoot)) continue;
+      )?.removablePath;
+      if (packageRoot === undefined) continue;
       const retained = yield* nativePackageReferences({
         workspaceRoot: location.baseDir,
         nativeDirectoryInputs: location.nativeDirectoryInputs,
         scope: location.scope,
-        packageRoot: packageRoot.value,
+        packageRoot,
       }).pipe(
         Effect.mapError((cause) =>
           installRefused({

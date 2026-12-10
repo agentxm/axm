@@ -1,4 +1,7 @@
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { makeRecordingFileSystem } from "@agentxm/test-support";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
@@ -33,6 +36,67 @@ describe("Lint normalization preview", () => {
   });
 
   it.effect(
+    "probes only enabled instructions before sharing lint inputs and observes a later disabled configuration",
+    () => {
+      const workspace = makeOfficialAxmSkillWorkspace("official-compatible", {
+        settings: {
+          agents: ["claude-code"],
+          instructionFiles: { fileName: "AGENTS.md", gitignoreAliases: false },
+        },
+        files: { "AGENTS.md": "# Project\n", ".claude/settings.json": "{}" },
+      });
+      cleanups.push(workspace.cleanup);
+      const selection = projectSelection(workspace, true);
+      return Effect.gen(function* () {
+        const { fileSystem, recording } = makeRecordingFileSystem(yield* FileSystem.FileSystem);
+        return yield* Effect.gen(function* () {
+          const preview = LintWorkspace.fix(selection, { strict: false, preview: true });
+          recording.reset();
+          const enabled = yield* preview;
+          expect(enabled.document.normalization?.changes).toContainEqual({
+            path: workspace.root + "/CLAUDE.md",
+            change: "created",
+          });
+          const reads = () => [
+            recording.contentReads(workspace.root + "/axm.lock"),
+            recording.contentReads(workspace.root + "/.claude/settings.json"),
+          ];
+          const probes = () =>
+            recording
+              .calls({ method: "symlink" })
+              .filter((c) => c.path.includes(".axm-instructions-symlink-probe-")).length;
+          const rootListings = () => {
+            const calls = recording.calls();
+            const firstLock = calls.findIndex(
+              (c) => c.path === workspace.root + "/axm.lock" && c.method === "readFile",
+            );
+            expect(firstLock).toBeGreaterThanOrEqual(0);
+            return calls
+              .slice(firstLock + 1)
+              .filter(
+                (c) =>
+                  c.path === workspace.root &&
+                  (c.method === "readDirectory" || c.method === "readDirectoryEntries"),
+              )
+              .map((c) => c.method);
+          };
+          expect(probes()).toBe(1);
+          expect(reads()).toEqual([1, 1]);
+          expect(rootListings()).toEqual(["readDirectoryEntries"]);
+          workspace.writeSettings({ agents: ["claude-code"], instructionFiles: false });
+          recording.reset();
+          const disabled = yield* preview;
+          expect(disabled.document.normalization?.changes).toEqual([]);
+          expect(probes()).toBe(0);
+          expect(reads()).toEqual([1, 1]);
+          expect(rootListings()).toEqual(["readDirectory"]);
+          expect(workspace.exists("CLAUDE.md")).toBe(false);
+        }).pipe(Effect.provide(lintServices(workspace, fileSystem)));
+      }).pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+
+  it.effect(
     "reports the missing alias, preserves every file, then applies only normalization",
     () => {
       const workspace = makeOfficialAxmSkillWorkspace("official-compatible", {
@@ -49,6 +113,7 @@ describe("Lint normalization preview", () => {
         authorityContext: () => Effect.die("Unexpected Registry authority lookup"),
         withReadPhase: <A, E, R>(effect: Effect.Effect<A, E, R>) => effect,
         invalidateReadPhase: Effect.void,
+        resumeReadPhase: Effect.void,
         forEndpoint: () => Effect.die("Lint normalization accessed a registry"),
         lifecycle: () => Effect.die("Lint normalization managed a registry"),
         wire: () => Effect.die("Lint normalization authenticated with a registry"),

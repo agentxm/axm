@@ -1,4 +1,4 @@
-import { withInspectionReadView } from "../read-view.js";
+import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 /**
  * The cross-type extension inventory behind `axm list`.
  *
@@ -165,5 +165,5 @@ export const ListExtensions = {
       },
       items: documentItems,
     } satisfies ListExtensionsResult;
-  }, withInspectionReadView),
+  }, workspaceQuery),
 };

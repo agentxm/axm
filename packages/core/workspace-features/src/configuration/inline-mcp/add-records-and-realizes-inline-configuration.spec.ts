@@ -48,7 +48,7 @@ interface InlineAddRow {
 // One row per transport; each also carries the inputs that transport can name.
 const inlineAddRows: ReadonlyArray<InlineAddRow> = [
   {
-    label: "a command server with named environment inputs",
+    label: "a command server with named environment",
     command: "node",
     args: ["server.js"],
     env: ["CONTEXT_TOKEN", "MODE=review"],
@@ -65,7 +65,7 @@ const inlineAddRows: ReadonlyArray<InlineAddRow> = [
     },
   },
   {
-    label: "a remote server with repeated header inputs",
+    label: "a remote server with repeated headers",
     url: "https://example.test/mcp",
     headers: ["X-Workspace=review-team"],
     headerEnv: ["Authorization=CONTEXT_TOKEN"],

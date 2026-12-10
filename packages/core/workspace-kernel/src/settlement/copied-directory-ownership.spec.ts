@@ -1,8 +1,12 @@
+import { retireCopiedDirectory } from "./index.js";
+import { CanonicalNativePathLive } from "../locations/live.js";
+import * as Layer from "effect/Layer";
+import * as PlatformError from "effect/PlatformError";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
-import * as NodeServices from "@effect/platform-node/NodeServices";
+import { NativePlatformTest } from "../locations/testing.js";
 import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import {
@@ -11,9 +15,8 @@ import {
   copiedDirectoryCanReplaceWith,
   copiedDirectoryIsCurrent,
   readCopiedDirectory,
-  retireCopiedDirectory,
   resolveNativeReferent,
-} from "./index.js";
+} from "../locations/index.js";
 
 export const specification = defineSpecification({
   requirement: "workspace/native-locations/copied-directory-ownership",
@@ -54,7 +57,7 @@ describe("Bounded copied projection ownership", () => {
       expect(Option.isSome(yield* readCopiedDirectory(copy))).toBe(true);
       expect(yield* retireCopiedDirectory(copy)).toBe(true);
       expect(yield* fs.exists(copy)).toBe(false);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 
   it.effect("preserves foreign children and modified owned files", () =>
@@ -68,7 +71,7 @@ describe("Bounded copied projection ownership", () => {
         "echo personal\n",
       );
       expect(yield* fs.exists(path.join(copy, "scripts", "run.sh"))).toBe(false);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 
   it.effect("rejects a transplanted receipt on a replacement directory", () =>
@@ -80,7 +83,7 @@ describe("Bounded copied projection ownership", () => {
       expect(Option.isNone(yield* readCopiedDirectory(copy))).toBe(true);
       expect(yield* retireCopiedDirectory(copy)).toBe(false);
       expect(yield* fs.readFileString(path.join(copy, "SKILL.md"))).toBe("# Replacement\n");
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 
   it.effect("preserves a replaced file even when its bytes are identical", () =>
@@ -91,7 +94,7 @@ describe("Bounded copied projection ownership", () => {
       yield* fs.writeFileString(file, "# Owned skill\n");
       yield* retireCopiedDirectory(copy);
       expect(yield* fs.readFileString(file)).toBe("# Owned skill\n");
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
   it.effect(
     "keeps management evidence outside authored files and retires only unchanged links",
@@ -126,7 +129,7 @@ describe("Bounded copied projection ownership", () => {
         expect(yield* fs.readLink(path.join(copy, "modified"))).toBe("target");
         expect(yield* fs.readDirectory(copy)).toEqual(["modified"]);
         expect(yield* fs.exists(yield* copiedDirectoryReceiptPath(copy))).toBe(false);
-      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 
   it.effect("refuses an occupied management sibling without changing it", () =>
@@ -137,6 +140,45 @@ describe("Bounded copied projection ownership", () => {
       const refused = yield* captureCopiedDirectory(copy, "replacement").pipe(Effect.flip);
       expect(refused._tag).toBe("NativeLocationError");
       expect(yield* fs.readFileString(receiptPath)).toBe(before);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+});
+
+describe("copied link identity failures", () => {
+  it.effect("preserves a dangling owned link when current identity cannot be proven", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs
+        .makeTempDirectoryScoped({ prefix: "axm-copy-identity-" })
+        .pipe(Effect.flatMap(resolveNativeReferent));
+      const copy = path.join(root, "copy");
+      const link = path.join(copy, "link");
+      yield* fs.makeDirectory(copy);
+      yield* fs.symlink("missing", link);
+      const denied = PlatformError.systemError({
+        _tag: "PermissionDenied",
+        module: "FileSystem",
+        method: "lstat",
+        pathOrDescriptor: link,
+      });
+      const deniedFs = {
+        ...fs,
+        lstat: (target) => (target === link ? Effect.fail(denied) : fs.lstat(target)),
+      } satisfies FileSystem.FileSystem;
+      expect(Option.isSome(yield* captureCopiedDirectory(copy, copy))).toBe(true);
+      const receipt = yield* readCopiedDirectory(copy);
+      if (Option.isNone(receipt)) return yield* Effect.die("the fixture copy has a receipt");
+      yield* Effect.gen(function* () {
+        expect(yield* copiedDirectoryCanReplaceWith(copy, receipt.value)).toBe(false);
+        expect(yield* copiedDirectoryIsCurrent(copy, copy)).toBe(false);
+        expect(yield* retireCopiedDirectory(copy)).toBe(true);
+      }).pipe(Effect.provideService(FileSystem.FileSystem, deniedFs));
+      expect(yield* fs.readLink(link)).toBe("missing");
+      expect(yield* fs.readDirectory(copy)).toEqual(["link"]);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(Layer.provideMerge(CanonicalNativePathLive, NativePlatformTest)),
+    ),
   );
 });

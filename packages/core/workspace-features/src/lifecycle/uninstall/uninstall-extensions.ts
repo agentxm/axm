@@ -14,7 +14,6 @@ import type { PlanSources } from "@agentxm/workspace-kernel/planning";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
-import * as Result from "effect/Result";
 import {
   proposeDesiredState,
   prepareUninstallArtifact,
@@ -32,17 +31,13 @@ import {
   WorkspaceInvariantFacts,
   captureAgentOutputAuthority,
   expectedProjectionNames,
-  freezeProjectionFacts,
   observeAgentOutputs,
-  type AgentOutputAuthority,
-  type AgentOutputInventory,
-  type AgentOutputObservation,
 } from "@agentxm/workspace-kernel/projection";
 import {
   AcceptedResolutionWriter,
   SettingsReader,
   WorkspaceLocation,
-  withWorkspaceReadView,
+  prepareWorkspaceRead,
   type CanonicalObservationStatus,
 } from "@agentxm/workspace-kernel/workspace-state";
 
@@ -230,50 +225,6 @@ const planForType = (
 // prepare
 // -----------------------------------------------------------------------------
 
-/**
- * Independent copies of one native output observation, so every consumer a
- * preparation hands it to holds its own arrays, sets and records.
- */
-const copyAgentOutputAuthority = (authority: AgentOutputAuthority): AgentOutputAuthority => ({
-  expectedHooks: authority.expectedHooks.map((hook) => ({ ...hook })),
-  expectedRegions: {
-    rule: authority.expectedRegions.rule.map((region) => ({ ...region })),
-    knowledge: authority.expectedRegions.knowledge.map((region) => ({ ...region })),
-  },
-  declaredMcpNames: new Set(authority.declaredMcpNames),
-  expectedSkillSources: Object.fromEntries(
-    Object.entries(authority.expectedSkillSources).map(([name, sources]) => [name, [...sources]]),
-  ),
-  expectedSubagentNames: new Set(authority.expectedSubagentNames),
-});
-
-const copyAgentOutputInventory = (inventory: AgentOutputInventory): AgentOutputInventory => {
-  const copyOutput = (output: AgentOutputObservation): AgentOutputObservation => ({
-    ...output,
-    claimantAgentIds: [...output.claimantAgentIds],
-    ...(output.nativeAddress === undefined
-      ? {}
-      : { nativeAddress: structuredClone(output.nativeAddress) }),
-    ...(output.nativeEntry === undefined
-      ? {}
-      : { nativeEntry: Result.map(output.nativeEntry, (entry) => ({ ...entry })) }),
-  });
-  // Residue and footprints name outputs by identity, so they name the copies.
-  const copies = new Map(inventory.outputs.map((output) => [output, copyOutput(output)]));
-  const copyOf = (output: AgentOutputObservation) => copies.get(output) ?? copyOutput(output);
-  return {
-    diagnostics: inventory.diagnostics.map((diagnostic) => ({
-      ...diagnostic,
-      address: structuredClone(diagnostic.address),
-      aliases: [...diagnostic.aliases],
-      claimantAgentIds: [...diagnostic.claimantAgentIds],
-    })),
-    outputs: inventory.outputs.map(copyOf),
-    ownedResidue: inventory.ownedResidue.map(copyOf),
-    unownedFootprints: inventory.unownedFootprints.map(copyOf),
-  };
-};
-
 /** How a planned removal is settled: as its own candidate, or as a composite's child plan. */
 type SealUninstallPlan<Execution> = (
   plan: Plan<PrepareUninstallRequirements>,
@@ -332,37 +283,29 @@ const settleUninstallExtensions: <Execution>(
           (next) => next.type === node.type && next.name === node.name && next.enabled,
         )),
   );
-  // Every removal below is described from this one read phase, so native
-  // output authority, the agent-output inventory and the projection facts are
-  // each observed once, where a description first needs them, and every
-  // consumer receives values of its own. Applying observes live again.
-  const outputAuthority = yield* Effect.cached(captureAgentOutputAuthority());
-  const agentOutputs = yield* Effect.cached(
-    Effect.gen(function* () {
-      const location = yield* WorkspaceLocation;
-      const settings = yield* SettingsReader;
-      const layout = yield* Ref.get(location.layout);
-      // The cleanup's desired agents: no artifact reads which outputs remain desired.
-      const desiredAgentIds = new Set(
-        (yield* (yield* CodingAgentRepository).getMaterializationAgents()).map(({ id }) => id),
-      );
-      const authority = yield* outputAuthority;
-      const inventory = yield* observeAgentOutputs({
-        nativeDirectoryInputs: location.nativeDirectoryInputs,
-        workspaceRoot: location.baseDir,
-        scope: location.scope,
-        desiredAgentIds,
-        expectedNames: expectedProjectionNames(proposal.after),
-        ...authority,
-        authoredSkills: { layout, entries: yield* settings.entries("skill") },
-      });
-      return { authority, inventory };
-    }),
-  );
-  const invariantFacts = yield* WorkspaceInvariantFacts;
-  const projectionFacts = yield* Effect.cached(
-    invariantFacts.projectionFacts.pipe(Effect.map(freezeProjectionFacts)),
-  );
+  // Removal describes the proposed graph while retaining current ownership of its native outputs.
+  const outputAuthority = captureAgentOutputAuthority();
+  const agentOutputs = Effect.gen(function* () {
+    const location = yield* WorkspaceLocation;
+    const settings = yield* SettingsReader;
+    const layout = yield* Ref.get(location.layout);
+    // The cleanup's desired agents: no artifact reads which outputs remain desired.
+    const desiredAgentIds = new Set(
+      (yield* (yield* CodingAgentRepository).getMaterializationAgents()).map(({ id }) => id),
+    );
+    const authority = yield* outputAuthority;
+    const inventory = yield* observeAgentOutputs({
+      nativeDirectoryInputs: location.nativeDirectoryInputs,
+      workspaceRoot: location.baseDir,
+      scope: location.scope,
+      desiredAgentIds,
+      expectedNames: expectedProjectionNames(proposal.after),
+      ...authority,
+      authoredSkills: { layout, entries: yield* settings.entries("skill") },
+    });
+    return { authority, inventory };
+  });
+  const projectionFacts = (yield* WorkspaceInvariantFacts).projectionFacts;
   const removedHookNames = new Set(
     projectionSubjects
       .filter(
@@ -378,7 +321,6 @@ const settleUninstallExtensions: <Execution>(
     removedHookNames.size === 0
       ? []
       : (yield* outputAuthority.pipe(
-          Effect.map(copyAgentOutputAuthority),
           Effect.mapError((cause) =>
             installRefused({
               category: "conflict",
@@ -405,9 +347,7 @@ const settleUninstallExtensions: <Execution>(
           const canonical = planned.canonical?.find((entry) => entry.name === name)?.canonical;
           return prepareUninstallArtifact({ type: leafType, name }, proposal, {
             ...(canonical === undefined ? {} : { canonical }),
-            agentOutputs: agentOutputs.pipe(
-              Effect.map(({ inventory }) => copyAgentOutputInventory(inventory)),
-            ),
+            agentOutputs: agentOutputs.pipe(Effect.map(({ inventory }) => inventory)),
             projectionFacts,
           });
         }).pipe(
@@ -476,8 +416,8 @@ const settleUninstallExtensions: <Execution>(
                       collectCleanupStep({
                         expectedNames: expectedProjectionNames(proposal.after),
                         prepared: {
-                          authority: copyAgentOutputAuthority(authority),
-                          inventory: copyAgentOutputInventory(inventory),
+                          authority,
+                          inventory,
                         },
                         subjects: [{ type: leafType, name: nameFromLabel(step.label) }],
                         adapter: conversion,
@@ -625,7 +565,7 @@ const settleUninstallExtensions: <Execution>(
     planName: plan.name,
     execution,
   } satisfies UninstallExtensionsCandidate<Execution>;
-}, withWorkspaceReadView);
+}, prepareWorkspaceRead("observations"));
 
 /** Settle a removal without writing anything. */
 const prepareUninstallExtensions = (request: UninstallExtensionsRequest) =>

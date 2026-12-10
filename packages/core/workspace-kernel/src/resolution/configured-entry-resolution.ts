@@ -30,7 +30,7 @@ import { printSourceParams } from "@agentxm/extension-model/unstable/sources/pri
 import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
 import type { VersionRange } from "@agentxm/extension-model/unstable/version-constraints";
 import { resolveSource, SourceHostProviders, WorkspaceCatalog } from "../sources/index.js";
-import type { SourceResolutionFailure } from "../sources/index.js";
+import type { SourceFindOptions, SourceResolutionFailure } from "../sources/index.js";
 import {
   acceptedResolutionRef,
   DesiredStateReader,
@@ -360,6 +360,7 @@ const prepareConfiguredEntry = <TType extends ExtensionType>(
   refConstructor: ConfiguredRefConstructor<TType>,
   selectionRange?: Option.Option<VersionRange>,
   classifiedSource?: Source,
+  verifiedHttpSkill?: SourceFindOptions["verifiedHttpSkill"],
 ) =>
   Effect.gen(function* () {
     const expectedType = refConstructor.type;
@@ -485,6 +486,7 @@ const prepareConfiguredEntry = <TType extends ExtensionType>(
               : [name];
       const refs = yield* providers
         .find(discoverySource, {
+          ...(verifiedHttpSkill === undefined ? {} : { verifiedHttpSkill }),
           names: selectedNames,
           type: expectedType,
           owner: requestedOwner,
@@ -558,6 +560,7 @@ const resolveConfiguredEntry = <TType extends ExtensionType>(
   refConstructor: ConfiguredRefConstructor<TType>,
   selectionRange?: Option.Option<VersionRange>,
   classifiedSource?: Source,
+  verifiedHttpSkill?: SourceFindOptions["verifiedHttpSkill"],
 ) =>
   prepareConfiguredEntry(
     name,
@@ -566,6 +569,7 @@ const resolveConfiguredEntry = <TType extends ExtensionType>(
     refConstructor,
     selectionRange,
     classifiedSource,
+    verifiedHttpSkill,
   ).pipe(Effect.flatten);
 
 export const prepareConfiguredPack = (
@@ -589,6 +593,7 @@ export const resolveConfiguredSkill = (
   releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
   selectionRange?: Option.Option<VersionRange>,
   classifiedSource?: Source,
+  verifiedHttpSkill?: SourceFindOptions["verifiedHttpSkill"],
 ) =>
   resolveConfiguredEntry(
     name,
@@ -597,6 +602,7 @@ export const resolveConfiguredSkill = (
     skillRefConstructor,
     selectionRange,
     classifiedSource,
+    verifiedHttpSkill,
   );
 
 export const resolveConfiguredMcpServer = (

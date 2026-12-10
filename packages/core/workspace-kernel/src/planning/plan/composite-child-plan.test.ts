@@ -24,10 +24,11 @@ import { NativePlatformTest } from "../../locations/testing.js";
 import type { ConfiguredAgentOperation, Plan, ReadyJobStep } from "../../operations/index.js";
 import { WorkspaceFileWriteLocksLive } from "../../settlement/live.js";
 import { SourceHostProvidersTest } from "../../sources/testing.js";
-import { ConfiguredAgentOutcomesProvider } from "../../workspace-state/index.js";
+import { ConfiguredAgentOutcomesProvider, workspaceQuery } from "../../workspace-state/index.js";
 import { WorkspaceStateLive } from "../../workspace-state/live.js";
 import { ConfiguredAgentOutcomesProviderTest } from "../../workspace-state/testing.js";
 import { prepareCompositeChildPlan, prepareExecutionCandidate } from "../index.js";
+import { isExecutionCandidateFresh } from "./execution-candidate.js";
 
 /** A plan's data, with every function (step bodies) reduced to a marker. */
 const planData = (plan: Plan<unknown, unknown>): unknown =>
@@ -65,7 +66,7 @@ const workspaceState = (root: string, fileSystem?: FileSystem.FileSystem) => {
   );
   return fileSystem === undefined
     ? state
-    : state.pipe(Layer.provide(Layer.succeed(FileSystem.FileSystem, fileSystem)));
+    : state.pipe(Layer.provideMerge(Layer.succeed(FileSystem.FileSystem, fileSystem)));
 };
 
 const run = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -104,6 +105,57 @@ const planOf = (steps: ReadonlyArray<ReadyJobStep>, extra: Partial<Plan> = {}): 
 });
 
 describe("composite child plans", () => {
+  it.effect.each([false, true])(
+    "ordinary child selection keeps sibling observations and the parent alone seals its files (material: %s)",
+    (hasMaterial) =>
+      run(
+        Effect.gen(function* () {
+          const live = yield* FileSystem.FileSystem;
+          const root = yield* workspace({ "sibling.txt": "shared", "source.txt": "sealed" });
+          const seen: Array<string> = [];
+          const io = FileSystem.make({
+            ...live,
+            readFile: (file) =>
+              live.readFile(file).pipe(
+                Effect.tap((bytes) =>
+                  Effect.sync(() => {
+                    if (file.endsWith("sibling.txt") || file.endsWith("source.txt"))
+                      seen.push(new TextDecoder().decode(bytes));
+                  }),
+                ),
+              ),
+          });
+          const readSibling = Effect.flatMap(FileSystem.FileSystem, (fs) =>
+            fs.readFileString(`${root}/sibling.txt`),
+          );
+          const child = planOf([step()], { materialPaths: hasMaterial ? ["source.txt"] : [] });
+          yield* workspaceQuery(
+            Effect.gen(function* () {
+              expect(yield* readSibling).toBe("shared");
+              const selected = yield* prepareCompositeChildPlan(child);
+              expect(yield* readSibling).toBe("shared");
+              expect(seen).toEqual(["shared"]);
+              const parent = yield* prepareExecutionCandidate(planOf([step()]), {
+                childMaterials: [selected.materials],
+              });
+              expect(parent.materialPaths.some((file) => file.endsWith("/source.txt"))).toBe(
+                hasMaterial,
+              );
+            }),
+          ).pipe(
+            Effect.provide(
+              Layer.mergeAll(
+                workspaceState(root, io),
+                ConfiguredAgentOutcomesProviderTest,
+                SourceHostProvidersTest({}),
+              ),
+            ),
+          );
+          expect(seen).toEqual(hasMaterial ? ["shared", "sealed"] : ["shared"]);
+        }),
+      ),
+  );
+
   it.effect("keep a foreign obstruction's error step", () =>
     run(
       Effect.gen(function* () {
@@ -207,10 +259,10 @@ describe("composite child plans", () => {
           // The review reads the hook from its own captured copy: an edit at
           // that moment lands between the two seals around the review.
           let reviewed = false;
-          const filesystem: FileSystem.FileSystem = {
+          const filesystem = FileSystem.make({
             ...live,
-            readFileString: (target, encoding) =>
-              live.readFileString(target, encoding).pipe(
+            readFile: (target) =>
+              live.readFile(target).pipe(
                 Effect.tap(() =>
                   target.endsWith("hook.json") && target !== manifest
                     ? Effect.gen(function* () {
@@ -220,7 +272,7 @@ describe("composite child plans", () => {
                     : Effect.void,
                 ),
               ),
-          };
+          });
           const hook = decodeExtensionNameSync("audit");
           const ref: HookExtensionRef = {
             type: "hook",
@@ -247,15 +299,14 @@ describe("composite child plans", () => {
             ],
             { name: "Expose audit", materialPaths: [source] },
           );
+          const services = Layer.mergeAll(
+            workspaceState(root, filesystem),
+            ConfiguredAgentOutcomesProviderTest,
+            SourceHostProvidersTest({}),
+          );
           const prepared = yield* prepareCompositeChildPlan(plan).pipe(
             Effect.result,
-            Effect.provide(
-              Layer.mergeAll(
-                workspaceState(root, filesystem),
-                ConfiguredAgentOutcomesProviderTest,
-                SourceHostProvidersTest({}),
-              ),
-            ),
+            Effect.provide(services),
           );
           expect(reviewed).toBe(true);
           if (edit) {
@@ -273,6 +324,17 @@ describe("composite child plans", () => {
                 risk.executionChanges?.some((change) => change.name === "audit"),
             ),
           ).toBe(true);
+          const parent = prepareExecutionCandidate(
+            planOf([step()], { materialPaths: ["another.txt"] }),
+            {
+              childMaterials: [prepared.success.materials],
+            },
+          ).pipe(Effect.provide(services));
+          const sealed = yield* parent;
+          expect(yield* isExecutionCandidateFresh(sealed)).toBe(true);
+          yield* live.writeFileString(script, "changed after the child review");
+          expect(yield* isExecutionCandidateFresh(sealed)).toBe(false);
+          expect((yield* parent.pipe(Effect.flip))._tag).toBe("StaleExecutionCandidate");
         }),
       ),
   );

@@ -157,7 +157,7 @@ const writeCopy = (source: string, target: string) =>
   });
 
 /** One planning inspection. */
-const inspect = Effect.gen(function* () {
+const sourceRef = Effect.gen(function* () {
   const location = yield* WorkspaceLocation;
   const ref = yield* resolveWorkspaceExtensionRef({
     settingsName: NAME,
@@ -167,8 +167,9 @@ const inspect = Effect.gen(function* () {
     scope: location.scope,
   });
   if (ref.type !== "skill") return yield* Effect.die("Expected a skill ref");
-  return yield* skillInstallationFacts.inspect(ref);
+  return ref;
 });
+const inspect = Effect.flatMap(sourceRef, skillInstallationFacts.inspect);
 
 const nativeLocation = (
   inspection: {
@@ -178,6 +179,32 @@ const nativeLocation = (
 ) => inspection.nativeLocations?.find((unit) => unit.address.path === target);
 
 describe("skill install planning of existing directory targets", () => {
+  it.effect("reads the realized file count without resolving its accepted location again", () =>
+    Effect.gen(function* () {
+      const source = writeAuthoredSkill();
+      const ref = yield* sourceRef;
+      const paths = yield* ExtensionPaths;
+      let lookups = 0;
+      const recorded: typeof paths = {
+        ...paths,
+        skillDir: (...args) =>
+          Effect.sync(() => {
+            lookups++;
+          }).pipe(Effect.andThen(paths.skillDir(...args))),
+      };
+      const read = (materializedPath?: string) =>
+        skillInstallationFacts
+          .readContent(ref, materializedPath)
+          .pipe(Effect.provideService(ExtensionPaths, recorded));
+      const standalone = yield* read();
+      expect(lookups).toBe(1);
+      expect(yield* read(source)).toEqual(standalone);
+      nodeFs.writeFileSync(nodePath.join(source, "added.md"), "newly realized");
+      expect(yield* read(source)).toEqual({ fileCount: standalone.fileCount + 1 });
+      expect(lookups).toBe(1);
+    }).pipe(Effect.provide(layer())),
+  );
+
   it.effect("keeps each copied target's own judgement", () =>
     Effect.gen(function* () {
       const source = writeAuthoredSkill();

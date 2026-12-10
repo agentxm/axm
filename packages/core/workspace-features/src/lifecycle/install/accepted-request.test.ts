@@ -48,6 +48,7 @@ const RegistryClientFactoryUnused = Layer.succeed(RegistryClientFactory, {
   authorityContext: () => Effect.die("Unexpected Registry authority lookup"),
   withReadPhase: (effect) => effect,
   invalidateReadPhase: Effect.void,
+  resumeReadPhase: Effect.void,
   forEndpoint: () => Effect.die("Unexpected Registry client"),
   lifecycle: () => Effect.die("Unexpected Registry lifecycle"),
   wire: () => Effect.die("Unexpected Registry authentication"),

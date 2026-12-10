@@ -1,15 +1,27 @@
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
+import { createHash } from "node:crypto";
 import * as nodeFs from "node:fs";
+import { digestAdmittedText } from "../locations/index.js";
 import * as os from "node:os";
 import * as nodePath from "node:path";
 import { pathToFileURL } from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as PlatformError from "effect/PlatformError";
+import { NativePlatformTest } from "../locations/testing.js";
+import {
+  createWorkspaceDirectories,
+  protectSelectedWorkspaceEntry,
+  recordCreatedDirectory,
+} from "../settlement/index.js";
+import { runWorkspaceTransaction, WorkspaceTransactionScopeTest } from "../settlement/testing.js";
 import {
   canonicalMaterializationPaths,
   createCanonicalDirectory,
+  inspectMaterializedPackage,
   materializeExternalPackage,
   materializeExternalPackageWithTreeIntegrity,
   replaceCanonicalDirectory,
@@ -65,6 +77,199 @@ describe("package materialization helpers", () => {
   const run = <A, E>(effect: Effect.Effect<A, E, NodeServices.NodeServices>) =>
     effect.pipe(Effect.provide(NodeServices.layer));
 
+  it.effect(
+    "staging refuses a competing directory created during parent preparation and preserves its bytes",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const canonicalPath = nodePath.join(workspaceRoot, "package");
+        const { stagingPath } = canonicalMaterializationPaths(canonicalPath);
+        const competing = nodePath.join(stagingPath, "competing.txt");
+        const outcome = yield* replaceCanonicalDirectory({
+          baseDir: workspaceRoot,
+          canonicalPath,
+          prepareParents: fs
+            .makeDirectory(stagingPath)
+            .pipe(
+              Effect.andThen(fs.writeFileString(competing, "another writer")),
+              Effect.as(Effect.void),
+            ),
+          populate: (stage) => fs.writeFileString(nodePath.join(stage, "ours"), "candidate"),
+        }).pipe(Effect.result);
+        expect(outcome).toMatchObject({
+          _tag: "Failure",
+          failure: { _tag: "PackageMaterializationFailed", step: "prepare-staging" },
+        });
+        expect(yield* fs.readFileString(competing)).toBe("another writer");
+        expect(yield* fs.exists(nodePath.join(stagingPath, "ours"))).toBe(false);
+        expect(yield* fs.exists(canonicalPath)).toBe(false);
+      }).pipe(Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect(
+    "a newly marked replacement parent refuses the child staging claim after a successful mkdir",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const root = yield* fs.realPath(workspaceRoot);
+        const workspaceDir = nodePath.join(root, ".axm");
+        const parent = nodePath.join(root, "packages");
+        const canonical = nodePath.join(parent, "review");
+        const marker = nodePath.join(parent, "axm.json");
+        const held = nodePath.join(root, "original");
+        let populated = false;
+        const createParent = Effect.gen(function* () {
+          const made = yield* createWorkspaceDirectories({
+            nativeRoot: root,
+            workspaceDir,
+            target: parent,
+            prepare: protectSelectedWorkspaceEntry,
+            record: recordCreatedDirectory,
+          });
+          expect(made.map((directory) => directory.target)).toEqual([parent]);
+          yield* fs.rename(parent, held);
+          yield* fs.makeDirectory(parent);
+          yield* fs.writeFileString(marker, "{}");
+        });
+        const receipt = yield* runWorkspaceTransaction({
+          claimDefaultTargets: false,
+          targets: [],
+          transition: replaceCanonicalDirectory({
+            baseDir: root,
+            canonicalPath: canonical,
+            prepareParents: createParent.pipe(Effect.as(Effect.void)),
+            populate: () =>
+              Effect.sync(() => {
+                populated = true;
+              }),
+          }),
+          validate: () => Effect.void,
+        }).pipe(
+          Effect.result,
+          Effect.provide(
+            WorkspaceTransactionScopeTest({
+              workspaceDir,
+              settingsPath: nodePath.join(root, "axm.json"),
+              lockPath: nodePath.join(root, "axm.lock"),
+            }),
+          ),
+        );
+        expect(receipt._tag).toBe("Failure");
+        expect(populated).toBe(false);
+        expect(yield* fs.readFileString(marker)).toBe("{}");
+        expect(yield* fs.readDirectory(held)).toEqual([]);
+        expect(yield* fs.exists(canonicalMaterializationPaths(canonical).stagingPath)).toBe(false);
+      }).pipe(Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect(
+    "the scaffold primary file supplies its committed digest to an equal render under the same transaction",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const root = yield* fs.realPath(workspaceRoot);
+        const workspaceDir = nodePath.join(root, ".axm");
+        const canonical = nodePath.join(root, "new");
+        const selected = nodePath.join(canonical, "body");
+        const body = "first line\n";
+        const transition = Effect.gen(function* () {
+          yield* createCanonicalDirectory({
+            baseDir: root,
+            canonicalPath: canonical,
+            subject: "sample",
+            requiredFiles: ["body", "other"],
+            publicationReadback: { textDigests: ["body"] },
+            populate: (staging) =>
+              fs
+                .writeFileString(nodePath.join(staging, "body"), body)
+                .pipe(Effect.andThen(fs.writeFileString(nodePath.join(staging, "other"), body))),
+          });
+          const ordinary = Effect.succeed("independent");
+          const current = yield* fs.readFileString(selected);
+          expect(yield* digestAdmittedText(fs, selected, current, ordinary)).toBe(
+            createHash("sha256").update(body).digest("hex"),
+          );
+          expect(yield* digestAdmittedText(fs, selected, "# heading\n" + current, ordinary)).toBe(
+            "independent",
+          );
+          expect(
+            yield* digestAdmittedText(fs, nodePath.join(canonical, "other"), current, ordinary),
+          ).toBe("independent");
+        });
+        yield* runWorkspaceTransaction({
+          claimDefaultTargets: false,
+          targets: [],
+          transition,
+          validate: () => Effect.void,
+        }).pipe(
+          Effect.provide(
+            WorkspaceTransactionScopeTest({
+              workspaceDir,
+              settingsPath: nodePath.join(root, "axm.json"),
+              lockPath: nodePath.join(root, "axm.lock"),
+            }),
+          ),
+        );
+        expect(yield* digestAdmittedText(fs, selected, body, Effect.succeed("retired"))).toBe(
+          "retired",
+        );
+      }).pipe(Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect(
+    "staged validation and integrity share each requested file and retain the validator's refusal on a malformed tree",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const source = nodePath.join(workspaceRoot, "source");
+          const first = nodePath.join(source, "skill.json");
+          const second = nodePath.join(source, "src", "SKILL.md");
+          yield* fs.makeDirectory(nodePath.dirname(second), { recursive: true });
+          yield* fs.writeFileString(first, "{}");
+          yield* fs.writeFileString(second, "first");
+          const files: string[] = [];
+          const observed = {
+            ...fs,
+            readFile: (file: string) =>
+              fs.readFile(file).pipe(Effect.tap(() => Effect.sync(() => files.push(file)))),
+          };
+          const inspect = (expected: string) =>
+            inspectMaterializedPackage(source, {
+              validationFiles: ["skill.json", "src/SKILL.md"],
+              validate: (_, read) =>
+                Effect.gen(function* () {
+                  if (read === undefined)
+                    return yield* new InjectedFailure({
+                      detail: "validation refused malformed source",
+                    });
+                  expect(read.text(first)).toEqual(Option.some("{}"));
+                  expect(read.text(second)).toEqual(Option.some(expected));
+                  expect(read.text(nodePath.join(workspaceRoot, "foreign", "SKILL.md"))).toEqual(
+                    Option.none(),
+                  );
+                }),
+            }).pipe(Effect.provideService(FileSystem.FileSystem, observed));
+          const previous = yield* inspect("first");
+          expect(files.sort()).toEqual([first, second].sort());
+          files.length = 0;
+          yield* fs.writeFileString(second, "other");
+          const changed = yield* inspect("other");
+          expect(changed).not.toBe(previous);
+          expect(files.sort()).toEqual([first, second].sort());
+          yield* fs.symlink(
+            nodePath.join(workspaceRoot, "elsewhere"),
+            nodePath.join(source, "escape"),
+          );
+          const failure = yield* inspect("other").pipe(Effect.flip);
+          expect(failure).toMatchObject({
+            _tag: "InjectedFailure",
+            detail: "validation refused malformed source",
+          });
+        }),
+      ),
+  );
+
   it.effect("re-acquires an edited tree instead of accepting its drift", () =>
     run(
       Effect.gen(function* () {
@@ -118,6 +323,97 @@ describe("package materialization helpers", () => {
         expect(reuse).toEqual(Option.none());
       }),
     ),
+  );
+
+  it.effect.each(["fresh", "replacement", "failed replacement"] as const)(
+    "journals and mutates a canonical backup only when swapping an existing package: %s",
+    (mode) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const root = nodeFs.realpathSync(workspaceRoot);
+        const canonical = nodePath.join(root, "package");
+        const { stagingPath, backupPath } = canonicalMaterializationPaths(canonical);
+        let preimages = 0;
+        let retirements = 0;
+        let removals = 0;
+        let restored = 0;
+        const counted = FileSystem.make({
+          ...fs,
+          lstat: (file) =>
+            Effect.gen(function* () {
+              if (file === backupPath) {
+                const span = yield* Effect.option(Effect.currentSpan);
+                if (
+                  Option.isSome(span) &&
+                  span.value.name === "axm.publish.capture-rollback-preimage"
+                )
+                  preimages++;
+              }
+              return yield* fs.lstat(file);
+            }),
+          rename: (from, to) =>
+            Effect.suspend(() => {
+              if (from === canonical && to === backupPath) retirements++;
+              if (from === backupPath && to === canonical) restored++;
+              if (mode === "failed replacement" && from === stagingPath && to === canonical)
+                return Effect.fail(
+                  PlatformError.badArgument({
+                    module: "FileSystem",
+                    method: "rename",
+                    description: "injected swap failure",
+                  }),
+                );
+              return fs.rename(from, to);
+            }),
+          remove: (file, options) =>
+            Effect.suspend(() => {
+              if (file === backupPath) removals++;
+              return fs.remove(file, options);
+            }),
+        });
+        if (mode !== "fresh") {
+          yield* fs.makeDirectory(canonical);
+          yield* fs.writeFileString(nodePath.join(canonical, "body"), "original");
+        }
+        const tx = WorkspaceTransactionScopeTest({
+          workspaceDir: nodePath.join(root, ".axm"),
+          settingsPath: nodePath.join(root, "axm.json"),
+          lockPath: nodePath.join(root, "axm.lock"),
+        });
+        const result = yield* runWorkspaceTransaction({
+          targets: [],
+          claimDefaultTargets: false,
+          transition: replaceCanonicalDirectory({
+            baseDir: root,
+            canonicalPath: canonical,
+            populate: (stage) =>
+              Effect.gen(function* () {
+                yield* fs.writeFileString(nodePath.join(stage, "body"), "next");
+                if (mode === "fresh") {
+                  yield* fs.makeDirectory(backupPath);
+                  yield* fs.writeFileString(nodePath.join(backupPath, "unrelated"), "foreign");
+                }
+              }),
+          }),
+          validate: () => Effect.void,
+        }).pipe(
+          Effect.result,
+          Effect.provide(tx),
+          Effect.provideService(FileSystem.FileSystem, counted),
+        );
+        expect(result._tag).toBe(mode === "failed replacement" ? "Failure" : "Success");
+        expect(preimages).toBe(mode === "fresh" ? 0 : 1);
+        expect(retirements).toBe(mode === "fresh" ? 0 : 1);
+        expect(restored).toBe(mode === "failed replacement" ? 1 : 0);
+        expect(removals).toBe(mode === "replacement" ? 1 : 0);
+        expect(yield* fs.readFileString(nodePath.join(canonical, "body"))).toBe(
+          mode === "failed replacement" ? "original" : "next",
+        );
+        if (mode === "fresh")
+          expect(yield* fs.readFileString(nodePath.join(backupPath, "unrelated"))).toBe("foreign");
+        else expect(yield* fs.exists(backupPath)).toBe(false);
+        expect(yield* fs.exists(stagingPath)).toBe(false);
+      }).pipe(Effect.provide(NativePlatformTest)),
   );
 
   it.effect("keeps the prior complete tree when staged package validation fails", () =>
@@ -381,6 +677,50 @@ describe("package materialization helpers", () => {
         );
       }),
     ),
+  );
+
+  it.effect(
+    "a self-copy validates its current canonical bytes from the single integrity walk",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const body = nodePath.join(workspaceRoot, "selected");
+          const reads: string[] = [];
+          const port = FileSystem.make({
+            ...fs,
+            readFile: (file) =>
+              fs.readFile(file).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    reads.push(file);
+                  }),
+                ),
+              ),
+          });
+          const acquire = materializeExternalPackageWithTreeIntegrity({
+            baseDir: tempDir,
+            canonicalPath: workspaceRoot,
+            sourceLocation: workspaceRoot,
+            copyFailureCode: "validation",
+            copyFailureDetail: (path) => path,
+            validationFiles: ["selected"],
+            validate: (_, captured) =>
+              captured?.text(body).pipe(Option.contains("valid"))
+                ? Effect.void
+                : Effect.fail(new InjectedFailure({ detail: "refused changed canonical bytes" })),
+          }).pipe(Effect.provideService(FileSystem.FileSystem, port));
+          yield* fs.writeFileString(body, "valid");
+          yield* acquire;
+          expect(reads.splice(0)).toEqual([body]);
+          yield* fs.writeFileString(body, "other");
+          expect(yield* acquire.pipe(Effect.flip)).toMatchObject({
+            detail: "refused changed canonical bytes",
+          });
+          expect(reads).toEqual([body]);
+          expect(yield* fs.readFileString(body)).toBe("other");
+        }),
+      ),
   );
 
   it.effect("reuses accepted external canonical content until refresh is forced", () =>

@@ -32,16 +32,16 @@ import {
   type Plan,
   type PlanExecution,
   type PlannedJobStep,
-  type OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
 import {
   prepareExecutionCandidate,
   resolveExecutionCandidate,
+  type ExecutionCandidate,
   type PlanResolutionFailure,
 } from "@agentxm/workspace-kernel/planning";
 import {
-  withWorkspaceReadView,
-  type WorkspaceStateReadFailure,
+  type WorkspaceOperations,
+  prepareWorkspaceRead,
   ConfiguredAgentOutcomesProvider,
   LockfileReader,
   SettingsReader,
@@ -51,7 +51,10 @@ import {
   WorkspaceRecords,
   settingsDisplayPath,
 } from "@agentxm/workspace-kernel/workspace-state";
-import { FootprintRecorder, WorkspaceTransactionScope } from "@agentxm/workspace-kernel/settlement";
+import {
+  FootprintRecorder,
+  type WorkspaceTransactionScope,
+} from "@agentxm/workspace-kernel/settlement";
 
 import { workspaceChangeFailedToStepFailure } from "../errors.js";
 import {
@@ -72,6 +75,7 @@ export interface AdoptMcpServersCandidate {
   readonly preflight: McpAdoptionPreflight;
   readonly scope: WorkspaceScope;
   readonly nativeLocations: ReadonlyArray<NativeLocationOutcome>;
+  readonly execution: ExecutionCandidate<AdoptMcpServersRequirements>;
 }
 
 /**
@@ -122,37 +126,6 @@ const classifyNativeMcpServers = (names: ReadonlyArray<string>) =>
     };
   });
 
-/**
- * Discover and classify every unmanaged MCP server the configured agents and
- * the workspace itself declare. Nothing is written; the candidate names the
- * servers that can be adopted, the ones that conflict, and the ones skipped.
- */
-const prepareAdoptMcpServers = (
-  names: ReadonlyArray<string> = [],
-): Effect.Effect<
-  AdoptMcpServersCandidate,
-  | OperationRefused
-  | WorkspaceStateReadFailure
-  | Effect.Error<ReturnType<typeof collectMcpNativeSources>>,
-  SettingsReader | WorkspaceLocation | FileSystem.FileSystem | Path.Path
-> =>
-  Effect.gen(function* () {
-    const { location, candidates, preflight, discoveredTexts } =
-      yield* classifyNativeMcpServers(names);
-    return {
-      _tag: "AdoptMcpServers",
-      preflight,
-      scope: location.scope,
-      nativeLocations:
-        preflight.conflicts.length > 0
-          ? []
-          : // Discovery read and fingerprinted every source in this read view.
-            yield* prepareMcpAdoptionTargets(candidates, {
-              discoveredInThisReadPhase: discoveredTexts,
-            }),
-    } satisfies AdoptMcpServersCandidate;
-  }).pipe(withWorkspaceReadView);
-
 /** @public Inferred types in this package name it in emitted declarations. */
 export interface McpAdoptionDiscovery {
   readonly _tag: "McpAdoptionDiscovery";
@@ -172,10 +145,10 @@ const discoverAdoptMcpServers = (names: ReadonlyArray<string> = []) =>
     if (preflight.conflicts.length === 0)
       yield* validateMcpAdoptionTargets(candidates, discoveredTexts);
     return { _tag: "McpAdoptionDiscovery", preflight } satisfies McpAdoptionDiscovery;
-  }).pipe(withWorkspaceReadView);
+  }).pipe(prepareWorkspaceRead("observations"));
 
 const importArtifact = (
-  candidate: AdoptMcpServersCandidate,
+  candidate: Pick<AdoptMcpServersCandidate, "preflight" | "scope" | "nativeLocations">,
   baseDir: string,
   path: Path.Path,
 ): JobStepArtifact => {
@@ -217,25 +190,26 @@ type AdoptMcpServersRequirements =
   | WorkspaceLocation
   | SettingsWriter
   | WorkspaceRecords
+  | WorkspaceOperations
   | WorkspaceTransactionScope;
 
-/**
- * Preview or apply the inline adoption. Every adopted entry is recorded and
- * every native entry marked in one transaction, and the transaction validates
- * the readback before it settles: a half-adopted server would look managed
- * without being managed.
- */
-const previewOrApplyAdoptMcpServers = (
-  candidate: AdoptMcpServersCandidate,
-  execution: PlanExecution,
-): Effect.Effect<
-  OperationResolution<void>,
-  PlanResolutionFailure,
-  AdoptMcpServersRequirements | PlanSources
-> =>
+/** Discover the unmanaged servers and seal the plan against the same native declarations. */
+const prepareAdoptMcpServers = (names: ReadonlyArray<string> = []) =>
   Effect.gen(function* () {
-    const location = yield* WorkspaceLocation;
+    const { location, candidates, preflight, discoveredTexts } =
+      yield* classifyNativeMcpServers(names);
     const path = yield* Path.Path;
+    const candidate = {
+      _tag: "AdoptMcpServers" as const,
+      preflight,
+      scope: location.scope,
+      nativeLocations:
+        preflight.conflicts.length > 0
+          ? []
+          : yield* prepareMcpAdoptionTargets(candidates, {
+              discoveredInThisReadPhase: discoveredTexts,
+            }),
+    };
     const artifact = importArtifact(candidate, location.baseDir, path);
     const conflictSteps = candidate.preflight.conflicts.map(
       (conflict): PlannedJobStep<AdoptMcpServersRequirements> => ({
@@ -253,7 +227,7 @@ const previewOrApplyAdoptMcpServers = (
               readiness: "ready",
               message: `Candidates: ${candidate.preflight.candidates.map((entry) => entry.name).join(", ")}`,
               artifact,
-              run: applyMcpAdoption(candidate.preflight.candidates).pipe(
+              run: applyMcpAdoption(candidate.preflight.candidates, candidate.nativeLocations).pipe(
                 Effect.mapError(workspaceChangeFailedToStepFailure),
                 Effect.map(
                   (nativeLocations) =>
@@ -278,8 +252,30 @@ const previewOrApplyAdoptMcpServers = (
       ),
       jobs: [{ concurrency: 1, steps: [...conflictSteps, ...importSteps] }],
     };
-    const prepared = yield* prepareExecutionCandidate(plan);
-    return yield* resolveExecutionCandidate(prepared, execution, {
+    return {
+      ...candidate,
+      execution: yield* prepareExecutionCandidate(plan),
+    } satisfies AdoptMcpServersCandidate;
+  }).pipe(prepareWorkspaceRead("observations"));
+
+/** Resolve the sealed plan. An apply rechecks the selected native declarations under the workspace lock. */
+const previewOrApplyAdoptMcpServers = (
+  candidate: AdoptMcpServersCandidate,
+  execution: PlanExecution,
+): Effect.Effect<
+  OperationResolution<void>,
+  PlanResolutionFailure,
+  AdoptMcpServersRequirements | PlanSources
+> =>
+  Effect.gen(function* () {
+    const location = yield* WorkspaceLocation;
+    return yield* resolveExecutionCandidate(candidate.execution, execution, {
+      additionalFreshnessMaterialPaths: [
+        location.settingsPath,
+        ...candidate.preflight.candidates.flatMap((entry) =>
+          entry.adoptions.map((adoption) => adoption.filePath),
+        ),
+      ],
       additionalFreshness: () =>
         prepareMcpAdoptionTargets(candidate.preflight.candidates).pipe(
           Effect.map((locations) => Equal.equals(locations, candidate.nativeLocations)),

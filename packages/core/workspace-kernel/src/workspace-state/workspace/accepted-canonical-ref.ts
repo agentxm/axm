@@ -91,6 +91,14 @@ export type AcceptedCanonicalRefError =
   | PathTraversalDetected
   | PackageContentHashFailed;
 
+export interface AcceptedCanonicalOwnership {
+  readonly desired: DesiredExtensionNode;
+  readonly accepted: LockEntry | undefined;
+  readonly path: string | undefined;
+  readonly sharedPackage: boolean;
+  readonly removablePath: string | undefined;
+}
+
 export interface AcceptedCanonicalObservation {
   readonly desired: DesiredExtensionNode;
   readonly accepted?: LockEntry;
@@ -107,14 +115,20 @@ export interface UsableAcceptedCanonical extends UsableAcceptedCanonicalObservat
   readonly ref: ExtensionRef;
 }
 
-/** Canonical package AXM may delete when removing desired state. Authored source is durable. */
+/** Authored content and packages another binding reaches survive withdrawal. */
+const removablePackageRoot = (
+  desired: DesiredExtensionNode,
+  sharedPackage: boolean | undefined,
+  path: string | undefined,
+) => (desired.identity.authority === "workspace" || sharedPackage === true ? undefined : path);
+
 export const removableAcceptedCanonicalPath = (
   canonical: Option.Option<AcceptedCanonicalObservation>,
 ): Option.Option<string> =>
   Option.flatMap(canonical, (state) =>
-    state.desired.identity.authority === "workspace" || state.sharedPackage === true
-      ? Option.none()
-      : Option.fromUndefinedOr(state.observation.path),
+    Option.fromUndefinedOr(
+      removablePackageRoot(state.desired, state.sharedPackage, state.observation.path),
+    ),
   );
 
 /** Accepted package ownership survives until every binding has been retired. */
@@ -469,6 +483,26 @@ const observeDesiredCanonicalCapturingWith = (
     });
   });
 
+const sharesAcceptedPackage = (
+  desired: DesiredExtensionNode,
+  layout: WorkspaceLayout,
+  canonicalPath: string | undefined,
+  lockfile: Lockfile | undefined,
+) =>
+  Effect.gen(function* () {
+    if (canonicalPath === undefined) return false;
+    return hasOtherPackageBinding({
+      path: yield* Path.Path,
+      layout,
+      lockfile: lockfile ?? (yield* (yield* LockfileReader).lockfile),
+      canonicalPath,
+      excluded: {
+        type: desired.type,
+        key: Option.getOrElse(acceptedRowKey(desired), () => desired.name),
+      },
+    });
+  });
+
 /**
  * Observe one desired node against the accepted row already read for it.
  * `lockfile` is the one that row's lookup read in the same call; without it,
@@ -488,7 +522,6 @@ const observeAcceptedCanonicalCapturing = (
 ) =>
   Effect.gen(function* () {
     const { verifiedTree, judged, digestAcceptedTree, retainTreeWalk } = prepared;
-    const reader = yield* LockfileReader;
     const { observation, manifest, subagentPackage, digests, treeWalk } =
       yield* observeCanonicalExtensionCapturing({
         layout,
@@ -503,18 +536,12 @@ const observeAcceptedCanonicalCapturing = (
       desired,
       ...(Option.isSome(accepted) ? { accepted: accepted.value } : {}),
       observation,
-      sharedPackage:
-        observation.path !== undefined &&
-        hasOtherPackageBinding({
-          path: yield* Path.Path,
-          layout,
-          lockfile: prepared.lockfile ?? (yield* reader.lockfile),
-          canonicalPath: observation.path,
-          excluded: {
-            type: desired.type,
-            key: Option.getOrElse(acceptedRowKey(desired), () => desired.name),
-          },
-        }),
+      sharedPackage: yield* sharesAcceptedPackage(
+        desired,
+        layout,
+        observation.path,
+        prepared.lockfile,
+      ),
     };
     return {
       observed,
@@ -672,6 +699,22 @@ const acceptedCanonicalSubject = ({ type, name, desired: proposed }: AcceptedCan
       Option.getOrUndefined(accepted),
     );
     return Option.some({ desired, accepted, lockfile, layout, judged, path: judged.reportedPath });
+  });
+
+/** Ownership follows the accepted binding and layout. Content is read only by decisions that need its condition. */
+export const acceptedCanonicalOwnership = (args: AcceptedCanonicalRefArgs) =>
+  Effect.gen(function* () {
+    const subject = yield* acceptedCanonicalSubject(args);
+    if (Option.isNone(subject)) return Option.none();
+    const { desired, accepted, layout, path, lockfile } = subject.value;
+    const sharedPackage = yield* sharesAcceptedPackage(desired, layout, path, lockfile);
+    return Option.some({
+      desired,
+      accepted: Option.getOrUndefined(accepted),
+      path,
+      sharedPackage,
+      removablePath: removablePackageRoot(desired, sharedPackage, path),
+    } satisfies AcceptedCanonicalOwnership);
   });
 
 /**

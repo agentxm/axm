@@ -14,6 +14,7 @@ export class DeviceAuthServerError extends Data.TaggedError("DeviceAuthServerErr
 export interface DeviceAuthRequest {
   readonly method: string;
   readonly pathname: string;
+  readonly query: Readonly<Record<string, string>>;
   readonly status: number;
   readonly requestBytes: number;
   readonly responseBytes: number;
@@ -49,13 +50,18 @@ const seededToken = Schema.decodeUnknownSync(FixtureToken)({
   lastUsedAt: null,
 });
 
-export const startDeviceAuthServer = (initialOutcome: DeviceOutcome = "pending") =>
+export const startDeviceAuthServer = (
+  initialOutcome: DeviceOutcome = "pending",
+  additionalTokens: ReadonlyArray<string> = [],
+) =>
   Effect.gen(function* () {
     let outcome = initialOutcome;
-    let tokens: Array<typeof FixtureToken.Type> = [seededToken];
+    const initialTokens = [seededToken, ...additionalTokens.map((id) => ({ ...seededToken, id }))];
+    let tokens: Array<typeof FixtureToken.Type> = [...initialTokens];
     const requests: DeviceAuthRequest[] = [];
     const server = http.createServer((request, response) => {
-      const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+      const url = new URL(request.url ?? "/", "http://localhost");
+      const { pathname } = url;
       let requestBytes = 0;
       request.setEncoding("utf8");
       request.on("data", (chunk: string) => {
@@ -67,6 +73,7 @@ export const startDeviceAuthServer = (initialOutcome: DeviceOutcome = "pending")
           requests.push({
             method: request.method ?? "GET",
             pathname,
+            query: Object.fromEntries(url.searchParams),
             status,
             requestBytes,
             responseBytes: Buffer.byteLength(encoded),
@@ -150,7 +157,21 @@ export const startDeviceAuthServer = (initialOutcome: DeviceOutcome = "pending")
           return;
         }
         if (request.method === "GET" && pathname === "/v1/tokens") {
-          sendJson(200, { tokens, cursor: null, hasMore: false });
+          const cursor = url.searchParams.get("cursor");
+          const offset = cursor === null ? 0 : tokens.findIndex((token) => token.id === cursor) + 1;
+          const limit = Number(url.searchParams.get("limit") ?? 50);
+          if (
+            (cursor !== null && offset === 0) ||
+            !Number.isInteger(limit) ||
+            limit < 1 ||
+            limit > 100
+          ) {
+            sendJson(400, { error: "invalid_page" });
+            return;
+          }
+          const page = tokens.slice(offset, offset + limit);
+          const hasMore = offset + page.length < tokens.length;
+          sendJson(200, { tokens: page, cursor: hasMore ? page.at(-1)?.id : null, hasMore });
           return;
         }
         if (request.method === "DELETE" && pathname.startsWith("/v1/tokens/")) {
@@ -191,7 +212,7 @@ export const startDeviceAuthServer = (initialOutcome: DeviceOutcome = "pending")
       snapshot: () => ({ outcome, tokens: tokens.map((token) => ({ ...token })) }),
       reset: Effect.sync(() => {
         outcome = initialOutcome;
-        tokens = [seededToken];
+        tokens = [...initialTokens];
         requests.length = 0;
       }),
       close: Effect.callback<void, DeviceAuthServerError>((resume) => {

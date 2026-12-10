@@ -1,3 +1,5 @@
+import { realpath } from "node:fs/promises";
+import * as PlatformError from "effect/PlatformError";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -7,6 +9,8 @@ import * as Path from "effect/Path";
 
 import {
   NativeLocationError,
+  CanonicalNativePath,
+  assertNativeMutationWithinRoots,
   captureContainerIdentity,
   readContainerReceipts,
   updateContainerReceipts,
@@ -47,6 +51,254 @@ const storeFixture = Effect.gen(function* () {
 });
 
 describe("container receipt store updates", () => {
+  it.effect(
+    "a live ordinary container supplies the spelling of its root and rejects a redirected parent on the next capture",
+    () =>
+      withNodeFileSystem(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem,
+            path = yield* Path.Path;
+          const tmp = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+          const root = path.join(tmp, "owner"),
+            parent = path.join(root, "native"),
+            target = path.join(parent, "entry");
+          const outside = path.join(tmp, "outside");
+          yield* fs.makeDirectory(parent, { recursive: true });
+          yield* fs.makeDirectory(outside);
+          yield* fs.writeFileString(target, "observed");
+          yield* fs.writeFileString(path.join(outside, "entry"), "foreign");
+          const lookedUp: string[] = [];
+          const canonical = (file: string) =>
+            Effect.tryPromise({
+              try: () => {
+                lookedUp.push(file);
+                return realpath(file);
+              },
+              catch: (cause) =>
+                new NativeLocationError({ target: file, reason: "unreadable", cause }),
+            });
+          const capture = (qualified: boolean) =>
+            captureContainerIdentity({ nativeRoot: root, target }).pipe(
+              Effect.provideService(
+                CanonicalNativePath,
+                Object.assign((file: string) => canonical(file), {
+                  fileSystem: fs,
+                  ...(qualified ? { spellsAncestors: true as const } : {}),
+                }),
+              ),
+            );
+          const reference = yield* capture(false);
+          expect(lookedUp.splice(0).filter((file) => file === root)).toHaveLength(1);
+          expect(yield* capture(true)).toEqual(reference);
+          expect(lookedUp.splice(0).filter((file) => file === root)).toHaveLength(0);
+          yield* fs.writeFileString(target + "-other", "observed");
+          yield* fs.rename(target + "-other", target);
+          expect((yield* capture(true)).entry.inode).not.toBe(reference.entry.inode);
+          yield* fs.rename(parent, parent + "-original");
+          yield* fs.symlink(outside, parent);
+          expect(yield* capture(true).pipe(Effect.flip)).toMatchObject({ reason: "escape" });
+          expect(yield* fs.readFileString(target)).toBe("foreign");
+        }),
+      ),
+  );
+
+  it.effect(
+    "a parent receipt reuses only its current child admission on the same native port and refuses a redirected parent",
+    () =>
+      withNodeFileSystem(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem,
+            path = yield* Path.Path;
+          const temp = yield* fs
+            .makeTempDirectoryScoped()
+            .pipe(Effect.flatMap((file) => fs.realPath(file)));
+          const root = path.join(temp, "root"),
+            parent = path.join(root, "native"),
+            foreign = path.join(temp, "foreign");
+          yield* fs.makeDirectory(parent, { recursive: true });
+          yield* fs.makeDirectory(foreign);
+          const calls: string[] = [];
+          const canonical = Object.assign(
+            (target: string) =>
+              Effect.tryPromise({
+                try: () => {
+                  calls.push(target);
+                  return realpath(target);
+                },
+                catch: (cause) => new NativeLocationError({ target, reason: "unreadable", cause }),
+              }),
+            { fileSystem: fs },
+          );
+          yield* Effect.gen(function* () {
+            const admission = yield* assertNativeMutationWithinRoots(
+              [root],
+              path.join(parent, "file"),
+              "entry",
+              root,
+            );
+            const capture = { nativeRoot: root, ownerRoot: root, target: parent };
+            calls.length = 0;
+            const observed = yield* captureContainerIdentity(capture, admission);
+            expect(calls.filter((file) => file === root)).toHaveLength(0);
+            const independent = yield* captureContainerIdentity(capture);
+            expect(independent).toEqual(observed);
+            expect(calls.filter((file) => file === root)).toHaveLength(1);
+            const denied: FileSystem.FileSystem = {
+              ...fs,
+              realPath: (file) =>
+                file === root
+                  ? Effect.fail(
+                      PlatformError.systemError({
+                        _tag: "PermissionDenied",
+                        module: "FileSystem",
+                        method: "realPath",
+                        pathOrDescriptor: file,
+                      }),
+                    )
+                  : fs.realPath(file),
+            };
+            const refused = yield* captureContainerIdentity(capture, admission).pipe(
+              Effect.provideService(FileSystem.FileSystem, denied),
+              Effect.flip,
+            );
+            expect(refused.reason).toBe("unreadable");
+            yield* fs.rename(parent, parent + ".prior");
+            yield* fs.symlink(foreign, parent);
+            const moved = yield* captureContainerIdentity(capture, admission).pipe(Effect.flip);
+            expect(moved.reason).toBe("escape");
+          }).pipe(Effect.provideService(CanonicalNativePath, canonical));
+        }),
+      ),
+  );
+  it.effect(
+    "a locked receipt rechecks the ordinary leaf and resolves changed, foreign-port and unadmitted entries independently",
+    () =>
+      withNodeFileSystem(
+        Effect.gen(function* () {
+          const { fs, path, workspaceDir, store, mutation, receipt } = yield* storeFixture;
+          const text = '{"version":1,"entries":[],"createdDirectories":[]}';
+          yield* fs.makeDirectory(workspaceDir);
+          yield* fs.writeFileString(store, text);
+          const calls: string[] = [];
+          const port = FileSystem.make({
+            ...fs,
+            lstat: (file) =>
+              Effect.suspend(() => {
+                if (file === store) calls.push("lstat");
+                return fs.lstat(file);
+              }),
+          });
+          const canonical = Object.assign(
+            (file: string) =>
+              Effect.tryPromise({
+                try: () => {
+                  if (file === store) calls.push("realpath");
+                  return realpath(file);
+                },
+                catch: (cause) =>
+                  new NativeLocationError({ target: file, reason: "unreadable", cause }),
+              }),
+            { fileSystem: port },
+          );
+          const inspect = updateContainerReceipts(workspaceDir, (entries) => entries, mutation);
+          yield* Effect.gen(function* () {
+            calls.length = 0;
+            yield* inspect;
+            expect(calls).toEqual(["lstat"]);
+            calls.length = 0;
+            yield* readContainerReceipts(workspaceDir);
+            expect(calls).toEqual(["lstat"]);
+            const denied = FileSystem.make({
+              ...fs,
+              lstat: (file) =>
+                file === store
+                  ? Effect.fail(
+                      PlatformError.systemError({
+                        _tag: "PermissionDenied",
+                        module: "FileSystem",
+                        method: "lstat",
+                        pathOrDescriptor: file,
+                      }),
+                    )
+                  : fs.lstat(file),
+            });
+            const failure = yield* inspect.pipe(
+              Effect.provideService(FileSystem.FileSystem, denied),
+              Effect.flip,
+            );
+            expect(failure.reason).toBe("unreadable");
+            const moved = path.join(workspaceDir, "foreign");
+            yield* fs.rename(store, moved);
+            const fresh = JSON.stringify({
+              version: 1,
+              entries: [receipt("replacement")],
+              createdDirectories: [],
+            });
+            yield* fs.writeFileString(store, fresh);
+            const replaced = yield* readContainerReceipts(workspaceDir);
+            expect(replaced.entries.map((entry) => entry.unit)).toEqual(["replacement"]);
+            yield* inspect;
+            expect(yield* fs.readFileString(store)).toBe(fresh);
+            yield* fs.remove(store);
+            yield* fs.symlink(moved, store);
+            const changed = yield* inspect.pipe(Effect.flip);
+            expect(changed.cause).toBe("receipt-file-not-ordinary");
+            expect(yield* fs.readFileString(moved)).toBe(text);
+          }).pipe(
+            Effect.provideService(FileSystem.FileSystem, port),
+            Effect.provideService(CanonicalNativePath, canonical),
+          );
+        }),
+      ),
+  );
+  it.effect(
+    "a missing receipt lookup distinguishes a missing directory, a dangling parent and a constrained redirected spelling",
+    () =>
+      withNodeFileSystem(
+        Effect.gen(function* () {
+          const { fs, path, root, workspaceDir, store, receipt } = yield* storeFixture;
+          const lookup = yield* readContainerReceipts(workspaceDir);
+          expect(lookup.entries).toEqual([]);
+          const broken = path.join(root, "broken");
+          yield* fs.symlink(path.join(root, "missing"), broken);
+          expect(yield* readContainerReceipts(broken).pipe(Effect.flip)).toMatchObject({
+            reason: "dangling-ancestor",
+          });
+          yield* fs.makeDirectory(workspaceDir);
+          yield* fs.writeFileString(
+            store,
+            JSON.stringify({ version: 1, entries: [receipt("selected")], createdDirectories: [] }),
+          );
+          const alias = path.join(root, "alias");
+          yield* fs.symlink(workspaceDir, alias);
+          const logical = path.join(alias, path.basename(store));
+          const lookups: string[] = [];
+          const constrained: FileSystem.FileSystem = {
+            ...fs,
+            lstat: (file) =>
+              Effect.suspend(() => {
+                if (file === store || file === logical) lookups.push(file);
+                return file === logical
+                  ? Effect.fail(
+                      PlatformError.systemError({
+                        _tag: "NotFound",
+                        module: "FileSystem",
+                        method: "lstat",
+                        pathOrDescriptor: file,
+                      }),
+                    )
+                  : fs.lstat(file);
+              }),
+          };
+          const actual = yield* readContainerReceipts(alias).pipe(
+            Effect.provideService(FileSystem.FileSystem, constrained),
+          );
+          expect(actual.entries.map((entry) => entry.unit)).toEqual(["selected"]);
+          expect(lookups).toEqual([logical, store]);
+        }),
+      ),
+  );
+
   it.effect("hands the writer exactly the text it read under the lock", () =>
     withNodeFileSystem(
       Effect.gen(function* () {
@@ -164,7 +416,17 @@ describe("container receipt store update sequences", () => {
         yield* seed(["a", "b", "c", "d"]);
         const seeded = yield* fs.readFileString(store);
         const composed = loggingMutation(fs);
-        yield* updateContainerReceiptsSequence(workspaceDir, changes, composed.mutation);
+        const observed: string[][] = [];
+        const counted = changes.map((change): ReceiptChange => (entries) => {
+          observed.push(entries.map((entry) => entry.unit));
+          return change(entries);
+        });
+        yield* updateContainerReceiptsSequence(workspaceDir, counted, composed.mutation);
+        expect(observed).toEqual([
+          ["a", "b", "c", "d"],
+          ["b", "c", "d"],
+          ["c", "d"],
+        ]);
 
         // One write of the e0 -> eK result, from the single locked read.
         expect(composed.events).toEqual([

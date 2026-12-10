@@ -12,7 +12,11 @@ import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-t
 import { resolveProjectWorkspaceLayout, SettingsSchema } from "../workspace-state/index.js";
 import { codingAgentFromDescriptor } from "../agent-adapters/index.js";
 
-import { observeAgentOutputs } from "./agent-output-observation.js";
+import {
+  observeAgentOutputs,
+  observeNamedSubagentOutputs,
+  observeSkillAgentOutputs,
+} from "./agent-output-observation.js";
 import { CodingAgentRepository } from "./agents/coding-agent-repository.js";
 import { makeCodingAgentRepository } from "./testing.js";
 
@@ -108,6 +112,123 @@ const provide = <A, E>(
   effect.pipe(Effect.provide(Layer.mergeAll(repositoryLayer, NodeServices.layer)), Effect.scoped);
 
 describe("authored skill exclusion", () => {
+  it.effect(
+    "selected Subagent inventory skips a proven missing container and finds a later native entry",
+    () =>
+      provide(
+        Effect.gen(function* () {
+          const { fs, path, root, write } = yield* fixture();
+          yield* fs.makeDirectory(path.join(root, ".agents"));
+          const native = path.join(yield* fs.realPath(root), ".agents", "agents");
+          const reads: string[] = [];
+          const port = FileSystem.make({
+            ...fs,
+            readDirectory: (file, options) =>
+              Effect.suspend(() => {
+                if (file === native) reads.push(file);
+                return fs.readDirectory(file, options);
+              }),
+          });
+          const observe = observeNamedSubagentOutputs({
+            workspaceRoot: root,
+            scope: "project",
+            names: new Set(["review"]),
+          }).pipe(Effect.provideService(FileSystem.FileSystem, port));
+          expect(yield* observe).toEqual([]);
+          expect(reads).toEqual([]);
+          yield* write(".agents/agents/review.md", "review");
+          const found = yield* observe;
+          expect(found.map((row) => row.path)).toContain(path.join(native, "review.md"));
+          expect(reads).toContain(native);
+        }),
+      ),
+  );
+  it.effect("observes Skill ownership without opening native Hook configuration", () =>
+    provide(
+      Effect.gen(function* () {
+        const { args, fs, path, root, write } = yield* fixture();
+        const settings = path.join(root, ".claude/settings.json");
+        const skill = path.join(root, ".claude/skills/review");
+        const src = path.join(root, "skills/review/src");
+        yield* write(".claude/settings.json", "{broken");
+        yield* fs.makeDirectory(path.dirname(skill), { recursive: true });
+        yield* fs.symlink(src, skill);
+        const inputs = { ...args, expectedSkillSources: { review: [src] } };
+        const lists: string[] = [];
+        const reads: string[] = [];
+        const observed = {
+          ...fs,
+          readDirectory: (
+            target: string,
+            options?: Parameters<FileSystem.FileSystem["readDirectory"]>[1],
+          ) =>
+            Effect.sync(() => {
+              lists.push(target);
+            }).pipe(Effect.andThen(fs.readDirectory(target, options))),
+          readFileString: (file: string, encoding?: string) =>
+            Effect.sync(() => {
+              reads.push(file);
+            }).pipe(Effect.andThen(fs.readFileString(file, encoding))),
+          readFile: (file: string) =>
+            Effect.sync(() => {
+              reads.push(file);
+            }).pipe(Effect.andThen(fs.readFile(file))),
+        };
+        const skillInputs = { ...inputs, expectedSkills: new Set(["review"]) };
+        const initial = yield* observeSkillAgentOutputs(skillInputs).pipe(
+          Effect.provideService(FileSystem.FileSystem, observed),
+        );
+        expect(initial.outputs.find((item) => item.path === skill)?.ownership).toBe("owned");
+        expect(reads).not.toContain(settings);
+        const dormant = path.join(root, ".adal/skills");
+        expect(lists).not.toContain(dormant);
+        // A readable but unsearchable root cannot establish absent descendant routes.
+        const fallbackLookups: string[] = [];
+        const deniedSearch = {
+          ...observed,
+          realPath: (target: string) =>
+            Effect.suspend(() => {
+              fallbackLookups.push(target);
+              return fs.realPath(target);
+            }),
+          stat: (target: string) =>
+            target === `${root}${path.sep}.`
+              ? fs.stat(path.join(root, "unsearchable-root"))
+              : fs.stat(target),
+        };
+        yield* observeSkillAgentOutputs(skillInputs).pipe(
+          Effect.provideService(FileSystem.FileSystem, deniedSearch),
+        );
+        expect(fallbackLookups).toContain(dormant);
+        expect(lists).not.toContain(dormant);
+        lists.length = 0;
+        yield* fs.makeDirectory(dormant, { recursive: true });
+        const alias = path.join(dormant, "older-native-name");
+        yield* fs.symlink(src, alias);
+        const discovered = yield* observeSkillAgentOutputs(skillInputs).pipe(
+          Effect.provideService(FileSystem.FileSystem, observed),
+        );
+        expect(discovered.outputs.find((output) => output.path === alias)).toMatchObject({
+          ownership: "owned",
+          desired: false,
+        });
+        expect(lists.filter((entry) => entry === dormant)).toHaveLength(1);
+        const complete = yield* observeAgentOutputs(inputs).pipe(
+          Effect.provideService(FileSystem.FileSystem, observed),
+        );
+        expect(reads).toContain(settings);
+        expect(complete.diagnostics.some((entry) => entry.address.path === settings)).toBe(true);
+        yield* fs.remove(skill);
+        yield* fs.makeDirectory(skill);
+        reads.length = 0;
+        const later = yield* observeSkillAgentOutputs(skillInputs).pipe(
+          Effect.provideService(FileSystem.FileSystem, observed),
+        );
+        expect(later.outputs.find((item) => item.path === skill)?.ownership).toBe("unowned");
+        expect(reads).not.toContain(settings);
+      }),
+    ),
+  );
   it.effect("tracks copied outputs by package ownership across a skill rename", () =>
     provide(
       Effect.gen(function* () {

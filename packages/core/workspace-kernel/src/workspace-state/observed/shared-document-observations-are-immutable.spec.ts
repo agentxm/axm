@@ -75,7 +75,12 @@ it.effect("protects nested decoded values and raw evidence shared by narrow read
     });
     expect(Option.getOrThrow(yield* cells.lockfile).skills).toEqual({ review: entry });
     expect(source.url.href).toBe("https://example.test/review");
+    const syntax = raw.syntax;
+    Reflect.set(raw, "syntax", Effect.succeedNone);
+    const parsed = Option.getOrThrow(yield* syntax);
+    expect(Object.isFrozen(parsed)).toBe(true);
     expect(Option.getOrThrow(yield* cells.settingsRaw)).toEqual({
+      syntax,
       path: settingsPath,
       bytes: settingsBytes,
     });

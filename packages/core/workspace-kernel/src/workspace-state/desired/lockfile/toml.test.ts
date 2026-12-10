@@ -1,4 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
+import { Hash } from "node:crypto";
+import { vi } from "vitest";
 import * as Schema from "effect/Schema";
 import { McpSourceKey } from "../../workspace/mcp-source-identity.js";
 import {
@@ -227,6 +229,26 @@ describe("canonical lockfile TOML", () => {
   it("round-trips the view through bytes", () => {
     const bytes = emit(view);
     expect(decode(parseLockfileToml(bytes).document, { onExcessProperty: "error" })).toEqual(view);
+  });
+
+  it("checks each accepted Pack declaration once per wire decode or encode and refuses changed dependencies", () => {
+    const checks = vi.spyOn(Hash.prototype, "update");
+    const count = () =>
+      checks.mock.calls.filter(
+        ([input]) => typeof input === "string" && input.includes('"@acme/skills/docs"'),
+      ).length;
+    try {
+      const bytes = emit(view);
+      expect(count()).toBe(1);
+      expect(decode(parseLockfileToml(bytes).document)).toEqual(view);
+      expect(count()).toBe(2);
+      const changed = bytes.replace("^0.4.0", "^0.5.0");
+      expect(changed).not.toBe(bytes);
+      expect(() => decode(parseLockfileToml(changed).document)).toThrow(/manifestContentIdentity/u);
+      expect(count()).toBe(3);
+    } finally {
+      checks.mockRestore();
+    }
   });
 
   it("emits identical bytes for identical content in any insertion order", () => {

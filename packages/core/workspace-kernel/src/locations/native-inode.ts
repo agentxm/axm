@@ -10,6 +10,35 @@ export const nativeInode = (info: FileSystem.File.Info) =>
     Option.map(String),
   );
 
+/** Native object identity shared by snapshot classification and publication readback. */
+export const nativeEntryIdentity = (info: FileSystem.File.Info): Option.Option<string> => {
+  const inode = nativeInode(info);
+  if (Option.isNone(inode) || Option.isNone(info.birthtime)) return Option.none();
+  return Option.some(`${info.dev}:${inode.value}:${info.birthtime.value.getTime()}:${info.mode}`);
+};
+
+/**
+ * The followed stat that a resolution made of an entry's referent, as plain
+ * values. It describes the same object `referentPath` names.
+ */
+export interface NativeReferentObservation {
+  readonly type: FileSystem.File.Type;
+  readonly device: string;
+  readonly inode: string | undefined;
+  /** Milliseconds; undefined where the host reports no birth time. */
+  readonly birthtime: number | undefined;
+  readonly mode: number;
+}
+
+/** The plain identity values of one followed stat. */
+export const observeNativeReferent = (info: FileSystem.File.Info): NativeReferentObservation => ({
+  type: info.type,
+  device: info.dev.toString(),
+  inode: Option.getOrUndefined(nativeInode(info)),
+  birthtime: Option.getOrUndefined(Option.map(info.birthtime, (time) => time.getTime())),
+  mode: info.mode,
+});
+
 /** Identity of the link itself, including dangling links; never its referent. */
 export const nativeLinkIdentity = Effect.fnUntraced(function* (target: string) {
   const fs = yield* FileSystem.FileSystem;

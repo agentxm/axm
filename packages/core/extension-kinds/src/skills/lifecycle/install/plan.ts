@@ -160,6 +160,9 @@ export const planSkillInstallationStep = (
       buildArtifact: ({ change, materialization }) =>
         prepared.buildArtifact({
           change,
+          ...(Option.isSome(materialization) && materialization.value.skillSrcPath !== undefined
+            ? { skillSrcPath: materialization.value.skillSrcPath }
+            : {}),
           ...(Option.isSome(materialization) &&
           materialization.value.observation.nativeLocations !== undefined
             ? { nativeLocations: materialization.value.observation.nativeLocations }

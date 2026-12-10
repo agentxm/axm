@@ -51,7 +51,7 @@ import { makeObservedLockFileSystem } from "./native-lock-filesystem.js";
 import {
   NativeEntryRemoval,
   readContainerReceipts,
-  verifyContainerIdentity,
+  verifiedRuntimeDirectories,
   type ContainerIdentity,
 } from "../locations/index.js";
 import {
@@ -229,16 +229,9 @@ const acquireWorkspaceTransitionLockBody = Effect.fnUntraced(function* (
   const scratchDir = path.join(workspaceDir, "tmp");
   const lockPath = path.join(scratchDir, TRANSITION_LOCK_FILENAME);
   const waitBound = args.waitBoundMillis ?? TRANSITION_WAIT_BOUND_MILLIS;
-  const createdDirectories = yield* Ref.make<ReadonlyArray<ContainerIdentity>>([]);
-  const remember = (identity: ContainerIdentity) =>
-    Ref.update(createdDirectories, (current) => [
-      ...current.filter((entry) => entry.physicalPath !== identity.physicalPath),
-      identity,
-    ]);
-  const removeCreatedDirectories = Effect.flatMap(
-    Ref.get(createdDirectories),
-    removeEmptyRuntimeDirectories,
-  );
+  const createdDirectories = new Map<string, ContainerIdentity>();
+  const directoryReceipts = Effect.sync(() => [...createdDirectories.values()]);
+  const removeCreatedDirectories = Effect.flatMap(directoryReceipts, removeEmptyRuntimeDirectories);
   // Registered before acquisition: release runs first, then empty-only
   // cleanup also covers interruption during the contention wait.
   yield* Effect.addFinalizer(() => removeCreatedDirectories);
@@ -255,7 +248,7 @@ const acquireWorkspaceTransitionLockBody = Effect.fnUntraced(function* (
       identityOwnerRoot: nativeRoot,
       workspaceDir,
       target: scratchDir,
-      record: remember,
+      created: createdDirectories,
     });
     // One attempt is atomic with respect to interruption: from the library
     // granting the hold through finalizer registration there is no
@@ -327,7 +320,7 @@ const acquireWorkspaceTransitionLockBody = Effect.fnUntraced(function* (
           withHeld(current, workspaceDir, {
             compromised: Deferred.await(compromisedSignal),
             isCompromised: () => Deferred.isDoneUnsafe(compromisedSignal),
-            createdDirectories: Ref.get(createdDirectories),
+            createdDirectories: directoryReceipts,
           }),
         );
         yield* Effect.addFinalizer(() =>
@@ -377,33 +370,26 @@ const acquireWorkspaceTransitionLockBody = Effect.fnUntraced(function* (
         // store. Keep them in this hold even if withdrawal retires the
         // final receipt before the lock directory itself can disappear.
         const stored = yield* readContainerReceipts(workspaceDir).pipe(
+          Effect.withSpan("axm.publish.acquire-runtime-receipts"),
           Effect.mapError(
             (cause) => new TransitionLockError({ path: workspaceDir, step: "acquire", cause }),
           ),
         );
-        for (const identity of stored.createdDirectories) {
+        const owned = stored.createdDirectories.filter((identity) => {
           const runtimeAncestor =
             identity.target !== nativeRoot &&
             (workspaceDir === identity.target ||
               workspaceDir.startsWith(`${identity.target}${path.sep}`));
-          if (
-            identity.nativeRoot !== nativeRoot ||
-            identity.ownerRoot !== path.dirname(workspaceDir) ||
-            (identity.identityOwnerRoot !== nativeRoot &&
-              identity.identityOwnerRoot !== path.dirname(workspaceDir)) ||
-            (!runtimeAncestor && identity.target !== scratchDir)
-          )
-            continue;
-          if (
-            yield* verifyContainerIdentity(identity, {
-              nativeRoot,
-              ownerRoot: identity.ownerRoot,
-              identityOwnerRoot: identity.identityOwnerRoot,
-              target: identity.target,
-            })
-          )
-            yield* remember(identity);
-        }
+          return (
+            identity.nativeRoot === nativeRoot &&
+            identity.ownerRoot === path.dirname(workspaceDir) &&
+            (identity.identityOwnerRoot === nativeRoot ||
+              identity.identityOwnerRoot === path.dirname(workspaceDir)) &&
+            (runtimeAncestor || identity.target === scratchDir)
+          );
+        });
+        for (const identity of yield* verifiedRuntimeDirectories(owned))
+          createdDirectories.set(identity.physicalPath, identity);
         return { _tag: "acquired" } as const;
       }),
     );
@@ -460,7 +446,7 @@ const acquireWorkspaceTransitionLock = (
         }).pipe(Effect.uninterruptible),
         acquired: end("acquired", Exit.void),
         timedOut: end("timed-out", Exit.void),
-      });
+      }).pipe(Effect.withSpan("axm.lock.acquire-transition"));
       // A single caller-blocked interval; native attempt spans describe adapter work inside it.
       return yield* Effect.onExit(restore(acquisition), (exit) =>
         end(Exit.hasInterrupts(exit) ? "interrupted" : "failed", exit),

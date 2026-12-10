@@ -36,7 +36,6 @@ import { WorkspaceDocuments, type WorkspaceDocumentsService } from "./documents.
 import {
   lockEntrySemanticallyEqual,
   preserveAcceptedResolutionOnNoop,
-  stableCompare,
 } from "./accepted-resolution-writer.js";
 import { DesiredStateReader, type DesiredStateReaderService } from "./desired-state-reader.js";
 import { WorkspaceLocation, type WorkspaceLocationService } from "./location.js";
@@ -61,7 +60,7 @@ import type {
   WorkspaceStateReadFailure,
 } from "./contracts.js";
 import type { DesiredStateGraph } from "./desired-state-graph.js";
-import { WorkspaceStateShared, withWorkspaceStateWrite } from "./shared.js";
+import { WorkspaceStateShared, publishSettingsChange, withWorkspaceStateWrite } from "./shared.js";
 import { acceptedRowKey } from "./accepted-reachability.js";
 import { desiredReachability } from "./desired-state-queries.js";
 
@@ -164,7 +163,7 @@ const makeDesiredStateWriter = (
 ): DesiredStateWriterService => {
   const settings = documents.settings();
   const lockfile = documents.acceptedResolutions;
-  const writeSettings = documents.writeSettings;
+  const writeSettings = publishSettingsChange(location, documents);
   const commit = documents.commitAcceptedResolutions;
   const serialized = withWorkspaceStateWrite(mutex, "desired-state");
   const phaseInputs: DeclareInputs = {
@@ -201,7 +200,7 @@ const makeDesiredStateWriter = (
     };
   });
 
-  /** Declare a sourced entry then record the resolution, always writing both. */
+  /** Declare a sourced entry and record its accepted resolution. */
   const declareSourced = <SettingsEntry, LockEntry extends RuleLockEntry | HookLockEntry>(
     { settings, sourceFor }: DeclareInputs,
     type: "rule" | "hook",
@@ -216,6 +215,7 @@ const makeDesiredStateWriter = (
       const currentSettings = yield* settings;
       const source = yield* sourceFor(type, lockEntry, versionRange);
       yield* writeSettings(
+        currentSettings,
         configured.set(
           currentSettings,
           name,
@@ -241,9 +241,7 @@ const makeDesiredStateWriter = (
       const nextEntry: SkillEntry = { source, enabled: true };
       const currentLockfile = yield* lockfile;
       const currentLockEntry = currentLockfile.skills[name];
-      if (!stableCompare(settingsEntries.skill.entries(current)[name], nextEntry)) {
-        yield* writeSettings(settingsEntries.skill.set(current, name, nextEntry));
-      }
+      yield* writeSettings(current, settingsEntries.skill.set(current, name, nextEntry));
       if (lockEntrySemanticallyEqual(currentLockEntry, lockEntry)) return;
       yield* commit(
         currentLockfile,
@@ -265,9 +263,7 @@ const makeDesiredStateWriter = (
       const nextEntry: SubagentEntry = { source, enabled: true };
       const currentLockfile = yield* lockfile;
       const currentLockEntry = lockEntries.subagent.entries(currentLockfile)[name];
-      if (!stableCompare(settingsEntries.subagent.entries(current)[name], nextEntry)) {
-        yield* writeSettings(settingsEntries.subagent.set(current, name, nextEntry));
-      }
+      yield* writeSettings(current, settingsEntries.subagent.set(current, name, nextEntry));
       if (lockEntrySemanticallyEqual(currentLockEntry, lockEntry)) return;
       yield* commit(
         currentLockfile,
@@ -288,6 +284,7 @@ const makeDesiredStateWriter = (
       const source = yield* sourceFor("knowledge", lockEntry, versionRange);
       const currentEntry = settingsEntries.knowledge.entries(current)[name];
       yield* writeSettings(
+        current,
         settingsEntries.knowledge.set(current, name, {
           source,
           enabled: true,
@@ -317,7 +314,7 @@ const makeDesiredStateWriter = (
       const current = yield* settings;
       const source = yield* sourceFor("pack", lockEntry, versionRange);
       const enabled = settingsEntries.pack.entries(current)[name]?.enabled ?? true;
-      yield* writeSettings(settingsEntries.pack.set(current, name, { source, enabled }));
+      yield* writeSettings(current, settingsEntries.pack.set(current, name, { source, enabled }));
       const currentLockfile = yield* lockfile;
       const previous = lockEntries.pack.entries(currentLockfile)[name];
       if (lockEntrySemanticallyEqual(previous, lockEntry)) return;
@@ -354,6 +351,7 @@ const makeDesiredStateWriter = (
       const bound = bindings ?? existing?.bindings;
       const authentication = auth ?? existing?.auth;
       yield* writeSettings(
+        current,
         settingsEntries["mcp-server"].set(current, name, {
           kind: "sourced" as const,
           ...(nativeComponent === undefined ? {} : { nativeComponent }),
@@ -420,12 +418,12 @@ const makeDesiredStateWriter = (
     knowledge: declareKnowledge,
   };
 
-  /** Remove both documents' entries, writing each document unconditionally. */
+  /** Remove both the declaration and its accepted resolution. */
   const undeclareBoth = <T extends "rule" | "hook" | "knowledge">(type: T, name: string): Write =>
     Effect.gen(function* () {
       const current = yield* settings;
       const currentLockfile = yield* lockfile;
-      yield* writeSettings(settingsEntries[type].remove(current, name));
+      yield* writeSettings(current, settingsEntries[type].remove(current, name));
       if (lockEntries[type].entries(currentLockfile)[name] !== undefined) {
         yield* commit(currentLockfile, lockEntries[type].remove(currentLockfile, name));
       }
@@ -437,7 +435,7 @@ const makeDesiredStateWriter = (
       const current = yield* settings;
       const configured = settingsEntries[type];
       if (configured.entries(current)[name] !== undefined) {
-        yield* writeSettings(configured.remove(current, name));
+        yield* writeSettings(current, configured.remove(current, name));
       }
       const currentLockfile = yield* lockfile;
       const accepted = lockEntries[type];
@@ -451,7 +449,7 @@ const makeDesiredStateWriter = (
     Effect.gen(function* () {
       const current = yield* settings;
       if (Option.isNone(settingsEntries.pack.entry(current, name))) return;
-      yield* writeSettings(settingsEntries.pack.remove(current, name));
+      yield* writeSettings(current, settingsEntries.pack.remove(current, name));
       const currentLockfile = yield* lockfile;
       if (Option.isSome(lockEntries.pack.entry(currentLockfile, name))) {
         yield* commit(currentLockfile, lockEntries.pack.remove(currentLockfile, name));
@@ -479,7 +477,7 @@ const makeDesiredStateWriter = (
           ? undefined
           : graph.mcpSourceClosures.find((candidate) => candidate.key === resolutionKey);
       if (Option.isSome(settingsEntries["mcp-server"].entry(current, name))) {
-        yield* writeSettings(settingsEntries["mcp-server"].remove(current, name));
+        yield* writeSettings(current, settingsEntries["mcp-server"].remove(current, name));
       }
       const currentLockfile = yield* lockfile;
       const keepSharedResolution =

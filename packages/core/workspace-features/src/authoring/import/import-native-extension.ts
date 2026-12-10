@@ -43,6 +43,7 @@ import {
   HookManager,
   type ExtensionManagerFailure,
   type ManagerRequirements,
+  type McpServerMaterializationFacts,
   type AuthorMaterialization,
 } from "@agentxm/workspace-kernel/materialization";
 import {
@@ -50,6 +51,10 @@ import {
   retireAgentMcpConfig,
   type AgentMcpConfigEntryRef,
 } from "@agentxm/workspace-kernel/agent-adapters";
+import {
+  type NativeLocationOutcome,
+  combineNativeLocationOutcomes,
+} from "@agentxm/workspace-kernel/locations";
 import { materializeAuthoredMcpServer } from "@agentxm/extension-kinds/mcp-connections";
 import {
   buildAuthoredExtensionStep,
@@ -96,13 +101,16 @@ import {
 } from "@agentxm/workspace-kernel/operations";
 import type { CodingAgentRepository } from "@agentxm/workspace-kernel/projection";
 import {
-  withWorkspaceReadView,
-  withLiveWorkspaceObservations,
+  WorkspaceOperations,
+  prepareWorkspaceRead,
   AcceptedResolutionWriter,
   DesiredStateWriter,
   SettingsWriter,
   type ConfiguredAgentOutcomesProvider,
   computePackageContentHash,
+  observeWorkspaceExtensionManifest,
+  type WorkspaceExtensionManifest,
+  observePackageContentHash,
   type LockfileReader,
   type LockfileValidationError,
   type PackageContentHashFailed,
@@ -113,7 +121,7 @@ import {
   type WorkspaceSettingsReadFailure,
 } from "@agentxm/workspace-kernel/workspace-state";
 
-import { authoredDeclaration } from "../authored-declaration.js";
+import { authoredDeclaration, authoredPackageSelection } from "../authored-declaration.js";
 import { authoringRefused } from "../errors.js";
 import type { AuthoredPackageError } from "../authored-package-errors.js";
 import { preflightCreateOnly } from "../create-preflight.js";
@@ -126,13 +134,10 @@ import {
 import { importNativeExtensionPackage } from "../import-native-package.js";
 import {
   preflightAuthoredSubagentProjection,
-  preparedManifestFacts,
   type AuthoredNativeProjection,
-  type PreparedManifestFacts,
 } from "../native-projection.js";
 import type { SourceHash } from "@agentxm/extension-model/unstable/sources/source-hash";
 import { authoringStepFailure, type AuthoringStepFailure } from "../step-failure.js";
-import { readExtensionManifest } from "@agentxm/extension-content";
 import {
   copyExtensionDirectory,
   CreateDestinationExists,
@@ -283,6 +288,7 @@ type ImportNativeExtensionFailure =
 
 /** Everything settling a native import reads before it freezes a candidate. */
 type PrepareImportNativeExtensionRequirements =
+  | WorkspaceOperations
   | ManagerRequirements
   | FileSystem.FileSystem
   | Path.Path
@@ -447,7 +453,7 @@ interface SettledConversion {
   /** Hash pinned for `stagedPackage` while preparing. */
   readonly stagedHash?: SourceHash;
   /** Manifest facts read from `stagedPackage` while preparing. */
-  readonly stagedManifestFacts?: PreparedManifestFacts;
+  readonly stagedManifest?: WorkspaceExtensionManifest;
   readonly version?: Version;
   readonly materialPaths: ReadonlyArray<string>;
   readonly populate: (
@@ -460,7 +466,7 @@ interface SettledConversion {
     | undefined;
   /** Retire the native declaration the managed package replaced. */
   readonly retireNative: Effect.Effect<
-    void,
+    ReadonlyArray<NativeLocationOutcome>,
     AuthoringStepFailure,
     FileSystem.FileSystem | Path.Path | NativeWriteAuthority
   >;
@@ -476,56 +482,60 @@ const nativeConversion = Effect.fnUntraced(function* (args: {
   readonly target: ExtensionFqnParts;
   readonly existingPackagePath?: string;
 }) {
-  const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const source = yield* resolveSource(args.request.source);
   const acquired = yield* acquireExternalSource(source);
-  const stagingRoot = yield* fs.makeTempDirectoryScoped({ prefix: "axm-import-" }).pipe(
-    Effect.mapError((cause) =>
+  const { stagedPackage, stagedHash, converted } = yield* (yield* WorkspaceOperations).stagePackage(
+    (stagingRoot) =>
+      Effect.gen(function* () {
+        const stagedPackage = path.join(stagingRoot, "package");
+        yield* importNativeExtensionPackage({
+          sourcePath: acquired.directory,
+          targetDir: stagedPackage,
+          target: args.target,
+          ...(args.request.type === "subagent" && args.request.sourceAgent !== undefined
+            ? { sourceAgent: args.request.sourceAgent }
+            : {}),
+          ...(args.existingPackagePath === undefined
+            ? {}
+            : { existingPackagePath: args.existingPackagePath }),
+        });
+        // The hash walk reads the staged manifest; its text is decoded from those
+        // bytes rather than read again. A manifest the walk did not find as a
+        // regular file is read as before, so its failure is reported unchanged.
+        const manifestFile = manifestFilenameForType(args.target.type);
+        let manifestText: string | undefined;
+        const stagedHash = yield* computePackageContentHash(stagedPackage, {
+          decodeText: {
+            entries: [manifestFile],
+            receive: (_relative, text) => {
+              manifestText = text;
+            },
+          },
+        });
+        const converted = yield* observeWorkspaceExtensionManifest(
+          stagedPackage,
+          args.target.type,
+          {
+            text: manifestText,
+          },
+        ).pipe(
+          Effect.mapError((cause) =>
+            authoringRefused({
+              category: "validation",
+              detail: "Converted package manifest is invalid",
+              cause,
+            }),
+          ),
+        );
+        return { stagedPackage, stagedHash, converted };
+      }),
+    (cause) =>
       authoringRefused({
         category: "internal",
         detail: "Import staging directory could not be created",
         cause,
       }),
-    ),
-  );
-  const stagedPackage = path.join(stagingRoot, "package");
-  yield* importNativeExtensionPackage({
-    sourcePath: acquired.directory,
-    targetDir: stagedPackage,
-    target: args.target,
-    ...(args.request.type === "subagent" && args.request.sourceAgent !== undefined
-      ? { sourceAgent: args.request.sourceAgent }
-      : {}),
-    ...(args.existingPackagePath === undefined
-      ? {}
-      : { existingPackagePath: args.existingPackagePath }),
-  });
-  // The hash walk reads the staged manifest; its text is decoded from those
-  // bytes rather than read again. A manifest the walk did not find as a
-  // regular file is read as before, so its failure is reported unchanged.
-  const manifestFile = manifestFilenameForType(args.target.type);
-  let manifestText: string | undefined;
-  const stagedHash = yield* computePackageContentHash(stagedPackage, {
-    decodeText: {
-      entries: [manifestFile],
-      receive: (_relative, text) => {
-        manifestText = text;
-      },
-    },
-  });
-  const converted = yield* readExtensionManifest(
-    stagedPackage,
-    args.target.type,
-    manifestText === undefined ? undefined : { text: manifestText },
-  ).pipe(
-    Effect.mapError((cause) =>
-      authoringRefused({
-        category: "validation",
-        detail: "Converted package manifest is invalid",
-        cause,
-      }),
-    ),
   );
   return {
     origin: acquired.origin,
@@ -534,7 +544,7 @@ const nativeConversion = Effect.fnUntraced(function* (args: {
     requiredFiles: undefined,
     stagedPackage,
     stagedHash,
-    stagedManifestFacts: preparedManifestFacts(converted),
+    stagedManifest: converted,
     version: converted.manifest.version,
     materialPaths: [acquired.directory, stagedPackage],
     populate: (publicationPath: string) =>
@@ -558,7 +568,7 @@ const nativeConversion = Effect.fnUntraced(function* (args: {
               }),
         ),
       ),
-    retireNative: Effect.void,
+    retireNative: Effect.succeed([]),
   } satisfies SettledConversion;
 });
 
@@ -621,17 +631,24 @@ const mcpConversion = Effect.fnUntraced(function* (args: {
           );
       }),
     validate: undefined,
-    retireNative: Effect.forEach(
-      entries,
-      (entry) =>
-        retireAgentMcpConfig({
-          workspaceRoot: args.workspaceRoot,
-          serverName: entry.name,
-          serversPath: entry.serversPath,
-          target: entry.target,
-          adoption: { filePath: entry.filePath, expectedEntry: entry.expectedEntry },
-        }),
-      { discard: true },
+    retireNative: Effect.forEach(entries, (entry) =>
+      retireAgentMcpConfig({
+        workspaceRoot: args.workspaceRoot,
+        serverName: entry.name,
+        serversPath: entry.serversPath,
+        target: entry.target,
+        adoption: { filePath: entry.filePath, expectedEntry: entry.expectedEntry },
+      }),
+    ).pipe(
+      Effect.map((results) =>
+        combineNativeLocationOutcomes(
+          results.flatMap(({ targets }) =>
+            targets.flatMap(({ nativeLocation }) =>
+              nativeLocation === undefined ? [] : [nativeLocation],
+            ),
+          ),
+        ),
+      ),
     ),
   } satisfies SettledConversion;
 });
@@ -674,7 +691,7 @@ const hookConversion = Effect.fnUntraced(function* (
         ),
       ),
     validate: undefined,
-    retireNative: Effect.void,
+    retireNative: Effect.succeed([]),
   } satisfies SettledConversion;
 });
 
@@ -764,7 +781,7 @@ const prepareImportNativeExtension: (
     return yield* new CreateDestinationExists({ subject, path: targetDir });
   }
   const expectedTargetHash = updateExisting
-    ? yield* computePackageContentHash(targetDir)
+    ? yield* observePackageContentHash(targetDir)
     : undefined;
   const targetPreflight = Effect.gen(function* () {
     if (expectedTargetHash === undefined) return yield* createOnly;
@@ -796,13 +813,11 @@ const prepareImportNativeExtension: (
         })
       : request.type === "hook"
         ? yield* hookConversion(request, target)
-        : yield* withLiveWorkspaceObservations(
-            nativeConversion({
-              request,
-              target,
-              ...(updateExisting ? { existingPackagePath: targetDir } : {}),
-            }),
-          );
+        : yield* nativeConversion({
+            request,
+            target,
+            ...(updateExisting ? { existingPackagePath: targetDir } : {}),
+          });
 
   const enabled =
     request.type === "hook"
@@ -815,9 +830,7 @@ const prepareImportNativeExtension: (
   // Preparation hands the preflight the hash and manifest facts the
   // conversion just settled for the same staged package; under the lock the
   // preflight reads and hashes it fresh.
-  const nativePreflight = (
-    prepared?: Pick<SettledConversion, "stagedHash" | "stagedManifestFacts">,
-  ) =>
+  const nativePreflight = (prepared?: Pick<SettledConversion, "stagedHash" | "stagedManifest">) =>
     request.type === "subagent" && settled.stagedPackage !== undefined
       ? preflightAuthoredSubagentProjection({
           identity: target,
@@ -826,9 +839,9 @@ const prepareImportNativeExtension: (
           ...(prepared?.stagedHash === undefined
             ? {}
             : { sourceHash: Effect.succeed(prepared.stagedHash) }),
-          ...(prepared?.stagedManifestFacts === undefined
+          ...(prepared?.stagedManifest === undefined
             ? {}
-            : { manifest: Effect.succeed(prepared.stagedManifestFacts) }),
+            : { preparedManifest: Effect.succeed(prepared.stagedManifest) }),
         })
       : Effect.succeed<AuthoredNativeProjection>({});
   const nativeProjection = yield* nativePreflight(settled);
@@ -853,11 +866,12 @@ const prepareImportNativeExtension: (
     ],
   };
 
+  const authoredTarget = authoredPackageSelection({ owner: target.owner, name, root: targetDir });
   const common = {
     toStepFailure: authoringStepFailure,
     location: targetDir,
     ...(settled.nativeTargets.length === 0 ? {} : { transactionTargets: settled.nativeTargets }),
-    versionRange: Option.none<string>(),
+
     label: `Import ${settled.origin} -> ${fqn}`,
     message:
       request.type === "hook"
@@ -866,8 +880,8 @@ const prepareImportNativeExtension: (
     enabled,
     nativeInsertionEligible: false,
     allowConfiguredSourceTransition: request.type !== "subagent",
-    markAuthored: declaration.declare({ enabled: true, mcpPreferences }),
-    finalizeAuthored: declaration.declare({ enabled, mcpPreferences }).pipe(Effect.asVoid),
+    markAuthored: declaration.declare({ enabled, mcpPreferences }),
+
     plannedArtifact: artifact,
     buildArtifact: () => Effect.succeed(artifact),
     preflight: Effect.gen(function* () {
@@ -875,7 +889,7 @@ const prepareImportNativeExtension: (
       yield* targetPreflight;
       yield* nativePreflight();
     }),
-    scaffold: (updateExisting
+    scaffold: updateExisting
       ? replaceCanonicalDirectory<AuthoringStepFailure, FileSystem.FileSystem | Path.Path>({
           baseDir: location.baseDir,
           canonicalPath: targetDir,
@@ -889,18 +903,20 @@ const prepareImportNativeExtension: (
           ...(settled.requiredFiles === undefined ? {} : { requiredFiles: settled.requiredFiles }),
           populate: settled.populate,
           ...(settled.validate === undefined ? {} : { validate: settled.validate }),
-        })
-    ).pipe(Effect.andThen(settled.retireNative), Effect.asVoid),
+        }),
   } as const;
 
   const step = yield* Effect.gen(function* () {
     switch (request.type) {
       case "skill":
-        return importStep(yield* SkillManager, { ...common, target: { type: "skill", name } });
+        return importStep(yield* SkillManager, {
+          ...common,
+          ...authoredTarget({ type: "skill", name }),
+        });
       case "subagent":
         return importStep(yield* SubagentManager, {
           ...common,
-          target: { type: "subagent", name },
+          ...authoredTarget({ type: "subagent", name }),
           buildArtifact: ({ change, materialization }) =>
             Effect.succeed({
               ...artifact,
@@ -930,15 +946,27 @@ const prepareImportNativeExtension: (
       case "mcp-server":
         return importStep(yield* McpServerManager, {
           ...common,
-          target: { type: "mcp-server", name },
-          materializeWhenDisabled: true,
+          ...authoredTarget({ type: "mcp-server", name }),
+          settleInactive: settled.retireNative.pipe(
+            Effect.map((nativeLocations) =>
+              Option.some({
+                observation: { nativeLocations, agents: [], targets: [] },
+                treeIntegrity: Option.none(),
+                removal: Option.none(),
+              } satisfies McpServerMaterializationFacts),
+            ),
+          ),
           materializeInstall: (ref) =>
-            materializeAuthoredMcpServer({
-              ref,
-              nonInteractive: request.nonInteractive,
-              // The authored declaration is the last axm.json write before this install.
-              entryJustPublished: true,
-            }),
+            settled.retireNative.pipe(
+              Effect.andThen(
+                materializeAuthoredMcpServer({
+                  ref,
+                  nonInteractive: request.nonInteractive,
+                  // The authored declaration is the last axm.json write before this install.
+                  entryJustPublished: true,
+                }),
+              ),
+            ),
           buildArtifact: ({ materialization }) =>
             Effect.succeed({
               ...artifact,
@@ -951,7 +979,10 @@ const prepareImportNativeExtension: (
             }),
         });
       case "hook":
-        return importStep(yield* HookManager, { ...common, target: { type: "hook", name } });
+        return importStep(yield* HookManager, {
+          ...common,
+          ...authoredTarget({ type: "hook", name }),
+        });
     }
   });
 
@@ -982,7 +1013,7 @@ const prepareImportNativeExtension: (
     enabled,
     execution: yield* prepareExecutionCandidate(plan),
   } satisfies ImportNativeExtensionCandidate;
-}, withWorkspaceReadView);
+}, prepareWorkspaceRead("observations"));
 
 // -----------------------------------------------------------------------------
 // previewOrApply

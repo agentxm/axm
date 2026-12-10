@@ -1,12 +1,19 @@
+import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
+import { WorkspaceStateTest } from "../workspace-state/testing.js";
+import { workspaceQuery } from "../workspace-state/index.js";
+import { WorkspaceFileWriteLocksLive } from "../settlement/live.js";
+import { NativePlatformTest } from "../locations/testing.js";
+import * as ConfigProvider from "effect/ConfigProvider";
+import * as Layer from "effect/Layer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
 import {
   nativePackageReferences,
   inspectNativePackageReferences,
-  withNativePackageReferenceReadView,
 } from "./native-package-references.js";
 
 describe("retained executable references", () => {
@@ -39,6 +46,69 @@ describe("retained executable references", () => {
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
     );
   }
+  it.effect(
+    "a fresh retirement guard finds a registration introduced under a previously absent native directory",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const workspaceRoot = yield* fs.makeTempDirectoryScoped();
+        const externalConfig = yield* fs.makeTempDirectoryScoped();
+        const packageRoot = path.join(workspaceRoot, "hooks/audit");
+        const parent = path.join(workspaceRoot, ".cursor");
+        const file = path.join(parent, "mcp.json");
+        let selected = 0;
+        const inspect = nativePackageReferences({
+          workspaceRoot,
+          packageRoot,
+          scope: "project",
+          nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
+        });
+        const counted: FileSystem.FileSystem = {
+          ...fs,
+          exists: (target) =>
+            fs.exists(target).pipe(
+              Effect.tap(() =>
+                Effect.sync(() => {
+                  if (target === file) selected++;
+                }),
+              ),
+            ),
+        };
+        const guard = inspect.pipe(Effect.provideService(FileSystem.FileSystem, counted));
+        expect(yield* guard).toEqual([]);
+        expect(selected).toBe(0);
+
+        yield* fs.writeFileString(
+          path.join(externalConfig, "mcp.json"),
+          JSON.stringify({
+            mcpServers: { foreign: { command: "node", args: [path.join(packageRoot, "main.js")] } },
+          }),
+        );
+        yield* fs.symlink(externalConfig, parent);
+        expect(yield* guard).toEqual([file]);
+        expect(selected).toBe(1);
+
+        // An unreadable root cannot establish that a declared file beneath it is absent.
+        const denied = PlatformError.systemError({
+          _tag: "PermissionDenied",
+          module: "FileSystem",
+          method: "exists",
+          pathOrDescriptor: file,
+        });
+        const restricted: FileSystem.FileSystem = {
+          ...fs,
+          readDirectory: (target, options) =>
+            target === workspaceRoot ? Effect.fail(denied) : fs.readDirectory(target, options),
+          exists: (target) => (target === file ? Effect.fail(denied) : fs.exists(target)),
+        };
+        const failure = yield* inspect.pipe(
+          Effect.provideService(FileSystem.FileSystem, restricted),
+          Effect.flip,
+        );
+        expect(failure).toMatchObject({ _tag: "ProjectionIoFailed", cause: denied });
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
   it.effect("keeps unconfigured readers and foreign keys in the package-deletion guard", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -151,7 +221,7 @@ describe("retained executable references", () => {
 });
 
 describe("native reference probes within one read view", () => {
-  it.effect("probes every path live again in each inspection sharing one read view", () =>
+  it.effect("probes a changed referent again after mutation retires the enclosing query", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -173,19 +243,32 @@ describe("native reference probes within one read view", () => {
         scope: "project",
         nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
       });
-      const { first, second } = yield* withNativePackageReferenceReadView(
+      const state = WorkspaceStateTest({
+        projectRoot: decodeAbsolutePathSync(workspaceRoot),
+        scope: "project",
+        allowUninitialized: true,
+      }).pipe(
+        Layer.provide(WorkspaceFileWriteLocksLive),
+        Layer.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromEnv({ env: { AXM_USER_HOME: path.join(workspaceRoot, "home") } }),
+          ),
+        ),
+      );
+      const { first, second } = yield* workspaceQuery(
         Effect.gen(function* () {
           const first = yield* inspect;
           // The candidate now resolves into the package although its native config is unchanged.
-          yield* fs.remove(candidate);
-          yield* fs.symlink(path.join(packageRoot, "server.js"), candidate);
+          const selected = yield* FileSystem.FileSystem;
+          yield* selected.remove(candidate);
+          yield* selected.symlink(path.join(packageRoot, "server.js"), candidate);
           return { first, second: yield* inspect };
         }),
-      );
+      ).pipe(Effect.provide(state));
       expect(first).toEqual([]);
       expect(second).toEqual([
         expect.objectContaining({ path: file, evidence: "possible-reference" }),
       ]);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 });

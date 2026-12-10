@@ -12,10 +12,11 @@ import {
   prepareExecutionCandidate,
   resolveExecutionCandidate,
 } from "@agentxm/workspace-kernel/planning";
-import { runWorkspaceTransaction } from "@agentxm/workspace-kernel/settlement";
+
 import {
+  runWorkspaceTransaction,
   WorkspaceLocation,
-  withWorkspaceReadView,
+  prepareWorkspaceRead,
   withLiveWorkspaceObservations,
   computePackageContentHash,
   validatePathSafety,
@@ -81,7 +82,13 @@ export const prepareExportHook = Effect.fn("Hook.prepareExport")(
       ...(manifest.assets ?? []),
       ...implementation.bindings.map((binding) => binding.handler.entrypoint),
     ]);
-    if ((yield* computePackageContentHash(source)) !== contentHash)
+    const currentContentHash = computePackageContentHash(source);
+    const expectedContent = { attributes: { "axm.candidate.material-inputs": contentHash } };
+    if (
+      (yield* withLiveWorkspaceObservations(currentContentHash).pipe(
+        Effect.withSpan("Hook.confirmExportSource", expectedContent),
+      )) !== contentHash
+    )
       return yield* failed("Hook content changed while export was prepared; prepare export again.");
     const encoder = new TextEncoder();
     const bundle = [
@@ -118,7 +125,11 @@ export const prepareExportHook = Effect.fn("Hook.prepareExport")(
     const run = runWorkspaceTransaction({
       transition: Effect.gen(function* () {
         yield* checkDestination;
-        if ((yield* computePackageContentHash(source)) !== contentHash)
+        if (
+          (yield* currentContentHash.pipe(
+            Effect.withSpan("Hook.admitExportSource", expectedContent),
+          )) !== contentHash
+        )
           return yield* failed("Hook content changed after export preview; prepare export again.");
         yield* createCanonicalDirectory({
           baseDir: location.baseDir,
@@ -170,7 +181,7 @@ export const prepareExportHook = Effect.fn("Hook.prepareExport")(
       ],
     });
   },
-  withWorkspaceReadView,
+  prepareWorkspaceRead("observations"),
   withLiveWorkspaceObservations,
 );
 

@@ -105,7 +105,6 @@ export const makeBoundaryClaims = Effect.fnUntraced(function* (
     identityOwnerRoot: namespaceRoot,
     target: requestedNamespace,
     mode: 0o700,
-    record: () => Effect.void,
   }).pipe(Effect.mapError(failure));
   const physicalNamespace = yield* fs.realPath(requestedNamespace).pipe(Effect.mapError(failure));
   // A retargetable coordinator would split the same principal into independent tables.
@@ -124,7 +123,6 @@ export const makeBoundaryClaims = Effect.fnUntraced(function* (
     workspaceDir: admissionDirectory,
     identityOwnerRoot: namespace,
     target: path.join(admissionDirectory, "tmp"),
-    record: () => Effect.void,
   }).pipe(Effect.mapError(failure));
   const lock = yield* makeWorkspaceTransitionLock;
   const holder = { command: "physical-boundary-claims", candidateId: token, pid: process.pid };
@@ -321,10 +319,13 @@ export const makeBoundaryClaims = Effect.fnUntraced(function* (
         }
         const own = records.find((record) => record.token === token);
         if (own === undefined) return yield* failure("boundary-claim-ownership-lost");
-        yield* write([
-          ...active,
-          { token, owner, targets: [...new Set([...own.targets, ...targets])] },
-        ]);
+        const claimed = new Set([...own.targets, ...targets]);
+        if (
+          active.length === records.length - 1 &&
+          targets.every((target) => own.targets.includes(target))
+        )
+          return;
+        yield* write([...active, { token, owner, targets: [...claimed] }]);
       }),
     ).pipe(
       Effect.provideService(FileSystem.FileSystem, fs),

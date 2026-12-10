@@ -1,3 +1,5 @@
+import { runWorkspaceTransaction } from "../../../settlement/testing.js";
+
 /**
  * Supporting regression for the accepted physical-restoration rule:
  * workspace/locations/settlement-protects-physical-boundaries-once.
@@ -11,7 +13,8 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { NativePlatformTest } from "../../../locations/testing.js";
-import { recordFootprint, runWorkspaceTransaction } from "../../../settlement/index.js";
+import { recordFootprint } from "../../../settlement/index.js";
+
 import { WorkspaceTransactionScopeTest } from "../../../settlement/testing.js";
 import { SettingsSchema } from "./schema.js";
 import { writeSettingsAtPath } from "./settings.js";

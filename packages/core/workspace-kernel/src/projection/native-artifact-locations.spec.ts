@@ -1,3 +1,4 @@
+import { retireCopiedDirectory } from "../settlement/index.js";
 import { NativePlatformTest } from "../locations/testing.js";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -5,7 +6,7 @@ import * as Path from "effect/Path";
 import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { codingAgentForId } from "../agent-adapters/index.js";
-import { captureCopiedDirectory, retireCopiedDirectory } from "../locations/index.js";
+import { captureCopiedDirectory } from "../locations/index.js";
 import {
   nativeArtifactLocationOutcomes,
   retiredNativeArtifactLocationOutcomes,

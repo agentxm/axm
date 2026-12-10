@@ -31,12 +31,7 @@ import { toAppError } from "../app-error/conversions.js";
 import { coerceConfigurationFailure } from "../feature-errors.js";
 import { LearnMore, formatLearnMore } from "../formatter.js";
 import { ExecutionDirectory } from "../execution-directory.js";
-import {
-  setupProjectionLayer,
-  withProjectionOutputPosture,
-  withRuntime,
-  withWorkspace,
-} from "../runtime.js";
+import { setupWorkspaceLayer, withProjectionOutputPosture, withRuntime } from "../runtime.js";
 import { formatDisplayPath } from "./shared/display-path.js";
 import { ScopedRoutes, suggestionsForScope } from "./shared/scoped-command.js";
 import {
@@ -310,10 +305,7 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
       // half-initialized workspace behind.
       const { result, transition } = yield* Effect.gen(function* () {
         const transition = yield* SetupWorkspace.previewOrApply(prepared, {
-          bundledSkill: installBundledAxmSkill.pipe(
-            Effect.mapError(toAppError),
-            withWorkspace(args.scope),
-          ),
+          bundledSkill: installBundledAxmSkill.pipe(Effect.mapError(toAppError)),
         });
         const result = yield* SetupWorkspace.report({
           candidate: prepared,
@@ -323,7 +315,7 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
         return { result, transition };
       }).pipe(
         Effect.provide(
-          setupProjectionLayer({ scope: args.scope, projectRoot: executionDirectory.path }),
+          setupWorkspaceLayer({ scope: args.scope, projectRoot: executionDirectory.path }),
         ),
         Effect.mapError(coerceConfigurationFailure),
       );

@@ -1,5 +1,5 @@
 import type { RegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
-import { withInspectionReadView } from "../read-view.js";
+import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 /**
  * Published metadata for one extension, read from the registry that supplies it.
  *
@@ -160,7 +160,7 @@ export const resolveViewHandle = Effect.fnUntraced(function* (request: {
     });
   }
   return { owner, type: resolved.type, name: resolved.name };
-}, withInspectionReadView);
+}, workspaceQuery);
 
 const toDocument = (index: ExtensionIndex, visibility: ExtensionVisibility): ViewDocument => {
   const [latest] = index.versions;

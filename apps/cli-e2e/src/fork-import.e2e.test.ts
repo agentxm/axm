@@ -130,4 +130,68 @@ describe("fork and native import", () => {
       temp.cleanup();
     }
   });
+
+  it.each(["mcps", "subagents"] as const)(
+    "publishes the native output only when %s import explicitly enables the authored package",
+    async (kind) => {
+      for (const enabled of [false, true]) {
+        const fixture = createTempDir();
+        try {
+          const run = (args: string[]) =>
+            runCli([...args, "--non-interactive", "--json"], { cwd: fixture.path });
+          const setup = await run([
+            "setup",
+            "--yes",
+            "--scope",
+            "project",
+            "--agent",
+            "claude-code",
+          ]);
+          expect(setup.exitCode, setup.stderr).toBe(0);
+          configureOwner(fixture.path);
+          const remote = { type: "http", url: "https://mcp.example.test/context" };
+          const native =
+            "---\nname: native-reviewer\ndescription: Review evidence\nmodel: fast\n---\n\nReview carefully.\n";
+          const profile = path.join(fixture.path, "native-reviewer.md");
+          const mcpFile = path.join(fixture.path, ".mcp.json");
+          if (kind === "mcps")
+            fs.writeFileSync(mcpFile, JSON.stringify({ mcpServers: { context: remote } }));
+          else fs.writeFileSync(profile, native);
+          const imported = await run([
+            kind,
+            "import",
+            kind === "mcps" ? "context" : "./native-reviewer.md",
+            "@test/" + kind + "/imported",
+            ...(kind === "subagents" ? ["--source-agent", "claude-code"] : []),
+            ...(enabled ? ["--enable"] : []),
+          ]);
+          expect(imported.exitCode, imported.stdout + imported.stderr).toBe(0);
+          const key = kind === "mcps" ? "mcpServers" : "subagents";
+          const declaration = readJson(path.join(fixture.path, "axm.json"));
+          expect(declaration).toMatchObject({
+            [key]: {
+              imported:
+                enabled && kind === "subagents"
+                  ? "workspace"
+                  : { source: "workspace", ...(enabled ? {} : { enabled: false }) },
+            },
+          });
+          if (kind === "mcps") {
+            expect(readJson(mcpFile)).toMatchObject({
+              mcpServers: enabled ? { imported: remote } : {},
+            });
+            expect(readJson(mcpFile)["mcpServers"]).not.toHaveProperty("context");
+          } else {
+            const output = path.join(fixture.path, ".claude", "agents", "native-reviewer.md");
+            expect(fs.existsSync(output)).toBe(enabled);
+            if (enabled) expect(fs.readFileSync(output, "utf8")).toContain("Review carefully.");
+            expect(fs.readFileSync(profile, "utf8")).toBe(native);
+          }
+        } finally {
+          fixture.cleanup();
+        }
+      }
+    },
+    120_000,
+  );
 });

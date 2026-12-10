@@ -96,11 +96,7 @@ export {
   WorkspaceInvariantFacts,
   type ProjectionInvariantFact,
 } from "./invariant-facts.js";
-export {
-  freezeProjectionFacts,
-  projectionParticipantSelectionKey,
-  type PreparedProjectionFacts,
-} from "./invariant-facts.js";
+export { freezeProjectionFacts } from "./invariant-facts.js";
 export {
   ACCEPTED_RESOLUTION_INCOMPATIBLE_BLOCKER_ID,
   acceptedResolutionIncompatibleRecovery,
@@ -125,6 +121,8 @@ export {
 } from "./managed-file-discovery.js";
 export {
   observeAgentOutputs,
+  observeSkillAgentOutputs,
+  observeNamedSubagentOutputs,
   workspaceOwnershipIssues,
   type AgentOutputInventory,
   type AgentOutputObservation,
@@ -133,7 +131,8 @@ export {
 export {
   agentOutputAuthorityFrom,
   captureAgentOutputAuthority,
-  captureSkillOutputSources,
+  skillOutputSources,
+  captureSubagentOutputNames,
   deriveAgentOutputAuthority,
   type AgentOutputAuthority,
 } from "./output-authority.js";
@@ -171,7 +170,9 @@ export {
   instructionProjectionRecordsRows,
   instructionProjectionRemovalEffects,
   instructionProjectionNativeLocations,
+  applyInstructionProjection,
   observeInstructionProjection,
+  withInstructionProjectionCapability,
   probeSymlinkSupport,
   removeInstructionsGitignore,
   removeManagedInstructionTargets,
@@ -228,7 +229,6 @@ export type { McpInspectionError } from "./mcps/errors.js";
 export {
   inspectDesiredMcpServer,
   inspectDisabledMcpServerForWithdrawal,
-  withMcpInspectionReadView,
   type AgentMcpServerInspection,
   type DesiredMcpServerInspection,
 } from "./mcps/inspection.js";
@@ -280,7 +280,7 @@ export {
 export {
   nativePackageReferences,
   inspectNativePackageReferences,
-  withNativePackageReferenceReadView,
+  inspectAcceptedPackageRetirement,
 } from "./native-package-references.js";
 
 export {

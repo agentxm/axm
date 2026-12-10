@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { selectAcquisitionQueue } from "./acquisition-queue.js";
+import { observeAcquisitionQueue } from "./acquisition-queue.js";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "@effect/vitest";
 import type { GitHostedSkillRef } from "@agentxm/extension-model/unstable/extensions/refs/skill";
@@ -27,30 +27,35 @@ const pluginSkill = (name: string): GitHostedSkillRef => ({
 });
 
 describe("retained package acquisition", () => {
-  it("captures sibling selections once without mixing snapshots or package boundaries", () => {
-    const first = pluginSkill("first");
-    const second = pluginSkill("second");
-    expect(sourceRefContentKey(first)).toBe(sourceRefContentKey(second));
-    expect(selectAcquisitionQueue([first, second])).toEqual({ type: "ready", refs: [first] });
-    for (const different of [
-      { ...second, gitCommitSha: "next-commit" },
-      { ...second, gitTreeSha: "other-tree" },
-      {
-        ...second,
-        distribution: {
-          format: "claude" as const,
-          packageRoot: "nested",
-          componentPath: "skills/second",
-        },
-      },
-    ]) {
-      expect(sourceRefContentKey(different)).not.toBe(sourceRefContentKey(first));
-      expect(selectAcquisitionQueue([first, different])).toEqual({
+  it.effect("captures sibling selections once without mixing snapshots or package boundaries", () =>
+    Effect.gen(function* () {
+      const first = pluginSkill("first");
+      const second = pluginSkill("second");
+      expect(sourceRefContentKey(first)).toBe(sourceRefContentKey(second));
+      expect(yield* observeAcquisitionQueue([first, second])).toEqual({
         type: "ready",
-        refs: [first, different],
+        refs: [first],
       });
-    }
-  });
+      for (const different of [
+        { ...second, gitCommitSha: "next-commit" },
+        { ...second, gitTreeSha: "other-tree" },
+        {
+          ...second,
+          distribution: {
+            format: "claude" as const,
+            packageRoot: "nested",
+            componentPath: "skills/second",
+          },
+        },
+      ]) {
+        expect(sourceRefContentKey(different)).not.toBe(sourceRefContentKey(first));
+        expect(yield* observeAcquisitionQueue([first, different])).toEqual({
+          type: "ready",
+          refs: [first, different],
+        });
+      }
+    }),
+  );
 
   it.effect("returns each selected component within the same captured package", () => {
     const first = pluginSkill("first");

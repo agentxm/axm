@@ -18,9 +18,10 @@ export {
   acquiredDirectoryForRef,
   acquiredFilesForRef,
   sourceRefContentKey,
+  observeSourceRefContentKey,
   recordMaterializedPackage,
 } from "./acquired-content.js";
-export { selectAcquisitionQueue } from "./acquisition-queue.js";
+export { observeAcquisitionQueue } from "./acquisition-queue.js";
 export {
   AcquiredTreeLimitExceeded,
   MAX_ACQUIRED_TREE_ENTRIES,
@@ -38,6 +39,7 @@ export {
 // Canonical package staging, copy, and reuse
 export { prepareCanonicalParents, retireCanonicalDirectory } from "./canonical-parent-receipts.js";
 export {
+  inspectMaterializedPackage,
   canonicalMaterializationPaths,
   createCanonicalDirectory,
   materializeExternalPackageWithTreeIntegrity,
@@ -47,11 +49,8 @@ export {
   type CanonicalDirectoryReplacementError,
 } from "./canonical-directory.js";
 export { copyExtensionDirectory, DirectoryCopyLimitExceeded } from "./copy-directory.js";
-export { observeCopySource } from "./copy-directory.js";
-export {
-  materializeRegistryPackage,
-  materializeRegistryPackageWithTreeIntegrity,
-} from "./registry-materialization.js";
+export { observeCopyRoot, observeCopySource } from "./copy-directory.js";
+export { materializeRegistryPackageWithTreeIntegrity } from "./registry-materialization.js";
 
 // Which archive paths a package includes
 export { computeDistributionTreeIntegrity } from "./distribution-tree.js";
@@ -67,7 +66,7 @@ export {
 
 // The inherited Git transport context
 export {
-  gitTransportContextFingerprint,
+  selectedGitTransportFingerprint,
   inheritedGitEnvironment,
 } from "./git-transport-context.js";
 

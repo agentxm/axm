@@ -1,3 +1,4 @@
+import type { InitializedDocumentSource } from "./initialized-documents.js";
 /** Reader ports and phase identity, independent of their live implementations. */
 import type * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
@@ -185,18 +186,22 @@ export interface WorkspaceRecordsService {
     type: InstallableExtensionType,
     options: { readonly agents?: ReadonlyArray<string>; readonly details?: boolean },
   ) => RecordsRead<ExtensionInventory>;
+  /** Presence of one subject. A physical canonical package can witness installation by itself. */
+  readonly installation: (
+    type: InstallableExtensionType,
+    name: string,
+  ) => RecordsRead<
+    | (Pick<WorkspaceRecordRow, "name" | "installed" | "paths"> & {
+        readonly agents?: ReadonlyArray<string>;
+      })
+    | undefined
+  >;
   /** Lifecycle records without configured-agent outcomes. */
   readonly rows: (type: InstallableExtensionType) => RecordsRead<ReadonlyArray<WorkspaceRecordRow>>;
-  /**
-   * The deep-frozen JSON value this read phase's canonical scan parsed from
-   * an acquired Knowledge manifest at exactly `manifestPath`, when its text
-   * was exactly `text`. Never starts a scan; none once the phase has ended.
-   */
-  readonly knowledgeManifestParse?: (manifestPath: string, text: string) => Option.Option<unknown>;
 }
 
 /** The scopes and source view that identify a workspace's document cells. */
-export interface StateCellPaths {
+export interface StateCellPaths extends InitializedDocumentSource {
   readonly initialSettings?: Settings;
   readonly observationView?: NativeObservationView;
   readonly scope: WorkspaceScope;

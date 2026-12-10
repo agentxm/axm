@@ -208,7 +208,7 @@ describe("Credential-safe error reports", () => {
         {
           project: { path: "/workspace/axm.json", settings: {} },
           user: { path: "/home/.axm/workspace/axm.json", settings: {} },
-          builtInSources: [
+          sources: [
             {
               name: "agentxm",
               type: "registry",

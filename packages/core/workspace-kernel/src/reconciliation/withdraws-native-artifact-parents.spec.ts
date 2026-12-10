@@ -1,3 +1,6 @@
+import * as Option from "effect/Option";
+import type * as Tracer from "effect/Tracer";
+import * as Schema from "effect/Schema";
 import { NativePlatformTest } from "../locations/testing.js";
 import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
@@ -11,10 +14,14 @@ import { NativeWriteAuthorityLive } from "../projection/live.js";
 import { codingAgentRepositoryLayer } from "../projection/testing.js";
 import { reconcileAgentOutputs } from "./index.js";
 import { WorkspaceFileWriteLocksLive } from "../settlement/live.js";
-import { WorkspaceReadTest } from "../workspace-state/testing.js";
+import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
+import * as ConfigProvider from "effect/ConfigProvider";
+import { WorkspaceStateTest } from "../workspace-state/testing.js";
 import { projectionOutputDigest } from "../projection/index.js";
 import {
   LOCKFILE_VERSION,
+  LockfileSchema,
+  emitLockfileToml,
   ProjectionUnitPathSchema,
   type Lockfile,
 } from "../workspace-state/index.js";
@@ -45,6 +52,8 @@ const cases = [
   ["skill", "absent"],
   ["skill", "preexisting"],
   ["skill", "foreign-child"],
+  ["skill", "replaced-before-admission"],
+  ["skill", "reappeared-after-removal"],
   ["subagent", "absent"],
 ] as const;
 
@@ -58,9 +67,49 @@ describe("native artifact parent withdrawal", () => {
         const directory = path.join(root, kind === "skill" ? ".claude/skills" : ".claude/agents");
         const target = path.join(directory, kind === "skill" ? "review" : "review.md");
         const source = path.join(root, "source");
+        const inventoryReads: Array<{ stage: string; present: boolean }> = [];
+        const phase = Effect.gen(function* () {
+          let span: Tracer.AnySpan | undefined = Option.getOrUndefined(
+            yield* Effect.option(Effect.currentSpan),
+          );
+          while (
+            span?._tag === "Span" &&
+            !["Sync.authorizeCleanup", "Sync.verifyCleanup"].includes(span.name)
+          )
+            span = Option.getOrUndefined(span.parent);
+          return span?._tag === "Span" ? span.name : undefined;
+        });
+        let intervened = false;
+        const beforePhysicalRead = Effect.gen(function* () {
+          if (
+            parentState !== "reappeared-after-removal" ||
+            intervened ||
+            (yield* phase) !== "Sync.verifyCleanup"
+          )
+            return;
+          expect(yield* fs.exists(target)).toBe(false);
+          intervened = true;
+          yield* fs.symlink(source, target);
+        });
+        const observed: FileSystem.FileSystem = {
+          ...fs,
+          lstat: (name) => beforePhysicalRead.pipe(Effect.andThen(fs.lstat(name))),
+          stat: (name) => beforePhysicalRead.pipe(Effect.andThen(fs.stat(name))),
+          realPath: (name) => beforePhysicalRead.pipe(Effect.andThen(fs.realPath(name))),
+          exists: (name) => beforePhysicalRead.pipe(Effect.andThen(fs.exists(name))),
+          readDirectory: (name, options) =>
+            Effect.gen(function* () {
+              yield* beforePhysicalRead;
+              const stage = yield* phase;
+              if (name === directory && stage !== undefined)
+                inventoryReads.push({ stage, present: yield* fs.exists(target) });
+              return yield* fs.readDirectory(name, options);
+            }),
+        };
         yield* fs.makeDirectory(source);
         yield* fs.writeFileString(path.join(source, "SKILL.md"), "# Review\n");
-        if (parentState === "preexisting") yield* fs.makeDirectory(directory, { recursive: true });
+        if (parentState === "preexisting" || parentState === "reappeared-after-removal")
+          yield* fs.makeDirectory(directory, { recursive: true });
         // A Subagent file is deletion-eligible only with the recorded row of
         // AXM's last write; it carries no ownership text of its own.
         const lockfile: Lockfile = {
@@ -77,7 +126,22 @@ describe("native artifact parent withdrawal", () => {
             },
           },
         };
-        const workspace = WorkspaceReadTest({ baseDir: root, lockfile });
+        yield* fs.writeFileString(path.join(root, "axm.json"), JSON.stringify({ agents: [] }));
+        yield* fs.writeFileString(
+          path.join(root, "axm.lock"),
+          emitLockfileToml(yield* Schema.encodeEffect(LockfileSchema)(lockfile)),
+        );
+        const workspace = WorkspaceStateTest({
+          scope: "project",
+          projectRoot: decodeAbsolutePathSync(root),
+        }).pipe(
+          Layer.provide(WorkspaceFileWriteLocksLive),
+          Layer.provide(
+            ConfigProvider.layer(
+              ConfigProvider.fromEnv({ env: { AXM_USER_HOME: path.join(root, "home") } }),
+            ),
+          ),
+        );
         const services = Layer.mergeAll(
           workspace,
           codingAgentRepositoryLayer([]),
@@ -102,7 +166,7 @@ describe("native artifact parent withdrawal", () => {
           yield* authority.recordCreatedDirectories({ capture, createdDirectories });
           if (parentState === "foreign-child")
             yield* fs.writeFileString(path.join(directory, "personal.txt"), "keep\n");
-          const result = yield* reconcileAgentOutputs({
+          const selection: Parameters<typeof reconcileAgentOutputs>[0] = {
             desiredAgentIds: new Set(),
             expectedNames: {
               skill: new Set(),
@@ -117,8 +181,45 @@ describe("native artifact parent withdrawal", () => {
               expectedHooks: [],
               expectedRegions: { rule: [], knowledge: [] },
             },
-          });
+          };
+          if (parentState === "replaced-before-admission") {
+            const plan = yield* reconcileAgentOutputs({ ...selection, dryRun: true });
+            expect(plan.removedPaths).toContain(target);
+            yield* fs.remove(target);
+            yield* fs.writeFileString(target, "foreign content");
+            const applied = yield* reconcileAgentOutputs(selection);
+            expect(applied.removedPaths).not.toContain(target);
+            expect(yield* fs.readFileString(target)).toBe("foreign content");
+            expect(inventoryReads).toEqual([{ stage: "Sync.authorizeCleanup", present: true }]);
+            return;
+          }
+          const admitted = { stage: "Sync.authorizeCleanup", present: true };
+
+          if (parentState === "reappeared-after-removal") {
+            const applied = yield* reconcileAgentOutputs(selection);
+            expect(applied.removedPaths).not.toContain(target);
+            expect(applied.preservedPaths).toContain(target);
+            expect(applied.nativeLocations).toEqual(
+              expect.arrayContaining([
+                expect.objectContaining({
+                  address: { kind: "entry", path: target },
+                  state: "retained",
+                  ownership: "unverified",
+                }),
+              ]),
+            );
+            expect(intervened).toBe(true);
+            expect(yield* fs.readLink(target)).toBe(source);
+            expect(inventoryReads).toEqual([
+              admitted,
+              { stage: "Sync.verifyCleanup", present: true },
+            ]);
+            return;
+          }
+          const result = yield* reconcileAgentOutputs(selection);
           expect(result.removedPaths).toContain(target);
+          // When the exact entry is absent, the postcondition needs no parent-directory inventory.
+          expect(inventoryReads).toEqual([admitted]);
           if (kind === "subagent")
             expect(result.rowChanges).toEqual([
               { kind: "subagents", path: ".claude/agents/review.md", row: undefined },
@@ -138,7 +239,7 @@ describe("native artifact parent withdrawal", () => {
           if (parentState === "foreign-child")
             expect(yield* fs.readFileString(path.join(directory, "personal.txt"))).toBe("keep\n");
           else expect((yield* readContainerReceipts(path.join(root, ".axm"))).entries).toEqual([]);
-        }).pipe(Effect.provide(services));
+        }).pipe(Effect.provide(services), Effect.provideService(FileSystem.FileSystem, observed));
       }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
     );
 });

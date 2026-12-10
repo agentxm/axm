@@ -214,11 +214,8 @@ export const planHookInstall: (
         const installedBefore = yield* hookManager.isInstalled({
           target: { type: "hook", name: ref.hook.name },
         });
-        // The preparation above observed this Hook's accepted package,
-        // resolved the writer routes and decoded the manifests of Hooks read
-        // from their own directories in this call; its root choice, routes
-        // and decodes are taken instead of observing, resolving and reading
-        // again.
+        // Keep the selected routes and the manifest decoded from the local
+        // package or integrity-checked Registry release through outcome rendering.
         const agentOutcomes =
           hookManager.configuredAgentOutcomesForRef === undefined
             ? []

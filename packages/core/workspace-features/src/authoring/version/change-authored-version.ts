@@ -55,7 +55,9 @@ import {
   type ExecutionCandidate,
 } from "@agentxm/workspace-kernel/planning";
 import {
-  withWorkspaceReadView,
+  type WorkspaceOperations,
+  runWorkspaceTransaction,
+  prepareWorkspaceRead,
   AcceptedResolutionWriter,
   DesiredStateWriter,
   SettingsWriter,
@@ -70,10 +72,7 @@ import {
   WorkspaceRecords,
   type WorkspaceSettingsReadFailure,
 } from "@agentxm/workspace-kernel/workspace-state";
-import {
-  runWorkspaceTransaction,
-  type WorkspaceTransactionScope,
-} from "@agentxm/workspace-kernel/settlement";
+import { type WorkspaceTransactionScope } from "@agentxm/workspace-kernel/settlement";
 
 import { authoredDeclaration } from "../authored-declaration.js";
 import { AuthoringScopeUnsupported } from "../create/errors.js";
@@ -114,7 +113,7 @@ interface ChangeAuthoredVersionRequest {
 
 /** What the version step requires when it runs. */
 type ChangeAuthoredVersionRequirements =
-  FileSystem.FileSystem | Path.Path | WorkspaceTransactionScope;
+  FileSystem.FileSystem | Path.Path | WorkspaceOperations | WorkspaceTransactionScope;
 
 /** A settled version change: the manifest is read, the next version decided, nothing written. */
 interface ChangeAuthoredVersionCandidate {
@@ -143,6 +142,7 @@ type ChangeAuthoredVersionFailure =
 
 /** Everything settling a version change reads before it freezes a candidate. */
 type PrepareChangeAuthoredVersionRequirements =
+  | WorkspaceOperations
   | FileSystem.FileSystem
   | Path.Path
   | AcceptedResolutionWriter
@@ -348,9 +348,12 @@ const prepareChangeAuthoredVersion: (
   }
   const { observed } = capture.success;
   const captured = Option.filter(capture.success.manifest, (read) => read.path === absolutePath);
-  const { manifest } = Option.isSome(captured)
-    ? yield* decodeManifestText(captured.value.text, manifestPath)
-    : yield* readCurrentManifest;
+  const decoded = Option.flatMap(captured, (read) => read.decode());
+  const manifest = Option.isSome(decoded)
+    ? decoded.value
+    : Option.isSome(captured)
+      ? (yield* decodeManifestText(captured.value.text, manifestPath)).manifest
+      : (yield* readCurrentManifest).manifest;
   if (
     Option.exists(
       observed,
@@ -465,7 +468,7 @@ const prepareChangeAuthoredVersion: (
     unchanged,
     execution: yield* prepareExecutionCandidate(plan),
   } satisfies ChangeAuthoredVersionCandidate;
-}, withWorkspaceReadView);
+}, prepareWorkspaceRead("observations"));
 
 // -----------------------------------------------------------------------------
 // previewOrApply

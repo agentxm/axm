@@ -4,7 +4,6 @@ import {
   type NativeConfigReadLocation,
 } from "@agentxm/extension-model/unstable/agent-capabilities";
 import * as Effect from "effect/Effect";
-import * as Context from "effect/Context";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -14,8 +13,20 @@ import {
   invalidNativeConfig,
   isDeclaredHookEntry,
   parseNativeConfigRoot,
+  withNativeConfigObservationView,
 } from "../agent-adapters/index.js";
-import { resolveNativeReadLocation, type NativeDirectoryInputs } from "../locations/index.js";
+import {
+  observeNativeContainerMembership,
+  readSelectedFileText,
+  resolveNativeReadLocation,
+  type NativeDirectoryInputs,
+} from "../locations/index.js";
+import {
+  acceptedCanonicalOwnership,
+  type AcceptedCanonicalOwnership,
+  WorkspaceLocation,
+  type ExtensionTarget,
+} from "../workspace-state/index.js";
 import { ProjectionIoFailed } from "./errors.js";
 import { isLexicallyWithin } from "@agentxm/host-primitives";
 
@@ -40,46 +51,12 @@ export interface NativePackageReferenceEvidence {
   readonly keys?: ReadonlyArray<string>;
 }
 
-class NativePackageReferenceReadView extends Context.Service<
-  NativePackageReferenceReadView,
-  {
-    readonly read: FileSystem.FileSystem["readFileString"];
-    readonly documents: Map<string, ReturnType<typeof parseNativeConfigRoot>>;
-  }
->()("@agentxm/workspace-kernel/projection/NativePackageReferenceReadView") {}
-
-/** Share captured physical configuration bytes for exactly one passive query. */
-export const withNativePackageReferenceReadView = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const cells = new Map<string, ReturnType<FileSystem.FileSystem["readFileString"]>>();
-    const read: FileSystem.FileSystem["readFileString"] = (file) =>
-      Effect.gen(function* () {
-        const prior = cells.get(file);
-        if (prior !== undefined) return yield* prior;
-        const captured = yield* Effect.cached(fs.readFileString(file));
-        const concurrent = cells.get(file);
-        if (concurrent !== undefined) return yield* concurrent;
-        cells.set(file, captured);
-        return yield* captured;
-      });
-    return yield* Effect.provideService(effect, NativePackageReferenceReadView, {
-      read,
-      documents: new Map(),
-    });
-  });
-
 /** Passive references distinguish exact structured paths from conservative text evidence. */
 export const inspectNativePackageReferences = (args: NativePackageReferenceRequest) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const shared = yield* Effect.serviceOption(NativePackageReferenceReadView);
-    const read = Option.isSome(shared) ? shared.value.read : fs.readFileString;
     const localReads = new Map<string, string>();
-    const documents = Option.isSome(shared)
-      ? shared.value.documents
-      : new Map<string, ReturnType<typeof parseNativeConfigRoot>>();
     const root = path.resolve(args.packageRoot);
     const relativeRoot = path.relative(args.workspaceRoot, root);
     const beneath = (value: string) =>
@@ -153,19 +130,25 @@ export const inspectNativePackageReferences = (args: NativePackageReferenceReque
           });
       }),
     );
-    const present = yield* Effect.forEach(routes, (route) =>
-      Effect.gen(function* () {
-        const real = yield* probe(route.resolved.path);
-        if (Option.isNone(real)) return [];
-        const physical = real.value;
-        return [
-          {
-            ...route,
-            physical,
-            key: JSON.stringify([route.kind, physical, route.declaration.keyPath ?? []]),
-          },
-        ];
-      }),
+    const { absent } = yield* observeNativeContainerMembership(
+      args.workspaceRoot,
+      routes.map(({ resolved }) => resolved.path),
+    );
+    const present = yield* Effect.forEach(
+      routes.filter(({ resolved }) => !absent.has(resolved.path)),
+      (route) =>
+        Effect.gen(function* () {
+          const real = yield* probe(route.resolved.path);
+          if (Option.isNone(real)) return [];
+          const physical = real.value;
+          return [
+            {
+              ...route,
+              physical,
+              key: JSON.stringify([route.kind, physical, route.declaration.keyPath ?? []]),
+            },
+          ];
+        }),
     );
     const selected = new Set(
       present
@@ -182,22 +165,14 @@ export const inspectNativePackageReferences = (args: NativePackageReferenceReque
       });
     };
     for (const { agentId, kind, declaration, resolved, physical, key } of present.flat()) {
-      const raw = localReads.get(physical) ?? (yield* read(physical));
+      const raw = localReads.get(physical) ?? (yield* readSelectedFileText(fs, physical));
       localReads.set(physical, raw);
-      const documentKey = JSON.stringify([physical, declaration.format]);
-      let parsed = documents.get(documentKey);
-      if (parsed === undefined) {
-        const captured = yield* Effect.cached(
-          parseNativeConfigRoot({
-            format: declaration.format,
-            raw,
-            onFailure: invalidNativeConfig(declaration.format, resolved.path),
-          }),
-        );
-        parsed = documents.get(documentKey) ?? captured;
-        documents.set(documentKey, parsed);
-      }
-      const document = yield* parsed;
+      const document = yield* parseNativeConfigRoot({
+        source: physical,
+        format: declaration.format,
+        raw,
+        onFailure: invalidNativeConfig(declaration.format, resolved.path),
+      });
       let value: unknown = document;
       for (const key of declaration.keyPath ?? []) {
         value = Predicate.isObject(value)
@@ -277,6 +252,7 @@ export const inspectNativePackageReferences = (args: NativePackageReferenceReque
     }
     return [...found.values()].sort((left, right) => left.path.localeCompare(right.path));
   }).pipe(
+    withNativeConfigObservationView,
     Effect.mapError(
       (cause) => new ProjectionIoFailed({ path: args.packageRoot, step: "inspect", cause }),
     ),
@@ -287,3 +263,22 @@ export const nativePackageReferences = (args: NativePackageReferenceRequest) =>
   Effect.map(inspectNativePackageReferences(args), (references) =>
     [...new Set(references.map((reference) => reference.path))].sort(),
   );
+
+/** At withdrawal, the accepted tree must still be owned and its native registrations released. */
+export const inspectAcceptedPackageRetirement = (
+  target: ExtensionTarget,
+  admitted?: Option.Option<AcceptedCanonicalOwnership>,
+) =>
+  Effect.gen(function* () {
+    const location = yield* WorkspaceLocation;
+    const ownership = admitted ?? (yield* acceptedCanonicalOwnership(target));
+    const directory = Option.getOrUndefined(ownership)?.removablePath;
+    if (directory === undefined) return Option.none();
+    const references = yield* nativePackageReferences({
+      workspaceRoot: location.baseDir,
+      nativeDirectoryInputs: location.nativeDirectoryInputs,
+      scope: location.scope,
+      packageRoot: directory,
+    });
+    return Option.some({ directory, references });
+  });

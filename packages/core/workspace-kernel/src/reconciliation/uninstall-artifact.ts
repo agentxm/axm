@@ -203,7 +203,7 @@ export const prepareUninstallArtifact = <E = never, R = never>(
             nativeDirectoryInputs: location.nativeDirectoryInputs,
             workspaceRoot: location.baseDir,
             scope: location.scope,
-            desiredAgentIds: new Set(yield* settings.configuredAgents),
+            desiredAgentIds: new Set(configuredAgents),
             expectedNames: {
               skill: enabledNames("skill"),
               subagent: enabledNames("subagent"),

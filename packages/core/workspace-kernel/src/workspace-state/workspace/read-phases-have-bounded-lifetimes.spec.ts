@@ -1,8 +1,8 @@
+import { WorkspaceOperationsLive } from "./read-view.js";
 import { RegistryClientFactoryTest, OfflineHttpClient } from "@agentxm/registry-client/testing";
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
 import { observationViewLayer, type NativeObservationView } from "../../locations/index.js";
 import * as Option from "effect/Option";
-import * as Context from "effect/Context";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { CurrentWorkspaceReadPhase, type WorkspaceReadPhaseState } from "./read-phase.js";
 import { describe, expect, it } from "@effect/vitest";
@@ -32,12 +32,10 @@ import { readSettingsCell, readLockfileCell, readModelFor } from "./state-cells.
 import { WorkspaceLocation, type WorkspaceLocationService } from "./location.js";
 import { PackManifests } from "./pack-manifests.js";
 import {
-  WorkspaceReadViews,
-  WorkspaceReadViewsLive,
-  withWorkspaceReadView,
-  withWorkspaceObservationReadView,
-  withFreshWorkspaceObservationReadView,
-} from "./read-view.js";
+  prepareWorkspaceRead,
+  workspaceQuery,
+  verifyWorkspaceRead,
+} from "./workspace-operations.js";
 
 export const specification = defineSpecification({
   requirement: "workspace/workspace-state/read-phases-have-bounded-lifetimes",
@@ -72,7 +70,7 @@ describe("workspace read phase lifetime", () => {
           return span;
         },
       });
-      const layer = WorkspaceReadViewsLive.pipe(
+      const layer = WorkspaceOperationsLive.pipe(
         Layer.provide(RegistryClientFactoryTest(OfflineHttpClient)),
         Layer.provideMerge(WorkspaceReadTest({ baseDir: root })),
         Layer.provide(
@@ -107,12 +105,12 @@ describe("workspace read phase lifetime", () => {
         );
         const model = yield* readModelFor(location, location.scope);
         expect((yield* model.state.lockfile)._tag).toBe("Some");
-        yield* withWorkspaceObservationReadView(readLockfileCell(location, location.runtimeDir));
+        yield* workspaceQuery(readLockfileCell(location, location.runtimeDir));
       });
       yield* Effect.gen(function* () {
-        yield* withWorkspaceObservationReadView(read);
+        yield* workspaceQuery(read);
         expect(spans.filter((span) => span.name === "axm.parse.lockfile")).toHaveLength(1);
-        yield* withWorkspaceObservationReadView(read);
+        yield* workspaceQuery(read);
         expect(spans.filter((span) => span.name === "axm.parse.lockfile")).toHaveLength(2);
         yield* fs.writeFileString(target, `version = ${LOCKFILE_VERSION + 1}\n`);
         const location = yield* WorkspaceLocation;
@@ -130,7 +128,7 @@ describe("workspace read phase lifetime", () => {
       const root = yield* live.makeTempDirectoryScoped();
       const target = `${root}/observed.txt`;
       yield* live.writeFileString(target, "before");
-      const layer = WorkspaceReadViewsLive.pipe(
+      const layer = WorkspaceOperationsLive.pipe(
         Layer.provide(RegistryClientFactoryTest(OfflineHttpClient)),
         Layer.provideMerge(WorkspaceReadTest({ baseDir: root })),
         Layer.provide(
@@ -156,16 +154,16 @@ describe("workspace read phase lifetime", () => {
           }),
         ),
       );
-      yield* withWorkspaceObservationReadView(
+      yield* workspaceQuery(
         Effect.gen(function* () {
           const parent = yield* FileSystem.FileSystem;
           const parentPhase = yield* CurrentWorkspaceReadPhase;
           expect(yield* parent.readFileString(target)).toBe("before");
           // A normal nested query joins without closing the owning phase.
-          yield* withWorkspaceObservationReadView(Effect.void);
+          yield* workspaceQuery(Effect.void);
           yield* live.writeFileString(target, "edited");
           expect(yield* parent.readFileString(target)).toBe("before");
-          yield* withFreshWorkspaceObservationReadView(
+          yield* verifyWorkspaceRead(
             Effect.gen(function* () {
               const fresh = yield* FileSystem.FileSystem;
               expect(yield* fresh.readFileString(target)).toBe("edited");
@@ -196,7 +194,7 @@ describe("workspace read phase lifetime", () => {
             return span;
           },
         });
-        const layer = WorkspaceReadViewsLive.pipe(
+        const layer = WorkspaceOperationsLive.pipe(
           Layer.provide(RegistryClientFactoryTest(OfflineHttpClient)),
           Layer.provideMerge(WorkspaceReadTest({ baseDir: root })),
           Layer.provide(
@@ -229,7 +227,7 @@ describe("workspace read phase lifetime", () => {
             }),
           ),
         );
-        yield* withWorkspaceObservationReadView(
+        yield* workspaceQuery(
           Effect.gen(function* () {
             const desired = yield* DesiredStateReader;
             const settings = Schema.decodeUnknownSync(SettingsSchema)({
@@ -248,7 +246,15 @@ describe("workspace read phase lifetime", () => {
               expect(Exit.hasInterrupts(yield* Fiber.await(first))).toBe(true);
               first = yield* evaluate.pipe(Effect.forkChild({ startImmediately: true }));
             }
-            const follower = yield* evaluate.pipe(Effect.forkChild({ startImmediately: true }));
+            const follower = yield* desired
+              .evaluate({
+                settings: Schema.decodeUnknownSync(SettingsSchema)({
+                  owner: "@acme",
+                  packs: { toolkit: "workspace" },
+                }),
+                acceptedResolutions: { lockfileVersion: LOCKFILE_VERSION, skills: {} },
+              })
+              .pipe(Effect.forkChild({ startImmediately: true }));
             yield* Deferred.succeed(release, undefined);
             const original = yield* Fiber.join(first);
             expect(yield* Fiber.join(follower)).toBe(original);
@@ -331,7 +337,7 @@ describe("workspace read phase lifetime", () => {
               ),
             ),
         });
-        const layer = WorkspaceReadViewsLive.pipe(
+        const layer = WorkspaceOperationsLive.pipe(
           Layer.provide(RegistryClientFactoryTest(OfflineHttpClient)),
           Layer.provideMerge(WorkspaceReadTest({ baseDir: root })),
           Layer.provide(Layer.succeed(WorkspaceDocuments, documents)),
@@ -348,7 +354,7 @@ describe("workspace read phase lifetime", () => {
             Effect.gen(function* () {
               yield* documents.commitAcceptedResolutions(empty, next);
               expect(published).toBe(0);
-              return yield* withWorkspaceObservationReadView(
+              return yield* workspaceQuery(
                 Effect.gen(function* () {
                   const locks = yield* LockfileReader;
                   const settingsReader = yield* SettingsReader;
@@ -445,7 +451,7 @@ describe("workspace read phase lifetime", () => {
 const phaseFixture = (root: string, overrides: Partial<WorkspaceLocationService> = {}) =>
   Layer.suspend(() =>
     Layer.fresh(
-      WorkspaceReadViewsLive.pipe(
+      WorkspaceOperationsLive.pipe(
         Layer.provide(RegistryClientFactoryTest(OfflineHttpClient)),
         Layer.provideMerge(
           Layer.effect(
@@ -492,19 +498,21 @@ it.effect("retains an explicit filesystem capability after document observations
       readFile: (file) => live.readFile(file === selected ? constrained : file),
     });
     yield* Effect.gen(function* () {
-      const factory = yield* WorkspaceReadViews;
-      const readers = yield* factory.capture({ observations: true, fileSystem });
-      const phase = Context.get(readers, CurrentWorkspaceReadPhase);
-      if (phase === undefined) throw new Error("Expected captured phase");
-      const agents = Effect.gen(function* () {
-        const cells = yield* phase.stateLoaders("project");
-        return Option.getOrThrow(yield* cells.settings).agents;
-      });
-      expect(yield* agents).toEqual(["claude-code"]);
-      yield* live.writeFileString(constrained, '{"agents":["cursor"]}');
-      expect(yield* agents).toEqual(["claude-code"]);
-      phase.close();
-      expect(yield* agents).toEqual(["cursor"]);
+      const agents = yield* workspaceQuery(
+        Effect.gen(function* () {
+          const phase = yield* CurrentWorkspaceReadPhase;
+          if (phase === undefined) throw new Error("Expected captured phase");
+          const read = Effect.gen(function* () {
+            const cells = yield* phase.stateLoaders("project");
+            return Option.getOrThrow(yield* cells.settings).agents;
+          });
+          expect(yield* read).toEqual(["claude-code"]);
+          yield* live.writeFileString(constrained, '{"agents":["cursor"]}');
+          expect(yield* read).toEqual(["claude-code"]);
+          return { read };
+        }),
+      ).pipe(Effect.provideService(FileSystem.FileSystem, fileSystem));
+      expect(yield* agents.read).toEqual(["cursor"]);
     }).pipe(Effect.provide(phaseFixture(root)));
   }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
 );
@@ -516,12 +524,13 @@ for (const ending of ["success", "failure", "interruption"] as const) {
       const root = yield* fs.makeTempDirectoryScoped();
       yield* Effect.gen(function* () {
         const entered = yield* Deferred.make<WorkspaceReadPhaseState>();
-        const fiber = yield* withWorkspaceReadView(
+        const fiber = yield* prepareWorkspaceRead(
+          "documents",
           Effect.gen(function* () {
             const phase = yield* CurrentWorkspaceReadPhase;
             if (phase === undefined) throw new Error("Expected a production phase");
             yield* Deferred.succeed(entered, phase);
-            yield* withWorkspaceObservationReadView(
+            yield* workspaceQuery(
               Effect.gen(function* () {
                 expect(yield* CurrentWorkspaceReadPhase).toBe(phase);
                 expect(phase.observations).toBe(false);
@@ -553,13 +562,13 @@ it.effect(
       const other = yield* live.makeTempDirectoryScoped();
       const file = `${root}/observed.txt`;
       yield* live.writeFileString(file, "before");
-      yield* withWorkspaceObservationReadView(
+      yield* workspaceQuery(
         Effect.gen(function* () {
           const parent = yield* CurrentWorkspaceReadPhase;
           const reader = yield* FileSystem.FileSystem;
           expect(yield* reader.readFileString(file)).toBe("before");
           yield* live.writeFileString(file, "after");
-          yield* withWorkspaceObservationReadView(
+          yield* workspaceQuery(
             Effect.gen(function* () {
               expect(yield* CurrentWorkspaceReadPhase).not.toBe(parent);
               expect(parent?.isActive()).toBe(false);
@@ -576,11 +585,20 @@ for (const coincident of [false, true]) {
   it.effect(`project and user document cells retain scope identity (same path=${coincident})`, () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const root = yield* fs.makeTempDirectoryScoped();
+      const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
       const userRoot = `${root}/.axm/workspace`;
       yield* fs.makeDirectory(userRoot, { recursive: true });
       yield* fs.writeFileString(`${root}/axm.json`, '{"agents":["codex"]}');
       yield* fs.writeFileString(`${userRoot}/axm.json`, '{"agents":["claude-code"]}');
+      const settingsReads: string[] = [];
+      const counted = FileSystem.make({
+        ...fs,
+        readFile: (file) =>
+          Effect.suspend(() => {
+            if (file.endsWith("/axm.json")) settingsReads.push(file);
+            return fs.readFile(file);
+          }),
+      });
       const spans: Tracer.NativeSpan[] = [];
       const tracer = Tracer.make({
         span(options) {
@@ -589,7 +607,8 @@ for (const coincident of [false, true]) {
           return span;
         },
       });
-      yield* withWorkspaceReadView(
+      yield* prepareWorkspaceRead(
+        "documents",
         Effect.gen(function* () {
           const location = yield* WorkspaceLocation;
           const phase = yield* CurrentWorkspaceReadPhase;
@@ -609,11 +628,16 @@ for (const coincident of [false, true]) {
           }
         }),
       ).pipe(
+        Effect.provideService(FileSystem.FileSystem, counted),
         Effect.provide(
           phaseFixture(root, coincident ? { projectRoot: decodeAbsolutePathSync(userRoot) } : {}),
         ),
         withDetailedWork(tracer),
       );
+      expect(settingsReads).toEqual([
+        coincident ? userRoot + "/axm.json" : root + "/axm.json",
+        userRoot + "/axm.json",
+      ]);
       expect(spans.filter((span) => span.name === "axm.parse.settings")).toHaveLength(2);
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
@@ -627,17 +651,28 @@ for (const problem of [
   it.effect(`tolerant status preserves ${problem.tag} until a fresh phase retries`, () =>
     Effect.gen(function* () {
       const live = yield* FileSystem.FileSystem;
-      const root = yield* live.makeTempDirectoryScoped();
+      const root = yield* live.realPath(yield* live.makeTempDirectoryScoped());
       const file = `${root}/axm.lock`;
       yield* live.writeFileString(file, problem.bytes);
-      yield* withWorkspaceReadView(
+      let reads = 0;
+      const counted = FileSystem.make({
+        ...live,
+        readFile: (name) =>
+          Effect.suspend(() => {
+            if (name === file) reads++;
+            return live.readFile(name);
+          }),
+      });
+      yield* prepareWorkspaceRead(
+        "documents",
         Effect.gen(function* () {
           const locks = yield* LockfileReader;
           expect(yield* locks.state).toBe("invalid");
           expect(yield* Effect.flip(locks.lockfile)).toMatchObject({ _tag: problem.tag });
           yield* live.writeFileString(file, `version = ${LOCKFILE_VERSION}\n`);
           expect(yield* Effect.flip(locks.lockfile)).toMatchObject({ _tag: problem.tag });
-          yield* withFreshWorkspaceObservationReadView(
+          expect(reads).toBe(1);
+          yield* verifyWorkspaceRead(
             Effect.gen(function* () {
               const fresh = yield* LockfileReader;
               expect(yield* fresh.state).toBe("ok");
@@ -645,7 +680,11 @@ for (const problem of [
             }),
           );
         }),
-      ).pipe(Effect.provide(phaseFixture(root)));
+      ).pipe(
+        Effect.provideService(FileSystem.FileSystem, counted),
+        Effect.provide(phaseFixture(root)),
+      );
+      expect(reads).toBe(2);
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 }
@@ -663,12 +702,12 @@ it.effect("a captured Git-index view neither aliases live bytes nor inherits use
       displayRoot: root,
       fingerprint: "captured-index",
     };
-    yield* withWorkspaceObservationReadView(
+    yield* workspaceQuery(
       Effect.gen(function* () {
         const settings = yield* SettingsReader;
         expect(yield* settings.configuredAgents).toEqual(["claude-code"]);
         const parent = yield* CurrentWorkspaceReadPhase;
-        yield* withWorkspaceObservationReadView(
+        yield* workspaceQuery(
           Effect.gen(function* () {
             const staged = yield* SettingsReader;
             const location = yield* WorkspaceLocation;

@@ -13,7 +13,7 @@ import { buildInventoryDocument } from "../inventory-document.js";
 import { inspectInventory } from "../inventory-inspection.js";
 import { makeInstalledWorkspace } from "../test-support/installed-workspace.js";
 import { knowledgeDocument } from "../testing.js";
-import { withLocalInspectionReadView } from "./content-read-view.js";
+import { workspaceContentQuery } from "@agentxm/workspace-kernel/workspace-state";
 
 /**
  * A workspace with one Knowledge bundle authored in place, with the
@@ -102,7 +102,7 @@ describe("Local inspection of Knowledge bundles", () => {
           expect(show.items).toHaveLength(1);
           expect(show.items[0]).not.toHaveProperty("knowledge");
 
-          const inventory = yield* withLocalInspectionReadView(
+          const inventory = yield* workspaceContentQuery("capture")(
             Effect.gen(function* () {
               const raw = yield* (yield* WorkspaceRecords).getInventory({ types: ["knowledge"] });
               return yield* buildInventoryDocument(yield* inspectInventory(raw));

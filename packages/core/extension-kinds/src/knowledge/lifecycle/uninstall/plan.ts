@@ -12,7 +12,6 @@
 import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
 import {
-  DesiredStateReader,
   SettingsReader,
   WorkspaceLocation,
   WorkspaceRecords,
@@ -208,9 +207,8 @@ export const planKnowledgeUninstall: (intent: KnowledgeUninstallIntent) => Effec
   OperationRefused,
   InstallStepRequirements | KnowledgeManager | FileSystem.FileSystem | Path.Path
 > = Effect.fnUntraced(function* (intent: KnowledgeUninstallIntent) {
-  const desiredState = yield* DesiredStateReader;
   const manager = yield* KnowledgeManager;
-  const retentionPolicy = makeWorkspaceRetentionPolicy(desiredState, kernelFailureToStepFailure);
+  const retentionPolicy = makeWorkspaceRetentionPolicy(kernelFailureToStepFailure);
 
   const ownership = yield* Effect.forEach(intent.targets, inspectOwnership);
   const steps = ownership.map((entry): PlannedJobStep<InstallStepRequirements> => {

@@ -1,4 +1,6 @@
 import { annotateWork, withWork } from "@agentxm/host-primitives/work-observation";
+import { makeWorkspaceObservation, makeWorkspaceValueObservation } from "../../operations/index.js";
+import { selectedFrameReader } from "./verified-file-reads.js";
 import { validateContainedLink } from "../../locations/index.js";
 import * as crypto from "node:crypto";
 import * as Data from "effect/Data";
@@ -8,8 +10,11 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import type { SourceHash } from "@agentxm/extension-model/unstable/sources/source-hash";
-import { framePackageContentEntry } from "./package-hash.js";
-import { computeSourceHash } from "./rendered-files.js";
+import {
+  capturedPackageContentHash,
+  framePackageContentEntry,
+  hashPackageFrames,
+} from "./package-hash.js";
 
 const TREE_INTEGRITY_PREFIX = "sha256-tree-v2:";
 
@@ -43,6 +48,51 @@ export class MaterializedTreeInvalid extends Data.TaggedError("MaterializedTreeI
 
 const treeError = (root: string, reason: string, cause?: unknown): MaterializedTreeInvalid =>
   new MaterializedTreeInvalid({ root, reason, ...(cause === undefined ? {} : { cause }) });
+
+/** Portable path grammar shared by the strict walker and already-observed regular trees. */
+const materializedPathProblem = (
+  entry: string,
+  relativePath: string,
+  caseFoldedPaths: Map<string, string>,
+) => {
+  if (
+    entry.length === 0 ||
+    entry === "." ||
+    entry === ".." ||
+    entry.includes("/") ||
+    entry.includes("\\")
+  ) {
+    return `unsafe path segment ${JSON.stringify(entry)}`;
+  }
+  if (relativePath.startsWith("/") || relativePath.split("/").includes("..")) {
+    return `unsafe relative path ${JSON.stringify(relativePath)}`;
+  }
+  const folded = relativePath.normalize("NFC").toLocaleLowerCase("en-US");
+  const colliding = caseFoldedPaths.get(folded);
+  if (colliding !== undefined && colliding !== relativePath) {
+    return `case-fold collision between ${JSON.stringify(colliding)} and ${JSON.stringify(relativePath)}`;
+  }
+  caseFoldedPaths.set(folded, relativePath);
+  return undefined;
+};
+
+/** The native journal already identified these paths as regular files and directories. */
+export const validMaterializedRegularTreePaths = (
+  names: Iterable<string>,
+  separator: string,
+): boolean => {
+  const folded = new Map<string, string>();
+  for (const name of names) {
+    if (name === "") continue;
+    const pieces = name.split(separator);
+    if (
+      materializedPathProblem(pieces[pieces.length - 1] ?? "", pieces.join("/"), folded) !==
+      undefined
+    )
+      return false;
+  }
+  return true;
+};
 
 const frame = (hash: crypto.Hash, bytes: Uint8Array): void => {
   const length = Buffer.alloc(8);
@@ -88,6 +138,7 @@ const strictTreeDigest = (
   retainPayloads: boolean,
   retainText?: ReadonlySet<string>,
   captureWalk?: boolean,
+  shareComplete = false,
 ): Effect.Effect<
   {
     readonly integrity: TreeIntegrity;
@@ -134,29 +185,10 @@ const strictTreeDigest = (
           captured.facts.set(listingKey(relativeDirectory), listedFacts);
         }
         for (const entry of ordered) {
-          if (
-            entry.length === 0 ||
-            entry === "." ||
-            entry === ".." ||
-            entry.includes("/") ||
-            entry.includes("\\")
-          ) {
-            return yield* treeError(root, `unsafe path segment ${JSON.stringify(entry)}`);
-          }
           const relativePath =
             relativeDirectory.length === 0 ? entry : `${relativeDirectory}/${entry}`;
-          if (relativePath.startsWith("/") || relativePath.split("/").includes("..")) {
-            return yield* treeError(root, `unsafe relative path ${JSON.stringify(relativePath)}`);
-          }
-          const folded = relativePath.normalize("NFC").toLocaleLowerCase("en-US");
-          const colliding = caseFoldedPaths.get(folded);
-          if (colliding !== undefined && colliding !== relativePath) {
-            return yield* treeError(
-              root,
-              `case-fold collision between ${JSON.stringify(colliding)} and ${JSON.stringify(relativePath)}`,
-            );
-          }
-          caseFoldedPaths.set(folded, relativePath);
+          const problem = materializedPathProblem(entry, relativePath, caseFoldedPaths);
+          if (problem !== undefined) return yield* treeError(root, problem);
 
           const absolutePath = path.join(directory, entry);
           const info = yield* fs
@@ -204,63 +236,103 @@ const strictTreeDigest = (
         }
       });
 
-    yield* walk(root, "");
-    files.sort((left, right) => left.relativePath.localeCompare(right.relativePath, "en"));
-    const hash = crypto.createHash("sha256");
-    let payloadBytes = 0;
-    let hashedEntries = 0;
     const entries: PackageContentEntry[] = [];
     const texts = retainText === undefined ? undefined : new Map<string, string>();
     const retain = (kind: string, relativePath: string, payload: Uint8Array): void => {
       if (retainPayloads) entries.push({ kind, relativePath, payload });
     };
-    frame(hash, Buffer.from("agentxm-materialized-tree"));
-    frame(hash, Buffer.from("2"));
-    yield* Effect.gen(function* () {
-      for (const file of files) {
-        hashedEntries += 1;
-        frame(hash, Buffer.from(file.kind));
-        frame(hash, Buffer.from(file.relativePath, "utf8"));
-        if (file.kind === "directory") {
-          retain("directory", file.relativePath, new Uint8Array());
-          continue;
-        }
-        if (file.kind === "symlink") {
-          const target = Buffer.from(file.target, "utf8");
-          payloadBytes += target.byteLength;
-          frame(hash, target);
-          retain("symlink", file.relativePath, new TextEncoder().encode(file.target));
-          continue;
-        }
-        frame(hash, Buffer.from(String(file.executable)));
-        const content = yield* fs
-          .readFile(file.absolutePath)
-          .pipe(
+    let collected = false;
+    const confirmed = yield* selectedFrameReader(root);
+    const collect = (append?: (bytes: Uint8Array, fileVersion?: number | null) => void) => {
+      let payloadBytes = 0;
+      let hashedEntries = 0;
+      return Effect.gen(function* () {
+        yield* walk(root, "");
+        files.sort((left, right) => left.relativePath.localeCompare(right.relativePath, "en"));
+        append?.(Buffer.from("agentxm-materialized-tree"));
+        append?.(Buffer.from("2"));
+        for (const file of files) {
+          hashedEntries += 1;
+          append?.(Buffer.from(file.kind));
+          append?.(Buffer.from(file.relativePath, "utf8"));
+          if (file.kind === "directory") {
+            retain("directory", file.relativePath, new Uint8Array());
+            continue;
+          }
+          if (file.kind === "symlink") {
+            const target = Buffer.from(file.target, "utf8");
+            payloadBytes += target.byteLength;
+            append?.(target);
+            retain("symlink", file.relativePath, new TextEncoder().encode(file.target));
+            continue;
+          }
+          append?.(Buffer.from(String(file.executable)));
+          const selected = yield* (
+            confirmed === undefined
+              ? fs
+                  .readFile(file.absolutePath)
+                  .pipe(Effect.map((bytes) => ({ bytes, version: undefined })))
+              : confirmed.read(file.absolutePath)
+          ).pipe(
             Effect.mapError((cause) => treeError(root, `cannot read ${file.relativePath}`, cause)),
           );
-        payloadBytes += content.byteLength;
-        frame(hash, content);
-        retain(`file:${file.executable}`, file.relativePath, content);
-        // A distribution never reads Git administration, so its bytes are not kept.
-        if (captured !== undefined && !file.relativePath.split("/").includes(".git"))
-          captured.bytes.set(file.relativePath, content);
-        if (texts !== undefined && retainText?.has(file.absolutePath) === true) {
-          const text = decodedText(content);
-          if (text !== undefined) texts.set(file.absolutePath, text);
+          const content = selected.bytes;
+          payloadBytes += content.byteLength;
+          append?.(content, selected.version ?? null);
+          retain(`file:${file.executable}`, file.relativePath, content);
+          // A distribution never reads Git administration, so its bytes are not kept.
+          if (captured !== undefined && !file.relativePath.split("/").includes(".git"))
+            captured.bytes.set(file.relativePath, content);
+          if (texts !== undefined && retainText?.has(file.absolutePath) === true) {
+            const text = decodedText(content);
+            if (text !== undefined) texts.set(file.absolutePath, text);
+          }
         }
-      }
-    }).pipe(
-      Effect.ensuring(
-        Effect.suspend(() =>
-          annotateWork({
-            "axm.work.count": hashedEntries,
-            "axm.work.bytes": payloadBytes,
-          }),
+        collected = true;
+      }).pipe(
+        Effect.ensuring(
+          Effect.suspend(() =>
+            annotateWork({
+              "axm.work.count": append === undefined ? 0 : hashedEntries,
+              "axm.work.bytes": append === undefined ? 0 : payloadBytes,
+            }),
+          ),
         ),
-      ),
-    );
+      );
+    };
+    const digest = Effect.gen(function* () {
+      if (confirmed === undefined) {
+        const hash = crypto.createHash("sha256");
+        yield* collect((bytes) => frame(hash, bytes));
+        return decodeTreeIntegrity(`${TREE_INTEGRITY_PREFIX}${hash.digest("hex")}`);
+      }
+      // Files are already retained by the content confirmation. Keep only their version
+      // identities and the selected names, kinds, modes and links as the reusable input.
+      const frames: Uint8Array[] = [];
+      const inputs: (string | number | null)[] = [];
+      yield* collect((bytes, version) => {
+        frames.push(bytes);
+        inputs.push(version === undefined ? Buffer.from(bytes).toString("hex") : version);
+      });
+      const key = inputs.includes(null) ? undefined : JSON.stringify(inputs);
+      const previous = confirmed.treeFrames.get(root);
+      if (key !== undefined && previous?.key === key) {
+        yield* annotateWork({ "axm.work.count": 0, "axm.work.bytes": 0 });
+        return decodeTreeIntegrity(previous.digest);
+      }
+      const hash = crypto.createHash("sha256");
+      for (const bytes of frames) frame(hash, bytes);
+      const result = decodeTreeIntegrity(`${TREE_INTEGRITY_PREFIX}${hash.digest("hex")}`);
+      if (key !== undefined) confirmed.treeFrames.set(root, { key, digest: result });
+      return result;
+    });
+    const integrity = yield* shareComplete ? observedIntegrity(root, digest) : digest;
+    // A completed digest may predate the caller's demand for payloads. Read those
+    // requested facts through the same port without reframing or hashing the stream.
+    if (!collected && (retainPayloads || retainText !== undefined || captureWalk === true))
+      yield* collect();
     return {
-      integrity: decodeTreeIntegrity(`${TREE_INTEGRITY_PREFIX}${hash.digest("hex")}`),
+      integrity,
       entries,
       ...(texts === undefined ? {} : { texts }),
       ...(captured === undefined
@@ -311,7 +383,7 @@ export const computeMaterializedTreeIntegrityWalking = (
   MaterializedTreeInvalid,
   FileSystem.FileSystem | Path.Path
 > =>
-  strictTreeDigest(root, {}, false, undefined, true).pipe(
+  strictTreeDigest(root, {}, false, undefined, true, true).pipe(
     Effect.map(({ integrity, walk }) => ({ integrity, walk: Option.fromUndefinedOr(walk) })),
     (effect) => withWork("axm.hash.materialized-tree", effect),
   );
@@ -327,6 +399,9 @@ const decodedText = (bytes: Uint8Array): string | undefined => {
 
 /** Text of regular files one strict walk read, by the exact path it read them at. */
 export interface WalkedFileText {
+  /** Computed only when the validated package requests the content identity of this same walk. */
+  readonly contentHash?: Effect.Effect<SourceHash>;
+
   /** The decoded text of the regular file the walk read at exactly `absolutePath`, if any. */
   readonly text: (absolutePath: string) => Option.Option<string>;
 }
@@ -342,21 +417,50 @@ export interface WalkedFileText {
  */
 export const computeMaterializedTreeIntegrityReading = (
   root: string,
-  readPaths: ReadonlyArray<string>,
+  readPaths: ReadonlyArray<string> | "package-content",
 ): Effect.Effect<
   { readonly integrity: TreeIntegrity; readonly read: WalkedFileText },
   MaterializedTreeInvalid,
   FileSystem.FileSystem | Path.Path
 > =>
-  strictTreeDigest(root, {}, false, new Set(readPaths)).pipe(
-    Effect.map(({ integrity, texts }) => ({
-      integrity,
+  Effect.gen(function* () {
+    const wholePackage = readPaths === "package-content";
+    const walked = yield* strictTreeDigest(
+      root,
+      {},
+      wholePackage,
+      wholePackage ? undefined : new Set(readPaths),
+      false,
+      true,
+    );
+    if (!wholePackage)
+      return {
+        integrity: walked.integrity,
+        read: Object.freeze({
+          text: (absolute: string) => Option.fromUndefinedOr(walked.texts?.get(absolute)),
+        }),
+      };
+    const path = yield* Path.Path;
+    const bytes = new Map(
+      walked.entries
+        .filter((entry) => entry.kind.startsWith("file:"))
+        .map((entry) => [path.join(root, entry.relativePath), entry.payload] as const),
+    );
+    const contentHash = yield* capturedPackageContentHash(
+      root,
+      packageContentHashOf(walked.integrity, walked.entries),
+    );
+    return {
+      integrity: walked.integrity,
       read: Object.freeze({
-        text: (absolutePath: string) => Option.fromUndefinedOr(texts?.get(absolutePath)),
+        contentHash,
+        text: (absolute: string) => {
+          const retained = bytes.get(absolute);
+          return Option.fromUndefinedOr(retained === undefined ? undefined : decodedText(retained));
+        },
       }),
-    })),
-    (effect) => withWork("axm.hash.materialized-tree", effect),
-  );
+    };
+  }).pipe((effect) => withWork("axm.hash.materialized-tree", effect));
 
 export const computeMaterializedTreeIntegrity = (
   root: string,
@@ -366,6 +470,12 @@ export const computeMaterializedTreeIntegrity = (
     Effect.map(({ integrity }) => integrity),
     (effect) => withWork("axm.hash.materialized-tree", effect),
   );
+
+const observedIntegrity = makeWorkspaceObservation<TreeIntegrity, MaterializedTreeInvalid>();
+
+/** The complete strict digest shared by stable readers of the same materialized root. */
+export const observeMaterializedTreeIntegrity = (root: string) =>
+  observedIntegrity(root, computeMaterializedTreeIntegrity(root));
 
 /**
  * Package content order: each directory's entries in code-unit order, each
@@ -384,19 +494,30 @@ const byPackagePathOrder = (left: PackageContentEntry, right: PackageContentEntr
   return leftSegments.length - rightSegments.length;
 };
 
-/** The package content hash framing of `computePackageContentHash`, over already-read entries. */
-const packageContentHashOf = (entries: ReadonlyArray<PackageContentEntry>) =>
-  Effect.suspend(() => {
-    const hash = crypto.createHash("sha256");
-    let byteCount = 0;
-    for (const entry of [...entries].sort(byPackagePathOrder)) {
-      byteCount += entry.payload.byteLength;
-      framePackageContentEntry(hash, entry.kind, entry.relativePath, entry.payload);
-    }
-    return annotateWork({ "axm.work.bytes": byteCount, "axm.work.count": entries.length }).pipe(
-      Effect.andThen(computeSourceHash(hash.digest("hex"))),
-    );
-  }).pipe((effect) => withWork("axm.hash.package", effect));
+// The strict digest covers every input to the advisory framing. An independently
+// verified identical tree therefore has the same advisory result, including when
+// it has moved from staging to its canonical name. No path or payload is retained.
+const contentForIntegrity = makeWorkspaceValueObservation<SourceHash>("selected-live-input");
+
+/** The advisory framing of the entries of this successfully completed strict walk. */
+const packageContentHashOf = (
+  integrity: TreeIntegrity,
+  entries: ReadonlyArray<PackageContentEntry>,
+) =>
+  contentForIntegrity(
+    integrity,
+    Effect.suspend(() => {
+      const hash = crypto.createHash("sha256");
+      let byteCount = 0;
+      for (const entry of [...entries].sort(byPackagePathOrder)) {
+        byteCount += entry.payload.byteLength;
+        framePackageContentEntry(hash, entry.kind, entry.relativePath, entry.payload);
+      }
+      return annotateWork({ "axm.work.bytes": byteCount, "axm.work.count": entries.length }).pipe(
+        Effect.andThen(hashPackageFrames(hash.digest("hex"))),
+      );
+    }).pipe((effect) => withWork("axm.hash.package", effect)),
+  );
 
 /**
  * The materialized-tree integrity and the package content hash of one root,
@@ -413,12 +534,14 @@ export const computeMaterializedTreeDigests = (
   FileSystem.FileSystem | Path.Path
 > =>
   Effect.gen(function* () {
-    const walked = yield* strictTreeDigest(root, {}, true).pipe((effect) =>
+    const walked = yield* strictTreeDigest(root, {}, true, undefined, false, true).pipe((effect) =>
       withWork("axm.hash.materialized-tree", effect),
     );
     return {
       treeIntegrity: walked.integrity,
-      contentHash: yield* packageContentHashOf(walked.entries),
+      contentHash: yield* Effect.flatten(
+        capturedPackageContentHash(root, packageContentHashOf(walked.integrity, walked.entries)),
+      ),
     };
   });
 
@@ -441,14 +564,21 @@ export const computeMaterializedTreeDigestsMatching = (
   FileSystem.FileSystem | Path.Path
 > =>
   Effect.gen(function* () {
-    const walked = yield* strictTreeDigest(root, {}, frame).pipe((effect) =>
+    const walked = yield* strictTreeDigest(root, {}, frame, undefined, false, true).pipe((effect) =>
       withWork("axm.hash.materialized-tree", effect),
     );
     return {
       treeIntegrity: walked.integrity,
       contentHash:
         frame && walked.integrity === expected
-          ? Option.some(yield* packageContentHashOf(walked.entries))
+          ? Option.some(
+              yield* Effect.flatten(
+                capturedPackageContentHash(
+                  root,
+                  packageContentHashOf(walked.integrity, walked.entries),
+                ),
+              ),
+            )
           : Option.none<SourceHash>(),
     };
   });

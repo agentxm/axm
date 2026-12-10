@@ -1,3 +1,5 @@
+import { readPackageForPlanning } from "@agentxm/workspace-kernel/sources";
+import { makeWorkspaceObservation } from "@agentxm/workspace-kernel/operations";
 import { retireCanonicalDirectory } from "@agentxm/workspace-kernel/acquisition";
 import {
   type RuleManagerService,
@@ -23,20 +25,19 @@ import {
 import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
 import {
+  observeWorkspaceExtensionManifest,
   AcceptedResolutionWriter,
   enabledConfiguredEntries,
   computeExtensionPathsForLayout,
-  computePackageContentHash,
+  observePackageContentHash,
   computeMaterializedTreeIntegrity,
   computeMaterializedTreeDigests,
-  DesiredStateReader,
-  MaterializedFileTargetSchema,
-  acceptedCanonicalObservation,
+  acceptedCanonicalOwnership,
   capturedManifestFor,
-  removableAcceptedCanonicalPath,
   stableJson,
   type ProjectionDigest,
   workspaceReadPhaseFor,
+  WorkspaceOperations,
 } from "@agentxm/workspace-kernel/workspace-state";
 
 import { fromFileLocation } from "@agentxm/host-primitives";
@@ -44,7 +45,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Schema from "effect/Schema";
 import { RuleDefinitionInvalid } from "./errors.js";
 import {
   activeContributors,
@@ -53,8 +53,8 @@ import {
   type ProjectionRenderInput,
   reconcileNativeManagedRegion,
   captureAgentOutputAuthority,
-  agentOutputAuthorityFrom,
-  withObservedProjectionPlans,
+  observeProjectionPlans,
+  withHandedProjectionObservations,
   type NativeRegionSource,
   projectionGeneration,
   projectionUnitPath,
@@ -67,7 +67,7 @@ import {
   RULES_REGION_OWNER,
 } from "@agentxm/workspace-kernel/projection";
 import { decodeExtensionNameSync, formatFqn } from "@agentxm/extension-model/unstable/extensions";
-import { parseFrontmatterEffect, readExtensionManifest } from "@agentxm/extension-content";
+import { parseFrontmatterEffect } from "@agentxm/extension-content";
 import {
   makeWorkspaceRelativeSourcePath,
   makeWorkspaceRelativePath,
@@ -82,11 +82,10 @@ import {
   assertNoPhysicalOverlap,
   assertNativeMutationWithinRoots,
   nativeAuthorityRoots,
+  type NativeLocationOutcome,
 } from "@agentxm/workspace-kernel/locations";
 
 const RULES_REGION = "rules";
-
-const decodeMaterializedTarget = Schema.decodeUnknownSync(MaterializedFileTargetSchema);
 
 /** The parts of one Rule contributor its region generation is computed from. */
 interface RuleRegionContributor {
@@ -100,18 +99,22 @@ interface RuleRegionContributor {
 const rulesRegionGeneration = (
   target: string,
   contributors: ReadonlyArray<RuleRegionContributor>,
+  output: string,
 ): Effect.Effect<ProjectionDigest> =>
-  projectionGeneration([
-    target,
-    ...contributors.map((contributor) =>
-      stableJson({
-        name: contributor.name,
-        ref: `${contributor.marker}@${contributor.manifest.version}`,
-        body: contributor.body,
-        manifest: contributor.manifest,
-      }),
-    ),
-  ]);
+  projectionGeneration(
+    [
+      target,
+      ...contributors.map((contributor) =>
+        stableJson({
+          name: contributor.name,
+          ref: `${contributor.marker}@${contributor.manifest.version}`,
+          body: contributor.body,
+          manifest: contributor.manifest,
+        }),
+      ),
+    ],
+    JSON.stringify([output, ...contributors.map(({ marker }) => marker)]),
+  );
 
 /** One Rule's block in the region: an optional title heading and its body. */
 const renderRuleBlock = (args: {
@@ -164,14 +167,41 @@ export const RuleManagerLive = Layer.effect(
     const { location, settings, lockfile, desiredState, records, sources, provide, provideRead } =
       yield* captureManagerServices;
     const accepted = yield* AcceptedResolutionWriter;
+    const operations = yield* WorkspaceOperations;
     const currentLayout = () => Ref.getUnsafe(location.layout);
-    const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const baseDir = location.baseDir;
 
     // The instructions region is an aggregate unit: it renders after desired
     // state commits, so the closure reads back what the render projected.
-    const lastProjection = yield* Ref.make(NO_MATERIALIZATION_OBSERVATION);
+    const lastProjection = yield* Ref.make(
+      Option.none<{
+        readonly target: string;
+        readonly nativeLocation: NativeLocationOutcome;
+      }>(),
+    );
+    const aggregateProjectionObservation = Effect.gen(function* () {
+      const applied = yield* Ref.get(lastProjection);
+      if (Option.isNone(applied)) return NO_MATERIALIZATION_OBSERVATION;
+      const { target, nativeLocation } = applied.value;
+      const instructions = yield* operations.query(
+        provideRead(
+          Effect.gen(function* () {
+            const config = yield* activeInstructionsConfig();
+            if (
+              Option.isNone(config) ||
+              path.resolve(baseDir, config.value.fileName) !== path.resolve(baseDir, target)
+            )
+              return [];
+            return (yield* observeInstructions({ config: config.value })).status.items;
+          }),
+        ),
+      );
+      return {
+        ...ruleMaterializationObservation(target, instructions),
+        nativeLocations: [nativeLocation],
+      };
+    });
 
     /**
      * The package root and its materialized-tree integrity. A workspace
@@ -217,6 +247,7 @@ export const RuleManagerLive = Layer.effect(
           type: "rule",
           baseDir,
           canonicalPath,
+          publicationReadback: { textDigests: [`src/${RULE_BODY_FILENAME}`] },
           accepted: yield* lockfile.entry("rule", ref.rule.name),
           force,
           nativeInsertionEligible,
@@ -233,7 +264,7 @@ export const RuleManagerLive = Layer.effect(
       });
 
     const readManifest = (packageRoot: string) =>
-      readExtensionManifest(packageRoot, "rule").pipe(
+      observeWorkspaceExtensionManifest(packageRoot, "rule").pipe(
         Effect.map(({ manifest }) => manifest),
         Effect.mapError((cause) => new RuleDefinitionInvalid({ detail: cause.detail, cause })),
       );
@@ -288,18 +319,32 @@ export const RuleManagerLive = Layer.effect(
       Effect.Services<ReturnType<typeof sourceFileTarget>>
     >;
 
+    // Each manager is bound to one workspace and its native routing inputs.
+    const observedSourceTarget = makeWorkspaceObservation<
+      Effect.Success<SourceFileTarget>,
+      Effect.Error<SourceFileTarget>
+    >();
+
+    const bodies = makeWorkspaceObservation<string, RuleDefinitionInvalid>();
     const readRuleBody = (packageRoot: string) =>
-      fs.readFileString(path.join(packageRoot, "src", RULE_BODY_FILENAME)).pipe(
-        Effect.flatMap((content) => parseFrontmatterEffect(content)),
-        Effect.map((parsed) => normalizeMarkdown(parsed.body)),
-        Effect.mapError(
-          (error) =>
-            new RuleDefinitionInvalid({
-              detail: `Failed to read src/${RULE_BODY_FILENAME}`,
-              cause: error,
-            }),
-        ),
-      );
+      Effect.gen(function* () {
+        const file = (yield* Path.Path).join(packageRoot, "src", RULE_BODY_FILENAME);
+        const fs = yield* FileSystem.FileSystem;
+        return yield* bodies(
+          file,
+          fs.readFileString(file).pipe(
+            Effect.flatMap((content) => parseFrontmatterEffect(content)),
+            Effect.map((parsed) => normalizeMarkdown(parsed.body)),
+            Effect.mapError(
+              (error) =>
+                new RuleDefinitionInvalid({
+                  detail: `Failed to read src/${RULE_BODY_FILENAME}`,
+                  cause: error,
+                }),
+            ),
+          ),
+        );
+      });
 
     interface RenderedRuleContributor extends RuleRegionContributor {
       readonly root: string;
@@ -382,6 +427,7 @@ export const RuleManagerLive = Layer.effect(
         const admitted =
           args.admittedEntry === undefined ? Option.none() : yield* args.admittedEntry;
         const contributors = args.input.contributors;
+        const single = contributors.length === 1 ? contributors[0] : undefined;
         const planned = path.resolve(baseDir, target.relative);
         const displayPath = yield* Option.match(admitted, {
           onNone: () => projectionUnitPath(baseDir, planned),
@@ -397,7 +443,10 @@ export const RuleManagerLive = Layer.effect(
           displayPath,
           region: RULES_REGION,
           body: contributors.map(renderRuleBlock).join("\n\n"),
-          gen: yield* rulesRegionGeneration(displayPath, contributors),
+          ...(single
+            ? { sourceFile: path.resolve(baseDir, single.root, "src", RULE_BODY_FILENAME) }
+            : {}),
+          gen: yield* rulesRegionGeneration(displayPath, contributors, target.absolute),
           recorded: Option.fromUndefinedOr(rows.get(displayPath)),
           contributors: contributors.map(({ name, marker, root }) => ({
             name,
@@ -411,11 +460,6 @@ export const RuleManagerLive = Layer.effect(
           ...(args.dryRun === undefined ? {} : { dryRun: args.dryRun }),
         });
         const { changed, present } = reconciliation;
-        const materializedTarget = decodeMaterializedTarget({
-          target: target.relative,
-          mode: "managed-region",
-          region: RULES_REGION,
-        });
         const projectionUnitObservation = {
           nativeLocations: [reconciliation.nativeLocation],
           unitId: "rule:instructions-region",
@@ -429,14 +473,7 @@ export const RuleManagerLive = Layer.effect(
             onSome: (lastWrite) => ({ lastWrite }),
           }),
         } satisfies ProjectionUnitObservation;
-        if (args.dryRun === true) {
-          return {
-            materializedTarget,
-            materialization: ruleMaterializationObservation(target.relative, []),
-            changed,
-            projectionUnitObservation,
-          };
-        }
+        if (args.dryRun === true) return projectionUnitObservation;
         yield* accepted.withBatch(
           accepted.stageProjections([
             ...Option.toArray(reconciliation.rowChange),
@@ -444,21 +481,11 @@ export const RuleManagerLive = Layer.effect(
           ]),
         );
 
-        const instructionItems = yield* provide(
-          Effect.gen(function* () {
-            const config = yield* activeInstructionsConfig();
-            return Option.isSome(config)
-              ? (yield* observeInstructions({ config: config.value })).status.items
-              : [];
-          }),
+        yield* Ref.set(
+          lastProjection,
+          Option.some({ target: target.relative, nativeLocation: reconciliation.nativeLocation }),
         );
-
-        const materialization = {
-          ...ruleMaterializationObservation(target.relative, instructionItems),
-          nativeLocations: [reconciliation.nativeLocation],
-        };
-        yield* Ref.set(lastProjection, materialization);
-        return { materializedTarget, materialization, changed, projectionUnitObservation };
+        return projectionUnitObservation;
       });
 
     const makeRulesProjectionPlan = (
@@ -466,113 +493,115 @@ export const RuleManagerLive = Layer.effect(
       options?: NativeProjectionOptions,
       sourceTarget: SourceFileTarget = sourceFileTarget(),
     ) =>
-      Effect.gen(function* () {
-        const { target, entryPath } = yield* sourceTarget;
-        // The admission's entry keys the plan's eager observation, the first
-        // dry run its producing call makes; that call releases it when it ends.
-        const admittedEntry = yield* Ref.make(Option.some(entryPath));
-        const phase = yield* workspaceReadPhaseFor(location);
-        const currentSettings = phase?.readers.settings ?? settings;
-        const currentLocks = phase?.readers.locks ?? lockfile;
-        // A plan that reads desired state live through the reader its output
-        // authority reads evaluates once; the authority is derived from that
-        // same evaluation in this call.
-        const evaluation =
-          options?.desiredGraph === undefined &&
-          phase === undefined &&
-          (yield* DesiredStateReader) === desiredState
-            ? Option.some(yield* desiredState.evaluate())
-            : Option.none();
-        const graph =
-          options?.desiredGraph ??
-          (Option.isSome(evaluation)
-            ? evaluation.value.graph
-            : yield* (phase?.readers.desired ?? desiredState).graph());
-        const locked = yield* currentLocks.entries("rule");
-        const configuredAgents =
-          options?.configuredAgents ?? (yield* currentSettings.configuredAgents);
-        const accepted = yield* Option.match(evaluation, {
-          onNone: () => captureAgentOutputAuthority(),
-          onSome: (evaluated) => agentOutputAuthorityFrom(Effect.succeed(evaluated)),
-        });
-        const ownership = [
-          ...accepted.expectedRegions.rule,
-          ...(options?.priorAuthority?.expectedRegions.rule ?? []),
-          ...prospective.map(({ name, marker, root }) => ({
-            name,
-            ref: marker,
-            root,
-            scope: location.scope,
-          })),
-        ];
-        const retained = yield* selectRuleContributors({
-          graph: {
-            ...graph,
-            nodes: graph.nodes.filter(
-              (node) => node.type !== "rule" || !prospective.some(({ name }) => name === node.name),
-            ),
-          },
-          locked,
-        });
-        const contributors = [...retained, ...prospective].sort(
-          (left, right) =>
-            (left.manifest.priority ?? 100) - (right.manifest.priority ?? 100) ||
-            left.marker.localeCompare(right.marker),
-        );
-        const eligible =
-          contributors.some(({ name }) => options?.nativeInsertionEligibleNames?.has(name)) ||
-          (configuredAgents.length > 0 &&
-            configuredAgents.every((id) => options?.nativeInsertionEligibleAgentIds?.has(id)));
-        const plan = yield* planAggregateProjection({
-          unitId: "rule:instructions-region",
-          targetFile: target.absolute,
-          graph,
-          // Rule contributors are decided from desired state alone, so the
-          // instructions region never excludes one.
-          select: () => Effect.succeed({ contributors, exclusions: [] }),
-          adapter: {
-            observe: (input) =>
-              reconcileRulesRegion({
-                input,
-                target,
-                admittedEntry: Ref.getAndSet(admittedEntry, Option.none()),
-                ownership,
-                configuredAgents,
-                eligible,
-                dryRun: true,
-              }).pipe(Effect.map(({ projectionUnitObservation }) => projectionUnitObservation)),
-            apply: (input) =>
-              reconcileRulesRegion({ input, target, ownership, configuredAgents, eligible }).pipe(
-                Effect.asVoid,
+      operations.prepare(
+        "observations",
+        Effect.gen(function* () {
+          const { target, entryPath } = yield* sourceTarget;
+          // The admission's entry keys the plan's eager observation, the first
+          // dry run its producing call makes; that call releases it when it ends.
+          const admittedEntry = yield* Ref.make(Option.some(entryPath));
+          const phase = yield* workspaceReadPhaseFor(location);
+          const currentSettings = phase?.readers.settings ?? settings;
+          const currentLocks = phase?.readers.locks ?? lockfile;
+          const graph =
+            options?.desiredGraph ?? (yield* (phase?.readers.desired ?? desiredState).graph());
+          const locked = yield* currentLocks.entries("rule");
+          const configuredAgents =
+            options?.configuredAgents ?? (yield* currentSettings.configuredAgents);
+          const accepted = yield* captureAgentOutputAuthority();
+          const ownership = [
+            ...accepted.expectedRegions.rule,
+            ...(options?.priorAuthority?.expectedRegions.rule ?? []),
+            ...prospective.map(({ name, marker, root }) => ({
+              name,
+              ref: marker,
+              root,
+              scope: location.scope,
+            })),
+          ];
+          const retained = yield* selectRuleContributors({
+            graph: {
+              ...graph,
+              nodes: graph.nodes.filter(
+                (node) =>
+                  node.type !== "rule" || !prospective.some(({ name }) => name === node.name),
               ),
-          },
-        });
-        return { plan, release: Ref.set(admittedEntry, Option.none()) };
-      });
-
-    const regionGeneration: RuleManagerService["regionGeneration"] = Effect.gen(function* () {
-      const phase = yield* workspaceReadPhaseFor(location);
-      const { target, entryPath } = yield* sourceFileTarget();
-      const contributors = yield* selectRuleContributors({
-        graph: yield* (phase?.readers.desired ?? desiredState).graph(),
-        locked: yield* (phase?.readers.locks ?? lockfile).entries("rule"),
-      });
-      // Only reads separate the target's admission from its key.
-      return yield* rulesRegionGeneration(
-        yield* projectionUnitPathOfEntry(
-          baseDir,
-          path.resolve(baseDir, target.relative),
-          entryPath,
-        ),
-        contributors,
+            },
+            locked,
+          });
+          const contributors = [...retained, ...prospective].sort(
+            (left, right) =>
+              (left.manifest.priority ?? 100) - (right.manifest.priority ?? 100) ||
+              left.marker.localeCompare(right.marker),
+          );
+          const eligible =
+            contributors.some(({ name }) => options?.nativeInsertionEligibleNames?.has(name)) ||
+            (configuredAgents.length > 0 &&
+              configuredAgents.every((id) => options?.nativeInsertionEligibleAgentIds?.has(id)));
+          const plan = yield* planAggregateProjection({
+            unitId: "rule:instructions-region",
+            targetFile: target.absolute,
+            graph,
+            // Rule contributors are decided from desired state alone, so the
+            // instructions region never excludes one.
+            select: () => Effect.succeed({ contributors, exclusions: [] }),
+            adapter: {
+              observe: (input) =>
+                reconcileRulesRegion({
+                  input,
+                  target,
+                  admittedEntry: Ref.getAndSet(admittedEntry, Option.none()),
+                  ownership,
+                  configuredAgents,
+                  eligible,
+                  dryRun: true,
+                }),
+              apply: (input) =>
+                reconcileRulesRegion({ input, target, ownership, configuredAgents, eligible }).pipe(
+                  Effect.asVoid,
+                ),
+            },
+          });
+          return { plan, release: Ref.set(admittedEntry, Option.none()) };
+        }),
       );
-    });
 
-    // Every plan is observed as the pre-write refusal before its consumer runs.
+    const regionGeneration: RuleManagerService["regionGeneration"] = operations.prepare(
+      "observations",
+      Effect.gen(function* () {
+        const phase = yield* workspaceReadPhaseFor(location);
+        const { target, entryPath } = yield* sourceFileTarget();
+        const contributors = yield* selectRuleContributors({
+          graph: yield* (phase?.readers.desired ?? desiredState).graph(),
+          locked: yield* (phase?.readers.locks ?? lockfile).entries("rule"),
+        });
+        // Only reads separate the target's admission from its key.
+        return yield* rulesRegionGeneration(
+          yield* projectionUnitPathOfEntry(
+            baseDir,
+            path.resolve(baseDir, target.relative),
+            entryPath,
+          ),
+          contributors,
+          target.absolute,
+        );
+      }),
+    );
+
+    const observeRulesPlan = (make: ReturnType<typeof makeRulesProjectionPlan>) =>
+      operations.prepare(
+        "observations",
+        Effect.gen(function* () {
+          const { plan, release } = yield* make;
+          const plans = [plan];
+          const observations = yield* observeProjectionPlans(plans).pipe(Effect.ensuring(release));
+          return { plans, observations };
+        }),
+      );
     const observedProjectionPlans: RuleManagerService["observedProjectionPlans"] = (options, use) =>
-      makeRulesProjectionPlan([], options).pipe(
-        Effect.flatMap(({ plan, release }) =>
-          withObservedProjectionPlans([plan], use).pipe(Effect.ensuring(release)),
+      observeRulesPlan(makeRulesProjectionPlan([], options)).pipe(
+        Effect.flatMap(({ plans, observations }) =>
+          withHandedProjectionObservations(plans, observations, use),
         ),
       );
     const projectionPlans: RuleManagerService["projectionPlans"] = (options) =>
@@ -583,23 +612,7 @@ export const RuleManagerLive = Layer.effect(
       use,
     ) =>
       Effect.gen(function* () {
-        // The instruction source target, resolved at this call's first demand,
-        // after the first input is fetched, and taken by its later demands
-        // while the same read phase, or none, is current.
-        const resolved = yield* Ref.make(
-          Option.none<{
-            readonly phase: Effect.Success<ReturnType<typeof workspaceReadPhaseFor>>;
-            readonly target: Effect.Success<SourceFileTarget>;
-          }>(),
-        );
-        const target: SourceFileTarget = Effect.gen(function* () {
-          const phase = yield* workspaceReadPhaseFor(location);
-          const prior = yield* Ref.get(resolved);
-          if (Option.isSome(prior) && prior.value.phase === phase) return prior.value.target;
-          const current = yield* sourceFileTargetIn(phase);
-          yield* Ref.set(resolved, Option.some({ phase, target: current }));
-          return current;
-        });
+        const target = observedSourceTarget(baseDir, sourceFileTarget());
         const prospective = yield* Effect.forEach(
           refs,
           (ref) =>
@@ -607,7 +620,7 @@ export const RuleManagerLive = Layer.effect(
               Effect.gen(function* () {
                 const source =
                   ref.refType === "registry"
-                    ? (yield* sources.fetch(ref)).directory
+                    ? yield* readPackageForPlanning(sources, ref)
                     : fromFileLocation(ref.location);
                 const nativeTarget = yield* target;
                 yield* assertNoPhysicalOverlap(source, nativeTarget.target.absolute).pipe(
@@ -647,8 +660,10 @@ export const RuleManagerLive = Layer.effect(
             ),
           { concurrency: 1 },
         );
-        const { plan, release } = yield* makeRulesProjectionPlan(prospective, options, target);
-        return yield* withObservedProjectionPlans([plan], use).pipe(Effect.ensuring(release));
+        const { plans, observations } = yield* observeRulesPlan(
+          makeRulesProjectionPlan(prospective, options, target),
+        );
+        return yield* withHandedProjectionObservations(plans, observations, use);
       });
     const prepareProjection: RuleManagerService["prepareProjection"] = (refs, options) =>
       observedPrepareProjection(refs, options, (observed) => Effect.succeed(observed.plans));
@@ -674,8 +689,6 @@ export const RuleManagerLive = Layer.effect(
         Option.isNone(preparedHash),
       );
       const packageRoot = materialized.packageRoot;
-      yield* readManifest(packageRoot);
-
       const workspaceRelativeLocalSourcePath =
         ref.refType === "local"
           ? makeWorkspaceRelativeSourcePath(
@@ -687,9 +700,18 @@ export const RuleManagerLive = Layer.effect(
 
       // Otherwise a workspace package's strict walk framed the hash; any
       // other package is hashed here.
-      const sourceHash = yield* Option.match(
-        Option.orElse(preparedHash, () => materialized.contentHash),
-        { onSome: Effect.succeed, onNone: () => computePackageContentHash(packageRoot) },
+      const sourceHash = yield* operations.prepare(
+        "observations",
+        Effect.gen(function* () {
+          yield* readManifest(packageRoot);
+          return yield* Option.match(
+            Option.orElse(preparedHash, () => materialized.contentHash),
+            {
+              onSome: Effect.succeed,
+              onNone: () => observePackageContentHash(packageRoot),
+            },
+          );
+        }),
       );
       return {
         observation: NO_MATERIALIZATION_OBSERVATION,
@@ -714,14 +736,14 @@ export const RuleManagerLive = Layer.effect(
       "RuleManager.materializeUninstall",
     )(function* ({ target }) {
       const canonical = yield* provide(
-        acceptedCanonicalObservation({
-          type: "rule",
-          name: target.name,
-        }),
+        operations.prepare(
+          "observations",
+          acceptedCanonicalOwnership({ type: "rule", name: target.name }),
+        ),
       );
-      const packageRoot = removableAcceptedCanonicalPath(canonical);
-      if (Option.isSome(packageRoot)) {
-        yield* retireCanonicalDirectory(packageRoot.value);
+      const packageRoot = Option.getOrUndefined(canonical)?.removablePath;
+      if (packageRoot !== undefined) {
+        yield* retireCanonicalDirectory(packageRoot);
       }
       return withdrawn;
     });
@@ -737,7 +759,7 @@ export const RuleManagerLive = Layer.effect(
       prepareProjection,
       observedPrepareProjection,
       regionGeneration,
-      aggregateProjectionObservation: Ref.get(lastProjection),
+      aggregateProjectionObservation,
       ...makeBaseManagerMembers({
         location,
         type: "rule",
@@ -748,6 +770,7 @@ export const RuleManagerLive = Layer.effect(
         materializeInstall,
       }),
       materializeInstall,
+      publishedPackageReadOnly: true,
       acquireCanonical: materializeInstall,
 
       /**

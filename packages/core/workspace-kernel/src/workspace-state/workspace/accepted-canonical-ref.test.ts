@@ -1,3 +1,4 @@
+import { FileSystemRecorder, layerRecordingFileSystem } from "@agentxm/test-support";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
@@ -23,6 +24,7 @@ import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-t
 import { exactVersion, extensionName, handle, storedLockfileFixture } from "../testing.js";
 import {
   acceptedCanonicalObservation,
+  acceptedCanonicalOwnership,
   prepareAcceptedCanonicalTransition,
   usableAcceptedCanonicalRef,
 } from "./accepted-canonical-ref.js";
@@ -276,7 +278,7 @@ const acceptedRowsProject = (options: { readonly sharedSkillRow?: boolean } = {}
         lockEntry: skillEntry,
         versionRange: Option.none(),
       });
-    return { services, mcpEntry };
+    return { services, mcpEntry, skillEntry };
   });
 
 type AcceptedRowsProject = Effect.Success<ReturnType<typeof acceptedRowsProject>>;
@@ -297,6 +299,55 @@ const desiredNode = (
   }).pipe(Effect.provideContext(project.services));
 
 describe("accepted row lookups", () => {
+  it.effect(
+    "reads package ownership without opening its contents and preserves a newly shared binding",
+    () =>
+      Effect.gen(function* () {
+        const project = yield* acceptedRowsProject();
+        const desired = yield* desiredNode(project, "skill", "review");
+        const args = { type: "skill", name: "review", desired } as const;
+        const binding = acceptedCanonicalOwnership(args).pipe(
+          Effect.provideContext(project.services),
+        );
+        const first = Option.getOrUndefined(yield* binding);
+        if (first?.path === undefined || first.accepted === undefined)
+          return expect.unreachable("Missing selected Skill");
+        const manifest = nodePath.join(first.path, "skill.json");
+        nodeFs.mkdirSync(first.path, { recursive: true });
+        nodeFs.writeFileSync(manifest, "{incomplete");
+        const recorder = yield* FileSystemRecorder;
+        recorder.reset();
+        expect(Option.getOrUndefined(yield* binding)?.removablePath).toBe(first.path);
+        expect(recorder.calls({ path: manifest })).toHaveLength(0);
+        expect(recorder.calls({ path: first.path })).toHaveLength(0);
+        const injected = Context.get(project.services, DesiredStateWriter);
+        // Publish a second binding with the same accepted identity using the real workspace writer.
+        yield* injected.declare("skill", {
+          name: "second",
+          lockEntry: project.skillEntry,
+          versionRange: Option.none(),
+        });
+        const shared = Option.getOrUndefined(yield* binding);
+        expect(shared?.path).toBe(first.path);
+        expect(shared?.sharedPackage).toBe(true);
+        expect(shared?.removablePath).toBeUndefined();
+        expect(recorder.calls({ path: manifest })).toHaveLength(0);
+        const condition = Option.getOrUndefined(
+          yield* acceptedCanonicalObservation(args).pipe(Effect.provideContext(project.services)),
+        );
+        expect(condition?.observation.status).toBe("corrupt");
+        expect(recorder.contentReads(manifest)).toBeGreaterThan(0);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.mergeAll(WorkspaceFileWriteLocksLive, NativeEntryRemovalLive).pipe(
+            Layer.provideMerge(layerRecordingFileSystem(NodeServices.layer)),
+            Layer.provideMerge(NodeServices.layer),
+          ),
+        ),
+      ),
+  );
+
   it.effect("keeps a package another Skill row binds", () =>
     Effect.gen(function* () {
       const project = yield* acceptedRowsProject({ sharedSkillRow: true });

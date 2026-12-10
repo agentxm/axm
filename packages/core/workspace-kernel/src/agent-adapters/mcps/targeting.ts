@@ -165,6 +165,7 @@ export const observeNativeMcpTargets = Effect.fnUntraced(function* (args: {
     });
   });
   const observations = yield* captureNativeLocationSet({
+    workspaceRoot: args.workspaceRoot,
     referents: readers.map((reader) => reader.target.path),
   });
   const members: Array<SharedMcpTargetMember> = [];
@@ -311,6 +312,7 @@ export const resolveConfiguredMcpTargetAdmissions = (args: ConfiguredMcpTargetAr
       });
     });
     const observations = yield* captureNativeLocationSet({
+      workspaceRoot: args.workspaceRoot,
       referents: declaredReaders.map((reader) => reader.path),
     });
     for (const reader of declaredReaders) {
@@ -454,7 +456,12 @@ export const resolveConfiguredMcpTargetAdmissions = (args: ConfiguredMcpTargetAr
       }
       result.push({ ...group, members: readers, unverifiedReaders, competingEntries });
     }
-    return { groups: result, admitted: Object.freeze([...new Set(admitted)]) };
+    return {
+      groups: result,
+      admitted: Object.freeze([...new Set(admitted)]),
+      // A direct inspection can consume the competing-entry check's exact spelling and bytes.
+      observedConfig: (file: string) => reads.get(file),
+    };
   });
 
 /** Resolve captured scope roots before joining consumers to physical files. */

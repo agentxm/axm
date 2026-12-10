@@ -4,6 +4,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 import * as Predicate from "effect/Predicate";
+import { readManifestJsonSyntax } from "../content/syntax.js";
 import { observeArchiveWork } from "./archive-observation.js";
 import {
   ExtensionNameSchema,
@@ -200,10 +201,9 @@ export const resolveManifest = (
     const rawBytes = yield* input.readEntry(manifestEntry.fileName);
     const text = new TextDecoder().decode(rawBytes);
 
-    const parsed = yield* Effect.suspend(() =>
-      Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(text),
+    const parsed = yield* readManifestJsonSyntax(text, undefined, (parse) =>
+      observeArchiveWork("parse-manifest", parse),
     ).pipe(
-      (effect) => observeArchiveWork("parse-manifest", effect),
       Effect.mapError(
         () =>
           new ManifestError({

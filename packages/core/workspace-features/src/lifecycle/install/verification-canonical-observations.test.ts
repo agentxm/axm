@@ -21,9 +21,8 @@ import {
   WorkspaceLocation,
   observeConfiguredTargets,
   resolveConfiguredExtensionObservations,
-  withFreshWorkspaceObservationReadView,
+  verifyWorkspaceRead,
 } from "@agentxm/workspace-kernel/workspace-state";
-import { withMcpInspectionReadView } from "@agentxm/workspace-kernel/projection";
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
 
 import {
@@ -37,7 +36,7 @@ const AGENTS = ["claude-code"];
 
 /** The observer's own answer for one row, in a fresh observation phase of its own. */
 const ownAnswer = (type: "subagent" | "rule", name: string, installed: boolean) =>
-  withFreshWorkspaceObservationReadView(
+  verifyWorkspaceRead(
     Effect.gen(function* () {
       const desired = yield* DesiredStateReader;
       const observations = yield* resolveConfiguredExtensionObservations(
@@ -80,10 +79,8 @@ describe("After-apply verification of a Subagent observes its canonical package"
               ),
               "Changed locally.",
             );
-            const readback = yield* withFreshWorkspaceObservationReadView(
-              withMcpInspectionReadView(
-                observeConfiguredTargets([{ type: "subagent", name: "reviewer" }], AGENTS),
-              ),
+            const readback = yield* verifyWorkspaceRead(
+              observeConfiguredTargets([{ type: "subagent", name: "reviewer" }], AGENTS),
             );
             const answer = readback.get("subagent:reviewer");
             expect(JSON.stringify(answer)).toBe(
@@ -131,10 +128,8 @@ describe("After-apply verification of an aggregate contributor observes its cano
               "Changed locally.",
             );
             const readback = yield* Effect.exit(
-              withFreshWorkspaceObservationReadView(
-                withMcpInspectionReadView(
-                  observeConfiguredTargets([{ type: "rule", name: "subject" }], AGENTS),
-                ),
+              verifyWorkspaceRead(
+                observeConfiguredTargets([{ type: "rule", name: "subject" }], AGENTS),
               ),
             );
             // The drift makes the subject unusable, so the selection is handed

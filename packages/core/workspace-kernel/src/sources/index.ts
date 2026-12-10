@@ -23,19 +23,19 @@ export {
 } from "./errors.js";
 
 // Provider implementations
-export { createGitSourceHostProvider, withSharedGitDiscoveryCheckouts } from "./providers/git.js";
 export {
-  GitRemoteRefListings,
-  withSharedGitRemoteRefListings,
-  withSharedAcceptedSourceAcquisitions,
-} from "./shared-acquisitions.js";
+  createGitSourceHostProvider,
+  pinGitLocatorSelection,
+  withSharedGitDiscoveryCheckouts,
+} from "./providers/git.js";
+export { type GitRemoteRefs, withSharedAcceptedSourceAcquisitions } from "./shared-acquisitions.js";
 export { bindHttpPackageRef } from "./providers/http.js";
 export { createLocalSourceHostProvider } from "./providers/local.js";
 export { createRemoteRegistrySourceHostProvider } from "./providers/registry/host-provider.js";
 
 // SourceHostProviders service
 export type { SourceHostProvidersService } from "./service.js";
-export { SourceHostProviders } from "./service.js";
+export { readPackageForPlanning, SourceHostProviders, type SourceFindOptions } from "./service.js";
 
 // Workspace catalog port (its workspace-backed Live ships through `./live`)
 export { WorkspaceCatalog, WorkspaceCatalogUnavailable } from "./workspace-catalog.js";
@@ -72,10 +72,9 @@ export {
   acquireExternalSource,
   findExtensionPackagesFromSource,
   findLocalOrGitExtensionPackagesFromSource,
-  makeSharedSourceClones,
   type ResolvedExtensionPackage,
 } from "./package-sources.js";
-export { discoverConventionRefs, pluginMcpPackageName } from "./providers/convention-discovery.js";
+export { pluginMcpPackageName } from "./providers/convention-discovery.js";
 
 // Locator utilities
 
@@ -85,9 +84,7 @@ export {
   getExactTag,
   getRemoteUrl,
   listRemoteRefs,
-  shallowClone,
   type GitDirectoryDifference,
-  type GitRemoteRefs,
 } from "./git/operations.js";
 export {
   GitDirectoryComparison,

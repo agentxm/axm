@@ -3,11 +3,18 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { SettingsReader, workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
+import { WorkspaceStateTest } from "@agentxm/workspace-kernel/workspace-state/testing";
+import { WorkspaceFileWriteLocksLive } from "@agentxm/workspace-kernel/settlement/live";
+import { FileSystemRecorder, layerRecordingFileSystem } from "@agentxm/test-support";
+import { ReadableFileVersionsLive } from "@agentxm/workspace-kernel/locations/live";
 import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
 import { describe, expect, it } from "@effect/vitest";
+import { vi } from "vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
@@ -16,10 +23,9 @@ import {
   registrySelectionFailedStepFailure,
   registrySourceUnknownStepFailure,
 } from "@agentxm/workspace-kernel/planning";
-import { WorkspaceFileWriteLocksLive } from "@agentxm/workspace-kernel/settlement/live";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { makeRegistryContextLayer } from "./runtime.js";
+import { InvocationProjectSettings, makeRegistryContextLayer } from "./runtime.js";
 
 export const specification = defineSpecification({
   requirement: "cli/settings-select-default-registry",
@@ -80,7 +86,7 @@ const contextFor = (fixture: SettingsFixture, explicit: Option.Option<string> = 
     makeRegistryContextLayer(decodeAbsolutePathSync(fixture.project), explicit),
     Layer.merge(
       ConfigProvider.layer(ConfigProvider.fromEnv({ env: { AXM_USER_HOME: fixture.home } })),
-      Layer.provideMerge(WorkspaceFileWriteLocksLive, NativePlatformTest),
+      NativePlatformTest,
     ),
   );
 
@@ -344,6 +350,346 @@ describe("Settings-selected default Registry", () => {
           }
         }),
     ),
+  );
+
+  it.effect(
+    "shares only the two settings documents across Registry decisions and observes edits on the next invocation",
+    () =>
+      withFixture(
+        (fixture) => {
+          writeSettings(fixture.projectSettings, { defaultRegistry: "company" });
+          writeSettings(fixture.userSettings, {
+            sources: [source("company", "https://registry.company.test")],
+          });
+          // A Registry operation can proceed in a project whose local extension layout is unusable.
+          fs.writeFileSync(path.join(fixture.project, "skills"), "not a directory");
+        },
+        (fixture) =>
+          Effect.gen(function* () {
+            const reads: string[] = [];
+            const listings: string[] = [];
+            const recorded = Layer.effect(
+              FileSystem.FileSystem,
+              Effect.gen(function* () {
+                const live = yield* FileSystem.FileSystem;
+                return {
+                  ...live,
+                  readFileString: (file, encoding) => {
+                    reads.push(file);
+                    return live.readFileString(file, encoding);
+                  },
+                  readDirectory: (directory, options) => {
+                    listings.push(directory);
+                    return live.readDirectory(directory, options);
+                  },
+                } satisfies FileSystem.FileSystem;
+              }),
+            ).pipe(Layer.provideMerge(NativePlatformTest));
+            const context = Layer.provide(
+              makeRegistryContextLayer(decodeAbsolutePathSync(fixture.project), Option.none()),
+              Layer.merge(
+                recorded,
+                ConfigProvider.layer(
+                  ConfigProvider.fromEnv({ env: { AXM_USER_HOME: fixture.home } }),
+                ),
+              ),
+            );
+            yield* Effect.gen(function* () {
+              const registries = yield* RegistryContext;
+              expect(reads).toEqual([]);
+              expect((yield* registries.bound).endpoint.href).toBe("https://registry.company.test");
+              writeSettings(fixture.projectSettings, "{");
+              const decisions = yield* Effect.all(
+                [registries.defaultBound, registries.target(Option.some("company"))],
+                { concurrency: 2 },
+              );
+              expect(decisions.map((bound) => bound.endpoint.href)).toEqual([
+                "https://registry.company.test",
+                "https://registry.company.test",
+              ]);
+              expect(reads.map((name) => fs.realpathSync(name))).toEqual(
+                [fixture.projectSettings, fixture.userSettings].map((name) =>
+                  fs.realpathSync(name),
+                ),
+              );
+              expect(
+                listings.filter((name) => name.startsWith(fixture.project + path.sep)),
+              ).toEqual([]);
+            }).pipe(Effect.provide(context));
+            const failure = yield* failureOf(fixture);
+            expect(failure._tag).toBe("RegistrySelectionFailed");
+            expect(describeFailure(failure)).toContain("axm.json");
+          }),
+      ),
+  );
+
+  it.effect(
+    "shares working settings between invocation selection and workspace readers while preserving each lifetime",
+    () =>
+      withFixture(
+        (fixture) => {
+          writeSettings(fixture.projectSettings, {
+            defaultRegistry: "company",
+            agents: ["claude-code"],
+          });
+          writeSettings(fixture.userSettings, {
+            sources: [source("company", "https://before.example.test")],
+          });
+        },
+        (fixture) =>
+          Effect.gen(function* () {
+            const reads: string[] = [];
+            const counted = Layer.effect(
+              FileSystem.FileSystem,
+              Effect.gen(function* () {
+                const live = yield* FileSystem.FileSystem;
+                const record = (file: string) => {
+                  if (path.basename(file) === "axm.json") reads.push(fs.realpathSync(file));
+                };
+                return {
+                  ...live,
+                  readFile: (file) =>
+                    Effect.suspend(() => {
+                      record(file);
+                      return live.readFile(file);
+                    }),
+                  readFileString: (file, encoding) =>
+                    Effect.suspend(() => {
+                      record(file);
+                      return live.readFileString(file, encoding);
+                    }),
+                } satisfies FileSystem.FileSystem;
+              }),
+            ).pipe(Layer.provideMerge(NativePlatformTest));
+            const projectRoot = decodeAbsolutePathSync(fs.realpathSync(fixture.project));
+            const builtInSources = [] as const;
+            const config = ConfigProvider.layer(
+              ConfigProvider.fromEnv({ env: { AXM_USER_HOME: fs.realpathSync(fixture.home) } }),
+            );
+            const state = WorkspaceStateTest({
+              scope: "project",
+              projectRoot,
+              builtInSources,
+            }).pipe(Layer.provide(WorkspaceFileWriteLocksLive));
+            const registries = makeRegistryContextLayer(projectRoot, Option.none(), builtInSources);
+            const environment = Layer.merge(state, registries).pipe(
+              Layer.provideMerge(Layer.merge(counted, config)),
+            );
+            const documents = [fixture.projectSettings, fixture.userSettings]
+              .map((file) => fs.realpathSync(file))
+              .sort();
+            yield* Effect.gen(function* () {
+              const registry = yield* RegistryContext;
+              const wireFileSystem = yield* FileSystem.FileSystem;
+              const fromWire = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+                Effect.provideService(effect, FileSystem.FileSystem, wireFileSystem);
+              const settings = yield* SettingsReader;
+              const invocation = yield* InvocationProjectSettings;
+              const currentHost = settings.registrySourceHosts.pipe(
+                Effect.map((hosts) => hosts[0]?.location.href),
+              );
+              reads.length = 0;
+              writeSettings(fixture.userSettings, {
+                sources: [source("company", "https://first.example.test")],
+              });
+              const decisions = yield* workspaceQuery(
+                Effect.all(
+                  [
+                    currentHost,
+                    fromWire(registry.bound),
+                    fromWire(registry.target(Option.some("company"))),
+                    fromWire(registry.defaultBound),
+                    currentHost,
+                    fromWire(invocation.configuredAgents),
+                    settings.configuredAgents,
+                  ],
+                  { concurrency: 7 },
+                ),
+              );
+              expect(decisions[0]).toBe("https://first.example.test");
+              expect(decisions[4]).toBe(decisions[0]);
+              expect(decisions[5]).toEqual(["claude-code"]);
+              expect(decisions[6]).toEqual(decisions[5]);
+              expect(decisions[1].endpoint.href).toBe(decisions[0]);
+              expect(decisions[2].settingsPath).toEqual(
+                Option.some(fs.realpathSync(fixture.userSettings)),
+              );
+              expect(decisions[3].endpoint.href).toBe(decisions[0]);
+              expect([...reads].sort()).toEqual(documents);
+              writeSettings(fixture.userSettings, {
+                sources: [source("company", "https://second.example.test")],
+              });
+              writeSettings(fixture.projectSettings, {
+                defaultRegistry: "company",
+                agents: ["codex"],
+              });
+              expect(
+                yield* workspaceQuery(Effect.all([currentHost, settings.configuredAgents])),
+              ).toEqual(["https://second.example.test", ["codex"]]);
+              expect(yield* invocation.configuredAgents).toEqual(["claude-code"]);
+              expect((yield* registry.bound).endpoint.href).toBe("https://first.example.test");
+              expect([...reads].sort()).toEqual([...documents, ...documents].sort());
+            }).pipe(Effect.provide(environment));
+            expect((yield* select(fixture)).href).toBe("https://second.example.test");
+          }),
+      ),
+  );
+
+  it.effect.each([
+    "unchanged",
+    "replaced",
+    "malformed",
+    "unsupported-unchanged",
+    "unsupported-replaced",
+  ] as const)(
+    "confirms the constructed workspace settings when Registry selection first runs after a query (%s)",
+    (change) =>
+      withFixture(
+        (fixture) => {
+          writeSettings(fixture.projectSettings, { defaultRegistry: "company", agents: ["codex"] });
+          writeSettings(fixture.userSettings, {
+            sources: [source("company", "https://first.example.test")],
+          });
+        },
+        (fixture) => {
+          const projectRoot = decodeAbsolutePathSync(fs.realpathSync(fixture.project));
+          const projectFile = fs.realpathSync(fixture.projectSettings);
+          const userFile = fs.realpathSync(fixture.userSettings);
+          const supported = !change.startsWith("unsupported");
+          const unchanged = change.endsWith("unchanged");
+          const initialProject = fs.readFileSync(projectFile, "utf8");
+          const initialUser = fs.readFileSync(userFile, "utf8");
+          const state = WorkspaceStateTest({ scope: "project", projectRoot }).pipe(
+            Layer.provide(WorkspaceFileWriteLocksLive),
+          );
+          const host = Layer.merge(
+            NativePlatformTest,
+            layerRecordingFileSystem(NativePlatformTest),
+          );
+          const versioned = supported
+            ? ReadableFileVersionsLive.pipe(Layer.provideMerge(host))
+            : host;
+          const configuration = ConfigProvider.layer(
+            ConfigProvider.fromEnv({ env: { AXM_USER_HOME: fs.realpathSync(fixture.home) } }),
+          );
+          const environment = Layer.merge(
+            state,
+            makeRegistryContextLayer(projectRoot, Option.none()),
+          ).pipe(Layer.provideMerge(Layer.merge(versioned, configuration)));
+          return Effect.acquireUseRelease(
+            Effect.sync(() => vi.spyOn(JSON, "parse")),
+            (parse) =>
+              Effect.gen(function* () {
+                const recorder = yield* FileSystemRecorder;
+                const settings = yield* SettingsReader;
+                expect(yield* workspaceQuery(settings.configuredAgents)).toEqual(["codex"]);
+                expect([
+                  recorder.contentReads(projectFile),
+                  recorder.contentReads(userFile),
+                ]).toEqual([supported ? 1 : 2, 1]);
+                if (!unchanged) {
+                  const next = userFile + ".replacement";
+                  writeSettings(
+                    next,
+                    change === "malformed"
+                      ? "{"
+                      : { sources: [source("company", "https://other.example.test")] },
+                  );
+                  fs.renameSync(next, userFile);
+                }
+                const registry = yield* RegistryContext;
+                const result = yield* registry.bound.pipe(Effect.result);
+                if (change === "malformed")
+                  expect(result).toMatchObject({
+                    _tag: "Failure",
+                    failure: { _tag: "RegistrySelectionFailed" },
+                  });
+                else
+                  expect(result).toMatchObject({
+                    _tag: "Success",
+                    success: {
+                      endpoint: {
+                        href: unchanged
+                          ? "https://first.example.test"
+                          : "https://other.example.test",
+                      },
+                    },
+                  });
+                expect([
+                  recorder.contentReads(projectFile),
+                  recorder.contentReads(userFile),
+                ]).toEqual([supported ? 1 : 3, supported && unchanged ? 1 : 2]);
+                expect(parse.mock.calls.filter(([raw]) => raw === initialProject)).toHaveLength(1);
+                expect(parse.mock.calls.filter(([raw]) => raw === initialUser)).toHaveLength(1);
+                if (!unchanged) {
+                  const replaced = fs.readFileSync(userFile, "utf8");
+                  expect(parse.mock.calls.filter(([raw]) => raw === replaced)).toHaveLength(1);
+                }
+              }).pipe(Effect.provide(environment)),
+            (parse) =>
+              Effect.sync(() => {
+                parse.mockRestore();
+              }),
+          );
+        },
+      ),
+  );
+
+  it.effect.each(["git-index", "initial-settings"] as const)(
+    "invocation Registry selection reads persisted working settings when the caller uses %s",
+    (view) =>
+      withFixture(
+        (fixture) => {
+          writeSettings(fixture.userSettings, {
+            defaultRegistry: "company",
+            sources: [source("company", "https://persisted.example.test")],
+          });
+          if (view === "git-index") writeSettings(fixture.projectSettings, {});
+        },
+        (fixture) =>
+          Effect.gen(function* () {
+            const projectRoot = decodeAbsolutePathSync(fs.realpathSync(fixture.project));
+            const config = ConfigProvider.layer(
+              ConfigProvider.fromEnv({ env: { AXM_USER_HOME: fs.realpathSync(fixture.home) } }),
+            );
+            const state = WorkspaceStateTest({
+              scope: "project",
+              projectRoot,
+              allowUninitialized: true,
+              ...(view === "git-index"
+                ? {
+                    observationView: {
+                      kind: "git-index",
+                      readRoot: projectRoot,
+                      displayRoot: projectRoot,
+                      fingerprint: "captured-index",
+                    },
+                  }
+                : { initialSettings: { defaultRegistry: "pending" } }),
+            }).pipe(Layer.provide(WorkspaceFileWriteLocksLive));
+            const selected = makeRegistryContextLayer(projectRoot, Option.none());
+            const environment = Layer.merge(state, selected).pipe(
+              Layer.provideMerge(Layer.merge(NativePlatformTest, config)),
+            );
+            yield* workspaceQuery(
+              Effect.gen(function* () {
+                const settings = yield* SettingsReader;
+                expect(yield* settings.defaultRegistry).toBe(
+                  view === "git-index" ? "agentxm" : "pending",
+                );
+                const registry = yield* RegistryContext;
+                const [bound, named] = yield* Effect.all(
+                  [registry.bound, registry.target(Option.some("company"))],
+                  { concurrency: 2 },
+                );
+                expect(bound.endpoint.href).toBe("https://persisted.example.test");
+                expect(named.settingsPath).toEqual(
+                  Option.some(fs.realpathSync(fixture.userSettings)),
+                );
+              }),
+            ).pipe(Effect.provide(environment));
+          }),
+      ),
   );
 
   it.effect("reads no settings until the selection is first needed", () =>

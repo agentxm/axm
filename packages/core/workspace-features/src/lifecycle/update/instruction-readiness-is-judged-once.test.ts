@@ -64,11 +64,8 @@ it.effect(
             ["knowledge/handbook", false],
             ["@acme/packs/toolkit", true],
           ]);
-          // The settled observation discovers instruction files once for Rules
-          // and once for Knowledge, the sweep once to judge readiness for the
-          // current Pack and Rule, and the Knowledge planner once; the
-          // readiness gate reuses the sweep's judgement.
-          expect(observed.filter((kind) => kind === INSTRUCTION_DISCOVERY)).toHaveLength(4);
+          // Native settlement, readiness and the advancing contributor share their tree.
+          expect(observed.filter((kind) => kind === INSTRUCTION_DISCOVERY)).toHaveLength(1);
         }),
       )
       .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));

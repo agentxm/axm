@@ -46,6 +46,7 @@ import {
   checkForbiddenSourceEntries,
   enforceArchiveSizeLimit,
   normalizePublishInput,
+  readManifestJsonSyntax,
   type ValidatedArchive,
 } from "@agentxm/extension-content";
 import type { ExtensionIndex } from "@agentxm/registry-protocol/unstable/registry/schema";
@@ -332,14 +333,10 @@ const identityFromManagedPackage = Effect.fn("Publish.identityFromManagedPackage
     ? Option.some(observedText.value.text)
     : yield* fs.readFileString(manifestPath).pipe(Effect.option);
   if (Option.isNone(raw)) return undefined;
-  const json = yield* Effect.sync((): unknown => {
-    try {
-      return JSON.parse(raw.value);
-    } catch {
-      return undefined;
-    }
-  });
-  const manifest = Schema.decodeUnknownOption(CandidateManifestSchema)(json);
+  const manifest = yield* readManifestJsonSyntax(raw.value, manifestPath).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(CandidateManifestSchema)),
+    Effect.option,
+  );
   if (
     Option.isNone(manifest) ||
     manifest.value.type !== entry.type ||
@@ -564,10 +561,11 @@ export const selectEntries = Effect.fn("Publish.selectEntries")(function* (
                     validation(`Cannot read dependencies for ${pack.fqn}`, { cause }),
                   ),
                 );
-              const json = yield* Effect.try({
-                try: (): unknown => JSON.parse(raw),
-                catch: (cause) => validation(`Invalid pack manifest for ${pack.fqn}`, { cause }),
-              });
+              const json = yield* readManifestJsonSyntax(raw, manifestPath).pipe(
+                Effect.mapError((cause) =>
+                  validation(`Invalid pack manifest for ${pack.fqn}`, { cause }),
+                ),
+              );
               const manifest = yield* Schema.decodeUnknownEffect(CandidateManifestSchema)(
                 json,
               ).pipe(
@@ -827,10 +825,9 @@ export const decodeCandidate = Effect.fn("axm.publish.prepare")(function* (
     selected.existingDirectoryVersion === undefined
       ? yield* fs.readFileString(manifestPath).pipe(
           Effect.flatMap((content) =>
-            Effect.try({
-              try: (): unknown => JSON.parse(content),
-              catch: (cause) => validation(`Invalid JSON in ${manifestPath}`, { cause }),
-            }),
+            readManifestJsonSyntax(content, manifestPath).pipe(
+              Effect.mapError((cause) => validation(`Invalid JSON in ${manifestPath}`, { cause })),
+            ),
           ),
           Effect.mapError((cause) =>
             cause instanceof OperationRefused

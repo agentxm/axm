@@ -1,6 +1,7 @@
 /** Observe only shipped CLI documents. Product source schemas never enter this harness. */
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import * as Effect from "effect/Effect";
@@ -84,6 +85,8 @@ export const WireReceiptSchema = Schema.Struct({
   artifact: Schema.String,
   route: Schema.String,
   family: Schema.String,
+  options: Schema.optionalKey(Schema.Array(Schema.String)),
+  testCase: Schema.optionalKey(Schema.Struct({ file: Schema.String, name: Schema.String })),
   document: Schema.Literals(["result", "error", "help", "version", "schema", "external"]),
   mode: Schema.optional(Schema.String),
   outcome: Schema.optional(Schema.String),
@@ -108,8 +111,15 @@ const WireRouteSchema = Schema.Struct({
   modes: Schema.Array(Schema.String),
 });
 export type WireRoute = typeof WireRouteSchema.Type;
+export const artifactStamp = (artifact: string) => {
+  const file = artifact.startsWith("file:") ? fileURLToPath(artifact) : artifact;
+  const info = fs.statSync(file, { bigint: true });
+  return [info.dev, info.ino, info.size, info.ctimeNs, info.mtimeNs].join("/");
+};
+
 export const WireRegisterSchema = Schema.Struct({
   artifact: Schema.String,
+  artifactStamp: Schema.optionalKey(Schema.String),
   schemaSha256: Schema.String,
   routes: Schema.Array(WireRouteSchema),
 });
@@ -205,6 +215,7 @@ export const withWireContracts = (run: Runner, artifact: string): Runner => {
               BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0",
             },
           };
+          const stamp = artifactStamp(artifact);
           const exported = await run(["help", "machine-output-schema", "--json"], options);
           if (exported.exitCode !== 0)
             throw new Error("The shipped CLI could not discover its aggregate stdout schemas.");
@@ -225,7 +236,12 @@ export const withWireContracts = (run: Runner, artifact: string): Runner => {
             throw new Error("The shipped CLI could not discover its root argument grammar.");
           const rootHelp = parseObject(rootHelpResult.stdout);
           const sha256 = digest(JSON.stringify(document));
-          writeEvidence("register", { artifact, schemaSha256: sha256, routes });
+          writeEvidence("register", {
+            artifact,
+            artifactStamp: stamp,
+            schemaSha256: sha256,
+            routes,
+          });
           return { document, roots, routes, rootHelp, sha256 };
         } finally {
           temporary.cleanup();
@@ -233,28 +249,69 @@ export const withWireContracts = (run: Runner, artifact: string): Runner => {
       }),
     ));
 
+  const routeHelp = (route: string, discovered: Discovery) => {
+    if (route === "axm") return discovered.rootHelp;
+    let pending = help.get(route);
+    if (pending === undefined) {
+      const temporary = createTempDir("axm-wire-help-");
+      pending = run([...route.split(" ").slice(1), "--help", "--json"], {
+        cwd: temporary.path,
+        env: {
+          HOME: temporary.path,
+          AXM_USER_HOME: temporary.path,
+          AXM_TOKEN: "",
+          AXM_TOKEN_FILE: "",
+          AXM_NO_UPDATE_CHECK: "1",
+          BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0",
+        },
+      })
+        .then((result) => parseObject(result.stdout))
+        .finally(temporary.cleanup);
+      help.set(route, pending);
+    }
+    return pending;
+  };
+  const flagGrammar = (document: Record<string, unknown>) => {
+    const flags = new Map<string, { name: string; takesValue: boolean }>();
+    for (const key of ["flags", "globalFlags", "inheritedFlags"]) {
+      for (const value of Schema.decodeUnknownSync(Schema.Array(ObjectSchema))(
+        document[key] ?? [],
+      )) {
+        const takesValue = String(value["type"]).toLowerCase() !== "boolean";
+        const name = Schema.decodeUnknownSync(Schema.String)(value["name"]).replace(/^-+/u, "");
+        for (const spelling of [name, ...strings(value["aliases"] ?? [])])
+          flags.set(spelling.replace(/^-+/u, ""), { name, takesValue });
+      }
+    }
+    return flags;
+  };
+  const suppliedOptions = (args: ReadonlyArray<string>, document: Record<string, unknown>) => {
+    const flags = flagGrammar(document);
+    const seen = new Set<string>();
+    for (let index = 0; index < args.length; index++) {
+      const word = args[index];
+      if (word === undefined || word === "--") break;
+      if (!word.startsWith("-")) continue;
+      const spelling = word.split("=", 1)[0] ?? word;
+      const flag = flags.get(spelling.replace(/^-+/u, ""));
+      if (flag === undefined) continue;
+      seen.add(flag.name);
+      if (flag.takesValue && !word.includes("=")) index++;
+    }
+    return [...seen].sort();
+  };
+
   const routeFor = async (args: ReadonlyArray<string>, discovered: Discovery): Promise<string> => {
     let route = "axm";
     // Global options may precede or separate command segments. Their value
     // arity comes from public help rather than another parser-owned roster.
-    const flags = new Map<string, boolean>();
-    for (const key of ["flags", "globalFlags", "inheritedFlags"]) {
-      for (const value of Schema.decodeUnknownSync(Schema.Array(ObjectSchema))(
-        discovered.rootHelp[key] ?? [],
-      )) {
-        const takesValue = String(value["type"]).toLowerCase() !== "boolean";
-        for (const name of [
-          Schema.decodeUnknownSync(Schema.String)(value["name"]),
-          ...strings(value["aliases"] ?? []),
-        ])
-          flags.set(name.replace(/^-+/u, ""), takesValue);
-      }
-    }
+    const flags = flagGrammar(discovered.rootHelp);
     for (let index = 0; index < args.length; index++) {
       const word = args[index];
       if (word === undefined || word === "--") break;
       if (word.startsWith("-")) {
-        if (!word.includes("=") && flags.get(word.replace(/^-+/u, "")) === true) index++;
+        if (!word.includes("=") && flags.get(word.replace(/^-+/u, ""))?.takesValue === true)
+          index++;
         continue;
       }
       const next = `${route} ${word}`;
@@ -263,30 +320,8 @@ export const withWireContracts = (run: Runner, artifact: string): Runner => {
         continue;
       }
       if (!discovered.routes.some((entry) => entry.route.startsWith(`${route} `))) break;
-      // Resolve aliases only when one is encountered; canonical calls add no
-      // per-route process. Help itself remains passive and credential-free.
-      let document = discovered.rootHelp;
-      if (route !== "axm") {
-        let pending = help.get(route);
-        if (pending === undefined) {
-          const temporary = createTempDir("axm-wire-alias-");
-          pending = run([...route.split(" ").slice(1), "--help", "--json"], {
-            cwd: temporary.path,
-            env: {
-              HOME: temporary.path,
-              AXM_USER_HOME: temporary.path,
-              AXM_TOKEN: "",
-              AXM_TOKEN_FILE: "",
-              AXM_NO_UPDATE_CHECK: "1",
-              BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0",
-            },
-          })
-            .then((result) => parseObject(result.stdout))
-            .finally(temporary.cleanup);
-          help.set(route, pending);
-        }
-        document = await pending;
-      }
+      // Resolve candidate aliases against the shipped help for their parent.
+      const document = await routeHelp(route, discovered);
       const commands = Schema.decodeUnknownSync(Schema.Array(ObjectSchema))(
         document["subcommands"] ?? [],
       ).flatMap((group) => Schema.decodeUnknownSync(Schema.Array(ObjectSchema))(group["commands"]));
@@ -312,6 +347,19 @@ export const withWireContracts = (run: Runner, artifact: string): Runner => {
     const route = await routeFor(parsedArgs, discovered);
     const contract = discovered.routes.find((entry) => entry.route === route);
     if (contract === undefined) throw new Error(`No discovered output contract for ${route}.`);
+    const grammar = await routeHelp(route, discovered);
+    const { testPath, currentTestName } = (await import("vitest")).expect.getState();
+    const invoked = {
+      options: suppliedOptions(parsedArgs, grammar),
+      ...(testPath && currentTestName
+        ? {
+            testCase: {
+              file: path.relative(path.resolve(import.meta.dirname, ".."), testPath),
+              name: currentTestName,
+            },
+          }
+        : {}),
+    };
     // The explicit plain credential channel rejects mixed modes with empty
     // stdout. Its independent secrecy assertions stay in the credential
     // fixture; an empty channel is not counted as JSON-schema validation.
@@ -322,6 +370,7 @@ export const withWireContracts = (run: Runner, artifact: string): Runner => {
       result.stdout === ""
     ) {
       writeEvidence("response", {
+        ...invoked,
         artifact,
         route,
         family: contract.family,
@@ -404,6 +453,7 @@ export const withWireContracts = (run: Runner, artifact: string): Runner => {
       document === "error" &&
       result.stderr.split("\n").some((line) => Option.isSome(started(line)));
     writeEvidence("response", {
+      ...invoked,
       artifact,
       route,
       family: contract.family,

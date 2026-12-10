@@ -10,7 +10,7 @@ import {
   LockfileReader,
   SettingsReader,
   WorkspaceLocation,
-  withWorkspaceReadView,
+  prepareWorkspaceRead,
 } from "@agentxm/workspace-kernel/workspace-state";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
@@ -135,7 +135,7 @@ describe("satisfied install execution", () => {
           );
           expect(deriveOperationOutcome(installed)).toBe("applied");
           const accepted = acceptedCanonicalObservation({ type: "subagent", name: "reviewer" });
-          const earlier = yield* withWorkspaceReadView(accepted);
+          const earlier = yield* prepareWorkspaceRead("documents", accepted);
           // The package drifts after the earlier phase observed it as usable.
           fs.writeFileSync(
             path.join(
@@ -145,7 +145,8 @@ describe("satisfied install execution", () => {
             ),
             "Changed locally.",
           );
-          const { answer, live } = yield* withWorkspaceReadView(
+          const { answer, live } = yield* prepareWorkspaceRead(
+            "documents",
             Effect.gen(function* () {
               const live = yield* observe(Option.none());
               const answer = yield* observe(earlier);

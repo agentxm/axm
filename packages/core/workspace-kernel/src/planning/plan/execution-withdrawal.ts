@@ -15,7 +15,7 @@ import type { ExecutionChange, JobStepArtifact, Plan } from "../../operations/in
 import {
   acceptedLockedCanonicalPath,
   acceptedLockedResolutionRef,
-  computeMaterializedTreeIntegrity,
+  observeMaterializedTreeIntegrity,
   LockfileReader,
   SettingsReader,
   WorkspaceLocation,
@@ -142,7 +142,7 @@ const describeWithdrawal = Effect.fn("describeExecutionWithdrawal")(function* (
   const declaration = yield* Effect.gen(function* () {
     if (
       Option.isNone(canonical) ||
-      (yield* computeMaterializedTreeIntegrity(canonical.value)) !== accepted.treeIntegrity
+      (yield* observeMaterializedTreeIntegrity(canonical.value)) !== accepted.treeIntegrity
     )
       return undefined;
     const details: string[] = [];

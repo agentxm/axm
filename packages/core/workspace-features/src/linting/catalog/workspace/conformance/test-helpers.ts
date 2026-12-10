@@ -6,10 +6,10 @@ import * as Option from "effect/Option";
 import {
   captureDesiredStateInputs,
   evaluateDesiredState,
-  makeWorkspaceReadModel,
   type PackManifestsPort,
 } from "@agentxm/workspace-kernel/workspace-state";
 import {
+  makeWorkspaceReadModel,
   WorkspaceReadModelTest,
   type ScopeFiles,
 } from "@agentxm/workspace-kernel/workspace-state/testing";

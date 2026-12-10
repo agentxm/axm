@@ -5,7 +5,6 @@ import * as Option from "effect/Option";
 
 import { ConfigurableAgentIdSchema } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import * as Schema from "effect/Schema";
-import { SettingsReader } from "@agentxm/workspace-kernel/workspace-state";
 
 import { extensionTypeToPlural } from "@agentxm/extension-model/unstable/extensions";
 import {
@@ -133,23 +132,6 @@ export const handleInstall = <R = never>(
   Effect.gen(function* () {
     yield* validateGrammar(args);
     const requestedAgents = args.agents ?? [];
-    // A first install has no membership to disagree with: the agents it names
-    // establish the workspace.
-    if (requestedAgents.length > 0 && firstInstall === undefined) {
-      const configured = yield* (yield* SettingsReader).configuredAgents;
-      const missing = requestedAgents.filter((agent) => !configured.includes(agent));
-      if (missing.length > 0 || configured.some((agent) => !requestedAgents.includes(agent))) {
-        return yield* makeAppError({
-          code: "usage",
-          detail:
-            "--agent initializes workspace destinations; this workspace already has a different configured agent set",
-          recover:
-            missing.length > 0
-              ? `Configure the missing workspace agents (${missing.join(", ")}) before installing, then omit --agent`
-              : "Omit --agent to install for the configured workspace agents",
-        });
-      }
-    }
     if (Option.isNone(args.source)) {
       return yield* makeAppError({ code: "usage", detail: "An install source is required" });
     }
@@ -162,6 +144,9 @@ export const handleInstall = <R = never>(
       preview: args.preview,
       request: {
         type: args.type,
+        ...(firstInstall === undefined && requestedAgents.length > 0
+          ? { workspaceAgents: requestedAgents }
+          : {}),
         subject: args.bundled ? { kind: "bundled" } : { kind: "source", source },
         selectors: args.selectors,
         all: args.all,

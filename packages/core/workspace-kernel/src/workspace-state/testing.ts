@@ -251,6 +251,7 @@ export const ConfiguredAgentOutcomesProviderTest: Layer.Layer<ConfiguredAgentOut
   Layer.succeed(ConfiguredAgentOutcomesProvider, { byExtensionType: {} });
 export { projectionDigestFixture, packIdentityFixture } from "./hash-fixtures.js";
 export { WorkspaceReadModelTest } from "./observed/__fixtures__/test-layer.js";
+export { makeWorkspaceReadModel } from "./observed/service.js";
 export * from "./observed/__fixtures__/builder.js";
 export * from "./observed/__fixtures__/decoders.js";
 export * from "./observed/__fixtures__/occurrences.js";
@@ -263,3 +264,7 @@ export const WorkspaceStateTest = (options: WorkspaceStateOptions) =>
 /** Native workspace and transaction services with the same offline Registry fixture. */
 export const WorkspaceLayerTest = (options: WorkspaceStateOptions) =>
   workspaceLayer(options).pipe(Layer.provide(RegistryClientFactoryTest(OfflineHttpClient)));
+
+export { CurrentWorkspaceReadPhase } from "./workspace/read-phase.js";
+/** Test access to the actual precedence implementation for independent merge counts. */
+export * as registrySelection from "./workspace/registry-selection.js";

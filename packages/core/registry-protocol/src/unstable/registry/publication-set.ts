@@ -379,8 +379,7 @@ export const normalizePublicationSet = (
 const canonicalBytes = (value: unknown): Uint8Array =>
   new TextEncoder().encode(JSON.stringify(value));
 
-const canonicalPublicationDescriptor = (input: unknown): unknown => {
-  const descriptor = normalizePublicationDescriptor(input);
+const canonicalPublicationDescriptor = (descriptor: PublicationDescriptor) => {
   return {
     ...descriptor,
     ...(descriptor.pack === undefined
@@ -406,21 +405,19 @@ const canonicalPublicationDescriptor = (input: unknown): unknown => {
 const sha256Hex = (bytes: Uint8Array): Sha256Hex =>
   Schema.decodeUnknownSync(Sha256HexSchema)(createHash("sha256").update(bytes).digest("hex"));
 
+type CanonicalDescriptor = ReturnType<typeof canonicalPublicationDescriptor>;
+
+const descriptorDigest = (descriptor: CanonicalDescriptor) =>
+  sha256Hex(canonicalBytes({ contract: PUBLICATION_SET_CONTRACT, descriptor }));
+
+const setDigest = (candidates: ReadonlyArray<CanonicalDescriptor>) =>
+  sha256Hex(canonicalBytes({ contract: PUBLICATION_SET_CONTRACT, candidates }));
+
 export const publicationDescriptorDigest = (descriptor: unknown): Sha256Hex =>
-  sha256Hex(
-    canonicalBytes({
-      contract: PUBLICATION_SET_CONTRACT,
-      descriptor: canonicalPublicationDescriptor(descriptor),
-    }),
-  );
+  descriptorDigest(canonicalPublicationDescriptor(normalizePublicationDescriptor(descriptor)));
 
 export const publicationSetDigest = (descriptors: ReadonlyArray<unknown>): Sha256Hex =>
-  sha256Hex(
-    canonicalBytes({
-      contract: PUBLICATION_SET_CONTRACT,
-      candidates: normalizePublicationSet(descriptors).map(canonicalPublicationDescriptor),
-    }),
-  );
+  setDigest(normalizePublicationSet(descriptors).map(canonicalPublicationDescriptor));
 
 export const archiveSha256Hex = (archive: Uint8Array): Sha256Hex => sha256Hex(archive);
 
@@ -459,29 +456,53 @@ export const validatePublicationDescriptors = (
 const dependencyIdentityKey = (dependency: PackDependencyDescriptor): string =>
   `${dependency.owner}\u0000${dependency.type}\u0000${dependency.name}`;
 
-export const validatePublicationSetResponse = (
-  descriptors: ReadonlyArray<PublicationDescriptor>,
-  response: PreviewPublicationSetResponse,
+type CandidateWithoutDigest<T> = T extends PublicationCandidateResult
+  ? Omit<T, "descriptorDigest">
+  : never;
+export type PublicationCandidateDecision = CandidateWithoutDigest<PublicationCandidateResult>;
+type PreviewDecision = Omit<
+  PreviewPublicationSetResponse,
+  "publicationSetDigest" | "candidates"
+> & {
+  readonly candidates: ReadonlyArray<PublicationCandidateDecision>;
+};
+
+/** Bind locally computed decisions, or verify independently supplied wire evidence, against the same descriptors. */
+const reconcilePublicationSetResponse = (
+  normalized: ReadonlyArray<PublicationDescriptor>,
+  input:
+    | { readonly kind: "local"; readonly response: PreviewDecision }
+    | { readonly kind: "received"; readonly response: PreviewPublicationSetResponse },
 ): PreviewPublicationSetResponse => {
-  const normalized = validatePublicationDescriptors(descriptors);
-  const expectedDigest = publicationSetDigest(normalized);
-  if (response.publicationSetDigest !== expectedDigest) {
+  const response = input.response;
+  const expectedCandidates = new Map(
+    normalized.map((descriptor) => [
+      publicationTargetKey(descriptor.target),
+      { descriptor, canonical: canonicalPublicationDescriptor(descriptor) },
+    ]),
+  );
+  const expectedDigest = setDigest(
+    Array.from(expectedCandidates.values(), ({ canonical }) => canonical),
+  );
+  if (input.kind === "received" && input.response.publicationSetDigest !== expectedDigest) {
     throw new TypeError("The publication-set digest does not match the submitted descriptors.");
   }
 
-  const expectedCandidates = new Map(
-    normalized.map((descriptor) => [publicationTargetKey(descriptor.target), descriptor]),
-  );
   if (response.candidates.length !== expectedCandidates.size) {
     throw new TypeError("The publication-set response does not account for every candidate.");
   }
-  for (const candidate of response.candidates) {
+  const candidates = response.candidates.map((candidate): PublicationCandidateResult => {
     const key = publicationTargetKey(candidate.target);
-    const descriptor = expectedCandidates.get(key);
+    const expected = expectedCandidates.get(key);
+    if (expected === undefined || candidate.participation !== expected.descriptor.participation) {
+      throw new TypeError("The publication-set response contains an incompatible candidate.");
+    }
+    expectedCandidates.delete(key);
+    const { descriptor } = expected;
+    const digest = descriptorDigest(expected.canonical);
     if (
-      descriptor === undefined ||
-      candidate.participation !== descriptor.participation ||
-      candidate.descriptorDigest !== publicationDescriptorDigest(descriptor)
+      input.kind === "received" &&
+      (!("descriptorDigest" in candidate) || candidate.descriptorDigest !== digest)
     ) {
       throw new TypeError("The publication-set response contains an incompatible candidate.");
     }
@@ -507,9 +528,10 @@ export const validatePublicationSetResponse = (
     ) {
       throw new TypeError("Publication conditions are valid only for admitted upload candidates.");
     }
-  }
+    return { ...candidate, descriptorDigest: digest };
+  });
 
-  const visibilityBlocked = response.candidates.some(
+  const visibilityBlocked = candidates.some(
     (candidate) =>
       candidate.kind === "unavailable" ||
       candidate.visibility.findings.some((finding) => finding.severity === "error"),
@@ -568,5 +590,26 @@ export const validatePublicationSetResponse = (
       resolutionKeys.add(dependencyKey);
     }
   }
-  return response;
+  return input.kind === "received"
+    ? input.response
+    : { ...response, publicationSetDigest: expectedDigest, candidates };
+};
+
+export const validatePublicationSetResponse = (
+  descriptors: ReadonlyArray<PublicationDescriptor>,
+  response: PreviewPublicationSetResponse,
+): PreviewPublicationSetResponse =>
+  reconcilePublicationSetResponse(validatePublicationDescriptors(descriptors), {
+    kind: "received",
+    response,
+  });
+
+/** Use the same validated publication set for local decisions and their response. */
+export const preparePublicationSet = (input: ReadonlyArray<PublicationDescriptor>) => {
+  const descriptors = validatePublicationDescriptors(input);
+  return {
+    descriptors: structuredClone(descriptors),
+    bind: (response: PreviewDecision) =>
+      reconcilePublicationSetResponse(descriptors, { kind: "local", response }),
+  };
 };

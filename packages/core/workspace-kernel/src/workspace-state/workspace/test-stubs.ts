@@ -1,3 +1,6 @@
+import * as EffectPath from "effect/Path";
+import { packageStagingFileSystem } from "./package-staging.js";
+import * as FileSystem from "effect/FileSystem";
 /** @internal Test-only workspace read facts and fixture builders. */
 
 import {
@@ -23,6 +26,11 @@ import {
   makeAcceptedResolutionWriter,
 } from "./accepted-resolution-writer.js";
 import * as Semaphore from "effect/Semaphore";
+import {
+  WorkspaceOperations,
+  WorkspaceReads,
+  independentWorkspaceReads,
+} from "./workspace-operations.js";
 import type { WorkspaceLayout } from "./layout.js";
 import {
   settleDesiredConstraint,
@@ -148,7 +156,12 @@ export interface WorkspaceReadTestFacts {
 export const WorkspaceReadTest = (
   facts: WorkspaceReadTestFacts,
 ): Layer.Layer<
-  WorkspaceLocation | SettingsReader | LockfileReader | DesiredStateReader | WorkspaceRecords
+  | WorkspaceLocation
+  | SettingsReader
+  | LockfileReader
+  | DesiredStateReader
+  | WorkspaceRecords
+  | WorkspaceOperations
 > =>
   Layer.unwrap(
     Effect.gen(function* () {
@@ -249,12 +262,47 @@ export const WorkspaceReadTest = (
       const settings = makeSettingsReader(location, documents);
       const lockfile = makeLockfileReader(documents, desired);
       return Layer.mergeAll(
+        Layer.succeed(WorkspaceOperations, {
+          query: (body) => Effect.provideService(body, WorkspaceReads, { mode: "observations" }),
+          prepare: (mode, body) =>
+            Effect.provideService(body, WorkspaceReads, {
+              mode: mode === "live-source" ? "observations" : mode,
+            }),
+          stagePackage: (populate, allocationFailure) =>
+            Effect.gen(function* () {
+              const fs = yield* FileSystem.FileSystem;
+              const directory = yield* fs.makeTempDirectoryScoped({ prefix: "axm-package-" }).pipe(
+                Effect.flatMap((temporary) => fs.realPath(temporary)),
+                Effect.mapError(allocationFailure),
+              );
+              return yield* populate(directory).pipe(
+                Effect.provideService(
+                  FileSystem.FileSystem,
+                  packageStagingFileSystem(fs, yield* EffectPath.Path, directory),
+                ),
+              );
+            }),
+          [independentWorkspaceReads]: {
+            verify: (body) => Effect.provideService(body, WorkspaceReads, { mode: "observations" }),
+            live: (body) => body,
+          },
+        }),
         Layer.succeed(WorkspaceLocation, location),
         Layer.succeed(SettingsReader, settings),
         Layer.succeed(LockfileReader, lockfile),
         Layer.succeed(DesiredStateReader, desired),
         Layer.mock(WorkspaceRecords, {
           getInventory: facts.records?.getInventory ?? readModelRecordStubs.getInventory,
+          installation:
+            facts.records?.installation ??
+            ((type, name) => {
+              const rows =
+                facts.records?.rows?.(type) ??
+                (facts.records?.getExtensionInventory ?? emptyInventory)(type, {}).pipe(
+                  Effect.map((inventory) => inventory.items),
+                );
+              return rows.pipe(Effect.map((items) => items.find((row) => row.name === name)));
+            }),
           getExtensionInventory:
             facts.records?.getExtensionInventory ?? readModelRecordStubs.getExtensionInventory,
           rows: facts.records?.rows ?? readModelRecordStubs.rows,

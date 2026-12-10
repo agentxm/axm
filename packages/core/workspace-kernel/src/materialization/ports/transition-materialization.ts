@@ -6,8 +6,10 @@ import type * as Option from "effect/Option";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { SourceHash } from "@agentxm/extension-model/unstable/sources/source-hash";
 import type {
+  AcceptedCanonicalOwnership,
   ExtensionTarget,
   ExtensionTargetFor,
+  LockEntry,
   LockEntryByType,
   DesiredStateGraph,
 } from "../../workspace-state/index.js";
@@ -72,10 +74,20 @@ export interface MaterializationProjection<E, R> {
   readonly observedProjectionPlans?: ObservedProjectionPlansCall<E, R>;
 }
 
-interface MaterializationAcquisition<TRef extends ExtensionRef, TFacts, E, R> {
+interface MaterializationPresence<E, R> {
   readonly isInstalled: (args: {
     readonly target: ExtensionTarget;
+    /** Location of an accepted package just published by this transition. */
+    readonly published?: LockEntry;
   }) => Effect.Effect<boolean, E, R>;
+}
+
+interface MaterializationAcquisition<
+  TRef extends ExtensionRef,
+  TFacts,
+  E,
+  R,
+> extends MaterializationPresence<E, R> {
   readonly materializeInstall: (args: {
     readonly ref: TRef;
     readonly force?: boolean;
@@ -120,10 +132,9 @@ export interface AuthorMaterialization<TRef extends ExtensionRef, TFacts, E, R>
     MaterializationAcquisition<TRef, TFacts, E, R>,
     MaterializationConfiguration<E, R>,
     MaterializationProjection<E, R> {
+  /** Installation of an already published workspace package makes no writes before its projection. */
+  readonly publishedPackageReadOnly?: true;
   readonly listMaterializable: () => Effect.Effect<ReadonlyArray<TRef>, E, R>;
-  readonly materializeDeactivate?: (args: {
-    readonly target: ExtensionTargetFor<TRef>;
-  }) => Effect.Effect<TFacts, E, R>;
 }
 
 export interface SynchronizeMaterialization<
@@ -137,15 +148,24 @@ export interface SynchronizeMaterialization<
 }
 
 export interface UninstallMaterialization<TTarget extends ExtensionTarget, TFacts, E, R>
-  extends MaterializationConfiguration<E, R>, MaterializationProjection<E, R> {
-  readonly isInstalled: (args: {
-    readonly target: ExtensionTarget;
-  }) => Effect.Effect<boolean, E, R>;
+  extends
+    MaterializationConfiguration<E, R>,
+    MaterializationProjection<E, R>,
+    MaterializationPresence<E, R> {
   readonly materializeUninstall: (args: {
     readonly target: TTarget;
+    /** Native withdrawal selected by this manager for this target during admission. */
+    readonly prepared?: Effect.Effect<TFacts, E, R>;
     /** Loss of a Pack route does not authorize native registration removal. */
     readonly nativeCleanup?: "selected" | "retain";
   }) => Effect.Effect<TFacts, E, R>;
+  /** Select owned native outputs in the admitted read phase; run the returned withdrawal live. */
+  readonly prepareUninstall?: (args: {
+    readonly target: TTarget;
+    /** The recipe has already classified this exact target in the same admitted read phase. */
+    readonly canonical?: Option.Option<AcceptedCanonicalOwnership>;
+    readonly nativeCleanup?: "selected" | "retain";
+  }) => Effect.Effect<Effect.Effect<TFacts, E, R>, E, R>;
   /** Restore output from verified retained canonical content without resolving a source. */
   readonly materializeRetained: (args: { readonly target: TTarget }) => Effect.Effect<TFacts, E, R>;
   readonly withdrawnResolutionKeys: (args: {

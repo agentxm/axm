@@ -445,7 +445,7 @@ export const makeCliTestContext = (opts?: {
         );
   const platformLayer = Layer.mergeAll(
     fileSystemServices,
-    CanonicalNativePathLive,
+    Layer.provide(CanonicalNativePathLive, NodeServices.layer),
     NativeEntryRemovalLive,
     WorkspaceBoundaryClaimsTest(boundaryClaimsDirectory),
   );

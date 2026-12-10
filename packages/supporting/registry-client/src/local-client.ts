@@ -36,7 +36,6 @@ import type {
   ExtensionExistsArgs,
   PreviewExtensionPublishesArgs,
   DiscoverPackagesArgs,
-  PublishPreviewResult,
 } from "./client.js";
 import {
   ExtensionFqnSchema,
@@ -81,11 +80,8 @@ import type {
 import {
   PUBLICATION_SET_CONTRACT,
   formatPackDependencyFinding,
-  publicationDescriptorDigest,
-  publicationSetDigest,
-  validatePublicationDescriptors,
-  validatePublicationSetResponse,
-  type PublicationCandidateResult,
+  preparePublicationSet,
+  type PublicationCandidateDecision,
   type PublicationDescriptor,
   type PublicationPackResult,
 } from "@agentxm/registry-protocol/unstable/registry/publication-set";
@@ -130,31 +126,39 @@ const encodeExtensionIndexToJsonString = Schema.encodeSync(
   Schema.fromJsonString(ExtensionIndexSchema),
 );
 const encodePackageUrl = Schema.encodeSync(PackageUrlSchema);
-const localVisibilityRevision = (index: ExtensionIndex): string =>
-  `local-${createHash("sha256")
-    .update(
-      JSON.stringify({
-        owner: index.owner,
-        type: index.type,
-        name: index.name,
-        visibility: index.visibility ?? "public",
-      }),
-    )
-    .digest("hex")}`;
+/** The fresh index owns the visibility decision. One client retains only its last revision input. */
+const makeVisibilityRevision = () => {
+  let last: { input: string; revision: string } | undefined;
+  return (index: ExtensionIndex): string => {
+    const input = JSON.stringify({
+      owner: index.owner,
+      type: index.type,
+      name: index.name,
+      visibility: index.visibility ?? "public",
+    });
+    if (last?.input === input) return last.revision;
+    const revision = `local-${createHash("sha256").update(input).digest("hex")}`;
+    last = { input, revision };
+    return revision;
+  };
+};
 
 type ResolvedVisibilityEvaluation = Omit<VisibilityEvaluation, "resolved"> & {
   readonly resolved: PublishVisibility;
 };
 
-const evaluateLocalPublishVisibility = (args: {
-  readonly target: {
-    readonly owner: string;
-    readonly type: ExtensionType;
-    readonly name: string;
-  };
-  readonly index: ExtensionIndex | undefined;
-  readonly input: PublicationDescriptor["visibility"];
-}): ResolvedVisibilityEvaluation => {
+const evaluateLocalPublishVisibility = (
+  revisionOf: (index: ExtensionIndex) => string,
+  args: {
+    readonly target: {
+      readonly owner: string;
+      readonly type: ExtensionType;
+      readonly name: string;
+    };
+    readonly index: ExtensionIndex | undefined;
+    readonly input: PublicationDescriptor["visibility"];
+  },
+): ResolvedVisibilityEvaluation => {
   const target = Schema.decodeUnknownSync(ExtensionFqnSchema)(
     `${args.target.owner}/${toExtensionTypePlural(args.target.type)}/${args.target.name}`,
   );
@@ -208,7 +212,7 @@ const evaluateLocalPublishVisibility = (args: {
     intent: args.input.intent,
     request: args.input.request,
     resolved: { value: actual, disposition: "preserve", source: "existing" },
-    actual: { value: actual, revision: localVisibilityRevision(args.index) },
+    actual: { value: actual, revision: revisionOf(args.index) },
     comparison:
       args.input.intent === null
         ? "unconfigured"
@@ -227,25 +231,36 @@ const resolveLocalUploadVisibility = (
     ? (visibility ?? { value: "public", disposition: "establish", source: "platform" })
     : { value: index.visibility ?? "public", disposition: "preserve", source: "existing" };
 
-const makeLocalPublishCondition = (args: {
-  readonly target: {
-    readonly owner: string;
-    readonly type: ExtensionType;
-    readonly name: string;
-    readonly version: string;
-  };
-  readonly visibility: PublishVisibility;
-  readonly targetVersionExists: boolean;
-}): string =>
-  `"pv1-${createHash("sha256")
-    .update(
-      JSON.stringify({
-        target: args.target,
-        visibility: args.visibility,
-        targetVersionExists: args.targetVersionExists,
-      }),
-    )
-    .digest("hex")}"`;
+const makeLocalPublishCondition = (
+  directory: string,
+  gate: "preview" | "upload",
+  args: {
+    readonly target: {
+      readonly owner: string;
+      readonly type: ExtensionType;
+      readonly name: string;
+      readonly version: string;
+    };
+    readonly visibility: PublishVisibility;
+    readonly targetVersionExists: boolean;
+  },
+) =>
+  Effect.sync(
+    () =>
+      `"pv1-${createHash("sha256")
+        .update(
+          JSON.stringify({
+            target: args.target,
+            visibility: args.visibility,
+            targetVersionExists: args.targetVersionExists,
+          }),
+        )
+        .digest("hex")}"`,
+  ).pipe(
+    Effect.withSpan("LocalRegistry.publishCondition", {
+      attributes: { "axm.registry.entry": directory, "axm.registry.gate": gate },
+    }),
+  );
 
 // -----------------------------------------------------------------------------
 // Helpers
@@ -531,6 +546,7 @@ export const createLocalRegistryClient = (
   path: Path.Path,
   options: LocalRegistryClientOptions = {},
 ): RegistryClient => {
+  const localVisibilityRevision = makeVisibilityRevision();
   const previewIndex = (entry: GetExtensionIndexArgs) => {
     const indexPath = path.join(
       extensionDir(registryRoot, entry.owner, entry.type, entry.name, path.join),
@@ -550,7 +566,7 @@ export const createLocalRegistryClient = (
    * still binds the accepted publisher and integrity, and the archive on disk
    * hashes to that integrity. Returns the evidence for the bytes it read.
    */
-  const admitLocalArchive = Effect.fnUntraced(function* (
+  const admitLocalArchive = Effect.fn("LocalRegistry.admitArchive")(function* (
     args: ValidateExtensionAccessArgs,
   ): Effect.fn.Return<VerifiedArchive, RegistryClientFailure> {
     const dir = extensionDir(registryRoot, args.owner, args.type, args.name, path.join);
@@ -599,7 +615,9 @@ export const createLocalRegistryClient = (
    * because callback work may run after admission, and refuses bytes that no
    * longer match the admitted integrity.
    */
-  const readAdmittedArchive: AccessibleContent["read"] = Effect.fnUntraced(function* (args) {
+  const readAdmittedArchive: AccessibleContent["read"] = Effect.fn(
+    "LocalRegistry.readAdmittedArchive",
+  )(function* (args) {
     const dir = extensionDir(registryRoot, args.owner, args.type, args.name, path.join);
     const archivePath = path.join(dir, `${args.exact.version}.zip`);
 
@@ -638,8 +656,8 @@ export const createLocalRegistryClient = (
 
   const client: Omit<RegistryClient, "withAccessibleContent" | "getExtensionPackage"> = {
     previewExtensionPublishes: Effect.fnUntraced(function* (args: PreviewExtensionPublishesArgs) {
-      const descriptors = yield* Effect.try({
-        try: () => validatePublicationDescriptors(args.candidates),
+      const publication = yield* Effect.try({
+        try: () => preparePublicationSet(args.candidates),
         catch: (cause) =>
           new RegistryOperationFailed({
             category: "validation",
@@ -647,9 +665,10 @@ export const createLocalRegistryClient = (
             cause,
           }),
       });
+      const descriptors = publication.descriptors;
       const candidates = yield* Effect.forEach(
         descriptors,
-        (descriptor): Effect.Effect<PublicationCandidateResult, RegistryClientFailure> => {
+        (descriptor): Effect.Effect<PublicationCandidateDecision, RegistryClientFailure> => {
           const target = descriptor.target;
           return Effect.gen(function* () {
             const index = yield* previewIndex({
@@ -657,7 +676,7 @@ export const createLocalRegistryClient = (
               type: target.type,
               name: target.name,
             });
-            const visibility = evaluateLocalPublishVisibility({
+            const visibility = evaluateLocalPublishVisibility(localVisibilityRevision, {
               target,
               index,
               input: descriptor.visibility,
@@ -666,19 +685,23 @@ export const createLocalRegistryClient = (
               kind: "resolved",
               target,
               participation: descriptor.participation,
-              descriptorDigest: publicationDescriptorDigest(descriptor),
               visibility,
               ...(descriptor.participation === "verified-existing"
                 ? {}
                 : {
-                    condition: makeLocalPublishCondition({
-                      target,
-                      visibility: visibility.resolved,
-                      targetVersionExists:
-                        index?.versions.some((entry) => entry.version === target.version) ?? false,
-                    }),
+                    condition: yield* makeLocalPublishCondition(
+                      extensionDir(registryRoot, target.owner, target.type, target.name, path.join),
+                      "preview",
+                      {
+                        target,
+                        visibility: visibility.resolved,
+                        targetVersionExists:
+                          index?.versions.some((entry) => entry.version === target.version) ??
+                          false,
+                      },
+                    ),
                   }),
-            } satisfies PublicationCandidateResult;
+            } satisfies PublicationCandidateDecision;
           });
         },
       );
@@ -767,18 +790,16 @@ export const createLocalRegistryClient = (
               kind: candidate.kind,
               target: candidate.target,
               participation: candidate.participation,
-              descriptorDigest: candidate.descriptorDigest,
               visibility: candidate.visibility,
             }
           : candidate,
       );
-      return validatePublicationSetResponse(descriptors, {
+      return publication.bind({
         contract: PUBLICATION_SET_CONTRACT,
-        publicationSetDigest: publicationSetDigest(descriptors),
         status,
         candidates: boundCandidates,
         packs,
-      } satisfies PublishPreviewResult);
+      });
     }),
     getExtensionsByScope: Effect.fnUntraced(function* (args: GetExtensionsByOwnerArgs) {
       if (args.owner === "*") {
@@ -917,7 +938,7 @@ export const createLocalRegistryClient = (
             : undefined;
           const resolvedVisibility = resolveLocalUploadVisibility(currentIndex, args.visibility);
           if (args.condition !== undefined) {
-            const currentCondition = makeLocalPublishCondition({
+            const currentCondition = yield* makeLocalPublishCondition(dir, "upload", {
               target: {
                 owner: args.owner,
                 type: args.type,
@@ -1018,7 +1039,7 @@ export const createLocalRegistryClient = (
     getExtensionVisibility: Effect.fnUntraced(function* (args: GetExtensionVisibilityArgs) {
       const dir = extensionDir(registryRoot, args.owner, args.type, args.name, path.join);
       const index = yield* readExtensionIndex(fs, path.join(dir, "index.json"));
-      return evaluateLocalPublishVisibility({
+      return evaluateLocalPublishVisibility(localVisibilityRevision, {
         target: { owner: args.owner, type: args.type, name: args.name },
         index,
         input: { intent: args.intent, request: null },
@@ -1184,23 +1205,27 @@ export const createLocalRegistryClient = (
       return { results } satisfies DiscoverPackagesResponse;
     }),
   };
-  const withAccessibleContent = makeAccessibleContent(
+  const openContent = makeAccessibleContent(
     client.validateExtensionAccessBatch,
     readAdmittedArchive,
     Effect.succeed(new RegistryAuthorityContext({ id: randomUUID(), generation: 0 })),
   );
+  // With a single item and no caller-supplied callback, the admission's bytes
+  // are the response for both exact identities and freshly selected ranges.
+  const readSingle = (selected: ValidateExtensionAccessArgs) =>
+    admitLocalArchive(selected).pipe(
+      Effect.map((verified) => ({
+        archive: verified.bytes,
+        verified,
+        ...lifecycleWarnings(selected.exact),
+      })),
+    );
   return {
     ...client,
-    withAccessibleContent,
+    withAccessibleContent: (items, use) =>
+      openContent(items, use).pipe(Effect.withSpan("LocalRegistry.withAccessibleContent")),
     getExtensionPackage: Effect.fnUntraced(function* (args: GetExtensionPackageArgs) {
-      // A single exact read has no callback work between admission and use, so it
-      // returns the bytes its admission verified instead of reading them again.
-      // An archive replaced or removed in that former window now yields the
-      // admission's own outcome; every other input is refused identically.
-      if (args.exact !== undefined) {
-        const verified = yield* admitLocalArchive(args);
-        return { archive: verified.bytes, verified, ...lifecycleWarnings(args.exact) };
-      }
+      if (args.exact !== undefined) return yield* readSingle(args);
       const index = yield* client.getExtensionIndex(args);
       if (Option.isNone(index))
         return yield* new RegistryOperationFailed({
@@ -1222,7 +1247,7 @@ export const createLocalRegistryClient = (
           lifecycleWarnings: extensionLifecycleWarnings(index.value, entry.value),
         },
       };
-      return yield* withAccessibleContent([selected], (content) => content.read(selected));
+      return yield* readSingle(selected);
     }),
   };
 };

@@ -2,12 +2,22 @@ import { lintSelectedSubjects } from "../linting/index.js";
 import { SyncWorkspace } from "../sync/index.js";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as nodePath from "node:path";
+import { NativeReadableFileVersionsTest } from "@agentxm/workspace-kernel/locations/testing";
+import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
+import { knowledgeDocument } from "../inspection/testing.js";
 import * as Layer from "effect/Layer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
-import { checkLocal, type LocalCheckRequest } from "../inspection/index.js";
+import { LocalInspection, checkLocal, type LocalCheckRequest } from "../inspection/index.js";
 import { makeAxmSkillCompatibilityPolicyLayer } from "@agentxm/cli-maintenance/official-skill/composition";
-import { applySync, expectResolved, makeSyncFixture } from "./sync-fixture.js";
+import {
+  applySync,
+  expectResolved,
+  makeSyncFixture,
+  writeAuthoredKnowledge,
+} from "./sync-fixture.js";
 
 const owners = {
   lint: lintSelectedSubjects,
@@ -123,6 +133,78 @@ it.effect("an unfiltered check reports a region left by undeclared rules", () =>
       // The rules leave the declaration; their AXM region stays in the native file.
       workspace.writeSettings({ owner: "@acme", agents: ["claude-code"], skills });
       expect(convergenceOf(yield* checkLocal(request, owners))).toBe("attention-required");
+    }),
+  );
+});
+
+it.effect("check can demand current package content after an embedded show", () => {
+  const workspace = makeSyncFixture({
+    settings: {
+      owner: "@acme",
+      agents: [],
+      instructionFiles: false,
+      knowledge: { platform: { source: "workspace" } },
+    },
+  });
+  writeAuthoredKnowledge(workspace.root, "platform", "Fixture documentation");
+  const relative = "knowledge/platform/src/guide.md";
+  workspace.writeFile(relative, knowledgeDocument("# Guide\n"));
+  const query = { selection: { kind: "all" }, types: ["knowledge"] } as const;
+  const unchanged = nodePath.join(workspace.root, "knowledge/platform/src/index.md");
+  let reads = 0;
+  let unchangedReads = 0;
+  let listings = 0;
+  const knowledgeDir = nodePath.dirname(unchanged);
+  return inWorkspace(
+    workspace,
+    Effect.gen(function* () {
+      const base = yield* FileSystem.FileSystem;
+      const measured = FileSystem.make({
+        ...base,
+        readDirectory: (file, options) =>
+          Effect.suspend(() => {
+            if (file === knowledgeDir) listings++;
+            return base.readDirectory(file, options);
+          }),
+        readFile: (file) =>
+          Effect.suspend(() => {
+            if (file === nodePath.join(workspace.root, relative)) reads++;
+            if (file === unchanged) unchangedReads++;
+            return base.readFile(file);
+          }),
+      });
+      yield* workspaceQuery(
+        Effect.gen(function* () {
+          const show = yield* LocalInspection.query(query);
+          expect(show.items[0]?.knowledge?.concepts).toBe(2);
+          expect(reads).toBe(1);
+          expect(unchangedReads).toBe(1);
+          workspace.writeFile(relative, "---\nnot: [valid\n---\n# Broken document\n");
+          expect(listings).toBe(1);
+          workspace.writeFile(
+            "knowledge/platform/src/new-topic.md",
+            knowledgeDocument("# New topic\n"),
+          );
+          workspace.writeFile(
+            "knowledge/platform/src/second-topic.md",
+            knowledgeDocument("# Second topic\n"),
+          );
+          const check = yield* checkLocal(
+            { ...query, checks: ["ownership"], strict: true, userHome: workspace.home },
+            owners,
+          );
+          expect(check.inspection.items[0]?.knowledge?.concepts).toBe(3);
+          expect(listings).toBe(2);
+          expect(reads).toBe(2);
+          expect(unchangedReads).toBe(1);
+          expect(check.inspection.observationDiagnostics).toContainEqual(
+            expect.objectContaining({ path: nodePath.join(workspace.root, relative) }),
+          );
+        }),
+      ).pipe(
+        Effect.provide(NativeReadableFileVersionsTest),
+        Effect.provideService(FileSystem.FileSystem, measured),
+      );
     }),
   );
 });

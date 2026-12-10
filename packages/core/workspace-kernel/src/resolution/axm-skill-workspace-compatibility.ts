@@ -9,7 +9,7 @@ import type {
   CanonicalObservationStatus,
   DesiredExtensionNode,
 } from "../workspace-state/index.js";
-import { parseSkillMd } from "@agentxm/extension-content";
+import { readManifestJsonSyntax, readSkillMd } from "@agentxm/extension-content";
 import {
   AXM_SKILL_FQN,
   type AxmSkillCompatibility,
@@ -95,16 +95,16 @@ export const selectOfficialAxmSkill = (
   return Option.none();
 };
 
-const manifestVersion = (content: string): string | null => {
-  try {
-    const parsed: unknown = JSON.parse(content);
-    if (!Predicate.isReadonlyObject(parsed)) return null;
-    const version = parsed["version"];
-    return typeof version === "string" ? version : null;
-  } catch {
-    return null;
-  }
-};
+const manifestVersion = (content: string, source: string) =>
+  readManifestJsonSyntax(content, source).pipe(
+    Effect.match({
+      onFailure: () => null,
+      onSuccess: (parsed) =>
+        Predicate.isReadonlyObject(parsed) && typeof parsed["version"] === "string"
+          ? parsed["version"]
+          : null,
+    }),
+  );
 
 const sourceFor = (
   selected: SelectedOfficialAxmSkill,
@@ -179,10 +179,12 @@ export const assessOfficialAxmSkill = (args: {
     }
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
+    const manifestPath = path.join(root, manifestFilenameForType("skill"));
+    const bodyPath = path.join(root, "src", "SKILL.md");
     const read = yield* Effect.result(
       Effect.all([
-        readFileStringIfPresent(fs, path.join(root, manifestFilenameForType("skill"))),
-        readFileStringIfPresent(fs, path.join(root, "src", "SKILL.md")),
+        readFileStringIfPresent(fs, manifestPath),
+        readFileStringIfPresent(fs, bodyPath),
       ]),
     );
     if (Result.isFailure(read)) {
@@ -194,11 +196,12 @@ export const assessOfficialAxmSkill = (args: {
       } as const;
     }
     const [manifestContent, skillContent] = read.success;
-    const installedVersion = Option.match(manifestContent, {
-      onNone: () => null,
-      onSome: manifestVersion,
-    });
-    const skill = Option.flatMap(skillContent, (content) => parseSkillMd(content, "axm"));
+    const installedVersion = Option.isSome(manifestContent)
+      ? yield* manifestVersion(manifestContent.value, manifestPath)
+      : null;
+    const skill = Option.isSome(skillContent)
+      ? yield* readSkillMd(skillContent.value, "axm", bodyPath)
+      : Option.none();
     const candidate = {
       manifestVersion: installedVersion,
       metadata: Option.match(skill, {

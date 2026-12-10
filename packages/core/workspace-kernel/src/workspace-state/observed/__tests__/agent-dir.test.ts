@@ -34,6 +34,7 @@ layer(Path.layer, { excludeTestServices: true })("agent-dir scanner", (it) => {
       });
       const ref = yield* Ref.make<ReadonlyArray<Warning>>([]);
       const occurrences = yield* makeAgentDirScanner({
+        type: "subagent",
         nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
         fs: deps.fs,
         path: deps.path,

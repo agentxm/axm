@@ -114,12 +114,12 @@ interface ReadKnowledgeSource extends KnowledgeCorpusSource {
   readonly bytes: Uint8Array;
 }
 
-const captureOnce = <E>(
+const captureOnce = <E, R>(
   sources: ReadonlyArray<KnowledgeCorpusSource>,
-  readSource: (source: KnowledgeCorpusSource) => Effect.Effect<Uint8Array, E>,
-): Effect.Effect<ReadonlyArray<ReadKnowledgeSource>, E> =>
+  readSource: (source: KnowledgeCorpusSource) => Effect.Effect<Uint8Array, E, R>,
+): Effect.Effect<ReadonlyArray<ReadKnowledgeSource>, E, R> =>
   Effect.forEach(
-    [...sources].sort(compareSource),
+    sources,
     (source) =>
       readSource(source).pipe(
         Effect.map((bytes) => ({
@@ -161,16 +161,22 @@ const withSourceRevisions = (
  * changing source retries the complete capture and never yields a mixed view.
  * Only the settled capture is hashed into source revisions.
  */
-export const captureKnowledgeCorpus = <E>(
+export const captureKnowledgeCorpus = <E, R>(
   sources: ReadonlyArray<KnowledgeCorpusSource>,
-  readSource: (source: KnowledgeCorpusSource) => Effect.Effect<Uint8Array, E>,
+  readSource: (source: KnowledgeCorpusSource) => Effect.Effect<Uint8Array, E, R>,
   options?: { readonly maxAttempts?: number },
-): Effect.Effect<CapturedKnowledgeCorpus, E | KnowledgeCorpusChangingError> =>
+): Effect.Effect<CapturedKnowledgeCorpus, E | KnowledgeCorpusChangingError, R> =>
   Effect.gen(function* () {
     const maxAttempts = Math.max(1, options?.maxAttempts ?? 3);
+    const ordered = [...sources].sort(compareSource);
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-      const captured = yield* captureOnce(sources, readSource);
-      const confirmed = yield* captureOnce(sources, readSource);
+      const pass = { attributes: { "axm.knowledge.capture-attempt": attempt } };
+      const captured = yield* captureOnce(ordered, readSource).pipe(
+        Effect.withSpan("KnowledgeCorpus.capture", pass),
+      );
+      const confirmed = yield* captureOnce(ordered, readSource).pipe(
+        Effect.withSpan("KnowledgeCorpus.confirm", pass),
+      );
       if (
         captured.length === confirmed.length &&
         captured.every(

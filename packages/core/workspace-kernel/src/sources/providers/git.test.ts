@@ -14,7 +14,11 @@ import { makeRecordingFileSystem } from "@agentxm/test-support";
 import { extensionRefName } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { GitSource } from "@agentxm/extension-model/unstable/sources/types";
 
-import { createGitSourceHostProvider, withSharedGitDiscoveryCheckouts } from "./git.js";
+import {
+  createGitSourceHostProvider,
+  makeGitCheckoutSelection,
+  withSharedGitDiscoveryCheckouts,
+} from "./git.js";
 
 const writeSkill = (root: string, name: string) => {
   const directory = nodePath.join(root, "skills", name);
@@ -109,3 +113,47 @@ describe("Git discovery checkouts", () => {
     }),
   );
 });
+
+it.effect("a failed Git clone releases its scratch once and never removes a later occupant", () =>
+  Effect.gen(function* () {
+    const live = yield* FileSystem.FileSystem;
+    const root = yield* live.makeTempDirectoryScoped();
+    let scratch: string | undefined;
+    let removals = 0;
+    const recorded = FileSystem.make({
+      ...live,
+      makeTempDirectory: (opts) =>
+        live.makeTempDirectory({ ...opts, directory: root }).pipe(
+          Effect.tap((dir) =>
+            Effect.sync(() => {
+              scratch = dir;
+            }),
+          ),
+        ),
+      remove: (dir, opts) =>
+        Effect.suspend(() => {
+          if (dir === scratch) removals++;
+          return live.remove(dir, opts);
+        }),
+    });
+    const replacement = yield* Effect.scoped(
+      Effect.gen(function* () {
+        const select = yield* makeGitCheckoutSelection;
+        const result = yield* select(
+          pathToFileURL(nodePath.join(root, "missing-repository")).href,
+          Option.none(),
+        ).pipe(Effect.result);
+        expect(result._tag).toBe("Failure");
+        if (scratch === undefined) return yield* Effect.die("Expected a clone directory");
+        expect(removals).toBe(1);
+        expect(yield* live.exists(scratch)).toBe(false);
+        yield* live.makeDirectory(scratch);
+        const occupant = nodePath.join(scratch, "unrelated");
+        yield* live.writeFileString(occupant, "later occupant");
+        return occupant;
+      }).pipe(Effect.provideService(FileSystem.FileSystem, recorded)),
+    );
+    expect(removals).toBe(1);
+    expect(yield* live.readFileString(replacement)).toBe("later occupant");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);

@@ -18,11 +18,19 @@ import * as Layer from "effect/Layer";
 import * as PlatformError from "effect/PlatformError";
 
 import { makeMemoryTransitionLockWorld } from "./memory-transition-lock.js";
-import { WorkspaceTransactionScope, type WorkspaceTransactionPaths } from "./scope.js";
+import {
+  WorkspaceTransactionScope,
+  type WorkspaceTransactionArgs,
+  type WorkspaceTransactionPaths,
+} from "./scope.js";
 import { BoundaryClaimsDirectory } from "./boundary-claims.js";
 import { makeWorkspaceTransactionScope } from "./live.js";
 import type * as Path from "effect/Path";
 import type { WorkspaceTransitionLock } from "./transition-lock.js";
+
+/** Exercise standalone settlement without a workspace's domain readers. */
+export const runWorkspaceTransaction = <A, E, R>(args: WorkspaceTransactionArgs<A, E, R>) =>
+  Effect.flatMap(WorkspaceTransactionScope, (scope) => scope.run(args));
 
 export { makeMemoryTransitionLockWorld } from "./memory-transition-lock.js";
 export { startWorkspaceTransitionProcess } from "./testing/contention-process.js";

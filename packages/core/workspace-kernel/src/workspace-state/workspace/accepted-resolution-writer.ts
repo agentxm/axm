@@ -104,7 +104,7 @@ export const stableJson = (value: unknown): string =>
   JSON.stringify(normalizeForStableCompare(value));
 
 /** Structural equality that treats date-times by their ISO rendering. */
-export const stableCompare = (left: unknown, right: unknown): boolean =>
+const stableCompare = (left: unknown, right: unknown): boolean =>
   stableJson(left) === stableJson(right);
 
 export const lockEntrySemanticallyEqual = <TEntry>(
@@ -150,12 +150,13 @@ export const makeAcceptedResolutionWriter = (
           const lockfile = yield* current;
           const accessor = lockEntries[type];
           const previous = accessor.entries(lockfile)[key];
-          if (lockEntrySemanticallyEqual(previous, entry)) return;
-          yield* commit(
-            lockfile,
-            accessor.set(lockfile, key, preserveAcceptedResolutionOnNoop(previous, entry)),
-            options,
+          const unchanged = lockEntrySemanticallyEqual(previous, entry);
+          yield* Effect.annotateCurrentSpan(
+            "axm.accepted-row.comparison",
+            unchanged ? "unchanged" : "changed",
           );
+          if (unchanged) return;
+          yield* commit(lockfile, accessor.set(lockfile, key, entry), options);
         }),
       ).pipe(Effect.withSpan("AcceptedResolutionWriter.setAccepted")),
     removeAccepted: (type, key) => removeAcceptedEntries([{ type, key }]),

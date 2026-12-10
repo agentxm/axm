@@ -10,12 +10,18 @@ import { envOption, writeFileAtomic } from "@agentxm/host-primitives";
 import { planSkillInstallationStep } from "@agentxm/extension-kinds/skills";
 import { SourceHostProviders, resolveSource } from "@agentxm/workspace-kernel/sources";
 import { CodingAgentRepository } from "@agentxm/workspace-kernel/projection";
-import { resolveNativeEntry, resolveNativeReferent } from "@agentxm/workspace-kernel/locations";
 import {
-  computeMaterializedTreeIntegrity,
+  resolveObservedNativeEntry,
+  resolveNativeReferent,
+  type ObservedNativeEntry,
+} from "@agentxm/workspace-kernel/locations";
+import {
+  observeMaterializedTreeIntegrity,
+  computeMaterializedTreeIntegrityWalking,
+  type CapturedTreeWalk,
   SettingsReader,
   WorkspaceLocation,
-  withWorkspaceReadView,
+  prepareWorkspaceRead,
 } from "@agentxm/workspace-kernel/workspace-state";
 import {
   installRefused,
@@ -48,10 +54,16 @@ const failed = (detail: string, cause?: unknown) =>
   installRefused({ category: "validation", detail, ...(cause === undefined ? {} : { cause }) });
 
 /** Preserve the upstream lock's unknown fields; only selected skill entries are retired. */
-const readManagerLock = (lockPath: string) =>
+interface ManagerLock {
+  readonly raw: string;
+  readonly document: Readonly<Record<string, unknown>>;
+  readonly skills: Readonly<Record<string, unknown>>;
+}
+const readManagerLock = (lockPath: string, selected?: ManagerLock) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const raw = yield* fs.readFileString(lockPath);
+    if (selected?.raw === raw) return selected;
     const parsed = yield* Effect.try((): unknown => JSON.parse(raw));
     const document = yield* decodeRecord(parsed);
     if (document["version"] !== 1 && document["version"] !== 3) {
@@ -64,35 +76,54 @@ const readManagerLock = (lockPath: string) =>
   );
 
 /** The project lock's published hash algorithm, used solely to detect local edits. */
-const projectContentHash = (root: string) =>
+const projectContentHash = (root: string, walk: CapturedTreeWalk | undefined) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const entries: string[] = [];
-    const collect = (directory: string): Effect.Effect<void, PlatformError> =>
+    const collect = (relative: string): Effect.Effect<void, PlatformError> =>
       Effect.gen(function* () {
-        for (const entry of yield* fs.readDirectory(directory)) {
-          const absolute = path.join(directory, entry);
-          if (Option.isSome(yield* fs.readLink(absolute).pipe(Effect.option))) continue;
-          const info = yield* fs.stat(absolute);
-          if (info.type === "File") entries.push(path.relative(root, absolute));
+        const names = walk?.names(relative) ?? (yield* fs.readDirectory(path.join(root, relative)));
+        for (const entry of names) {
+          const child = path.join(relative, entry);
+          const absolute = path.join(root, child);
+          const fact = walk?.facts(relative, entry);
+          if (fact?.kind === "link") continue;
+          const info = fact ?? (yield* fs.lstat(absolute));
+          if (info.type === "File") entries.push(child);
           else if (info.type === "Directory" && entry !== ".git" && entry !== "node_modules")
-            yield* collect(absolute);
+            yield* collect(child);
         }
       });
-    yield* collect(root);
+    yield* collect("");
     entries.sort((left, right) => left.localeCompare(right));
     const hash = crypto.createHash("sha256");
     for (const entry of entries) {
-      const absolute = path.join(root, entry);
-      hash.update(entry.split(path.sep).join("/"));
-      hash.update(yield* fs.readFile(absolute));
+      const relative = entry.split(path.sep).join("/");
+      hash.update(relative);
+      hash.update(walk?.bytes(relative) ?? (yield* fs.readFile(path.join(root, entry))));
     }
     return hash.digest("hex");
   });
 
+/** The manager and AXM frame the same files differently. Read their bytes in one strict walk. */
+const observeInstalledCopy = (root: string, hasManagerHash: boolean) =>
+  Effect.gen(function* () {
+    if (!hasManagerHash)
+      return {
+        integrity: yield* observeMaterializedTreeIntegrity(root),
+        projectHash: Option.none<string>(),
+      };
+    const result = yield* computeMaterializedTreeIntegrityWalking(root);
+    return {
+      integrity: result.integrity,
+      projectHash: Option.some(yield* projectContentHash(root, Option.getOrUndefined(result.walk))),
+    };
+  });
+
 export interface HandoffRequest {
   readonly lockPath?: string;
+  readonly workspaceAgents?: ReadonlyArray<string>;
   readonly skills: ReadonlyArray<string>;
   readonly all: boolean;
 }
@@ -134,12 +165,24 @@ const sourceIntent = (entry: Readonly<Record<string, unknown>>, lockPath: string
   });
 
 export const prepareHandoff = Effect.fn("Handoff.prepare")(function* (request: HandoffRequest) {
-  const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const location = yield* WorkspaceLocation;
   const providers = yield* SourceHostProviders;
   const settings = yield* SettingsReader;
-  if ((yield* settings.configuredAgents).length === 0)
+  const destinations = yield* settings.configuredAgents;
+  const requested = request.workspaceAgents;
+  if (
+    requested !== undefined &&
+    requested.length > 0 &&
+    (requested.some((agent) => !destinations.includes(agent)) ||
+      destinations.some((agent) => !requested.includes(agent)))
+  )
+    return yield* installRefused({
+      category: "usage",
+      detail:
+        "--agent initializes workspace destinations; the existing workspace has a different configured agent set",
+    });
+  if (destinations.length === 0)
     return yield* failed(
       "Choose agent destinations before transferring management; use --agent on first handoff",
     );
@@ -198,36 +241,29 @@ export const prepareHandoff = Effect.fn("Handoff.prepare")(function* (request: H
         `The source now installs as ${ref.name}; preserve ${name} and install the source explicitly to choose its identity`,
       );
     const upstream = yield* providers.fetch(ref);
-    const upstreamIntegrity = yield* computeMaterializedTreeIntegrity(upstream.directory);
-    const targets: Array<string> = [];
+    const upstreamRoot = yield* resolveNativeReferent(upstream.directory);
+    const upstreamIntegrity = yield* observeMaterializedTreeIntegrity(upstreamRoot).pipe(
+      Effect.withSpan("Handoff.readUpstreamTree"),
+    );
+    const targets = new Map<string, ObservedNativeEntry>();
+    const copies = new Set<string>();
     const materialPaths: Array<string> = [requestedLockPath, lockPath];
-    const known = new Set<string>();
-    // Aliases of one physical copy resolve to the same referent; its digests are
-    // computed once for this name and every alias is still compared and refused on its own.
-    const referentDigests = new Map<
-      string,
-      { readonly integrity: string; readonly projectHash: Option.Option<string> }
-    >();
     const expected = stringField(entry, "computedHash");
     for (const directory of directories) {
-      const target = yield* resolveNativeEntry(path.join(directory, name));
-      if (target.kind === "absent" || known.has(target.entryPath)) continue;
-      known.add(target.entryPath);
-      // Entry resolution already followed a present entry; a dangling link is
-      // followed live so it is refused with its own location error.
+      const selected = yield* resolveObservedNativeEntry(path.join(directory, name));
+      const target = selected.address;
+      if (target.kind === "absent" || targets.has(target.entryPath)) continue;
+      targets.set(target.entryPath, selected);
+      // Every selected entry must still match at retirement. One physical copy
+      // needs just one comparison with the manager and upstream, however many aliases name it.
       const referent = target.referentPath ?? (yield* resolveNativeReferent(target.entryPath));
-      const recorded = referentDigests.get(referent);
-      const integrity =
-        recorded === undefined
-          ? yield* computeMaterializedTreeIntegrity(referent)
-          : recorded.integrity;
-      const projectHash =
-        expected === undefined
-          ? Option.none<string>()
-          : recorded !== undefined && Option.isSome(recorded.projectHash)
-            ? recorded.projectHash
-            : Option.some(yield* projectContentHash(referent));
-      referentDigests.set(referent, { integrity, projectHash });
+      materialPaths.push(target.entryPath, referent);
+      if (copies.has(referent)) continue;
+      copies.add(referent);
+      const { integrity, projectHash } = yield* observeInstalledCopy(
+        referent,
+        expected !== undefined,
+      ).pipe(Effect.withSpan("Handoff.readInstalledTree"));
       if (
         (Option.isSome(projectHash) && projectHash.value !== expected) ||
         integrity !== upstreamIntegrity
@@ -236,10 +272,8 @@ export const prepareHandoff = Effect.fn("Handoff.prepare")(function* (request: H
           `Preserved ${name}: installed content differs from its recorded hash or resolved source at ${target.entryPath}. Keep local edits, or restore the intended source before handoff.`,
         );
       }
-      targets.push(target.entryPath);
-      materialPaths.push(target.entryPath, referent);
     }
-    if (targets.length === 0)
+    if (targets.size === 0)
       return yield* failed(
         `No installed native copy of ${name} was found; the manager entry was preserved`,
       );
@@ -253,12 +287,13 @@ export const prepareHandoff = Effect.fn("Handoff.prepare")(function* (request: H
       continue;
     }
     const run = Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
       // Candidate fingerprints and this read protect both local bytes and foreign lock entries.
-      const current = yield* readManagerLock(lockPath);
+      const current = yield* readManagerLock(lockPath, original);
       const recorded = current.skills[name];
       if (JSON.stringify(recorded) !== JSON.stringify(original.skills[name]))
         return yield* failed(`Manager entry ${name} changed before handoff`);
-      for (const target of targets) yield* retireWorkspacePath(target);
+      for (const target of targets.values()) yield* retireWorkspacePath(target);
       const result = yield* install.run;
       if (result.result === "error") return result;
       const retained = Object.fromEntries(
@@ -295,7 +330,7 @@ export const prepareHandoff = Effect.fn("Handoff.prepare")(function* (request: H
     jobs: [{ concurrency: 1, steps }],
   };
   return yield* prepareExecutionCandidate(plan);
-}, withWorkspaceReadView);
+}, prepareWorkspaceRead("observations"));
 
 export const HandoffSkills = {
   prepare: prepareHandoff,

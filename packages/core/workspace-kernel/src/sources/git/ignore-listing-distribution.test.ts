@@ -1,36 +1,10 @@
-/**
- * A distribution-tree hash of the package root an ignore observation just
- * walked replays that walk's listings, link targets, entry types and modes
- * instead of observing them again. Its digest and its first refusal are
- * those of a live walk; file reads and contained-link validation stay live.
- */
-
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import {
-  computeDistributionTreeIntegrity,
-  resolveFileSelection,
-  type ResolvedFileSelection,
-} from "../../acquisition/index.js";
+import { computeDistributionTreeIntegrity, resolveFileSelection } from "../../acquisition/index.js";
 import { observeGitIgnoreInputs } from "../index.js";
-
-/** The live digest, then the digest replaying the ignore observation's listing. */
-const digests = (root: string, selection?: ResolvedFileSelection) =>
-  Effect.gen(function* () {
-    const live = yield* Effect.result(computeDistributionTreeIntegrity(root, selection));
-    const snapshot = yield* observeGitIgnoreInputs({
-      packageRoot: root,
-      boundaryRoot: root,
-      retainListing: true,
-    });
-    const replayed = yield* Effect.result(
-      computeDistributionTreeIntegrity(root, selection, undefined, snapshot.listing),
-    );
-    return { live, replayed };
-  });
 
 const writeTree = Effect.fn(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
@@ -46,35 +20,47 @@ const writeTree = Effect.fn(function* (root: string) {
   yield* fs.symlink("SKILL.md", path.join(root, "src", "guide.md"));
 });
 
-describe("distribution hash over an ignore observation's listing", () => {
-  it.effect("digests the same tree with links as a live walk", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const root = yield* fs.makeTempDirectoryScoped();
-      yield* writeTree(root);
-      const { live, replayed } = yield* digests(root);
-      expect(live._tag).toBe("Success");
-      expect(replayed).toEqual(live);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  );
-
-  it.effect("refuses the same first retained link to excluded content", () =>
+describe("distribution selection from Git ignore policy", () => {
+  it.effect("a standalone digest sees a directory introduced after ignore discovery", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const root = yield* fs.makeTempDirectoryScoped();
       yield* writeTree(root);
-      yield* fs.symlink("../drafts/note.md", path.join(root, "src", "draft.md"));
-      yield* fs.symlink("drafts", path.join(root, "notes"));
+      const snapshot = yield* observeGitIgnoreInputs({ packageRoot: root, boundaryRoot: root });
       const selection = resolveFileSelection({
-        packageDirectory: "",
-        gitignore: [],
-        exclude: ["drafts/"],
+        packageDirectory: snapshot.packageDirectory,
+        gitignore: snapshot.rules,
         manifest: "skill.json",
       });
-      const { live, replayed } = yield* digests(root, selection);
-      expect(live._tag).toBe("Failure");
-      expect(replayed).toEqual(live);
+      const original = yield* computeDistributionTreeIntegrity(root, selection);
+      const newDirectory = path.join(root, "added");
+      yield* fs.makeDirectory(newDirectory);
+      yield* fs.writeFileString(path.join(newDirectory, "new.md"), "new file");
+      const latest = yield* computeDistributionTreeIntegrity(root, selection);
+      expect(latest).not.toBe(original);
+      expect(latest).toBe(yield* computeDistributionTreeIntegrity(root));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("refuses a retained link to a directory excluded by the selected ignore policy", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      yield* writeTree(root);
+      yield* fs.writeFileString(path.join(root, ".gitignore"), "drafts/\n");
+      const snapshot = yield* observeGitIgnoreInputs({ packageRoot: root, boundaryRoot: root });
+      const selection = resolveFileSelection({
+        packageDirectory: snapshot.packageDirectory,
+        gitignore: snapshot.rules,
+        manifest: "skill.json",
+      });
+      yield* fs.symlink("../drafts/note.md", path.join(root, "src", "draft.md"));
+      yield* fs.symlink("drafts", path.join(root, "notes"));
+      expect(
+        (yield* computeDistributionTreeIntegrity(root, selection).pipe(Effect.result))._tag,
+      ).toBe("Failure");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

@@ -139,11 +139,12 @@ export interface FileSystemWriteEvent {
 /**
  * A file system that delegates every call and reports each mutating one, so
  * a preview shown to leave protected state unchanged is also shown never to
- * have attempted a write beneath it. Reads and existence checks are not
- * reported.
+ * have attempted a write beneath it. A fixture can also observe file payload reads.
  */
 const recordingFileSystemLayer = (
   onWrite: (event: FileSystemWriteEvent) => void,
+  onFileRead?: (path: string, bytes: Uint8Array) => void,
+  onDirectoryRead?: (path: string, names: ReadonlyArray<string>) => void,
 ): Layer.Layer<FileSystem.FileSystem, never, FileSystem.FileSystem> =>
   Layer.effect(
     FileSystem.FileSystem,
@@ -154,6 +155,27 @@ const recordingFileSystemLayer = (
         flag !== undefined && /[wa+]/u.test(flag);
       return FileSystem.make({
         ...fileSystem,
+        ...(onDirectoryRead === undefined
+          ? {}
+          : {
+              readDirectory: (
+                directory: string,
+                options?: Parameters<FileSystem.FileSystem["readDirectory"]>[1],
+              ) =>
+                fileSystem
+                  .readDirectory(directory, options)
+                  .pipe(
+                    Effect.tap((names) => Effect.sync(() => onDirectoryRead(directory, names))),
+                  ),
+            }),
+        ...(onFileRead === undefined
+          ? {}
+          : {
+              readFile: (path: string) =>
+                fileSystem
+                  .readFile(path)
+                  .pipe(Effect.tap((bytes) => Effect.sync(() => onFileRead(path, bytes)))),
+            }),
         chmod: (path, mode) =>
           record("chmod", [path]).pipe(Effect.andThen(fileSystem.chmod(path, mode))),
         chown: (path, uid, gid) =>
@@ -198,6 +220,8 @@ const isWithin = (root: string, candidate: string): boolean => {
 };
 
 export interface PublishWorldOptions {
+  readonly onFileRead?: (path: string, bytes: Uint8Array) => void;
+  readonly onDirectoryRead?: (path: string, names: ReadonlyArray<string>) => void;
   /** Settings document for the project, written as authored. */
   readonly settings?: Readonly<Record<string, unknown>>;
   /** Git worktree comparison; the default reports no enclosing worktree. */
@@ -269,7 +293,11 @@ export const makePublishWorld = (options: PublishWorldOptions = {}) => {
   const platform = Layer.provideMerge(
     Layer.mergeAll(
       WorkspaceTransactionScopesLive,
-      recordingFileSystemLayer((event) => void writes.push(event)),
+      recordingFileSystemLayer(
+        (event) => void writes.push(event),
+        options.onFileRead,
+        options.onDirectoryRead,
+      ),
       WorkspaceFileWriteLocksLive,
     ),
     NativePlatformTest,

@@ -1,3 +1,6 @@
+import { vi } from "vitest";
+import * as Schema from "effect/Schema";
+import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 // Raw node filesystem and Git subprocesses construct the real read-only repository fixtures.
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -201,6 +204,69 @@ describe("Share workspace", () => {
       }
       expect(snapshot(root)).toEqual(before);
     }),
+  );
+
+  it.effect(
+    "two metadata renderers share the selected repository facts and a new query sees its new tag",
+    () =>
+      Effect.gen(function* () {
+        const root = makeWorkspace(true);
+        roots.push(root);
+        const layer = Layer.provideMerge(
+          WorkspaceStateTest({ scope: "project", projectRoot: decodeAbsolutePathSync(root) }),
+          Layer.provideMerge(WorkspaceFileWriteLocksLive, NativePlatformTest),
+        );
+        const manifest = fs.readFileSync(path.join(root, "skills", "shared", "skill.json"), "utf8");
+        const parse = yield* Effect.acquireRelease(
+          Effect.sync(() => vi.spyOn(JSON, "parse")),
+          (spy) => Effect.sync(() => spy.mockRestore()),
+        );
+        const parses = () => parse.mock.calls.filter(([source]) => source === manifest).length;
+        const trace = path.join(root, ".git", "share-git-processes.jsonl");
+        yield* Effect.acquireRelease(
+          Effect.sync(() => vi.stubEnv("GIT_TRACE2_EVENT", trace)),
+          () => Effect.sync(() => vi.unstubAllEnvs()),
+        );
+        const event = Schema.decodeUnknownSync(
+          Schema.fromJsonString(
+            Schema.Struct({
+              event: Schema.String,
+              argv: Schema.optional(Schema.Array(Schema.String)),
+            }),
+          ),
+        );
+        const counts = () => {
+          const commands = fs
+            .readFileSync(trace, "utf8")
+            .trim()
+            .split("\n")
+            .map((line) => event(line))
+            .filter((x) => x.event === "start");
+          return {
+            remote: commands.filter((x) => x.argv?.includes("remote")).length,
+            availability: commands.filter((x) => x.argv?.includes("ls-remote")).length,
+            tag: commands.filter((x) => x.argv?.includes("--points-at")).length,
+          };
+        };
+        yield* workspaceQuery(
+          Effect.gen(function* () {
+            const npm = yield* ShareWorkspace.query({ ecosystem: "npm" });
+            expect(counts()).toEqual({ remote: 1, availability: 1, tag: 1 });
+            expect(parses()).toBe(1);
+            const jsr = yield* ShareWorkspace.query({ ecosystem: "jsr" });
+            expect(counts()).toEqual({ remote: 1, availability: 1, tag: 1 });
+            expect(parses()).toBe(1);
+            expect(npm.packageMetadata).toMatchObject({ location: "package.json", tag: "v1.2.3" });
+            expect(jsr.packageMetadata).toMatchObject({ location: "deno.json", tag: "v1.2.3" });
+          }),
+        ).pipe(Effect.provide(layer));
+        git(root, ["tag", "-d", "v1.2.3"]);
+        git(root, ["tag", "v2.0.0"]);
+        const next = yield* ShareWorkspace.query({ ecosystem: "npm" }).pipe(Effect.provide(layer));
+        expect(next.packageMetadata?.tag).toBe("v2.0.0");
+        expect(counts()).toEqual({ remote: 2, availability: 2, tag: 2 });
+        expect(parses()).toBe(2);
+      }).pipe(Effect.scoped),
   );
 
   it.effect("emits tagged package-native metadata for every supported ecosystem", () =>

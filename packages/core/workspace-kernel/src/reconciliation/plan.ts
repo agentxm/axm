@@ -60,7 +60,7 @@ import {
 } from "../projection/index.js";
 import { syncInlineMcpServerToAgents, type NativeWriteAuthority } from "../agent-adapters/index.js";
 import type { ManagerRequirements } from "../materialization/index.js";
-import type { RecipeRequirements } from "./extensions/operations.js";
+import type { MaterializationStep, RecipeRequirements } from "./extensions/operations.js";
 import {
   type Job,
   StepFailure,
@@ -75,8 +75,11 @@ import {
   type ReleaseAgeOperationEvidence,
   OperationRefused,
 } from "../operations/index.js";
-import { runWorkspaceTransaction, type WorkspaceTransactionScope } from "../settlement/index.js";
+import { type WorkspaceTransactionScope } from "../settlement/index.js";
+
 import {
+  runWorkspaceTransaction,
+  type WorkspaceOperations,
   SettingsReader,
   acceptedLockedResolutionRef,
   formatDesiredIdentity,
@@ -150,6 +153,7 @@ export const SYNC_PRESENTATION: OperationPresentation = {
  * declare.
  */
 export type SyncStepRequirements =
+  | WorkspaceOperations
   | NativeEntryRemoval
   | ManagerRequirements
   | RecipeRequirements
@@ -408,6 +412,7 @@ export const collectKnowledgeStep: (args: {
   | SettingsReader
   | WorkspaceLocation
   | ManagerRequirements
+  | WorkspaceOperations
   | WorkspaceTransactionScope
   | KnowledgeManager
 > = Effect.fn("Sync.collectKnowledgeStep")(function* (args) {
@@ -580,6 +585,7 @@ export const collectCleanupStep: (args: {
   | FileSystem.FileSystem
   | Path.Path
   | WorkspaceLocation
+  | WorkspaceOperations
   | SettingsReader
   | DesiredStateReader
   | NativeWriteAuthority
@@ -627,6 +633,7 @@ export const collectCleanupStep: (args: {
           )),
     );
     const required = yield* captureRequiredNativeOutputs(subjects, {
+      desiredGraph: graph,
       configuredAgents: [...desiredAgentIds],
       planned: preview.nativeLocations ?? [],
     });
@@ -1227,7 +1234,7 @@ export const makeSyncPlan = <R>({
     // Storage files alone do not couple unrelated domain transitions. Dependency
     // routes and shared native units do: failure in either restores the component.
     const ordered = jobs.flatMap((job) => job.steps);
-    const components: Array<{ keys: Set<string>; steps: Array<PlannedJobStep<R>> }> = [];
+    const components: Array<{ keys: Set<string>; steps: Array<MaterializationStep<R>> }> = [];
     const nativePath = (value: string) => value.split("#", 1)[0] ?? value;
     const aggregateKeys = (step: PlannedJobStep<R>): ReadonlyArray<string> => {
       const key = step.key ?? "";
@@ -1346,6 +1353,7 @@ export const makeSyncPlan = <R>({
           run: runWorkspaceTransaction<
             {
               readonly result: JobStepResult;
+              readonly verify: Effect.Effect<void, StepFailure, R>;
               readonly retained: ReadonlyArray<NativeRetentionWitness>;
             },
             OperationRefused | StepFailure,
@@ -1355,20 +1363,27 @@ export const makeSyncPlan = <R>({
               const retained = yield* captureNativeOutputRetention(
                 single.artifact?.nativeLocations ?? [],
               );
-              const result = yield* single.run;
+              // Standalone materializers also run their presence check. Here both
+              // postconditions belong to this one closure after its last write.
+              const { result, verify } = yield* (
+                single.materialize ??
+                single.run.pipe(Effect.map((result) => ({ result, verify: Effect.void })))
+              );
               if (result.result === "error") return yield* result.error;
-              return { result, retained };
+              return { result, retained, verify };
             }),
-            validate: ({ result, retained }) =>
-              result.result === "success"
-                ? validateNativeOutputPostconditions(
+            validate: ({ result, retained, verify }) =>
+              Effect.gen(function* () {
+                yield* verify;
+                if (result.result === "success")
+                  yield* validateNativeOutputPostconditions(
                     result.artifact?.nativeLocations ?? [],
                     single.artifact?.nativeLocations ?? [],
                     retained,
                     scopedSubjects,
                     graph,
-                  )
-                : Effect.void,
+                  );
+              }),
           }).pipe(
             Effect.map(({ result }) => result),
             Effect.mapError(adapter.toStepFailure),
@@ -1424,6 +1439,7 @@ export const makeSyncPlan = <R>({
       presentation: SYNC_PRESENTATION,
     } satisfies Plan<
       | R
+      | WorkspaceOperations
       | WorkspaceTransactionScope
       | FileSystem.FileSystem
       | Path.Path

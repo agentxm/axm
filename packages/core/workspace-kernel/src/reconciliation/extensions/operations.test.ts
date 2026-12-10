@@ -24,7 +24,6 @@ import { RegistryTransportTest } from "@agentxm/registry-client/testing";
 import {
   buildAuthoredExtensionStep,
   buildInstallOperation,
-  buildNewExtensionStep,
   buildSettledInstallStep,
   buildUninstallOperation,
 } from "./operations.js";
@@ -339,7 +338,7 @@ describe("buildSettledInstallStep", () => {
   );
 });
 
-describe("buildNewExtensionStep", () => {
+describe("authored creation rollback", () => {
   const workspaceRef = (): WorkspaceSkillRef => {
     const name = extensionName("review");
     return {
@@ -387,24 +386,15 @@ describe("buildNewExtensionStep", () => {
             nodeFs.rmSync(surfacePath(surface), { force: true });
             yield* recordFootprint({ path: surfacePath(surface), change: "removed" });
           });
-        let listCalls = 0;
         const fail = () =>
           Effect.fail(new CanonicalPackageProbeFailed({ detail: failureAt, cause: undefined }));
         const writes: RecipeWriteFaults = {
-          removeAccepted: () => remove("lock"),
-          removeEntry: () => remove("settings"),
-          setEntry: () =>
-            Effect.gen(function* () {
-              yield* write("settings");
-              if (failureAt === "commit") return yield* fail();
-            }),
+          removeAccepted: () =>
+            remove("lock").pipe(Effect.andThen(failureAt === "commit" ? fail() : Effect.void)),
         };
         const manager = {
           isInstalled: () => Effect.succeed(false),
-          listMaterializable: () => {
-            listCalls += 1;
-            return Effect.succeed(listCalls === 1 ? [] : [workspaceRef()]);
-          },
+          listMaterializable: () => Effect.succeed([]),
           materializeInstall: () =>
             Effect.gen(function* () {
               yield* write("projection");
@@ -417,10 +407,11 @@ describe("buildNewExtensionStep", () => {
           ExtensionManagerFailure,
           ManagerRequirements
         >;
-        const step = buildNewExtensionStep(manager, {
+        const ref = workspaceRef();
+        const step = buildAuthoredExtensionStep(manager, {
           target: { type: "skill", name: "review" },
-          ref: workspaceRef(),
-          versionRange: Option.none(),
+          location: ref.location,
+          readDeclaredPackage: Effect.succeed(ref),
           toStepFailure,
           scaffold: Effect.gen(function* () {
             yield* write("canonical");
@@ -458,8 +449,6 @@ describe("buildAuthoredExtensionStep", () => {
         listMaterializable: () => Effect.succeed([ref]),
         materializeInstall: () =>
           Effect.sync(() => calls.push("materialize")).pipe(Effect.as(NO_FACTS)),
-        materializeDeactivate: () =>
-          Effect.sync(() => calls.push("deactivate")).pipe(Effect.as(NO_FACTS)),
         acceptedResolution: () => Effect.succeed(Option.none()),
         getConfiguredSource: () => Effect.succeed(Option.some("workspace:@acme/skills/review")),
       } satisfies AuthorMaterialization<
@@ -471,7 +460,7 @@ describe("buildAuthoredExtensionStep", () => {
       const step = buildAuthoredExtensionStep(manager, {
         target: { type: "skill", name: extensionName("review") },
         location: ref.location,
-        versionRange: Option.none(),
+        readDeclaredPackage: Effect.succeed(ref),
         toStepFailure,
         scaffold: Effect.void,
         markAuthored: Effect.void,
@@ -486,23 +475,20 @@ describe("buildAuthoredExtensionStep", () => {
     }),
   );
 
-  it.effect("hands the install the hash its own transaction listing computed", () =>
+  it.effect("hands the install the hash of the selected, newly published package", () =>
     Effect.gen(function* () {
-      // The read-only preflight lists the package before it is scaffolded; the
-      // transaction lists it again after scaffolding with a different hash.
+      // Admission supplies the pre-existing package. The selected canonical
+      // read follows scaffolding and returns its new hash.
       const preflightRef = authoredSkillRef();
       const listedRef: WorkspaceSkillRef = {
         ...preflightRef,
         sourceHash: SourceHashSchema.make("1".repeat(64)),
       };
-      let listCalls = 0;
+      let sourceReads = 0;
       const installs: Array<unknown> = [];
       const manager = {
-        isInstalled: () => Effect.succeed(false),
-        listMaterializable: () => {
-          listCalls += 1;
-          return Effect.succeed([listCalls === 1 ? preflightRef : listedRef]);
-        },
+        isInstalled: () => Effect.succeed(true),
+        listMaterializable: () => Effect.succeed([preflightRef]),
         materializeInstall: (args) =>
           Effect.sync(() => installs.push(args)).pipe(Effect.as(NO_FACTS)),
         acceptedResolution: () => Effect.succeed(Option.none()),
@@ -516,18 +502,21 @@ describe("buildAuthoredExtensionStep", () => {
       const step = buildAuthoredExtensionStep(manager, {
         target: { type: "skill", name: extensionName("review") },
         location: listedRef.location,
-        versionRange: Option.none(),
+        readDeclaredPackage: Effect.sync(() => {
+          sourceReads++;
+          return listedRef;
+        }),
         toStepFailure,
         scaffold: Effect.void,
         markAuthored: Effect.void,
-        enabled: false,
-        materializeWhenDisabled: true,
+        enabled: true,
         message: "Forked review",
       });
       if (step.readiness === "error") throw new Error(step.errorMessage);
 
       yield* grounded(step.run);
 
+      expect(sourceReads).toBe(1);
       expect(installs).toMatchObject([
         { preparedSourceHash: { root: listedRef.location, hash: listedRef.sourceHash } },
       ]);

@@ -45,7 +45,7 @@ const handleAgentsRemoveBody = Effect.fn("Agents.remove")(function* (args: Agent
     return;
   }
 
-  const withdrawal = yield* SyncWorkspace.planAgentWithdrawal({
+  const withdrawal = SyncWorkspace.planAgentWithdrawal({
     expectedNames: candidate.reconciliation.expectedNames,
     desiredAgentIds: candidate.reconciliation.desiredAgentIds,
     configuredAgents: candidate.configuredAgents,
@@ -57,7 +57,7 @@ const handleAgentsRemoveBody = Effect.fn("Agents.remove")(function* (args: Agent
     args.force ? ["accept-warnings"] : [],
   );
   const resolution = yield* ConfigureAgents.remove
-    .previewOrApply(candidate, execution, { steps: withdrawal.steps })
+    .previewOrApply(candidate, execution, withdrawal)
     .pipe(Effect.mapError(failureToAppError));
 
   yield* emitOperationResolution(resolution, {

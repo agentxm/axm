@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
@@ -101,7 +102,7 @@ describe("native instruction boundaries", () => {
           ...fs,
           readFileString: (target, encoding) =>
             Effect.gen(function* () {
-              if (path.basename(target) === "link") {
+              if (path.basename(target).endsWith(".link")) {
                 const ordinal = yield* Ref.updateAndGet(reads, (count) => count + 1);
                 yield* Deferred.succeed(ordinal === 1 ? firstEntered : secondEntered, undefined);
                 yield* Deferred.await(ordinal === 1 ? releaseFirst : releaseSecond);
@@ -134,19 +135,147 @@ describe("native instruction boundaries", () => {
       const result = yield* probeSymlinkSupport(root).pipe(
         Effect.provideService(FileSystem.FileSystem, {
           ...fs,
-          makeTempDirectory: (options) =>
+          symlink: (spelling, link) =>
             Effect.gen(function* () {
               if (!(yield* Ref.get(injected))) {
                 yield* Ref.set(injected, true);
                 yield* fs.makeDirectory(runtime);
               }
-              return yield* fs.makeTempDirectory(options);
+              return yield* fs.symlink(spelling, link);
             }),
         }),
       );
       expect(result).toBe(true);
       expect(yield* fs.exists(runtime)).toBe(true);
       expect(yield* fs.readDirectory(runtime)).toEqual([]);
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect("preserves a competing file occupying a proposed probe target", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const fileSystem = {
+        ...fs,
+        writeFileString: (file, content, options) =>
+          Effect.gen(function* () {
+            yield* fs.writeFileString(file, "other writer");
+            return yield* fs.writeFileString(file, content, options);
+          }),
+      } satisfies FileSystem.FileSystem;
+      expect(
+        yield* probeSymlinkSupport(root).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+        ),
+      ).toBe(false);
+      const remaining = yield* fs.readDirectory(root);
+      expect(remaining).toHaveLength(1);
+      const path = yield* Path.Path;
+      for (const entry of remaining)
+        expect(yield* fs.readFileString(path.join(root, entry))).toBe("other writer");
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect(
+    "retains a replaced probe target with identical bytes and a redirected probe link",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped();
+        const fileSystem = {
+          ...fs,
+          readFileString: (file, encoding) =>
+            Effect.gen(function* () {
+              const content = yield* fs.readFileString(file, encoding);
+              if (file.endsWith(".link")) {
+                const target = path.join(root, yield* fs.readLink(file));
+                yield* fs.rename(target, path.join(root, "original"));
+                yield* fs.writeFileString(target, content);
+                yield* fs.remove(file);
+                yield* fs.symlink("original", file);
+              }
+              return content;
+            }),
+        } satisfies FileSystem.FileSystem;
+        expect(
+          yield* probeSymlinkSupport(root).pipe(
+            Effect.provideService(FileSystem.FileSystem, fileSystem),
+          ),
+        ).toBe(true);
+        const remaining = yield* fs.readDirectory(root);
+        expect(remaining).toEqual(
+          expect.arrayContaining([
+            "original",
+            expect.stringMatching(/\.link$/u),
+            expect.stringMatching(/\.target$/u),
+          ]),
+        );
+        const original = yield* fs.readFileString(path.join(root, "original"));
+        for (const entry of remaining) {
+          if (entry.endsWith(".link"))
+            expect(yield* fs.readLink(path.join(root, entry))).toBe("original");
+          if (entry.endsWith(".target"))
+            expect(yield* fs.readFileString(path.join(root, entry))).toBe(original);
+        }
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect("retains a competing probe link with the same spelling", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const kept = path.join(root, "original-link");
+      const fileSystem = {
+        ...fs,
+        readFileString: (file, encoding) =>
+          Effect.gen(function* () {
+            const content = yield* fs.readFileString(file, encoding);
+            if (file.endsWith(".link")) {
+              const spelling = yield* fs.readLink(file);
+              yield* fs.rename(file, kept);
+              yield* fs.symlink(spelling, file);
+            }
+            return content;
+          }),
+      } satisfies FileSystem.FileSystem;
+      expect(
+        yield* probeSymlinkSupport(root).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+        ),
+      ).toBe(true);
+      const remaining = yield* fs.readDirectory(root);
+      expect(remaining).toEqual(
+        expect.arrayContaining(["original-link", expect.stringMatching(/\.link$/u)]),
+      );
+      const spelling = yield* fs.readLink(kept);
+      for (const entry of remaining)
+        expect(yield* fs.readLink(path.join(root, entry))).toBe(spelling);
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect("cleans the uniquely addressed probe on a port without link inode identity", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const fileSystem = {
+        ...fs,
+        lstat: (file) =>
+          fs
+            .lstat(file)
+            .pipe(
+              Effect.map((info) =>
+                file.endsWith(".link") ? { ...info, ino: Option.none() } : info,
+              ),
+            ),
+      } satisfies FileSystem.FileSystem;
+      expect(
+        yield* probeSymlinkSupport(root).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+        ),
+      ).toBe(true);
+      expect(yield* fs.readDirectory(root)).toEqual([]);
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 

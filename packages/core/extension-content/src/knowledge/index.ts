@@ -41,6 +41,7 @@ export {
   resolveKnowledgeLink,
 } from "./okf.js";
 export {
+  describeKnowledgePackage,
   inspectKnowledgePackage,
   inspectKnowledgePackageWithManifest,
   readKnowledgePackageManifest,

@@ -1,5 +1,19 @@
+import { isLexicallyWithin } from "@agentxm/host-primitives";
+import { observeNativeReferent, type NativeReferentObservation } from "./native-inode.js";
+import {
+  assertNativeMutationWithinRoots,
+  matchesRootPort,
+  type NativeAuthorityRootWitness,
+  type NativeRootPortBinding,
+} from "./native-authority-roots.js";
 import { withWork } from "@agentxm/host-primitives/work-observation";
 import { createHash } from "node:crypto";
+import {
+  admittedFileContent,
+  admittedFileUnderWriteLock,
+  digestAdmittedText,
+  type AdmittedFileContent,
+} from "./admitted-file.js";
 
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -9,15 +23,16 @@ import * as Schema from "effect/Schema";
 
 import {
   admitNativeMutationWithin,
+  CanonicalNativePath,
+  NativeResolutionRoot,
   assertResolvedNativeMutationWithin,
-  observeNativeReferent,
   resolveNativeEntryWithin,
   resolveObservedNativeEntryWithin,
+  resolveObservedNativeEntry,
   NativeLocationError,
-  resolveNativeEntry,
+  readNativeEntryKind,
   resolveNativeReferent,
   type NativeEntryAddress,
-  type NativeReferentObservation,
 } from "./native-address.js";
 
 const EntryIdentity = Schema.Struct({
@@ -48,6 +63,12 @@ const ContainerIdentitySchema = Schema.Struct({
   aliases: Schema.Array(AliasIdentity),
 });
 export type ContainerIdentity = typeof ContainerIdentitySchema.Type;
+
+/** Compare the complete persisted route, alias set, parent chain and physical entry. */
+export const sameContainerIdentity = (
+  current: ContainerIdentity,
+  stored: ContainerIdentity,
+): boolean => JSON.stringify(current) === JSON.stringify(stored);
 
 const NonNegativeInteger = Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0));
 const Sha256 = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u));
@@ -109,32 +130,29 @@ const identityOfObserved = (target: string, observed: NativeReferentObservation)
     return { device: observed.device, inode, birthtime, mode: observed.mode };
   });
 
-const identityOf = (target: string, info: FileSystem.File.Info) =>
-  identityOfObserved(target, observeNativeReferent(info));
-
-/** The live owner observation that opens every capture. */
-const observeOwner = (ownerRoot: string, ownerPath: string) =>
+/** Observe a directory's continuous identity, consuming a same-capture physical stat when available. */
+const directoryIdentityAt = (
+  target: string,
+  physical: string,
+  failure: string,
+  observed?: NativeReferentObservation,
+) =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const ownerInfo = yield* fs.stat(ownerPath);
-    if (ownerInfo.type !== "Directory")
-      return yield* new NativeLocationError({
-        target: ownerRoot,
-        reason: "unreadable",
-        cause: "workspace-owner-not-directory",
-      });
-    const owner = { path: ownerPath, identity: yield* identityOf(ownerPath, ownerInfo) };
-    return { ownerInfo, owner };
+    const info =
+      observed ?? observeNativeReferent(yield* (yield* FileSystem.FileSystem).stat(physical));
+    if (info.type !== "Directory")
+      return yield* new NativeLocationError({ target, reason: "unreadable", cause: failure });
+    return { path: physical, identity: yield* identityOfObserved(physical, info) };
   });
 
 /** One capture's resolved routes and owner observation, before the container is observed. */
 interface AdmittedContainer {
+  readonly directories: ReadonlyMap<string, NativeReferentObservation>;
   readonly nativeRoot: string;
   readonly ownerRoot: string;
   readonly identityOwnerRoot: string;
   readonly target: string;
   readonly aliases: ReadonlyArray<string>;
-  readonly ownerInfo: FileSystem.File.Info;
   readonly owner: typeof LocatedIdentity.Type;
   readonly rootPath: string;
   readonly address: NativeEntryAddress;
@@ -146,8 +164,7 @@ const completeContainerIdentity = (admitted: AdmittedContainer) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const { nativeRoot, ownerRoot, identityOwnerRoot, target, ownerInfo, owner, rootPath } =
-      admitted;
+    const { nativeRoot, ownerRoot, identityOwnerRoot, target, owner, rootPath } = admitted;
     const { address, referent } = admitted;
     const physicalPath = address.referentPath;
     if (physicalPath === undefined || address.kind === "absent")
@@ -156,19 +173,18 @@ const completeContainerIdentity = (admitted: AdmittedContainer) =>
         reason: "unreadable",
         cause: "container-absent",
       });
-    // A native root that is the identity owner was stat'd as the owner in this capture.
-    const rootInfo = nativeRoot === identityOwnerRoot ? ownerInfo : yield* fs.stat(rootPath);
-    if (rootInfo.type !== "Directory")
-      return yield* new NativeLocationError({
-        target: nativeRoot,
-        reason: "unreadable",
-        cause: "native-root-not-directory",
-      });
-    const root = { path: rootPath, identity: yield* identityOf(rootPath, rootInfo) };
-    // The resolution's followed stat already observed the object physicalPath names.
     const entryInfo = Option.isSome(referent)
       ? referent.value
       : observeNativeReferent(yield* fs.stat(physicalPath));
+    const root =
+      rootPath === owner.path
+        ? owner
+        : yield* directoryIdentityAt(
+            nativeRoot,
+            rootPath,
+            "native-root-not-directory",
+            physicalPath === rootPath ? entryInfo : undefined,
+          );
     if (entryInfo.type !== "File" && entryInfo.type !== "Directory")
       return yield* new NativeLocationError({
         target,
@@ -179,14 +195,16 @@ const completeContainerIdentity = (admitted: AdmittedContainer) =>
     const parents: Array<typeof LocatedIdentity.Type> = [];
     let parent = path.dirname(physicalPath);
     while (parent !== rootPath && physicalPath !== rootPath) {
-      const info = yield* fs.stat(parent);
-      if (info.type !== "Directory")
-        return yield* new NativeLocationError({
-          target: parent,
-          reason: "unreadable",
-          cause: "parent-not-directory",
-        });
-      parents.push({ path: parent, identity: yield* identityOf(parent, info) });
+      parents.push(
+        parent === owner.path
+          ? owner
+          : yield* directoryIdentityAt(
+              parent,
+              parent,
+              "parent-not-directory",
+              admitted.directories.get(parent),
+            ),
+      );
       const next = path.dirname(parent);
       if (next === parent) return yield* new NativeLocationError({ target, reason: "escape" });
       parent = next;
@@ -235,81 +253,246 @@ const asCaptureFailure =
       ),
     );
 
-/** Capture proof only after a successful managed creation/publication. */
-export const captureContainerIdentity = (
-  args: ContainerIdentityContext,
-): Effect.Effect<ContainerIdentity, NativeLocationError, FileSystem.FileSystem | Path.Path> =>
+const resolveContainerRoute = (args: ContainerIdentityContext, admittedOrdinaryRoot?: string) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const nativeRoot = path.resolve(args.nativeRoot);
     const ownerRoot = path.resolve(args.ownerRoot ?? nativeRoot);
     const identityOwnerRoot = path.resolve(args.identityOwnerRoot ?? ownerRoot);
-    const ownerPath = yield* resolveNativeReferent(identityOwnerRoot);
-    const { ownerInfo, owner } = yield* observeOwner(ownerRoot, ownerPath);
     const target = path.resolve(args.target);
-    const rootPath =
-      nativeRoot === identityOwnerRoot ? ownerPath : yield* resolveNativeReferent(nativeRoot);
+    // A self-rooted anchor needs its exact leaf (including a link), referent and
+    // directory identity. The entry resolution supplies all three in this capture.
+    const selected =
+      target === identityOwnerRoot || target === nativeRoot
+        ? yield* resolveObservedNativeEntry(target)
+        : undefined;
+    const physical = (root: string) =>
+      root === target && selected?.address.referentPath !== undefined
+        ? Effect.succeed(selected.address.referentPath)
+        : root === admittedOrdinaryRoot
+          ? Effect.succeed(root)
+          : resolveNativeReferent(root);
+    const ownerPath = yield* physical(identityOwnerRoot);
+    const targetInfo =
+      selected === undefined ? undefined : Option.getOrUndefined(selected.referent);
+    const owner = yield* directoryIdentityAt(
+      ownerRoot,
+      ownerPath,
+      "workspace-owner-not-directory",
+      selected?.address.referentPath === ownerPath ? targetInfo : undefined,
+    );
+    const rootPath = nativeRoot === identityOwnerRoot ? ownerPath : yield* physical(nativeRoot);
     const physicalOwnerRoot =
       ownerRoot === identityOwnerRoot
         ? ownerPath
         : ownerRoot === nativeRoot
           ? rootPath
-          : yield* resolveNativeReferent(ownerRoot);
-    const { address, referent } = yield* resolveObservedNativeEntryWithin(target, rootPath);
-    yield* assertResolvedNativeMutationWithin({
-      physicalRoot: rootPath,
-      physicalOwnerRoot,
-      target,
-      mutation: "content",
-      address,
-    });
-    return yield* completeContainerIdentity({
+          : yield* physical(ownerRoot);
+    const { address, referent } =
+      selected ?? (yield* resolveObservedNativeEntryWithin(target, rootPath));
+    return {
       nativeRoot,
       ownerRoot,
       identityOwnerRoot,
       target,
       aliases: args.aliases ?? [],
-      ownerInfo,
       owner,
       rootPath,
+      physicalOwnerRoot,
       address,
       referent,
+    };
+  });
+
+const captureIdentity = (args: ContainerIdentityContext, admittedOrdinaryRoot?: string) =>
+  Effect.gen(function* () {
+    const route = yield* resolveContainerRoute(args, admittedOrdinaryRoot);
+    const directories = new Map<string, NativeReferentObservation>();
+    yield* assertResolvedNativeMutationWithin({
+      observeDirectory: (directory, referent) => directories.set(directory, referent),
+      physicalRoot: route.rootPath,
+      physicalOwnerRoot: route.physicalOwnerRoot,
+      target: route.target,
+      mutation: "content",
+      address: route.address,
     });
+    return yield* completeContainerIdentity({ ...route, directories });
   }).pipe(asCaptureFailure(args.target));
 
-/**
- * Admit a content mutation of `target` beneath `nativeRoot` exactly as
- * `assertNativeMutationWithin(nativeRoot, target, "content", ownerRoot)` does,
- * then capture its identity from that admission's own resolutions. The result
- * equals that admission followed at once by `captureContainerIdentity` of the
- * same context; every later capture or verification observes afresh.
- */
-export const admitAndCaptureContainerIdentity = (args: {
+/** Authorize the child entry at the write boundary. The same live route supplies
+ * the ancestor observations needed to confirm its previously accepted parent. */
+export const admitDirectoryCreation = (
+  target: string,
+  nativeRoot: string,
+  ownerRoot: string,
+  parent: ContainerIdentity,
+) =>
+  Effect.gen(function* () {
+    const directories = new Map<string, NativeReferentObservation>();
+    const admitted = yield* admitNativeMutationWithin(
+      nativeRoot,
+      target,
+      "entry",
+      ownerRoot,
+      (directory, referent) => directories.set(directory, referent),
+    );
+    const route = yield* resolveContainerRoute(
+      {
+        target: parent.target,
+        nativeRoot: parent.nativeRoot,
+        ownerRoot: parent.ownerRoot,
+        identityOwnerRoot: parent.identityOwnerRoot,
+      },
+      parent.nativeRoot === admitted.physicalRoot && nativeRoot === parent.nativeRoot
+        ? admitted.physicalRoot
+        : undefined,
+    );
+    const actual = yield* completeContainerIdentity({ ...route, directories });
+    return sameContainerIdentity(actual, parent);
+  }).pipe(asCaptureFailure(target));
+
+/** The ordinary spelling established in one immediately preceding admission. */
+export interface NativeContainerAdmission extends NativeRootPortBinding {
   readonly nativeRoot: string;
-  readonly ownerRoot: string;
-  readonly target: string;
-  readonly identityOwnerRoot?: never;
-  readonly aliases?: never;
-}) =>
+  readonly address: NativeEntryAddress;
+  readonly root: { readonly ordinary: boolean; readonly physicalRoot: string };
+}
+
+/** Capture proof after admission. The entry, its aliases, parent identities and
+ * containment remain fresh even when this assertion already resolved the root. */
+export const captureContainerIdentity = (
+  current: ContainerIdentityContext,
+  admission?: NativeContainerAdmission,
+) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
-    const admitted = yield* admitNativeMutationWithin(
-      args.nativeRoot,
-      args.target,
-      "content",
-      args.ownerRoot,
-    );
+    const subject = admission?.address;
+    const covers =
+      subject &&
+      (current.target === subject.lexicalPath ||
+        (subject.lexicalPath === subject.entryPath &&
+          path.dirname(subject.entryPath) === current.target));
+    const ordinary =
+      covers &&
+      admission?.root.ordinary &&
+      (yield* matchesRootPort(admission)) &&
+      admission.nativeRoot === current.nativeRoot &&
+      admission.nativeRoot === admission.root.physicalRoot &&
+      admission.nativeRoot === current.ownerRoot &&
+      (current.identityOwnerRoot ?? current.ownerRoot) === current.ownerRoot
+        ? admission.nativeRoot
+        : undefined;
+    // One live content admission already returns the ordinary leaf, the exact
+    // physical owner/root spelling and the marker checks needed by a receipt.
+    const ownerRoot = current.ownerRoot ?? current.nativeRoot;
+    if (
+      ordinary === undefined &&
+      current.nativeRoot === ownerRoot &&
+      (current.identityOwnerRoot ?? ownerRoot) === ownerRoot &&
+      !current.aliases?.length &&
+      path.resolve(current.target) !== path.resolve(ownerRoot) &&
+      isLexicallyWithin(path, ownerRoot, current.target, { windowsPrefix: true })
+    ) {
+      const host = yield* CanonicalNativePath;
+      if (
+        host?.spellsAncestors &&
+        host.fileSystem === (yield* FileSystem.FileSystem) &&
+        (yield* NativeResolutionRoot) === undefined
+      ) {
+        return (yield* admitAndCaptureContainerIdentity({
+          nativeRoot: current.nativeRoot,
+          ownerRoot,
+          target: current.target,
+        })).identity;
+      }
+    }
+    return yield* captureIdentity(current, ordinary);
+  });
+
+/** Select the live content route and complete its identity in the same observation.
+ * A bounded root selection also enforces the supplied witnesses before choosing its root. */
+export const admitAndCaptureContainerIdentity = (
+  args: {
+    readonly ownerRoot: string;
+    readonly target: string;
+    readonly aliases?: readonly string[];
+  } & (
+    | { readonly nativeRoot: string }
+    | {
+        readonly nativeRoots: readonly string[];
+        readonly witnesses: readonly NativeAuthorityRootWitness[];
+      }
+  ),
+): Effect.Effect<
+  { readonly address: NativeEntryAddress; readonly identity: ContainerIdentity },
+  NativeLocationError,
+  FileSystem.FileSystem | Path.Path
+> =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const directories = new Map<string, NativeReferentObservation>();
+    const observe = (directory: string, referent: NativeReferentObservation) => {
+      directories.set(directory, referent);
+    };
+    const admitted =
+      "nativeRoots" in args
+        ? yield* assertNativeMutationWithinRoots(
+            args.nativeRoots,
+            args.target,
+            "content",
+            args.ownerRoot,
+            args.witnesses,
+            undefined,
+            observe,
+          ).pipe(
+            Effect.map((selection) => ({
+              ...selection,
+              physicalRoot: selection.root.physicalRoot,
+              binding: selection,
+            })),
+          )
+        : {
+            ...(yield* admitNativeMutationWithin(
+              args.nativeRoot,
+              args.target,
+              "content",
+              args.ownerRoot,
+              observe,
+            )),
+            nativeRoot: args.nativeRoot,
+            binding: undefined,
+            ownerReferent: undefined,
+          };
+    const nativeRoot = path.resolve(admitted.nativeRoot);
+    const ownerRoot = path.resolve(args.ownerRoot);
+    const target = path.resolve(args.target);
+    if (admitted.binding && !(yield* matchesRootPort(admitted.binding))) {
+      const identity = yield* captureIdentity({
+        nativeRoot,
+        ownerRoot,
+        target,
+        ...(args.aliases ? { aliases: args.aliases } : {}),
+      });
+      return { address: admitted.address, identity };
+    }
+    const sameOwner =
+      admitted.address.referentPath === admitted.physicalOwnerRoot
+        ? Option.getOrUndefined(admitted.referent)
+        : admitted.ownerReferent;
     const identity = yield* Effect.gen(function* () {
-      const nativeRoot = path.resolve(args.nativeRoot);
-      const ownerRoot = path.resolve(args.ownerRoot);
-      const { ownerInfo, owner } = yield* observeOwner(ownerRoot, admitted.physicalOwnerRoot);
+      const owner = yield* directoryIdentityAt(
+        ownerRoot,
+        admitted.physicalOwnerRoot,
+        "workspace-owner-not-directory",
+        sameOwner,
+      );
       return yield* completeContainerIdentity({
+        directories,
         nativeRoot,
         ownerRoot,
         identityOwnerRoot: ownerRoot,
-        target: path.resolve(args.target),
-        aliases: [],
-        ownerInfo,
+        target,
+        aliases: args.aliases ?? [],
         owner,
         rootPath: admitted.physicalRoot,
         address: admitted.address,
@@ -319,15 +502,107 @@ export const admitAndCaptureContainerIdentity = (args: {
     return { address: admitted.address, identity };
   });
 
+/** Match the ordinary directory a creation receipt names to this admission's live entry. */
+export const matchesRecordedDirectory = (
+  identity: ContainerIdentity,
+  address: NativeEntryAddress,
+  referent: Option.Option<NativeReferentObservation>,
+): boolean =>
+  address.kind === "directory" &&
+  address.entryPath === identity.target &&
+  address.referentPath === identity.physicalPath &&
+  Option.isSome(referent) &&
+  referent.value.inode === identity.entry.inode &&
+  referent.value.device === identity.entry.device &&
+  referent.value.birthtime === identity.entry.birthtime &&
+  referent.value.mode === identity.entry.mode;
+
+/** A final descendant receipt also verifies each ordinary ancestor in its recorded path.
+ * The ancestor still needs its own current route, root selection, and native entry identity. */
+export const matchesRecordedParent = (
+  identity: ContainerIdentity,
+  descendant: ContainerIdentity,
+  address: NativeEntryAddress,
+  referent: Option.Option<NativeReferentObservation>,
+): boolean => {
+  const target = identity.target;
+  if (
+    !matchesRecordedDirectory(identity, address, referent) ||
+    descendant.target !== descendant.physicalPath
+  )
+    return false;
+  const at = descendant.parents.findIndex((parent) => parent.path === target);
+  const parent = descendant.parents[at];
+  if (parent === undefined) return false;
+  const expected: ContainerIdentity = {
+    ...descendant,
+    target,
+    physicalPath: target,
+    entry: parent.identity,
+    parents: descendant.parents.slice(at + 1),
+    aliases: [{ path: target, entryPath: target, referentPath: target }],
+  };
+  return sameContainerIdentity(identity, expected);
+};
+
 /** A copied workspace, recreated entry, replaced parent, or retargeted alias expires proof. */
 export const verifyContainerIdentity = (
   identity: ContainerIdentity,
   current: ContainerIdentityContext,
-): Effect.Effect<boolean, never, FileSystem.FileSystem | Path.Path> =>
-  captureContainerIdentity(current).pipe(
-    Effect.map((observed) => JSON.stringify(observed) === JSON.stringify(identity)),
+  admission?: NativeContainerAdmission,
+): Effect.Effect<boolean, never, FileSystem.FileSystem | Path.Path> => {
+  return captureContainerIdentity(current, admission).pipe(
+    Effect.map((observed) => sameContainerIdentity(observed, identity)),
     Effect.catch(() => Effect.succeed(false)),
   );
+};
+
+/** Runtime-created directories are an ancestor chain. Observe each ordinary spelling
+ * before confirming the deepest receipt, whose full owner and parent chain completes
+ * compatible ancestor proofs. Unrelated or stale receipts are verified separately. */
+export const verifiedRuntimeDirectories = (
+  directories: ReadonlyArray<ContainerIdentity>,
+): Effect.Effect<ReadonlyArray<ContainerIdentity>, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* () {
+    const deepest = directories.reduce<ContainerIdentity | undefined>(
+      (selected, item) =>
+        !selected || item.target.length > selected.target.length ? item : selected,
+      undefined,
+    );
+    if (!deepest) return [];
+    const verify = (identity: ContainerIdentity) =>
+      verifyContainerIdentity(identity, {
+        target: identity.target,
+        nativeRoot: identity.nativeRoot,
+        ownerRoot: identity.ownerRoot,
+        identityOwnerRoot: identity.identityOwnerRoot,
+      });
+    const proposed = new Set<ContainerIdentity>();
+    for (const directory of directories) {
+      if (
+        directory === deepest ||
+        !deepest.parents.some((parent) => parent.path === directory.target)
+      )
+        continue;
+      const observed = yield* resolveObservedNativeEntryWithin(
+        directory.target,
+        directory.root.path,
+      ).pipe(Effect.option);
+      if (
+        Option.isSome(observed) &&
+        matchesRecordedParent(directory, deepest, observed.value.address, observed.value.referent)
+      )
+        proposed.add(directory);
+    }
+    const verified = yield* verify(deepest);
+    const accepted: ContainerIdentity[] = [];
+    for (const directory of directories) {
+      if (directory === deepest || (verified && proposed.has(directory))) {
+        if (verified) accepted.push(directory);
+      } else if (yield* verify(directory)) accepted.push(directory);
+    }
+    return accepted;
+  });
 
 const sha256 = (text: string) =>
   Effect.sync(() => createHash("sha256").update(text).digest("hex")).pipe((effect) =>
@@ -353,8 +628,17 @@ class DigestedText {
 }
 
 /** One receipt digest of `raw`, kept with the exact text it hashed. */
-export const digestText = (raw: string): Effect.Effect<DigestedText> =>
-  Effect.map(sha256(raw), (hash) => new DigestedText(raw, hash));
+interface ReceiptSource {
+  readonly fs: FileSystem.FileSystem;
+  readonly file: string;
+}
+const receiptDigest = (text: string, source?: ReceiptSource) =>
+  source === undefined
+    ? sha256(text)
+    : digestAdmittedText(source.fs, source.file, text, sha256(text));
+
+export const digestText = (raw: string, source?: ReceiptSource): Effect.Effect<DigestedText> =>
+  Effect.map(receiptDigest(raw, source), (hash) => new DigestedText(raw, hash));
 
 /** The inverse application of an already digested text; hashes only the restored result. */
 export const applyDigestedStructuralInverse = (
@@ -387,9 +671,10 @@ export const applyDigestedStructuralInverse = (
 export const applyStructuralInverse = (
   raw: string,
   inverse: StructuralInverse,
+  source?: ReceiptSource,
 ): Effect.Effect<Option.Option<string>> =>
   Effect.gen(function* () {
-    const restored = yield* applyDigestedStructuralInverse(yield* digestText(raw), inverse);
+    const restored = yield* applyDigestedStructuralInverse(yield* digestText(raw, source), inverse);
     return Option.map(restored, (value) => value.raw);
   });
 
@@ -444,13 +729,14 @@ export const isStructuralInsertion = (before: string, after: string): boolean =>
 export const deriveStructuralInverse = (
   before: string,
   after: string,
+  source?: ReceiptSource,
 ): Effect.Effect<Option.Option<StructuralInverse>> =>
   Effect.gen(function* () {
     const edits = structuralEdits(before, after);
     if (Option.isNone(edits)) return Option.none();
     return Option.some({
-      beforeSha256: yield* sha256(before),
-      afterSha256: yield* sha256(after),
+      beforeSha256: yield* receiptDigest(before, source),
+      afterSha256: yield* receiptDigest(after, source),
       edits: edits.value,
     });
   });
@@ -464,6 +750,7 @@ export interface ContainerReceiptMutation<E, R> {
   /** Current admission's exclusive creation proof, persisted in this same store. */
   readonly inheritedDirectories?: Effect.Effect<ReadonlyArray<ContainerIdentity>, E, R>;
   readonly createDirectory: (target: string) => Effect.Effect<boolean, E, R>;
+  readonly recordCreatedDirectory?: (identity: ContainerIdentity) => Effect.Effect<void, E, R>;
   /**
    * `prior` is the store text this update read under `withLock`, or none when
    * the store was absent. The writer still owns authorization, protection,
@@ -474,15 +761,28 @@ export interface ContainerReceiptMutation<E, R> {
     contents: string,
     prior: { readonly text: Option.Option<string> },
   ) => Effect.Effect<void, E, R>;
-  readonly retire: (target: string) => Effect.Effect<void, E, R>;
+  readonly retire: (
+    target: string,
+    expected: "file" | ContainerIdentity,
+  ) => Effect.Effect<void, E, R>;
 }
 
-const receiptPath = (path: Path.Path, workspaceDir: string): string =>
+export const containerReceiptPath = (path: Path.Path, workspaceDir: string): string =>
   path.join(workspaceDir, "projection-containers.json");
 
+const decodeReceipts = Schema.decodeUnknownEffect(Schema.fromJsonString(ContainerReceiptsSchema), {
+  onExcessProperty: "error",
+});
+// The capture owns its one decoding. Once its admitted version expires, no
+// file or transaction lookup can recover this result under the next identity.
+const receiptDecoders = new WeakMap<
+  AdmittedFileContent,
+  Effect.Effect<ContainerReceipts, Schema.SchemaError>
+>();
 /** The decoded store and the exact text it was decoded from, or none when absent. */
 const readContainerReceiptsText = (
   workspaceDir: string,
+  captureFile = admittedFileContent,
 ): Effect.Effect<
   { readonly receipts: ContainerReceipts; readonly text: Option.Option<string> },
   NativeLocationError,
@@ -491,32 +791,51 @@ const readContainerReceiptsText = (
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const target = receiptPath(path, workspaceDir);
-    const address = yield* resolveNativeEntry(target);
-    if (address.kind === "absent")
+    const target = containerReceiptPath(path, workspaceDir);
+    const kind = yield* readNativeEntryKind(target);
+    if (kind === "absent")
       return {
         receipts: { version: 1, entries: [], createdDirectories: [] } satisfies ContainerReceipts,
         text: Option.none(),
       };
-    if (address.kind !== "file")
+    if (kind !== "file")
       return yield* new NativeLocationError({
         target,
         reason: "unreadable",
         cause: "receipt-file-not-ordinary",
       });
-    const text = yield* fs
-      .readFileString(target)
-      .pipe(
-        Effect.mapError(
-          () =>
-            new NativeLocationError({ target, reason: "unreadable", cause: "receipt-read-failed" }),
-        ),
-      );
-    const receipts = yield* Schema.decodeUnknownEffect(
-      Schema.fromJsonString(ContainerReceiptsSchema),
-      { onExcessProperty: "error" },
-    )(text).pipe(
-      (effect) => withWork("axm.parse.receipts", effect, { attributes: { "axm.work.count": 1 } }),
+    const captured = yield* captureFile(fs, target).pipe(
+      Effect.mapError(
+        () =>
+          new NativeLocationError({ target, reason: "unreadable", cause: "receipt-read-failed" }),
+      ),
+    );
+    const text = Option.isSome(captured)
+      ? new TextDecoder().decode(captured.value.copyBytes())
+      : yield* fs.readFileString(target).pipe(
+          Effect.mapError(
+            () =>
+              new NativeLocationError({
+                target,
+                reason: "unreadable",
+                cause: "receipt-read-failed",
+              }),
+          ),
+        );
+    const decode = withWork("axm.parse.receipts", decodeReceipts(text), {
+      attributes: { "axm.work.count": 1 },
+    });
+    let read = decode;
+    if (Option.isSome(captured)) {
+      const existing = receiptDecoders.get(captured.value);
+      if (existing) read = existing;
+      else {
+        const fresh = yield* Effect.cached(decode);
+        read = receiptDecoders.get(captured.value) ?? fresh;
+        receiptDecoders.set(captured.value, read);
+      }
+    }
+    const receipts = yield* read.pipe(
       Effect.mapError(
         () =>
           new NativeLocationError({
@@ -526,7 +845,10 @@ const readContainerReceiptsText = (
           }),
       ),
     );
-    return { receipts, text: Option.some(text) };
+    return {
+      receipts: Option.isSome(captured) ? structuredClone(receipts) : receipts,
+      text: Option.some(text),
+    };
   });
 
 export const readContainerReceipts = (
@@ -547,7 +869,7 @@ const retireStore = <E, R>(
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    yield* mutation.retire(target);
+    yield* mutation.retire(target, "file");
     for (const identity of [...current.createdDirectories].sort(
       (left, right) => right.physicalPath.length - left.physicalPath.length,
     )) {
@@ -570,7 +892,7 @@ const retireStore = <E, R>(
         )).length !== 0
       )
         continue;
-      yield* mutation.retire(identity.physicalPath);
+      yield* mutation.retire(identity.physicalPath, identity);
     }
   });
 
@@ -586,22 +908,25 @@ const publishStore = <E, R>(
     const path = yield* Path.Path;
     const fs = yield* FileSystem.FileSystem;
     const createdDirectories = [...locked.receipts.createdDirectories];
-    for (const identity of yield* mutation.inheritedDirectories ?? Effect.succeed([])) {
-      if (
-        !createdDirectories.some((entry) => entry.physicalPath === identity.physicalPath) &&
-        (yield* verifyContainerIdentity(identity, {
-          nativeRoot: identity.nativeRoot,
-          ownerRoot: identity.ownerRoot,
-          identityOwnerRoot: identity.identityOwnerRoot,
-          target: identity.target,
-        }))
-      )
+    const inherited = yield* mutation.inheritedDirectories ?? Effect.succeed([]);
+    const remaining = inherited.filter(
+      (identity) =>
+        !createdDirectories.some((entry) => entry.physicalPath === identity.physicalPath),
+    );
+    const verified = yield* verifiedRuntimeDirectories(remaining);
+    for (const identity of verified) {
+      if (!createdDirectories.some((entry) => entry.physicalPath === identity.physicalPath))
         createdDirectories.push(identity);
     }
-    const reference = entries[0]?.identity;
-    if (reference !== undefined) {
+    // A present store or a freshly verified parent already established this directory.
+    // If it disappears before publication, the writer must fail instead of recreating it.
+    const parent = path.dirname(target);
+    const parentVerified = verified.some(
+      (identity) => identity.target === parent && identity.physicalPath === parent,
+    );
+    if (Option.isNone(locked.text) && !parentVerified) {
       const missing: string[] = [];
-      let ancestor = path.dirname(target);
+      let ancestor = parent;
       while (
         !(yield* fs
           .exists(ancestor)
@@ -617,34 +942,42 @@ const publishStore = <E, R>(
           return yield* new NativeLocationError({ target, reason: "unreadable" });
         ancestor = parent;
       }
-      // The store belongs to this workspace, independently of the native
-      // root addressed by its first receipt. Writes remain callback-authorized.
-      const proof = {
-        nativeRoot: ancestor,
-        ownerRoot: path.dirname(workspaceDir),
-        target: ancestor,
-      };
-      const anchor = yield* captureContainerIdentity(proof);
-      const createsAncestors = missing.length > 0;
-      for (const directory of missing.reverse()) {
+      if (missing.length > 0) {
+        // The store belongs to this workspace, independently of the native
+        // root addressed by its first receipt. Writes remain callback-authorized.
+        const proof = {
+          nativeRoot: ancestor,
+          ownerRoot: path.dirname(workspaceDir),
+          target: ancestor,
+        };
+        const anchor = yield* captureContainerIdentity(proof);
+        for (const directory of missing.reverse()) {
+          if (!(yield* verifyContainerIdentity(anchor, proof)))
+            return yield* new NativeLocationError({
+              target,
+              reason: "unreadable",
+              cause: "receipt-store-parent-changed",
+            });
+          // Once mkdir succeeds, interruption must wait until its identity has entered the journal.
+          yield* Effect.uninterruptible(
+            Effect.gen(function* () {
+              const created = yield* mutation.createDirectory(directory);
+              const identity = yield* captureContainerIdentity({ ...proof, target: directory });
+              if (created) {
+                if (mutation.recordCreatedDirectory)
+                  yield* mutation.recordCreatedDirectory(identity);
+                createdDirectories.push(identity);
+              }
+            }),
+          );
+        }
         if (!(yield* verifyContainerIdentity(anchor, proof)))
           return yield* new NativeLocationError({
             target,
             reason: "unreadable",
             cause: "receipt-store-parent-changed",
           });
-        const created = yield* mutation.createDirectory(directory);
-        const identity = yield* captureContainerIdentity({ ...proof, target: directory });
-        if (created) createdDirectories.push(identity);
       }
-      // Re-prove the anchor only around creation. With no missing ancestor,
-      // the capture above is the proof and the writer authorizes and protects.
-      if (createsAncestors && !(yield* verifyContainerIdentity(anchor, proof)))
-        return yield* new NativeLocationError({
-          target,
-          reason: "unreadable",
-          cause: "receipt-store-parent-changed",
-        });
     }
     // Decode before persisting even when a caller supplies typed values.
     const next = yield* Schema.decodeUnknownEffect(ContainerReceiptsSchema, {
@@ -736,19 +1069,22 @@ export const updateContainerReceiptsSequence = <E, R>(
 ) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
-    const target = receiptPath(path, workspaceDir);
+    const target = containerReceiptPath(path, workspaceDir);
     if (changes.length === 0) return;
     return yield* mutation.withLock(
       target,
       Effect.gen(function* () {
-        let current = yield* readContainerReceiptsText(workspaceDir);
+        let current = yield* readContainerReceiptsText(workspaceDir, admittedFileUnderWriteLock);
         const states: Array<ReadonlyArray<ContainerReceipt>> = [current.receipts.entries];
         for (const change of changes) states.push(change(states[states.length - 1] ?? []));
         let applied = 0;
         for (const [position, index] of storeSteps(states, Option.isSome(current.text)).entries()) {
-          if (position > 0) current = yield* readContainerReceiptsText(workspaceDir);
-          let entries = current.receipts.entries;
-          for (const change of changes.slice(applied, index)) entries = change(entries);
+          let entries = states[index] ?? [];
+          if (position > 0) {
+            current = yield* readContainerReceiptsText(workspaceDir, admittedFileUnderWriteLock);
+            entries = current.receipts.entries;
+            for (const change of changes.slice(applied, index)) entries = change(entries);
+          }
           applied = index;
           yield* entries.length === 0
             ? retireStore(target, current.receipts, mutation)

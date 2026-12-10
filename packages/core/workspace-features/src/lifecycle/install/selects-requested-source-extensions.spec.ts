@@ -4,6 +4,8 @@ import * as nodePath from "node:path";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import { FileSystemRecorder, layerRecordingFileSystem } from "@agentxm/test-support";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
@@ -28,7 +30,13 @@ import {
   writeLocalSubagentPackage,
 } from "../../testing/local-packages.js";
 
-import { parseLockfileToml } from "@agentxm/workspace-kernel/workspace-state";
+import {
+  currentWorkspaceReadPhase,
+  parseLockfileToml,
+  prepareWorkspaceRead,
+  SettingsReader,
+} from "@agentxm/workspace-kernel/workspace-state";
+import { InstallExtensions } from "./install-extensions.js";
 export const specification = defineSpecification({
   requirement: "cli/install/selects-requested-source-extensions",
   title: "Installation selects the requested extensions from what a source offers",
@@ -499,6 +507,67 @@ describe("Select extensions from a supplied source", () => {
         Effect.provide(NodeServices.layer),
       );
   });
+
+  it.effect(
+    "rechecks the selected workspace after an interactive install choice and refuses an intervening settings edit",
+    () => {
+      const world = makeInstallWorld();
+      cleanups.push(world.cleanup);
+      const source = writeMultiSkillSource(world.workspace.root);
+      const settings = nodePath.join(world.workspace.root, "axm.json");
+      const lock = world.workspace.readFile("axm.lock");
+      const request = installRequest({
+        type: "skill",
+        subject: { kind: "source", source },
+        names: [],
+        all: false,
+        nonInteractive: false,
+      });
+      return world.workspace
+        .provide(
+          prepareWorkspaceRead(
+            "documents",
+            Effect.gen(function* () {
+              const recorder = yield* FileSystemRecorder;
+              const reader = yield* SettingsReader;
+              const first = yield* reader.configuredAgents;
+              const before = recorder.contentReads(settings);
+              expect(
+                yield* Effect.all([reader.configuredAgents, reader.configuredAgents], {
+                  concurrency: 2,
+                }),
+              ).toEqual([first, first]);
+              expect(recorder.contentReads(settings)).toBe(before);
+              let readsAtChoice = 0;
+              const failure = yield* InstallExtensions.prepare(request).pipe(
+                Effect.provideService(InstallSelectionInteraction, {
+                  select: (candidates) =>
+                    Effect.gen(function* () {
+                      expect(yield* currentWorkspaceReadPhase).toBeUndefined();
+                      readsAtChoice = recorder.contentReads(settings);
+                      fs.writeFileSync(settings, "{intervening-edit");
+                      return candidates.slice(0, 1);
+                    }),
+                }),
+                Effect.flip,
+              );
+              expect(failure).toBeInstanceOf(OperationRefused);
+              expect(failure).toMatchObject({ cause: { _tag: "SettingsParseError" } });
+              expect(readsAtChoice).toBe(before);
+              expect(recorder.contentReads(settings)).toBe(readsAtChoice + 1);
+              expect(world.workspace.readFile("axm.json")).toBe("{intervening-edit");
+              expect(world.workspace.readFile("axm.lock")).toBe(lock);
+            }),
+          ),
+        )
+        .pipe(
+          Effect.scoped,
+          Effect.provide(
+            Layer.merge(NodeServices.layer, layerRecordingFileSystem(NodeFileSystem.layer)),
+          ),
+        );
+    },
+  );
 
   it.effect("--all takes every Pack and what no Pack brings, leaving acquired copies", () => {
     const created = makeInstallWorld();

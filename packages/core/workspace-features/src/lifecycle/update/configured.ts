@@ -127,10 +127,8 @@ import {
 import {
   SourceHostProviders,
   WorkspaceCatalog,
-  GitRemoteRefListings,
   listRemoteRefs,
   withSharedGitDiscoveryCheckouts,
-  withSharedGitRemoteRefListings,
 } from "@agentxm/workspace-kernel/sources";
 import { extensionTypePluralSentenceLabels } from "@agentxm/extension-model/unstable/extensions";
 import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
@@ -613,6 +611,7 @@ const withStepWarnings = (
 };
 
 interface ConfiguredUpdateIntentArgs<TIntent, R> {
+  readonly settled?: SettledInstall | undefined;
   readonly reinstall: boolean;
   readonly type: InstallableExtensionType;
   readonly name: string;
@@ -660,21 +659,24 @@ const prepareUpdateIntent = <TIntent, R>(
           forceCanonical: true,
         })
       : Option.none();
-    if (Option.isSome(accepted) && accepted.value.ref.refType !== "registry") {
-      const intent = args.makeIntent(accepted.value.ref, accepted.value.versionRange);
+    const selectAccepted = (ref: ExtensionRef, versionRange: Option.Option<VersionRange>) => {
+      const intent = args.makeIntent(ref, versionRange);
       if (intent === undefined)
-        return yield* installRefused({
+        return installRefused({
           category: "internal",
-          detail: `Accepted ${args.type} resolution returned ${accepted.value.ref.type}`,
+          detail: `Accepted ${args.type} resolution returned ${ref.type}`,
         });
       return Effect.succeed({
         kind: "selected",
         intent,
-        subject: { ref: accepted.value.ref, versionRange: accepted.value.versionRange },
+        subject: { ref, versionRange },
         holdbacks: [],
         bypasses: [],
         warnings: [],
       } as const);
+    };
+    if (Option.isSome(accepted) && accepted.value.ref.refType !== "registry") {
+      return selectAccepted(accepted.value.ref, accepted.value.versionRange);
     }
     const acceptedRegistry = Option.flatMap(accepted, ({ ref }) =>
       ref.refType === "registry" ? Option.some(ref) : Option.none(),
@@ -686,13 +688,19 @@ const prepareUpdateIntent = <TIntent, R>(
     if (!args.reinstall && declaredSource.type === "git") {
       const gitSource = declaredSource;
       const selector = Option.getOrUndefined(gitSource.ref);
-      if (selector !== undefined) {
-        const listings = yield* Effect.serviceOption(GitRemoteRefListings);
-        const listing = listRemoteRefs(gitSource.url.href);
-        const remote = yield* Option.isSome(listings)
-          ? listings.value.list(gitSource.url.href, listing)
-          : listing;
+      const settled = args.settled?.acceptedRef;
+      if (selector !== undefined || settled?.refType === "git-hosted") {
+        const remote = yield* listRemoteRefs(gitSource.url.href);
         const assessment = assessGitSelector(selector, remote);
+        if (
+          assessment.kind === "branch" &&
+          settled?.refType === "git-hosted" &&
+          settled.gitCommitSha === assessment.commit &&
+          acceptedFromDeclaredGitSource(settled.source, gitSource)
+        ) {
+          // This exact commit already supplied the selected package that local preflight verified.
+          return selectAccepted(settled, Option.none());
+        }
         if (assessment.kind === "tag" || assessment.kind === "commit") {
           const accepted = yield* acceptedResolutionRef({ type: args.type, name: args.name });
           if (
@@ -821,6 +829,7 @@ interface EntryUpdateKind<TIntent, RResolve, RPlan> {
     releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
     selectionRange: Option.Option<VersionRange>,
     classifiedSource?: Source,
+    verifiedHttpSkill?: Extract<ExtensionRef, { readonly refType: "http"; readonly type: "skill" }>,
   ) => ReturnType<ConfiguredUpdateIntentArgs<TIntent, RResolve>["fallback"]>;
   readonly makeIntent: (
     ref: ExtensionRef,
@@ -849,8 +858,20 @@ const resolveUpdateIntentFor = <TIntent, RResolve, RPlan>(
     releaseAgeEvaluation: selection.releaseAgeEvaluation,
     effective,
     reinstall: selection.reinstall,
-    fallback: (classifiedSource) =>
-      kind.resolve(name, source, selection.releaseAgeEvaluation, effective.range, classifiedSource),
+    settled: selection.settled.get(`${type}:${name}`),
+    fallback: (classifiedSource) => {
+      const current = selection.settled.get(`${type}:${name}`)?.acceptedRef;
+      return kind.resolve(
+        name,
+        source,
+        selection.releaseAgeEvaluation,
+        effective.range,
+        classifiedSource,
+        !selection.reinstall && current?.refType === "http" && current.type === "skill"
+          ? current
+          : undefined,
+      );
+    },
     makeIntent: (ref, versionRange) => kind.makeIntent(ref, versionRange, selection.reinstall),
   });
 
@@ -912,6 +933,7 @@ const resolveMcpServerIntent = (
   });
 
 const preparePackRef = (
+  settled: SettledInstall | undefined,
   name: string,
   source: string,
   releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
@@ -922,6 +944,7 @@ const preparePackRef = (
     const evaluation = yield* releaseAgeEvaluation.read;
     return yield* prepareUpdateIntent({
       type: "pack",
+      settled,
       reinstall,
       name,
       source,
@@ -1289,6 +1312,7 @@ const collectPackPlans = <R>(
               } satisfies CollectedPackResolution),
             )
           : preparePackRef(
+              selection.settled.get(`pack:${name}`),
               name,
               entry.source,
               selection.releaseAgeEvaluation,
@@ -2116,5 +2140,4 @@ export const buildWorkspaceUpdatePlan = (
   WorkspaceUpdatePlanResult,
   ConfiguredUpdateFailure,
   WorkspaceUpdateCollectorContext | ReleaseAgePosture
-> =>
-  withSharedGitDiscoveryCheckouts(withSharedGitRemoteRefListings(sweepConfiguredEntries(request)));
+> => withSharedGitDiscoveryCheckouts(sweepConfiguredEntries(request));

@@ -39,6 +39,9 @@ export interface PublishSourceAssessment {
 const sourceFingerprint = (value: unknown): string =>
   crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
+// Every independently checked absence uses the identical serialized status.
+let outsideGitFingerprint: string | undefined;
+
 const publicDifferences = (
   differences: ReadonlyArray<GitDirectoryDifference>,
 ): ReadonlyArray<PublishSourceDifference> =>
@@ -105,7 +108,8 @@ export const assessPublishSourceState = (args: {
     if (Option.isSome(comparison) && comparison.value.head !== undefined)
       args.repositoryHeads?.record(comparison.value.repositoryRoot, comparison.value.head);
     if (Option.isNone(comparison)) {
-      return { fingerprint: sourceFingerprint({ status: "outside-git" }) };
+      outsideGitFingerprint ??= sourceFingerprint({ status: "outside-git" });
+      return { fingerprint: outsideGitFingerprint };
     }
 
     const materialDifferences = comparison.value.differences.filter(

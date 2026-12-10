@@ -1,10 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import {
-  inspectKnowledgePackage,
-  readKnowledgePackageManifest,
-} from "@agentxm/extension-content/knowledge";
 import { resolveKnowledgeInstructionEntry } from "@agentxm/workspace-kernel/projection";
 import * as Schema from "effect/Schema";
 import {
@@ -26,13 +22,13 @@ import {
   SettingsReader,
   WorkspaceLocation,
   LockfileReader,
-  WorkspaceRecords,
+  observeWorkspaceExtensionManifest,
   ExtensionInventoryRowSchema,
   ExtensionInventorySchema,
   ExtensionInventoryLifecycleSchema,
   desiredIdentityFqn,
   formatDesiredIdentity,
-  inspectKnowledgePackageInPhase,
+  inspectWorkspaceKnowledgePackage,
   lockEntryToSourceParams,
   lockEntryVersion,
   type DesiredExtensionNode,
@@ -235,13 +231,6 @@ export const buildInventoryDocument = Effect.fnUntraced(function* (inventory: Ex
   const location = yield* WorkspaceLocation;
   const path = yield* Path.Path;
   const configuredAgents = yield* settings.configuredAgents;
-  // Inside a read phase, an acquired bundle's manifest text the canonical scan
-  // already parsed is decoded from that parse; any other text is parsed here.
-  const records = yield* Effect.serviceOption(WorkspaceRecords);
-  const parsedManifestText = Option.isSome(records)
-    ? records.value.knowledgeManifestParse
-    : undefined;
-  const manifestOptions = parsedManifestText === undefined ? undefined : { parsedManifestText };
   const nativeLocations = createNativeLocationTable();
   const items = yield* Effect.forEach(inventory.items, (row) =>
     Effect.gen(function* () {
@@ -283,14 +272,11 @@ export const buildInventoryDocument = Effect.fnUntraced(function* (inventory: Ex
           packageRoot === undefined || row.installed !== true
             ? undefined
             : row.inspectionState === undefined
-              ? yield* readKnowledgePackageManifest(packageRoot, manifestOptions).pipe(
-                  Effect.map((value) => ({ ...value, inspection: undefined })),
+              ? yield* observeWorkspaceExtensionManifest(packageRoot, "knowledge").pipe(
+                  Effect.map(({ manifest }) => ({ manifest, inspection: undefined })),
                   Effect.result,
                 )
-              : yield* inspectKnowledgePackageInPhase(
-                  packageRoot,
-                  inspectKnowledgePackage(packageRoot, manifestOptions),
-                ).pipe(Effect.result);
+              : yield* inspectWorkspaceKnowledgePackage(packageRoot).pipe(Effect.result);
         const bundle = read?._tag === "Success" ? read.success : undefined;
         if (inspection.state === "complete" || inspection.state === "partial") {
           inspection =

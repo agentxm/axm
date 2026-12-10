@@ -1,3 +1,6 @@
+import { CanonicalNativePathLive } from "@agentxm/workspace-kernel/locations/live";
+import * as Layer from "effect/Layer";
+import { FileSystemRecorder, layerRecordingFileSystem } from "@agentxm/test-support";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -27,6 +30,42 @@ describe("importNativeExtensionPackage", () => {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, content);
   };
+
+  it.effect(
+    "native Skill selection and copying share one root listing and still inspect its nested payload",
+    () =>
+      Effect.gen(function* () {
+        write("native/SKILL.md", "# Imported");
+        write("native/references/detail.md", "nested");
+        const source = path.join(root, "native");
+        const target = path.join(root, "stage");
+        const recording = yield* FileSystemRecorder;
+        yield* importNativeExtensionPackage({
+          sourcePath: source,
+          targetDir: target,
+          target: {
+            owner: handle("@acme"),
+            type: "skill",
+            name: extensionName("reviewer"),
+          },
+        });
+        expect(recording.calls({ path: source, method: "readDirectory" })).toHaveLength(1);
+        expect(
+          recording.calls({ path: path.join(source, "references"), method: "readDirectory" }),
+        ).toHaveLength(1);
+        expect(fs.readFileSync(path.join(target, "src/references/detail.md"), "utf8")).toBe(
+          "nested",
+        );
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            NodeServices.layer,
+            Layer.provide(CanonicalNativePathLive, NodeServices.layer),
+            layerRecordingFileSystem(NodeServices.layer),
+          ),
+        ),
+      ),
+  );
 
   it.effect("refuses a subagent source directory with two definition files", () =>
     Effect.gen(function* () {

@@ -7,8 +7,10 @@ import * as Ref from "effect/Ref";
 import {
   assertNativeMutationWithin,
   assertNoPhysicalOverlap,
+  CanonicalNativePath,
   NativeLocationError,
   NativeResolutionRoot,
+  resolveExistingNativeSpelling,
   resolveNativeEntry,
   resolveNativeReferent,
 } from "./native-address.js";
@@ -106,4 +108,64 @@ it.effect("agrees with listing admission for physical boundaries and changed ali
       assertNativeMutationWithin(workspace, path.join(alias, "config.json"), "content"),
     );
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  "the selected native resolver follows an existing alias once and respects changed and foreign filesystem authorities",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(resolveNativeReferent));
+      const left = path.join(root, "left");
+      const right = path.join(root, "right");
+      const alias = path.join(root, "alias");
+      yield* fs.makeDirectory(left);
+      yield* fs.makeDirectory(right);
+      yield* fs.symlink(left, alias);
+      const paired: string[] = [];
+      const portable: string[] = [];
+      const port = {
+        ...fs,
+        realPath: (file: string) =>
+          Effect.sync(() => portable.push(file)).pipe(Effect.andThen(fs.realPath(file))),
+      };
+      const canonical = Object.assign(
+        (file: string) =>
+          Effect.sync(() => paired.push(file)).pipe(
+            Effect.andThen(fs.realPath(file)),
+            Effect.mapError(
+              (cause) => new NativeLocationError({ target: file, reason: "unreadable", cause }),
+            ),
+          ),
+        { fileSystem: port },
+      );
+      yield* Effect.gen(function* () {
+        expect(yield* resolveNativeReferent(alias)).toBe(left);
+        yield* fs.remove(alias);
+        yield* fs.symlink(right, alias);
+        expect(yield* resolveExistingNativeSpelling(alias)).toBe(right);
+        expect(paired).toEqual([alias, alias]);
+        expect(portable).toEqual([]);
+        const different = { ...port, realPath: () => port.realPath(path.join(root, "absent")) };
+        const refused = yield* resolveExistingNativeSpelling(alias).pipe(
+          Effect.provideService(FileSystem.FileSystem, different),
+          Effect.result,
+        );
+        expect(refused._tag).toBe("Failure");
+        expect(paired).toEqual([alias, alias]);
+        expect(portable).toEqual([path.join(root, "absent")]);
+        portable.length = 0;
+        expect(
+          yield* resolveExistingNativeSpelling(alias).pipe(
+            Effect.provideService(NativeResolutionRoot, root),
+          ),
+        ).toBe(right);
+        expect(paired).toEqual([alias, alias]);
+        expect(portable.length).toBeGreaterThan(0);
+      }).pipe(
+        Effect.provideService(CanonicalNativePath, canonical),
+        Effect.provideService(FileSystem.FileSystem, port),
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
 );

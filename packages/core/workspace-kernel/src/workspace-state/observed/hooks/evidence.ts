@@ -1,22 +1,55 @@
 /** Historical hook execution evidence is local state, separate from accepted package resolution. */
 import { createHash } from "node:crypto";
+import { makeSelectedSourceHash } from "../../workspace/rendered-files.js";
 import { arch, platform } from "node:os";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import type { PlatformError } from "effect/PlatformError";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { HookEvidenceStatusSchema, HookTestResultSchema } from "../../../operations/index.js";
+import {
+  makeWorkspaceObservation,
+  HookEvidenceStatusSchema,
+  HookTestResultSchema,
+  type HookTestResult,
+} from "../../../operations/index.js";
 
-export const hookConfigurationHash = (values: Readonly<Record<string, unknown>>): string =>
-  createHash("sha256")
-    .update(
-      JSON.stringify(Object.entries(values).sort(([left], [right]) => left.localeCompare(right))),
-    )
-    .digest("hex");
+const configurationHash = makeSelectedSourceHash();
+const proposedConfigurationHash = makeSelectedSourceHash();
+const receiptLocationHash = makeSelectedSourceHash();
+
+const configurationBytes = (values: Readonly<Record<string, unknown>>) =>
+  JSON.stringify(Object.entries(values).sort(([left], [right]) => left.localeCompare(right)));
+
+export const observeHookConfigurationHash = (
+  values: Readonly<Record<string, unknown>>,
+  packageRoot?: string,
+  source: "configured" | "proposed" = "configured",
+) =>
+  (source === "proposed" ? proposedConfigurationHash : configurationHash)(
+    configurationBytes(values),
+    packageRoot,
+  );
 
 export const hookReceiptFilename = (root: string): string =>
   `${createHash("sha256").update(root).digest("hex")}.json`;
+
+const receiptAt = makeWorkspaceObservation<"absent" | "invalid" | HookTestResult, PlatformError>();
+const captureReceipt = (runtimeDir: string, packageRoot: string) =>
+  receiptAt(
+    JSON.stringify([runtimeDir, packageRoot]),
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const name = yield* receiptLocationHash(packageRoot, packageRoot);
+      const file = path.join(runtimeDir, "hook-tests", name + ".json");
+      if (!(yield* fs.exists(file))) return "absent" as const;
+      const raw = yield* fs.readFileString(file);
+      const decoded = Schema.decodeUnknownResult(Schema.fromJsonString(HookTestResultSchema))(raw);
+      return Result.isFailure(decoded) ? ("invalid" as const) : decoded.success;
+    }),
+  );
 
 export const readHookEvidence = Effect.fn("Hook.readEvidence")(function* (args: {
   readonly runtimeDir: string;
@@ -26,22 +59,18 @@ export const readHookEvidence = Effect.fn("Hook.readEvidence")(function* (args: 
   readonly scope: "project" | "user";
 }): Effect.fn.Return<
   typeof HookEvidenceStatusSchema.Type,
-  import("effect/PlatformError").PlatformError,
+  PlatformError,
   FileSystem.FileSystem | Path.Path
 > {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const file = path.join(args.runtimeDir, "hook-tests", hookReceiptFilename(args.packageRoot));
-  if (!(yield* fs.exists(file)))
+  const captured = yield* captureReceipt(args.runtimeDir, args.packageRoot);
+  if (captured === "absent")
     return {
       state: "absent",
       reason: "No fixture execution has been recorded for this package location",
     };
-  const raw = yield* fs.readFileString(file);
-  const decoded = Schema.decodeUnknownResult(Schema.fromJsonString(HookTestResultSchema))(raw);
-  if (Result.isFailure(decoded))
+  if (captured === "invalid")
     return { state: "invalid", reason: "The local fixture receipt is invalid" };
-  const receipt = decoded.success;
+  const receipt = structuredClone(captured);
   if (
     receipt.contentHash !== args.contentHash ||
     receipt.configurationHash !== args.configurationHash ||

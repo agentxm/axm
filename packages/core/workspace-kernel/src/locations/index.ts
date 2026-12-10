@@ -1,7 +1,36 @@
+export { selectExistingWorkspaceRoot, selectedExecutionDirectory } from "./execution-directory.js";
+export {
+  CurrentDirectoryFacts,
+  withWorkspaceDirectoryReads,
+  observeDirectoryListing,
+  type BeforeDirectoryListing,
+  observeNativeContainerMembership,
+} from "./directory-listings.js";
+export { selectNativeLinkCandidates } from "./selected-directory-links.js";
+export {
+  admittedFileContent,
+  withHeldWorkspaceDocuments,
+  readNativeTextUnderWriteLock,
+  readSelectedFileText,
+  selectedFileTextMatches,
+  wasReadUnderNativeWriteLock,
+  digestAdmittedText,
+  digestUsingPublication,
+  preimageDigest,
+  digestPublishedText,
+  selectedPublicationDigests,
+  type AdmittedFileContent,
+} from "./admitted-file.js";
+export { captureNativeDirectoryNames, type NativeDirectoryNames } from "./directory-listings.js";
+export {
+  withTransactionObservations,
+  makeTransactionObservationTable,
+} from "./transaction-observations.js";
+export { ReadableFileVersions } from "./file-versions.js";
 /** Physical native addresses. Identity is an observation, never ownership authority. */
 export { bindPackageResource, PackageResourceInvalid } from "./package-resource.js";
 export { observationViewLayer, type NativeObservationView } from "./observation-view.js";
-export { nativeInode } from "./native-inode.js";
+export { nativeEntryIdentity, nativeInode } from "./native-inode.js";
 export {
   NativeLocationReferenceSchema,
   NativeLocationRecordSchema,
@@ -11,7 +40,11 @@ export {
   type NativeLocationRecord,
 } from "./native-document.js";
 export { NativeEntryRemoval } from "./native-entry-removal.js";
-export { captureNativeLocationSet, type NativeLocationSet } from "./native-location-set.js";
+export {
+  captureNativeLocationSet,
+  withNativeLocationSpellings,
+  type NativeLocationSet,
+} from "./native-location-set.js";
 export {
   NativeUnitReferenceSchema,
   nativeUnitReference,
@@ -25,13 +58,21 @@ export {
   NativeLocationError,
   NativeResolutionRoot,
   CanonicalNativePath,
+  delegateCanonicalNativePath,
+  selectedRootSpelling,
   assertNativeMutationWithin,
+  admitNativeMutationWithin,
   assertNoPhysicalOverlap,
   assertResolvedNoPhysicalOverlap,
   noPhysicalOverlapWith,
   pathsOverlap,
   resolveNativeEntry,
+  resolveObservedNativeEntry,
+  sameObservedNativeEntry,
+  type ObservedNativeEntry,
+  resolveNativeEntryWithin,
   resolveNativeReferent,
+  resolveNativeReferentStatus,
   resolveExistingNativeSpelling,
   type NativeEntryAddress,
 } from "./native-address.js";
@@ -39,7 +80,12 @@ export {
   admitAndCaptureContainerIdentity,
   applyDigestedStructuralInverse,
   applyStructuralInverse,
+  admitDirectoryCreation,
   captureContainerIdentity,
+  sameContainerIdentity,
+  containerReceiptPath,
+  matchesRecordedDirectory,
+  matchesRecordedParent,
   deriveStructuralInverse,
   digestText,
   isStructuralInsertion,
@@ -47,8 +93,10 @@ export {
   updateContainerReceipts,
   updateContainerReceiptsSequence,
   verifyContainerIdentity,
+  verifiedRuntimeDirectories,
   type ContainerIdentity,
   type ContainerIdentityContext,
+  type NativeContainerAdmission,
   type ContainerReceipt,
   type ContainerReceiptMutation,
 } from "./container-receipts.js";
@@ -62,7 +110,9 @@ export {
   copiedDirectoryOwnsPath,
   readCopiedDirectory,
   readCopiedDirectoryAt,
-  retireCopiedDirectory,
+  selectOwnedCopiedDirectory,
+  unchangedCopiedFiles,
+  unchangedCopiedLinks,
 } from "./copied-directory.js";
 
 export {
@@ -73,7 +123,10 @@ export {
 } from "./declared-native-locations.js";
 export {
   nativeAuthorityRoots,
-  captureNativeAuthorityRoots,
+  admittedContentAddress,
+  concurrentNativeEntryReads,
+  type ConcurrentNativeEntryReader,
+  prepareNativeAuthorityRoots,
   assertNativeMutationWithinRoots,
   type NativeAuthorityRootWitness,
 } from "./native-authority-roots.js";

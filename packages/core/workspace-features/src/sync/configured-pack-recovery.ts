@@ -77,7 +77,7 @@ import {
   type SyncStepRequirements,
   syncRefused,
 } from "@agentxm/workspace-kernel/reconciliation";
-import { sourceRefContentKey } from "@agentxm/workspace-kernel/acquisition";
+import { observeSourceRefContentKey } from "@agentxm/workspace-kernel/acquisition";
 
 /**
  * The missing Pack package is re-acquired. Members use the same step install
@@ -339,7 +339,8 @@ export const collectConfiguredPackRecovery = (args: {
               const accepted = yield* acceptedLockedResolutionRef({ type: ref.type, name: target });
               if (
                 Option.isNone(accepted) ||
-                sourceRefContentKey(accepted.value) !== sourceRefContentKey(ref)
+                (yield* observeSourceRefContentKey(accepted.value)) !==
+                  (yield* observeSourceRefContentKey(ref))
               )
                 return ref;
               // A first acceptance judges members against the proposed graph;
@@ -421,12 +422,14 @@ export const collectConfiguredPackRecovery = (args: {
       graph: proposedGraph,
       refs: [
         ...new Map(
-          recovered
-            .flatMap(({ refs }) => refs)
-            .map((ref) => [
-              JSON.stringify([sourceRefContentKey(ref), ref.type, extensionRefName(ref)]),
-              ref,
-            ]),
+          yield* Effect.forEach(
+            recovered.flatMap(({ refs }) => refs),
+            (ref) =>
+              Effect.map(
+                observeSourceRefContentKey(ref),
+                (key) => [JSON.stringify([key, ref.type, extensionRefName(ref)]), ref] as const,
+              ),
+          ),
         ).values(),
       ],
       releaseAge:

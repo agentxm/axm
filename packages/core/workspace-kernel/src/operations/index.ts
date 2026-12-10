@@ -257,3 +257,15 @@ export {
   type CommandInvocation,
   type CommandInvocationArgument,
 } from "./command-invocation.js";
+
+export {
+  CurrentObservationScope,
+  LiveWorkspaceValues,
+  hasWorkspaceObservation,
+  hasWorkspaceDocumentObservation,
+  retainWorkspaceRead,
+  makeWorkspaceObservation,
+  makeWorkspaceValueObservation,
+  observationInputIdentity,
+  makeReadCellTable,
+} from "./observation-cell.js";

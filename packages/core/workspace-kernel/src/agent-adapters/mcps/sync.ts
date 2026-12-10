@@ -20,6 +20,7 @@ import { CONFIGURABLE_AGENT_IDS } from "@agentxm/extension-model/unstable/agent-
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import {
+  captureNativeLocationSet,
   resolveNativeReadLocation,
   type NativeDirectoryInputs,
   type NativeLocationOutcome,
@@ -28,7 +29,10 @@ import {
   withNativeConfigObservationView,
   withNativeConfigReadView,
 } from "../native-config-syntax.js";
-import { preflightNativeConfigReaders } from "../native-config-readers.js";
+import {
+  checkConfiguredNativeReaders,
+  selectConfiguredNativeReaderCheck,
+} from "../native-config-readers.js";
 import {
   McpConfigInvalid,
   type McpConfigIoFailed,
@@ -40,7 +44,7 @@ import { type McpServerManifest } from "@agentxm/extension-model/unstable/mcps/m
 import type { NativeArtifactChange, NativeWriteAuthority } from "../native-write-authority.js";
 import {
   removeAgentMcpConfigs,
-  renderAgentMcpConfigRemovals,
+  renderMcpRemovals,
   prepareMcpWrite,
   writePreparedAgentMcpConfig,
   type McpWritePreparation,
@@ -50,6 +54,7 @@ import {
   readNativeMcpConfig,
   readNativeMcpValues,
   resolveAgentMcpConfigTargetPath,
+  recheckMcpConfigTargetPaths,
 } from "./native-config.js";
 import {
   planMcpServerTargets,
@@ -58,7 +63,11 @@ import {
   type McpTargetPlan,
   type McpTargetWrite,
 } from "./target-plan.js";
-import { resolveConfiguredMcpTargets, type McpTargetGroup } from "./targeting.js";
+import {
+  resolveConfiguredMcpTargetAdmissions,
+  resolveConfiguredMcpTargets,
+  type McpTargetGroup,
+} from "./targeting.js";
 import type { McpServerDeclaration } from "./expected-entry.js";
 import { decodeMcpServerManifestAt } from "./manifest.js";
 import { readPluginMcpDefinition, type PluginMcpDefinition } from "./plugin-definition.js";
@@ -125,14 +134,17 @@ const describePhysicalConsumers = (args: {
   withNativeConfigReadView(
     Effect.gen(function* () {
       if (args.targets.length === 0) return args.targets;
-      const raw = Option.getOrElse(yield* readNativeMcpConfig(args.physicalPath), () => "");
+      const raw = Option.getOrElse(
+        yield* readNativeMcpConfig(args.physicalPath, "selected").pipe(
+          Effect.withSpan("axm.projection.read-mcp-consumer-config"),
+        ),
+        () => "",
+      );
       const path = yield* Path.Path;
-      const potentialReaders: Array<string> = [];
-      const physicalPaths = new Map<string, string>();
-      for (const agentId of CONFIGURABLE_AGENT_IDS) {
+      const declarations = CONFIGURABLE_AGENT_IDS.flatMap((agentId) => {
         const native = CONFIGURABLE_AGENTS_BY_ID[agentId].capabilities["mcp-server"].native;
-        if (!("locations" in native)) continue;
-        for (const location of native.locations) {
+        if (!("locations" in native)) return [];
+        return native.locations.flatMap((location) => {
           const resolved = resolveNativeReadLocation(
             path,
             agentId,
@@ -140,36 +152,41 @@ const describePhysicalConsumers = (args: {
             args,
             args.nativeDirectoryInputs,
           );
-          if (resolved === undefined) continue;
-          const declared = {
+          return resolved ? [{ agentId, location, resolved }] : [];
+        });
+      });
+      const locations = yield* captureNativeLocationSet({
+        workspaceRoot: args.workspaceRoot,
+        referents: declarations.map(({ resolved }) => resolved.path),
+      });
+      const potentialReaders = new Set<string>();
+      const admitted = new Map<string, string | undefined>();
+      for (const { agentId, location, resolved } of declarations) {
+        if (potentialReaders.has(agentId)) continue;
+        const candidate = yield* locations.referent(resolved.path).pipe(Effect.option);
+        if (Option.isNone(candidate) || candidate.value !== args.physicalPath) continue;
+        // Only physical matches need the writer's ownership checks. Recheck each
+        // distinct authority even when two declarations share the logical spelling.
+        const key = JSON.stringify([location.scope, resolved.nativeRoot, resolved.path]);
+        if (!admitted.has(key)) {
+          const current = yield* resolveAgentMcpConfigTargetPath(args.workspaceRoot, {
             scope: location.scope,
             nativeRoot: resolved.nativeRoot,
             path: resolved.path,
             format: location.format,
-            attribution: location.attribution ?? ("agent" as const),
-          };
-          const physical =
-            physicalPaths.get(resolved.path) ??
-            (yield* resolveAgentMcpConfigTargetPath(args.workspaceRoot, declared).pipe(
-              Effect.option,
-            ));
-          const physicalPath =
-            typeof physical === "string" ? physical : Option.getOrUndefined(physical);
-          if (physicalPath === undefined) continue;
-          physicalPaths.set(resolved.path, physicalPath);
-          if (physicalPath !== args.physicalPath) continue;
-          if (!args.agentIds.includes(agentId)) {
-            potentialReaders.push(agentId);
-            break;
-          }
-          if (location.keyPath !== undefined)
-            yield* readNativeMcpValues({
-              configPath: args.physicalPath,
-              raw,
-              format: location.format,
-              serversPath: location.keyPath,
-            });
+            attribution: location.attribution ?? "agent",
+          }).pipe(Effect.option);
+          admitted.set(key, Option.getOrUndefined(current));
         }
+        if (admitted.get(key) !== args.physicalPath) continue;
+        if (!args.agentIds.includes(agentId)) potentialReaders.add(agentId);
+        else if (location.keyPath !== undefined)
+          yield* readNativeMcpValues({
+            configPath: args.physicalPath,
+            raw,
+            format: location.format,
+            serversPath: location.keyPath,
+          });
       }
       return args.targets.map((target): McpServerSyncTarget =>
         target.nativeLocation === undefined
@@ -179,7 +196,7 @@ const describePhysicalConsumers = (args: {
               nativeLocation: {
                 ...target.nativeLocation,
                 configuredConsumers: [...new Set(args.agentIds)].sort(),
-                potentialReaders: potentialReaders.sort(),
+                potentialReaders: [...potentialReaders].sort(),
                 availability: [...new Set(args.agentIds)].sort().map((agentId) => ({
                   agentId,
                   state: "unverified",
@@ -196,6 +213,7 @@ export interface SyncInlineMcpServerArgs {
   readonly workspaceRoot: string;
   readonly nativeDirectoryInputs: NativeDirectoryInputs;
   readonly serverName: string;
+  readonly adoptions?: ReadonlyArray<McpProjectionAdoption>;
   readonly entry: McpServerDeclaration;
 
   readonly scope?: "project" | "user";
@@ -245,14 +263,37 @@ const plannedTargets = (
 /** One planned write with the proposal its validation rendered, when it has no adoption preimage. */
 interface ValidatedMcpWrite {
   readonly write: McpTargetWrite;
+  readonly adoption?: McpAdoptionPreimage;
   readonly prepared: McpWritePreparation | undefined;
 }
 
 /** One adopted native entry whose source document is the preimage of a planned write. */
 interface McpAdoptionPreimage {
+  readonly target?: Pick<McpConfigTarget, "format">;
+  readonly serversPath?: McpServersPath;
   readonly filePath: string;
   readonly expectedEntry: Readonly<Record<string, unknown>>;
 }
+
+/** A selected native entry covered by this projection's exact physical writer and grammar. */
+interface McpProjectionAdoption extends McpAdoptionPreimage {
+  readonly target: Pick<McpConfigTarget, "format">;
+  readonly serversPath: McpServersPath;
+}
+
+export const projectionCoversMcpAdoption = (
+  write: McpTargetWrite,
+  adoption: McpAdoptionPreimage,
+) => {
+  const keys = adoption.serversPath;
+  return (
+    write.path === adoption.filePath &&
+    (adoption.target === undefined || write.target.format === adoption.target.format) &&
+    (keys === undefined ||
+      (write.config.serversPath.length === keys.length &&
+        keys.every((key, i) => key === write.config.serversPath[i])))
+  );
+};
 
 /** Reads one native MCP config document, absent as none. */
 type NativeMcpConfigReader = (
@@ -275,24 +316,20 @@ const validatePlannedWrites = (
     Effect.gen(function* () {
       const validated: Array<ValidatedMcpWrite> = [];
       for (const write of writes) {
-        for (const target of write.declaredTargets) {
-          const current = yield* resolveAgentMcpConfigTargetPath(workspaceRoot, target);
-          if (current !== write.path) {
-            return yield* new McpConfigInvalid({
-              detail: `MCP location changed before writing: ${target.path}`,
-            });
-          }
-        }
+        yield* recheckMcpConfigTargetPaths(
+          workspaceRoot,
+          write.declaredTargets,
+          write.path,
+          "writing",
+        );
         const raw = Option.getOrElse(yield* readPreimage(write.path), () => "");
-        yield* preflightNativeConfigReaders({
+        const checkReaders = yield* selectConfiguredNativeReaderCheck({
           nativeDirectoryInputs: authority.nativeDirectoryInputs,
           workspaceRoot,
           scope: write.target.scope,
-          physicalPath: write.path,
           configuredAgentIds,
-          writerFormat: write.target.format,
-          raw,
         });
+        yield* checkReaders({ physicalPath: write.path, writerFormat: write.target.format, raw });
         if (write.agentIds.includes("pi")) {
           const entries = yield* readNativeMcpValues({
             configPath: write.path,
@@ -311,7 +348,7 @@ const validatePlannedWrites = (
             });
           }
         }
-        const adoption = adoptions?.find((entry) => entry.filePath === write.path);
+        const adoption = adoptions?.find((entry) => projectionCoversMcpAdoption(write, entry));
         const proposedRaw = yield* prepareMcpWrite(
           {
             workspaceRoot,
@@ -325,18 +362,15 @@ const validatePlannedWrites = (
           write.path,
           raw,
         );
-        yield* preflightNativeConfigReaders({
-          nativeDirectoryInputs: authority.nativeDirectoryInputs,
-          workspaceRoot,
-          scope: write.target.scope,
+        yield* checkReaders({
           physicalPath: write.path,
-          configuredAgentIds,
           writerFormat: write.target.format,
           raw,
           proposedRaw,
+          ...(adoption ? { preserveMcpSemantics: true } : {}),
         });
         if (adoption !== undefined) {
-          validated.push(Object.freeze({ write, prepared: undefined }));
+          validated.push(Object.freeze({ write, adoption, prepared: undefined }));
           continue;
         }
         // The same view already parsed this preimage, so the server's presence costs no parse.
@@ -369,7 +403,7 @@ export interface InlineMcpServerCandidate {
   readonly adoptions?: ReadonlyArray<McpAdoptionPreimage>;
 }
 
-type InlineMcpTargetArgs = Omit<SyncInlineMcpServerArgs, "serverName" | "entry">;
+type InlineMcpTargetArgs = Omit<SyncInlineMcpServerArgs, "serverName" | "entry" | "adoptions">;
 
 const resolveInlineMcpTargets = (agentIds: ReadonlyArray<string>, args: InlineMcpTargetArgs) =>
   resolveConfiguredMcpTargets({
@@ -418,9 +452,7 @@ const validateInlineCandidateTargets = (
 /** Resolve physical sharing and preflight inline native entries without publishing settings. */
 export const validateInlineMcpServerTargets = (
   agentIds: ReadonlyArray<string>,
-  args: SyncInlineMcpServerArgs & {
-    readonly adoptions?: ReadonlyArray<McpAdoptionPreimage>;
-  },
+  args: InlineMcpTargetArgs & InlineMcpServerCandidate,
 ) =>
   Effect.gen(function* () {
     const groups = yield* resolveInlineMcpTargets(agentIds, args);
@@ -485,23 +517,36 @@ const applyPlannedWrites = (
   writes: ReadonlyArray<McpTargetWrite>,
   authority: {
     readonly nativeDirectoryInputs: NativeDirectoryInputs;
+    readonly adoptions?: ReadonlyArray<McpProjectionAdoption>;
   },
+  observedConfig: (path: string) => Option.Option<string> | undefined,
 ): Effect.Effect<
   ReadonlyMap<string, ReadonlyArray<McpServerSyncTarget>>,
   CodingAgentFailure,
   FileSystem.FileSystem | Path.Path | NativeWriteAuthority
 > =>
   Effect.gen(function* () {
+    for (const adoption of authority.adoptions ?? []) {
+      if (!writes.some((write) => projectionCoversMcpAdoption(write, adoption)))
+        return yield* new McpConfigInvalid({
+          detail: `MCP adoption target changed before publication: ${adoption.filePath}`,
+        });
+    }
     const validated = yield* validatePlannedWrites(
       configuredAgentIds,
       workspaceRoot,
       serverName,
       writes,
       authority,
+      authority.adoptions,
+      (path) => {
+        const prior = observedConfig(path);
+        return prior === undefined ? readNativeMcpConfig(path) : Effect.succeed(prior);
+      },
     );
     const path = yield* Path.Path;
     const targetsByAgent = new Map<string, Array<McpServerSyncTarget>>();
-    for (const { write, prepared } of validated) {
+    for (const { write, prepared, adoption } of validated) {
       // The writer reuses the validated proposal only for an identical locked preimage.
       const result = yield* writePreparedAgentMcpConfig(
         {
@@ -510,6 +555,7 @@ const applyPlannedWrites = (
           serversPath: write.config.serversPath,
           target: write.target,
           entry: write.entry,
+          ...(adoption ? { adoption } : {}),
 
           aliases: [
             ...new Set(
@@ -581,7 +627,7 @@ export const syncInlineMcpServerToAgents = (
   FileSystem.FileSystem | Path.Path | NativeWriteAuthority
 > =>
   Effect.gen(function* () {
-    const groups = yield* resolveConfiguredMcpTargets({
+    const { groups, observedConfig } = yield* resolveConfiguredMcpTargetAdmissions({
       nativeDirectoryInputs: args.nativeDirectoryInputs,
       workspaceRoot: args.workspaceRoot,
       agentIds,
@@ -608,6 +654,7 @@ export const syncInlineMcpServerToAgents = (
       args.serverName,
       plan.writes,
       args,
+      observedConfig,
     );
     return agentIds.map((agentId) =>
       mcpAgentSyncOutcome(
@@ -669,6 +716,12 @@ interface PreparedMcpRemovalGroup {
 /** A private copy of a servers path. */
 const copyServersPath = ([first, ...rest]: McpServersPath): McpServersPath => [first, ...rest];
 
+interface ObservedRemovalContainer {
+  readonly raw: string;
+  readonly configuredAgentIds: ReadonlyArray<string>;
+  readonly check: Effect.Success<ReturnType<typeof selectConfiguredNativeReaderCheck>>;
+}
+
 interface PreparedMcpRemovals {
   readonly groups: ReadonlyArray<PreparedMcpRemovalGroup>;
   readonly unresolved: ReadonlyArray<McpAgentTargetPlan>;
@@ -688,15 +741,37 @@ const prepareMcpRemovals = (
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const targets =
-      observed?.map(({ group, raw }) => ({ group, read: Effect.succeed(raw) })) ??
-      (yield* resolveConfiguredMcpTargets({
-        nativeDirectoryInputs: args.nativeDirectoryInputs,
-        agentIds,
-        workspaceRoot: args.workspaceRoot,
-        scope: args.scope,
-      })).map((group) => ({ group, read: readNativeMcpConfig(group.path) }));
+      observed === undefined
+        ? yield* Effect.map(
+            resolveConfiguredMcpTargetAdmissions({
+              nativeDirectoryInputs: args.nativeDirectoryInputs,
+              agentIds,
+              workspaceRoot: args.workspaceRoot,
+              scope: args.scope,
+            }),
+            ({ groups, observedConfig }) =>
+              groups.map((group) => {
+                const raw = observedConfig(group.path);
+                return {
+                  group,
+                  read: raw === undefined ? readNativeMcpConfig(group.path) : Effect.succeed(raw),
+                };
+              }),
+          )
+        : observed.map(({ group, raw }) => ({ group, read: Effect.succeed(raw) }));
     const groups = targets.map(({ group }) => group);
     const prepared: Array<PreparedMcpRemovalGroup> = [];
+    const containers = new Map<string, ObservedRemovalContainer>();
+    const configuredAgentIds =
+      args.configuredConsumerIds === undefined ? agentIds : [...args.configuredConsumerIds];
+    const checker = yield* Effect.cached(
+      selectConfiguredNativeReaderCheck({
+        nativeDirectoryInputs: args.nativeDirectoryInputs,
+        workspaceRoot: args.workspaceRoot,
+        scope: args.scope,
+        configuredAgentIds,
+      }),
+    );
     for (const { group, read } of targets) {
       if (group.unverifiedReaders.length > 0)
         return yield* new McpSharedTargetConflict({ reason: group.unverifiedReaders.join("; ") });
@@ -730,17 +805,10 @@ const prepareMcpRemovals = (
           ),
         ),
       ].sort();
-      const raw = yield* read;
-      yield* preflightNativeConfigReaders({
-        nativeDirectoryInputs: args.nativeDirectoryInputs,
-        workspaceRoot: args.workspaceRoot,
-        scope: args.scope,
-        physicalPath: group.path,
-        configuredAgentIds:
-          args.configuredConsumerIds === undefined ? agentIds : [...args.configuredConsumerIds],
-        writerFormat: shared.target.format,
-        raw: Option.getOrElse(raw, () => ""),
-      });
+      const raw = Option.getOrElse(yield* read, () => "");
+      const check = yield* checker;
+      yield* check({ physicalPath: group.path, writerFormat: shared.target.format, raw });
+      containers.set(group.path, { raw, configuredAgentIds, check });
       const configuredConsumers = shared.agentIds.filter(
         (agentId) =>
           agentIds.includes(agentId) &&
@@ -761,12 +829,15 @@ const prepareMcpRemovals = (
         }),
       );
     }
-    return Object.freeze({
-      groups: Object.freeze(prepared),
-      unresolved: Object.freeze(
-        agentIds.flatMap((agentId) => unresolvedMcpAgentTargets(agentId, args.scope, groups)),
-      ),
-    });
+    return {
+      containers,
+      prepared: Object.freeze({
+        groups: Object.freeze(prepared),
+        unresolved: Object.freeze(
+          agentIds.flatMap((agentId) => unresolvedMcpAgentTargets(agentId, args.scope, groups)),
+        ),
+      }),
+    };
   });
 
 /**
@@ -778,6 +849,7 @@ const planPreparedMcpRemovals = (
   prepared: PreparedMcpRemovals,
   args: McpRemovalArgs,
   serverName: string,
+  immediate?: ReadonlyMap<string, ObservedRemovalContainer>,
 ) =>
   Effect.gen(function* () {
     const plans: Array<McpRemovalGroup> = prepared.groups.map((group) => ({
@@ -800,26 +872,40 @@ const planPreparedMcpRemovals = (
     // Every co-reader's common grammar and every outgoing entry is checked
     // before any physical target is changed.
     for (const plan of plans) {
-      for (const declared of plan.declaredTargets) {
-        if ((yield* resolveAgentMcpConfigTargetPath(args.workspaceRoot, declared)) !== plan.path)
-          return yield* new McpConfigInvalid({
-            detail: `MCP location changed before removal: ${declared.path}`,
-          });
-      }
+      yield* recheckMcpConfigTargetPaths(
+        args.workspaceRoot,
+        [...plan.declaredTargets, plan.removal.target],
+        plan.path,
+        "removal",
+      );
       // One observation of this container serves its render and its co-reader check.
       yield* withNativeConfigObservationView(
         Effect.gen(function* () {
-          const { raw, proposedRaw } = yield* renderAgentMcpConfigRemovals(plan.removal, plan.path);
-          yield* preflightNativeConfigReaders({
-            nativeDirectoryInputs: args.nativeDirectoryInputs,
-            workspaceRoot: args.workspaceRoot,
-            scope: args.scope,
+          const current = immediate?.get(plan.path);
+          const raw =
+            current?.raw ?? Option.getOrElse(yield* readNativeMcpConfig(plan.path), () => "");
+          const proposedRaw = yield* renderMcpRemovals(plan.removal, plan.path, raw);
+          const proposal = {
             physicalPath: plan.path,
-            configuredAgentIds: plan.configuredConsumers,
             writerFormat: plan.removal.target.format,
             raw,
             proposedRaw,
-          });
+          };
+          if (
+            current &&
+            current.configuredAgentIds.length === plan.configuredConsumers.length &&
+            current.configuredAgentIds.every((id) => plan.configuredConsumers.includes(id))
+          ) {
+            yield* current.check(proposal);
+          } else {
+            yield* checkConfiguredNativeReaders({
+              nativeDirectoryInputs: args.nativeDirectoryInputs,
+              workspaceRoot: args.workspaceRoot,
+              scope: args.scope,
+              configuredAgentIds: plan.configuredConsumers,
+              ...proposal,
+            });
+          }
         }),
       );
     }
@@ -838,16 +924,7 @@ const applyMcpRemovals = (
     const byAgent = new Map<string, Array<McpServerSyncTarget>>();
     for (const plan of planned.plans) {
       const changed: Array<McpServerSyncTarget> = [...plan.retained];
-      for (const declared of plan.declaredTargets) {
-        if (
-          (yield* resolveAgentMcpConfigTargetPath(plan.removal.workspaceRoot, declared)) !==
-          plan.path
-        )
-          return yield* new McpConfigInvalid({
-            detail: `MCP location changed before removal: ${declared.path}`,
-          });
-      }
-      const result = yield* removeAgentMcpConfigs({ ...plan.removal, dryRun });
+      const result = yield* removeAgentMcpConfigs({ ...plan.removal, dryRun }, plan);
       changed.push(
         ...(yield* describePhysicalConsumers({
           nativeDirectoryInputs: plan.nativeDirectoryInputs,
@@ -959,9 +1036,13 @@ export const syncPluginMcpServerToAgents = (args: SyncPluginMcpServerArgs) =>
   Effect.gen(function* () {
     if (args.agentIds.length === 0) return [];
     const definition = yield* readPluginMcpDefinition(args.canonicalPath, args.nativeComponent);
+    const { groups, observedConfig } = yield* resolveConfiguredMcpTargetAdmissions({
+      ...args,
+      scope: args.scope ?? "project",
+    });
     const plan = yield* plannedTargets(
       planMcpServerTargets({
-        groups: yield* resolveConfiguredMcpTargets({ ...args, scope: args.scope ?? "project" }),
+        groups,
         agentIds: args.agentIds,
         scope: args.scope ?? "project",
         serverName: args.serverName,
@@ -983,6 +1064,7 @@ export const syncPluginMcpServerToAgents = (args: SyncPluginMcpServerArgs) =>
       args.serverName,
       plan.writes,
       args,
+      observedConfig,
     );
     return args.agentIds.map((agentId) =>
       mcpAgentSyncOutcome(
@@ -1008,14 +1090,13 @@ export const syncManifestMcpServerToAgents = (
       (yield* decodeMcpServerManifestAt(
         path.join(args.canonicalPath, manifestFilenameForType("mcp-server")),
       ));
+    const { groups, observedConfig } = yield* resolveConfiguredMcpTargetAdmissions({
+      ...args,
+      scope: args.scope ?? "project",
+    });
     const plan = yield* plannedTargets(
       planMcpServerTargets({
-        groups: yield* resolveConfiguredMcpTargets({
-          nativeDirectoryInputs: args.nativeDirectoryInputs,
-          workspaceRoot: args.workspaceRoot,
-          agentIds: args.agentIds,
-          scope: args.scope ?? "project",
-        }),
+        groups,
         agentIds: args.agentIds,
         scope: args.scope ?? "project",
         serverName: args.serverName,
@@ -1030,6 +1111,7 @@ export const syncManifestMcpServerToAgents = (
       args.serverName,
       plan.writes,
       args,
+      observedConfig,
     );
     return args.agentIds.map((agentId): McpServerSyncOutcome => {
       const outcome = mcpAgentSyncOutcome(
@@ -1060,7 +1142,7 @@ export const previewMcpServerWithdrawal = (
       scope: observed.scope,
       disableOnly: true,
     };
-    const prepared = yield* prepareMcpRemovals(observed.agentIds, args, observed.targets);
+    const { prepared } = yield* prepareMcpRemovals(observed.agentIds, args, observed.targets);
     const plans = yield* planPreparedMcpRemovals(prepared, args, observed.serverName);
     return yield* applyMcpRemovals(observed.agentIds, plans, true);
   });
@@ -1078,6 +1160,15 @@ export interface McpServerRemovals {
   >;
 }
 
+const withdrawalArgs = (
+  args: Omit<RemoveMcpServerArgs, "serverName" | "dryRun">,
+): McpRemovalArgs => ({
+  nativeDirectoryInputs: args.nativeDirectoryInputs,
+  workspaceRoot: args.workspaceRoot,
+  scope: args.scope ?? "project",
+  disableOnly: args.disableOnly ?? false,
+});
+
 /**
  * Resolve and check the configured containers of one owner's withdrawals
  * once, then withdraw each selected entry from them in turn. Each withdrawal
@@ -1090,13 +1181,8 @@ export const prepareMcpServerRemovals = (
   args: Omit<RemoveMcpServerArgs, "serverName" | "dryRun">,
 ): Effect.Effect<McpServerRemovals, CodingAgentFailure, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
-    const removalArgs: McpRemovalArgs = {
-      nativeDirectoryInputs: args.nativeDirectoryInputs,
-      workspaceRoot: args.workspaceRoot,
-      scope: args.scope ?? "project",
-      disableOnly: args.disableOnly ?? false,
-    };
-    const prepared = yield* prepareMcpRemovals(agentIds, removalArgs);
+    const removalArgs = withdrawalArgs(args);
+    const { prepared } = yield* prepareMcpRemovals(agentIds, removalArgs);
     return {
       remove: (serverName, options) =>
         Effect.gen(function* () {
@@ -1115,6 +1201,9 @@ export const removeMcpServerFromAgents = (
   CodingAgentFailure,
   FileSystem.FileSystem | Path.Path | NativeWriteAuthority
 > =>
-  Effect.flatMap(prepareMcpServerRemovals(agentIds, args), (removals) =>
-    removals.remove(args.serverName, { dryRun: args.dryRun === true }),
-  );
+  Effect.gen(function* () {
+    const selected = withdrawalArgs(args);
+    const { prepared, containers } = yield* prepareMcpRemovals(agentIds, selected);
+    const plans = yield* planPreparedMcpRemovals(prepared, selected, args.serverName, containers);
+    return yield* applyMcpRemovals(agentIds, plans, args.dryRun === true);
+  });

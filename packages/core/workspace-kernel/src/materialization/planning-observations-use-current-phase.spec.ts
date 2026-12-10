@@ -19,7 +19,7 @@ import {
   SettingsReader,
   WorkspaceLocation,
   WorkspaceRecords,
-  withWorkspaceObservationReadView,
+  workspaceQuery,
 } from "../workspace-state/index.js";
 import { makeBaseManagerMembers } from "./index.js";
 import { WorkspaceStateLive, layer as WorkspaceLive } from "../workspace-state/live.js";
@@ -75,17 +75,15 @@ it.effect(
       const participant: ProjectionParticipant = {
         units: [],
         projectionPlans: (options) =>
-          withWorkspaceObservationReadView(
-            Effect.gen(function* () {
-              suppliedGraphs.push(options);
-              yield* (yield* LockfileReader).lockfile.pipe(Effect.orDie);
-              yield* (yield* DesiredStateReader).graph().pipe(Effect.orDie);
-              seen.push(
-                yield* (yield* FileSystem.FileSystem).readFileString(marker).pipe(Effect.orDie),
-              );
-              return [];
-            }),
-          ).pipe(Effect.orDie),
+          Effect.gen(function* () {
+            suppliedGraphs.push(options);
+            yield* (yield* LockfileReader).lockfile.pipe(Effect.orDie);
+            yield* (yield* DesiredStateReader).graph().pipe(Effect.orDie);
+            seen.push(
+              yield* (yield* FileSystem.FileSystem).readFileString(marker).pipe(Effect.orDie),
+            );
+            return [];
+          }).pipe(Effect.orDie),
       };
       const state = WorkspaceStateLive({
         projectRoot: decodeAbsolutePathSync(root),
@@ -121,7 +119,7 @@ it.effect(
           );
         expect(yield* sourceNames(liveSettings)).toContain("original");
         spans.length = 0; // Workspace construction is a separate validation obligation.
-        yield* withWorkspaceObservationReadView(
+        yield* workspaceQuery(
           Effect.gen(function* () {
             yield* (yield* LockfileReader).lockfile;
             yield* (yield* DesiredStateReader).graph();
@@ -144,16 +142,17 @@ it.effect(
         expect(spans.filter((span) => span.name === "axm.parse.lockfile")).toHaveLength(1);
         expect(spans.filter((span) => span.name === "DesiredStateReader.evaluate")).toHaveLength(1);
         expect(yield* sourceNames(liveSettings)).toContain("edited");
-        yield* withWorkspaceObservationReadView(
+        yield* workspaceQuery(
           Effect.gen(function* () {
             expect(yield* sourceNames(yield* SettingsReader)).toContain("edited");
             yield* facts.projectionFacts;
           }),
         );
         expect(seen).toEqual(["original", "original", "external edit", "external edit"]);
-        expect(spans.filter((span) => span.name === "axm.parse.lockfile")).toHaveLength(2);
+        // The new phase evaluates the changed graph while the identical TOML still has one parse.
+        expect(spans.filter((span) => span.name === "axm.parse.lockfile")).toHaveLength(1);
         expect(spans.filter((span) => span.name === "DesiredStateReader.evaluate")).toHaveLength(2);
-        yield* withWorkspaceObservationReadView(
+        yield* workspaceQuery(
           Effect.gen(function* () {
             const proposed = yield* (yield* DesiredStateReader).graph();
             yield* facts.projectionFactsForGraph(proposed);
@@ -163,6 +162,12 @@ it.effect(
             ]);
           }),
         );
+        yield* fs.writeFileString(`${root}/axm.lock`, "invalid = [");
+        const invalid = yield* workspaceQuery(
+          Effect.flatMap(LockfileReader, (locks) => locks.lockfile),
+        ).pipe(Effect.flip);
+        expect(invalid._tag).toBe("LockfileParseError");
+        expect(spans.filter((span) => span.name === "axm.parse.lockfile")).toHaveLength(2);
       }).pipe(
         Effect.provide(
           layer.pipe(
@@ -209,7 +214,7 @@ it.effect(
       expect(Context.get(first, SettingsReader)).toBe(Context.get(repeated, SettingsReader));
       expect((yield* Context.get(first, SettingsReader).settings).agents).toEqual(["codex"]);
       expect((yield* Context.get(second, SettingsReader).settings).agents).toEqual(["claude-code"]);
-      const readInPhase = withWorkspaceObservationReadView(
+      const readInPhase = workspaceQuery(
         Effect.gen(function* () {
           return yield* (yield* SettingsReader).settings;
         }),

@@ -28,11 +28,11 @@ import {
 } from "@agentxm/extension-model/unstable/extensions";
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import type { SourceHash } from "@agentxm/extension-model/unstable/sources/source-hash";
-import type { ExtensionManifest } from "@agentxm/extension-content";
 import {
   contributorSetBlockers,
   contributorSetComplete,
-  CurrentWorkspaceReadPhase,
+  currentWorkspaceReadPhase,
+  type WorkspaceReadPhase,
   desiredStateProblemsText,
   observeCanonicalExtensionCapturing,
   unresolvedPackRoutesText,
@@ -101,7 +101,7 @@ export const requireCompleteContributors = (
  * observation read phase, through that phase's own observation port.
  */
 export interface CanonicalObservationHandoff {
-  readonly phase: NonNullable<Context.Service.Shape<typeof CurrentWorkspaceReadPhase>>;
+  readonly phase: WorkspaceReadPhase;
   readonly fileSystem: FileSystem.FileSystem;
   /**
    * The observation of exactly this desired node object, with the accepted
@@ -112,21 +112,6 @@ export interface CanonicalObservationHandoff {
     readonly layout: WorkspaceLayout;
     readonly observation: CanonicalObservation;
     readonly manifest: Option.Option<CapturedManifest>;
-  }>;
-  /**
-   * The resolution the caller settled, through the same port in the same
-   * phase, of the workspace-authored package of `type` named `name` under
-   * exactly `layout`: the package root it resolved, its deep-frozen manifest
-   * decode, and its package content hash. `None` when it settled none.
-   */
-  readonly authoredPackage?: (args: {
-    readonly type: ExtensionType;
-    readonly name: string;
-    readonly layout: WorkspaceLayout;
-  }) => Option.Option<{
-    readonly root: string;
-    readonly manifest: ExtensionManifest;
-    readonly hash: SourceHash;
   }>;
 }
 
@@ -145,7 +130,7 @@ export const CurrentCanonicalObservationHandoff = Context.Reference<
 const currentHandoff = Effect.gen(function* () {
   const handoff = yield* CurrentCanonicalObservationHandoff;
   if (handoff === undefined) return Option.none<CanonicalObservationHandoff>();
-  const phase = yield* CurrentWorkspaceReadPhase;
+  const phase = yield* currentWorkspaceReadPhase;
   const fileSystem = yield* FileSystem.FileSystem;
   return phase === undefined ||
     phase !== handoff.phase ||
@@ -156,94 +141,6 @@ const currentHandoff = Effect.gen(function* () {
     ? Option.none<CanonicalObservationHandoff>()
     : Option.some(handoff);
 });
-
-/**
- * The handed-over resolution of the workspace-authored package of `type`
- * named `name` under exactly `layout`, gated as `handedOverCanonicalObservation`
- * gates observations. Anything else resolves the package for itself.
- */
-export const handedOverAuthoredPackage = (args: {
-  readonly type: ExtensionType;
-  readonly name: string;
-  readonly layout: WorkspaceLayout;
-}) =>
-  Effect.map(currentHandoff, (current) =>
-    Option.flatMap(current, (handoff) =>
-      handoff.authoredPackage === undefined ? Option.none() : handoff.authoredPackage(args),
-    ),
-  );
-
-/** A package content hash for exactly one package root, as contributor selection takes it. */
-interface PreparedPackageContentHash {
-  readonly packageRoot: string;
-  readonly contentHash: string;
-}
-
-/**
- * A read-only view of `entries` that answers only while `isActive` holds and
- * is empty once it does not, so a lookup after the phase ended finds nothing.
- */
-const answeringWhileActive = (
-  entries: ReadonlyMap<string, PreparedPackageContentHash>,
-  isActive: () => boolean,
-): ReadonlyMap<string, PreparedPackageContentHash> => {
-  const none: ReadonlyMap<string, PreparedPackageContentHash> = new Map();
-  const current = () => (isActive() ? entries : none);
-  const view: ReadonlyMap<string, PreparedPackageContentHash> = {
-    get size() {
-      return current().size;
-    },
-    get: (key) => current().get(key),
-    has: (key) => current().has(key),
-    forEach: (callback, thisArg) => {
-      current().forEach((value, key) => {
-        callback.call(thisArg, value, key, view);
-      });
-    },
-    entries: () => current().entries(),
-    keys: () => current().keys(),
-    values: () => current().values(),
-    [Symbol.iterator]: () => current()[Symbol.iterator](),
-  };
-  return Object.freeze(view);
-};
-
-/**
- * Package content hashes, by name, of the handed-over resolutions of the
- * workspace-authored packages of `type` that `names` lists, under exactly
- * `layout`, gated as `handedOverAuthoredPackage` gates one resolution. Each
- * lookup in the result answers only while the handoff's phase is still
- * active, so a selection that looks a name up after the phase ended hashes
- * the package for itself. `names` runs only while a handoff is current, and
- * every call builds its own map; `None` when nothing is handed over.
- */
-export const handedOverAuthoredContentHashes = <R>(args: {
-  readonly type: ExtensionType;
-  readonly layout: WorkspaceLayout;
-  readonly names: Effect.Effect<ReadonlyArray<string>, never, R>;
-}) =>
-  Effect.gen(function* () {
-    const current = yield* currentHandoff;
-    if (Option.isNone(current) || current.value.authoredPackage === undefined)
-      return Option.none<ReadonlyMap<string, PreparedPackageContentHash>>();
-    const handoff = current.value;
-    const entries = new Map<string, PreparedPackageContentHash>();
-    for (const name of yield* args.names) {
-      const authored = yield* handedOverAuthoredPackage({
-        type: args.type,
-        name,
-        layout: args.layout,
-      });
-      if (Option.isSome(authored))
-        entries.set(
-          name,
-          Object.freeze({ packageRoot: authored.value.root, contentHash: authored.value.hash }),
-        );
-    }
-    return entries.size === 0
-      ? Option.none<ReadonlyMap<string, PreparedPackageContentHash>>()
-      : Option.some(answeringWhileActive(entries, handoff.phase.isActive));
-  });
 
 /**
  * The handed-over observation of `node`, only while the phase it was made in

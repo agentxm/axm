@@ -10,6 +10,7 @@ import {
   EXTENSION_TYPE_TABLE,
   toExtensionType,
   type ExtensionTypePlural,
+  type ExtensionType,
 } from "@agentxm/extension-model/unstable/extensions/common";
 import { decodeHandleSync, type Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import type {
@@ -138,6 +139,13 @@ export const acquiredExtensionDisplayPath = (
   }
   return `${root.slice(0, rootEnd)}/${Result.getOrThrow(acquiredPackageRelativePath(source, type, name))}`;
 };
+
+/** Directory that establishes a canonical occurrence for the workspace inventory. */
+export const canonicalSubjectDirectory = (
+  join: (...parts: string[]) => string,
+  root: string,
+  type: ExtensionType,
+) => (type === "pack" || type === "subagent" || type === "mcp-server" ? root : join(root, "src"));
 
 const extensionPathsAt = (
   join: (...paths: string[]) => string,

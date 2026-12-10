@@ -1,3 +1,4 @@
+import { makeWorkspaceObservation, retainWorkspaceRead } from "../../operations/index.js";
 import { annotateWork, withWork } from "@agentxm/host-primitives/work-observation";
 /**
  * Content hashing for installed extension packages.
@@ -11,8 +12,11 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import type { PlatformError } from "effect/PlatformError";
 import { PackageContentHashFailed } from "./errors.js";
-import { computeSourceHash } from "./rendered-files.js";
+import { makeSelectedSourceHash } from "./rendered-files.js";
 import type { SourceHash } from "@agentxm/extension-model/unstable/sources/source-hash";
+
+/** The advisory format hashes the hexadecimal digest of its entry frames. */
+export const hashPackageFrames = makeSelectedSourceHash();
 
 /** One entry frame of the package content hash: kind, path and byte length, then the bytes. */
 export const framePackageContentEntry = (
@@ -55,6 +59,8 @@ export const computePackageContentHash = (
   packageDir: string,
   options?: {
     readonly rootFile?: { readonly name: string; readonly bytes: Uint8Array };
+    /** Bytes of exact root-relative regular files observed by the current publication. */
+    readonly regularFiles?: ReadonlyMap<string, Uint8Array>;
     readonly decodeText?: {
       readonly entries: ReadonlyArray<string>;
       readonly receive: (relative: string, text: string) => void;
@@ -93,7 +99,7 @@ export const computePackageContentHash = (
             const bytes =
               rootFile !== undefined && prefix === "" && entry === rootFile.name
                 ? rootFile.bytes
-                : yield* fs.readFile(absolute);
+                : (options?.regularFiles?.get(relative) ?? (yield* fs.readFile(absolute)));
             frame(`file:${info.mode & 0o111}`, relative, bytes);
             if (decoded.has(relative))
               options?.decodeText?.receive(relative, new TextDecoder().decode(bytes));
@@ -110,8 +116,43 @@ export const computePackageContentHash = (
         ),
       ),
     );
-    return yield* computeSourceHash(hash.digest("hex"));
+    return yield* hashPackageFrames(hash.digest("hex"));
   }).pipe(
     Effect.mapError((cause) => new PackageContentHashFailed({ packageDir, cause })),
     (effect) => withWork("axm.hash.package", effect),
   );
+
+// The selected reader is lazy. A strict walk that already owns the complete
+// bytes can supply it even when the first digest consumer arrives later.
+const packageHashReaders = makeWorkspaceObservation<
+  Effect.Effect<SourceHash, PackageContentHashFailed>,
+  never
+>();
+
+/** Observe a package's advisory digest once for an unchanged workspace segment. */
+export const observePackageContentHash = (directory: string) =>
+  Effect.flatten(
+    packageHashReaders(
+      directory,
+      Effect.gen(function* () {
+        const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+        return yield* Effect.cached(
+          computePackageContentHash(directory).pipe(Effect.provideContext(context)),
+        );
+      }),
+    ),
+  );
+
+/** Offer a complete strict walk's retained frames as the advisory reader for this segment.
+ * The returned digest always describes the captured bytes, even after the segment retires.
+ */
+export const capturedPackageContentHash = (directory: string, frame: Effect.Effect<SourceHash>) =>
+  Effect.gen(function* () {
+    const captured = yield* Effect.cached(frame);
+    return yield* retainWorkspaceRead(
+      packageHashReaders(directory, Effect.succeed(captured)).pipe(
+        Effect.map((read) => read.pipe(Effect.catch(() => captured))),
+      ),
+      captured,
+    );
+  });

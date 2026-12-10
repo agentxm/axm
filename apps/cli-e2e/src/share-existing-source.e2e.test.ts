@@ -48,3 +48,55 @@ describe("Sharing an existing source", () => {
     }
   });
 });
+
+it("shares the selected ecosystem's metadata pinned to the tag at HEAD", async () => {
+  const fixture = makeEnvironmentProcessFixture();
+  try {
+    const root = fixture.invoking;
+    const pkg = path.join(root, "skills/review");
+    const url = pathToFileURL(root).href;
+    fs.mkdirSync(pkg, { recursive: true });
+    fs.writeFileSync(
+      path.join(pkg, "skill.json"),
+      JSON.stringify({ owner: "@acme", name: "review", type: "skill", version: "1.0.0" }),
+    );
+    fixture.writeProjectSettings({ owner: "@acme", skills: { review: "workspace" }, agents: [] });
+    for (const args of [
+      ["init", "--quiet", "--initial-branch=main"],
+      ["config", "user.name", "Fixture"],
+      ["config", "user.email", "test@example.invalid"],
+      ["add", "."],
+      ["commit", "--quiet", "-m", "fixture"],
+      ["tag", "v1.2.3"],
+      ["remote", "add", "origin", url],
+    ]) {
+      execFileSync("git", args, { cwd: root, stdio: "ignore" });
+    }
+    for (const [ecosystem, location] of [
+      ["npm", "package.json"],
+      ["jsr", "deno.json"],
+    ] as const) {
+      const output = await fixture.run([
+        "share",
+        "--ecosystem",
+        ecosystem,
+        "--json",
+        "--non-interactive",
+      ]);
+      expect(output.exitCode, output.stdout + output.stderr).toBe(0);
+      const metadata = JSON.parse(output.stdout).result.packageMetadata;
+      expect(metadata).toMatchObject({ ecosystem, location, tag: "v1.2.3" });
+      expect(JSON.parse(metadata.content)).toEqual({
+        agentExtensions: [
+          { ref: "@acme/skills/review", source: { type: "git", url, revision: "v1.2.3" } },
+        ],
+      });
+      expect(fs.existsSync(path.join(root, location))).toBe(false);
+    }
+    expect(execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" })).toBe(
+      "",
+    );
+  } finally {
+    fixture.cleanup();
+  }
+});

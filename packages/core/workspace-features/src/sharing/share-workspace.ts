@@ -12,7 +12,7 @@ import {
   toExtensionTypePlural,
 } from "@agentxm/extension-model/unstable/extensions";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
-import { WorkspaceLocation } from "@agentxm/workspace-kernel/workspace-state";
+import { workspaceQuery, WorkspaceLocation } from "@agentxm/workspace-kernel/workspace-state";
 import {
   discoverExtensionPackages,
   getExactTag,
@@ -258,145 +258,156 @@ const sourceLocator = (
 };
 
 export const ShareWorkspace = {
-  query: Effect.fn("ShareWorkspace.query")(function* (options?: {
-    readonly ecosystem?: PackageMetadataEcosystem;
-  }) {
-    const location = yield* WorkspaceLocation;
-    const path = yield* Path.Path;
-    const repositoryRoot = yield* detectGitRoot(location.baseDir).pipe(
-      Effect.flatMap(
-        Option.match({
-          onNone: () =>
-            Effect.fail(
-              new ShareFailed({
-                category: "validation",
-                detail: "Cannot share this workspace because it is not inside a Git repository.",
+  query: Effect.fn("ShareWorkspace.query")(
+    (options?: { readonly ecosystem?: PackageMetadataEcosystem }) =>
+      workspaceQuery(
+        Effect.gen(function* () {
+          const location = yield* WorkspaceLocation;
+          const path = yield* Path.Path;
+          const repositoryRoot = yield* detectGitRoot(location.baseDir).pipe(
+            Effect.flatMap(
+              Option.match({
+                onNone: () =>
+                  Effect.fail(
+                    new ShareFailed({
+                      category: "validation",
+                      detail:
+                        "Cannot share this workspace because it is not inside a Git repository.",
+                    }),
+                  ),
+                onSome: Effect.succeed,
               }),
             ),
-          onSome: Effect.succeed,
-        }),
-      ),
-    );
-    const origin = yield* getRemoteUrl(repositoryRoot, "origin").pipe(
-      Effect.flatMap(
-        Option.match({
-          onNone: () =>
-            Effect.fail(
-              new ShareFailed({
-                category: "validation",
-                detail:
-                  "Cannot share this workspace because its Git repository has no origin remote.",
+          );
+          const origin = yield* getRemoteUrl(repositoryRoot, "origin").pipe(
+            Effect.flatMap(
+              Option.match({
+                onNone: () =>
+                  Effect.fail(
+                    new ShareFailed({
+                      category: "validation",
+                      detail:
+                        "Cannot share this workspace because its Git repository has no origin remote.",
+                    }),
+                  ),
+                onSome: Effect.succeed,
               }),
             ),
-          onSome: Effect.succeed,
-        }),
-      ),
-    );
+          );
 
-    // A workspace shares what it authors, not the copies it holds from other publishers.
-    const discovered = (yield* discoverExtensionPackages(location.baseDir, {
-      names: [],
-      owner: Option.none(),
-      type: "*",
-    })).filter((candidate) => candidate.standing === "offered");
-    const extensions = discovered.map((candidate): SharedExtension => {
-      const type = candidate.kind === "manifest" ? candidate.identity.type : "skill";
-      const name = candidate.kind === "manifest" ? candidate.identity.name : candidate.name;
-      return {
-        type,
-        name,
-        selector:
-          candidate.kind === "manifest"
-            ? name
-            : candidate.sourcePath === "."
-              ? name
-              : candidate.sourcePath,
-      };
-    });
-    extensions.sort((left, right) => {
-      const typeOrder = extensionTypes.indexOf(left.type) - extensionTypes.indexOf(right.type);
-      return typeOrder === 0 ? left.name.localeCompare(right.name) : typeOrder;
-    });
-    if (extensions.length === 0) {
-      return yield* new ShareFailed({
-        category: "validation",
-        detail: "This workspace has no distributable authored extensions to share.",
-      });
-    }
+          // A workspace shares what it authors, not the copies it holds from other publishers.
+          const discovered = (yield* discoverExtensionPackages(location.baseDir, {
+            names: [],
+            owner: Option.none(),
+            type: "*",
+          })).filter((candidate) => candidate.standing === "offered");
+          const extensions = discovered.map((candidate): SharedExtension => {
+            const type = candidate.kind === "manifest" ? candidate.identity.type : "skill";
+            const name = candidate.kind === "manifest" ? candidate.identity.name : candidate.name;
+            return {
+              type,
+              name,
+              selector:
+                candidate.kind === "manifest"
+                  ? name
+                  : candidate.sourcePath === "."
+                    ? name
+                    : candidate.sourcePath,
+            };
+          });
+          extensions.sort((left, right) => {
+            const typeOrder =
+              extensionTypes.indexOf(left.type) - extensionTypes.indexOf(right.type);
+            return typeOrder === 0 ? left.name.localeCompare(right.name) : typeOrder;
+          });
+          if (extensions.length === 0) {
+            return yield* new ShareFailed({
+              category: "validation",
+              detail: "This workspace has no distributable authored extensions to share.",
+            });
+          }
 
-    const locator = sourceLocator(origin, repositoryRoot, location.baseDir, path);
-    const installCommand = renderCommandInvocation({
-      command: ["install"],
-      arguments: [
-        ...extensions.map((extension) =>
-          recoveryOption(selectorFlag[extension.type], publicRecoveryValue(extension.selector)),
-        ),
-        recoveryPositional(credentialFreeLocatorRecoveryValue(locator)),
-      ],
-    });
-    if (installCommand === undefined) {
-      return yield* new ShareFailed({
-        category: "validation",
-        detail:
-          "Cannot print a share command because the origin URL contains protected credential material.",
-      });
-    }
-    const availability = yield* listRemoteRefs(origin).pipe(
-      Effect.as("available" as const),
-      Effect.catch(() => Effect.succeed("unavailable" as const)),
-    );
-    let packageMetadata: ShareWorkspaceDocument["packageMetadata"];
-    if (options?.ecosystem !== undefined) {
-      const tag = yield* getExactTag(repositoryRoot).pipe(
-        Effect.flatMap(
-          Option.match({
-            onNone: () =>
-              Effect.fail(
-                new ShareFailed({
-                  category: "validation",
-                  detail: "Package metadata requires the checkout to have exactly one tag at HEAD.",
+          const locator = sourceLocator(origin, repositoryRoot, location.baseDir, path);
+          const installCommand = renderCommandInvocation({
+            command: ["install"],
+            arguments: [
+              ...extensions.map((extension) =>
+                recoveryOption(
+                  selectorFlag[extension.type],
+                  publicRecoveryValue(extension.selector),
+                ),
+              ),
+              recoveryPositional(credentialFreeLocatorRecoveryValue(locator)),
+            ],
+          });
+          if (installCommand === undefined) {
+            return yield* new ShareFailed({
+              category: "validation",
+              detail:
+                "Cannot print a share command because the origin URL contains protected credential material.",
+            });
+          }
+          const availability = yield* listRemoteRefs(origin).pipe(
+            Effect.as("available" as const),
+            Effect.catch(() => Effect.succeed("unavailable" as const)),
+          );
+          let packageMetadata: ShareWorkspaceDocument["packageMetadata"];
+          if (options?.ecosystem !== undefined) {
+            const tag = yield* getExactTag(repositoryRoot).pipe(
+              Effect.flatMap(
+                Option.match({
+                  onNone: () =>
+                    Effect.fail(
+                      new ShareFailed({
+                        category: "validation",
+                        detail:
+                          "Package metadata requires the checkout to have exactly one tag at HEAD.",
+                      }),
+                    ),
+                  onSome: Effect.succeed,
                 }),
               ),
-            onSome: Effect.succeed,
-          }),
-        ),
-      );
-      const relative = path.relative(repositoryRoot, location.baseDir);
-      const recommendationEntries = discovered.flatMap(
-        (candidate): ReadonlyArray<RecommendationEntry> => {
-          if (candidate.kind !== "manifest") return [];
-          return [
-            {
-              ref: `${candidate.identity.owner}/${toExtensionTypePlural(candidate.identity.type)}/${candidate.identity.name}`,
-              source: {
-                type: "git",
-                url: origin,
-                ...(relative.length === 0
-                  ? {}
-                  : { path: path.sep === "/" ? relative : relative.split(path.sep).join("/") }),
-                revision: tag,
+            );
+            const relative = path.relative(repositoryRoot, location.baseDir);
+            const recommendationEntries = discovered.flatMap(
+              (candidate): ReadonlyArray<RecommendationEntry> => {
+                if (candidate.kind !== "manifest") return [];
+                return [
+                  {
+                    ref: `${candidate.identity.owner}/${toExtensionTypePlural(candidate.identity.type)}/${candidate.identity.name}`,
+                    source: {
+                      type: "git",
+                      url: origin,
+                      ...(relative.length === 0
+                        ? {}
+                        : {
+                            path: path.sep === "/" ? relative : relative.split(path.sep).join("/"),
+                          }),
+                      revision: tag,
+                    },
+                  },
+                ];
               },
-            },
-          ];
-        },
-      );
-      if (recommendationEntries.length !== discovered.length) {
-        return yield* new ShareFailed({
-          category: "validation",
-          detail:
-            "Package metadata requires a qualified manifest identity for every shared extension.",
-        });
-      }
-      packageMetadata = renderPackageMetadata(options.ecosystem, recommendationEntries, tag);
-    }
-    return {
-      command: "share",
-      origin,
-      locator,
-      availability,
-      extensions,
-      installCommand,
-      ...(packageMetadata === undefined ? {} : { packageMetadata }),
-    } satisfies ShareWorkspaceDocument;
-  }),
+            );
+            if (recommendationEntries.length !== discovered.length) {
+              return yield* new ShareFailed({
+                category: "validation",
+                detail:
+                  "Package metadata requires a qualified manifest identity for every shared extension.",
+              });
+            }
+            packageMetadata = renderPackageMetadata(options.ecosystem, recommendationEntries, tag);
+          }
+          return {
+            command: "share",
+            origin,
+            locator,
+            availability,
+            extensions,
+            installCommand,
+            ...(packageMetadata === undefined ? {} : { packageMetadata }),
+          } satisfies ShareWorkspaceDocument;
+        }),
+      ),
+  ),
 };

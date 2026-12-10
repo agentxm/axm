@@ -29,6 +29,7 @@ import {
 import { McpSourceKey } from "../../workspace/mcp-source-identity.js";
 import * as SchemaIssue from "effect/SchemaIssue";
 import * as SchemaTransformation from "effect/SchemaTransformation";
+import * as SchemaGetter from "effect/SchemaGetter";
 import { HandleSchema } from "@agentxm/extension-model/unstable/extensions";
 import {
   RegistryEndpointFromString,
@@ -1046,13 +1047,13 @@ const normalizeLockfile = (view: Lockfile) =>
         invalidStoredLock("Two accepted MCP resolutions select one package component"),
       );
     const projections = normalizeProjections(view.projections);
-    return yield* Schema.decodeUnknownEffect(Schema.toType(StoredLockfileSchema))({
+    return {
       version: LOCKFILE_VERSION,
       ...(packages.length === 0 ? {} : { package: packages }),
       ...tables,
       ...(mcpRows.length === 0 ? {} : { mcp: mcpRows }),
       ...(projections === undefined ? {} : { projections }),
-    }).pipe(Effect.mapError((error) => error.issue));
+    };
   });
 
 const joinPackageComponent = (root: string, component: string): string =>
@@ -1291,22 +1292,25 @@ const expandLockfile = (stored: StoredLockfile) =>
           invalidStoredLock("Only a Pack's retained package may carry a Pack declaration"),
         );
     }
-    return yield* Schema.decodeUnknownEffect(Schema.toType(LockfileViewSchema))({
+    return {
       lockfileVersion: LOCKFILE_VERSION,
       ...maps,
       ...(stored.projections === undefined ? {} : { projections: stored.projections }),
-    }).pipe(Effect.mapError((error) => error.issue));
+    };
   });
 
 /** The `axm.lock` codec: the stored TOML data model decoded to the joined view. */
 export const LockfileSchema = StoredLockfileSchema.pipe(
-  Schema.decodeTo(
-    Schema.toType(LockfileViewSchema),
-    SchemaTransformation.transformEffect({
-      decode: expandLockfile,
-      encode: normalizeLockfile,
-    }),
-  ),
+  // Both directions build an untrusted intermediate. The destination schema
+  // validates it once, including Pack declaration consistency on the joined view.
+  Schema.decodeTo(Schema.Unknown, {
+    decode: SchemaGetter.transformEffect(expandLockfile),
+    encode: SchemaGetter.passthrough({ strict: false }),
+  }),
+  Schema.decodeTo(Schema.toType(LockfileViewSchema), {
+    decode: SchemaGetter.passthrough({ strict: false }),
+    encode: SchemaGetter.transformEffect(normalizeLockfile),
+  }),
 ).annotate({
   identifier: "Lockfile",
   title: "AXM Lockfile",

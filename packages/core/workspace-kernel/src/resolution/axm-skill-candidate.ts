@@ -1,7 +1,9 @@
+import type { WalkedFileText } from "../workspace-state/index.js";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import type { PlatformError } from "effect/PlatformError";
 import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import {
@@ -16,25 +18,22 @@ import {
   type AxmSkillCompatibilityCandidate,
 } from "@agentxm/cli-maintenance/official-skill/domain";
 import type { SkillExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/skill";
-import { parseSkillMd } from "@agentxm/extension-content";
+import { readManifestJsonSyntax, readSkillMd } from "@agentxm/extension-content";
 import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
 
-const parseManifest = (content: Option.Option<string>) =>
-  Option.match(content, {
-    onNone: () => ({ official: false, version: null }),
-    onSome: (text) => {
-      try {
-        const value: unknown = JSON.parse(text);
-        if (!Predicate.isReadonlyObject(value)) return { official: false, version: null };
-        return {
-          official:
-            value["owner"] === "@agentxm" && value["type"] === "skill" && value["name"] === "axm",
-          version: typeof value["version"] === "string" ? value["version"] : null,
-        };
-      } catch {
-        return { official: false, version: null };
-      }
-    },
+const parseManifest = (content: Option.Option<string>, source: string) =>
+  Effect.gen(function* () {
+    const value = Option.isSome(content)
+      ? Option.getOrUndefined(
+          yield* readManifestJsonSyntax(content.value, source).pipe(Effect.option),
+        )
+      : undefined;
+    if (!Predicate.isReadonlyObject(value)) return { official: false, version: null };
+    return {
+      official:
+        value["owner"] === "@agentxm" && value["type"] === "skill" && value["name"] === "axm",
+      version: typeof value["version"] === "string" ? value["version"] : null,
+    };
   });
 
 const isKnownOfficialRef = (ref: SkillExtensionRef): boolean =>
@@ -59,44 +58,54 @@ export interface ValidateAxmSkillCandidateArgs {
   readonly ref: SkillExtensionRef;
   readonly packageRoot: string;
   readonly skillSourcePath: string;
+  readonly observedText?: WalkedFileText;
 }
 
-/** The candidate's manifest and SKILL.md, each read once. */
+/** The manifest determines whether compatibility needs the candidate's body. */
 const readAxmSkillCandidate = (args: ValidateAxmSkillCandidateArgs) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const skillMdPath = path.join(args.skillSourcePath, "SKILL.md");
-    const [manifestContent, skillMd] = yield* Effect.all([
-      fs
-        .readFileString(path.join(args.packageRoot, manifestFilenameForType("skill")))
-        .pipe(Effect.option),
-      fs.readFileString(skillMdPath).pipe(Effect.result),
-    ]);
-    return { manifestContent, skillMd: { path: skillMdPath, outcome: skillMd } };
+    const readText = (file: string) => {
+      const text = args.observedText?.text(file);
+      return text !== undefined && Option.isSome(text)
+        ? Effect.succeed(text.value)
+        : fs.readFileString(file);
+    };
+    const manifestPath = path.join(args.packageRoot, manifestFilenameForType("skill"));
+    const manifest = yield* readText(manifestPath).pipe(
+      Effect.option,
+      Effect.flatMap((content) => parseManifest(content, manifestPath)),
+    );
+    return {
+      official: isKnownOfficialRef(args.ref) || manifest.official,
+      version: manifest.version,
+      skillMd: Effect.suspend(() => readText(skillMdPath)).pipe(
+        Effect.result,
+        Effect.map((outcome) => ({ path: skillMdPath, outcome })),
+      ),
+    };
   });
 
-const evaluateAxmSkillCandidateRead = (
-  args: ValidateAxmSkillCandidateArgs,
-  read: Effect.Success<ReturnType<typeof readAxmSkillCandidate>>,
-): Effect.Effect<AxmSkillCompatibility | null, AxmSkillCompatibilityUnavailable> =>
+const evaluateOfficialSkill = (
+  ref: SkillExtensionRef,
+  version: string | null,
+  skillMd: { readonly path: string; readonly outcome: Result.Result<string, PlatformError> },
+): Effect.Effect<AxmSkillCompatibility, AxmSkillCompatibilityUnavailable> =>
   Effect.gen(function* () {
-    const manifest = parseManifest(read.manifestContent);
-    if (!isKnownOfficialRef(args.ref) && !manifest.official) return null;
-
-    const skillContent = Result.getSuccess(read.skillMd.outcome);
-    const parsedSkill = Option.flatMap(skillContent, (content) => parseSkillMd(content, "axm"));
+    const skillContent = Result.getSuccess(skillMd.outcome);
+    const parsedSkill = Option.isSome(skillContent)
+      ? yield* readSkillMd(skillContent.value, "axm", skillMd.path)
+      : Option.none();
     const candidate = {
-      manifestVersion: manifest.version,
+      manifestVersion: version,
       metadata: Option.match(parsedSkill, {
         onNone: () => null,
         onSome: (skill) => Option.getOrNull(skill.metadata),
       }),
-      source: sourceForRef(args.ref),
-      authority:
-        args.ref.refType === "registry" || args.ref.refType === "workspace"
-          ? args.ref.refType
-          : null,
+      source: sourceForRef(ref),
+      authority: ref.refType === "registry" || ref.refType === "workspace" ? ref.refType : null,
     } satisfies AxmSkillCompatibilityCandidate;
     const policy = yield* Effect.serviceOption(AxmSkillCompatibilityPolicy);
     const result = Option.match(policy, {
@@ -117,9 +126,11 @@ export const evaluateAxmSkillCandidate = (
   AxmSkillCompatibilityUnavailable,
   FileSystem.FileSystem | Path.Path
 > =>
-  readAxmSkillCandidate(args).pipe(
-    Effect.flatMap((read) => evaluateAxmSkillCandidateRead(args, read)),
-  );
+  Effect.gen(function* () {
+    const candidate = yield* readAxmSkillCandidate(args);
+    if (!candidate.official) return null;
+    return yield* evaluateOfficialSkill(args.ref, candidate.version, yield* candidate.skillMd);
+  });
 
 const refuseIncompatible = (
   result: AxmSkillCompatibility | null,
@@ -145,9 +156,12 @@ export const validateAxmSkillCandidate = (
  */
 export const validateAxmSkillCandidateReadingSkillMd = (args: ValidateAxmSkillCandidateArgs) =>
   Effect.gen(function* () {
-    const read = yield* readAxmSkillCandidate(args);
-    const compatibility = yield* evaluateAxmSkillCandidateRead(args, read).pipe(
-      Effect.flatMap(refuseIncompatible),
-    );
-    return { compatibility, skillMd: read.skillMd };
+    const candidate = yield* readAxmSkillCandidate(args);
+    const skillMd = yield* candidate.skillMd;
+    const compatibility = candidate.official
+      ? yield* evaluateOfficialSkill(args.ref, candidate.version, skillMd).pipe(
+          Effect.flatMap(refuseIncompatible),
+        )
+      : null;
+    return { compatibility, skillMd };
   });

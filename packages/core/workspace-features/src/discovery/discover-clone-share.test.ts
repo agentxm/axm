@@ -9,7 +9,8 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import { makeRecordingFileSystem } from "@agentxm/test-support";
 
-import { discover } from "./discover.js";
+import { RegistryClientFactory } from "@agentxm/registry-client";
+import { DiscoverExtensions } from "./discover-extensions.js";
 import { makeRecordedRegistryPort, registryFactoryForClient } from "./test-helpers.js";
 import { makeDiscoveryProject } from "./testing.js";
 
@@ -74,14 +75,23 @@ const discoverFrom = (recommendations: ReadonlyArray<Recommendation>) => {
   return Effect.gen(function* () {
     const client = yield* registry.client;
     const recorder = makeRecordingFileSystem(yield* FileSystem.FileSystem);
-    const result = yield* discover(project.root, registryFactoryForClient(client)).pipe(
+    const result = yield* DiscoverExtensions.query({ projectDir: project.root }).pipe(
+      Effect.provideService(RegistryClientFactory, registryFactoryForClient(client)),
       Effect.provideService(FileSystem.FileSystem, recorder.fileSystem),
     );
     const clones = recorder.recording
       .calls({ method: "makeTempDirectory" })
-      .filter((call) => nodePath.basename(call.path).startsWith("axm-source-clone-"));
+      .filter((call) => nodePath.basename(call.path).startsWith("axm-source-discovery-"));
+    const resolved = (result.packages[0]?.extensions ?? []).map((entry) => [
+      entry.ref,
+      entry.resolved,
+    ]);
+    expect(
+      result.document.items[0]?.extensions.map((entry) => [entry.ref, entry.resolved]),
+    ).toEqual(resolved);
     return {
-      resolved: (result.packages[0]?.extensions ?? []).map((entry) => [entry.ref, entry.resolved]),
+      resolved,
+      registryRequests: registry.requests.length,
       clones: clones.length,
       retained: clones.filter((call) => fs.existsSync(call.path)).length,
     };
@@ -114,6 +124,7 @@ describe("Discover Git clone sharing", () => {
           ["@acme/skills/gamma", true],
           ["@acme/skills/gamma", false],
         ],
+        registryRequests: 0,
         clones: 2,
         retained: 0,
       });

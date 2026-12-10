@@ -12,8 +12,8 @@ import {
   SettingsReader,
   WorkspaceLocation,
   WorkspaceRecords,
+  workspaceReadPhaseFor,
   resolveConfiguredExtensionObservations,
-  withFreshWorkspaceObservationReadView,
   type ExtensionTarget,
   type DesiredStateGraph,
 } from "../workspace-state/index.js";
@@ -47,30 +47,32 @@ const observeNativeOutputs = (
         (subjects === undefined ||
           subjects.some((subject) => subject.type === node.type && subject.name === node.name)),
     );
+    const phase = yield* workspaceReadPhaseFor(location);
     const observed: NativeLocationOutcome[] = [];
     for (const type of new Set(nodes.map((node) => node.type))) {
-      const rows = yield* records.rows(type);
-      const names = new Set(nodes.filter((node) => node.type === type).map((node) => node.name));
-      if (rows.some((row) => names.has(row.name) && row.installed === null))
+      const names = nodes.filter((node) => node.type === type).map((node) => node.name);
+      const rows = (yield* Effect.forEach(names, (name) =>
+        records.installation(type, name),
+      )).filter((row) => row !== undefined);
+      if (rows.some((row) => row.installed === null))
         return yield* syncRefused({
           category: "conflict",
           detail: `Cannot verify installation presence for ${type}`,
         });
       const observations = yield* resolveConfiguredExtensionObservations(provider, {
-        ...(desiredGraph === undefined ? {} : { desiredGraph }),
+        desiredGraph: graph,
+        ...(phase === undefined ? {} : { readers: phase.readers }),
         type,
         state: "current",
         scope: location.scope,
         agentIds,
-        rows: rows
-          .filter((row) => names.has(row.name))
-          .map((row) => ({
-            name: row.name,
-            targetState: "enabled",
-            installed: row.installed === true,
-            paths: row.paths,
-            observedAgentIds: row.agents,
-          })),
+        rows: rows.map((row) => ({
+          name: row.name,
+          targetState: "enabled",
+          installed: row.installed === true,
+          paths: row.paths,
+          ...(row.agents === undefined ? {} : { observedAgentIds: row.agents }),
+        })),
       });
       for (const [name, facts] of observations) {
         if (
@@ -95,10 +97,15 @@ export const captureRequiredNativeOutputs = (
   options?: {
     readonly configuredAgents?: ReadonlyArray<string>;
     readonly planned?: ReadonlyArray<NativeLocationOutcome>;
+    readonly desiredGraph?: DesiredStateGraph;
   },
 ) =>
   Effect.gen(function* () {
-    const units = yield* observeNativeOutputs(subjects, options?.configuredAgents);
+    const units = yield* observeNativeOutputs(
+      subjects,
+      options?.configuredAgents,
+      options?.desiredGraph,
+    );
     if (options?.configuredAgents !== undefined) {
       const settings = yield* SettingsReader;
       const location = yield* WorkspaceLocation;
@@ -194,48 +201,46 @@ export const validateNativeOutputPostconditions = (
         (unit.configuredConsumers.length > 0 || unit.policyReasons.length > 0),
     );
     if (retained.length === 0 && required.length === 0) return;
-    yield* withFreshWorkspaceObservationReadView(
-      Effect.gen(function* () {
-        if (retained.length > 0) {
-          const location = yield* WorkspaceLocation;
-          yield* validateNativeRetentionWitnesses(retained, {
-            workspaceRoot: location.baseDir,
-            nativeDirectoryInputs: location.nativeDirectoryInputs,
-          });
-        }
-        if (required.length === 0) return;
-        const observed = yield* observeNativeOutputs(subjects, undefined, desiredGraph);
-        if (required.some((unit) => unit.policyReasons.includes("instruction-propagation"))) {
-          const settings = yield* SettingsReader;
-          const location = yield* WorkspaceLocation;
-          const agentIds = yield* settings.configuredAgents;
-          const config = yield* settings.instructionsConfig;
-          if (Option.isSome(config) && config.value !== false) {
-            const instructions = yield* observeInstructionProjection({
-              workspaceRoot: location.baseDir,
-              scope: location.scope,
-              nativeDirectoryInputs: location.nativeDirectoryInputs,
-              configuredAgents: agentIds,
-              config: resolveInstructionsConfig(config.value),
-              rows: yield* readInstructionRows,
-            });
-            observed.push(...instructions.nativeLocations);
-          }
-        }
-        const current = new Map(observed.map((unit) => [nativeUnitKey(unit), unit]));
-        for (const expected of required) {
-          const actual = current.get(nativeUnitKey(expected));
-          if (
-            (actual?.ownership !== "owned" && actual?.ownership !== "declared") ||
-            actual.state !== "unchanged"
-          )
-            return yield* syncRefused({
-              category: "conflict",
-              detail: `Required native output does not match desired content after reconciliation: ${expected.address.path}`,
-            });
-        }
-      }),
+    if (retained.length > 0) {
+      const location = yield* WorkspaceLocation;
+      yield* validateNativeRetentionWitnesses(retained, {
+        workspaceRoot: location.baseDir,
+        nativeDirectoryInputs: location.nativeDirectoryInputs,
+      });
+    }
+    if (required.length === 0) return;
+    const observed = yield* observeNativeOutputs(subjects, undefined, desiredGraph).pipe(
+      Effect.withSpan("axm.verify.required-native-outputs"),
     );
+    if (required.some((unit) => unit.policyReasons.includes("instruction-propagation"))) {
+      const settings = yield* SettingsReader;
+      const location = yield* WorkspaceLocation;
+      const agentIds = yield* settings.configuredAgents;
+      const config = yield* settings.instructionsConfig;
+      if (Option.isSome(config) && config.value !== false) {
+        const instructions = yield* observeInstructionProjection({
+          workspaceRoot: location.baseDir,
+          scope: location.scope,
+          nativeDirectoryInputs: location.nativeDirectoryInputs,
+          configuredAgents: agentIds,
+          config: resolveInstructionsConfig(config.value),
+          rows: yield* readInstructionRows,
+        });
+        observed.push(...instructions.nativeLocations);
+      }
+    }
+    const current = new Map(observed.map((unit) => [nativeUnitKey(unit), unit]));
+    for (const expected of required) {
+      const actual = current.get(nativeUnitKey(expected));
+      if (
+        (actual?.ownership !== "owned" && actual?.ownership !== "declared") ||
+        actual.state !== "unchanged"
+      )
+        return yield* syncRefused({
+          category: "conflict",
+          detail: `Required native output does not match desired content after reconciliation: ${expected.address.path}`,
+        });
+    }
   }).pipe(
     Effect.mapError((cause) =>
       cause instanceof OperationRefused

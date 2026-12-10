@@ -96,6 +96,7 @@ it.effect(
         realPath: (target) =>
           Ref.update(calls, (seen) => [...seen, target]).pipe(Effect.as(target)),
         stat: () => Effect.succeed(info),
+        lstat: () => Effect.succeed(info),
         exists: () => Effect.succeed(false),
         readLink: (target) =>
           Effect.fail(

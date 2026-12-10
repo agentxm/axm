@@ -18,6 +18,7 @@ import {
   recoverySwitch,
 } from "@agentxm/workspace-kernel/operations";
 
+import { prepareWorkspaceRead } from "@agentxm/workspace-kernel/workspace-state";
 import { Screen } from "../../screen/index.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
@@ -65,18 +66,22 @@ const handleMcpsImport = (args: McpsImportArgs) =>
     handleMcpsImportBody(args),
   );
 
-const handleMcpsImportBody = Effect.fn("Mcps.import")(function* (args: McpsImportArgs) {
+const prepareImport = Effect.fnUntraced(function* (args: McpsImportArgs) {
   const discovered = yield* AdoptMcpServers.discover([args.name]).pipe(
     Effect.mapError(failureToAppError),
   );
   const nonInteractive = !(yield* (yield* Screen).canAsk);
-  const candidate = yield* ImportNativeExtension.prepare({
+  return yield* ImportNativeExtension.prepare({
     type: "mcp-server",
     target: args.target,
     enable: args.enable,
     nonInteractive,
     discovery: discoveryFrom(discovered.preflight),
   }).pipe(Effect.mapError(failureToAppError));
+}, prepareWorkspaceRead("observations"));
+
+const handleMcpsImportBody = Effect.fn("Mcps.import")(function* (args: McpsImportArgs) {
+  const candidate = yield* prepareImport(args);
   const { execution, recovery } = yield* makePlanInvocation(
     { preview: args.preview },
     yield* makeConfirmationRecovery([

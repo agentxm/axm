@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type { SkillExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/skill";
-import { sourceRefContentKey } from "@agentxm/workspace-kernel/acquisition";
+import { observeSourceRefContentKey } from "@agentxm/workspace-kernel/acquisition";
 import { nativeUnitKey } from "@agentxm/workspace-kernel/locations";
 import type { OperationResolution, Plan } from "@agentxm/workspace-kernel/operations";
 import { toStepKey } from "@agentxm/workspace-kernel/reconciliation";
@@ -33,7 +33,7 @@ export const collectSkillAcquisitions = <R>(plan: Plan<R>, freshOnly: boolean) =
     // Retained local packages are read at their canonical location. Freshness
     // follows the accepted source identity, rather than that temporary read path.
     const acceptanceKey = (ref: SkillExtensionRef) =>
-      sourceRefContentKey(
+      observeSourceRefContentKey(
         ref.refType === "local"
           ? { ...ref, location: path.resolve(workspace.baseDir, ref.sourcePath ?? ref.source.path) }
           : ref,
@@ -48,12 +48,16 @@ export const collectSkillAcquisitions = <R>(plan: Plan<R>, freshOnly: boolean) =
           const retained = freshOnly
             ? yield* Effect.filter(skills, (ref) =>
                 acceptedLockedResolutionRef({ type: "skill", name: ref.name }).pipe(
-                  Effect.match({
-                    onFailure: () => false,
+                  Effect.matchEffect({
+                    onFailure: () => Effect.succeed(false),
                     onSuccess: (accepted) =>
-                      Option.isNone(accepted) ||
-                      (accepted.value.type === "skill" &&
-                        acceptanceKey(accepted.value) !== acceptanceKey(ref)),
+                      Effect.gen(function* () {
+                        return (
+                          Option.isNone(accepted) ||
+                          (accepted.value.type === "skill" &&
+                            (yield* acceptanceKey(accepted.value)) !== (yield* acceptanceKey(ref)))
+                        );
+                      }),
                   }),
                 ),
               )
@@ -103,7 +107,10 @@ export const settledSkillAcquisitions = (
             ["created", "updated", "unchanged", "retained"].includes(location.state),
         );
         if (usable.length === 0) continue;
-        const key = JSON.stringify([sourceRefContentKey(entry.ref), entry.ref.skill.name]);
+        const key = JSON.stringify([
+          yield* observeSourceRefContentKey(entry.ref),
+          entry.ref.skill.name,
+        ]);
         // A planned agent counts only when its exact native target is now usable.
         // Catalog potential readers do not prove an installation target.
         const targetAgents = (artifact.targets ?? []).flatMap((target) => {

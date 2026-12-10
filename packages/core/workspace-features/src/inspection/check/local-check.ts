@@ -12,14 +12,10 @@ import {
   desiredIdentityFqn,
   desiredStateProblemText,
   observeDesiredCanonical,
-  workspaceReadPhaseFor,
 } from "@agentxm/workspace-kernel/workspace-state";
 import {
   aggregateOwnershipUnits,
-  freezeProjectionFacts,
-  projectionParticipantSelectionKey,
   WorkspaceInvariantFacts,
-  type PreparedProjectionFacts,
 } from "@agentxm/workspace-kernel/projection";
 import {
   assessOfficialAxmSkill,
@@ -27,10 +23,8 @@ import {
 } from "@agentxm/workspace-kernel/resolution";
 import { AxmSkillCompatibilityPolicy } from "@agentxm/cli-maintenance/official-skill/application";
 import { LocalInspection } from "../show/local-inspection.js";
-import {
-  inspectionReadDiagnostics,
-  withLocalAssessmentReadView,
-} from "../show/content-read-view.js";
+import { workspaceContentQuery } from "@agentxm/workspace-kernel/workspace-state";
+import { inspectionReadDiagnostics } from "../show/content-diagnostics.js";
 import type { LocalInspectionDocument } from "../show/local-inspection-document.js";
 import { expandCheckScope, type CheckSubject } from "./check-scope.js";
 import type { LocalCheckOwners } from "./check-owners.js";
@@ -44,7 +38,7 @@ export const captureLocalCheck = <LE, LR, CE, CR>(
   request: LocalCheckRequest & { readonly userHome: string },
   owners: LocalCheckOwners<LE, LR, CE, CR>,
 ) =>
-  withLocalAssessmentReadView(
+  workspaceContentQuery("revalidate")(
     Effect.gen(function* () {
       const location = yield* WorkspaceLocation;
       const fs = yield* FileSystem.FileSystem;
@@ -61,22 +55,13 @@ export const captureLocalCheck = <LE, LR, CE, CR>(
         request.selection.kind === "all" &&
         (request.types?.length ?? 0) === 0 &&
         (request.agents?.length ?? 0) === 0;
-      // A scoped convergence assessment may reuse the declared facts. An
-      // unfiltered one must observe every participant, so it never does.
-      const offersFacts =
-        declaredScope.subjects.length > 0 && !unfiltered && request.checks.includes("convergence");
-      // The phase the facts are observed in; convergence reuses them only while
-      // it stays active and its selection chooses the same participants.
-      const factsPhase = offersFacts ? yield* workspaceReadPhaseFor(location) : undefined;
-      const declaredFacts =
+      const projectionFacts =
         declaredScope.subjects.length === 0
           ? []
           : yield* (yield* WorkspaceInvariantFacts).projectionFactsForGraph(
               graph,
               declaredScope.subjects,
             );
-      // Frozen before any use when convergence may read these same facts below.
-      const projectionFacts = offersFacts ? freezeProjectionFacts(declaredFacts) : declaredFacts;
       const scope = expandCheckScope({
         selected,
         graph,
@@ -205,26 +190,13 @@ export const captureLocalCheck = <LE, LR, CE, CR>(
             }),
           )
         : undefined;
-      const prepared: PreparedProjectionFacts | undefined =
-        factsPhase === undefined
-          ? undefined
-          : Object.freeze({
-              phase: factsPhase,
-              location,
-              graph,
-              selectionKey: projectionParticipantSelectionKey(declaredScope.subjects),
-              facts: projectionFacts,
-            });
       const convergence = request.checks.includes("convergence")
         ? yield* Effect.result(
-            owners.convergence(
-              {
-                target: Option.none(),
-                types: [],
-                ...(unfiltered ? {} : { subjects: scope.subjects }),
-              },
-              prepared,
-            ),
+            owners.convergence({
+              target: Option.none(),
+              types: [],
+              ...(unfiltered ? {} : { subjects: scope.subjects }),
+            }),
           )
         : undefined;
       const changedReads = yield* inspectionReadDiagnostics;

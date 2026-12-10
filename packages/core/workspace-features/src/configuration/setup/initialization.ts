@@ -1,9 +1,11 @@
+import { isLexicallyWithin } from "@agentxm/host-primitives";
 import { observeSetupOutputConcerns } from "./output-concerns.js";
 import {
   type NativeOutputConcern,
   resolveInstructionTarget,
   observeInstructionProjection,
-  syncInstructions,
+  withInstructionProjectionCapability,
+  applyInstructionProjection,
   ProjectionOutputPosture,
   type InstructionMechanism,
 } from "@agentxm/workspace-kernel/projection";
@@ -31,7 +33,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { NativeWriteAuthority } from "@agentxm/workspace-kernel/agent-adapters";
@@ -50,20 +51,18 @@ import {
   type Settings,
   writeSettingsAtPath,
   type WorkspaceStateOptions,
-  AgentRootResolverLive,
-  makeWorkspaceReadModel,
-  WorkspaceReadModelConfig,
   type LocatedWorkspace,
   locateWorkspace,
   resolveUserHome,
   LOCK_FILENAME,
   readLockfileAtPath,
+  workspaceQuery,
+  persistedWorkspaceLockfile,
   recordedProjectionRows,
   stageProjectionChanges,
   commitLockfileSnapshotUpdateAtPath,
   type Projections,
 } from "@agentxm/workspace-kernel/workspace-state";
-import { makeAbsolutePath } from "@agentxm/extension-model/unstable/path-types";
 import {
   WorkspaceInitializationInteraction,
   type SetupPlanAction,
@@ -272,12 +271,14 @@ const instructionRowsOf = (recorded: RecordedInstructions) =>
  * decodes the lockfile, so a version this CLI does not read refuses setup
  * before it plans or writes anything.
  */
-const readRecordedInstructions = (workspaceRoot: string) =>
-  Effect.gen(function* () {
-    const path = yield* Path.Path;
-    const lockfile = yield* readLockfileAtPath(path.join(workspaceRoot, LOCK_FILENAME));
-    return lockfile?.projections?.instructions;
-  });
+const readRecordedInstructions = workspaceQuery(
+  persistedWorkspaceLockfile.pipe(
+    Effect.map((document) => ({
+      exists: Option.isSome(document),
+      instructions: Option.getOrUndefined(document)?.projections?.instructions,
+    })),
+  ),
+);
 
 /**
  * The rows a plan read, for its own apply: an independent copy, so the apply
@@ -287,6 +288,7 @@ const transferredInstructionRows = (recorded: RecordedInstructions) =>
   instructionRowsOf(recorded === undefined ? undefined : structuredClone(recorded));
 
 const instructionPlanRows = (args: {
+  readonly symlinkSupported?: boolean;
   readonly workspaceRoot: string;
   readonly selectedAgents: ReadonlyArray<AgentDescriptor>;
   readonly sourceFileName: string;
@@ -298,8 +300,10 @@ const instructionPlanRows = (args: {
 }) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
-    const recordedInstructions = yield* readRecordedInstructions(args.workspaceRoot);
+    const { exists: lockfileExists, instructions: recordedInstructions } =
+      yield* readRecordedInstructions;
     const snapshot = yield* observeInstructionProjection({
+      ...(args.symlinkSupported === undefined ? {} : { symlinkSupported: args.symlinkSupported }),
       workspaceRoot: args.workspaceRoot,
       scope: "project",
       configuredAgents: args.selectedAgents.map((agent) => agent.id),
@@ -307,7 +311,7 @@ const instructionPlanRows = (args: {
       prospectiveRoots: args.sourceWillBeCreated ? [args.workspaceRoot] : [],
       rows: instructionRowsOf(recordedInstructions),
       replaceUnrecorded: args.replaceUnrecorded,
-    });
+    }).pipe(Effect.withSpan("Setup.planInstructionProjection"));
     const deferred =
       !args.sourceWillBeCreated &&
       !(Option.isSome(args.sourcePresence)
@@ -381,10 +385,10 @@ const instructionPlanRows = (args: {
         action: "remove",
         detail: { _tag: "instructionTarget", agentName: item.agentName },
       });
-    return { rows, recordedInstructions };
+    return { rows, recordedInstructions, lockfileExists };
   });
 
-const validateInstructionSource = (workspaceRoot: string, fileName: string) =>
+export const resolveInstructionSourcePath = (workspaceRoot: string, fileName: string) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
     if (fileName.trim().length === 0 || fileName === "." || path.isAbsolute(fileName))
@@ -392,11 +396,19 @@ const validateInstructionSource = (workspaceRoot: string, fileName: string) =>
         category: "validation",
         detail: "Instruction source must be a workspace-relative filename",
       });
-    const entry = yield* assertNativeMutationWithin(
-      workspaceRoot,
-      path.resolve(workspaceRoot, fileName),
-      "content",
-    ).pipe(
+    const target = path.resolve(workspaceRoot, fileName);
+    if (!isLexicallyWithin(path, workspaceRoot, target))
+      return yield* configurationRefused({
+        category: "validation",
+        detail: "Instruction source must be a writable workspace-relative file",
+      });
+    return target;
+  });
+
+const validateInstructionSource = (workspaceRoot: string, fileName: string) =>
+  Effect.gen(function* () {
+    const target = yield* resolveInstructionSourcePath(workspaceRoot, fileName);
+    const entry = yield* assertNativeMutationWithin(workspaceRoot, target, "content").pipe(
       Effect.mapError((cause) =>
         configurationRefused({
           category: "validation",
@@ -412,11 +424,21 @@ const validateInstructionSource = (workspaceRoot: string, fileName: string) =>
       });
   });
 
-const resolveInstructionSetup = (args: {
-  readonly options: WorkspaceStateOptions;
-  readonly existingSettings: Settings;
-  readonly workspaceRoot: string;
-}) =>
+interface ResolvedSetupInstructions {
+  readonly enabled: boolean;
+  readonly fileName: string;
+  readonly choices: ReadonlyArray<SetupInstructionSourceChoice>;
+  readonly sourcePresence: Option.Option<boolean>;
+}
+
+const resolveInstructionSetup = <A, E, R>(
+  args: {
+    readonly options: WorkspaceStateOptions;
+    readonly existingSettings: Settings;
+    readonly workspaceRoot: string;
+  },
+  use: (selected: ResolvedSetupInstructions, symlinkSupported?: boolean) => Effect.Effect<A, E, R>,
+) =>
   Effect.gen(function* () {
     // Unattended resolution takes the documented defaults: instruction sync
     // on, sourced from the default file. A preview resolves the same inputs
@@ -443,35 +465,44 @@ const resolveInstructionSetup = (args: {
         ? path.normalize(explicit.fileName)
         : currentInstructionFileName(args.existingSettings);
     if (syncEnabled) yield* validateInstructionSource(args.workspaceRoot, defaultFileName);
-    const choices = syncEnabled
-      ? yield* instructionSourceChoices(args.workspaceRoot, defaultFileName)
-      : [];
     const asksForSource =
       syncEnabled && explicit === undefined && !unattended && Option.isSome(interaction);
-    const selectedFileName = asksForSource
-      ? yield* interaction.value.selectInstructionSource({
-          defaultFileName,
-          choices: choices.map(({ fileName, exists, lines }) => ({ fileName, exists, lines })),
-        })
-      : defaultFileName;
+    const choose = (supported?: boolean) =>
+      Effect.gen(function* () {
+        const choices = syncEnabled
+          ? yield* instructionSourceChoices(args.workspaceRoot, defaultFileName)
+          : [];
+        const selectedFileName = asksForSource
+          ? yield* interaction.value.selectInstructionSource({
+              defaultFileName,
+              choices: choices.map(({ fileName, exists, lines }) => ({ fileName, exists, lines })),
+            })
+          : defaultFileName;
 
-    if (syncEnabled && selectedFileName !== defaultFileName)
-      yield* validateInstructionSource(args.workspaceRoot, selectedFileName);
-    return {
-      enabled: syncEnabled,
-      fileName: selectedFileName,
-      choices,
-      /**
-       * Whether the selected source exists, as the candidate read just
-       * observed it; none when a prompt has run since that read.
-       */
-      sourcePresence: asksForSource
-        ? Option.none<boolean>()
-        : Option.map(
-            Array.findFirst(choices, (choice) => choice.fileName === selectedFileName),
-            (choice) => choice.exists,
-          ),
-    };
+        if (syncEnabled && selectedFileName !== defaultFileName)
+          yield* validateInstructionSource(args.workspaceRoot, selectedFileName);
+        return yield* use(
+          {
+            enabled: syncEnabled,
+            fileName: selectedFileName,
+            choices,
+            /**
+             * Whether the selected source exists, as the candidate read just
+             * observed it; none when a prompt has run since that read.
+             */
+            sourcePresence: asksForSource
+              ? Option.none<boolean>()
+              : Option.map(
+                  Array.findFirst(choices, (choice) => choice.fileName === selectedFileName),
+                  (choice) => choice.exists,
+                ),
+          },
+          supported,
+        );
+      });
+    return yield* syncEnabled && !asksForSource
+      ? withInstructionProjectionCapability(args.workspaceRoot, choose)
+      : choose();
   });
 
 const applyProjectSetup = (args: {
@@ -500,7 +531,7 @@ const applyProjectSetup = (args: {
       ? recordedProjectionRows(undefined, "instructions")
       : Option.isSome(args.preparedInstructionRows)
         ? args.preparedInstructionRows.value
-        : instructionRowsOf(yield* readRecordedInstructions(args.workspaceRoot));
+        : instructionRowsOf((yield* readRecordedInstructions).instructions);
     yield* writeSettingsAtPath(settingsPath, args.settings);
     const lockfileExists = yield* fileExists(lockfilePath);
     if (!lockfileExists) {
@@ -580,25 +611,33 @@ const applyProjectSetup = (args: {
       );
       yield* recordFootprint({ path: aliasPath, change: "removed" });
     }
-    const synced = yield* syncInstructions({
+    const config = {
+      fileName: args.sourceFileName,
+      gitignoreAliases: DEFAULT_INSTRUCTIONS_GITIGNORE,
+    };
+    const snapshot = yield* workspaceQuery(
+      observeInstructionProjection({
+        workspaceRoot: args.workspaceRoot,
+        scope: "project",
+        configuredAgents: args.settings.agents ?? [],
+        config,
+        rows,
+        replaceUnrecorded: args.replaceUnrecorded,
+      }).pipe(Effect.withSpan("Setup.admitInstructionProjection")),
+    );
+    const applied = yield* applyInstructionProjection({
       workspaceRoot: args.workspaceRoot,
-      scope: "project",
-      configuredAgents: args.settings.agents ?? [],
-      config: {
-        fileName: args.sourceFileName,
-        gitignoreAliases: DEFAULT_INSTRUCTIONS_GITIGNORE,
-      },
-      rows,
-      replaceUnrecorded: args.replaceUnrecorded,
-      dryRun: args.dryRun,
+      config,
+      snapshot,
+      dryRun: false,
     });
-    if (synced.rowChanges.length > 0) {
+    if (applied.rowChanges.length > 0) {
       const base = (yield* readLockfileAtPath(lockfilePath)) ?? {
         lockfileVersion: LOCKFILE_VERSION,
         skills: {},
       };
       const { projections: _recorded, ...rest } = base;
-      const projections = stageProjectionChanges(base.projections, synced.rowChanges);
+      const projections = stageProjectionChanges(base.projections, applied.rowChanges);
       yield* commitLockfileSnapshotUpdateAtPath(
         lockfilePath,
         base,
@@ -609,41 +648,31 @@ const applyProjectSetup = (args: {
       yield* recordFootprint({ path: aliasPath, change: "modified" });
   });
 
-const readSettingsFromReadModel = (
+/** Skill planning and output diagnostics inspect the same selected native entries before consent. */
+const planSetupSkillOutputs = (
+  root: string,
   scope: "project" | "user",
-  projectRoot: string,
-  userHome: string,
+  agentIds: ReadonlyArray<string>,
+  installing: boolean,
 ) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const platformLayer = Layer.mergeAll(
-      Layer.succeed(FileSystem.FileSystem, fs),
-      Layer.succeed(Path.Path, path),
-    );
-    const env = Layer.mergeAll(
-      platformLayer,
-      Layer.succeed(WorkspaceReadModelConfig, {
-        // This boundary reads settings only; native scanners are not invoked.
-        nativeDirectoryInputs: { skillsDirectoryOverrides: {} },
-        projectRoot: makeAbsolutePath(path, projectRoot),
-        userHome: makeAbsolutePath(path, userHome),
-        allowedRoot: Option.none(),
-      }),
-      AgentRootResolverLive.pipe(Layer.provide(platformLayer)),
-    );
-    return yield* makeWorkspaceReadModel(scope).pipe(
-      Effect.flatMap((readModel) => readModel.state.settings),
-      Effect.provide(env),
-      Effect.mapError((error) =>
-        configurationRefused({
-          category: "validation",
-          detail: "Workspace settings could not be read",
-          cause: error,
-        }),
-      ),
-    );
-  });
+  workspaceQuery(
+    Effect.gen(function* () {
+      const targets = yield* setupSkillTargets(root, scope, agentIds);
+      const plan = installing ? yield* setupSkillPlanRows(root, scope, targets) : undefined;
+      const outputConcerns = yield* observeSetupOutputConcerns(
+        root,
+        scope,
+        agentIds,
+        targets,
+        plan?.entries,
+      );
+      return {
+        skillPlanRows: plan?.rows ?? [],
+        plannedSkillEntries: plan?.entries,
+        outputConcerns,
+      };
+    }),
+  );
 
 /**
  * Initialize project workspace by detecting and selecting agents.
@@ -680,12 +709,49 @@ const configureProjectWorkspace = (args: {
           workspaceRoot,
         });
     const selectedAgents = selection.selectedAgents;
-    const instructionSetup = yield* resolveInstructionSetup({
-      options: args.options,
-      existingSettings: args.existingSettings,
-      workspaceRoot,
-    });
     const agentIds = configuredAgentIds(selectedAgents);
+    // `--yes` approves the plan; only the operator's own override replaces an
+    // instruction alias AXM has no record of writing.
+    const replaceUnrecorded = (yield* ProjectionOutputPosture).replaceUnrecorded === true;
+    const gitManaged = yield* isGitManaged(workspaceRoot);
+    const { instructionSetup, sourceContent, sourceSeed, instructionPlan } =
+      yield* resolveInstructionSetup(
+        {
+          options: args.options,
+          existingSettings: args.existingSettings,
+          workspaceRoot,
+        },
+        (instructionSetup, symlinkSupported) =>
+          Effect.gen(function* () {
+            const sourceContent = sourceContentForApply({
+              selectedFileName: instructionSetup.fileName,
+              choices: instructionSetup.choices,
+            });
+            const sourceSeed = Option.isSome(sourceContent)
+              ? richestExistingInstructionFile(instructionSetup.choices)
+              : Option.none<SetupInstructionSourceChoice>();
+            const sourceWillBeCreated = Option.isSome(sourceContent);
+            // Declining instruction sync leaves every instruction file alone, so the
+            // plan has nothing to say about them.
+            const instructionPlan = instructionSetup.enabled
+              ? Option.some(
+                  yield* workspaceQuery(
+                    instructionPlanRows({
+                      ...(symlinkSupported === undefined ? {} : { symlinkSupported }),
+                      workspaceRoot,
+                      selectedAgents,
+                      sourceFileName: instructionSetup.fileName,
+                      sourceWillBeCreated,
+                      sourceSeed,
+                      replaceUnrecorded,
+                      sourcePresence: instructionSetup.sourcePresence,
+                    }),
+                  ),
+                )
+              : Option.none<Effect.Success<ReturnType<typeof instructionPlanRows>>>();
+            return { instructionSetup, sourceContent, sourceSeed, instructionPlan };
+          }),
+      );
     const settings: Settings = {
       ...args.existingSettings,
       ...(completing
@@ -697,48 +763,15 @@ const configureProjectWorkspace = (args: {
           }
         : false,
     };
-    const sourceContent = sourceContentForApply({
-      selectedFileName: instructionSetup.fileName,
-      choices: instructionSetup.choices,
-    });
-    const sourceSeed = Option.isSome(sourceContent)
-      ? richestExistingInstructionFile(instructionSetup.choices)
-      : Option.none<SetupInstructionSourceChoice>();
-    const sourceWillBeCreated = Option.isSome(sourceContent);
-    // `--yes` approves the plan; only the operator's own override replaces an
-    // instruction alias AXM has no record of writing.
-    const replaceUnrecorded = (yield* ProjectionOutputPosture).replaceUnrecorded === true;
-    const gitManaged = yield* isGitManaged(workspaceRoot);
-    // Declining instruction sync leaves every instruction file alone, so the
-    // plan has nothing to say about them.
-    const instructionPlan = instructionSetup.enabled
-      ? Option.some(
-          yield* instructionPlanRows({
-            workspaceRoot,
-            selectedAgents,
-            sourceFileName: instructionSetup.fileName,
-            sourceWillBeCreated,
-            sourceSeed,
-            replaceUnrecorded,
-            sourcePresence: instructionSetup.sourcePresence,
-          }),
-        )
-      : Option.none<Effect.Success<ReturnType<typeof instructionPlanRows>>>();
     const planRows = Option.match(instructionPlan, {
       onNone: () => [],
       onSome: ({ rows }) => rows,
     });
-    const skillTargets = yield* setupSkillTargets(workspaceRoot, "project", agentIds);
-    const skillPlan = completing
-      ? undefined
-      : yield* setupSkillPlanRows(workspaceRoot, "project", skillTargets);
-    const skillPlanRows = skillPlan?.rows ?? [];
-    const outputConcerns = yield* observeSetupOutputConcerns(
+    const { skillPlanRows, plannedSkillEntries, outputConcerns } = yield* planSetupSkillOutputs(
       workspaceRoot,
       "project",
       agentIds,
-      skillTargets,
-      skillPlan?.entries,
+      !completing,
     );
     const interaction = yield* Effect.serviceOption(WorkspaceInitializationInteraction);
     const plan: ReadonlyArray<SetupPlanRow> = [
@@ -758,7 +791,11 @@ const configureProjectWorkspace = (args: {
         : [
             {
               target: LOCK_FILENAME,
-              action: (yield* fileExists(path.join(workspaceRoot, LOCK_FILENAME)))
+              action: (
+                Option.isSome(instructionPlan)
+                  ? instructionPlan.value.lockfileExists
+                  : yield* fileExists(path.join(workspaceRoot, LOCK_FILENAME))
+              )
                 ? "update"
                 : "create",
               detail: { _tag: "acceptedResolution" },
@@ -783,10 +820,10 @@ const configureProjectWorkspace = (args: {
         detail: { _tag: "nativeOutputConcern", concern },
       })),
     ];
-    if (Option.isSome(interaction) && (!nonInteractive || args.options.preview === true))
-      yield* interaction.value.presentSetupPlan(plan);
-    // Unattended approval asks nothing, so nothing can change the lockfile
-    // between this transaction's plan and its apply.
+    const presented =
+      Option.isSome(interaction) && (!nonInteractive || args.options.preview === true);
+    if (presented) yield* interaction.value.presentSetupPlan(plan);
+    // Any external interaction retires the lockfile observation from planning.
     const unattended = args.options.yes === true || nonInteractive || Option.isNone(interaction);
     const confirmed =
       args.options.preview === true || unattended
@@ -812,7 +849,7 @@ const configureProjectWorkspace = (args: {
       replaceUnrecorded,
       dryRun: args.options.preview ?? false,
       preparedInstructionRows:
-        unattended && args.options.preview !== true
+        unattended && !presented && args.options.preview !== true
           ? Option.map(instructionPlan, ({ recordedInstructions }) =>
               transferredInstructionRows(recordedInstructions),
             )
@@ -823,7 +860,7 @@ const configureProjectWorkspace = (args: {
       agentCandidates: selection.candidates,
       plan,
       outputConcerns,
-      plannedSkillEntries: skillPlan?.entries,
+      plannedSkillEntries,
       confirmed: true,
     };
   });
@@ -851,15 +888,11 @@ const initializeUserWorkspace = (workspaceRoot: string, options: WorkspaceStateO
     };
     const nativeRoot = yield* resolveNativeReferent(yield* resolveUserHome());
     const settingsRoot = yield* resolveNativeReferent(workspaceRoot);
-    const skillTargets = yield* setupSkillTargets(nativeRoot, "user", agentIds);
-    const skillPlan = yield* setupSkillPlanRows(nativeRoot, "user", skillTargets);
-    const skillPlanRows = skillPlan.rows;
-    const outputConcerns = yield* observeSetupOutputConcerns(
+    const { skillPlanRows, plannedSkillEntries, outputConcerns } = yield* planSetupSkillOutputs(
       nativeRoot,
       "user",
       agentIds,
-      skillTargets,
-      skillPlan.entries,
+      true,
     );
     const nonInteractive = options.nonInteractive === true;
     const interaction = yield* Effect.serviceOption(WorkspaceInitializationInteraction);
@@ -911,7 +944,7 @@ const initializeUserWorkspace = (workspaceRoot: string, options: WorkspaceStateO
       agentCandidates: selection.candidates,
       plan,
       outputConcerns,
-      plannedSkillEntries: skillPlan.entries,
+      plannedSkillEntries,
       confirmed: true,
     };
   });
@@ -955,117 +988,61 @@ const workspaceInitializationState = (
   ...(plannedSkillEntries === undefined ? {} : { plannedSkillEntries }),
 });
 
-/**
- * Ensure the user workspace has axm.json and axm.lock.
- *
- * Creates missing files with empty defaults.
- *
- * @param workspaceRoot - Path to the user workspace root
- */
-const ensureUserWorkspaceInitialized = (workspaceRoot: string, options: WorkspaceStateOptions) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const settingsPath = path.join(workspaceRoot, SETTINGS_FILENAME);
-
-    const settingsExists = yield* fs.exists(settingsPath).pipe(
-      Effect.mapError((error) =>
-        configurationRefused({
-          category: "validation",
-          detail: `Failed to check if settings file exists: ${settingsPath}`,
-          cause: error,
-        }),
-      ),
-    );
-    if (!settingsExists) {
-      const initialization = yield* initializeUserWorkspace(workspaceRoot, options);
-      if (!initialization.confirmed) {
-        return workspaceInitializationState(
-          initialization.settings,
-          false,
-          false,
-          initialization.agentCandidates,
-          true,
-        );
-      }
-      return workspaceInitializationState(
-        initialization.settings,
-        options.preview !== true,
-        options.preview === true,
-        initialization.agentCandidates,
-        false,
-        initialization.plan,
-        false,
-        initialization.outputConcerns,
-        options.preview === true ? initialization.plannedSkillEntries : undefined,
-      );
-    }
-
-    const userHome = yield* resolveUserHome();
-    const settings = yield* readSettingsFromReadModel("user", options.projectRoot, userHome).pipe(
-      Effect.map(Option.getOrElse(() => createDefaultSettings())),
-    );
-    return workspaceInitializationState(settings, false, false);
-  });
-
-/**
- * Whether setup has an instruction choice to settle in a workspace that
- * already exists. A workspace established by an unattended install records no
- * choice; setup asks for it where a person can answer, resolves the documented
- * default under preapproval or a preview, and otherwise leaves it open.
- */
-const completesInstructionChoice = (settings: Settings, options: WorkspaceStateOptions): boolean =>
+/** Only an existing project can complete its previously undecided instruction choice. */
+export const completesInstructionChoice = (
+  settings: Settings,
+  options: WorkspaceStateOptions,
+): boolean =>
+  options.scope === "project" &&
   settings.instructionFiles === undefined &&
   (options.nonInteractive !== true || options.yes === true || options.preview === true);
 
-/**
- * Ensure project workspace is initialized, returning local settings.
- *
- * Reads existing local settings or runs the initialization flow when missing.
- *
- * @param localDir - Path to local .axm directory
- * @param options - workspace-state options
- * @param observed - Settings this setup call has just read, used in place of
- *   a new read only when they were read from this workspace's settings path
- * @returns Effect yielding local Settings
- */
-const ensureProjectWorkspaceInitialized = (
-  localDir: string,
+/** Initialize from the selected workspace document obtained at this execution boundary. */
+export const bootstrapWorkspace = (
   options: WorkspaceStateOptions,
-  observed?: { readonly settingsPath: string; readonly settings: Settings },
+  existing: Option.Option<Settings>,
 ) =>
   Effect.gen(function* () {
-    const path = yield* Path.Path;
-    const settingsPath = path.join(path.dirname(localDir), SETTINGS_FILENAME);
-    const localSettingsResult =
-      observed !== undefined && observed.settingsPath === settingsPath
-        ? { found: true as const, settings: observed.settings }
-        : yield* readSettingsFromReadModel(
-            "project",
-            path.dirname(localDir),
-            yield* resolveUserHome(),
-          ).pipe(
-            Effect.map(
-              Option.match({
-                onNone: () => ({ found: false as const, settings: createDefaultSettings() }),
-                onSome: (s) => ({ found: true as const, settings: s }),
-              }),
-            ),
-          );
-
-    if (!localSettingsResult.found) {
-      // Initialize project workspace and return the settings it wrote
-      const initialization = yield* initializeProjectWorkspace(localDir, options);
-      if (!initialization.confirmed) {
-        return workspaceInitializationState(
+    const location: LocatedWorkspace = yield* locateWorkspace(options.scope, options.projectRoot);
+    if (Option.isSome(existing)) {
+      if (!completesInstructionChoice(existing.value, options))
+        return { ...workspaceInitializationState(existing.value, false, false), location };
+      const completion = yield* configureProjectWorkspace({
+        localDir: location.path,
+        options,
+        existingSettings: existing.value,
+        completing: true,
+      });
+      return {
+        ...workspaceInitializationState(
+          completion.settings,
+          false,
+          completion.confirmed && options.preview === true,
+          [],
+          !completion.confirmed,
+          completion.confirmed ? completion.plan : [],
+          completion.confirmed && options.preview !== true,
+          completion.outputConcerns,
+        ),
+        location,
+      };
+    }
+    const initialization = yield* options.scope === "user"
+      ? initializeUserWorkspace(location.workspaceRoot, options)
+      : initializeProjectWorkspace(location.path, options);
+    if (!initialization.confirmed)
+      return {
+        ...workspaceInitializationState(
           initialization.settings,
           false,
           false,
           initialization.agentCandidates,
           true,
-        );
-      }
-      return workspaceInitializationState(
+        ),
+        location,
+      };
+    return {
+      ...workspaceInitializationState(
         initialization.settings,
         options.preview !== true,
         options.preview === true,
@@ -1075,68 +1052,7 @@ const ensureProjectWorkspaceInitialized = (
         false,
         initialization.outputConcerns,
         options.preview === true ? initialization.plannedSkillEntries : undefined,
-      );
-    }
-
-    if (completesInstructionChoice(localSettingsResult.settings, options)) {
-      const completion = yield* configureProjectWorkspace({
-        localDir,
-        options,
-        existingSettings: localSettingsResult.settings,
-        completing: true,
-      });
-      return workspaceInitializationState(
-        completion.settings,
-        false,
-        completion.confirmed && options.preview === true,
-        [],
-        !completion.confirmed,
-        completion.confirmed ? completion.plan : [],
-        completion.confirmed && options.preview !== true,
-        completion.outputConcerns,
-      );
-    }
-
-    return workspaceInitializationState(localSettingsResult.settings, false, false);
-  });
-
-/**
- * Whether this setup request would settle an existing project's instruction
- * choice, with the project settings the decision was read from. A user-scope
- * request reads nothing.
- */
-export const setupCompletesInstructionChoice = (options: WorkspaceStateOptions) =>
-  Effect.gen(function* () {
-    if (options.scope !== "project") return { completes: false, settings: Option.none<Settings>() };
-    const userHome = yield* resolveUserHome();
-    const settings = yield* readSettingsFromReadModel("project", options.projectRoot, userHome);
-    return {
-      completes: Option.isSome(settings) && completesInstructionChoice(settings.value, options),
-      settings,
+      ),
+      location,
     };
-  });
-
-/**
- * Initialize the selected workspace, or settle what initializing it would do.
- *
- * `observed` carries project settings the same setup call has just read, with
- * the path they were read from. Initialization works from them only when that
- * path is exactly the located workspace's settings path; otherwise, and when
- * nothing is supplied, it reads the settings for itself.
- */
-export const bootstrapWorkspace = (
-  options: WorkspaceStateOptions,
-  observed?: { readonly settingsPath: string; readonly settings: Settings },
-) =>
-  Effect.gen(function* () {
-    const location: LocatedWorkspace = yield* locateWorkspace(options.scope, options.projectRoot);
-    const workspaceDir = location.path;
-
-    if (options.scope === "user") {
-      const result = yield* ensureUserWorkspaceInitialized(location.workspaceRoot, options);
-      return { ...result, location };
-    }
-
-    const result = yield* ensureProjectWorkspaceInitialized(workspaceDir, options, observed);
-    return { ...result, location };
   });

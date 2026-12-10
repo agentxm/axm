@@ -48,6 +48,9 @@ import {
   SettingsReader,
   SettingsWriter,
   WorkspaceLocation,
+  WorkspaceOperations,
+  verifyWorkspaceRead,
+  workspaceQuery,
   type ProjectionRowChange,
   type WorkspaceLockfileMutationFailure,
   type WorkspaceLockfileReadFailure,
@@ -238,10 +241,13 @@ const removeInstructionTargetsFor = Effect.fnUntraced(function* (
   | NativeEntryRemoval
   | SettingsReader
   | WorkspaceLocation
+  | WorkspaceOperations
   | LockfileReader
   | AcceptedResolutionWriter
 > {
-  const snapshot = yield* observeInstructions(args);
+  const snapshot = yield* verifyWorkspaceRead(observeInstructions(args)).pipe(
+    Effect.withSpan("Instructions.observeSuperseded"),
+  );
   const removals = yield* removeManagedInstructionTargets({ snapshot, dryRun: false });
   yield* stageInstructionRows(removals.rowChanges);
   return removals.removed;
@@ -263,6 +269,7 @@ interface SupersededInstructionsArgs {
 }
 
 type ReconcileRequirements =
+  | WorkspaceOperations
   | FileSystem.FileSystem
   | Path.Path
   | NativeWriteAuthority
@@ -312,7 +319,7 @@ export function reconcileInstructions(
       ...args,
       rows: recorded,
       config: args.supersededConfig ?? args.config,
-    });
+    }).pipe(verifyWorkspaceRead, Effect.withSpan("Instructions.preflight"));
     yield* assertInstructionTargetsSafe(preflight);
     yield* assertObservedInstructionsGitignoreSafe(preflight, args.workspaceRoot);
     if (args.supersededConfig !== undefined)
@@ -324,7 +331,9 @@ export function reconcileInstructions(
           : { replaceUnrecorded: args.replaceUnrecorded }),
         ...(args.discardModified === undefined ? {} : { discardModified: args.discardModified }),
       });
-    const transition = yield* args.transition ?? Effect.void;
+    const transition = yield* (args.transition ?? Effect.void).pipe(
+      Effect.withSpan("Instructions.transition"),
+    );
     const rows = args.transition === undefined ? recorded : yield* readInstructionRows;
     const snapshot =
       args.transition === undefined && args.supersededConfig === undefined
@@ -333,19 +342,26 @@ export function reconcileInstructions(
             ...args,
             rows,
             symlinkSupported: preflight.symlinkSupported,
-          });
+          }).pipe(verifyWorkspaceRead, Effect.withSpan("Instructions.afterTransition"));
     const applied = yield* applyInstructionProjection({
       workspaceRoot: args.workspaceRoot,
       config: args.config,
       snapshot,
       dryRun: false,
-    });
+    }).pipe(Effect.withSpan("Instructions.publishOutputs"));
     yield* stageInstructionRows(applied.rowChanges);
-    const after = yield* observeInstructionProjection({
-      ...args,
-      rows: withInstructionRowChanges(rows, applied.rowChanges),
-      symlinkSupported: preflight.symlinkSupported,
-    });
+    // The admitted observation already describes the result when there was no output to publish.
+    const after =
+      applied.written.length ||
+      applied.removed.length ||
+      applied.retained.length ||
+      applied.rowChanges.length
+        ? yield* observeInstructionProjection({
+            ...args,
+            rows: withInstructionRowChanges(rows, applied.rowChanges),
+            symlinkSupported: preflight.symlinkSupported,
+          }).pipe(verifyWorkspaceRead, Effect.withSpan("Instructions.verifyApplied"))
+        : snapshot;
     if (!instructionProjectionIsCurrent(after)) {
       return yield* new InstructionMaintenanceFailed({
         category: "internal",
@@ -364,8 +380,23 @@ export function reconcileInstructions(
   }).pipe(Effect.withSpan("Instructions.reconcile"));
 }
 
+/** Read the configuration and its agents in the same workspace observation. */
+const instructionRouting = (configuredAgents?: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const config = yield* activeInstructionsConfig();
+    if (Option.isNone(config))
+      return Option.none<{
+        readonly config: ResolvedInstructionsConfig;
+        readonly configuredAgents: ReadonlyArray<string>;
+      }>();
+    const agents = configuredAgents ?? (yield* (yield* SettingsReader).configuredAgents);
+    return Option.some({ config: config.value, configuredAgents: agents });
+  });
+
 /** Bring owned aliases current after a shared-surface write, when management is enabled. */
-export const reconcileInstructionAliases = Effect.fnUntraced(function* (
+export const reconcileInstructionAliases = Effect.fn(
+  "Instructions.reconcileAliasesAfterSourceWrite",
+)(function* (
   options?: {
     readonly configuredAgents?: ReadonlyArray<string>;
     readonly eligibleAgentIds?: ReadonlyArray<string>;
@@ -375,18 +406,16 @@ export const reconcileInstructionAliases = Effect.fnUntraced(function* (
 ): Effect.fn.Return<
   Option.Option<InstructionsSyncResult>,
   WorkspaceSettingsReadFailure | ReconcileFailure,
-  ReconcileRequirements | SettingsReader | WorkspaceLocation
+  ReconcileRequirements | SettingsReader | WorkspaceLocation | WorkspaceOperations
 > {
-  const config = yield* activeInstructionsConfig();
-  if (Option.isNone(config)) return Option.none<InstructionsSyncResult>();
+  const routing = yield* workspaceQuery(instructionRouting(options?.configuredAgents));
+  if (Option.isNone(routing)) return Option.none<InstructionsSyncResult>();
   const location = yield* WorkspaceLocation;
-  const settings = yield* SettingsReader;
   const result = yield* reconcileInstructions({
     workspaceRoot: location.baseDir,
     scope: location.scope,
     nativeDirectoryInputs: location.nativeDirectoryInputs,
-    configuredAgents: options?.configuredAgents ?? (yield* settings.configuredAgents),
-    config: config.value,
+    ...routing.value,
     ...(options?.withdrawnSources === undefined
       ? {}
       : { withdrawnSources: options.withdrawnSources }),
@@ -415,21 +444,26 @@ export const recordInstructionCopiesBeforeSourceWrite = Effect.fn(
 }): Effect.fn.Return<
   void,
   WorkspaceSettingsReadFailure | ReconcileFailure,
-  ReconcileRequirements | SettingsReader | WorkspaceLocation
+  ReconcileRequirements | SettingsReader | WorkspaceLocation | WorkspaceOperations
 > {
-  const config = yield* activeInstructionsConfig();
-  if (Option.isNone(config)) return;
-  const location = yield* WorkspaceLocation;
-  const settings = yield* SettingsReader;
-  const snapshot = yield* observeInstructionProjection({
-    workspaceRoot: location.baseDir,
-    scope: location.scope,
-    nativeDirectoryInputs: location.nativeDirectoryInputs,
-    configuredAgents: options?.configuredAgents ?? (yield* settings.configuredAgents),
-    config: config.value,
-    rows: yield* readInstructionRows,
-  });
-  yield* stageInstructionRows(yield* recordIdenticalInstructionCopies(snapshot));
+  const snapshot = yield* workspaceQuery(
+    Effect.gen(function* () {
+      const routing = yield* instructionRouting(options?.configuredAgents);
+      if (Option.isNone(routing)) return Option.none<InstructionProjectionSnapshot>();
+      const location = yield* WorkspaceLocation;
+      return Option.some(
+        yield* observeInstructionProjection({
+          workspaceRoot: location.baseDir,
+          scope: location.scope,
+          nativeDirectoryInputs: location.nativeDirectoryInputs,
+          ...routing.value,
+          rows: yield* readInstructionRows,
+        }),
+      );
+    }),
+  );
+  if (Option.isSome(snapshot))
+    yield* stageInstructionRows(yield* recordIdenticalInstructionCopies(snapshot.value));
 });
 
 /** How instruction-surface observation reports routes, and for which agents. */
@@ -761,7 +795,7 @@ export const applyObservedInstructionSurfacePlans = Effect.fnUntraced(function* 
 ): Effect.fn.Return<
   ReadonlyArray<string>,
   E | WorkspaceSettingsReadFailure | ReconcileFailure,
-  R | ReconcileRequirements | SettingsReader | WorkspaceLocation
+  R | ReconcileRequirements | SettingsReader | WorkspaceLocation | WorkspaceOperations
 > {
   const plans = observed.plans;
   const isInstructionUnit = (unitId: string | undefined) =>

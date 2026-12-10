@@ -45,7 +45,10 @@ import { withKindManagers } from "../../testing/workspace-world.js";
 import type { AuthoringWorkspace } from "./authoring-workspace.js";
 
 /** Every authoring service over a recording filesystem, with its `FileSystemRecorder`. */
-export const recordingAuthoringWorkspaceLayer = (workspace: AuthoringWorkspace) => {
+export const recordingAuthoringWorkspaceLayer = (
+  workspace: AuthoringWorkspace,
+  fileSystem = NodeFileSystem.layer,
+) => {
   const identity = Layer.mergeAll(
     CredentialStoreTest(),
     RegistryContextTest("https://registry.example.com"),
@@ -54,11 +57,7 @@ export const recordingAuthoringWorkspaceLayer = (workspace: AuthoringWorkspace) 
   // every later layer captures.
   const platform = Layer.provideMerge(
     WorkspaceFileWriteLocksLive,
-    Layer.mergeAll(
-      NativePlatformTest,
-      FetchHttpClient.layer,
-      layerRecordingFileSystem(NodeFileSystem.layer),
-    ),
+    Layer.mergeAll(NativePlatformTest, FetchHttpClient.layer, layerRecordingFileSystem(fileSystem)),
   );
   const presence = Layer.provideMerge(
     AgentPresenceProbeLive,

@@ -12,15 +12,17 @@
 
 import type { FilePublication } from "@agentxm/host-primitives";
 import * as Data from "effect/Data";
-import type * as Effect from "effect/Effect";
+import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
 import * as ServiceMap from "effect/Context";
-import type * as Option from "effect/Option";
-import type {
-  ContainerIdentity,
-  ContainerIdentityContext,
-  ContainerReceipt,
+import * as Option from "effect/Option";
+import {
+  resolveNativeEntry,
+  type ContainerIdentity,
+  type ContainerIdentityContext,
+  type NativeContainerAdmission,
+  type ContainerReceipt,
 } from "../locations/index.js";
 
 /**
@@ -74,9 +76,55 @@ export interface NativeWriteRecord {
   readonly change: "created" | "modified" | "removed";
 }
 
+/** @public A native publication selects the artifact whose parent directories may become owned. */
+export interface NativeDirectoryPreparation {
+  readonly path: string;
+  readonly unit: string | ((physicalPath: string) => string);
+  readonly aliases?: ReadonlyArray<string>;
+  readonly eligible: boolean;
+}
+
+/** Prepare the parents now and record only the directories proved created once the caller publishes. */
+export const prepareNativeParentDirectories = (
+  authority: NativeWriteAuthorityService,
+  args: NativeDirectoryPreparation,
+) =>
+  authority.prepareParentDirectories?.(args) ??
+  Effect.gen(function* () {
+    const unit =
+      typeof args.unit === "string"
+        ? args.unit
+        : args.unit(
+            (yield* resolveNativeEntry(args.path).pipe(
+              Effect.mapError((cause) => new NativeWriteRefused({ path: args.path, cause })),
+            )).entryPath,
+          );
+    const capture = yield* authority.captureCreatedDirectories({ ...args, unit });
+    const createdDirectories = yield* authority.createParentDirectories(args.path);
+    return authority.recordCreatedDirectories({ capture, createdDirectories });
+  });
+
+/** Journal the selected file, then let the directory creator protect each directory it creates. */
+export const prepareNativeFileWrite = (
+  authority: NativeWriteAuthorityService,
+  target: string,
+  before: Option.Option<string>,
+) =>
+  authority
+    .protect(target, { parents: "journaled" })
+    .pipe(
+      Effect.andThen(() =>
+        authority.createParentDirectories(target, Option.isSome(before) ? "file" : "absent"),
+      ),
+    );
+
 export interface NativeWriteAuthorityService {
+  readonly prepareParentDirectories?: (
+    args: NativeDirectoryPreparation,
+  ) => Effect.Effect<Effect.Effect<void, NativeWriteRefused>, NativeWriteRefused>;
   readonly createParentDirectories: (
     target: string,
+    expectedFile?: "absent" | "file",
   ) => Effect.Effect<
     ReadonlyArray<ContainerIdentity>,
     NativeWriteRefused,
@@ -149,14 +197,19 @@ export interface NativeWriteAuthorityService {
   /** Serialize a target's complete read/modify/write within this invocation. */
   readonly withExclusiveWrite: <A, E, R>(
     absolutePath: string,
-    effect: Effect.Effect<A, E, R>,
+    effect:
+      | Effect.Effect<A, E, R>
+      | ((admitted: NativeContainerAdmission | undefined) => Effect.Effect<A, E, R>),
   ) => Effect.Effect<A, E | NativeWriteRefused, R>;
   /**
    * Preserve the pre-mutation preimage of an absolute path. Fails before the
    * write when the preimage cannot be taken, so an unprotectable path is never
    * mutated.
    */
-  readonly protect: (absolutePath: string) => Effect.Effect<void, NativeWriteRefused>;
+  readonly protect: (
+    absolutePath: string,
+    creation?: { readonly parents: "journaled" },
+  ) => Effect.Effect<void, NativeWriteRefused>;
   /** Report one durable change for the operation footprint. */
   readonly record: (
     change: NativeWriteRecord,

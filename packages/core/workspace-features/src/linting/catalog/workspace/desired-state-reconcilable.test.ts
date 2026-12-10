@@ -1,11 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
 import {
-  makeWorkspaceReadModel,
   type DesiredExtensionNode,
   type CanonicalObservation,
 } from "@agentxm/workspace-kernel/workspace-state";
 import {
   desiredConstraintOf,
+  makeWorkspaceReadModel,
   WorkspaceReadModelTest,
 } from "@agentxm/workspace-kernel/workspace-state/testing";
 import * as Effect from "effect/Effect";

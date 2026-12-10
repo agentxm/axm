@@ -1,3 +1,4 @@
+import { selectedDocumentGrammar } from "./initialized-documents.js";
 import type { StateCellPaths } from "./read-contracts.js";
 export type { StateCellPaths } from "./read-contracts.js";
 /**
@@ -29,7 +30,11 @@ import {
   WorkspaceReadModelConfig,
   type WorkspaceReadModel,
 } from "../observed/service.js";
-import { makeScopedStateApi, type ScopedStateLoaders } from "../observed/state.js";
+import {
+  makeScopedStateApi,
+  type ScopedDocumentGrammar,
+  type ScopedStateLoaders,
+} from "../observed/state.js";
 import { workspaceReadPhaseFor } from "./read-phase.js";
 import { resolveProjectWorkspaceStatePaths, resolveUserWorkspaceLayout } from "./layout.js";
 import type {
@@ -79,8 +84,19 @@ export const readModelFor = (
   });
 
 /** Fresh authoritative document cells; no agent or authored-directory inventory is needed. */
-export const freshStateLoadersFor = (cells: StateCellPaths, scope: WorkspaceScope) =>
+export const freshStateLoadersFor = (
+  cells: StateCellPaths,
+  scope: WorkspaceScope,
+  grammar?: ScopedDocumentGrammar,
+) =>
   Effect.gen(function* () {
+    if (scope === "user" && cells.observationView?.kind === "git-index")
+      return {
+        settings: Effect.succeedNone,
+        lockfile: Effect.succeedNone,
+        settingsRaw: Effect.succeedNone,
+        lockfileRaw: Effect.succeedNone,
+      } satisfies ScopedStateLoaders;
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     yield* validateWorkspaceReadRoot(path, cells.projectRoot, Option.none());
@@ -92,17 +108,24 @@ export const freshStateLoadersFor = (cells: StateCellPaths, scope: WorkspaceScop
     return yield* makeScopedStateApi(scope, {
       fs,
       path,
+      ...(grammar === undefined ? {} : { grammar }),
       settingsPath: paths.settingsPath,
       lockfilePath: paths.lockPath,
+      ...(cells.observationView?.kind === "git-index" ? {} : { liveWorkspace: cells }),
     });
   });
 
-const stateLoadersFor = (cells: StateCellPaths, scope: WorkspaceScope) =>
+export const stateLoadersFor = (cells: StateCellPaths, scope: WorkspaceScope) =>
   Effect.gen(function* () {
     const phase = yield* workspaceReadPhaseFor(cells);
-    return yield* phase !== undefined
-      ? phase.stateLoaders(scope)
-      : freshStateLoadersFor(cells, scope);
+    if (phase !== undefined) return yield* phase.stateLoaders(scope);
+    const grammar = selectedDocumentGrammar(
+      cells,
+      scope,
+      yield* FileSystem.FileSystem,
+      yield* Path.Path,
+    );
+    return yield* freshStateLoadersFor(cells, scope, grammar);
   });
 
 /**

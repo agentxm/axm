@@ -1,16 +1,20 @@
+import { writeFileSync } from "node:fs";
+import { NativeWriteAuthorityLive } from "@agentxm/workspace-kernel/projection/live";
+import { WorkspaceFileWriteLocksLive } from "@agentxm/workspace-kernel/settlement/live";
 import {
   captureCopiedDirectory,
   copiedDirectoryReceiptPath,
   NativeEntryRemoval,
   resolveNativeReferent,
 } from "@agentxm/workspace-kernel/locations";
-import { runWorkspaceTransaction } from "@agentxm/workspace-kernel/settlement";
+
 import { WorkspaceTransactionScopeTest } from "@agentxm/workspace-kernel/settlement/testing";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import { NativeWriteAuthority, NativeWriteRefused } from "@agentxm/workspace-kernel/agent-adapters";
 import { NativeWriteAuthorityPermissive } from "@agentxm/workspace-kernel/agent-adapters/testing";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -21,12 +25,15 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 import { RegistryTransportTest } from "@agentxm/registry-client/testing";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import { runWorkspaceTransaction } from "@agentxm/workspace-kernel/settlement/testing";
 import {
   computeMaterializedTreeIntegrity,
   computeSkillPathsForLayout,
   resolveProjectWorkspaceLayout,
 } from "@agentxm/workspace-kernel/workspace-state";
+
 import {
+  WorkspaceReadTest,
   exactVersion,
   extensionName,
   handle,
@@ -37,6 +44,7 @@ import type { RegistrySkillRef } from "@agentxm/extension-model/unstable/extensi
 import {
   ensureSkillAgentArtifact,
   inspectSkillAgentArtifact,
+  skillPlacementSource,
   materializeSkillCanonical,
   removeSkillAgentArtifact,
   removeSkillAgentArtifactForSources,
@@ -81,6 +89,304 @@ const previousSourceCopy = Effect.gen(function* () {
 });
 
 describe("Skill native materialization", () => {
+  it.effect(
+    "current and absent outputs skip prior source routes and a redirected link is checked afresh",
+    () =>
+      Effect.gen(function* () {
+        const { fs, path, source, target, args } = yield* fixture;
+        const previous = path.join(args.baseDir, "prior");
+        const foreign = path.join(args.baseDir, "personal");
+        yield* fs.makeDirectory(args.targetDir, { recursive: true });
+        yield* fs.makeDirectory(previous);
+        yield* fs.makeDirectory(foreign);
+        const native: string[] = [];
+        const port = {
+          ...fs,
+          realPath: (file: string) =>
+            Effect.suspend(() => {
+              native.push(file);
+              return fs.realPath(file);
+            }),
+        };
+        const inspect = inspectSkillAgentArtifact({
+          ...args,
+          previousCanonicalSkillSrcPaths: [source, previous],
+        }).pipe(Effect.provideService(FileSystem.FileSystem, port));
+        expect((yield* inspect).state).toBe("ready");
+        expect(native).not.toContain(previous);
+        yield* fs.symlink(source, target);
+        native.length = 0;
+        expect((yield* inspect).state).toBe("current");
+        expect(native.filter((file) => file === source)).toHaveLength(1);
+        expect(native).not.toContain(previous);
+        yield* fs.remove(target);
+        yield* fs.symlink(foreign, target);
+        native.length = 0;
+        expect(yield* Effect.flip(inspect)).toMatchObject({ _tag: "SkillMaterializationFailed" });
+        expect(native).toContain(previous);
+        expect(yield* fs.readLink(target)).toBe(foreign);
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect(
+    "Skill destinations inspect the same active authority root once and reopen a replaced root before the next placement",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const temp = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const root = path.join(temp, "workspace"),
+          first = path.join(temp, "first"),
+          second = path.join(temp, "second");
+        yield* fs.makeDirectory(first);
+        yield* fs.makeDirectory(second);
+        yield* fs.symlink(first, root);
+        const source = path.join(temp, "skill");
+        yield* fs.makeDirectory(source);
+        const started = yield* Deferred.make<void>(),
+          release = yield* Deferred.make<void>();
+        let links = 0;
+        const observed = {
+          ...fs,
+          readLink: (file: string) =>
+            Effect.gen(function* () {
+              if (file === root) {
+                links++;
+                yield* Deferred.succeed(started, undefined);
+                yield* Deferred.await(release);
+              }
+              return yield* fs.readLink(file);
+            }),
+        };
+        yield* Effect.gen(function* () {
+          const { readNativeEntry } = yield* skillPlacementSource(source, 2, [root]);
+          if (readNativeEntry === undefined)
+            return expect.unreachable("Expected two Skill outputs");
+          const one = yield* readNativeEntry(root).pipe(
+            Effect.forkChild({ startImmediately: true }),
+          );
+          yield* Deferred.await(started);
+          const two = yield* readNativeEntry(root).pipe(
+            Effect.forkChild({ startImmediately: true }),
+          );
+          yield* Deferred.succeed(release, undefined);
+          for (const fiber of [one, two])
+            expect((yield* Fiber.join(fiber)).address.referentPath).toBe(first);
+          expect(links).toBe(1);
+          yield* fs.remove(root);
+          yield* fs.symlink(second, root);
+          expect((yield* readNativeEntry(root)).address.referentPath).toBe(second);
+          expect(links).toBe(2);
+          yield* fs.makeDirectory(path.join(second, "skills"));
+          const inspected = yield* inspectSkillAgentArtifact({
+            canonicalSkillSrcPath: source,
+            targetDir: path.join(root, "skills"),
+            sanitizedName: "review",
+            nativeRoots: [root],
+            baseDir: root,
+            readNativeEntry,
+            nativeInsertionEligible: true,
+          });
+          expect(inspected.address.entryPath).toBe(path.join(second, "skills/review"));
+          expect(links).toBe(3);
+        }).pipe(Effect.provideService(FileSystem.FileSystem, observed));
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect("concurrent Skill destinations share only an active native source inspection", () =>
+    Effect.gen(function* () {
+      const { fs, source } = yield* fixture;
+      const canonical = yield* fs.realPath(source);
+      const started = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      let sourceCalls = 0;
+      let foreignCalls = 0;
+      const selected = {
+        ...fs,
+        realPath: (entry: string) =>
+          Effect.gen(function* () {
+            if (entry === canonical) {
+              sourceCalls++;
+              yield* Deferred.succeed(started, undefined);
+              yield* Deferred.await(release);
+            }
+            return yield* fs.realPath(entry);
+          }),
+      };
+      const foreign = {
+        ...fs,
+        realPath: (entry: string) =>
+          Effect.suspend(() => {
+            if (entry === canonical) foreignCalls++;
+            return fs.realPath(entry);
+          }),
+      };
+      yield* Effect.gen(function* () {
+        expect((yield* skillPlacementSource(canonical, 1, [])).readNativeEntry).toBeUndefined();
+        const readEntry = (yield* skillPlacementSource(canonical, 2, [])).readNativeEntry;
+        if (readEntry === undefined)
+          return yield* Effect.die("Expected two selected Skill outputs");
+        const read = Effect.map(readEntry(canonical), (found) => found.address);
+        const first = yield* read.pipe(Effect.forkChild({ startImmediately: true }));
+        yield* Deferred.await(started);
+        const second = yield* read.pipe(Effect.forkChild({ startImmediately: true }));
+        const independent = yield* read.pipe(Effect.provideService(FileSystem.FileSystem, foreign));
+        expect(independent.referentPath).toBe(canonical);
+        expect(foreignCalls).toBe(1);
+        yield* Deferred.succeed(release, undefined);
+        expect((yield* Fiber.join(first)).referentPath).toBe(canonical);
+        expect((yield* Fiber.join(second)).referentPath).toBe(canonical);
+        expect(sourceCalls).toBe(1);
+        yield* fs.rename(canonical, canonical + "-replacement");
+        yield* fs.symlink(canonical + "-replacement", canonical);
+        expect((yield* read).referentPath).toBe(canonical + "-replacement");
+        expect(sourceCalls).toBe(2);
+      }).pipe(
+        Effect.provideService(FileSystem.FileSystem, selected),
+        Effect.ensuring(Deferred.succeed(release, undefined)),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect.each(["redirected", "dangling"] as const)(
+    "Skill placement inspects the source once and reopens its actual route after directory preparation: %s",
+    (mode) =>
+      Effect.gen(function* () {
+        const { fs, path, source, target, args } = yield* fixture;
+        const actual = yield* fs.realPath(source);
+        const changed = path.join(path.dirname(actual), "changed");
+        yield* fs.makeDirectory(args.targetDir, { recursive: true });
+        if (mode === "redirected") yield* fs.makeDirectory(changed);
+        let prepared = false;
+        const lookups: boolean[] = [];
+        const counted = {
+          ...fs,
+          realPath: (file: string) =>
+            Effect.suspend(() => {
+              if (file === actual) lookups.push(prepared);
+              return fs.realPath(file);
+            }),
+        };
+        const authority = yield* NativeWriteAuthority;
+        const selecting = NativeWriteAuthority.of({
+          ...authority,
+          prepareParentDirectories: () =>
+            Effect.gen(function* () {
+              yield* fs.rename(actual, actual + "-old");
+              yield* fs.symlink(changed, actual);
+              prepared = true;
+            }).pipe(
+              Effect.as(Effect.void),
+              Effect.mapError((cause) => new NativeWriteRefused({ path: actual, cause })),
+            ),
+        });
+        const result = yield* ensureSkillAgentArtifact({
+          ...args,
+          canonicalSkillSrcPath: actual,
+        }).pipe(
+          Effect.provideService(FileSystem.FileSystem, counted),
+          Effect.provideService(NativeWriteAuthority, selecting),
+          Effect.result,
+        );
+        expect(lookups).toEqual([false, true]);
+        if (mode === "redirected") {
+          expect(result).toMatchObject({ _tag: "Success", success: "created" });
+          expect(path.resolve(path.dirname(target), yield* fs.readLink(target))).toBe(changed);
+        } else {
+          expect(result._tag).toBe("Failure");
+          expect(yield* fs.exists(target)).toBe(false);
+        }
+        expect(yield* fs.readFileString(path.join(actual + "-old", "SKILL.md"))).toBe(
+          "# Source must survive\n",
+        );
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(Layer.merge(NativeWriteAuthorityPermissive, NativePlatformTest)),
+      ),
+  );
+
+  it.effect(
+    "a direct Skill writer refuses a workspace marker introduced while reading the selected canonical source",
+    () =>
+      Effect.gen(function* () {
+        const { fs, path, source, target, args } = yield* fixture;
+        yield* fs.makeDirectory(args.targetDir, { recursive: true });
+        const marker = path.join(path.dirname(args.targetDir), "axm.json");
+        const { readNativeEntry } = yield* skillPlacementSource(source, 2, args.nativeRoots);
+        if (!readNativeEntry) return yield* Effect.die("Expected native source reader");
+        let replacements = 0;
+        const result = yield* ensureSkillAgentArtifact({
+          ...args,
+          readNativeEntry: (file) =>
+            readNativeEntry(file).pipe(
+              Effect.tap(() =>
+                Effect.sync(() => {
+                  if (file === source && replacements === 0) {
+                    writeFileSync(marker, "{}");
+                    replacements++;
+                  }
+                }),
+              ),
+            ),
+        }).pipe(
+          Effect.provide(
+            NativeWriteAuthorityLive.pipe(
+              Layer.provide(
+                Layer.merge(
+                  WorkspaceReadTest({ baseDir: args.baseDir }),
+                  WorkspaceFileWriteLocksLive,
+                ),
+              ),
+            ),
+          ),
+          Effect.result,
+        );
+        expect(replacements).toBe(1);
+        expect(result).toMatchObject({
+          _tag: "Failure",
+          failure: {
+            _tag: "SkillMaterializationFailed",
+            cause: {
+              _tag: "NativeWriteRefused",
+              cause: { _tag: "NativeLocationError", reason: "workspace-conflict" },
+            },
+          },
+        });
+        expect(yield* fs.exists(target)).toBe(false);
+        expect(yield* fs.readFileString(marker)).toBe("{}");
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect(
+    "an existing Skill directory still requires the configured writer to grant the target",
+    () =>
+      Effect.gen(function* () {
+        const { fs, args, target } = yield* fixture;
+        yield* fs.makeDirectory(args.targetDir, { recursive: true });
+        const native = yield* NativeWriteAuthority;
+        const reason = "The configured writer is read-only";
+        const refused = yield* ensureSkillAgentArtifact(args).pipe(
+          Effect.provideService(
+            NativeWriteAuthority,
+            NativeWriteAuthority.of({
+              ...native,
+              prepareParentDirectories: ({ path }) =>
+                Effect.fail(new NativeWriteRefused({ path, cause: reason })),
+            }),
+          ),
+          Effect.flip,
+        );
+        expect(refused).toMatchObject({
+          _tag: "SkillMaterializationFailed",
+          cause: { _tag: "NativeWriteRefused", path: target, cause: reason },
+        });
+        expect(yield* fs.exists(target)).toBe(false);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(Layer.merge(NativeWriteAuthorityPermissive, NativePlatformTest)),
+      ),
+  );
+
   it.effect("restores the owned link when interrupted after native removal", () =>
     Effect.gen(function* () {
       const { fs, path, source, target, args } = yield* fixture;

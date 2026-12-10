@@ -38,7 +38,9 @@ const writeLocks = Layer.effect(
         Effect.scoped(
           Effect.gen(function* () {
             const semaphore = yield* RcMap.get(locks, path.resolve(target));
-            return yield* semaphore.withPermits(1)(effect);
+            return yield* semaphore.withPermits(1)(
+              typeof effect === "function" ? effect(undefined) : effect,
+            );
           }),
         ),
     });

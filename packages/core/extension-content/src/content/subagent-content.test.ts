@@ -15,6 +15,54 @@ layer(NodeServices.layer, { excludeTestServices: true })(
         return implementation?.kind === "native" ? implementation.native.content : undefined;
       });
 
+    it.effect(
+      "rechecks source containment, current text and strict schema when a manifest parse is supplied",
+      () =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const root = yield* fs.makeTempDirectoryScoped();
+          const manifest = path.join(root, "subagent.json");
+          const raw = {
+            owner: "@acme",
+            type: "subagent",
+            name: "review",
+            description: "Review guidance",
+            version: "1.0.0",
+            core: { instructions: "guide.md" },
+          };
+          const text = JSON.stringify(raw);
+          yield* fs.writeFileString(manifest, text);
+          yield* fs.writeFileString(path.join(root, "guide.md"), "Original guidance.");
+          const prepared = { path: manifest, text, raw };
+          const first = yield* loadSubagentPackage(root, prepared);
+          expect(first.core?.instructions).toBe("Original guidance.");
+          const invalid = JSON.stringify({ ...raw, extra: "unsupported" });
+          yield* fs.writeFileString(manifest, invalid);
+          const stale = yield* loadSubagentPackage(root, prepared).pipe(Effect.flip);
+          expect(stale.reason).toBe("manifest-invalid");
+          const wrongPath = yield* loadSubagentPackage(root, {
+            ...prepared,
+            path: path.join(root, "other.json"),
+            text: invalid,
+          }).pipe(Effect.flip);
+          expect(wrongPath.reason).toBe("manifest-invalid");
+          const extra = yield* loadSubagentPackage(root, {
+            path: manifest,
+            text: invalid,
+            raw: { ...raw, extra: "unsupported" },
+          }).pipe(Effect.flip);
+          expect(extra.reason).toBe("manifest-invalid");
+          const outside = yield* fs.makeTempDirectoryScoped();
+          const external = path.join(outside, "manifest.json");
+          yield* fs.writeFileString(external, text);
+          yield* fs.remove(manifest);
+          yield* fs.symlink(external, manifest);
+          const escaped = yield* loadSubagentPackage(root, prepared).pipe(Effect.flip);
+          expect(escaped).toMatchObject({ reason: "reference-invalid", source: "subagent.json" });
+        }).pipe(Effect.scoped),
+    );
+
     it.effect("checks a shared source's containment again in a later load", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;

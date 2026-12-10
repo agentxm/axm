@@ -7,9 +7,10 @@
  * @experimental This API is unstable and may change without notice.
  */
 
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
-import { parseFrontmatterSync } from "./frontmatter.js";
+import { parseFrontmatterEffect, parseFrontmatterSync } from "./frontmatter.js";
 import type { Skill } from "./skill-types.js";
 import {
   AGENT_SKILLS_COMPATIBILITY_MAX_LENGTH,
@@ -53,22 +54,33 @@ export interface ExtractedSkillMetadata {
  * retained as declared. Missing or malformed metadata does not make an explicit
  * SKILL.md path unavailable to acquisition.
  */
+const metadataOf = (frontmatter: unknown): ExtractedSkillMetadata => {
+  if (!Predicate.isReadonlyObject(frontmatter)) return {};
+  const name = frontmatter["name"];
+  const description = frontmatter["description"];
+  return {
+    ...(typeof name === "string" && name.trim().length > 0 ? { name } : {}),
+    ...(typeof description === "string" && description.trim().length > 0 ? { description } : {}),
+    ...(frontmatter["metadata"] === undefined ? {} : { metadata: frontmatter["metadata"] }),
+    frontmatter,
+  };
+};
+
 export const extractSkillMetadata = (content: string): ExtractedSkillMetadata => {
   try {
-    const { frontmatter } = parseFrontmatterSync(content.replace(/^\uFEFF/, ""));
-    if (!Predicate.isReadonlyObject(frontmatter)) return {};
-    const name = frontmatter["name"];
-    const description = frontmatter["description"];
-    return {
-      ...(typeof name === "string" && name.trim().length > 0 ? { name } : {}),
-      ...(typeof description === "string" && description.trim().length > 0 ? { description } : {}),
-      ...(frontmatter["metadata"] === undefined ? {} : { metadata: frontmatter["metadata"] }),
-      frontmatter,
-    };
+    return metadataOf(parseFrontmatterSync(content.replace(/^\uFEFF/, "")).frontmatter);
   } catch {
     return {};
   }
 };
+
+export const readSkillMetadata = (content: string, source?: string) =>
+  parseFrontmatterEffect(content.replace(/^\uFEFF/, ""), source).pipe(
+    Effect.match({
+      onSuccess: ({ frontmatter }) => metadataOf(frontmatter),
+      onFailure: (): ExtractedSkillMetadata => ({}),
+    }),
+  );
 
 /**
  * Choose a native directory component without changing the skill declaration.
@@ -217,31 +229,39 @@ export const validateSkillFrontmatter = (
  * non-empty `name` and `description` fields. Returns `Option.none()` for any
  * invalid input: missing frontmatter, invalid YAML, or missing/empty required fields.
  */
+const skillFromFrontmatter = (
+  value: unknown,
+  expectedDirectoryName?: string,
+): Option.Option<Skill> => {
+  const validation = validateSkillFrontmatter(value, expectedDirectoryName);
+  if (!validation.valid) {
+    return Option.none();
+  }
+  const frontmatter = validation.frontmatter;
+
+  return Option.some({
+    name: frontmatter.name,
+    description: frontmatter.description,
+    metadata:
+      frontmatter.metadata === undefined ? Option.none() : Option.some(frontmatter.metadata),
+  });
+};
+
 export const parseSkillMd = (
   content: string,
   expectedDirectoryName?: string,
 ): Option.Option<Skill> => {
   try {
-    const parsed = parseFrontmatterSync(content);
-
-    if (parsed.frontmatter === undefined) {
-      return Option.none();
-    }
-
-    const validation = validateSkillFrontmatter(parsed.frontmatter, expectedDirectoryName);
-    if (!validation.valid) {
-      return Option.none();
-    }
-    const frontmatter = validation.frontmatter;
-
-    return Option.some({
-      name: frontmatter.name,
-      description: frontmatter.description,
-      metadata:
-        frontmatter.metadata === undefined ? Option.none() : Option.some(frontmatter.metadata),
-    });
+    return skillFromFrontmatter(parseFrontmatterSync(content).frontmatter, expectedDirectoryName);
   } catch {
-    // Invalid YAML or other parsing errors — silently skip
     return Option.none();
   }
 };
+
+export const readSkillMd = (content: string, expectedDirectoryName?: string, source?: string) =>
+  parseFrontmatterEffect(content, source).pipe(
+    Effect.match({
+      onSuccess: ({ frontmatter }) => skillFromFrontmatter(frontmatter, expectedDirectoryName),
+      onFailure: () => Option.none<Skill>(),
+    }),
+  );

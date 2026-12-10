@@ -11,7 +11,13 @@ import * as Fiber from "effect/Fiber";
 import * as Tracer from "effect/Tracer";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import { CanonicalNativePath } from "../../locations/index.js";
+import {
+  CanonicalNativePath,
+  captureNativeLocationSet,
+  NativeLocationError,
+  NativeResolutionRoot,
+  resolveExistingNativeSpelling,
+} from "../../locations/index.js";
 import { makeObservationReadView } from "./observation-read-view.js";
 
 export const specification = defineSpecification({
@@ -33,6 +39,196 @@ export const specification = defineSpecification({
 });
 
 describe("query observation sharing", () => {
+  it.effect(
+    "a host-spelled descendant supplies its root only to the same active physical selection",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem,
+          path = yield* Path.Path;
+        const base = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const root = path.join(base, "project"),
+          other = path.join(base, "other");
+        const child = path.join(root, "child");
+        yield* fs.makeDirectory(child, { recursive: true });
+        yield* fs.makeDirectory(path.join(other, "child"), { recursive: true });
+        const names: string[] = [];
+        const resolve = (file: string) =>
+          Effect.sync(() => names.push(file)).pipe(
+            Effect.andThen(fs.realPath(file)),
+            Effect.mapError(
+              (cause) => new NativeLocationError({ target: file, reason: "unreadable", cause }),
+            ),
+          );
+        const native = Object.assign(resolve, { fileSystem: fs, spellsAncestors: true as const });
+        let active = true;
+        const select = (spelling: Context.Service.Shape<typeof CanonicalNativePath> = native) =>
+          makeObservationReadView(fs, spelling, {
+            isActive: () => active,
+            selectedRoot: { directory: root, path },
+          });
+        const view = select();
+        const query = (file: string, io = view) =>
+          resolveExistingNativeSpelling(file).pipe(Effect.provideContext(io));
+        expect(yield* query(child)).toBe(child);
+        expect(yield* query(root)).toBe(root);
+        expect(yield* query(root)).toBe(root);
+        expect(names.splice(0)).toEqual([child]);
+        expect(yield* query(root).pipe(Effect.provideService(Path.Path, { ...path }))).toBe(root);
+        expect(names.splice(0)).toEqual([root]);
+        const constrained = select(
+          Object.assign((file: string) => resolve(file), { fileSystem: fs }),
+        );
+        expect(yield* query(child, constrained)).toBe(child);
+        expect(yield* query(root, constrained)).toBe(root);
+        expect(names.splice(0)).toEqual([child, root]);
+        yield* fs.rename(root, path.join(base, "former"));
+        yield* fs.symlink(other, root);
+        active = false;
+        expect(yield* query(root)).toBe(other);
+        expect(names.splice(0)).toEqual([root]);
+        active = true;
+        const moved = select();
+        expect(yield* query(child, moved)).toBe(path.join(other, "child"));
+        expect(yield* query(root, moved)).toBe(other);
+        expect(names).toEqual([child, root]);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "a finite native selection resolves present entries before absent future addresses and follows a replaced workspace root",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const base = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const root = path.join(base, "project");
+        const next = path.join(base, "next");
+        for (const directory of [root, next]) {
+          yield* fs.makeDirectory(path.join(directory, "agent"), { recursive: true });
+          yield* fs.writeFileString(path.join(directory, "agent", "entry"), "present");
+        }
+        const existing = path.join(root, "agent", "entry");
+        const future = path.join(root, "absent", "future");
+        const observed: string[] = [];
+        const resolve = (file: string) =>
+          Effect.sync(() => observed.push(file)).pipe(
+            Effect.andThen(fs.realPath(file)),
+            Effect.mapError(
+              (cause) => new NativeLocationError({ target: file, reason: "unreadable", cause }),
+            ),
+          );
+        const select = captureNativeLocationSet({
+          workspaceRoot: root,
+          entries: [future, existing],
+          referents: [future],
+        });
+        const capture = (native: Context.Service.Shape<typeof CanonicalNativePath>) =>
+          select.pipe(
+            Effect.provideContext(
+              makeObservationReadView(fs, native, {
+                selectedRoot: { directory: root, path },
+              }),
+            ),
+          );
+        const host = Object.assign((file: string) => resolve(file), {
+          fileSystem: fs,
+          spellsAncestors: true as const,
+        });
+        const independent = Object.assign((file: string) => resolve(file), { fileSystem: fs });
+        const ordinary = yield* capture(host);
+        expect((yield* ordinary.entry(existing)).kind).toBe("file");
+        expect(yield* ordinary.referent(future)).toBe(future);
+        expect(observed.splice(0)).toEqual([existing]);
+        const live = yield* select.pipe(Effect.provideService(CanonicalNativePath, host));
+        expect((yield* live.entry(future)).entryPath).toBe(future);
+        expect(observed.splice(0)).toEqual([existing]);
+        const constrained = yield* capture(independent);
+        expect((yield* constrained.entry(future)).entryPath).toBe(future);
+        expect(observed.splice(0).filter((file) => file === root)).toHaveLength(1);
+        yield* fs.rename(root, path.join(base, "former"));
+        yield* fs.symlink(next, root);
+        const replaced = yield* capture(host);
+        expect((yield* replaced.entry(existing)).entryPath).toBe(path.join(next, "agent", "entry"));
+        expect(yield* replaced.referent(future)).toBe(path.join(next, "absent", "future"));
+        expect(observed.splice(0).filter((file) => file === root)).toHaveLength(1);
+        const liveMoved = yield* select.pipe(Effect.provideService(CanonicalNativePath, host));
+        expect((yield* liveMoved.entry(future)).entryPath).toBe(
+          path.join(next, "absent", "future"),
+        );
+        expect(observed.filter((file) => file === root)).toHaveLength(1);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "a physical view preserves its host resolver across consumers and expires its alias answer",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const left = path.join(root, "left"),
+          right = path.join(root, "right"),
+          alias = path.join(root, "alias");
+        yield* fs.makeDirectory(left);
+        yield* fs.makeDirectory(right);
+        yield* fs.symlink(left, alias);
+        const portable: string[] = [],
+          native: string[] = [];
+        const port = {
+          ...fs,
+          realPath: (file: string) =>
+            Effect.suspend(() => {
+              portable.push(file);
+              return fs.realPath(file);
+            }),
+        };
+        const canonical = Object.assign(
+          (file: string) =>
+            Effect.suspend(() => {
+              native.push(file);
+              return fs
+                .realPath(file)
+                .pipe(
+                  Effect.mapError(
+                    (cause) =>
+                      new NativeLocationError({ target: file, reason: "unreadable", cause }),
+                  ),
+                );
+            }),
+          { fileSystem: port },
+        );
+        let active = true;
+        const view = makeObservationReadView(port, canonical, { isActive: () => active });
+        const read = resolveExistingNativeSpelling(alias);
+        expect(
+          yield* Effect.all([read, read], { concurrency: 2 }).pipe(Effect.provideContext(view)),
+        ).toEqual([left, left]);
+        expect(native).toEqual([alias]);
+        expect(portable).toEqual([]);
+        yield* fs.remove(alias);
+        yield* fs.symlink(right, alias);
+        active = false;
+        expect(yield* read.pipe(Effect.provideContext(view))).toBe(right);
+        expect(native).toEqual([alias, alias]);
+        const staged = makeObservationReadView(port, canonical);
+        expect(
+          yield* read.pipe(
+            Effect.provideService(NativeResolutionRoot, root),
+            Effect.provideContext(staged),
+          ),
+        ).toBe(right);
+        expect(native).toEqual([alias, alias]);
+        expect(portable).toContain(alias);
+        const unavailable = { ...port, realPath: () => fs.realPath(path.join(root, "missing")) };
+        const foreign = makeObservationReadView(unavailable, canonical);
+        expect((yield* read.pipe(Effect.provideContext(foreign), Effect.result))._tag).toBe(
+          "Failure",
+        );
+        expect(native).toEqual([alias, alias]);
+        expect(canonical.fileSystem).toBe(port);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect(
     "coalesces concurrent reads and failures, then observes changes in the next query",
     () =>
@@ -162,14 +358,12 @@ describe("query observation sharing", () => {
       yield* fs.writeFile(file, new Uint8Array([65, 0, 66, 0]));
       let mutationActive = true;
       const mutating = Context.get(
-        makeObservationReadView(
-          fs,
-          undefined,
-          () => mutationActive,
-          () => {
+        makeObservationReadView(fs, undefined, {
+          isActive: () => mutationActive,
+          invalidate: () => {
             mutationActive = false;
           },
-        ),
+        }),
         FileSystem.FileSystem,
       );
       expect(yield* mutating.readFileString(file, "utf-16le")).toBe("AB");
@@ -180,7 +374,7 @@ describe("query observation sharing", () => {
       yield* fs.writeFile(file, new Uint8Array([65, 0, 66, 0]));
       let active = true;
       const retained = Context.get(
-        makeObservationReadView(fs, undefined, () => active),
+        makeObservationReadView(fs, undefined, { isActive: () => active }),
         FileSystem.FileSystem,
       );
       expect(yield* retained.readFileString(file, "utf-16le")).toBe("AB");
@@ -373,7 +567,7 @@ describe("observation sharing diagnostic evidence", () => {
         expect(new TextDecoder().decode(yield* reader.readFile(file))).toBe("changed");
         let active = true;
         const retained = Context.get(
-          makeObservationReadView(counted, undefined, () => active),
+          makeObservationReadView(counted, undefined, { isActive: () => active }),
           FileSystem.FileSystem,
         );
         yield* retained.readFile(file);

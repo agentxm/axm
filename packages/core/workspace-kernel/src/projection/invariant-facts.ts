@@ -23,15 +23,11 @@ import * as Result from "effect/Result";
 import * as Ref from "effect/Ref";
 import * as ServiceMap from "effect/Context";
 import { RegistryClientFactory } from "@agentxm/registry-client";
+import { makeWorkspaceObservation, observationInputIdentity } from "../operations/index.js";
 import { observeProjectionPlans } from "./planning.js";
 import { isProjectionError, type ProjectionParticipantFailure } from "./errors.js";
 import { projectionErrorToStepFailure } from "./step-failure.js";
-import {
-  CurrentCanonicalObservationHandoff,
-  handedOverAuthoredContentHashes,
-  handedOverAuthoredPackage,
-  type CanonicalObservationHandoff,
-} from "./contributors.js";
+import { CurrentCanonicalObservationHandoff } from "./contributors.js";
 import {
   aggregateUnitSubject,
   ProjectionParticipants,
@@ -47,9 +43,7 @@ import {
   SettingsReader,
   WorkspaceLocation,
   workspaceReadPhaseFor,
-  type CurrentWorkspaceReadPhase,
   type DesiredStateGraph,
-  type WorkspaceLocationService,
 } from "../workspace-state/index.js";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions";
@@ -228,17 +222,6 @@ export interface WorkspaceInvariantFactsService {
     graph: DesiredStateGraph,
     subjects?: ReadonlyArray<{ readonly type: ExtensionType; readonly name: string }>,
   ) => Effect.Effect<ReadonlyArray<ProjectionInvariantFact>>;
-  /**
-   * Evaluate facts inside `effect` letting each aggregate contributor's
-   * selection take the caller's own canonical observation of the identical
-   * desired node, made against the identical accepted row and layout, while
-   * the observation phase that observation was made in is still active and
-   * read through its own port. Every other selection observes for itself. A
-   * service without it lets every selection observe for itself.
-   */
-  readonly withCanonicalObservations?: (
-    handoff: CanonicalObservationHandoff,
-  ) => <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
 }
 
 type ProjectionSubjects = ReadonlyArray<{ readonly type: ExtensionType; readonly name: string }>;
@@ -248,27 +231,13 @@ type ProjectionSubjects = ReadonlyArray<{ readonly type: ExtensionType; readonly
  * produces: aggregate participants are chosen by subject type, and subagent
  * facts by subagent name. Two selections with the same key yield the same
  * facts from the same graph and observations; fact order follows participant
- * and graph order, never subject order. An absent selection observes every
- * participant, so it has no key and its facts are never reused.
+ * and graph order. An absent selection includes every participant and is keyed separately.
  */
-export const projectionParticipantSelectionKey = (subjects: ProjectionSubjects): string =>
+const projectionParticipantSelectionKey = (subjects: ProjectionSubjects): string =>
   JSON.stringify([
     uniqueSorted(subjects.map(({ type }) => type)),
     uniqueSorted(subjects.flatMap(({ type, name }) => (type === "subagent" ? [name] : []))),
   ]);
-
-/**
- * Facts one owner evaluated inside a read phase, handed to a consumer in the
- * same phase. The consumer reuses them only while that phase is still active
- * for the same location, over the same graph and selection key.
- */
-export interface PreparedProjectionFacts {
-  readonly phase: NonNullable<ServiceMap.Service.Shape<typeof CurrentWorkspaceReadPhase>>;
-  readonly location: WorkspaceLocationService;
-  readonly graph: DesiredStateGraph;
-  readonly selectionKey: string;
-  readonly facts: ReadonlyArray<ProjectionInvariantFact>;
-}
 
 const freezeDeep = (value: unknown, visited: WeakSet<object>): void => {
   // Facts carry no byte views; a nonempty one cannot be frozen at all.
@@ -352,41 +321,11 @@ export const WorkspaceInvariantFactsLive = Layer.effect(
         const layout = yield* Ref.get(location.layout);
         const observeParticipant = (participant: ProjectionParticipant) =>
           Effect.result(
-            Effect.gen(function* () {
-              // The caller's own hashes, in this phase, of the enabled
-              // workspace-authored Hooks stand for the Hook selection's
-              // hashes of the same package roots while the phase lasts.
-              const preparedContentHashes = participant.units.includes("hook:agent-hook-entries")
-                ? yield* handedOverAuthoredContentHashes({
-                    type: "hook",
-                    layout,
-                    names: (observedGraph === undefined
-                      ? readers.desired.graph()
-                      : Effect.succeed(observedGraph)
-                    ).pipe(
-                      Effect.map((graph) =>
-                        graph.nodes
-                          .filter(
-                            (node) =>
-                              node.type === "hook" && node.enabled && node.source === "workspace",
-                          )
-                          .map((node) => node.name),
-                      ),
-                      Effect.orElseSucceed(() => []),
-                    ),
-                  })
-                : Option.none();
-              return yield* participant.projectionPlans(
-                observedGraph === undefined && Option.isNone(preparedContentHashes)
-                  ? undefined
-                  : {
-                      ...(observedGraph === undefined ? {} : { desiredGraph: observedGraph }),
-                      ...(Option.isSome(preparedContentHashes)
-                        ? { preparedContentHashes: preparedContentHashes.value }
-                        : {}),
-                    },
-              );
-            }).pipe(Effect.flatMap(observeProjectionPlans), Effect.provide(participantLayer)),
+            participant
+              .projectionPlans(
+                observedGraph === undefined ? undefined : { desiredGraph: observedGraph },
+              )
+              .pipe(Effect.flatMap(observeProjectionPlans), Effect.provide(participantLayer)),
           );
         // Aggregate owners need their complete contributor set. Singleton owners
         // can be selected exactly, without reading other subjects' native files.
@@ -436,32 +375,12 @@ export const WorkspaceInvariantFactsLive = Layer.effect(
             (node) =>
               Effect.result(
                 (node.source === "workspace"
-                  ? Effect.gen(function* () {
-                      // The caller's own resolution of this authored package in
-                      // this phase supplies its decode and hash; path safety,
-                      // presence and the identity check still run here.
-                      const authored = yield* handedOverAuthoredPackage({
-                        type: "subagent",
-                        name: node.name,
-                        layout,
-                      });
-                      return yield* resolveWorkspaceExtensionRef({
-                        settingsName: node.name,
-                        source: "workspace",
-                        expectedType: "subagent",
-                        layout,
-                        scope: location.scope,
-                        ...(Option.isSome(authored)
-                          ? {
-                              prepared: {
-                                root: authored.value.root,
-                                type: "subagent",
-                                manifest: Effect.succeed({ manifest: authored.value.manifest }),
-                                hash: Effect.succeed(authored.value.hash),
-                              },
-                            }
-                          : {}),
-                      });
+                  ? resolveWorkspaceExtensionRef({
+                      settingsName: node.name,
+                      source: "workspace",
+                      expectedType: "subagent",
+                      layout,
+                      scope: location.scope,
                     }).pipe(Effect.map(Option.some))
                   : acceptedResolutionRef({
                       type: "subagent",
@@ -535,11 +454,27 @@ export const WorkspaceInvariantFactsLive = Layer.effect(
         }
         return facts;
       });
+    const readFacts = makeWorkspaceObservation<ReadonlyArray<ProjectionInvariantFact>, never>();
+    const factsFor = (graph?: DesiredStateGraph, subjects?: ProjectionSubjects) =>
+      Effect.gen(function* () {
+        if (!(yield* workspaceReadPhaseFor(location))?.observations)
+          return yield* evaluate(graph, subjects);
+        const handoff = yield* CurrentCanonicalObservationHandoff;
+        const layout = yield* Ref.get(location.layout);
+        const key = JSON.stringify([
+          observationInputIdentity(layout),
+          observationInputIdentity(graph),
+          observationInputIdentity(handoff),
+          subjects === undefined ? undefined : projectionParticipantSelectionKey(subjects),
+        ]);
+        return yield* readFacts(
+          key,
+          evaluate(graph, subjects).pipe(Effect.map(freezeProjectionFacts)),
+        );
+      });
     return {
-      projectionFacts: evaluate(),
-      projectionFactsForGraph: (graph, subjects) => evaluate(graph, subjects),
-      withCanonicalObservations: (handoff) => (effect) =>
-        Effect.provideService(effect, CurrentCanonicalObservationHandoff, handoff),
+      projectionFacts: factsFor(),
+      projectionFactsForGraph: factsFor,
     };
   }),
 );

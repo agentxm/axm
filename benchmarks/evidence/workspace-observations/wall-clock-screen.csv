@@ -1,0 +1,346 @@
+route,registered_mode,scenario,operation_mode,outcome,exit_code,instrumented_seconds,route_flags_without_named_timed_scenario
+(root),default,group/root,,help,0,0.4089,
+(root),default,group/version-output,,version,0,0.4311,
+(root),default,selection/bare-root,,help,0,0.3526,
+setup,default,local/setup,apply,applied,0,0.8390,--replace-unrecorded
+setup,default,controls/setup-first-install,apply,applied,0,0.6734,--replace-unrecorded
+setup,default,controls/setup-rerun,apply,no-op,0,0.4285,--replace-unrecorded
+setup,preview,preview/setup,preview,previewed,0,0.5010,--replace-unrecorded
+setup,preview,controls/setup-instructions-disabled,preview,previewed,0,0.4892,--replace-unrecorded
+setup,preview,controls/setup-instructions-selected,preview,previewed,0,0.6021,--replace-unrecorded
+discover,default,local/discover,query,completed,0,0.4445,
+help,default,local/help,query,completed,0,0.4186,
+help,default,controls/help-topic,query,completed,0,0.3694,
+help,default,controls/help-command,,help,0,0.3710,
+skills,default,group/skills,,help,0,0.4177,
+mcps,default,group/mcps,,help,0,0.4234,
+subagents,default,group/subagents,,help,0,0.4219,
+rules,default,group/rules,,help,0,0.4116,
+hooks,default,group/hooks,,help,0,0.4163,
+knowledge,default,group/knowledge,,help,0,0.4161,
+packs,default,group/packs,,help,0,0.4626,
+install,default,registry/1/install/cold/baseline,apply,applied,0,1.3041,--scope --all --ignore-release-age --skill --subagent --rule --hook --knowledge --mcp-server --pack --replace-unrecorded
+install,default,registry/1/install/cold/slow,apply,applied,0,1.3692,--scope --all --ignore-release-age --skill --subagent --rule --hook --knowledge --mcp-server --pack --replace-unrecorded
+install,preview,preview/install,preview,previewed,0,0.4771,--scope --all --ignore-release-age --skill --subagent --rule --hook --knowledge --mcp-server --pack --replace-unrecorded
+install,preview,membership/install/implicit,preview,previewed,0,0.4958,--scope --all --ignore-release-age --skill --subagent --rule --hook --knowledge --mcp-server --pack --replace-unrecorded
+install,preview,membership/install/matching,preview,previewed,0,0.5077,--scope --all --ignore-release-age --skill --subagent --rule --hook --knowledge --mcp-server --pack --replace-unrecorded
+update,default,registry/1/update/warm/baseline,apply,applied,0,0.9179,--scope --ignore-release-age --replace-unrecorded --discard-modified
+update,default,git/update,apply,applied,0,2.1945,--scope --ignore-release-age --replace-unrecorded --discard-modified
+update,default,registry/1/update/warm/already-current,apply,no-op,0,0.5225,--scope --ignore-release-age --replace-unrecorded --discard-modified
+update,preview,preview/update,preview,previewed,0,0.4822,--scope --ignore-release-age --replace-unrecorded --discard-modified
+update,preview,selection/update-target,preview,previewed,0,0.5037,--scope --ignore-release-age --replace-unrecorded --discard-modified
+update,preview,selection/update-reinstall,preview,previewed,0,0.4809,--scope --ignore-release-age --replace-unrecorded --discard-modified
+uninstall,default,installed/uninstall,apply,applied,0,1.0988,--scope --discard-modified
+uninstall,preview,preview/uninstall,preview,previewed,0,0.5274,--scope --discard-modified
+enable,default,installed/enable,apply,applied,0,0.8503,--scope --ignore-release-age --replace-unrecorded
+enable,preview,preview/enable,preview,previewed,0,0.4802,--scope --ignore-release-age --replace-unrecorded
+disable,default,installed/disable,apply,applied,0,0.8033,--scope --discard-modified
+disable,preview,preview/disable,preview,previewed,0,0.4341,--scope --discard-modified
+migrate,default,typed/migrate,apply,applied,0,0.9198,--scope --ignore-release-age
+migrate,preview,preview/migrate,preview,previewed,0,0.5139,--scope --ignore-release-age
+list,default,registry/1/list/warm/baseline,query,completed,0,0.4678,
+list,default,registry/10/list/warm/baseline,query,completed,0,0.5390,
+list,default,selection/list-outdated,query,completed,0,0.4725,
+list,default,selection/list-archived,query,completed,0,0.4520,
+list,default,selection/list-deprecated,query,completed,0,0.4435,
+list,default,selection/list-archived-deprecated,query,completed,0,0.4578,
+list,default,selection/list-type-skill,query,completed,0,0.4298,
+list,default,selection/list-scope-user,query,completed,0,0.4196,
+list,default,controls/list-ordinary,query,completed,0,0.4254,
+list,default,controls/list-verbose,query,completed,0,0.4269,
+list,default,controls/list-v,query,completed,0,0.4309,
+list,default,controls/list-debug,query,completed,0,0.4328,
+list,default,controls/list-quiet,query,completed,0,0.4268,
+list,default,controls/list-q,query,completed,0,0.4653,
+list,default,controls/list-offline,query,completed,0,0.4364,
+list,default,controls/directory-long,query,completed,0,0.4085,
+list,default,controls/directory-short,query,completed,0,0.4129,
+show,default,installed/show,query,completed,0,0.5252,--scope --agent
+show,default,selection/show-all,query,completed,0,0.4748,--scope --agent
+show,default,selection/show-path,query,completed,0,0.4687,--scope --agent
+show,default,selection/show-type,query,completed,0,0.4672,--scope --agent
+check,default,installed/check,query,completed,0,0.5731,--path --scope --agent --strict --type
+schema,default,local/schema,,,0,0.4161,
+schema,default,selection/schema-field,,,0,0.3885,
+lock,default,group/lock,,help,0,0.4098,
+view,default,registry/1/view/cold/baseline,query,completed,0,0.4156,
+view,default,startup/fresh-current,,,0,0.3816,
+view,default,startup/fresh-newer,,,0,0.3804,
+view,default,startup/missing-success,,,0,0.3813,
+view,default,startup/stale-success,,,0,0.3794,
+view,default,startup/stale-invalid-version,,,0,0.3810,
+view,default,startup/stale-http-failure,,,0,0.3855,
+view,default,startup/missing-cancelled,,,0,0.3815,
+view,default,selection/view-field,query,completed,0,0.4002,
+view,default,selection/view-name,query,completed,0,0.4801,
+view,default,controls/view-skill-document,query,completed,0,0.3904,
+view,default,controls/view-skill-field,query,completed,0,0.3849,
+view,default,controls/view-skill-explicit,query,completed,0,0.3996,
+view,default,controls/view-hook-document,query,completed,0,0.5096,
+view,default,controls/view-hook-field,query,completed,0,0.3918,
+view,default,controls/view-hook-explicit,query,completed,0,0.6491,
+view,default,selection/registry/registry/1/view/cold/baseline,query,completed,0,0.4241,
+fork,default,authoring/fork,apply,applied,0,1.1753,--package --enable
+fork,preview,preview/fork,preview,previewed,0,0.4380,--package --enable
+adopt,default,installed/adopt-disabled,apply,applied,0,0.8576,
+adopt,preview,preview/adopt,preview,previewed,0,0.4383,
+demote,default,typed/demote,apply,applied,0,1.5480,--ignore-release-age
+demote,preview,preview/demote,preview,previewed,0,0.4419,--ignore-release-age
+version,default,authoring/version,apply,applied,0,0.8864,
+version,preview,preview/version,preview,previewed,0,0.4345,
+publish,default,typed/publish,apply,applied,0,0.5057,--path --package-version --include-path --exclude-path --owner --type --exclude --backfill --visibility --include-dependencies
+publish,preview,preview/publish,preview,previewed,0,0.4534,--path --package-version --include-path --exclude-path --owner --type --exclude --backfill --visibility --include-dependencies
+publish,preview,controls/publish-root-default,preview,previewed,0,0.4540,--path --package-version --include-path --exclude-path --owner --type --exclude --backfill --visibility --include-dependencies
+publish,preview,controls/publish-root-explicit,preview,previewed,0,0.4444,--path --package-version --include-path --exclude-path --owner --type --exclude --backfill --visibility --include-dependencies
+share,default,git/share,query,completed,0,0.5564,--ecosystem
+verify,default,installed/verify,query,completed,0,0.4580,--integrity --publish-result
+verify,default,selection/registry/installed/verify,query,completed,0,0.4197,--integrity --publish-result
+visibility,default,group/visibility,,help,0,0.4232,
+yank,default,typed/registry/yank,apply,applied,0,0.4056,--all-versions
+yank,default,selection/registry/typed/registry/yank,apply,applied,0,0.4111,--all-versions
+unyank,default,typed/registry/unyank,apply,applied,0,0.4064,
+unyank,default,selection/registry/typed/registry/unyank,apply,applied,0,0.4187,
+deprecate,default,typed/registry/deprecate,apply,applied,0,0.3674,--replacement --clear-message --clear-replacement
+deprecate,default,selection/registry/typed/registry/deprecate,apply,applied,0,0.4578,--replacement --clear-message --clear-replacement
+undeprecate,default,typed/registry/undeprecate,apply,applied,0,0.4006,
+undeprecate,default,selection/registry/typed/registry/undeprecate,apply,applied,0,0.4417,
+archive,default,typed/registry/archive,apply,applied,0,0.3808,--clear-message
+archive,default,selection/registry/typed/registry/archive,apply,applied,0,0.4529,--clear-message
+unarchive,default,typed/registry/unarchive,apply,applied,0,0.3654,
+unarchive,default,selection/registry/typed/registry/unarchive,apply,applied,0,0.4454,
+sync,default,registry/1/sync-restore/cold/baseline,apply,applied,0,1.3962,--scope --ignore-release-age --replace-unrecorded --discard-modified
+sync,default,registry/1/sync-restore/warm/baseline,apply,applied,0,1.3574,--scope --ignore-release-age --replace-unrecorded --discard-modified
+sync,default,registry/1/sync-noop/warm/baseline,apply,no-op,0,0.8122,--scope --ignore-release-age --replace-unrecorded --discard-modified
+sync,default,registry/10/sync-restore/cold/baseline,apply,applied,0,2.2562,--scope --ignore-release-age --replace-unrecorded --discard-modified
+sync,default,registry/50/sync-restore/cold/baseline,apply,applied,0,7.8160,--scope --ignore-release-age --replace-unrecorded --discard-modified
+sync,default,path/cold-sync,apply,applied,0,2.2338,--scope --ignore-release-age --replace-unrecorded --discard-modified
+sync,default,path/noop-sync,apply,no-op,0,0.5897,--scope --ignore-release-age --replace-unrecorded --discard-modified
+sync,default,git/cold-sync,apply,applied,0,2.0602,--scope --ignore-release-age --replace-unrecorded --discard-modified
+sync,default,git/exact-restore,apply,applied,0,1.1526,--scope --ignore-release-age --replace-unrecorded --discard-modified
+sync,default,git/noop-sync,apply,no-op,0,0.7180,--scope --ignore-release-age --replace-unrecorded --discard-modified
+sync,preview,preview/sync,preview,previewed,0,0.5595,--scope --ignore-release-age --replace-unrecorded --discard-modified
+sync,preview,controls/sync-configured,preview,previewed,0,0.5027,--scope --ignore-release-age --replace-unrecorded --discard-modified
+agents,default,group/agents,,help,0,0.4233,
+instructions,default,group/instructions,,help,0,0.4197,
+lint,default,local/lint,query,completed,0,0.6189,--scope --strict
+lint,default,selection/lint-staged,query,completed,0,0.4892,--scope --strict
+lint,default,controls/lint-position,query,completed,0,0.4842,--scope --strict
+lint,preview,preview/lint,preview,previewed,0,0.5705,--scope --strict
+lint,fix,local/lint-fix,apply,applied,0,0.7082,--scope --strict
+login,default,auth/login,apply,applied,0,1.4317,--yes --new-account --restart
+login,default,selection/registry/auth/login,apply,applied,0,1.4029,--yes --new-account --restart
+logout,default,local/logout,apply,no-op,0,0.4426,
+logout,default,auth/logout,apply,applied,0,0.4340,
+logout,default,selection/registry/auth/logout,apply,applied,0,0.3893,
+whoami,default,auth/whoami,query,completed,0,0.4091,
+whoami,default,selection/registry/auth/whoami,query,completed,0,0.4035,
+token,default,group/token,,help,0,0.4172,
+cache,default,group/cache,,help,0,0.4157,
+diagnostics,default,group/diagnostics,,help,0,0.4093,
+upgrade,default,maintenance/already-current,apply,no-op,0,0.4304,--reinstall
+upgrade,default,maintenance/changed,apply,applied,0,0.6070,--reinstall
+upgrade,preview,preview/upgrade,preview,previewed,0,0.4121,--reinstall
+skills install,default,installed/skills-install,apply,no-op,0,0.6651,--agent --scope --skill --all --bundled --ignore-release-age --replace-unrecorded
+skills install,preview,preview/skills-install,preview,previewed,0,0.4687,--agent --scope --skill --all --bundled --ignore-release-age --replace-unrecorded
+skills update,default,installed/skills-update,apply,applied,0,0.9766,--scope --ignore-release-age --source --reinstall --replace-unrecorded --discard-modified
+skills update,preview,preview/skills-update,preview,previewed,0,0.5146,--scope --ignore-release-age --source --reinstall --replace-unrecorded --discard-modified
+skills uninstall,default,installed/skills-uninstall,apply,applied,0,1.0425,--scope --discard-modified
+skills uninstall,preview,preview/skills-uninstall,preview,previewed,0,0.5354,--scope --discard-modified
+skills list,default,installed/skills-list,query,completed,0,0.5176,--scope --agent
+skills show,default,installed/skills-show,query,completed,0,0.5469,--path --all --scope --agent
+skills check,default,installed/skills-check,query,completed,0,0.6723,--path --all --scope --agent --checks --strict
+skills enable,default,installed/skills-enable,apply,applied,0,0.9085,--scope --ignore-release-age --replace-unrecorded
+skills enable,preview,preview/skills-enable,preview,previewed,0,0.5019,--scope --ignore-release-age --replace-unrecorded
+skills disable,default,installed/skills-disable,apply,applied,0,1.0682,--scope --discard-modified
+skills disable,preview,preview/skills-disable,preview,previewed,0,0.4434,--scope --discard-modified
+skills handoff,default,typed/skills/handoff,apply,applied,0,0.9470,--all --lock --scope
+skills handoff,preview,preview/skills-handoff,preview,previewed,0,0.5159,--all --lock --scope
+skills handoff,preview,membership/handoff/implicit,preview,previewed,0,0.5106,--all --lock --scope
+skills handoff,preview,membership/handoff/matching,preview,previewed,0,0.4863,--all --lock --scope
+skills new,default,authoring/skills-new,apply,applied,0,1.0538,--owner
+skills new,preview,preview/skills-new,preview,previewed,0,0.4374,--owner
+skills import,default,typed/skills/import,apply,applied,0,0.6728,--enable
+skills import,preview,preview/skills-import,preview,previewed,0,0.4439,--enable
+skills publish,default,typed/skills/publish,apply,applied,0,0.4966,--owner --exclude --backfill --visibility
+skills publish,preview,preview/skills-publish,preview,previewed,0,0.4624,--owner --exclude --backfill --visibility
+skills publish,preview,controls/publish-typed-default,preview,previewed,0,0.4542,--owner --exclude --backfill --visibility
+skills publish,preview,controls/publish-typed-explicit,preview,previewed,0,0.4628,--owner --exclude --backfill --visibility
+mcps install,default,typed/mcps/install,apply,applied,0,3.9349,--agent --scope --mcp-server --all --bind --bind-env --distribution --native-oauth --as --ignore-release-age --replace-unrecorded
+mcps install,default,controls/mcp-install-workspace,apply,applied,0,0.7794,--agent --scope --mcp-server --all --bind --bind-env --distribution --native-oauth --as --ignore-release-age --replace-unrecorded
+mcps install,preview,preview/mcps-install,preview,previewed,0,0.4959,--agent --scope --mcp-server --all --bind --bind-env --distribution --native-oauth --as --ignore-release-age --replace-unrecorded
+mcps update,default,typed/mcps/update,apply,applied,0,0.8792,--source --scope --ignore-release-age --reinstall --replace-unrecorded --discard-modified
+mcps update,default,controls/mcp-update-workspace,apply,applied,0,0.6845,--source --scope --ignore-release-age --reinstall --replace-unrecorded --discard-modified
+mcps update,preview,preview/mcps-update,preview,previewed,0,0.5220,--source --scope --ignore-release-age --reinstall --replace-unrecorded --discard-modified
+mcps uninstall,default,typed/mcps/uninstall,apply,applied,0,1.0804,--scope --discard-modified
+mcps uninstall,preview,preview/mcps-uninstall,preview,previewed,0,0.5256,--scope --discard-modified
+mcps list,default,typed/mcps/list,query,completed,0,0.5394,--scope --agent
+mcps show,default,typed/mcps/show,query,completed,0,0.5739,--path --all --scope --agent
+mcps check,default,typed/mcps/check,query,completed,0,0.5869,--path --all --scope --agent --strict
+mcps enable,default,typed/mcps/enable,apply,applied,0,0.7729,--scope --ignore-release-age --replace-unrecorded
+mcps enable,preview,preview/mcps-enable,preview,previewed,0,0.5083,--scope --ignore-release-age --replace-unrecorded
+mcps disable,default,typed/mcps/disable,apply,applied,0,0.9349,--scope --discard-modified
+mcps disable,preview,preview/mcps-disable,preview,previewed,0,0.4674,--scope --discard-modified
+mcps add,default,typed/mcps/add,apply,applied,0,0.8399,--scope --connection --transport --arg --cwd --header-env --native-oauth --command --env --header --accept-warnings
+mcps add,preview,preview/mcps-add,preview,previewed,0,0.4558,--scope --connection --transport --arg --cwd --header-env --native-oauth --command --env --header --accept-warnings
+mcps adopt,default,typed/mcps/adopt,apply,applied,0,0.8869,--scope
+mcps adopt,preview,preview/mcps-adopt,preview,previewed,0,0.4566,--scope
+mcps new,default,typed/mcps/new,apply,applied,0,1.4135,--owner
+mcps new,preview,preview/mcps-new,preview,previewed,0,0.4750,--owner
+mcps import,default,typed/mcps/import,apply,applied,0,0.6347,--enable
+mcps import,preview,preview/mcps-import,preview,previewed,0,0.4780,--enable
+mcps publish,default,typed/mcps/publish,apply,applied,0,0.5389,--owner --exclude --backfill --visibility
+mcps publish,preview,preview/mcps-publish,preview,previewed,0,0.4864,--owner --exclude --backfill --visibility
+subagents install,default,typed/subagents/install,apply,applied,0,1.9140,--agent --scope --subagent --all --ignore-release-age --replace-unrecorded
+subagents install,preview,preview/subagents-install,preview,previewed,0,0.5095,--agent --scope --subagent --all --ignore-release-age --replace-unrecorded
+subagents update,default,typed/subagents/update,apply,applied,0,1.2515,--scope --ignore-release-age --source --reinstall --replace-unrecorded --discard-modified
+subagents update,preview,preview/subagents-update,preview,previewed,0,0.5121,--scope --ignore-release-age --source --reinstall --replace-unrecorded --discard-modified
+subagents uninstall,default,typed/subagents/uninstall,apply,applied,0,1.0096,--scope --discard-modified
+subagents uninstall,preview,preview/subagents-uninstall,preview,previewed,0,0.5370,--scope --discard-modified
+subagents list,default,typed/subagents/list,query,completed,0,0.4990,--scope --agent
+subagents show,default,typed/subagents/show,query,completed,0,0.5413,--path --all --scope --render --agent
+subagents check,default,typed/subagents/check,query,completed,0,0.5359,--path --all --scope --agent --strict
+subagents enable,default,typed/subagents/enable,apply,applied,0,1.0407,--scope --ignore-release-age --replace-unrecorded
+subagents enable,preview,preview/subagents-enable,preview,previewed,0,0.4840,--scope --ignore-release-age --replace-unrecorded
+subagents disable,default,typed/subagents/disable,apply,applied,0,1.2278,--scope --discard-modified
+subagents disable,preview,preview/subagents-disable,preview,previewed,0,0.4402,--scope --discard-modified
+subagents new,default,typed/subagents/new,apply,applied,0,1.9580,--owner
+subagents new,preview,preview/subagents-new,preview,previewed,0,0.4485,--owner
+subagents import,default,typed/subagents/import,apply,applied,0,0.6661,--enable
+subagents import,preview,preview/subagents-import,preview,previewed,0,0.4407,--enable
+subagents publish,default,typed/subagents/publish,apply,applied,0,0.5448,--owner --exclude --backfill --visibility
+subagents publish,preview,preview/subagents-publish,preview,previewed,0,0.4585,--owner --exclude --backfill --visibility
+rules install,default,typed/rules/install,apply,applied,0,3.2356,--agent --scope --rule --all --ignore-release-age --replace-unrecorded
+rules install,preview,preview/rules-install,preview,previewed,0,0.5480,--agent --scope --rule --all --ignore-release-age --replace-unrecorded
+rules update,default,typed/rules/update,apply,applied,0,1.6862,--scope --ignore-release-age --source --reinstall --replace-unrecorded --discard-modified
+rules update,preview,preview/rules-update,preview,previewed,0,0.4927,--scope --ignore-release-age --source --reinstall --replace-unrecorded --discard-modified
+rules uninstall,default,typed/rules/uninstall,apply,applied,0,1.5830,--scope --discard-modified
+rules uninstall,preview,preview/rules-uninstall,preview,previewed,0,0.4820,--scope --discard-modified
+rules list,default,typed/rules/list,query,completed,0,0.5080,--scope --agent
+rules show,default,typed/rules/show,query,completed,0,0.5407,--path --all --scope --agent
+rules check,default,typed/rules/check,query,completed,0,0.5291,--path --all --scope --agent --strict
+rules enable,default,typed/rules/enable,apply,applied,0,0.9511,--scope --ignore-release-age --replace-unrecorded
+rules enable,preview,preview/rules-enable,preview,previewed,0,0.4893,--scope --ignore-release-age --replace-unrecorded
+rules disable,default,typed/rules/disable,apply,applied,0,1.2379,--scope --discard-modified
+rules disable,preview,preview/rules-disable,preview,previewed,0,0.4594,--scope --discard-modified
+rules new,default,typed/rules/new,apply,applied,0,0.7923,--owner --title
+rules new,preview,preview/rules-new,preview,previewed,0,0.5176,--owner --title
+rules publish,default,typed/rules/publish,apply,applied,0,0.5364,--owner --exclude --backfill --visibility
+rules publish,preview,preview/rules-publish,preview,previewed,0,0.6359,--owner --exclude --backfill --visibility
+hooks install,default,typed/hooks/install,apply,applied,0,1.6921,--agent --scope --hook --configuration --all --ignore-release-age --replace-unrecorded
+hooks install,preview,preview/hooks-install,preview,previewed,0,0.5559,--agent --scope --hook --configuration --all --ignore-release-age --replace-unrecorded
+hooks update,default,typed/hooks/update,apply,no-op,0,0.6100,--scope --ignore-release-age --reinstall --replace-unrecorded --discard-modified
+hooks update,preview,preview/hooks-update,preview,previewed,0,0.4992,--scope --ignore-release-age --reinstall --replace-unrecorded --discard-modified
+hooks uninstall,default,typed/hooks/uninstall,apply,applied,0,1.5900,--scope --discard-modified
+hooks uninstall,preview,preview/hooks-uninstall,preview,previewed,0,0.5148,--scope --discard-modified
+hooks list,default,typed/hooks/list,query,completed,0,0.5083,--scope --agent
+hooks show,default,typed/hooks/show,query,completed,0,0.5782,--path --all --scope --agent
+hooks check,default,typed/hooks/check,query,completed,0,0.5684,--path --all --scope --agent --strict
+hooks enable,default,typed/hooks/enable,apply,applied,0,1.5035,--scope --ignore-release-age --replace-unrecorded
+hooks enable,preview,preview/hooks-enable,preview,previewed,0,0.5067,--scope --ignore-release-age --replace-unrecorded
+hooks disable,default,typed/hooks/disable,apply,applied,0,0.7634,--scope --discard-modified
+hooks disable,preview,preview/hooks-disable,preview,previewed,0,0.6404,--scope --discard-modified
+hooks configure,default,typed/hooks/configure,apply,applied,0,1.4034,--scope
+hooks configure,preview,preview/hooks-configure,preview,previewed,0,0.4841,--scope
+hooks new,default,typed/hooks/new,apply,applied,0,1.1104,
+hooks new,default,selection/hook-authoring,apply,applied,0,0.5439,
+hooks new,preview,preview/hooks-new,preview,previewed,0,0.4205,
+hooks import,default,typed/hooks/import,apply,applied,0,1.1380,
+hooks import,default,selection/hook-import-resource,apply,applied,0,0.6161,
+hooks import,preview,preview/hooks-import,preview,previewed,0,0.4452,
+hooks test,default,typed/hooks/test,apply,completed,0,0.6395,--configuration --fixture --scope
+hooks export,default,typed/hooks/export,apply,applied,0,0.6204,
+hooks export,preview,preview/hooks-export,preview,previewed,0,0.4653,
+hooks publish,default,typed/hooks/publish,apply,applied,0,0.6511,--owner --exclude --backfill --visibility
+hooks publish,preview,preview/hooks-publish,preview,previewed,0,0.4851,--owner --exclude --backfill --visibility
+knowledge install,default,typed/knowledge/install,apply,applied,0,1.4866,--agent --scope --knowledge --all --ignore-release-age --replace-unrecorded
+knowledge install,preview,preview/knowledge-install,preview,previewed,0,0.5309,--agent --scope --knowledge --all --ignore-release-age --replace-unrecorded
+knowledge update,default,typed/knowledge/update,apply,applied,0,0.9192,--scope --ignore-release-age --source --reinstall --replace-unrecorded --discard-modified
+knowledge update,preview,preview/knowledge-update,preview,previewed,0,0.5915,--scope --ignore-release-age --source --reinstall --replace-unrecorded --discard-modified
+knowledge uninstall,default,typed/knowledge/uninstall,apply,applied,0,0.8166,--scope --discard-modified
+knowledge uninstall,preview,preview/knowledge-uninstall,preview,previewed,0,0.5545,--scope --discard-modified
+knowledge list,default,typed/knowledge/list,query,completed,0,0.6173,--scope --agent
+knowledge show,default,typed/knowledge/show,query,completed,0,0.5122,--path --all --scope --agent
+knowledge check,default,typed/knowledge/check,query,completed,0,0.5574,--path --all --scope --agent --strict
+knowledge enable,default,typed/knowledge/enable,apply,applied,0,0.6920,--scope --ignore-release-age --replace-unrecorded
+knowledge enable,preview,preview/knowledge-enable,preview,previewed,0,0.4766,--scope --ignore-release-age --replace-unrecorded
+knowledge disable,default,typed/knowledge/disable,apply,applied,0,0.6497,--scope --discard-modified
+knowledge disable,preview,preview/knowledge-disable,preview,previewed,0,0.4484,--scope --discard-modified
+knowledge concepts,default,group/knowledge-concepts,,help,0,0.5289,
+knowledge new,default,typed/knowledge/new,apply,applied,0,0.7348,--owner
+knowledge new,preview,preview/knowledge-new,preview,previewed,0,0.4607,--owner
+knowledge lint,default,typed/knowledge/lint,query,completed,0,0.4743,--path --scope
+knowledge publish,default,typed/knowledge/publish,apply,applied,0,0.5717,--owner --exclude --backfill --visibility
+knowledge publish,preview,preview/knowledge-publish,preview,previewed,0,0.5257,--owner --exclude --backfill --visibility
+packs install,default,typed/packs/install,apply,applied,0,1.1474,--agent --scope --pack --all --ignore-release-age --replace-unrecorded
+packs install,preview,preview/packs-install,preview,previewed,0,0.4622,--agent --scope --pack --all --ignore-release-age --replace-unrecorded
+packs update,default,typed/packs/update,apply,applied,0,1.2533,--scope --ignore-release-age --source --reinstall --replace-unrecorded --discard-modified
+packs update,preview,preview/packs-update,preview,previewed,0,0.4657,--scope --ignore-release-age --source --reinstall --replace-unrecorded --discard-modified
+packs uninstall,default,typed/packs/uninstall,apply,applied,0,0.7843,--scope --discard-modified
+packs uninstall,preview,preview/packs-uninstall,preview,previewed,0,0.5086,--scope --discard-modified
+packs list,default,typed/packs/list,query,completed,0,0.4562,--scope --agent
+packs show,default,typed/packs/show,query,completed,0,0.4728,--path --all --scope --agent
+packs check,default,typed/packs/check,query,completed,0,0.4848,--path --all --scope --agent --strict
+packs enable,default,typed/packs/enable,apply,applied,0,0.6040,--scope --ignore-release-age --replace-unrecorded
+packs enable,preview,preview/packs-enable,preview,previewed,0,0.4608,--scope --ignore-release-age --replace-unrecorded
+packs disable,default,typed/packs/disable,apply,applied,0,0.6286,--scope --discard-modified
+packs disable,preview,preview/packs-disable,preview,previewed,0,0.4273,--scope --discard-modified
+packs add,default,typed/packs/add,apply,applied,0,0.5495,
+packs add,preview,preview/packs-add,preview,previewed,0,0.4207,
+packs remove,default,typed/packs/remove,apply,applied,0,0.5528,
+packs remove,preview,preview/packs-remove,preview,previewed,0,0.4300,
+packs new,default,typed/packs/new,apply,applied,0,0.6240,--owner
+packs new,preview,preview/packs-new,preview,previewed,0,0.4180,--owner
+packs unpack,default,typed/packs/unpack,apply,applied,0,0.6081,--scope
+packs unpack,preview,preview/packs-unpack,preview,previewed,0,0.4304,--scope
+packs publish,default,typed/packs/publish,apply,applied,0,0.5055,--owner --exclude --backfill --visibility --include-dependencies
+packs publish,preview,preview/packs-publish,preview,previewed,0,0.4470,--owner --exclude --backfill --visibility --include-dependencies
+lock export,default,installed/lock-export,,,0,0.4798,--scope
+visibility status,default,typed/visibility/status,query,completed,0,0.4250,
+visibility set,default,typed/visibility/set,apply,applied,0,0.4266,
+visibility reconcile,default,typed/visibility/reconcile,apply,applied,0,0.4653,
+agents list,default,local/agents-list,query,completed,0,0.4941,--scope --detected --available
+agents add,default,local/agents-add,apply,applied,0,1.7147,--scope --detected --accept-warnings --ignore-release-age --replace-unrecorded
+agents add,preview,preview/agents-add,preview,previewed,0,0.4533,--scope --detected --accept-warnings --ignore-release-age --replace-unrecorded
+agents remove,default,local/agents-remove,apply,applied,0,0.7227,--scope --accept-warnings --discard-modified
+agents remove,preview,preview/agents-remove,preview,previewed,0,0.4699,--scope --accept-warnings --discard-modified
+agents capabilities,default,local/agents-capabilities,query,completed,0,0.4196,
+instructions status,default,local/instructions-status,query,completed,0,0.4580,--scope
+instructions enable,default,local/instructions-enable,apply,applied,0,0.6956,--scope --replace-unrecorded --discard-modified
+instructions enable,default,controls/instruction-file-ignored,apply,applied,0,0.6586,--scope --replace-unrecorded --discard-modified
+instructions enable,default,controls/instruction-file-retained,apply,applied,0,0.5674,--scope --replace-unrecorded --discard-modified
+instructions enable,preview,preview/instructions-enable,preview,previewed,0,0.4447,--scope --replace-unrecorded --discard-modified
+instructions disable,default,local/instructions-disable,apply,no-op,0,0.4627,--scope --discard-modified
+instructions disable,preview,preview/instructions-disable,preview,no-op,0,0.4093,--scope --discard-modified
+instructions adopt,default,typed/instructions/adopt,apply,applied,0,1.1564,--scope
+instructions adopt,preview,preview/instructions-adopt,preview,previewed,0,0.4261,--scope
+token show,default,local/token-show,,,0,0.4405,
+token show,default,auth/token-show,,,0,0.3971,
+token show,default,selection/token-show-registry,,,0,0.4913,
+token list,default,auth/token-list,query,completed,0,0.3978,--limit --cursor
+token list,default,selection/registry/auth/token-list,query,completed,0,0.4231,--limit --cursor
+token revoke,default,auth/token-revoke,apply,applied,0,0.4091,
+token revoke,default,selection/registry/auth/token-revoke,apply,applied,0,0.4618,
+cache status,default,installed/cache-status,query,completed,0,0.4482,
+cache verify,default,installed/cache-verify,apply,no-op,0,0.6230,
+cache prune,default,installed/cache-prune,apply,no-op,0,0.4685,
+diagnostics show,default,local/diagnostics-show,query,completed,0,0.4295,
+diagnostics export,default,local/diagnostics-export,apply,applied,0,0.4327,
+knowledge concepts resolve,default,typed/knowledge/concepts-resolve,query,completed,0,0.4661,--fuzzy --scope
+knowledge concepts query,default,typed/knowledge/concepts-query,query,completed,0,0.4924,--cursor --scope
+knowledge concepts query,default,selection/knowledge-query,query,completed,0,0.4327,--cursor --scope
+knowledge concepts query,default,selection/knowledge-query-combined,query,completed,0,0.4203,--cursor --scope
+knowledge concepts query,default,selection/knowledge-query-changed,query,completed,0,0.4338,--cursor --scope
+knowledge concepts get,default,typed/knowledge/concepts-get,query,completed,0,0.4927,--if-revision --raw --scope
+knowledge concepts related,default,typed/knowledge/concepts-related,query,completed,0,0.4761,--depth --include-index-backlinks --scope
+knowledge concepts capabilities,default,typed/knowledge/concepts-capabilities,query,completed,0,0.4929,--scope
+adopt,additional dispatch case,installed/adopt-enabled-native-refusal,apply,failed,10,0.9217,
+check,additional dispatch case,selection/check-lint,query,completed,1,0.4759,--path --scope --agent --strict --type
+sync,additional dispatch case,selection/sync-one-type,preview,previewed,1,0.4983,--scope --ignore-release-age --replace-unrecorded --discard-modified
+install,additional dispatch case,membership/install/different,,,2,0.4478,--scope --all --ignore-release-age --skill --subagent --rule --hook --knowledge --mcp-server --pack --replace-unrecorded
+skills handoff,additional dispatch case,membership/handoff/different,,,2,0.4034,--all --lock --scope
+help,additional dispatch case,controls/help-unknown,,,3,0.3771,
+sync,additional dispatch case,controls/sync-absent,,,3,0.4215,--scope --ignore-release-age --replace-unrecorded --discard-modified
+sync,additional dispatch case,controls/sync-invalid,,,9,0.3791,--scope --ignore-release-age --replace-unrecorded --discard-modified
+setup,additional dispatch case,controls/setup-instructions-escape,,,9,0.4604,--replace-unrecorded
+setup,additional dispatch case,controls/setup-instructions-wrong-scope,,,2,0.4222,--replace-unrecorded
+instructions enable,additional dispatch case,controls/instruction-file-escape,apply,failed,10,1.0707,--scope --replace-unrecorded --discard-modified

@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 
-import { NativeWriteAuthority } from "../agent-adapters/index.js";
+import { NativeWriteAuthority, prepareNativeParentDirectories } from "../agent-adapters/index.js";
 import { resolveNativeEntry } from "../locations/index.js";
 import { retireWorkspacePath } from "../settlement/index.js";
 import { PackageMaterializationFailed } from "./errors.js";
@@ -15,15 +15,13 @@ export const prepareCanonicalParents = (args: {
 }) =>
   Effect.gen(function* () {
     const authority = yield* NativeWriteAuthority;
-    const address = yield* resolveNativeEntry(args.canonicalPath);
-    const capture = yield* authority.captureCreatedDirectories({
+    const record = yield* prepareNativeParentDirectories(authority, {
       path: args.canonicalPath,
-      unit: parentUnit(address.entryPath),
+      unit: parentUnit,
       eligible: args.eligible,
     });
-    const createdDirectories = yield* authority.createParentDirectories(args.canonicalPath);
     // Publication must complete before the directory receipt gains authority.
-    return authority.recordCreatedDirectories({ capture, createdDirectories }).pipe(
+    return record.pipe(
       Effect.mapError(
         (cause) =>
           new PackageMaterializationFailed({

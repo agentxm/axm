@@ -3,6 +3,7 @@ import * as DateTime from "effect/DateTime";
 import { expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
+import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 import { ListExtensions } from "./list-extensions.js";
 import { makeInstalledSkillFixture } from "../testing.js";
 
@@ -114,3 +115,37 @@ for (const [filter, state] of [
       )
       .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
   });
+
+it.effect(
+  "independent listing decisions reuse one Registry response and the next query sees withdrawal",
+  () => {
+    const versions = [{ version: "1.0.0", published: "2026-01-01T00:00:00.000Z" }];
+    const fixture = makeInstalledSkillFixture({ index: { versions, archival, deprecation } });
+    const evaluate = workspaceQuery(
+      Effect.all(
+        [
+          ListExtensions.query({ filter: "archived" }),
+          ListExtensions.query({ filter: "deprecated" }),
+        ],
+        { concurrency: 2 },
+      ),
+    );
+    return fixture
+      .provide(
+        Effect.gen(function* () {
+          const [archived, deprecated] = yield* evaluate;
+          expect(archived.items[0]?.assessment.archival?.message).toBe(archival.message);
+          expect(deprecated.items[0]?.assessment.deprecation?.message).toBe(deprecation.message);
+          expect(fixture.requests).toHaveLength(1);
+          fixture.publish({ versions, deprecation });
+          const [available, stillDeprecated] = yield* evaluate;
+          expect(available.items).toEqual([]);
+          expect(stillDeprecated.items[0]?.assessment.deprecation?.message).toBe(
+            deprecation.message,
+          );
+          expect(fixture.requests).toHaveLength(2);
+        }),
+      )
+      .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
+  },
+);

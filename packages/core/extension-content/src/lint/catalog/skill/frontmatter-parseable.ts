@@ -30,8 +30,7 @@
 
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
-import YAML from "yaml";
-import { findFrontmatterBoundaries } from "../../../content/frontmatter.js";
+import { findFrontmatterBoundaries, readFrontmatterYaml } from "../../../content/frontmatter.js";
 import type { SkillRuleContext } from "../../context.js";
 import type { AdvisoryFinding, AdvisoryRule } from "../../rule.js";
 
@@ -70,7 +69,7 @@ export const frontmatterParseableRule: AdvisoryRule<SkillRuleContext> = {
         return [];
       }
       const content = decoder.decode(bytesResult.bytes);
-      return evaluateCascade(content);
+      return yield* evaluateCascade(content);
     }),
 };
 
@@ -78,13 +77,13 @@ export const frontmatterParseableRule: AdvisoryRule<SkillRuleContext> = {
 // Cascade
 // -----------------------------------------------------------------------------
 
-const evaluateCascade = (content: string): ReadonlyArray<AdvisoryFinding> => {
+const evaluateCascade = Effect.fnUntraced(function* (content: string) {
   const leading = detectLeadingBytes(content);
   if (leading !== undefined) {
     return [leading];
   }
-  const parsed = parseFrontmatterYaml(content);
-  if (parsed === undefined) {
+  const bounds = findFrontmatterBoundaries(content);
+  if (bounds === undefined) {
     // Arm 1 guaranteed the opening `---` line, so the closing one is missing.
     return [
       finding(
@@ -92,10 +91,11 @@ const evaluateCascade = (content: string): ReadonlyArray<AdvisoryFinding> => {
       ),
     ];
   }
-  if (parsed.kind === "parse-error") {
+  const parsed = yield* readFrontmatterYaml(content.slice(bounds.yamlStart, bounds.yamlEnd));
+  if (!parsed.ok) {
     return [
       finding(
-        `SKILL.md frontmatter YAML is invalid. Detail: ${parsed.message}. Fix the YAML syntax in the frontmatter block.`,
+        `SKILL.md frontmatter YAML is invalid. Detail: ${parsed.detail}. Fix the YAML syntax in the frontmatter block.`,
       ),
     ];
   }
@@ -107,7 +107,7 @@ const evaluateCascade = (content: string): ReadonlyArray<AdvisoryFinding> => {
     ];
   }
   return [];
-};
+});
 
 // -----------------------------------------------------------------------------
 // Arm 1: leading bytes before `---`
@@ -140,32 +140,6 @@ const detectLeadingBytes = (content: string): AdvisoryFinding | undefined => {
     "SKILL.md must start with the frontmatter delimiter `---`. Remove any leading content so the file starts with `---`.",
     { line: 1 },
   );
-};
-
-// -----------------------------------------------------------------------------
-// Arms 2-4: closing delimiter, YAML parse, mapping check
-// -----------------------------------------------------------------------------
-
-type ParseResult =
-  | { readonly kind: "parsed"; readonly value: unknown }
-  | { readonly kind: "parse-error"; readonly message: string };
-
-const parseFrontmatterYaml = (content: string): ParseResult | undefined => {
-  const boundaries = findFrontmatterBoundaries(content);
-  if (boundaries === undefined) {
-    return undefined;
-  }
-  try {
-    // YAML.parse returns `null | undefined` for empty input; we care about
-    // shape, not emptiness at this arm.
-    const value: unknown = YAML.parse(content.slice(boundaries.yamlStart, boundaries.yamlEnd));
-    return { kind: "parsed", value };
-  } catch (error) {
-    return {
-      kind: "parse-error",
-      message: error instanceof Error ? error.message : String(error),
-    };
-  }
 };
 
 // -----------------------------------------------------------------------------

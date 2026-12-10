@@ -1,3 +1,4 @@
+import { CurrentWorkspaceReadPhase } from "@agentxm/workspace-kernel/workspace-state/testing";
 import {
   existsSync,
   mkdirSync,
@@ -13,7 +14,6 @@ import {
   UNCONSTRAINED_DESIRED_NODE,
   type KnowledgeLockEntry,
   AcceptedResolutionWriter,
-  CurrentWorkspaceReadPhase,
   DesiredStateReader,
   DesiredStateWriter,
   LockfileReader,
@@ -605,6 +605,7 @@ describe("KnowledgeManager", () => {
                 const phase = {
                   location: yield* WorkspaceLocation,
                   observations: false,
+                  readModel: Effect.die("This observation reads no inventory"),
                   stateLoaders: () => Effect.die("The read phase fixture loads no state"),
                   fileSystem: yield* FileSystem.FileSystem,
                   readers: {
@@ -613,7 +614,10 @@ describe("KnowledgeManager", () => {
                     locks,
                   },
                   records: yield* WorkspaceRecords,
-                  packDocuments: new Map(),
+                  sourceFileSystem: yield* FileSystem.FileSystem,
+                  retireProviderReads: Effect.void,
+                  path: yield* Path.Path,
+                  onRetire: () => undefined,
                   isActive: () => true,
                   endedBy: () => undefined,
                   close: () => undefined,

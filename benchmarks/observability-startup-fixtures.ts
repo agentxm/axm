@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import { resolveAxmCacheRootPure } from "@agentxm/host-primitives";
 import {
   copyTemplate,
   type ObservabilityScenario,
@@ -18,7 +19,10 @@ const Cache = Schema.Struct({
   version: Schema.String,
   validatedAt: Schema.String,
 });
-const cacheRelative = ".cache/axm/update-check.json";
+const cacheRelative = path.join(
+  resolveAxmCacheRootPure(path.join, process.platform, ".", { axmUserHome: "." }),
+  "update-check.json",
+);
 // Below the owner's three-second refresh timeout. The deterministic distinction is
 // exercised by cli-maintenance/self-update/application/startup-check.test.ts:
 // command-scope closure completes without advancing TestClock; timeout needs 3s.

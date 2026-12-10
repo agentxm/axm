@@ -19,15 +19,17 @@ import { resolveNativeReferent } from "../../locations/index.js";
 import {
   AcceptedResolutionWriter,
   LockfileReader,
+  type WorkspaceOperations,
   type ProjectionRowChange,
 } from "../../workspace-state/index.js";
-import { ProjectionRowsTest } from "../../workspace-state/testing.js";
+import { ProjectionRowsTest, WorkspaceReadTest } from "../../workspace-state/testing.js";
 
 const run = <A, E>(
   effect: Effect.Effect<
     A,
     E,
     | NodeServices.NodeServices
+    | WorkspaceOperations
     | NativeEntryRemoval
     | NativeWriteAuthority
     | AcceptedResolutionWriter
@@ -36,7 +38,12 @@ const run = <A, E>(
 ) =>
   effect.pipe(
     Effect.provide(
-      Layer.mergeAll(NativeWriteAuthorityPermissive, NativePlatformTest, ProjectionRowsTest()),
+      Layer.mergeAll(
+        NativeWriteAuthorityPermissive,
+        NativePlatformTest,
+        WorkspaceReadTest({ baseDir: os.tmpdir() }),
+        ProjectionRowsTest(),
+      ),
     ),
   );
 

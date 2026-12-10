@@ -935,6 +935,7 @@ Configured extensions realize correctly and completely for every configured codi
 - Derived from: `cli/agents/membership-changes-realize-affected-outputs`
 - Supersedes: `cli/agents/membership-changes-realize-affected-outputs`
 - Additional evidence: process via [`apps/cli-e2e/src/agent-membership.e2e.test.ts`](../apps/cli-e2e/src/agent-membership.e2e.test.ts) — Runs the built CLI end to end so agent membership preview, apply, and removal prove exit codes, JSON envelopes on stdout, per-agent artifacts on disk, and preserved user-authored native files that in-memory execution cannot observe.
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-agent-selection.e2e.test.ts`](../apps/cli-e2e/src/workspace-agent-selection.e2e.test.ts) — Native agent detection, filtered answers and membership configuration are observed in the disposable selected workspace.
 - Source: [`apps/cli/src/root/agents/records-membership-and-realizes-outputs.spec.ts`](../apps/cli/src/root/agents/records-membership-and-realizes-outputs.spec.ts)
 
 ##### Agent capabilities distinguish native support from AXM integration
@@ -970,6 +971,7 @@ Configured extensions realize correctly and completely for every configured codi
 - Assumptions: Claude Code declares its own project skills directory while Amp declares the shared `.agents/skills` directory, so one workspace can hold both a single-claimant and a shared agent surface.
 - Additional evidence: process via [`apps/cli-e2e/src/agent-membership.e2e.test.ts`](../apps/cli-e2e/src/agent-membership.e2e.test.ts) — Runs the built CLI end to end so agent membership preview, apply, and removal prove exit codes, JSON envelopes on stdout, per-agent artifacts on disk, and preserved user-authored native files that in-memory execution cannot observe.
 - Additional evidence: binary via [`apps/cli-e2e/src/binary-smoke.e2e.test.ts`](../apps/cli-e2e/src/binary-smoke.e2e.test.ts) — Executes the compiled platform binary, proving startup and native Skill lifecycle on the selected filesystem, including case aliases, canonical-byte preservation, user-owned directory routing, remaining consumers, and the zero-agent shared policy.
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-agent-selection.e2e.test.ts`](../apps/cli-e2e/src/workspace-agent-selection.e2e.test.ts) — Native agent detection, filtered answers and membership configuration are observed in the disposable selected workspace.
 - Source: [`apps/cli/src/root/agents/removes-membership-and-owned-outputs.spec.ts`](../apps/cli/src/root/agents/removes-membership-and-owned-outputs.spec.ts)
 
 ##### Hook activation requires native semantics without instruction fallback
@@ -1106,6 +1108,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: Ownership is one decision the authoring feature makes over the selected scope's settings, so each row is observable in a real project directory: the owner the manifest carries, the owner the settings record, and the byte-identical tree a refusal leaves behind.
 - Methods: example, decision-table
 - Derived from: `packages/core/workspace-features/src/authoring/create/authoring-owner.ts`
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts) — The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
 - Source: [`packages/core/workspace-features/src/authoring/creation-uses-configured-workspace-ownership.spec.ts`](../packages/core/workspace-features/src/authoring/creation-uses-configured-workspace-ownership.spec.ts)
 
 ##### Demote returns an authored package to the selected external source
@@ -1135,6 +1138,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: Forking is a decision of the authoring use case: it reads a real package from a real directory and publishes a real canonical package, so a temporary project workspace observes every byte the operation copied, rewrote, and left alone.
 - Methods: example, decision-table
 - Derived from: `packages/core/workspace-features/src/authoring/fork-package.test.ts`, `apps/cli/src/root/fork/command.ts`
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts) — The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
 - Source: [`packages/core/workspace-features/src/authoring/fork/creates-distinct-workspace-package.spec.ts`](../packages/core/workspace-features/src/authoring/fork/creates-distinct-workspace-package.spec.ts)
 
 ##### Fork refuses ambiguous sources and incompatible or occupied destinations
@@ -1149,6 +1153,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: Each refusal is a decision the fork use case settles before it stages anything, so a real project workspace shows both the typed refusal and that not one byte of the source or the destination moved.
 - Methods: example, decision-table
 - Derived from: `packages/core/workspace-features/src/authoring/fork-package.test.ts`, `apps/cli/src/root/fork/command.ts`
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts) — The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
 - Source: [`packages/core/workspace-features/src/authoring/fork/refuses-ambiguous-or-conflicting-packages.spec.ts`](../packages/core/workspace-features/src/authoring/fork/refuses-ambiguous-or-conflicting-packages.spec.ts)
 
 ##### Native Hook export preserves a self-contained implementation without private configuration
@@ -1277,6 +1282,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: Preservation and activation are decisions of the import use case over real files: a temporary project workspace shows the native source byte-identical, the converted package's instructions intact, and the projection present exactly when the import ends up enabled.
 - Methods: example, decision-table
 - Derived from: `packages/core/workspace-features/src/authoring/import-native-package.test.ts`, `apps/cli/src/root/import/command.ts`
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts) — The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
 - Source: [`packages/core/workspace-features/src/authoring/native-imports-preserve-content-and-source.spec.ts`](../packages/core/workspace-features/src/authoring/native-imports-preserve-content-and-source.spec.ts)
 
 ##### Every extension type records an optional discovery summary
@@ -1390,6 +1396,7 @@ Extension authors can create, evolve, and version workspace-authored extensions 
 - Boundary rationale: The manifest, the body, the declaration, and the instruction projection are all written by the creation use case over the workspace-state services; a real project directory observes each one.
 - Methods: example
 - Derived from: `packages/core/workspace-features/src/authoring/create/scaffolds/rule.ts`
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts) — The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
 - Source: [`packages/core/workspace-features/src/authoring/create/instructions/creates-enabled-workspace-content.spec.ts`](../packages/core/workspace-features/src/authoring/create/instructions/creates-enabled-workspace-content.spec.ts)
 
 ##### A new skill is scaffolded for the shared Skill policy location and every configured agent
@@ -1707,6 +1714,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Boundary: platform; selection: per-change
 - Boundary rationale: Real child processes demonstrate exit status, output, deadlines, and persisted receipts.
 - Methods: example, decision-table
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts) — The installed CLI selects and executes one named fixture with consumer values, preserves the authored body during configuration, and resolves its exact package path in show and check.
 - Source: [`packages/core/workspace-features/src/authoring/hooks/executes-declared-fixtures.spec.ts`](../packages/core/workspace-features/src/authoring/hooks/executes-declared-fixtures.spec.ts)
 
 ##### Root install and the type command express the same durable intent
@@ -1722,6 +1730,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Methods: model
 - Derived from: `cli/install/reinstall-is-idempotent`
 - Supersedes: `cli/install/root-and-type-forms-express-same-intent`
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts) — The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
 - Source: [`packages/core/workspace-features/src/lifecycle/install/install-forms-express-same-intent.spec.ts`](../packages/core/workspace-features/src/lifecycle/install/install-forms-express-same-intent.spec.ts)
 
 ##### An unattended first install establishes only selected management state
@@ -1830,6 +1839,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Assumptions: Discovery decides which of a source's packages it offers and which it holds from other publishers, under extension-discovery/workspace-sources-offer-their-authored-roots; selection takes that standing as given.
 - Open questions: Must a request containing both matched and unmatched names install its matches, as it does today, or fail as a whole?
 - Limitation: The source populations are local native trees with unique and same-name skills, two uniquely named subagents, and one mixed local source holding a Pack, its member, a rule, and an acquired skill. These examples do not establish discovery or selection through remote Git/Registry providers, native ownership conflicts, invalid sibling packages, or an actual interactive terminal session, and the remaining installable types are covered by the shared policy's ordinary tests rather than by an example here. Retires when: Add distinct source-provider and interaction evidence when those selection conditions are allocated; keep unresolved selector policies explicit until decided.
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts) — The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
 - Source: [`packages/core/workspace-features/src/lifecycle/install/selects-requested-source-extensions.spec.ts`](../packages/core/workspace-features/src/lifecycle/install/selects-requested-source-extensions.spec.ts)
 
 ##### New-account sign-in opens account creation
@@ -1843,6 +1853,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Boundary: platform; selection: per-change
 - Boundary rationale: Browser selection creates a native loopback listener; the authorization and presentation ports are observed in memory.
 - Methods: example
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts) — The disposable session and loopback Registry distinguish a pending authorization, explicit restart, replacing an established credential and the exact page requested.
 - Source: [`packages/supporting/registry-access/src/authentication/new-account-opens-account-creation.spec.ts`](../packages/supporting/registry-access/src/authentication/new-account-opens-account-creation.spec.ts)
 
 ##### An attached sign-in replaces one expired authorization transaction
@@ -1886,6 +1897,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Boundary: platform; selection: per-change
 - Boundary rationale: Production acquisition, state capture and settlement share a native temporary workspace and file Registry; accepted resolutions and realized output bytes are observed on disk.
 - Methods: example
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts) — Independent readback compares desired connections with native projections. The installed CLI resolves two local names from one source, exposes both distribution choices and rejects a changed or unsupported input.
 - Source: [`packages/core/workspace-features/src/lifecycle/install/mcp-connections/local-connection-names-share-source-resolution.spec.ts`](../packages/core/workspace-features/src/lifecycle/install/mcp-connections/local-connection-names-share-source-resolution.spec.ts)
 
 ##### Selected plugin MCP connections retain unchanged package authority
@@ -2685,6 +2697,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 - Methods: example
 - Derived from: `packages/supporting/registry-access/src/authentication/login.ts`, `packages/supporting/registry-access/src/authentication/device-login.ts`
 - Additional evidence: process via [`apps/cli-e2e/src/cli-commands/auth/login/login.e2e.test.ts`](../apps/cli-e2e/src/cli-commands/auth/login/login.e2e.test.ts) — Exercises persisted device authorization and credential storage across separate CLI processes against a controlled HTTP Registry.
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts) — The disposable session and loopback Registry distinguish a pending authorization, explicit restart, replacing an established credential and the exact page requested.
 - Source: [`packages/supporting/registry-access/src/authentication/device-sign-in-waits-in-one-invocation.spec.ts`](../packages/supporting/registry-access/src/authentication/device-sign-in-waits-in-one-invocation.spec.ts)
 
 ##### A wait that ends without approval leaves sign-in resumable
@@ -2778,6 +2791,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 - Boundary: memory; selection: per-change
 - Methods: example
 - Derived from: `packages/supporting/registry-access/src/authentication/device-login.ts`
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts) — The disposable session and loopback Registry distinguish a pending authorization, explicit restart, replacing an established credential and the exact page requested.
 - Source: [`packages/supporting/registry-access/src/authentication/reuses-pending-authorization.spec.ts`](../packages/supporting/registry-access/src/authentication/reuses-pending-authorization.spec.ts)
 
 ##### Login settles and drains progress before delivering its terminal result
@@ -2860,6 +2874,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 - Boundary: memory; selection: per-change
 - Methods: example, contract
 - Derived from: `apps/cli/src/root/auth/token.ts`
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-auth-observations.e2e.test.ts) — The disposable session and loopback Registry distinguish a pending authorization, explicit restart, replacing an established credential and the exact page requested.
 - Source: [`apps/cli/src/root/auth/token-list-reports-token-inventory.spec.ts`](../apps/cli/src/root/auth/token-list-reports-token-inventory.spec.ts)
 
 ##### Token revocation names the selected credential
@@ -3153,6 +3168,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Boundary: memory; selection: per-change
 - Methods: example, contract
 - Derived from: `apps/cli/src/root/lifecycle/command.ts`, `packages/core/workspace-features/src/publishing/lifecycle/archival.ts`
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-registry-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-registry-observations.e2e.test.ts) — The selected loopback Registry records the exact body, method and revision for each write. An unrelated configured origin receives no requests.
 - Source: [`packages/core/workspace-features/src/publishing/archival/archives-at-the-observed-revision.spec.ts`](../packages/core/workspace-features/src/publishing/archival/archives-at-the-observed-revision.spec.ts)
 
 ##### The archive cache reports and enforces its retention limits
@@ -3236,6 +3252,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Methods: example, contract
 - Derived from: `apps/cli/src/root/lifecycle/command.ts`, `apps/cli/src/root/lifecycle/command.test.ts`
 - Limitation: Whether a person sees the acknowledged guidance presented as result information rather than as a warning is the application's rendering of this transition, not the transition itself, so it is not observed here. Retires when: The CLI owns evidence, beside its lifecycle renderer, that acknowledged publisher guidance is presented as information and raises no warning.
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-registry-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-registry-observations.e2e.test.ts) — The selected loopback Registry records the exact body, method and revision for each write. An unrelated configured origin receives no requests.
 - Source: [`packages/core/workspace-features/src/publishing/deprecation/updates-guidance-at-the-observed-revision.spec.ts`](../packages/core/workspace-features/src/publishing/deprecation/updates-guidance-at-the-observed-revision.spec.ts)
 
 ##### Disable preview describes the deactivation without changing any state
@@ -3438,6 +3455,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Boundary rationale: Production configuration and reconciliation share a native temporary workspace; settings, lockfile and projection observations include physical files and links.
 - Methods: example
 - Derived from: `cli/instructions/enable/records-choice-and-reconciles-aliases`
+- Additional evidence: process via [`apps/cli-e2e/src/instructions-file-options.e2e.test.ts`](../apps/cli-e2e/src/instructions-file-options.e2e.test.ts) — The installed parser selects an authored file and gitignore policy, and the disk witness compares the requested source, aliases, settings and ignore region before and after preview and apply.
 - Source: [`packages/core/workspace-features/src/configuration/instructions/enable-preview-is-pure.spec.ts`](../packages/core/workspace-features/src/configuration/instructions/enable-preview-is-pure.spec.ts)
 
 ##### An interrupted workspace change leaves authoritative files whole and names a way back
@@ -4058,8 +4076,8 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`
-- Boundary: platform; selection: per-change
-- Boundary rationale: Production visibility reads authored manifests and settings from native temporary directories; the HTTP service port records Registry requests without a live service.
+- Boundary: memory; selection: per-change
+- Boundary rationale: The explicit setter receives a recorded Registry HTTP port. Its environment contains no workspace location, readers or transaction authority.
 - Methods: example, contract
 - Derived from: `apps/cli/src/root/visibility/handler.ts`, `AgentXM Registry API 0.1.0`
 - Source: [`packages/core/workspace-features/src/publishing/visibility/set-uses-explicit-intent-and-observed-revision.spec.ts`](../packages/core/workspace-features/src/publishing/visibility/set-uses-explicit-intent-and-observed-revision.spec.ts)
@@ -4075,6 +4093,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Boundary: memory; selection: per-change
 - Methods: example, contract
 - Derived from: `apps/cli/src/root/lifecycle/command.ts`, `apps/cli/src/root/lifecycle/command.test.ts`
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-registry-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-registry-observations.e2e.test.ts) — The selected loopback Registry records the exact body, method and revision for each write. An unrelated configured origin receives no requests.
 - Source: [`packages/core/workspace-features/src/publishing/yank/submits-the-requested-version-selection.spec.ts`](../packages/core/workspace-features/src/publishing/yank/submits-the-requested-version-selection.spec.ts)
 
 #### Quality
@@ -4674,6 +4693,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production configuration and reconciliation share a native temporary workspace; settings, lockfile and projection observations include physical files and links.
 - Methods: example
 - Derived from: `packages/core/workspace-features/src/configuration/membership/configure-agents.ts`
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-agent-selection.e2e.test.ts`](../apps/cli-e2e/src/workspace-agent-selection.e2e.test.ts) — Native agent detection, filtered answers and membership configuration are observed in the disposable selected workspace.
 - Source: [`packages/core/workspace-features/src/configuration/membership/reports-configured-detected-and-available-agents.spec.ts`](../packages/core/workspace-features/src/configuration/membership/reports-configured-detected-and-available-agents.spec.ts)
 
 ##### Removing a coding agent never removes agent-native content without AXM ownership proof
@@ -4828,6 +4848,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Real native files and package archives demonstrate preserved content, registration replacement, and source ownership.
 - Methods: example, decision-table
 - Derived from: `extensions/hooks/resolve-typed-consumer-configuration`, `workspace/acknowledge-external-execution`, `workspace/recheck-registry-exposure`
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts) — The installed CLI selects and executes one named fixture with consumer values, preserves the authored body during configuration, and resolves its exact package path in show and check.
 - Source: [`packages/core/workspace-features/src/configuration/hooks/configuration-preserves-acquisition.spec.ts`](../packages/core/workspace-features/src/configuration/hooks/configuration-preserves-acquisition.spec.ts)
 
 ##### An unchanged install request applies the plan shown in its preview
@@ -4976,6 +4997,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: example
 - Derived from: `cli/instructions/management-is-explicit`, `cli/mutations-are-closure-atomic`, `cli/invalid-ownership-markers-block-reconciliation`
 - Supersedes: `cli/instructions/management-is-explicit`
+- Additional evidence: process via [`apps/cli-e2e/src/instructions-file-options.e2e.test.ts`](../apps/cli-e2e/src/instructions-file-options.e2e.test.ts) — The installed parser selects an authored file and gitignore policy, and the disk witness compares the requested source, aliases, settings and ignore region before and after preview and apply.
 - Source: [`packages/core/workspace-features/src/configuration/instructions/records-choice-and-reconciles-aliases.spec.ts`](../packages/core/workspace-features/src/configuration/instructions/records-choice-and-reconciles-aliases.spec.ts)
 
 ##### Instruction-file status is inspected without changing workspace state
@@ -5247,6 +5269,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: decision-table
 - Derived from: `cli/mcps/inline-lifecycle-is-idempotent`, `cli/mcps/projects-to-every-configured-agent`, `cli/mcps/inline-entries-are-authoritative-as-authored`, `packages/core/workspace-features/src/configuration/inline-mcp/add-inline-mcp-server.ts`, `apps/cli/help/topics/mcps.md`
 - Additional evidence: process via [`apps/cli-e2e/src/command.e2e.test.ts`](../apps/cli-e2e/src/command.e2e.test.ts) — Runs the built CLI to observe inline MCP lifecycle argv, exit codes, JSON envelopes, and native files, and invokes the built error runtime with a synthetic secret to establish redaction in human verbose and debug modes.
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts) — Independent readback compares desired connections with native projections. The installed CLI resolves two local names from one source, exposes both distribution choices and rejects a changed or unsupported input.
 - Source: [`packages/core/workspace-features/src/configuration/inline-mcp/add-records-and-realizes-inline-configuration.spec.ts`](../packages/core/workspace-features/src/configuration/inline-mcp/add-records-and-realizes-inline-configuration.spec.ts)
 
 ##### An imported MCP server is adopted once and reaches every configured agent
@@ -5650,6 +5673,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Methods: example
 - Derived from: `cli/skills/install/bundled-recovery-converges`
 - Supersedes: `cli/skills/install/bundled-recovery-converges`
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-authoring-observations.e2e.test.ts) — The public grammar creates packages on disk, selects exact candidates in two-package directories, and preserves authored bytes when imported, forked, or refused.
 - Source: [`packages/core/workspace-features/src/lifecycle/install/skills/preserves-authored-official-skill.spec.ts`](../packages/core/workspace-features/src/lifecycle/install/skills/preserves-authored-official-skill.spec.ts)
 
 ##### Sync never changes configuration and never advances a satisfying resolution
@@ -5997,7 +6021,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary: platform; selection: per-change
 - Boundary rationale: Production copy ownership captures native directory identity and creation receipts; edits, replacements and retirement are observed against actual filesystem entries.
 - Methods: example
-- Source: [`packages/core/workspace-kernel/src/locations/copied-directory-ownership.spec.ts`](../packages/core/workspace-kernel/src/locations/copied-directory-ownership.spec.ts)
+- Source: [`packages/core/workspace-kernel/src/settlement/copied-directory-ownership.spec.ts`](../packages/core/workspace-kernel/src/settlement/copied-directory-ownership.spec.ts)
 
 ##### Native location observations distinguish policy and reader evidence
 
@@ -6580,6 +6604,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 - Product goals: `extension-adoption`, `trustworthy-distribution`
 - Boundary: memory; selection: per-change
 - Methods: example, decision-table
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts) — The installed CLI selects and executes one named fixture with consumer values, preserves the authored body during configuration, and resolves its exact package path in show and check.
 - Source: [`packages/core/extension-model/src/unstable/hooks/configuration.spec.ts`](../packages/core/extension-model/src/unstable/hooks/configuration.spec.ts)
 
 ##### Skill publication separates publisher identity from unchanged upstream content
@@ -7244,6 +7269,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 - Derived from: `apps/cli/help/topics/settings.md`, `apps/cli/src/runtime.ts`, `packages/core/workspace-kernel/src/workspace-state/workspace/registry-selection.ts`, `extension-identity/registry-endpoints-have-one-meaning`
 - Supersedes: `cli/environment-selects-built-in-extension-source`, `cli/environment-selects-registry-services`
 - Additional evidence: process via [`apps/cli-e2e/src/registry-service-origin.e2e.test.ts`](../apps/cli-e2e/src/registry-service-origin.e2e.test.ts) — Only a real invocation against a controlled HTTP origin shows the settings-selected default Registry reaching the wire, an invalid selection being refused before any credential is read or request leaves the process, and a file Registry refusing lifecycle and authentication commands.
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-registry-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-registry-observations.e2e.test.ts) — The selected loopback Registry records the exact body, method and revision for each write. An unrelated configured origin receives no requests.
 - Source: [`apps/cli/src/settings-select-default-registry.spec.ts`](../apps/cli/src/settings-select-default-registry.spec.ts)
 
 ##### Share selects one ecosystem and uses the global execution directory
@@ -7828,6 +7854,9 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Product goals: `workspace-intent-fidelity`, `machine-automation`, `actionable-diagnostics`
 - Boundary: memory; selection: per-change
 - Methods: example, decision-table
+- Additional evidence: process via [`apps/cli-e2e/src/typed-workspace-paths.e2e.test.ts`](../apps/cli-e2e/src/typed-workspace-paths.e2e.test.ts) — Typed inspection subprocesses resolve the actual authored manifest and an absent sibling in the selected workspace; ordinary check output records the selected assessment, strict policy, and path evidence.
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts) — The installed CLI selects and executes one named fixture with consumer values, preserves the authored body during configuration, and resolves its exact package path in show and check.
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts) — Independent readback compares desired connections with native projections. The installed CLI resolves two local names from one source, exposes both distribution choices and rejects a changed or unsupported input.
 - Source: [`apps/cli/src/root/check/selection-is-explicit.spec.ts`](../apps/cli/src/root/check/selection-is-explicit.spec.ts)
 
 ##### The selected application home contains user resources
@@ -7896,6 +7925,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary: memory; selection: per-change
 - Methods: decision-table, example
 - Supersedes: `cli/mcps/secret-namespaces-include-local-and-source-identity`
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts) — Independent readback compares desired connections with native projections. The installed CLI resolves two local names from one source, exposes both distribution choices and rejects a changed or unsupported input.
 - Source: [`packages/core/workspace-kernel/src/agent-adapters/mcps/credentials-remain-host-owned.spec.ts`](../packages/core/workspace-kernel/src/agent-adapters/mcps/credentials-remain-host-owned.spec.ts)
 
 ##### MCP entries declare an explicit connection or a sourced distribution
@@ -7976,6 +8006,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Product goals: `workspace-intent-fidelity`, `actionable-diagnostics`
 - Boundary: memory; selection: per-change
 - Methods: decision-table, example
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts) — Independent readback compares desired connections with native projections. The installed CLI resolves two local names from one source, exposes both distribution choices and rejects a changed or unsupported input.
 - Source: [`packages/core/workspace-kernel/src/agent-adapters/mcps/selected-distribution-inputs-follow-registry-semantics.spec.ts`](../packages/core/workspace-kernel/src/agent-adapters/mcps/selected-distribution-inputs-follow-registry-semantics.spec.ts)
 
 ##### Path inspection keeps package boundaries and unowned content explicit
@@ -7989,6 +8020,9 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary: platform; selection: per-change
 - Boundary rationale: Production workspace queries inspect native paths and an escaping symlink in an isolated filesystem fixture.
 - Methods: example
+- Additional evidence: process via [`apps/cli-e2e/src/typed-workspace-paths.e2e.test.ts`](../apps/cli-e2e/src/typed-workspace-paths.e2e.test.ts) — Typed inspection subprocesses resolve the actual authored manifest and an absent sibling in the selected workspace; ordinary check output records the selected assessment, strict policy, and path evidence.
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-hook-observations.e2e.test.ts) — The installed CLI selects and executes one named fixture with consumer values, preserves the authored body during configuration, and resolves its exact package path in show and check.
+- Additional evidence: process via [`apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts`](../apps/cli-e2e/src/workspace-mcp-observations.e2e.test.ts) — Independent readback compares desired connections with native projections. The installed CLI resolves two local names from one source, exposes both distribution choices and rejects a changed or unsupported input.
 - Source: [`packages/core/workspace-features/src/inspection/show/local-inspection-bounds-path-ownership.spec.ts`](../packages/core/workspace-features/src/inspection/show/local-inspection-bounds-path-ownership.spec.ts)
 
 ##### Local inspection distinguishes desired routes, shared consumers, and accepted records
@@ -8816,12 +8850,12 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `cli/update/no-op-work-is-bounded`
 - Owner: `workspace-features`
-- Statement: When no entry a root configured update selects advances or has drifted, whether it comes from a Registry or a Git source, the update shall acquire no source content, shall write nothing under any canonical package, native output, settings or lockfile path, shall observe the selected entries once while planning and once under the workspace lock whatever their number, and shall discover the workspace's instruction files, in each of those phases, once for each of the Rule and Knowledge types among them, plus once while planning to confirm that instruction reconciliation can proceed.
+- Statement: When no entry a root configured update selects advances or has drifted, whether it comes from a Registry or a Git source, the update shall acquire no source content, shall write nothing under any canonical package, native output, settings or lockfile path, shall observe the selected entries once while planning and once under the workspace lock whatever their number, and shall discover the workspace's instruction files once per phase when selected Rules or Knowledge require them, including all readiness and reporting consumers.
 - Class: quality (performance)
 - Role: supporting
 - Product goals: `safe-repetition`
 - Boundary: platform; selection: per-change
-- Boundary rationale: Production planning, validation and settlement services run over a native temporary workspace installed from a file Registry; a recording filesystem beneath every service observes each write by path, and the work observer counts each observation and each instruction file discovery.
+- Boundary rationale: Production planning, validation and settlement services run over a native temporary workspace installed from a file Registry; a recording filesystem beneath every service observes each write by path, and listings of a dedicated directory count physical walks independently of the instruction work observer.
 - Methods: example
 - Derived from: `cli/update/settles-current-entries-before-apply`
 - Limitation: The transition lock still writes its holder file, so the evidence counts writes by the paths the statement names rather than every write call. Retires when: Taking the workspace lock no longer writes a file.

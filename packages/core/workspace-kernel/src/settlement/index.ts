@@ -15,10 +15,7 @@
  * @packageDocumentation
  */
 
-export {
-  createWorkspaceDirectories,
-  removeEmptyRuntimeDirectories,
-} from "./runtime-directories.js";
+export { createWorkspaceDirectories, prepareWorkspaceDirectories } from "./runtime-directories.js";
 export {
   TransitionLockError,
   TransitionLockUnavailable,
@@ -32,7 +29,13 @@ export {
   type WorkspaceTransactionFailure,
 } from "./errors.js";
 
-export { protectCreatedAncestors, protectWorkspacePath } from "./context.js";
+export {
+  protectCreatedAncestors,
+  protectSelectedWorkspaceEntry,
+  protectWorkspacePath,
+} from "./context.js";
+export { makeReceiptStoreMutation } from "./receipt-store.js";
+export { retireCopiedDirectory } from "./retire-copied-directory.js";
 export { retireWorkspacePath } from "./retirement.js";
 
 export {
@@ -43,9 +46,10 @@ export {
 export {
   WorkspaceTransactionScope,
   createdWorkspaceDirectories,
+  selectedWorkspaceNativeRoots,
   WorkspaceTransactionScopes,
   acquireWorkspaceTransition,
-  runWorkspaceTransaction,
+  type WorkspaceTransactionArgs,
 } from "./scope.js";
 
 export { type WorkspaceTransitionLock } from "./transition-lock.js";
@@ -63,6 +67,9 @@ export {
   makeFootprintRecorder,
   readFootprint,
   recordFootprint,
+  recordCreatedDirectory,
+  prepareDirectoryPublication,
+  type DirectoryPublicationReadback,
   recordFilePublication,
   type FootprintObservation,
 } from "./footprint-recorder.js";

@@ -38,7 +38,8 @@ interface SettingsDocumentSnapshot {
 export interface SourceConfigurationSnapshot {
   readonly project: SettingsDocumentSnapshot;
   readonly user: SettingsDocumentSnapshot;
-  readonly builtInSources: ReadonlyArray<SourceHostConfig>;
+  /** Precedence-resolved sources retain their originating document identities. */
+  readonly sources: ReadonlyArray<SourceHostConfig>;
 }
 
 /** The default Registry name and the scope whose settings chose it. */
@@ -60,19 +61,6 @@ export const defaultRegistrySelection = (
     : user.defaultRegistry !== undefined
       ? { name: user.defaultRegistry, scope: "user" }
       : { name: BUILT_IN_REGISTRY_NAME, scope: "built-in" };
-
-/** The selection snapshot of already-read project and user settings documents. */
-export const sourceConfigurationSnapshotFrom = (documents: {
-  readonly projectPath: string;
-  readonly project: Settings;
-  readonly userPath: string;
-  readonly user: Settings;
-  readonly builtInSources: ReadonlyArray<SourceHostConfig>;
-}): SourceConfigurationSnapshot => ({
-  project: { path: documents.projectPath, settings: documents.project },
-  user: { path: documents.userPath, settings: documents.user },
-  builtInSources: documents.builtInSources,
-});
 
 /**
  * Three-layer merge: project sources, then user-scope sources, then built-in
@@ -108,9 +96,7 @@ const configuredRegistry = (
   | undefined => {
   const projectSources = snapshot.project.settings.sources ?? [];
   const userSources = snapshot.user.settings.sources ?? [];
-  const source = mergeSources(projectSources, userSources, snapshot.builtInSources).find(
-    (candidate) => candidate.name === name,
-  );
+  const source = snapshot.sources.find((candidate) => candidate.name === name);
   if (source === undefined) return undefined;
   const settingsPath = projectSources.includes(source)
     ? Option.some(snapshot.project.path)

@@ -58,7 +58,7 @@ import {
 } from "@agentxm/workspace-kernel/planning";
 import {
   InstructionHealthSchema,
-  applyPlannedProjections,
+  applyProjectionPlans,
   disableInstructionManagement,
   instructionProjectionEffects,
   instructionProjectionRemovalEffects,
@@ -78,7 +78,10 @@ import {
   ProjectionOutputPosture,
 } from "@agentxm/workspace-kernel/projection";
 import {
-  withWorkspaceReadView,
+  type WorkspaceOperations,
+  runWorkspaceTransaction,
+  prepareWorkspaceRead,
+  workspaceQuery,
   AcceptedResolutionWriter,
   ConfiguredAgentOutcomesProvider,
   LockfileReader,
@@ -92,8 +95,7 @@ import {
 } from "@agentxm/workspace-kernel/workspace-state";
 import {
   FootprintRecorder,
-  WorkspaceTransactionScope,
-  runWorkspaceTransaction,
+  type WorkspaceTransactionScope,
 } from "@agentxm/workspace-kernel/settlement";
 
 import { workspaceChangeFailedToStepFailure, configurationRefused } from "../errors.js";
@@ -152,6 +154,7 @@ const DISABLED_STATUS: InstructionsStatus = {
 const instructionsStatus = (): Effect.Effect<
   InstructionsStatus,
   Effect.Error<ReturnType<typeof observeInstructions>> | WorkspaceStateReadFailure,
+  | WorkspaceOperations
   | SettingsReader
   | WorkspaceLocation
   | FileSystem.FileSystem
@@ -167,7 +170,7 @@ const instructionsStatus = (): Effect.Effect<
       config: resolveInstructionsConfig(configured.value),
     });
     return snapshot.status;
-  }).pipe(withWorkspaceReadView);
+  }).pipe(workspaceQuery);
 
 // -----------------------------------------------------------------------------
 // Requests and candidates
@@ -416,7 +419,7 @@ const prepareManageInstructions = (
       overrides,
     };
     return yield* planTransition(enableTransition);
-  }).pipe(withWorkspaceReadView);
+  }).pipe(prepareWorkspaceRead("observations"));
 
 // -----------------------------------------------------------------------------
 // previewOrApply
@@ -456,6 +459,7 @@ export type ManageInstructionsRequirements =
   | SettingsWriter
   | WorkspaceLocation
   | WorkspaceRecords
+  | WorkspaceOperations
   | WorkspaceTransactionScope;
 
 /** Record the choice and apply rule regions; a superseded configuration's aliases are already removed. */
@@ -467,7 +471,8 @@ const transitionEffect = (config: ResolvedInstructionsConfig) =>
       fileName: config.fileName,
       gitignoreAliases: config.gitignoreAliases,
     });
-    yield* applyPlannedProjections(ruleManager);
+    const plans = yield* workspaceQuery(ruleManager.projectionPlans());
+    yield* applyProjectionPlans(plans);
   });
 
 /**
@@ -609,7 +614,7 @@ const planTransition = (transition: InstructionTransition) =>
     };
     const execution = yield* prepareExecutionCandidate(plan);
     return { ...transition, execution } satisfies ManageInstructionsCandidate;
-  }).pipe(withWorkspaceReadView);
+  });
 
 /** Preview or apply the transition a request settled and planned. */
 const previewOrApplyManageInstructions = (

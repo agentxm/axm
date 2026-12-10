@@ -47,8 +47,13 @@ import type {
 } from "../operations/index.js";
 import type { FootprintRecorder, WorkspaceTransactionScope } from "../settlement/index.js";
 import type { McpAuth, McpBinding, McpDistribution } from "../agent-adapters/index.js";
+import type { ParsedManifestSource } from "@agentxm/extension-content";
 import type { SourceHash } from "@agentxm/extension-model/unstable/sources/source-hash";
-import type { ProjectionDigest, TreeIntegrity } from "../workspace-state/index.js";
+import type {
+  ProjectionDigest,
+  TreeIntegrity,
+  WorkspaceOperations,
+} from "../workspace-state/index.js";
 import type { CapturedManifest } from "../workspace-state/index.js";
 import type { NativeLocationOutcome } from "../locations/index.js";
 import type { HookExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/hook";
@@ -80,6 +85,8 @@ interface AcquiredContentFacts extends MaterializationFacts {
 
 /** What a skill materialization observed. */
 export interface SkillMaterializationFacts extends AcquiredContentFacts {
+  /** The realized Skill body directory, when the operation materialized its content. */
+  readonly skillSrcPath?: string;
   readonly sourceHash: Option.Option<SourceHash>;
 }
 
@@ -240,6 +247,7 @@ export type InstallMcpServerOperation = Operation<
  * projects into. Native hosts own runtime credentials.
  */
 export type McpConnectionInstallRequirements =
+  | WorkspaceOperations
   | ManagerRequirements
   | FootprintRecorder
   | SettingsWriter
@@ -355,6 +363,7 @@ export interface SubagentManagerService
     ref: SubagentExtensionRef,
     options?: {
       readonly sourceRoot?: string;
+      readonly parsedManifest?: ParsedManifestSource;
       readonly configuredAgents?: ReadonlyArray<string>;
       /**
        * Refuse, before observing, a planned file AXM has no record of
@@ -488,15 +497,10 @@ export interface PreparedHookWriterRoutes {
   readonly _tag: "PreparedHookWriterRoutes";
 }
 
-/**
- * One deep-frozen Hook manifest decode a preparation made from a package root
- * that is not a Registry package's, with the name and root it was read for.
- */
-interface PreparedHookManifest {
-  readonly name: string;
-  readonly packageRoot: string;
-  readonly manifest: HookManifest;
-}
+/** A local decode or the identity of a pinned Registry decode retained by this planning segment. */
+type PreparedHookManifest =
+  | { readonly name: string; readonly packageRoot: string; readonly manifest: HookManifest }
+  | { readonly name: string; readonly registryContentKey: string };
 
 export interface HookManagerService
   extends
@@ -539,7 +543,7 @@ export interface HookManagerService
       readonly acceptedContent?: ReadonlyArray<AcceptedContentObservation>;
       /** The writer routes this call resolved, for this call's caller. */
       readonly writerRoutes?: PreparedHookWriterRoutes;
-      /** This call's manifest decodes of the non-Registry Hooks it prepared, for this call's caller. */
+      /** Manifest reads produced while preparing these Hooks. */
       readonly preparedManifests?: ReadonlyArray<PreparedHookManifest>;
     }
   >;
@@ -581,7 +585,7 @@ export interface HookManagerService
       readonly writerRoutes?: PreparedHookWriterRoutes;
       /**
        * Manifest decodes the caller's preparation made in this same call,
-       * taken for a non-Registry ref read from the same name and root.
+       * taken for the same local root or an exact Registry identity within its original segment.
        */
       readonly preparedManifests?: ReadonlyArray<PreparedHookManifest>;
     },
@@ -681,7 +685,7 @@ export interface KnowledgeManagerService
   readonly refreshCatalog: () => Effect.Effect<
     void,
     ExtensionManagerFailure,
-    ManagerRequirements | WorkspaceTransactionScope
+    ManagerRequirements | WorkspaceOperations | WorkspaceTransactionScope
   >;
   readonly sync: (options: {
     readonly dryRun: boolean;
@@ -689,7 +693,7 @@ export interface KnowledgeManagerService
   }) => Effect.Effect<
     KnowledgeSyncResult,
     ExtensionManagerFailure,
-    ManagerRequirements | WorkspaceTransactionScope
+    ManagerRequirements | WorkspaceOperations | WorkspaceTransactionScope
   >;
 }
 

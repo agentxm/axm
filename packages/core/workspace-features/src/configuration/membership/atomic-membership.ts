@@ -25,18 +25,17 @@ import {
   type PlannedJobStep,
 } from "@agentxm/workspace-kernel/operations";
 import {
+  runWorkspaceTransaction,
+  type WorkspaceOperations,
+  prepareWorkspaceRead,
   SettingsReader,
   ConfiguredAgentOutcomesProvider,
   DesiredStateReader,
   WorkspaceLocation,
   WorkspaceRecords,
   type LockfileReader,
-  type SettingsReaderService,
 } from "@agentxm/workspace-kernel/workspace-state";
-import {
-  WorkspaceTransactionScope,
-  runWorkspaceTransaction,
-} from "@agentxm/workspace-kernel/settlement";
+import { type WorkspaceTransactionScope } from "@agentxm/workspace-kernel/settlement";
 
 import {
   captureRequiredNativeOutputs,
@@ -68,6 +67,7 @@ export type AtomicMembershipRequirements<Requirements> =
   | Requirements
   | FileSystem.FileSystem
   | Path.Path
+  | WorkspaceOperations
   | WorkspaceTransactionScope
   | ConfiguredAgentOutcomesProvider
   | DesiredStateReader
@@ -130,10 +130,10 @@ const rollbackResults = <Requirements, Output>(
  * happen, and the transaction restores what it found.
  */
 const verifyTransition = (
-  settings: SettingsReaderService,
   transition: MembershipTransition,
-): Effect.Effect<void, StepFailure> =>
+): Effect.Effect<void, StepFailure, SettingsReader> =>
   Effect.gen(function* () {
+    const settings = yield* SettingsReader;
     const configured = new Set(
       yield* settings.configuredAgents.pipe(Effect.mapError(workspaceChangeFailedToStepFailure)),
     );
@@ -161,11 +161,9 @@ export const makeAtomicMembershipSteps = <Requirements, Output>(
   args: AtomicMembershipStepsArgs<Requirements, Output>,
 ): Effect.Effect<
   ReadonlyArray<PlannedJobStep<AtomicMembershipRequirements<Requirements>, Output>>,
-  never,
-  SettingsReader
+  never
 > =>
   Effect.gen(function* () {
-    const settings = yield* SettingsReader;
     if (args.steps.some((step) => step.readiness === "error")) {
       return args.steps.map(
         (step): PlannedJobStep<AtomicMembershipRequirements<Requirements>, Output> => step,
@@ -190,38 +188,46 @@ export const makeAtomicMembershipSteps = <Requirements, Output>(
       AtomicMembershipRequirements<Requirements>
     >({
       transition: Effect.gen(function* () {
-        const required = yield* Effect.gen(function* () {
-          const configured = yield* settings.configuredAgents;
-          const configuredAgents =
-            args.transition.kind === "remove"
-              ? configured.filter((agent) => !args.transition.agentIds.includes(agent))
-              : [...new Set([...configured, ...args.transition.agentIds])];
-          const graph = yield* (yield* DesiredStateReader).graph();
-          const existing = yield* captureRequiredNativeOutputs(
-            graph.nodes.filter((node) => node.enabled && node.type !== "pack"),
-            { configuredAgents, planned: expected },
-          );
-          const observedKeys = new Set(existing.map(nativeUnitKey));
-          // Current observations own retained routes; planned mutations keep
-          // their preflight states and are never fingerprinted as unchanged.
-          return [
-            ...existing,
-            ...expected.filter((unit) => !observedKeys.has(nativeUnitKey(unit))),
-          ];
-        }).pipe(
-          Effect.mapError(
-            (cause) =>
-              new StepFailure({
-                category: "conflict",
-                detail: "Cannot capture required native outputs before membership reconciliation",
-                cause,
-              }),
-          ),
-        );
-        const retained = yield* captureNativeOutputRetention(required).pipe(
-          Effect.mapError((cause) =>
-            makeStepFailure({ category: cause.category, detail: cause.detail, cause }),
-          ),
+        const settings = yield* SettingsReader;
+        const { required, retained } = yield* prepareWorkspaceRead(
+          "observations",
+          Effect.gen(function* () {
+            const required = yield* Effect.gen(function* () {
+              const configured = yield* settings.configuredAgents;
+              const configuredAgents =
+                args.transition.kind === "remove"
+                  ? configured.filter((agent) => !args.transition.agentIds.includes(agent))
+                  : [...new Set([...configured, ...args.transition.agentIds])];
+              const graph = yield* (yield* DesiredStateReader).graph();
+              const existing = yield* captureRequiredNativeOutputs(
+                graph.nodes.filter((node) => node.enabled && node.type !== "pack"),
+                { desiredGraph: graph, configuredAgents, planned: expected },
+              );
+              const observedKeys = new Set(existing.map(nativeUnitKey));
+              // Current observations own retained routes; planned mutations keep
+              // their preflight states and are never fingerprinted as unchanged.
+              return [
+                ...existing,
+                ...expected.filter((unit) => !observedKeys.has(nativeUnitKey(unit))),
+              ];
+            }).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new StepFailure({
+                    category: "conflict",
+                    detail:
+                      "Cannot capture required native outputs before membership reconciliation",
+                    cause,
+                  }),
+              ),
+            );
+            const retained = yield* captureNativeOutputRetention(required).pipe(
+              Effect.mapError((cause) =>
+                makeStepFailure({ category: cause.category, detail: cause.detail, cause }),
+              ),
+            );
+            return { required, retained };
+          }),
         );
         const results: Array<JobStepResult<Output>> = [];
         for (const [index, step] of executable.entries()) {
@@ -290,7 +296,7 @@ export const makeAtomicMembershipSteps = <Requirements, Output>(
         return { results: settledResults, retained, required };
       }),
       validate: ({ results, retained, required }) =>
-        verifyTransition(settings, args.transition).pipe(
+        verifyTransition(args.transition).pipe(
           Effect.andThen(
             validateNativeOutputPostconditions(
               results.flatMap((result) =>

@@ -10,7 +10,6 @@
 
 import * as Effect from "effect/Effect";
 import {
-  DesiredStateReader,
   LockfileReader,
   WorkspaceLocation,
   WorkspaceRecords,
@@ -163,10 +162,9 @@ export const planSubagentUninstall: (
 > = Effect.fnUntraced(function* (intent: SubagentUninstallIntent) {
   const location = yield* WorkspaceLocation;
   const path = yield* Path.Path;
-  const desiredState = yield* DesiredStateReader;
   const lockfile = yield* LockfileReader;
   const subagentManager = yield* SubagentManager;
-  const retentionPolicy = makeWorkspaceRetentionPolicy(desiredState, kernelFailureToStepFailure);
+  const retentionPolicy = makeWorkspaceRetentionPolicy(kernelFailureToStepFailure);
 
   // The accepted resolution names the package the removal retires, and the
   // removal deletes it, so it is read before the step runs.

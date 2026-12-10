@@ -1,4 +1,6 @@
 import { expect, it } from "@effect/vitest";
+import { Hash } from "node:crypto";
+import { vi } from "vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -19,7 +21,7 @@ import { SourceHostProvidersTest } from "../../sources/testing.js";
 import { NativePlatformTest } from "../../locations/testing.js";
 import { WorkspaceFileWriteLocksLive } from "../../settlement/live.js";
 import { WorkspaceStateLive } from "../../workspace-state/live.js";
-import { withWorkspaceObservationReadView } from "../../workspace-state/index.js";
+import { workspaceQuery } from "../../workspace-state/index.js";
 import { ConfiguredAgentOutcomesProviderTest } from "../../workspace-state/testing.js";
 import type { Plan } from "../../operations/index.js";
 import { prepareExecutionCandidate } from "../index.js";
@@ -42,18 +44,33 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-it.effect.each([
-  { edit: false, registry: false },
-  { edit: true, registry: false },
-  { edit: false, registry: true },
-  { edit: true, registry: true },
-])("review under an observation phase (edit=$edit, registry=$registry)", ({ edit, registry }) =>
+const review = ({
+  edit,
+  registry,
+  nativeConfig = false,
+}: {
+  readonly edit: boolean;
+  readonly registry: boolean;
+  readonly nativeConfig?: boolean;
+}) =>
   Effect.gen(function* () {
     const live = yield* FileSystem.FileSystem;
     const root = yield* live.makeTempDirectoryScoped();
     const source = `${root}/source`;
     const manifest = `${source}/hook.json`;
     const script = `${source}/src/hook.sh`;
+    const config = `${root}/.claude/settings.json`;
+    const originalConfig = JSON.stringify({ hooks: {} });
+    const changedConfig = JSON.stringify({ hooks: {}, independent: "foreign" });
+    if (nativeConfig) {
+      yield* live.makeDirectory(`${root}/.claude`);
+      yield* live.writeFileString(config, originalConfig);
+    }
+    const replace = () =>
+      nativeConfig
+        ? live.writeFileString(config, changedConfig)
+        : live.writeFileString(script, "echo changed!\n");
+    const selectedConfig: string[] = [];
     yield* live.makeDirectory(`${source}/src`, { recursive: true });
     yield* live.writeFileString(`${root}/axm.json`, JSON.stringify({ agents: ["claude-code"] }));
     yield* live.writeFileString(`${root}/axm.lock`, "version = 1\n");
@@ -81,20 +98,28 @@ it.effect.each([
       }),
     );
     let reviewed = false;
-    const filesystem: FileSystem.FileSystem = {
+    let stagedManifestReads = 0;
+    const filesystem = FileSystem.make({
       ...live,
-      readFileString: (target, encoding) =>
-        live.readFileString(target, encoding).pipe(
+      readFile: (target) =>
+        live.readFile(target).pipe(
+          Effect.tap((bytes) =>
+            Effect.sync(() => {
+              if (nativeConfig && target === config)
+                selectedConfig.push(new TextDecoder().decode(bytes));
+            }),
+          ),
           Effect.tap(() =>
             !registry && target.endsWith("hook.json") && target !== manifest
               ? Effect.gen(function* () {
+                  stagedManifestReads += 1;
                   reviewed = true;
-                  if (edit) yield* live.writeFileString(script, "echo changed!\n");
+                  if (edit) yield* replace();
                 })
               : Effect.void,
           ),
         ),
-    };
+    });
     const name = decodeExtensionNameSync("audit");
     const common = {
       type: "hook" as const,
@@ -138,7 +163,7 @@ it.effect.each([
               exposureRefs: [ref],
               artifact: {
                 path: ".claude/settings.json",
-                change: "created",
+                change: nativeConfig ? "updated" : "created",
                 scope: "project",
                 agents: ["claude-code"],
               },
@@ -157,14 +182,31 @@ it.effect.each([
       Layer.provide(
         ConfigProvider.layer(ConfigProvider.fromEnv({ env: { AXM_USER_HOME: `${root}/home` } })),
       ),
-      Layer.provide(Layer.succeed(FileSystem.FileSystem, filesystem)),
+      Layer.provideMerge(Layer.succeed(FileSystem.FileSystem, filesystem)),
     );
-    yield* withWorkspaceObservationReadView(
+    yield* workspaceQuery(
       Effect.gen(function* () {
         const cached = yield* FileSystem.FileSystem;
         expect(new TextDecoder().decode(yield* cached.readFile(script))).toBe("echo original\n");
+        if (nativeConfig) expect(yield* cached.readFileString(config)).toBe(originalConfig);
+        const hashes = yield* Effect.acquireRelease(
+          Effect.sync(() => vi.spyOn(Hash.prototype, "update")),
+          (spy) => Effect.sync(() => spy.mockRestore()),
+        );
         const result = yield* prepareExecutionCandidate(plan).pipe(Effect.result);
+        const hashedPlans = hashes.mock.calls.filter(
+          ([bytes]) =>
+            typeof bytes === "string" && bytes.startsWith('{"name":"Expose audit","jobs":'),
+        );
+        expect(hashedPlans).toHaveLength(edit ? 0 : 1);
+        expect(hashes.mock.calls.filter(([bytes]) => bytes === plan.name)).toHaveLength(0);
         expect(reviewed, JSON.stringify(result)).toBe(true);
+        if (!registry) expect(stagedManifestReads).toBe(1);
+        if (nativeConfig) {
+          expect(selectedConfig[0]).toBe(originalConfig);
+          expect(selectedConfig.at(-1)).toBe(changedConfig);
+          expect(yield* live.readFileString(config)).toBe(changedConfig);
+        }
         if (edit) {
           expect(Result.isFailure(result)).toBe(true);
           if (Result.isFailure(result))
@@ -190,7 +232,7 @@ it.effect.each([
             fetch: () =>
               Effect.gen(function* () {
                 reviewed = true;
-                if (edit) yield* live.writeFileString(script, "echo changed!\n");
+                if (edit) yield* replace();
                 return { directory: source };
               }).pipe(Effect.orDie),
           }),
@@ -200,5 +242,16 @@ it.effect.each([
   }).pipe(
     Effect.scoped,
     Effect.provide(Layer.provideMerge(WorkspaceFileWriteLocksLive, NativePlatformTest)),
-  ),
+  );
+
+it.effect.each([
+  { edit: false, registry: false },
+  { edit: true, registry: false },
+  { edit: false, registry: true },
+  { edit: true, registry: true },
+])("review under an observation phase (edit=$edit, registry=$registry)", review);
+
+it.effect(
+  "a native Hook configuration replaced during execution review invalidates the prepared candidate",
+  () => review({ edit: true, registry: false, nativeConfig: true }),
 );

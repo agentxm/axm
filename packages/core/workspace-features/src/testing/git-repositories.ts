@@ -103,7 +103,7 @@ export interface GitSkillRepository {
   /** The commit the repository was published with. */
   readonly acceptedCommit: string;
   /** Publish a newer commit that changes the skill's guidance. */
-  readonly advance: () => void;
+  readonly advance: (newSkill?: { readonly name: string; readonly description: string }) => void;
   /** Advertise the current commit under a tag. */
   readonly tag: (name: string) => void;
   /** Replace the published history so the accepted commit is unreachable. */
@@ -143,7 +143,8 @@ export const makeGitSkillRepository = (options: {
     return {
       url: served.url,
       acceptedCommit,
-      advance: () => {
+      advance: (newSkill) => {
+        if (newSkill !== undefined) writeLocalSkillPackage(source, newSkill);
         fs.appendFileSync(skillDocument, "\nNew guidance.\n");
         git(["add", "."]);
         git(["commit", "--quiet", "-m", "newer"]);

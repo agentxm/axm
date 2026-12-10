@@ -1,3 +1,4 @@
+export { ReadableFileVersionsLive as NativeReadableFileVersionsTest } from "./live.js";
 /** Native host capabilities for filesystem integration tests, without path-spelling overrides. */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {

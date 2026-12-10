@@ -64,7 +64,7 @@ describe("skills handoff handler", () => {
         const failure = yield* handleHandoff({
           skills: ["review"],
           all: false,
-          agents: ["codex"],
+          workspaceAgents: ["codex"],
           preview: true,
         }).pipe(Effect.flip);
         expect(getAppError(failure).code).toBe("usage");

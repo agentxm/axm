@@ -6,27 +6,22 @@ import * as Equal from "effect/Equal";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import { writeFileAtomic } from "@agentxm/host-primitives";
 import {
   NativeEntryRemoval,
   admitAndCaptureContainerIdentity,
+  admitNativeMutationWithin,
   applyStructuralInverse,
   assertNativeMutationWithin,
   captureContainerIdentity,
   deriveStructuralInverse,
   readContainerReceipts,
+  sameContainerIdentity,
   updateContainerReceipts,
   verifyContainerIdentity,
   type ContainerReceipt,
-  type ContainerReceiptMutation,
 } from "../../locations/index.js";
 import {
-  createdWorkspaceDirectories,
-  protectCreatedAncestors,
-  protectWorkspacePath,
-  recordFootprint,
-  recordFilePublication,
-  retireWorkspacePath,
+  makeReceiptStoreMutation,
   type WorkspaceFileWriteLocksService,
 } from "../../settlement/index.js";
 
@@ -100,7 +95,12 @@ export const prepareDocumentRoundTrip = <E>(args: {
         : yield* admitAndCaptureContainerIdentity(proof);
     const address = admitted.address;
     const physicalPath = address.referentPath ?? address.entryPath;
+    const source = { fs, file: physicalPath };
     const priorIdentity = admitted.identity;
+    // Candidate selection compares each stored inverse with this single admitted document.
+    // Publication below checks its identity and bytes again before applying the choice.
+    const matchesDocument = (receipt: ContainerReceipt) =>
+      priorIdentity !== undefined && sameContainerIdentity(priorIdentity, receipt.identity);
     const parentProof = { ...proof, target: path.dirname(args.target) };
     const parentIdentity =
       args.before === undefined ? yield* captureContainerIdentity(parentProof) : undefined;
@@ -134,11 +134,8 @@ export const prepareDocumentRoundTrip = <E>(args: {
           : args.insertions.length === 0 && args.withdrawals.length > 0)
       ) {
         const receipt = stored.find((item) => item.unit === batchUnit);
-        if (
-          receipt?.inverse !== undefined &&
-          (yield* verifyContainerIdentity(receipt.identity, proof))
-        ) {
-          const restored = yield* applyStructuralInverse(args.before, receipt.inverse);
+        if (receipt?.inverse !== undefined && matchesDocument(receipt)) {
+          const restored = yield* applyStructuralInverse(args.before, receipt.inverse, source);
           if (Option.isSome(restored)) {
             batchBaseline = restored.value;
             batchAbsent = receipt.absentBefore === true;
@@ -163,10 +160,10 @@ export const prepareDocumentRoundTrip = <E>(args: {
         if (
           !args.withdrawals.includes(receipt.unit) ||
           receipt.inverse === undefined ||
-          !(yield* verifyContainerIdentity(receipt.identity, proof))
+          !matchesDocument(receipt)
         )
           continue;
-        const restored = yield* applyStructuralInverse(args.before, receipt.inverse);
+        const restored = yield* applyStructuralInverse(args.before, receipt.inverse, source);
         if (Option.isSome(restored) && (yield* args.acceptRestored(restored.value)))
           content = restored.value;
         if (
@@ -179,84 +176,15 @@ export const prepareDocumentRoundTrip = <E>(args: {
           remove = true;
       }
     const mapFailure = args.mapFailure;
-    const mutation: ContainerReceiptMutation<E, never> = {
-      inheritedDirectories: createdWorkspaceDirectories,
-      withLock: (target, effect) =>
-        locks
-          .withLock(target, effect)
-          .pipe(
-            Effect.catchTag("WorkspaceSnapshotError", (cause) =>
-              Effect.fail(mapFailure(target, cause)),
-            ),
-          ),
-      createDirectory: (target) =>
-        Effect.uninterruptible(
-          Effect.gen(function* () {
-            yield* assertNativeMutationWithin(
-              args.context.nativeRoot,
-              target,
-              "entry",
-              path.dirname(args.context.runtimeDir),
-            );
-            yield* protectWorkspacePath(target);
-            const created = yield* fs.makeDirectory(target).pipe(
-              Effect.as(true),
-              Effect.catch((cause) =>
-                cause.reason._tag === "AlreadyExists" ? Effect.succeed(false) : Effect.fail(cause),
-              ),
-            );
-            if (created) yield* recordFootprint({ path: target, change: "created" });
-            return created;
-          }),
-        ).pipe(
-          Effect.provideService(FileSystem.FileSystem, fs),
-          Effect.provideService(Path.Path, path),
-          Effect.provideService(NativeEntryRemoval, removal),
-          Effect.mapError((cause) => mapFailure(target, cause)),
-        ),
-      write: (target, text, prior) =>
-        Effect.gen(function* () {
-          // Only bytes equal to the locked read can be a no-op; that path re-reads
-          // the store after protection so a foreign deletion or replacement heals.
-          const heldEqual = Option.contains(prior.text, text);
-          yield* assertNativeMutationWithin(
-            args.context.nativeRoot,
-            target,
-            "entry",
-            path.dirname(args.context.runtimeDir),
-          );
-          const existed = heldEqual ? yield* fs.exists(target) : Option.isSome(prior.text);
-          yield* protectCreatedAncestors(fs, path, path.dirname(target));
-          yield* protectWorkspacePath(target);
-          yield* fs.makeDirectory(path.dirname(target), { recursive: true });
-          yield* writeFileAtomic(fs, {
-            targetPath: target,
-            content: text,
-            ...(heldEqual ? { skipIfUnchanged: "ignore-read-errors" as const } : {}),
-            onPublished: (publication) =>
-              recordFilePublication(
-                { path: target, change: existed ? "modified" : "created" },
-                publication,
-              ),
-            mapError: (cause) => mapFailure(target, cause),
-          });
-        }).pipe(
-          Effect.provideService(FileSystem.FileSystem, fs),
-          Effect.provideService(Path.Path, path),
-          Effect.provideService(NativeEntryRemoval, removal),
-          Effect.mapError((cause) => mapFailure(target, cause)),
-        ),
-      retire: (target) =>
-        Effect.gen(function* () {
-          const info = yield* fs.stat(target);
-          yield* retireWorkspacePath(target, { emptyOnly: info.type === "Directory" });
-        }).pipe(
-          Effect.provideService(FileSystem.FileSystem, fs),
-          Effect.provideService(Path.Path, path),
-          Effect.provideService(NativeEntryRemoval, removal),
-          Effect.mapError((cause) => mapFailure(target, cause)),
-        ),
-    };
+    const mutation = makeReceiptStoreMutation({
+      fs,
+      path,
+      removal,
+      locks,
+      mapFailure,
+      authorize: (target) =>
+        admitNativeMutationWithin(proof.nativeRoot, target, "entry", proof.ownerRoot),
+    });
     const finalContent = content;
     const removeTarget = remove;
     const revalidate = Effect.gen(function* () {
@@ -311,7 +239,7 @@ export const prepareDocumentRoundTrip = <E>(args: {
         const inverse =
           baseline === undefined || !eligible || unit === undefined
             ? Option.none()
-            : yield* deriveStructuralInverse(baseline, finalContent);
+            : yield* deriveStructuralInverse(baseline, finalContent, source);
         if (eligible && unit !== undefined && Option.isSome(inverse)) {
           receipts.push({
             unit,

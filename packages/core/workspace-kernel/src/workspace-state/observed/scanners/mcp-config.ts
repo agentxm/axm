@@ -43,7 +43,11 @@ import {
   ExtensionNameSchema,
   type ExtensionName,
 } from "@agentxm/extension-model/unstable/extensions/common";
-import { resolveNativeReadLocation, type NativeDirectoryInputs } from "../../../locations/index.js";
+import {
+  observeNativeContainerMembership,
+  resolveNativeReadLocation,
+  type NativeDirectoryInputs,
+} from "../../../locations/index.js";
 import { makeAbsolutePath } from "@agentxm/extension-model/unstable/path-types";
 import type { Diagnostics, Warning } from "../diagnostics.js";
 import type { Scope } from "../types.js";
@@ -297,8 +301,21 @@ const scanMcpConfig = Effect.fn("workspace.read-model.scanner.mcp-config")(funct
   };
   const scopedDeps = { ...deps, diagnostics };
   const plans = planMcpSurfaces(deps, registry);
+  // Only routes whose native authority is this workspace can be absent by its
+  // searched first component. Present names and external roots keep their full
+  // containment, symlink, nested workspace and diagnostic checks.
+  const localPlans = plans.filter(({ target }) => target.nativeRoot === deps.workspaceRoot);
+  const { absent } = yield* observeNativeContainerMembership(
+    deps.workspaceRoot,
+    localPlans.map(({ target }) => target.path),
+  ).pipe(
+    Effect.provideService(FileSystem.FileSystem, deps.fs),
+    Effect.provideService(Path.Path, deps.path),
+  );
   const occurrences = yield* Effect.forEach(
-    plans,
+    plans.filter(
+      ({ target }) => target.nativeRoot !== deps.workspaceRoot || !absent.has(target.path),
+    ),
     (plan) => scanMcpSurface(scopedDeps, plan, cache),
     {
       concurrency: 1,

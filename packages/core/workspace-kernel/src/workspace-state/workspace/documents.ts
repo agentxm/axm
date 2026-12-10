@@ -49,6 +49,12 @@ export class WorkspaceDocuments extends Context.Service<
   WorkspaceDocumentsService
 >()("@agentxm/workspace-kernel/workspace-state/WorkspaceDocuments") {}
 
+/** Admission ends advisory reads before a writer selects the document it will transform. */
+export const beginWorkspaceDocumentWrite = Effect.flatMap(
+  CurrentWorkspaceReadPhaseInvalidation,
+  (invalidate) => invalidate ?? Effect.void,
+);
+
 /** Pending accepted facts live only inside their owning workspace transaction. */
 interface AcceptedResolutionBatch {
   readonly target: WorkspaceDocumentsService;
@@ -86,7 +92,7 @@ export const batchableWorkspaceDocuments = (
     ...adapter,
     writeSettings: (next, options) =>
       Effect.gen(function* () {
-        yield* (yield* CurrentWorkspaceReadPhaseInvalidation) ?? Effect.void;
+        yield* beginWorkspaceDocumentWrite;
         return yield* adapter.writeSettings(next, options);
       }),
     acceptedResolutions: Effect.gen(function* () {
@@ -97,7 +103,7 @@ export const batchableWorkspaceDocuments = (
     }),
     commitAcceptedResolutions: (base, next, options) =>
       Effect.gen(function* () {
-        yield* (yield* CurrentWorkspaceReadPhaseInvalidation) ?? Effect.void;
+        yield* beginWorkspaceDocumentWrite;
         const batch = yield* CurrentAcceptedResolutionBatch;
         if (batch?.target !== documents)
           return yield* adapter.commitAcceptedResolutions(base, next, options);
@@ -118,7 +124,10 @@ export const withAcceptedResolutionBatch = <A, E, R>(
     : Effect.gen(function* () {
         const current = yield* CurrentAcceptedResolutionBatch;
         if (current?.target === documents) return yield* effect;
-        const base = yield* documents.acceptedResolutions;
+        yield* beginWorkspaceDocumentWrite;
+        const base = yield* documents.acceptedResolutions.pipe(
+          Effect.withSpan("axm.publish.batch-base"),
+        );
         const pending = yield* Ref.make(base);
         const roundTrip = yield* Ref.make(false);
         const result = yield* effect.pipe(

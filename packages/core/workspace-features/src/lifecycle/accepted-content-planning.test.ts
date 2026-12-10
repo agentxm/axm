@@ -3,18 +3,22 @@
  * package: a drifted Pack member is still acquired, and preparing another
  * release projects that release's manifest rather than the accepted one.
  */
+import { Hash } from "node:crypto";
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
 
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
 import { HookManager } from "@agentxm/workspace-kernel/materialization";
 import { SourceHostProviders } from "@agentxm/workspace-kernel/sources";
-import { acceptedLockedResolutionRef } from "@agentxm/workspace-kernel/workspace-state";
+import {
+  acceptedLockedResolutionRef,
+  workspaceQuery,
+} from "@agentxm/workspace-kernel/workspace-state";
 
 import {
   applyInstallAcceptingExecutionChanges,
@@ -107,7 +111,54 @@ describe("Hook install planning of an accepted Registry Hook", () => {
               versionRange: Option.some("2.0.0"),
             });
             if (release?.type !== "hook") return yield* Effect.die("The release was not found");
-            return yield* (yield* HookManager).prepareProjection([release]);
+            const manager = yield* HookManager;
+            const forRef = manager.configuredAgentOutcomesForRef;
+            if (!forRef) return yield* Effect.die("Missing live Hook outcome evaluator");
+            const archive = nodePath.join(
+              installed.registry.root,
+              "extensions",
+              "@acme",
+              "hooks",
+              HOOK,
+              "2.0.0.zip",
+            );
+            const bytes = fs.readFileSync(archive);
+            const hashes = yield* Effect.acquireRelease(
+              Effect.sync(() => vi.spyOn(Hash.prototype, "update")),
+              (spy) => Effect.sync(() => spy.mockRestore()),
+            );
+            const frames = (payload: Buffer) =>
+              hashes.mock.calls.filter((args) => {
+                const chunk: unknown = args[0];
+                return chunk instanceof Uint8Array && Buffer.from(chunk).equals(payload);
+              }).length;
+            const prepared = yield* workspaceQuery(
+              manager.observedPrepareProjection([release], undefined, (observed) =>
+                Effect.gen(function* () {
+                  const options =
+                    observed.preparedManifests === undefined
+                      ? {}
+                      : { preparedManifests: observed.preparedManifests };
+                  const outcomes = yield* forRef(release, "projected", options);
+                  expect(
+                    outcomes.flatMap(
+                      (outcome) => outcome.hook?.bindings.map(({ event }) => event) ?? [],
+                    ),
+                  ).toEqual(["PostToolUse"]);
+                  return { agentOutcomes: observed.agentOutcomes, options };
+                }),
+              ),
+            );
+            expect(frames(bytes)).toBe(1);
+            const changed = Buffer.from(bytes);
+            changed[0] = 0;
+            fs.writeFileSync(archive, changed);
+            const rejected = yield* workspaceQuery(
+              forRef(release, "projected", prepared.options),
+            ).pipe(Effect.result);
+            expect(rejected._tag).toBe("Failure");
+            expect(frames(changed)).toBe(1);
+            return prepared;
           }),
         ),
       );

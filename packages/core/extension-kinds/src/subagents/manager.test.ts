@@ -504,16 +504,39 @@ describe("SubagentManager", () => {
         };
         return Effect.gen(function* () {
           const manager = yield* SubagentManager;
+          const recording = yield* FileSystemRecorder;
+          const hookOrMcp = nodePath.join(projectDir, ".qwen/settings.json");
+          const skillContainer = nodePath.join(projectDir, ".claude/skills");
+          const unrelated = nodePath.join(projectDir, ".additional-agents/another.md");
+          const expectOnlySubagentDemand = () => {
+            expect(recording.contentReads(hookOrMcp)).toBe(0);
+            expect(recording.calls({ path: skillContainer, method: "readDirectory" })).toHaveLength(
+              0,
+            );
+            expect(recording.calls({ path: unrelated })).toHaveLength(0);
+          };
+          recording.reset();
           yield* manager.materializeInstall({ ref: makeLocalSubagentRef("planner", sourceDir) });
           const nativeFile = nodePath.join(projectDir, ".claude/agents/planner.md");
           const additionalFile = nodePath.join(projectDir, ".additional-agents/planner.md");
           nodeFs.mkdirSync(nodePath.dirname(additionalFile));
           nodeFs.copyFileSync(nativeFile, additionalFile);
+          nodeFs.writeFileSync(unrelated, "Independent Subagent");
+          expectOnlySubagentDemand();
+          expect(
+            recording.calls({ path: nodePath.dirname(additionalFile), method: "readDirectory" }),
+          ).toHaveLength(0);
+          recording.reset();
           const result = yield* manager.materializeDeactivate({
             target: { type: "subagent", name: "planner" },
           });
           // The recorded write is withdrawn; a copy AXM never wrote is kept
           // and reported, whatever its bytes.
+          expectOnlySubagentDemand();
+          expect(
+            recording.calls({ path: nodePath.dirname(additionalFile), method: "readDirectory" })
+              .length,
+          ).toBeGreaterThan(0);
           expect(nodeFs.existsSync(nativeFile)).toBe(false);
           expect(nodeFs.existsSync(additionalFile)).toBe(true);
           expect(result.observation.nativeLocations).toEqual(

@@ -4,7 +4,13 @@ import * as ServiceMap from "effect/Context";
 import * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
 import type * as Scope from "effect/Scope";
-import type { ContainerIdentity } from "../locations/index.js";
+import type * as FileSystem from "effect/FileSystem";
+import type * as Path from "effect/Path";
+import type {
+  ContainerIdentity,
+  NativeAuthorityRootWitness,
+  NativeEntryAddress,
+} from "../locations/index.js";
 
 import type {
   TransitionContention,
@@ -13,6 +19,14 @@ import type {
   WorkspaceRestorationIncomplete,
   WorkspaceTransitionAcquireFailure,
 } from "./errors.js";
+
+/** The physical entry proposed for a protected file or directory mutation. The journal independently
+ * admits it after acquiring its claim. */
+export interface SelectedWorkspaceEntry {
+  readonly fs: FileSystem.FileSystem;
+  readonly path: Path.Path;
+  readonly address: NativeEntryAddress;
+}
 
 /** Workspace paths a transaction scope is anchored to. */
 export interface WorkspaceTransactionPaths {
@@ -54,6 +68,14 @@ export interface WorkspaceTransitionRequest {
 }
 
 export interface WorkspaceTransactionScopeService {
+  /** A native writer composed over this selection uses the same initial evidence.
+   * Different workspace, host, root selection, or spelling capabilities require independent capture. */
+  readonly selectedNativeRoots: (
+    workspaceDir: string,
+    roots: ReadonlyArray<string>,
+    fs: FileSystem.FileSystem,
+    path: Path.Path,
+  ) => Effect.Effect<ReadonlyArray<NativeAuthorityRootWitness> | undefined>;
   /** Acquire admission for the calling scope; report contention when the wait bound expires. */
   readonly acquire: (
     request: WorkspaceTransitionRequest,
@@ -66,6 +88,7 @@ export interface WorkspaceTransactionScopeService {
   readonly isHeld: Effect.Effect<boolean>;
   /** Exclusive creations owned by the current admission, including prior durable receipt proof. */
   readonly createdDirectories: Effect.Effect<ReadonlyArray<ContainerIdentity>>;
+  /** One admitted transition, including the lifetime of its native observations and recovery. */
   readonly run: <A, E, R>(
     args: WorkspaceTransactionArgs<A, E, R>,
   ) => Effect.Effect<A, WorkspaceTransactionFailure | WorkspaceRestorationIncomplete | E, R>;
@@ -75,6 +98,14 @@ export class WorkspaceTransactionScope extends ServiceMap.Service<
   WorkspaceTransactionScope,
   WorkspaceTransactionScopeService
 >()("@agentxm/workspace-kernel/settlement/WorkspaceTransactionScope") {}
+
+/** The projection writer can ask for the selection without acquiring a transition or running one. */
+export const selectedWorkspaceNativeRoots = (
+  ...args: Parameters<WorkspaceTransactionScopeService["selectedNativeRoots"]>
+) =>
+  Effect.flatMap(Effect.serviceOption(WorkspaceTransactionScope), (scope) =>
+    scope._tag === "Some" ? scope.value.selectedNativeRoots(...args) : Effect.succeed(undefined),
+  );
 
 export const createdWorkspaceDirectories: Effect.Effect<ReadonlyArray<ContainerIdentity>> =
   Effect.flatMap(Effect.serviceOption(WorkspaceTransactionScope), (scope) =>
@@ -99,12 +130,3 @@ export const acquireWorkspaceTransition = (
   WorkspaceTransitionAcquireFailure,
   WorkspaceTransactionScope | Scope.Scope
 > => Effect.flatMap(WorkspaceTransactionScope, (scope) => scope.acquire(request));
-
-/** Run and validate one coupled mutation; a failed mutation restores its protected targets. */
-export const runWorkspaceTransaction = <A, E, R>(
-  args: WorkspaceTransactionArgs<A, E, R>,
-): Effect.Effect<
-  A,
-  WorkspaceTransactionFailure | WorkspaceRestorationIncomplete | E,
-  R | WorkspaceTransactionScope
-> => Effect.flatMap(WorkspaceTransactionScope, (scope) => scope.run(args));

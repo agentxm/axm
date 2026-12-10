@@ -9,7 +9,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import { readFileStringIfPresent } from "@agentxm/host-primitives";
+import { isNotFound } from "@agentxm/host-primitives";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -18,7 +18,11 @@ import * as Predicate from "effect/Predicate";
 import type { McpConfigTarget } from "@agentxm/extension-model/unstable/agent-capabilities";
 import { McpConfigInvalid, McpConfigIoFailed } from "../errors.js";
 import { parseNativeConfigRoot, type NativeConfigRootFailure } from "../native-config-syntax.js";
-import { assertNativeMutationWithin } from "../../locations/index.js";
+import {
+  assertNativeMutationWithin,
+  readNativeTextUnderWriteLock,
+  readSelectedFileText,
+} from "../../locations/index.js";
 
 /** Where a native MCP config target lives on disk for this workspace. */
 export const resolveAgentMcpConfigTargetPath = (
@@ -62,13 +66,42 @@ export const resolveAgentMcpConfigTargetPath = (
     return address.referentPath ?? address.entryPath;
   });
 
+/** All declarations must still select the same file. Several agents may name the exact same authority. */
+export const recheckMcpConfigTargetPaths = (
+  workspaceRoot: string,
+  targets: ReadonlyArray<McpConfigTarget>,
+  expected: string,
+  operation: "writing" | "removal",
+) =>
+  Effect.gen(function* () {
+    const checked = new Set<string>();
+    for (const target of targets) {
+      const key = JSON.stringify([target.scope, target.nativeRoot ?? workspaceRoot, target.path]);
+      if (checked.has(key)) continue;
+      if ((yield* resolveAgentMcpConfigTargetPath(workspaceRoot, target)) !== expected)
+        return yield* new McpConfigInvalid({
+          detail: `MCP location changed before ${operation}: ${target.path}`,
+        });
+      checked.add(key);
+    }
+  });
+
 /** The native file's bytes, or none when it does not exist. */
 export const readNativeMcpConfig = (
   configPath: string,
+  access: "read" | "selected" | "write-lock" = "read",
 ): Effect.Effect<Option.Option<string>, McpConfigIoFailed, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    return yield* readFileStringIfPresent(fs, configPath).pipe(
+    return yield* (
+      access === "write-lock"
+        ? readNativeTextUnderWriteLock(fs, configPath)
+        : access === "selected"
+          ? readSelectedFileText(fs, configPath)
+          : fs.readFileString(configPath)
+    ).pipe(
+      Effect.map(Option.some),
+      Effect.catchIf(isNotFound, () => Effect.succeedNone),
       Effect.mapError(
         (cause) =>
           new McpConfigIoFailed({ detail: `Failed to read MCP config: ${configPath}`, cause }),
@@ -133,6 +166,7 @@ export const decodeJsonMcpConfig = (
 ): Effect.Effect<DecodedJsonMcpConfig, McpConfigInvalid> =>
   Effect.gen(function* () {
     const root = yield* parseNativeConfigRoot({
+      source: configPath,
       format,
       raw,
       onFailure: invalidMcpConfig(format, configPath),

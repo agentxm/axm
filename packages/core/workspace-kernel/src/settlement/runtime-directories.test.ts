@@ -16,7 +16,7 @@ import {
   removeEmptyRuntimeDirectories,
 } from "./runtime-directories.js";
 
-const platform = Layer.merge(NativePlatformTest, CanonicalNativePathLive);
+const platform = Layer.provideMerge(CanonicalNativePathLive, NativePlatformTest);
 
 const fixture = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -34,7 +34,6 @@ const scratchArgs = (path: Path.Path, root: string) => ({
   workspaceDir: path.join(root, "scratch"),
   identityOwnerRoot: root,
   target: path.join(root, "scratch", "tmp"),
-  record: () => Effect.void,
 });
 
 describe("empty runtime directory removal", () => {
@@ -65,6 +64,260 @@ describe("empty runtime directory removal", () => {
 });
 
 describe("runtime directory proof", () => {
+  it.effect(
+    "lock preparation observes its exclusive leaf once and retains its identity for cleanup",
+    () =>
+      Effect.gen(function* () {
+        const { fs, path, root } = yield* fixture;
+        const args = scratchArgs(path, root);
+        let created = false;
+        const statuses: string[] = [];
+        const observe = (method: string, target: string) =>
+          Effect.sync(() => {
+            if (created && target === args.target) statuses.push(method);
+          });
+        const port = FileSystem.make({
+          ...fs,
+          makeDirectory: (target, options) =>
+            fs.makeDirectory(target, options).pipe(
+              Effect.tap(() =>
+                Effect.sync(() => {
+                  if (target === args.target) created = true;
+                }),
+              ),
+            ),
+          lstat: (target) => observe("lstat", target).pipe(Effect.andThen(fs.lstat(target))),
+          stat: (target) => observe("stat", target).pipe(Effect.andThen(fs.stat(target))),
+        });
+        const owned = yield* createWorkspaceDirectories(args).pipe(
+          Effect.provideService(FileSystem.FileSystem, port),
+        );
+        expect(owned.map((identity) => identity.target)).toEqual([args.workspaceDir, args.target]);
+        expect(statuses).toEqual(["lstat"]);
+        yield* removeEmptyRuntimeDirectories(owned);
+        expect(yield* fs.exists(args.workspaceDir)).toBe(false);
+      }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+
+  it.effect.each([false, true])(
+    "the final directory verifies its own ordinary anchor once after creation, replacement: %s",
+    (replace) =>
+      Effect.gen(function* () {
+        const { fs, path, root } = yield* fixture;
+        const anchor = path.join(root, "workspace");
+        yield* fs.makeDirectory(anchor);
+        const args = scratchArgs(path, anchor);
+        let recorded = false;
+        const observations: string[] = [];
+        const count = (operation: string, file: string) => {
+          if (recorded && file === anchor) observations.push(operation);
+        };
+        const io = FileSystem.make({
+          ...fs,
+          stat: (file) =>
+            Effect.suspend(() => {
+              count("stat", file);
+              return fs.stat(file);
+            }),
+          lstat: (file) =>
+            Effect.suspend(() => {
+              count("lstat", file);
+              return fs.lstat(file);
+            }),
+        });
+        const result = yield* createWorkspaceDirectories({
+          ...args,
+          record: (identity) =>
+            Effect.gen(function* () {
+              if (identity.target !== args.target) return;
+              if (replace) {
+                yield* fs.rename(anchor, path.join(root, "old"));
+                yield* fs.makeDirectory(args.target, { recursive: true });
+                yield* fs.writeFileString(path.join(args.target, "foreign"), "preserved");
+              }
+              recorded = true;
+            }).pipe(Effect.orDie),
+        }).pipe(Effect.provideService(FileSystem.FileSystem, io), Effect.result);
+        expect(recorded).toBe(true);
+        expect(observations).toEqual(["stat"]);
+        expect(result._tag).toBe(replace ? "Failure" : "Success");
+        if (replace && result._tag === "Failure") {
+          expect(result.failure.cause).toBe("runtime-parent-changed");
+          expect(yield* fs.readFileString(path.join(args.target, "foreign"))).toBe("preserved");
+        }
+      }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+
+  it.effect(
+    "a replaced existing ancestor stops the next mkdir after the first component was published",
+    () =>
+      Effect.gen(function* () {
+        const { fs, path, root } = yield* fixture;
+        const anchor = path.join(root, "existing"),
+          one = path.join(anchor, "one"),
+          two = path.join(one, "two");
+        yield* fs.makeDirectory(anchor);
+        const result = yield* createWorkspaceDirectories({
+          nativeRoot: root,
+          workspaceDir: path.join(root, ".axm"),
+          target: two,
+          record: (identity) =>
+            Effect.gen(function* () {
+              if (identity.target !== one) return;
+              yield* fs.rename(anchor, anchor + "-previous");
+              yield* fs.makeDirectory(one, { recursive: true });
+              yield* fs.writeFileString(path.join(one, "foreign"), "kept");
+            }).pipe(Effect.orDie),
+        }).pipe(Effect.result);
+        expect(result._tag).toBe("Failure");
+        expect(yield* fs.readDirectory(one)).toEqual(["foreign"]);
+        expect(yield* fs.readDirectory(path.join(anchor + "-previous", "one"))).toEqual([]);
+      }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+
+  it.effect("a foreign route is refused before asking the transaction journal to claim it", () =>
+    Effect.gen(function* () {
+      const { fs, path, root } = yield* fixture;
+      const nested = path.join(root, "nested");
+      yield* fs.makeDirectory(nested);
+      yield* fs.writeFileString(path.join(nested, "axm.json"), "foreign");
+      const requested: string[] = [];
+      const result = yield* createWorkspaceDirectories({
+        nativeRoot: root,
+        workspaceDir: path.join(root, ".axm"),
+        target: path.join(nested, "child"),
+        prepare: (entry) =>
+          Effect.sync(() => {
+            requested.push(entry);
+          }),
+      }).pipe(Effect.result);
+      expect(result._tag).toBe("Failure");
+      expect(requested).toEqual([]);
+      expect(yield* fs.readDirectory(nested)).toEqual(["axm.json"]);
+    }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+
+  it.effect("a workspace marker installed while preparing the parent refuses the child mkdir", () =>
+    Effect.gen(function* () {
+      const { fs, path, root } = yield* fixture;
+      const args = scratchArgs(path, root);
+      const marker = path.join(args.workspaceDir, "axm.json");
+      const result = yield* createWorkspaceDirectories({
+        ...args,
+        prepare: (target) =>
+          target === args.target ? fs.writeFileString(marker, "foreign") : Effect.void,
+      }).pipe(Effect.result);
+      expect(result._tag).toBe("Failure");
+      expect(yield* fs.readDirectory(args.workspaceDir)).toEqual(["axm.json"]);
+      expect(yield* fs.readFileString(marker)).toBe("foreign");
+    }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+
+  it.effect("a parent replaced while preparing the write is refused before mkdir", () =>
+    Effect.gen(function* () {
+      const { fs, path, root } = yield* fixture;
+      const args = scratchArgs(path, root);
+      const old = args.workspaceDir + "-previous";
+      const result = yield* createWorkspaceDirectories({
+        ...args,
+        prepare: (target) =>
+          target === args.target
+            ? fs
+                .rename(args.workspaceDir, old)
+                .pipe(
+                  Effect.andThen(fs.makeDirectory(args.workspaceDir)),
+                  Effect.andThen(
+                    fs.writeFileString(path.join(args.workspaceDir, "foreign"), "kept"),
+                  ),
+                )
+            : Effect.void,
+      }).pipe(Effect.result);
+      expect(result._tag).toBe("Failure");
+      expect(yield* fs.readDirectory(args.workspaceDir)).toEqual(["foreign"]);
+      expect(yield* fs.readDirectory(old)).toEqual([]);
+    }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+
+  it.effect("refuses the next mkdir inside a competing replacement of its created parent", () =>
+    Effect.gen(function* () {
+      const { fs, path, root } = yield* fixture;
+      const args = scratchArgs(path, root);
+      const old = args.workspaceDir + "-original";
+      const result = yield* createWorkspaceDirectories({
+        ...args,
+        record: (identity) =>
+          identity.target === args.workspaceDir
+            ? fs
+                .rename(args.workspaceDir, old)
+                .pipe(
+                  Effect.andThen(fs.makeDirectory(args.workspaceDir)),
+                  Effect.andThen(
+                    fs.writeFileString(path.join(args.workspaceDir, "foreign"), "kept"),
+                  ),
+                )
+            : Effect.void,
+      }).pipe(Effect.result);
+      expect(result._tag).toBe("Failure");
+      expect(yield* fs.readDirectory(old)).toEqual([]);
+      expect(yield* fs.readDirectory(args.workspaceDir)).toEqual(["foreign"]);
+    }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+
+  it.effect(
+    "a replacement of the final directory during journal recording refuses the creation",
+    () =>
+      Effect.gen(function* () {
+        const { fs, path, root } = yield* fixture;
+        const args = scratchArgs(path, root);
+        const old = args.target + "-original";
+        const result = yield* createWorkspaceDirectories({
+          ...args,
+          record: (identity) =>
+            identity.target === args.target
+              ? fs
+                  .rename(args.target, old)
+                  .pipe(
+                    Effect.andThen(fs.makeDirectory(args.target)),
+                    Effect.andThen(fs.writeFileString(path.join(args.target, "foreign"), "kept")),
+                  )
+              : Effect.void,
+        }).pipe(Effect.result);
+        expect(result._tag).toBe("Failure");
+        expect(yield* fs.readDirectory(old)).toEqual([]);
+        expect(yield* fs.readFileString(path.join(args.target, "foreign"))).toBe("kept");
+      }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+
+  it.effect(
+    "a new workspace marker after the last directory is recorded refuses the completed route",
+    () =>
+      Effect.gen(function* () {
+        const { fs, path, root } = yield* fixture;
+        const owner = path.join(root, "owned"),
+          target = path.join(owner, "leaf");
+        const marker = path.join(owner, "axm.json");
+        let writes = 0;
+        const result = yield* createWorkspaceDirectories({
+          nativeRoot: root,
+          workspaceDir: path.join(root, ".axm"),
+          target,
+          record: (identity) =>
+            identity.target === target
+              ? fs.writeFileString(marker, "{}").pipe(
+                  Effect.tap(() =>
+                    Effect.sync(() => {
+                      writes++;
+                    }),
+                  ),
+                )
+              : Effect.void,
+        }).pipe(Effect.result);
+        expect(writes).toBe(1);
+        expect(result._tag).toBe("Failure");
+        expect(yield* fs.readFileString(marker)).toBe("{}");
+      }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
+
   it.effect("refuses an existing runtime directory symlinked outside the native root", () =>
     Effect.gen(function* () {
       const { fs, path, root } = yield* fixture;

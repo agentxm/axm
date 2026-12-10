@@ -32,15 +32,16 @@ import {
   SettingsReader,
   WorkspaceLocation,
   workspaceReadPhaseFor,
+  WorkspaceOperations,
   WorkspaceRecords,
   enabledConfiguredEntries,
   sanitizeName,
   readSkillDirectoryName,
   skillDirectoryNameFromRead,
   computePackageContentHash,
+  observePackageContentHash,
   configuredRowsByName,
-  acceptedCanonicalObservation,
-  removableAcceptedCanonicalPath,
+  acceptedCanonicalOwnership,
 } from "@agentxm/workspace-kernel/workspace-state";
 
 import * as Layer from "effect/Layer";
@@ -56,12 +57,13 @@ import {
   nativeArtifactLocationOutcomes,
   retiredNativeArtifactLocationOutcomes,
   planSingletonProjection,
-  observeAgentOutputs,
-  captureSkillOutputSources,
+  observeSkillAgentOutputs,
+  skillOutputSources,
 } from "@agentxm/workspace-kernel/projection";
 import type { ConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import {
   ensureSkillAgentArtifact,
+  skillPlacementSource,
   materializeSkillCanonical,
   materializeSkillCanonicalReadingSkillMd,
   removeSkillAgentArtifact,
@@ -78,6 +80,7 @@ export const SkillManagerLive = Layer.effect(
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;
     const settings = yield* SettingsReader;
+    const reads = yield* WorkspaceOperations;
     const lockfile = yield* LockfileReader;
     const records = yield* WorkspaceRecords;
     const currentLayout = () => Ref.getUnsafe(location.layout);
@@ -91,13 +94,39 @@ export const SkillManagerLive = Layer.effect(
       location.nativeDirectoryInputs,
     );
 
+    const materializedSourceHash = (
+      ref: SkillExtensionRef,
+      sourcePath: string,
+      publishedFiles?: ReadonlyMap<string, Uint8Array>,
+    ) => {
+      if (ref.refType === "workspace") return Effect.succeed(ref.sourceHash);
+      const root = ref.refType === "registry" ? path.dirname(sourcePath) : sourcePath;
+      return publishedFiles === undefined
+        ? observePackageContentHash(root)
+        : computePackageContentHash(root, { regularFiles: publishedFiles });
+    };
+
     const materializeInstall: SkillManagerService["materializeInstall"] = Effect.fn(
       "SkillManager.materializeInstall",
     )(function* ({ ref, force, nativeInsertionEligible, nativeInsertionEligiblePaths }) {
       const packageName = sanitizeName(ref.skill.name);
 
-      const lockedEntry = yield* lockfile.entry("skill", ref.skill.name);
-      const previousCanonicalSkillSrcPaths = yield* captureSkillOutputSources(ref.skill.name);
+      const { lockedEntry, previousCanonicalSkillSrcPaths } = yield* reads.prepare(
+        "documents",
+        Effect.gen(function* () {
+          const lockedEntry = yield* lockfile.entry("skill", ref.skill.name);
+          const previousCanonicalSkillSrcPaths = skillOutputSources({
+            path,
+            layout: currentLayout(),
+            name: ref.skill.name,
+            accepted: Option.getOrUndefined(lockedEntry),
+            configured: (yield* settings
+              .entries("skill")
+              .pipe(Effect.withSpan("axm.skill.select-placement-sources")))[ref.skill.name],
+          });
+          return { lockedEntry, previousCanonicalSkillSrcPaths };
+        }),
+      );
 
       const { materialized, skillMd } = yield* materializeSkillCanonicalReadingSkillMd({
         ref,
@@ -123,9 +152,16 @@ export const SkillManagerLive = Layer.effect(
         ),
       );
 
-      const configuredAgents = yield* agentRepo
-        .getMaterializationAgents()
-        .pipe(Effect.provideService(SettingsReader, settings));
+      const { configuredAgents, authoredSkills } = yield* reads.prepare(
+        "documents",
+        Effect.gen(function* () {
+          const configuredAgents = yield* agentRepo
+            .getMaterializationAgents()
+            .pipe(Effect.provideService(SettingsReader, settings));
+          const entries = yield* settings.entries("skill");
+          return { configuredAgents, authoredSkills: { layout: currentLayout(), entries } };
+        }),
+      );
       const resolved = yield* Effect.forEach(
         configuredAgents,
         (agent) =>
@@ -168,6 +204,11 @@ export const SkillManagerLive = Layer.effect(
         ),
       );
 
+      const placementSource = yield* skillPlacementSource(
+        skillSrcPath,
+        locations.length,
+        nativeRoots,
+      );
       const changes = yield* applyProjectionPlansWithResults(
         locations.map((location) => {
           const targetFile = path.join(location.targetDir, sanitized);
@@ -191,7 +232,7 @@ export const SkillManagerLive = Layer.effect(
                   nativeInsertionEligible:
                     nativeInsertionEligible === true ||
                     nativeInsertionEligiblePaths?.has(location.targetDir) === true,
-                  canonicalSkillSrcPath: skillSrcPath,
+                  ...placementSource,
                   requiresPackageContext:
                     "distribution" in ref &&
                     ref.distribution !== undefined &&
@@ -200,7 +241,14 @@ export const SkillManagerLive = Layer.effect(
                   targetDir: location.targetDir,
                   sanitizedName: sanitized,
                   baseDir,
-                }),
+                }).pipe(
+                  Effect.withSpan("axm.publish.skill-artifact", {
+                    attributes: {
+                      "axm.projection.name": sanitized,
+                      "axm.projection.directory": path.relative(baseDir, location.targetDir),
+                    },
+                  }),
+                ),
             },
           });
         }),
@@ -209,27 +257,34 @@ export const SkillManagerLive = Layer.effect(
       // Retire only native entries whose direct source or copy receipt proves
       // ownership by this package, including its previously accepted source.
       const sourcePaths = [...new Set([...previousCanonicalSkillSrcPaths, skillSrcPath])];
-      const inventory = yield* observeAgentOutputs({
-        nativeDirectoryInputs: location.nativeDirectoryInputs,
+      const unchangedPlacements = changes.every((change) => change === "unchanged");
+      const inventory = yield* observeSkillAgentOutputs({
+        ownedCandidatesOnly: true,
+        ...(ref.refType === "workspace" || unchangedPlacements
+          ? {}
+          : { captureBodyOf: skillSrcPath }),
         workspaceRoot: baseDir,
         scope: location.scope,
         desiredAgentIds: new Set(configuredAgents.map((agent) => agent.id)),
-        expectedNames: {
-          skill: new Set([ref.skill.name]),
-          subagent: new Set<string>(),
-          hook: new Set<string>(),
-          "mcp-server": new Set<string>(),
-        },
+        expectedSkills: new Set([ref.skill.name]),
+        ...(unchangedPlacements
+          ? {
+              namedSource: {
+                source: skillSrcPath,
+                packageName: ref.skill.name,
+                nativeName: sanitized,
+              },
+            }
+          : {}),
         expectedSkillSources: { [ref.skill.name]: sourcePaths },
-        expectedSubagentNames: new Set<string>(),
-        declaredMcpNames: new Set(),
-        expectedHooks: [],
-        authoredSkills: { layout: currentLayout(), entries: yield* settings.entries("skill") },
+        authoredSkills,
         retainSkillLocations: true,
       }).pipe(Effect.provideService(CodingAgentRepository, agentRepo));
-      const obsolete = inventory.ownedResidue.filter(
+      const obsolete = inventory.outputs.filter(
         (output) =>
           output.extensionType === "skill" &&
+          output.ownership === "owned" &&
+          !output.desired &&
           output.extensionName === ref.skill.name &&
           output.entryName !== sanitized,
       );
@@ -281,16 +336,31 @@ export const SkillManagerLive = Layer.effect(
             }),
         ),
       );
-      const sourceHash =
-        ref.refType === "workspace"
-          ? ref.sourceHash
-          : ref.refType === "registry"
-            ? yield* computePackageContentHash(path.dirname(skillSrcPath))
-            : yield* computePackageContentHash(skillSrcPath);
+      // A withdrawal between the inventory and the hash ends the ownership read.
+      const regularFiles = unchangedPlacements
+        ? materialized.publishedFiles
+        : inventory.sourceBody === undefined
+          ? undefined
+          : new Map([
+              [ref.refType === "registry" ? "src/SKILL.md" : "SKILL.md", inventory.sourceBody],
+            ]);
+      const inspectContent = materializedSourceHash(
+        ref,
+        skillSrcPath,
+        obsolete.length === 0 ? regularFiles : undefined,
+      );
+      const sourceHash = yield* unchangedPlacements || ref.refType === "workspace"
+        ? inspectContent
+        : inspectContent.pipe(
+            Effect.withSpan("axm.publish.skill-post-placement-source", {
+              attributes: { "axm.projection.skill": ref.skill.name },
+            }),
+          );
       if (ref.refType !== "workspace" && materialized.treeIntegrity === undefined) {
         return yield* new InstallStateMissing({ type: "skill", name: ref.skill.name });
       }
       return {
+        skillSrcPath,
         sourceHash: Option.some(sourceHash),
         treeIntegrity: Option.fromUndefinedOr(
           ref.refType === "workspace" ? undefined : materialized.treeIntegrity,
@@ -304,6 +374,9 @@ export const SkillManagerLive = Layer.effect(
               agents: yield* agentRepo.all,
               configuredAgentIds: new Set(configuredAgents.map((agent) => agent.id)),
               sharedSkillPolicy: true,
+              ...(obsolete.length === 0 && inventory.skillLocations !== undefined
+                ? { locationSet: inventory.skillLocations }
+                : {}),
               targets: locations.map((target, index) => ({
                 path: path.join(target.targetDir, sanitized),
                 kind: "skill",
@@ -332,15 +405,17 @@ export const SkillManagerLive = Layer.effect(
       } satisfies SkillMaterializationFacts;
     });
 
-    const makeMaterializeRemoval = (
-      retainCanonical: boolean,
-    ): SkillManagerService["materializeUninstall"] =>
-      Effect.fn("SkillManager.materializeRemoval")(function* ({ target }) {
+    const prepareRemoval = (retainCanonical: boolean) =>
+      Effect.fn("SkillManager.prepareRemoval")(function* ({
+        target,
+        canonical: admitted,
+      }: Parameters<NonNullable<SkillManagerService["prepareUninstall"]>>[0]) {
         const layout = currentLayout();
-        const canonical = yield* acceptedCanonicalObservation({ type: "skill", name: target.name });
-        const canonicalRoot = Option.isSome(canonical)
-          ? canonical.value.observation.path
-          : undefined;
+        const canonical =
+          admitted ?? (yield* acceptedCanonicalOwnership({ type: "skill", name: target.name }));
+        const configuredAgentIds = new Set(yield* settings.configuredAgents);
+        const entries = yield* settings.entries("skill");
+        const canonicalRoot = Option.isSome(canonical) ? canonical.value.path : undefined;
         const portable =
           Option.isSome(canonical) &&
           canonical.value.accepted !== undefined &&
@@ -359,24 +434,15 @@ export const SkillManagerLive = Layer.effect(
             : portable
               ? path.join(canonicalRoot, distribution?.componentPath ?? ".")
               : path.join(canonicalRoot, "src");
-        const configuredAgentIds = new Set(yield* settings.configuredAgents);
-        const inventory = yield* observeAgentOutputs({
-          nativeDirectoryInputs: location.nativeDirectoryInputs,
+        const inventory = yield* observeSkillAgentOutputs({
+          ownedCandidatesOnly: true,
           workspaceRoot: baseDir,
           scope: location.scope,
           desiredAgentIds: configuredAgentIds,
-          expectedNames: {
-            skill: new Set<string>(),
-            subagent: new Set<string>(),
-            hook: new Set<string>(),
-            "mcp-server": new Set<string>(),
-          },
+          expectedSkills: new Set<string>(),
           expectedSkillSources:
             canonicalSkillSrcPath === undefined ? {} : { [target.name]: [canonicalSkillSrcPath] },
-          expectedSubagentNames: new Set<string>(),
-          declaredMcpNames: new Set(),
-          expectedHooks: [],
-          authoredSkills: { layout, entries: yield* settings.entries("skill") },
+          authoredSkills: { layout, entries },
           retainSkillLocations: true,
         }).pipe(Effect.provideService(CodingAgentRepository, agentRepo));
         const ownedOutputs = inventory.outputs.filter(
@@ -416,63 +482,73 @@ export const SkillManagerLive = Layer.effect(
               }),
           ),
         );
-        yield* applyProjectionPlans(
-          ownedOutputs.map((output) => {
-            const targetFile = output.path;
-            return planSingletonProjection({
-              unitId: "skill:agent-skill-directory",
-              targetFile,
-              contributor: target,
-              adapter: {
-                observe: () =>
-                  Effect.succeed({
-                    unitId: "skill:agent-skill-directory",
-                    path: path.relative(baseDir, targetFile),
-                    present: true,
-                    current: false,
-                    expectedContributors: [],
-                    observedContributors: [target.name],
-                  }),
-                apply: () =>
-                  removeSkillAgentArtifact({
-                    nativeRoots,
-                    targetDir: path.dirname(output.path),
-                    sanitizedName: output.entryName,
-                    ...(canonicalSkillSrcPath === undefined ? {} : { canonicalSkillSrcPath }),
-                    baseDir,
-                  }),
-              },
-            });
-          }),
-        );
+        return Effect.gen(function* () {
+          yield* applyProjectionPlans(
+            ownedOutputs.map((output) => {
+              const targetFile = output.path;
+              return planSingletonProjection({
+                unitId: "skill:agent-skill-directory",
+                targetFile,
+                contributor: target,
+                adapter: {
+                  observe: () =>
+                    Effect.succeed({
+                      unitId: "skill:agent-skill-directory",
+                      path: path.relative(baseDir, targetFile),
+                      present: true,
+                      current: false,
+                      expectedContributors: [],
+                      observedContributors: [target.name],
+                    }),
+                  apply: () =>
+                    removeSkillAgentArtifact({
+                      nativeRoots,
+                      targetDir: path.dirname(output.path),
+                      sanitizedName: output.entryName,
+                      ...(canonicalSkillSrcPath === undefined ? {} : { canonicalSkillSrcPath }),
+                      baseDir,
+                    }),
+                },
+              });
+            }),
+          );
 
-        const nativeLocations = yield* retiredNativeArtifactLocationOutcomes(nativeBefore).pipe(
-          Effect.mapError(
-            (cause) =>
-              new SkillDefinitionInvalid({
-                detail: "Cannot observe retired native Skill locations",
-                cause,
-              }),
-          ),
-        );
-        if (!retainCanonical) {
-          const packageRoot = removableAcceptedCanonicalPath(canonical);
-          if (Option.isSome(packageRoot)) yield* retireCanonicalDirectory(packageRoot.value);
-        }
-        return {
-          sourceHash: Option.none(),
-          treeIntegrity: Option.none(),
-          observation: {
-            nativeLocations,
-            agents: [],
-            targets: ownedOutputs.map((output) => ({
-              path: path.relative(baseDir, output.path),
-            })),
-          },
-        } satisfies SkillMaterializationFacts;
+          const nativeLocations = yield* retiredNativeArtifactLocationOutcomes(nativeBefore).pipe(
+            Effect.mapError(
+              (cause) =>
+                new SkillDefinitionInvalid({
+                  detail: "Cannot observe retired native Skill locations",
+                  cause,
+                }),
+            ),
+          );
+          if (!retainCanonical) {
+            const packageRoot = Option.getOrUndefined(canonical)?.removablePath;
+            if (packageRoot !== undefined) yield* retireCanonicalDirectory(packageRoot);
+          }
+          return {
+            sourceHash: Option.none(),
+            treeIntegrity: Option.none(),
+            observation: {
+              nativeLocations,
+              agents: [],
+              targets: ownedOutputs.map((output) => ({
+                path: path.relative(baseDir, output.path),
+              })),
+            },
+          } satisfies SkillMaterializationFacts;
+        });
       });
-    const materializeUninstall = makeMaterializeRemoval(false);
-    const materializeDeactivate = makeMaterializeRemoval(true);
+    const prepareUninstall = prepareRemoval(false);
+    const runRemoval = (
+      prepare: typeof prepareUninstall,
+    ): SkillManagerService["materializeUninstall"] =>
+      Effect.fn("SkillManager.materializeRemoval")(function* (args) {
+        const withdraw = args.prepared ?? (yield* reads.prepare("observations", prepare(args)));
+        return yield* withdraw;
+      });
+    const materializeUninstall = runRemoval(prepareUninstall);
+    const materializeDeactivate = runRemoval(prepareRemoval(true));
 
     return {
       ...makeBaseManagerMembers({
@@ -499,12 +575,11 @@ export const SkillManagerLive = Layer.effect(
               nativeInsertionEligible: nativeInsertionEligible === true,
             },
           });
-          const sourceHash =
-            ref.refType === "workspace"
-              ? ref.sourceHash
-              : ref.refType === "registry"
-                ? yield* computePackageContentHash(path.dirname(materialized.skillSrcPath))
-                : yield* computePackageContentHash(materialized.skillSrcPath);
+          const sourceHash = yield* materializedSourceHash(
+            ref,
+            materialized.skillSrcPath,
+            materialized.publishedFiles,
+          );
           return {
             sourceHash: Option.some(sourceHash),
             treeIntegrity: Option.fromUndefinedOr(materialized.treeIntegrity),
@@ -592,6 +667,7 @@ export const SkillManagerLive = Layer.effect(
         return [...refsByName.values()];
       }),
       materializeUninstall,
+      prepareUninstall,
       materializeDeactivate,
 
       acceptedResolution: Effect.fn("SkillManager.acceptedResolution")(function* ({

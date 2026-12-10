@@ -14,9 +14,12 @@ import * as Path from "effect/Path";
 import {
   createWorkspaceDirectories,
   protectWorkspacePath,
+  protectSelectedWorkspaceEntry,
+  prepareDirectoryPublication,
+  type DirectoryPublicationReadback,
   type WorkspaceSnapshotError,
 } from "../settlement/index.js";
-import { recordFootprint } from "../settlement/index.js";
+import { recordCreatedDirectory } from "../settlement/index.js";
 import { DirectoryCopyLimitExceeded, copyExtensionDirectory } from "./copy-directory.js";
 import { validatePathSafety } from "../workspace-state/index.js";
 import {
@@ -28,6 +31,9 @@ import {
 import { PathTraversalDetected } from "../workspace-state/index.js";
 import {
   computeMaterializedTreeIntegrity,
+  computeMaterializedTreeIntegrityReading,
+  type WalkedFileText,
+  validMaterializedRegularTreePaths,
   observeAcceptedCanonicalReuse,
   observeAcceptedCanonicalReuseReading,
   type LockEntry,
@@ -60,13 +66,12 @@ export type CanonicalDirectoryReplacementError =
 const recoverInterruptedReplacement = Effect.fnUntraced(
   function* (canonicalPath: string, fs: FileSystem.FileSystem) {
     const { stagingPath, backupPath } = canonicalMaterializationPaths(canonicalPath);
-    const canonicalExists = yield* fs.exists(canonicalPath);
-    const backupExists = yield* fs.exists(backupPath);
-
-    if (backupExists && !canonicalExists) {
-      yield* fs.rename(backupPath, canonicalPath);
-    } else if (backupExists) {
-      yield* fs.remove(backupPath, { recursive: true, force: true });
+    if (yield* fs.exists(backupPath)) {
+      if (yield* fs.exists(canonicalPath)) {
+        yield* fs.remove(backupPath, { recursive: true, force: true });
+      } else {
+        yield* fs.rename(backupPath, canonicalPath);
+      }
     }
     yield* fs.remove(stagingPath, { recursive: true, force: true });
   },
@@ -87,22 +92,26 @@ const recoverInterruptedReplacement = Effect.fnUntraced(
  */
 class CanonicalRecovery {
   readonly #canonicalPath: string;
+  readonly #fileSystem: FileSystem.FileSystem;
   #consumed = false;
 
-  private constructor(canonicalPath: string) {
+  private constructor(canonicalPath: string, fileSystem: FileSystem.FileSystem) {
     this.#canonicalPath = canonicalPath;
+    this.#fileSystem = fileSystem;
   }
 
   static recover(canonicalPath: string) {
     return Effect.gen(function* () {
-      yield* recoverInterruptedReplacement(canonicalPath, yield* FileSystem.FileSystem);
-      return new CanonicalRecovery(canonicalPath);
+      const fs = yield* FileSystem.FileSystem;
+      yield* recoverInterruptedReplacement(canonicalPath, fs);
+      return new CanonicalRecovery(canonicalPath, fs);
     });
   }
 
   /** Whether this proof covers a recovery of `canonicalPath` now; true at most once. */
-  consume(canonicalPath: string): boolean {
-    if (this.#consumed || canonicalPath !== this.#canonicalPath) return false;
+  consume(canonicalPath: string, fs: FileSystem.FileSystem): boolean {
+    if (this.#consumed || canonicalPath !== this.#canonicalPath || fs !== this.#fileSystem)
+      return false;
     this.#consumed = true;
     return true;
   }
@@ -125,11 +134,12 @@ export const recoverCanonicalDirectory = Effect.fnUntraced(function* (
   yield* validatePathSafety(path, args.baseDir, args.canonicalPath);
   yield* validatePathSafety(path, args.baseDir, stagingPath);
   yield* validatePathSafety(path, args.baseDir, backupPath);
-  if (args.recovered?.consume(args.canonicalPath) === true) return;
+  if (args.recovered?.consume(args.canonicalPath, fs) === true) return;
   yield* recoverInterruptedReplacement(args.canonicalPath, fs);
 });
 
 export interface ReplaceCanonicalDirectoryArgs<E, R> {
+  readonly publicationReadback?: DirectoryPublicationReadback;
   readonly baseDir: string;
   readonly canonicalPath: string;
   /** Internal scoped acquisition staging: its resource owner removes this transient tree. */
@@ -149,6 +159,7 @@ export interface ReplaceCanonicalDirectoryWithInspectionArgs<
 }
 
 export interface CanonicalDirectoryInspection<A> {
+  readonly publishedFiles?: ReadonlyMap<string, Uint8Array>;
   readonly canonicalPath: string;
   readonly inspection: A;
 }
@@ -202,21 +213,15 @@ const publishRecoveredCanonicalDirectory = Effect.fnUntraced(function* <A, E, R>
   const path = yield* Path.Path;
   const { stagingPath, backupPath } = canonicalMaterializationPaths(args.canonicalPath);
 
-  if (args.transient !== true) {
-    yield* protectWorkspacePath(stagingPath);
-    yield* protectWorkspacePath(backupPath);
-  }
   const recordParents =
     args.transient === true || args.prepareParents === undefined
       ? yield* createWorkspaceDirectories({
           nativeRoot: args.baseDir,
           workspaceDir: path.join(args.baseDir, ".axm"),
           target: path.dirname(args.canonicalPath),
-          ...(args.transient === true ? {} : { prepare: protectWorkspacePath }),
-          record: (identity) =>
-            args.transient === true
-              ? Effect.void
-              : recordFootprint({ path: identity.physicalPath, change: "created" }),
+          ...(args.transient === true
+            ? {}
+            : { prepare: protectSelectedWorkspaceEntry, record: recordCreatedDirectory }),
         }).pipe(
           Effect.as(Effect.void),
           Effect.mapError(
@@ -230,17 +235,18 @@ const publishRecoveredCanonicalDirectory = Effect.fnUntraced(function* <A, E, R>
         )
       : yield* args.prepareParents;
 
+  if (args.transient !== true) yield* protectWorkspacePath(stagingPath);
+  yield* fs.makeDirectory(stagingPath).pipe(
+    Effect.mapError(
+      (cause) =>
+        new PackageMaterializationFailed({
+          path: stagingPath,
+          step: "prepare-staging",
+          cause,
+        }),
+    ),
+  );
   const inspection = yield* Effect.gen(function* () {
-    yield* fs.makeDirectory(stagingPath, { recursive: true }).pipe(
-      Effect.mapError(
-        (cause) =>
-          new PackageMaterializationFailed({
-            path: stagingPath,
-            step: "prepare-staging",
-            cause,
-          }),
-      ),
-    );
     yield* args.populate(stagingPath);
     if (args.validate !== undefined) yield* args.validate(stagingPath);
     return yield* args.inspect(stagingPath);
@@ -249,8 +255,7 @@ const publishRecoveredCanonicalDirectory = Effect.fnUntraced(function* <A, E, R>
       fs.remove(stagingPath, { recursive: true, force: true }).pipe(Effect.ignore),
     ),
   );
-  if (args.transient !== true) yield* protectWorkspacePath(args.canonicalPath);
-  const hadCanonical = yield* fs
+  const exists = fs
     .exists(args.canonicalPath)
     .pipe(
       Effect.mapError(
@@ -258,13 +263,24 @@ const publishRecoveredCanonicalDirectory = Effect.fnUntraced(function* <A, E, R>
           new PackageMaterializationFailed({ path: args.canonicalPath, step: "inspect", cause }),
       ),
     );
-  // The footprint reports byte changes: replacing a tree with an identical
-  // one is not one, however it was acquired.
-  // Transient staging records no footprint, so neither digest can decide one.
-  const previousTreeIntegrity =
-    args.transient !== true && hadCanonical
-      ? yield* computeMaterializedTreeIntegrity(args.canonicalPath).pipe(Effect.option)
-      : Option.none<TreeIntegrity>();
+  const publication =
+    args.transient === true
+      ? { present: yield* exists, published: Effect.void }
+      : yield* prepareDirectoryPublication(
+          args.canonicalPath,
+          exists,
+          computeMaterializedTreeIntegrity(args.canonicalPath).pipe(Effect.option),
+          (names) => validMaterializedRegularTreePaths(names, path.sep),
+          args.publicationReadback,
+        );
+  const hadCanonical = publication.present;
+  // Only a replacement moves an original tree through the sibling backup.
+  if (hadCanonical && args.transient !== true)
+    yield* protectWorkspacePath(backupPath).pipe(
+      Effect.tapError(() =>
+        fs.remove(stagingPath, { recursive: true, force: true }).pipe(Effect.ignore),
+      ),
+    );
   yield* Effect.uninterruptible(
     Effect.gen(function* () {
       if (hadCanonical) yield* fs.rename(args.canonicalPath, backupPath);
@@ -277,7 +293,7 @@ const publishRecoveredCanonicalDirectory = Effect.fnUntraced(function* <A, E, R>
               : Effect.void,
           ),
         );
-      yield* fs.remove(backupPath, { recursive: true, force: true });
+      if (hadCanonical) yield* fs.remove(backupPath, { recursive: true, force: true });
     }),
   ).pipe(
     Effect.tapError(() =>
@@ -288,25 +304,13 @@ const publishRecoveredCanonicalDirectory = Effect.fnUntraced(function* <A, E, R>
         new PackageMaterializationFailed({ path: args.canonicalPath, step: "replace", cause }),
     ),
   );
-  // Without a prior digest the footprint is recorded whatever the replaced tree hashes to.
-  const replacedTreeIntegrity =
-    args.transient !== true && Option.isSome(previousTreeIntegrity)
-      ? yield* computeMaterializedTreeIntegrity(args.canonicalPath).pipe(Effect.option)
-      : Option.none<TreeIntegrity>();
-  if (
-    args.transient !== true &&
-    (Option.isNone(previousTreeIntegrity) ||
-      Option.isNone(replacedTreeIntegrity) ||
-      previousTreeIntegrity.value !== replacedTreeIntegrity.value)
-  ) {
-    yield* recordFootprint({
-      path: args.canonicalPath,
-      change: hadCanonical ? "modified" : "created",
-    });
-  }
-
+  const publishedFiles = yield* publication.published;
   yield* recordParents;
-  return { canonicalPath: args.canonicalPath, inspection };
+  return {
+    canonicalPath: args.canonicalPath,
+    inspection,
+    ...(publishedFiles === undefined || publishedFiles.size === 0 ? {} : { publishedFiles }),
+  };
 });
 
 /**
@@ -371,11 +375,7 @@ export const createCanonicalDirectory = Effect.fnUntraced(function* <E, R>(
   // The recovery above is the one this publication follows: only the
   // read-only collision check ran since it.
   const published = yield* publishRecoveredCanonicalDirectory({
-    baseDir: args.baseDir,
-    canonicalPath: args.canonicalPath,
-    ...(args.transient === undefined ? {} : { transient: args.transient }),
-    ...(args.prepareParents === undefined ? {} : { prepareParents: args.prepareParents }),
-    populate: args.populate,
+    ...args,
     validate: (stagingPath) =>
       validateRequiredPackageFiles(stagingPath, args.requiredFiles ?? []).pipe(
         Effect.andThen(args.validate === undefined ? Effect.void : args.validate(stagingPath)),
@@ -407,7 +407,7 @@ export const reusableCanonicalTree = Effect.fnUntraced(function* (args: {
   readonly requested: RequestedCanonicalRef;
   readonly accepted: Option.Option<LockEntry>;
   readonly force: boolean;
-  readonly readPaths?: ReadonlyArray<string>;
+  readonly readPaths?: ReadonlyArray<string> | "package-content";
 }) {
   const recovery = yield* CanonicalRecovery.recover(args.canonicalPath);
   if (args.readPaths === undefined) {
@@ -423,11 +423,55 @@ export const reusableCanonicalTree = Effect.fnUntraced(function* (args: {
 });
 
 export interface MaterializedPackage {
+  readonly publishedFiles?: ReadonlyMap<string, Uint8Array>;
   readonly canonicalPath: string;
   readonly treeIntegrity: TreeIntegrity;
 }
 
-export interface MaterializeExternalPackageArgs<E = never, R = never> {
+/** Named, read-only package validation consumes exactly the bytes the integrity decision read. */
+export interface MaterializedPackageValidation<E, R> {
+  readonly publicationReadback?: DirectoryPublicationReadback;
+  readonly validationFiles?: ReadonlyArray<string> | "package-content";
+  readonly validate?: (
+    root: string,
+    read?: WalkedFileText,
+  ) => Effect.Effect<void, E, R | FileSystem.FileSystem | Path.Path>;
+}
+
+export const inspectMaterializedPackage = <E, R>(
+  root: string,
+  { validate, validationFiles }: MaterializedPackageValidation<E, R>,
+): Effect.Effect<
+  TreeIntegrity,
+  E | MaterializedTreeInvalid,
+  R | FileSystem.FileSystem | Path.Path
+> =>
+  Effect.gen(function* () {
+    if (validate === undefined) return yield* computeMaterializedTreeIntegrity(root);
+    if (validationFiles === undefined) {
+      yield* validate(root);
+      return yield* computeMaterializedTreeIntegrity(root);
+    }
+    const path = yield* Path.Path;
+    const result = yield* computeMaterializedTreeIntegrityReading(
+      root,
+      validationFiles === "package-content"
+        ? validationFiles
+        : validationFiles.map((file) => path.join(root, file)),
+    ).pipe(Effect.result);
+    if (result._tag === "Failure") {
+      // Validation is the first refusal boundary, including when the integrity walk fails.
+      yield* validate(root);
+      return yield* result.failure;
+    }
+    yield* validate(root, result.success.read);
+    return result.success.integrity;
+  });
+
+export interface MaterializeExternalPackageArgs<
+  E = never,
+  R = never,
+> extends MaterializedPackageValidation<E, R> {
   readonly transient?: boolean;
   readonly baseDir: string;
   readonly canonicalPath: string;
@@ -435,9 +479,6 @@ export interface MaterializeExternalPackageArgs<E = never, R = never> {
   readonly copyFailureCode: "internal" | "validation";
   readonly copyFailureDetail: (canonicalPath: string) => string;
   readonly prepareParents?: Effect.Effect<Effect.Effect<void, E, R>, E, R>;
-  readonly validate?: (
-    stagingPath: string,
-  ) => Effect.Effect<void, E, FileSystem.FileSystem | Path.Path | R>;
   /**
    * The tree the caller prepared: a staged copy with any other digest is
    * refused with `mismatch` before the canonical path is touched.
@@ -467,7 +508,7 @@ export const materializeExternalPackageWithTreeIntegrity = Effect.fnUntraced(fun
   if (isSelfCopy) {
     return {
       canonicalPath: args.canonicalPath,
-      treeIntegrity: yield* computeMaterializedTreeIntegrity(args.canonicalPath),
+      treeIntegrity: yield* inspectMaterializedPackage(args.canonicalPath, args),
     };
   }
 
@@ -495,9 +536,11 @@ export const materializeExternalPackageWithTreeIntegrity = Effect.fnUntraced(fun
             }),
         ),
       ),
-    ...(args.validate === undefined ? {} : { validate: args.validate }),
+    ...(args.publicationReadback === undefined
+      ? {}
+      : { publicationReadback: args.publicationReadback }),
     inspect: (stagingPath) =>
-      computeMaterializedTreeIntegrity(stagingPath).pipe(
+      inspectMaterializedPackage(stagingPath, args).pipe(
         Effect.flatMap((actual) =>
           args.expectedTreeIntegrity === undefined ||
           actual === args.expectedTreeIntegrity.integrity
@@ -509,6 +552,7 @@ export const materializeExternalPackageWithTreeIntegrity = Effect.fnUntraced(fun
   return {
     canonicalPath: result.canonicalPath,
     treeIntegrity: result.inspection,
+    ...(result.publishedFiles === undefined ? {} : { publishedFiles: result.publishedFiles }),
   };
 });
 

@@ -1,8 +1,13 @@
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as nodeFs from "node:fs";
 import * as nodePath from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { afterEach } from "vitest";
+import { FileSystemRecorder } from "@agentxm/test-support";
+import { recordingAuthoringWorkspaceLayer } from "../test-support/recording-authoring-workspace.js";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
 import {
@@ -86,6 +91,73 @@ describe("Native Hook export", () => {
     implementation: "claude",
     destination: "native-export",
   };
+
+  it.effect.each([false, true])(
+    "a second declared reference to the same payload adds no reads (duplicate %s)",
+    (duplicate) => {
+      const created = workspace();
+      if (duplicate) {
+        const original = created.read("hooks/audit/hook.json") ?? "";
+        created.write(
+          "hooks/audit/hook.json",
+          original.replace('["data/shared.txt"]', '["data/shared.txt","src/audit.sh"]'),
+        );
+      }
+      const script = nodePath.join(created.root, "hooks/audit/src/audit.sh");
+      const manifest = nodePath.join(created.root, "hooks/audit/hook.json");
+      return Effect.gen(function* () {
+        const recorder = yield* FileSystemRecorder;
+        const candidate = yield* ExportHook.prepare(request);
+        // Package identity and the bundle use the same selected bytes, followed by
+        // an independent source seal. The later apply must witness the source again.
+        expect(recorder.contentReads(script)).toBe(2);
+        expect(recorder.contentReads(manifest)).toBe(2);
+        created.write("hooks/audit/src/audit.sh", "edited after preparation");
+        recorder.reset();
+        const result = yield* ExportHook.previewOrApply(candidate, applyExecution);
+        expect(deriveOperationOutcome(result)).toBe("failed");
+        expect(recorder.contentReads(script)).toBe(1);
+        expect(created.exists("native-export")).toBe(false);
+      }).pipe(Effect.provide(recordingAuthoringWorkspaceLayer(created)));
+    },
+  );
+
+  it.effect(
+    "refuses a source edit between bundle capture and independent export confirmation",
+    () => {
+      const created = workspace();
+      const relative = "hooks/audit/src/audit.sh";
+      const selected = nodePath.join(created.root, relative);
+      let reads = 0;
+      const host = Layer.effect(
+        FileSystem.FileSystem,
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          return FileSystem.make({
+            ...fs,
+            readFile: (file) =>
+              fs.readFile(file).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    if (file === selected && ++reads === 1)
+                      created.write(relative, "foreign edit during capture");
+                  }),
+                ),
+              ),
+          });
+        }),
+      ).pipe(Layer.provide(NodeFileSystem.layer));
+      return Effect.gen(function* () {
+        const error = yield* ExportHook.prepare(request).pipe(Effect.flip);
+        expect(error).toMatchObject({
+          detail: "Hook content changed while export was prepared; prepare export again.",
+        });
+        expect(reads).toBe(2);
+        expect(created.read(relative)).toBe("foreign edit during capture");
+        expect(created.exists("native-export")).toBe(false);
+      }).pipe(Effect.provide(recordingAuthoringWorkspaceLayer(created, host)));
+    },
+  );
 
   it.effect("writes a round-trippable bundle without execution", () =>
     Effect.gen(function* () {

@@ -18,6 +18,7 @@ export * from "./desired/settings/index.js";
 export * from "./desired/lockfile/index.js";
 
 // Knowledge discovery configuration
+export { selectExistingWorkspaceRoot } from "../locations/index.js";
 export { type ResolvedKnowledgeDiscoveryConfig } from "./desired/discovery-config.js";
 
 // Path safety
@@ -67,12 +68,17 @@ export {
   bundledSkillCanonicalRoot,
   computeExtensionPathsForLayout,
 } from "./workspace/extension-paths.js";
-export { computeSourceHash } from "./workspace/rendered-files.js";
-export { computePackageContentHash } from "./workspace/package-hash.js";
+export { computeSourceHash, makeSelectedSourceHash } from "./workspace/rendered-files.js";
+export { computePackageContentHash, observePackageContentHash } from "./workspace/package-hash.js";
 export {
   computeMaterializedTreeDigests,
   computeMaterializedTreeIntegrity,
+  computeMaterializedTreeIntegrityReading,
+  type WalkedFileText,
+  validMaterializedRegularTreePaths,
   computeMaterializedTreeIntegrityWalking,
+  observeMaterializedTreeIntegrity,
+  type CapturedTreeWalk,
   MaterializedTreeInvalid,
   TreeIntegritySchema,
   type TreeIntegrity,
@@ -82,11 +88,11 @@ export { computePackPathsForLayout } from "./workspace/pack-paths.js";
 export { computePackManifestContentIdentity } from "./workspace/pack-manifest-content-identity.js";
 export {
   decodePackManifestDocument,
+  decodeAuthoredPackManifest,
   observePackManifest,
   type PackManifestObservation,
   type PackManifestsPort,
 } from "./workspace/pack-manifests.js";
-export { MaterializedFileTargetSchema } from "./workspace/materialized-file-target.js";
 export {
   computeSkillPathsForLayout,
   readSkillDirectoryName,
@@ -236,6 +242,7 @@ export {
   acceptedCanonicalObservation,
   acceptedCanonicalObservationCapturing,
   acceptedCanonicalObservationWalking,
+  acceptedCanonicalOwnership,
   acceptedCanonicalObservationOfKeptRoot,
   acceptedCanonicalObservationPath,
   observeDesiredCanonical,
@@ -248,12 +255,21 @@ export {
   usableAcceptedCanonicalObservation,
   usableAcceptedCanonicalRef,
   type AcceptedCanonicalObservation,
+  type AcceptedCanonicalOwnership,
   type AcceptedCanonicalRefError,
 } from "./workspace/accepted-canonical-ref.js";
-export { isObservedInstalled } from "./workspace/observed-installed.js";
+export {
+  isObservedInstalled,
+  publishedCanonicalIsInstalled,
+} from "./workspace/observed-installed.js";
 
 // Configured entry vocabulary (resolution policy lives in extension-resolution)
 export { resolveWorkspaceExtensionRef } from "./workspace/configured-entry-resolution/workspace-ref.js";
+export {
+  observeWorkspaceExtensionManifest,
+  observeWorkspaceSubagentPackage,
+  type WorkspaceExtensionManifest,
+} from "./workspace/extension-manifest.js";
 
 // Lock entry translation
 export {
@@ -270,14 +286,9 @@ export {
 export { McpSourceIdentity, McpSourceKey } from "./workspace/mcp-source-identity.js";
 
 // Workspace read model
-export {
-  makeWorkspaceReadModel,
-  WorkspaceReadModelConfig,
-  type WorkspaceReadModel,
-} from "./observed/service.js";
-export { freshStateLoadersFor } from "./workspace/state-cells.js";
+export type { WorkspaceReadModel } from "./observed/model-contract.js";
+export { persistedWorkspaceLockfile } from "./workspace/lockfile-reader.js";
 export { SCANNER_IO_CONCURRENCY, makeScannerFileSystem } from "./observed/scanners/fs-helpers.js";
-export { AgentRootResolverLive } from "./observed/agent-root-resolver.js";
 export {
   ExtensionInventoryLifecycleSchema,
   ExtensionInventoryRowSchema,
@@ -308,11 +319,14 @@ export { packMemberBindings } from "./workspace/desired-pack-members.js";
 export {
   WorkspaceLocation,
   captureNativeDirectoryInputs,
+  workspaceScopeState,
+  workspaceScopeModel,
   type WorkspaceLocationService,
 } from "./workspace/location.js";
 export {
   SettingsReader,
   bindRegistrySource,
+  persistedWorkspaceSettings,
   type SettingsReaderService,
 } from "./workspace/settings-reader.js";
 export {
@@ -408,24 +422,40 @@ export {
 } from "./desired/document-round-trip.js";
 
 export {
-  hookConfigurationHash,
+  observeHookConfigurationHash,
   hookReceiptFilename,
   readHookEvidence,
 } from "./observed/hooks/evidence.js";
 export {
-  WorkspaceReadViews,
-  withWorkspaceReadView,
-  withWorkspaceObservationReadView,
-  withFreshWorkspaceObservationReadView,
+  WorkspaceOperations,
+  WorkspaceReads,
+  makePreparationResource,
+  workspaceQuery,
+  prepareWorkspaceRead,
+  workspaceContentQuery,
+  verifyWorkspaceRead,
   withLiveWorkspaceObservations,
-} from "./workspace/read-view.js";
+} from "./workspace/workspace-operations.js";
+export { makeWorkspaceObservationPrerequisite } from "./workspace/read-phase.js";
 export {
-  CurrentWorkspaceReadPhase,
-  inspectKnowledgePackageInPhase,
+  type WorkspaceReadPhase,
+  currentWorkspaceReadPhase,
+  digestSelectedWorkspaceText,
+  readWorkspaceSourceBytes,
   workspaceReadPhaseFor,
 } from "./workspace/read-phase.js";
+export { inspectWorkspaceKnowledgePackage } from "./workspace/knowledge-inspection.js";
 export { observeConfiguredTargets } from "./workspace/selected-configured-observations.js";
+
+export {
+  readTransactionFileText,
+  selectPublishedPackage,
+  withPublishedPackageReads,
+} from "./workspace/transaction-file-reads.js";
+export { runWorkspaceTransaction } from "./workspace/transaction.js";
 
 export { ensureWorkspaceTransientIgnores } from "./workspace/runtime-ignores.js";
 
 export { inspectExtensionInventory } from "./workspace/inventory-inspection.js";
+
+export { changedWorkspaceContent } from "./workspace/verified-file-reads.js";

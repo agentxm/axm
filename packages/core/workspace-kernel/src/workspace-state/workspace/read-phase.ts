@@ -1,51 +1,78 @@
 /** Operation-local observations. Publication owners always use their live I/O. */
+import { digestAdmittedText } from "../../locations/index.js";
+import type { WorkspaceReadModel } from "../observed/model-contract.js";
+import type { ContentEvidence } from "./verified-file-reads.js";
 import * as Context from "effect/Context";
 import * as FileSystem from "effect/FileSystem";
 import * as Effect from "effect/Effect";
-import type { inspectKnowledgePackage } from "@agentxm/extension-content/knowledge";
-import { freezeWorkspaceValue } from "../desired/freeze-value.js";
+import * as Path from "effect/Path";
+import * as Option from "effect/Option";
 import type {
   WorkspaceReadViewReaders,
   StateCellPaths,
   WorkspaceRecordsService,
 } from "./read-contracts.js";
-import type { PackManifestObservation } from "./pack-manifests.js";
 
+import type { WorkspaceDocumentsService } from "./documents.js";
 import type { ScopedStateLoaders } from "../observed/state.js";
 import type { WorkspaceRootEscape } from "../observed/errors.js";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 
 export type WorkspaceReadPhaseEnd = "mutation" | "phase-exit" | "changed-input";
 
-type KnowledgePackageInspection = Effect.Success<ReturnType<typeof inspectKnowledgePackage>>;
-type KnowledgePackageInspectionFailure = Effect.Error<ReturnType<typeof inspectKnowledgePackage>>;
-
-export interface WorkspaceReadPhaseState {
+export interface WorkspaceReadPhase {
   readonly location: StateCellPaths;
   readonly observations: boolean;
+  /** Confirm a complete authored-root validation against this physical read phase. */
+  readonly confirmAuthoredRoot?: (root: string) => Effect.Effect<boolean>;
+  readonly readModel: Effect.Effect<WorkspaceReadModel, WorkspaceRootEscape>;
   readonly stateLoaders: (
     scope: WorkspaceScope,
   ) => Effect.Effect<ScopedStateLoaders, WorkspaceRootEscape>;
   readonly fileSystem: FileSystem.FileSystem;
   readonly readers: WorkspaceReadViewReaders;
+  readonly documents?: Pick<
+    WorkspaceDocumentsService,
+    "settings" | "acceptedResolutions" | "acceptedResolutionState"
+  >;
   readonly records: WorkspaceRecordsService;
-  readonly packDocuments: Map<
-    string,
-    {
-      readonly value: Effect.Effect<PackManifestObservation>;
-      readonly completed: () => boolean;
-    }
-  >;
-  /**
-   * Complete Knowledge package inspections made through this phase's
-   * observation port, by exact package root. A phase without it shares none.
-   */
-  readonly knowledgeInspections?: Map<
-    string,
-    Effect.Effect<KnowledgePackageInspection, KnowledgePackageInspectionFailure>
-  >;
+  /** Source identity used to compare observations bound to different ports. */
+  readonly sourceFileSystem: object;
+  readonly path: Path.Path;
   readonly isActive: () => boolean;
   readonly endedBy: () => WorkspaceReadPhaseEnd | undefined;
+}
+
+/** A stable segment issued by the current operation after a prerequisite finishes. */
+export interface PreparedReadSegment {
+  readonly phase: WorkspaceReadPhaseState;
+  readonly run: <A, E, R>(body: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
+  readonly onRetire: (release: () => void) => void;
+}
+
+export interface WorkspaceReadSegments {
+  readonly accepts: (fs: FileSystem.FileSystem | undefined, path: Path.Path | undefined) => boolean;
+  readonly current: () => PreparedReadSegment | undefined;
+  readonly resume: (
+    confirm?: WorkspaceReadPhaseState,
+  ) => Effect.Effect<PreparedReadSegment | undefined>;
+  readonly serialize: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
+  readonly onExit: (release: () => void) => void;
+  readonly finish: (reason?: "changed-input" | "phase-exit") => void;
+}
+
+export interface WorkspaceReadPhaseState extends WorkspaceReadPhase {
+  readonly segments?: WorkspaceReadSegments;
+  readonly confirmedContent?: () => ContentEvidence;
+  readonly sourceFileSystem: FileSystem.FileSystem;
+  readonly successor?: () =>
+    | {
+        readonly phase: WorkspaceReadPhaseState;
+        readonly run: <A, E, R>(body: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
+      }
+    | undefined;
+  readonly retireProviderReads: Effect.Effect<void>;
+  readonly onRetire: (release: () => void) => void;
   readonly close: (reason?: WorkspaceReadPhaseEnd) => void;
 }
 
@@ -55,53 +82,108 @@ export const CurrentWorkspaceReadPhase = Context.Reference<WorkspaceReadPhaseSta
   { defaultValue: () => undefined },
 );
 
-/** Diagnostic state follows one awaiter into a newly started Effect.cached source. */
-export const CurrentWorkspaceReadRequest = Context.Reference<{ executed: boolean } | undefined>(
-  "@agentxm/workspace-kernel/CurrentWorkspaceReadRequest",
-  { defaultValue: () => undefined },
+/** Consumers can compare evidence and inspect its lifetime. Only execution controls the phase. */
+export const currentWorkspaceReadPhase: Effect.Effect<WorkspaceReadPhase | undefined> = Effect.map(
+  CurrentWorkspaceReadPhase,
+  (phase) => phase,
 );
 
 /** Select only the executing workspace's active observations; expired ports are never authority. */
-export const workspaceReadPhaseFor = (location: StateCellPaths) =>
+export const workspaceReadPhaseFor = (
+  location: StateCellPaths,
+): Effect.Effect<WorkspaceReadPhase | undefined> =>
   Effect.gen(function* () {
     const phase = yield* CurrentWorkspaceReadPhase;
-    return phase !== undefined && phase.isActive() && phase.location === location
-      ? phase
+    if (!phase || phase.location !== location) return undefined;
+    const fs = Option.getOrUndefined(yield* Effect.serviceOption(FileSystem.FileSystem));
+    const path = Option.getOrUndefined(yield* Effect.serviceOption(Path.Path));
+    return (fs === undefined || fs === phase.fileSystem) &&
+      (path === undefined || path === phase.path)
+      ? phase.isActive()
+        ? phase
+        : phase.successor?.()?.phase
       : undefined;
   });
 
-/**
- * Inspect one complete Knowledge package. Inside an active observation phase,
- * through that phase's own observation port, a later inspection of the same
- * package root receives the earlier one's outcome, success or failure, and
- * every consumer applies its own mapping to it. Any other port, phase or
- * lifetime inspects for itself. A shared success is deep-frozen before a
- * second consumer receives it; an interrupted inspection is never shared.
- */
-export const inspectKnowledgePackageInPhase = <R>(
-  packageRoot: string,
-  inspect: Effect.Effect<KnowledgePackageInspection, KnowledgePackageInspectionFailure, R>,
-): Effect.Effect<
-  KnowledgePackageInspection,
-  KnowledgePackageInspectionFailure,
-  R | FileSystem.FileSystem
-> =>
+/** Match already-read text to admitted or published bytes on the same physical port.
+ * The observer's source can satisfy this digest lookup, never another read. */
+export const digestSelectedWorkspaceText = (
+  port: FileSystem.FileSystem,
+  file: string,
+  material: string,
+  calculate: Effect.Effect<string>,
+) =>
   Effect.gen(function* () {
     const phase = yield* CurrentWorkspaceReadPhase;
-    const inspections = phase?.knowledgeInspections;
-    if (
-      phase === undefined ||
-      inspections === undefined ||
-      !phase.isActive() ||
-      !phase.observations ||
-      (yield* FileSystem.FileSystem) !== phase.fileSystem
-    ) {
-      return yield* inspect;
-    }
-    const previous = inspections.get(packageRoot);
-    if (previous !== undefined) return freezeWorkspaceValue(yield* previous);
-    const context = yield* Effect.context<R>();
-    const created = yield* Effect.cached(inspect.pipe(Effect.provideContext(context)));
-    inspections.set(packageRoot, created);
-    return yield* created;
+    const path = Option.getOrUndefined(yield* Effect.serviceOption(Path.Path));
+    const source =
+      phase?.isActive() &&
+      phase.fileSystem === port &&
+      phase.location.observationView?.kind !== "git-index" &&
+      phase.path === path
+        ? phase.sourceFileSystem
+        : port;
+    return yield* digestAdmittedText(source, file, material, calculate);
   });
+
+/** Integrity protocols confirm each byte capture against its original, selected source port. */
+export const readWorkspaceSourceBytes = (file: string) =>
+  Effect.gen(function* () {
+    const port = yield* FileSystem.FileSystem;
+    const phase = yield* CurrentWorkspaceReadPhase;
+    const source = phase?.fileSystem === port ? phase.sourceFileSystem : port;
+    return yield* source.readFile(file);
+  });
+
+/** Only the operation can reopen a stable segment following a mutating prerequisite. */
+export const makeWorkspaceObservationPrerequisite = <Capability, Failure>() => {
+  type Ready = { readonly value: Capability; readonly segment: PreparedReadSegment | undefined };
+  const operations = new WeakMap<
+    WorkspaceReadSegments,
+    Map<string, Effect.Effect<Ready, Failure>>
+  >();
+  return <A, E, R, P>(
+    key: string,
+    acquire: Effect.Effect<Capability, Failure, P>,
+    use: (value: Capability) => Effect.Effect<A, E, R>,
+  ) =>
+    Effect.gen(function* () {
+      const operation = (yield* CurrentWorkspaceReadPhase)?.segments;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      if (!operation?.accepts(fs, path)) return yield* Effect.flatMap(acquire, use);
+      let cells = operations.get(operation);
+      if (cells === undefined) {
+        cells = new Map();
+        operations.set(operation, cells);
+        operation.onExit(() => operations.delete(operation));
+      }
+      const table = cells;
+      let cell = table.get(key);
+      if (cell === undefined) {
+        const context = yield* Effect.context<P>();
+        const original = operation.current();
+        const load = yield* Effect.cached(
+          operation.serialize(
+            Effect.gen(function* () {
+              const value = yield* Effect.provideContext(acquire, context);
+              const segment = yield* operation.resume();
+              segment?.onRetire(() => table.delete(key));
+              return { value, segment };
+            }).pipe(
+              Effect.onError(() =>
+                Effect.sync(() => {
+                  if (original?.phase.isActive()) original.onRetire(() => table.delete(key));
+                  else table.delete(key);
+                }),
+              ),
+            ),
+          ),
+        );
+        cell = table.get(key) ?? load;
+        table.set(key, cell);
+      }
+      const { value, segment } = yield* cell;
+      return yield* segment === undefined ? use(value) : segment.run(use(value));
+    });
+};

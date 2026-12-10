@@ -162,7 +162,10 @@ export const authoringWorkspaceLayer = (workspace: AuthoringWorkspace) =>
  * never prompts at all, so the recorded calls are evidence the specifications
  * assert on directly.
  */
-export const authoringWorkspaceEnvironment = (workspace: AuthoringWorkspace) => {
+export const authoringWorkspaceEnvironment = (
+  workspace: AuthoringWorkspace,
+  native = NativePlatformTest,
+) => {
   // Nothing in a creation prompts, so the interaction records what it was
   // asked and answers without a person.
   const interaction = ResolvePlanInteractionTest();
@@ -175,7 +178,7 @@ export const authoringWorkspaceEnvironment = (workspace: AuthoringWorkspace) => 
   );
   const platform = Layer.provideMerge(
     WorkspaceFileWriteLocksLive,
-    Layer.mergeAll(NativePlatformTest, FetchHttpClient.layer),
+    Layer.mergeAll(native, FetchHttpClient.layer),
   );
   const presence = Layer.provideMerge(
     AgentPresenceProbeLive,

@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
+import type { RegistrySourceHost } from "@agentxm/extension-model/unstable/sources/types";
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import {
   RegistryContext,
@@ -31,7 +32,7 @@ import {
 /** The built-in Registry the executable always knows, served at `url`. */
 export const testBuiltInSources = (
   url: string = testRegistryUrl,
-): SourceConfigurationSnapshot["builtInSources"] => [
+): ReadonlyArray<RegistrySourceHost> => [
   { name: BUILT_IN_REGISTRY_NAME, type: "registry", location: decodeRegistryEndpointSync(url) },
 ];
 

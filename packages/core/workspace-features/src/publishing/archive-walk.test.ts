@@ -4,13 +4,15 @@
  */
 
 import * as fs from "node:fs";
+import { Hash } from "node:crypto";
+import { vi } from "vitest";
 import * as os from "node:os";
 import * as path from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { prepareZipArchive } from "./archive.js";
+import { compareDistribution, prepareZipArchive } from "./archive.js";
 import { expectPublishRefused } from "./test-helpers.js";
 
 const withRoot = <A, E, R>(body: (root: string) => Effect.Effect<A, E, R>) =>
@@ -21,6 +23,40 @@ const withRoot = <A, E, R>(body: (root: string) => Effect.Effect<A, E, R>) =>
   );
 
 describe("archive walk", () => {
+  it.effect(
+    "compares rebuilt ZIP bytes directly and observes a same-length source edit before upload",
+    () =>
+      withRoot((root) =>
+        Effect.gen(function* () {
+          const body = path.join(root, "SKILL.md");
+          fs.writeFileSync(path.join(root, "skill.json"), '{"name":"review"}\n');
+          fs.writeFileSync(body, "first");
+          const prepared = yield* prepareZipArchive(root);
+          const spy = yield* Effect.acquireRelease(
+            Effect.sync(() => vi.spyOn(Hash.prototype, "update")),
+            (observed) =>
+              Effect.sync(() => {
+                observed.mockRestore();
+              }),
+          );
+          const preparedBytes = prepared.archive.copyBytes();
+          const isArchive = (bytes: unknown) =>
+            bytes instanceof Uint8Array &&
+            bytes.length > 4 &&
+            bytes[0] === 0x50 &&
+            bytes[1] === 0x4b;
+          expect(prepared.digests().integrity).toMatch(/^sha512-/);
+          expect(spy.mock.calls.filter(([input]) => isArchive(input))).toHaveLength(2);
+          expect((yield* compareDistribution(prepared.archive, root)).matches).toBe(true);
+          fs.writeFileSync(body, "other");
+          const changed = yield* compareDistribution(prepared.archive, root);
+          expect(changed.matches).toBe(false);
+          expect((yield* changed.admit()).matchesBytes(preparedBytes)).toBe(false);
+          expect(spy.mock.calls.filter(([input]) => isArchive(input))).toHaveLength(2);
+        }),
+      ).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("refuses a linked ignore input before any archive refusal", () =>
     withRoot((root) =>
       Effect.gen(function* () {

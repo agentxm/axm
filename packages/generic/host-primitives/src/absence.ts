@@ -13,7 +13,7 @@ export const isNotFound = (error: PlatformError): boolean => error.reason._tag =
 
 /** Read a file as text, or `None` when it does not exist. */
 export const readFileStringIfPresent = (
-  fs: FileSystem.FileSystem,
+  fs: Pick<FileSystem.FileSystem, "readFileString">,
   filePath: string,
 ): Effect.Effect<Option.Option<string>, PlatformError> =>
   fs.readFileString(filePath).pipe(

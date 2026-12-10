@@ -48,18 +48,16 @@ import {
 } from "@agentxm/workspace-kernel/operations";
 import {
   isExecutionCandidateFresh,
-  makeExecutionCandidate,
+  captureExecutionMaterials,
+  type ExecutionMaterials,
   prepareExecutionCandidate,
   resolveExecutionCandidate,
   type ExecutionCandidate,
   type PlanResolutionFailure,
 } from "@agentxm/workspace-kernel/planning";
 import {
-  projectionParticipantSelectionKey,
   WorkspaceInvariantFacts,
-  withMcpInspectionReadView,
   type ExpectedProjectionNames,
-  type PreparedProjectionFacts,
   type ProjectionInvariantFact,
 } from "@agentxm/workspace-kernel/projection";
 import {
@@ -69,9 +67,9 @@ import {
   LockfileReader,
   WorkspaceLocation,
   WorkspaceRecords,
-  withWorkspaceObservationReadView,
-  withFreshWorkspaceObservationReadView,
-  workspaceReadPhaseFor,
+  prepareWorkspaceRead,
+  verifyWorkspaceRead,
+  type WorkspaceOperations,
   type DesiredStateGraph,
 } from "@agentxm/workspace-kernel/workspace-state";
 import type { FootprintRecorder } from "@agentxm/workspace-kernel/settlement";
@@ -100,6 +98,7 @@ import { collectConfiguredPackRecovery } from "./configured-pack-recovery.js";
 
 /** Everything a sync plan's steps need when they run. */
 type SyncWorkspaceRequirements =
+  | WorkspaceOperations
   | ConfiguredAgentOutcomesProvider
   | ConfiguredEntryResolutionRequirements
   | FootprintRecorder
@@ -143,9 +142,13 @@ export interface SyncWorkspaceCandidate {
   readonly _tag: "SyncWorkspace";
   readonly execution: ExecutionCandidate<SyncWorkspaceRequirements>;
   readonly plan: Plan<SyncWorkspaceRequirements>;
-  readonly inventoryObservations: CollectedMaterializeSteps["inventoryObservations"];
-  readonly preflightMaterial: ExecutionCandidate<unknown, unknown>;
-  readonly observedGraph: DesiredStateGraph;
+  readonly inputs: SyncObservedInputs;
+}
+
+interface SyncObservedInputs {
+  readonly preflightMaterial: ExecutionMaterials;
+  readonly graph: string;
+  readonly inventories: CollectedMaterializeSteps["inventoryObservations"];
   readonly projectionFacts: ReadonlyArray<ProjectionInvariantFact>;
   /** Revalidation observes exactly the projection scope captured during planning. */
   readonly projectionSubjects?: ReadonlyArray<{
@@ -164,10 +167,18 @@ const scopeLabelFor = (selection: SyncSelection): string =>
       ? `types ${selection.types.join(", ")}`
       : "workspace";
 
-const inventoriesStillCurrent = (observed: CollectedMaterializeSteps["inventoryObservations"]) =>
+/** Both the unlocked confirmation and transaction admission supply their own fresh readers. */
+const observationsStillCurrent = (inputs: SyncObservedInputs) =>
   Effect.gen(function* () {
+    const graph = yield* (yield* DesiredStateReader).graph();
+    if ((yield* desiredStateIdentity(graph)) !== inputs.graph) return false;
+    const projectionFacts = yield* (yield* WorkspaceInvariantFacts).projectionFactsForGraph(
+      graph,
+      inputs.projectionSubjects,
+    );
+    if (JSON.stringify(projectionFacts) !== JSON.stringify(inputs.projectionFacts)) return false;
     const records = yield* WorkspaceRecords;
-    for (const item of observed) {
+    for (const item of inputs.inventories) {
       const current = yield* records.getExtensionInventory(item.type, {
         ...item.options,
         details: true,
@@ -176,47 +187,6 @@ const inventoriesStillCurrent = (observed: CollectedMaterializeSteps["inventoryO
     }
     return true;
   }).pipe(Effect.catch(() => Effect.succeed(false)));
-
-/**
- * Whether the observations a sync plan rests on are still current. Preparing
- * always observes afresh; validating under the transition joins the fresh
- * validation observation the candidate check opened, so documents both checks
- * fingerprint are read once.
- */
-const observationsStillCurrent = (
-  observation: {
-    readonly preflightMaterial: ExecutionCandidate<unknown, unknown>;
-    readonly graph: DesiredStateGraph;
-    readonly projectionFacts: ReadonlyArray<ProjectionInvariantFact>;
-    readonly projectionSubjects?: ReadonlyArray<{
-      readonly type: ExtensionType;
-      readonly name: string;
-    }>;
-    readonly inventories: CollectedMaterializeSteps["inventoryObservations"];
-  },
-  mode: "prepare" | "validate",
-) =>
-  (mode === "prepare" ? withFreshWorkspaceObservationReadView : withWorkspaceObservationReadView)(
-    withMcpInspectionReadView(
-      Effect.gen(function* () {
-        if (!(yield* isExecutionCandidateFresh(observation.preflightMaterial))) return false;
-        // An uncached evaluation; equal desired state is semantic equality.
-        const graph = yield* (yield* DesiredStateReader).graph();
-        if (
-          (yield* desiredStateIdentity(graph)) !== (yield* desiredStateIdentity(observation.graph))
-        )
-          return false;
-        const projectionFacts = yield* (yield* WorkspaceInvariantFacts).projectionFactsForGraph(
-          graph,
-          observation.projectionSubjects,
-        );
-        if (JSON.stringify(projectionFacts) !== JSON.stringify(observation.projectionFacts)) {
-          return false;
-        }
-        return yield* inventoriesStillCurrent(observation.inventories);
-      }),
-    ),
-  ).pipe(Effect.catch(() => Effect.succeed(false)));
 
 /**
  * Whether a narrowed sweep touches one of the shared aggregate units. A
@@ -238,6 +208,11 @@ const selectionTouches = (
   return false;
 };
 
+const selectionIncludesInstructions = (selection: SyncSelection) =>
+  selectionTouches(selection, "rule") ||
+  selectionTouches(selection, "hook") ||
+  selectionTouches(selection, "knowledge");
+
 /**
  * Plan the cleanup of the outputs only the departing agents reached, against
  * the membership the workspace holds once they leave; the configuration
@@ -253,23 +228,27 @@ const planAgentWithdrawal = (args: {
   | Effect.Error<ReturnType<typeof collectCleanupStep>>
   | Effect.Error<ReturnType<typeof collectInstructionStep>>,
   | StepFailureConversion
+  | WorkspaceOperations
   | Effect.Services<ReturnType<typeof collectCleanupStep>>
   | Effect.Services<ReturnType<typeof collectInstructionStep>>
 > =>
-  Effect.gen(function* () {
-    const cleanup = yield* collectCleanupStep({
-      expectedNames: args.expectedNames,
-      desiredAgentIds: args.desiredAgentIds,
-      adapter: yield* StepFailureConversion,
-    });
-    const instructions = yield* collectInstructionStep({
-      configuredAgents: args.configuredAgents,
-      projectionFacts: [],
-      touchesRule: false,
-      adapter: yield* StepFailureConversion,
-    });
-    return { steps: [...Option.toArray(cleanup), ...Option.toArray(instructions)] };
-  });
+  prepareWorkspaceRead(
+    "observations",
+    Effect.gen(function* () {
+      const cleanup = yield* collectCleanupStep({
+        expectedNames: args.expectedNames,
+        desiredAgentIds: args.desiredAgentIds,
+        adapter: yield* StepFailureConversion,
+      });
+      const instructions = yield* collectInstructionStep({
+        configuredAgents: args.configuredAgents,
+        projectionFacts: [],
+        touchesRule: false,
+        adapter: yield* StepFailureConversion,
+      });
+      return { steps: [...Option.toArray(cleanup), ...Option.toArray(instructions)] };
+    }),
+  );
 
 /**
  * Plan the materialization half of a sweep on its own.
@@ -289,64 +268,49 @@ const planWorkspaceMaterialization = (args: {
   SyncWorkspaceFailure,
   SyncWorkspaceRequirements
 > =>
-  Effect.gen(function* () {
-    const conversion = yield* StepFailureConversion;
-    // The committed workspace's current evaluation is both what this plans and
-    // what step collection compares the plan with.
-    const evaluation = yield* (yield* DesiredStateReader).evaluate();
-    const graph = evaluation.graph;
-    const { inventoryObservations: _unobserved, ...materialization } =
-      yield* collectMaterializeSteps({
-        currentEvaluation: evaluation,
-        ...(args.selection === undefined ? {} : { selection: args.selection }),
+  prepareWorkspaceRead(
+    "observations",
+    Effect.gen(function* () {
+      const conversion = yield* StepFailureConversion;
+      // The committed workspace's current evaluation is both what this plans and
+      // what step collection compares the plan with.
+      const evaluation = yield* (yield* DesiredStateReader).evaluate();
+      const graph = evaluation.graph;
+      const { inventoryObservations: _unobserved, ...materialization } =
+        yield* collectMaterializeSteps({
+          currentEvaluation: evaluation,
+          ...(args.selection === undefined ? {} : { selection: args.selection }),
+          ...(args.configuredAgents === undefined
+            ? {}
+            : { configuredAgents: args.configuredAgents }),
+          // The membership closure applies only the steps; it never rechecks inventories.
+          inventories: "presence",
+          adapter: conversion,
+        });
+      if (args.newlyConfiguredAgentIds === undefined || args.newlyConfiguredAgentIds.length === 0)
+        return materialization;
+      const projectionFacts = yield* (yield* WorkspaceInvariantFacts).projectionFactsForGraph(
+        graph,
+      );
+      const instructions = yield* collectInstructionStep({
+        proposedRefs: materialization.steps.flatMap((step) => step.exposureRefs ?? []),
         ...(args.configuredAgents === undefined ? {} : { configuredAgents: args.configuredAgents }),
-        // The membership closure applies only the steps; it never rechecks inventories.
-        inventories: "presence",
+        newlyConfiguredAgentIds: args.newlyConfiguredAgentIds,
+        projectionFacts: projectionFacts.filter(
+          ({ subject }) => subject.unitId === "rule:instructions-region",
+        ),
+        knowledgeFacts: projectionFacts.filter(
+          ({ subject }) => subject.unitId === "knowledge:discovery-region",
+        ),
+        touchesRule: false,
         adapter: conversion,
       });
-    if (args.newlyConfiguredAgentIds === undefined || args.newlyConfiguredAgentIds.length === 0)
-      return materialization;
-    const projectionFacts = yield* (yield* WorkspaceInvariantFacts).projectionFactsForGraph(graph);
-    const instructions = yield* collectInstructionStep({
-      proposedRefs: materialization.steps.flatMap((step) => step.exposureRefs ?? []),
-      ...(args.configuredAgents === undefined ? {} : { configuredAgents: args.configuredAgents }),
-      newlyConfiguredAgentIds: args.newlyConfiguredAgentIds,
-      projectionFacts: projectionFacts.filter(
-        ({ subject }) => subject.unitId === "rule:instructions-region",
-      ),
-      knowledgeFacts: projectionFacts.filter(
-        ({ subject }) => subject.unitId === "knowledge:discovery-region",
-      ),
-      touchesRule: false,
-      adapter: conversion,
-    });
-    return {
-      ...materialization,
-      steps: [...Option.toArray(instructions), ...materialization.steps],
-    };
-  });
-
-/**
- * Prepared facts stand in for an evaluation only when nothing that decides the
- * facts can differ: the producing read phase is still the active one for this
- * location, the graph is the phase's own, and the subject selection chooses
- * the same participants. An unscoped evaluation is never served from them.
- */
-const reusablePreparedFacts = (
-  prepared: PreparedProjectionFacts | undefined,
-  graph: DesiredStateGraph,
-  subjects: ReadonlyArray<{ readonly type: ExtensionType; readonly name: string }> | undefined,
-) =>
-  Effect.gen(function* () {
-    if (prepared === undefined || subjects === undefined) return undefined;
-    const location = yield* WorkspaceLocation;
-    return location === prepared.location &&
-      (yield* workspaceReadPhaseFor(location)) === prepared.phase &&
-      graph === prepared.graph &&
-      projectionParticipantSelectionKey(subjects) === prepared.selectionKey
-      ? prepared.facts
-      : undefined;
-  });
+      return {
+        ...materialization,
+        steps: [...Option.toArray(instructions), ...materialization.steps],
+      };
+    }),
+  );
 
 /**
  * Settle a reconciliation request into the plan it will run.
@@ -365,14 +329,13 @@ const collectSupplementalSyncSteps = (args: {
   readonly subjects?: ReadonlyArray<{ readonly type: ExtensionType; readonly name: string }>;
   readonly collected: CollectedMaterializeSteps;
   readonly conversion: StepFailureConversionService;
-  /** Facts another owner evaluated in this read phase; only local assessment offers them. */
-  readonly prepared?: PreparedProjectionFacts;
 }) =>
   Effect.gen(function* () {
-    const { graph, planningGraph, selection, subjects, collected, conversion, prepared } = args;
-    const projectionFacts =
-      (yield* reusablePreparedFacts(prepared, graph, subjects)) ??
-      (yield* (yield* WorkspaceInvariantFacts).projectionFactsForGraph(graph, subjects));
+    const { graph, planningGraph, selection, subjects, collected, conversion } = args;
+    const projectionFacts = yield* (yield* WorkspaceInvariantFacts).projectionFactsForGraph(
+      graph,
+      subjects,
+    );
     const hookProjectionFacts = projectionFacts.filter(({ subject }) =>
       subject.unitId.startsWith("hook:"),
     );
@@ -421,28 +384,25 @@ const collectSupplementalSyncSteps = (args: {
             expectedNames: collected.expectedNames,
             adapter: conversion,
           });
-    const instructionStep: Option.Option<SyncPlanStep> =
-      selectionTouches(selection, "rule") ||
-      selectionTouches(selection, "hook") ||
-      selectionTouches(selection, "knowledge")
-        ? yield* collectInstructionStep({
-            proposedRefs: collected.steps.flatMap((step) => step.exposureRefs ?? []),
-            nativeProjection: collected.ruleProjection,
-            ...(collected.preparedRulePlans === undefined
-              ? {}
-              : { prepared: collected.preparedRulePlans }),
-            projectionFacts: ruleProjectionFacts,
-            knowledgeFacts: knowledgeProjectionFacts,
-            precedingNativeLocations: [
-              ...Option.toArray(knowledgeStep),
-              ...Option.toArray(hooksStep),
-            ].flatMap((step) =>
-              step.readiness === "ready" ? (step.artifact?.nativeLocations ?? []) : [],
-            ),
-            touchesRule: selectionTouches(selection, "rule"),
-            adapter: conversion,
-          })
-        : Option.none();
+    const instructionStep: Option.Option<SyncPlanStep> = selectionIncludesInstructions(selection)
+      ? yield* collectInstructionStep({
+          proposedRefs: collected.steps.flatMap((step) => step.exposureRefs ?? []),
+          nativeProjection: collected.ruleProjection,
+          ...(collected.preparedRulePlans === undefined
+            ? {}
+            : { prepared: collected.preparedRulePlans }),
+          projectionFacts: ruleProjectionFacts,
+          knowledgeFacts: knowledgeProjectionFacts,
+          precedingNativeLocations: [
+            ...Option.toArray(knowledgeStep),
+            ...Option.toArray(hooksStep),
+          ].flatMap((step) =>
+            step.readiness === "ready" ? (step.artifact?.nativeLocations ?? []) : [],
+          ),
+          touchesRule: selectionTouches(selection, "rule"),
+          adapter: conversion,
+        })
+      : Option.none();
     const retirementStep = !collected.cleanupSafe
       ? Option.none<SyncPlanStep>()
       : yield* collectUnreachableRetirement(
@@ -471,6 +431,20 @@ const collectSupplementalSyncSteps = (args: {
     };
   });
 
+const targetFailure = (target: Option.Option<string>) => {
+  if (Option.isNone(target) || parseExtensionFqnParts(target.value) !== undefined) return undefined;
+  return syncRefused({
+    category: "validation",
+    detail: `Invalid sync target ${target.value}; expected @owner/type/name.`,
+    suggestions: [
+      {
+        description: "Find the extension's fully qualified name",
+        invocation: { command: ["list"], arguments: [] },
+      },
+    ],
+  });
+};
+
 const prepareSyncWorkspace = (
   request: SyncWorkspaceRequest,
 ): Effect.Effect<
@@ -479,22 +453,8 @@ const prepareSyncWorkspace = (
   SyncWorkspaceRequirements
 > =>
   Effect.gen(function* () {
-    if (
-      Option.isSome(request.target) &&
-      parseExtensionFqnParts(request.target.value) === undefined
-    ) {
-      return yield* syncRefused({
-        category: "validation",
-        detail: `Invalid sync target ${request.target.value}; expected @owner/type/name.`,
-        suggestions: [
-          {
-            description: "Find the extension's fully qualified name",
-            invocation: { command: ["list"], arguments: [] },
-          },
-        ],
-      });
-    }
-    const liveLockfile = yield* LockfileReader;
+    const failure = targetFailure(request.target);
+    if (failure !== undefined) return yield* failure;
     const location = yield* WorkspaceLocation;
     const conversion = yield* StepFailureConversion;
     const selection: SyncSelection = { target: request.target, types: [...new Set(request.types)] };
@@ -509,183 +469,159 @@ const prepareSyncWorkspace = (
 
     const preflight = yield* observeUnit(
       { id: "sync-preflight", label: `${scopeLabel} sync plan` },
-      withWorkspaceObservationReadView(
-        withMcpInspectionReadView(
-          Effect.gen(function* () {
-            const desiredState = yield* DesiredStateReader;
-            const evaluation = yield* desiredState.evaluate();
-            const lockfile = yield* LockfileReader;
-            const graph = evaluation.graph;
-            // The materials this plan rests on: every document the evaluation
-            // read or found absent, fingerprinted so a change refuses the
-            // candidate rather than letting a different plan run under its name.
-            const evaluatedPaths = evaluation.inputs.readSet.map(({ path }) => path);
-            const preflightMaterial = yield* makeExecutionCandidate(
-              {
-                _tag: "Plan",
-                name: planName,
-                description: Option.none(),
-                jobs: [],
-                materialPaths: evaluatedPaths,
-              },
-              {
-                settingsPath: location.settingsPath,
-                lockPath: location.lockPath,
-                baseDir: location.baseDir,
-              },
-            );
-            const packRecovery = yield* collectConfiguredPackRecovery({
-              selection,
-              adapter: conversion,
-              graph,
-            });
-            const planningGraph = packRecovery?.graph ?? graph;
-            const collected = yield* collectMaterializeSteps({
-              selection,
-              desiredState: graph,
-              ...(packRecovery === undefined ? {} : { packRecovery }),
-              adapter: conversion,
-            });
-            const selected = scoped ? selectedDesiredNodes(graph, selection) : [];
-            const selectedAccepted = (yield* Effect.forEach(selection.types, (type) =>
-              lockfile
-                .entries(type)
-                .pipe(
-                  Effect.map((entries) =>
-                    Object.values(entries).map((entry) => ({ type, name: entry.identity.name })),
-                  ),
+      prepareWorkspaceRead(
+        "observations",
+        Effect.gen(function* () {
+          const desiredState = yield* DesiredStateReader;
+          const evaluation = yield* desiredState.evaluate();
+          const lockfile = yield* LockfileReader;
+          const graph = evaluation.graph;
+          // The materials this plan rests on: every document the evaluation
+          // read or found absent, fingerprinted so a change refuses the
+          // candidate rather than letting a different plan run under its name.
+          const evaluatedPaths = evaluation.inputs.readSet.map(({ path }) => path);
+          const preflightMaterial = yield* captureExecutionMaterials(
+            { name: planName, materialPaths: evaluatedPaths },
+            location,
+          );
+          const packRecovery = yield* collectConfiguredPackRecovery({
+            selection,
+            adapter: conversion,
+            graph,
+          });
+          const planningGraph = packRecovery?.graph ?? graph;
+          const collected = yield* collectMaterializeSteps({
+            selection,
+            desiredState: graph,
+            ...(packRecovery === undefined ? {} : { packRecovery }),
+            adapter: conversion,
+          });
+          const selected = scoped ? selectedDesiredNodes(graph, selection) : [];
+          const selectedAccepted = (yield* Effect.forEach(selection.types, (type) =>
+            lockfile
+              .entries(type)
+              .pipe(
+                Effect.map((entries) =>
+                  Object.values(entries).map((entry) => ({ type, name: entry.identity.name })),
                 ),
-            )).flat();
-            const subjects = scoped ? [...selected, ...selectedAccepted] : undefined;
-            const {
-              projectionFacts,
-              knowledgeStep,
-              hooksStep,
-              cleanupStep,
-              instructionStep,
-              retirementStep,
-            } = yield* collectSupplementalSyncSteps({
-              graph,
-              planningGraph,
-              selection,
-              collected,
-              conversion,
-              ...(subjects === undefined ? {} : { subjects }),
-            });
+              ),
+          )).flat();
+          const subjects = scoped ? [...selected, ...selectedAccepted] : undefined;
+          const {
+            projectionFacts,
+            knowledgeStep,
+            hooksStep,
+            cleanupStep,
+            instructionStep,
+            retirementStep,
+          } = yield* collectSupplementalSyncSteps({
+            graph,
+            planningGraph,
+            selection,
+            collected,
+            conversion,
+            ...(subjects === undefined ? {} : { subjects }),
+          });
+          const inputs: SyncObservedInputs = {
+            preflightMaterial,
+            graph: yield* desiredStateIdentity(graph),
+            projectionFacts,
+            ...(subjects === undefined ? {} : { projectionSubjects: subjects }),
+            inventories: collected.inventoryObservations,
+          };
+          const materializeSteps: ReadonlyArray<SyncPlanStep> = collected.steps;
+          const stepCount =
+            materializeSteps.length +
+            Option.toArray(knowledgeStep).length +
+            Option.toArray(hooksStep).length +
+            Option.toArray(cleanupStep).length +
+            Option.toArray(instructionStep).length +
+            Option.toArray(retirementStep).length;
+          if (stepCount === 0 && (yield* lockfile.state) === "ok") {
             return {
-              graph,
-              planningGraph,
-              projectionSubjects: subjects,
-              evaluatedPaths,
-              preflightMaterial,
-              projectionFacts,
-              collected,
-              knowledgeStep,
-              hooksStep,
-              cleanupStep,
-              instructionStep,
-              retirementStep,
+              inputs,
+              result: {
+                _tag: "AlreadyReconciled",
+                message: upToDateMessage,
+                planName,
+                planDescription,
+              } satisfies WorkspaceAlreadyReconciled,
             };
-          }),
-        ),
+          }
+
+          const assembled = yield* makeSyncPlan({
+            graph: planningGraph,
+            scope: location.scope,
+            adapter: conversion,
+            materializeSteps,
+            knowledgeStep,
+            hooksStep,
+            cleanupStep,
+            instructionStep,
+            ...(Option.isSome(retirementStep) ? { retirementStep: retirementStep.value } : {}),
+            releaseAge: collected.releaseAge,
+            serialMaterialization: collected.serialMaterialization,
+            name: planName,
+            description: planDescription,
+          });
+          // The evaluated documents are the plan's materials too, so the candidate
+          // that apply revalidates under the lock covers them.
+          const plan: Plan<SyncWorkspaceRequirements> = {
+            ...assembled,
+            materialPaths: evaluatedPaths,
+          };
+          const observedInputFingerprint = yield* Effect.gen(function* () {
+            const input = JSON.stringify({
+              ...inputs,
+              preflightMaterial: inputs.preflightMaterial.materialFingerprint,
+            });
+            const digest = yield* Effect.sync(() =>
+              crypto.createHash("sha256").update(input).digest("hex"),
+            );
+            yield* annotateWork({
+              "axm.work.count": 1,
+              "axm.work.bytes": Buffer.byteLength(input),
+            });
+            return digest;
+          }).pipe((effect) => withWork("axm.hash.sync-observations", effect));
+          const execution = yield* prepareExecutionCandidate(plan, { observedInputFingerprint });
+          return {
+            inputs,
+            result: {
+              _tag: "SyncWorkspace",
+              plan,
+              execution,
+              inputs,
+            } satisfies SyncWorkspaceCandidate,
+          };
+        }),
       ),
     );
 
-    const {
-      graph,
-      planningGraph,
-      projectionSubjects,
-      evaluatedPaths,
-      preflightMaterial,
-      projectionFacts,
-      collected,
-      knowledgeStep,
-      hooksStep,
-      cleanupStep,
-      instructionStep,
-      retirementStep,
-    } = preflight;
-    const materializeSteps: ReadonlyArray<SyncPlanStep> = collected.steps;
-    const stepCount =
-      materializeSteps.length +
-      Option.toArray(knowledgeStep).length +
-      Option.toArray(hooksStep).length +
-      Option.toArray(cleanupStep).length +
-      Option.toArray(instructionStep).length +
-      Option.toArray(retirementStep).length;
-    const lockfileNeedsRecovery = (yield* liveLockfile.state) !== "ok";
-    if (
-      !(yield* observationsStillCurrent(
-        {
-          preflightMaterial,
-          graph,
-          projectionFacts,
-          ...(projectionSubjects === undefined ? {} : { projectionSubjects }),
-          inventories: collected.inventoryObservations,
-        },
-        "prepare",
-      ))
-    ) {
+    const { inputs, result } = preflight;
+    const current = yield* verifyWorkspaceRead(
+      Effect.gen(function* () {
+        if (
+          !(yield* isExecutionCandidateFresh(inputs.preflightMaterial).pipe(
+            Effect.orElseSucceed(() => false),
+          ))
+        )
+          return false;
+        return yield* observationsStillCurrent(inputs);
+      }).pipe(
+        Effect.withSpan("SyncWorkspace.verifyPreflight", {
+          attributes: {
+            "axm.candidate.material-inputs": inputs.preflightMaterial.materialFingerprint,
+          },
+        }),
+      ),
+    );
+    if (!current)
       return yield* syncRefused({
         category: "conflict",
         detail: "Workspace observations changed during sync planning; retry the command",
       });
-    }
-    if (stepCount === 0 && !lockfileNeedsRecovery) {
-      return {
-        _tag: "AlreadyReconciled",
-        message: upToDateMessage,
-        planName,
-        planDescription,
-      } satisfies WorkspaceAlreadyReconciled;
-    }
-
-    const assembled = yield* makeSyncPlan({
-      graph: planningGraph,
-      scope: location.scope,
-      adapter: conversion,
-      materializeSteps,
-      knowledgeStep,
-      hooksStep,
-      cleanupStep,
-      instructionStep,
-      ...(Option.isSome(retirementStep) ? { retirementStep: retirementStep.value } : {}),
-      releaseAge: collected.releaseAge,
-      serialMaterialization: collected.serialMaterialization,
-      name: planName,
-      description: planDescription,
-    });
-    // The evaluated documents are the plan's materials too, so the candidate
-    // that apply revalidates under the lock covers them.
-    const plan: Plan<SyncWorkspaceRequirements> = { ...assembled, materialPaths: evaluatedPaths };
-    const observedInputFingerprint = yield* Effect.gen(function* () {
-      const input = JSON.stringify({
-        preflightMaterial: preflightMaterial.materialFingerprint,
-        graph: yield* desiredStateIdentity(graph),
-        projectionFacts,
-        projectionSubjects,
-        inventories: collected.inventoryObservations,
-      });
-      const digest = yield* Effect.sync(() =>
-        crypto.createHash("sha256").update(input).digest("hex"),
-      );
-      yield* annotateWork({
-        "axm.work.count": 1,
-        "axm.work.bytes": Buffer.byteLength(input),
-      });
-      return digest;
-    }).pipe((effect) => withWork("axm.hash.sync-observations", effect));
-    const execution = yield* prepareExecutionCandidate(plan, { observedInputFingerprint });
-    return {
-      _tag: "SyncWorkspace",
-      plan,
-      execution,
-      inventoryObservations: collected.inventoryObservations,
-      preflightMaterial,
-      observedGraph: graph,
-      projectionFacts,
-      ...(projectionSubjects === undefined ? {} : { projectionSubjects }),
-    } satisfies SyncWorkspaceCandidate;
+    return result;
   }).pipe(Effect.withSpan("SyncWorkspace.prepare"));
 
 /**
@@ -702,76 +638,63 @@ const previewOrApplySyncWorkspace = (
   SyncWorkspaceRequirements | PlanSources
 > =>
   resolveExecutionCandidate(candidate.execution, execution, {
-    additionalFreshness: () =>
-      observationsStillCurrent(
-        {
-          preflightMaterial: candidate.preflightMaterial,
-          graph: candidate.observedGraph,
-          projectionFacts: candidate.projectionFacts,
-          ...(candidate.projectionSubjects === undefined
-            ? {}
-            : { projectionSubjects: candidate.projectionSubjects }),
-          inventories: candidate.inventoryObservations,
-        },
-        "validate",
-      ),
-    additionalFreshnessMaterialPaths: candidate.preflightMaterial.materialPaths,
+    additionalFreshness: () => observationsStillCurrent(candidate.inputs),
+    additionalFreshnessMaterialPaths: candidate.inputs.preflightMaterial.materialPaths,
   }).pipe(Effect.withSpan("SyncWorkspace.previewOrApply"));
 
 /** The workspace-reconciliation use case. */
 export const SyncWorkspace = {
   /** Local materialization evidence only; this does not resolve or apply a sync candidate. */
-  assessLocalMaterialization: (selection: SyncSelection, prepared?: PreparedProjectionFacts) =>
-    withWorkspaceObservationReadView(
-      withMcpInspectionReadView(
-        Effect.gen(function* () {
-          const adapter = yield* StepFailureConversion;
-          const graph = yield* (yield* DesiredStateReader).graph();
-          const collected = yield* collectMaterializeSteps({
-            selection,
-            desiredState: graph,
-            localOnly: true,
-            adapter,
-          });
-          const supplemental = yield* collectSupplementalSyncSteps({
-            includeRetentionOnlyStep: false,
-            graph,
-            planningGraph: graph,
-            selection,
-            collected,
-            conversion: adapter,
-            ...(selection.subjects === undefined ? {} : { subjects: selection.subjects }),
-            ...(prepared === undefined ? {} : { prepared }),
-          });
-          const steps: ReadonlyArray<SyncPlanStep> = [
-            ...collected.steps,
-            ...Option.toArray(supplemental.knowledgeStep),
-            ...Option.toArray(supplemental.hooksStep),
-            ...Option.toArray(supplemental.cleanupStep),
-            ...Option.toArray(supplemental.instructionStep),
-            ...Option.toArray(supplemental.retirementStep),
-          ];
-          return {
-            cleanupSafe: collected.cleanupSafe,
-            unassessed: collected.unassessed ?? [],
-            projectionFacts: supplemental.projectionFacts,
-            steps: steps.map((step) => ({
-              key: step.key,
-              label: step.label,
-              readiness: step.readiness,
-              message:
-                step.readiness === "error"
-                  ? step.errorMessage
-                  : step.readiness === "warn"
-                    ? step.warnMessage
-                    : step.message,
-              transitions: step.transitions ?? [],
-              nativeLocations: step.artifact?.nativeLocations ?? [],
-            })),
-          };
-        }),
-      ),
+  assessLocalMaterialization: (selection: SyncSelection) =>
+    prepareWorkspaceRead(
+      "observations",
+      Effect.gen(function* () {
+        const adapter = yield* StepFailureConversion;
+        const graph = yield* (yield* DesiredStateReader).graph();
+        const collected = yield* collectMaterializeSteps({
+          selection,
+          desiredState: graph,
+          localOnly: true,
+          adapter,
+        });
+        const supplemental = yield* collectSupplementalSyncSteps({
+          includeRetentionOnlyStep: false,
+          graph,
+          planningGraph: graph,
+          selection,
+          collected,
+          conversion: adapter,
+          ...(selection.subjects === undefined ? {} : { subjects: selection.subjects }),
+        });
+        const steps: ReadonlyArray<SyncPlanStep> = [
+          ...collected.steps,
+          ...Option.toArray(supplemental.knowledgeStep),
+          ...Option.toArray(supplemental.hooksStep),
+          ...Option.toArray(supplemental.cleanupStep),
+          ...Option.toArray(supplemental.instructionStep),
+          ...Option.toArray(supplemental.retirementStep),
+        ];
+        return {
+          cleanupSafe: collected.cleanupSafe,
+          unassessed: collected.unassessed ?? [],
+          projectionFacts: supplemental.projectionFacts,
+          steps: steps.map((step) => ({
+            key: step.key,
+            label: step.label,
+            readiness: step.readiness,
+            message:
+              step.readiness === "error"
+                ? step.errorMessage
+                : step.readiness === "warn"
+                  ? step.warnMessage
+                  : step.message,
+            transitions: step.transitions ?? [],
+            nativeLocations: step.artifact?.nativeLocations ?? [],
+          })),
+        };
+      }),
     ),
+  targetFailure,
   prepare: prepareSyncWorkspace,
   previewOrApply: previewOrApplySyncWorkspace,
   planMaterialization: planWorkspaceMaterialization,

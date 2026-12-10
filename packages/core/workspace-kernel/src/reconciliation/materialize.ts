@@ -114,7 +114,6 @@ import {
   type ReleaseAgeOperationEvidence,
   type JobStepArtifact,
   type JobStepArtifactTarget,
-  type JobStepResult,
   type ConfiguredAgentOutcome,
   type Plan,
   type PlannedJobStep,
@@ -705,7 +704,9 @@ export const collectMaterializeSteps = (
       args.desiredState ??
       args.currentEvaluation?.graph ??
       (yield* desiredStateReader.graph());
-    const previousAgentIds = new Set(yield* settings.configuredAgents);
+    const previousAgentIds = new Set(
+      args.configuredAgents === undefined ? configuredAgents : yield* settings.configuredAgents,
+    );
     const proposedAgentIds = new Set(configuredAgents);
     const directoryRoutes = { skill: new Set<string>(), subagent: new Set<string>() };
     if (configuredAgents.some((id) => !previousAgentIds.has(id))) {
@@ -1488,17 +1489,34 @@ export const collectMaterializeSteps = (
             force,
             label: transitionLabel,
             message: `Synced skill ${ref.skill.name}`,
-            buildArtifact: ({ materialization }) =>
-              buildArtifact().pipe(
-                Effect.map((artifact) => ({
-                  ...artifact,
-                  ...(materialization.observation.nativeLocations === undefined
-                    ? {}
-                    : {
-                        nativeLocations: materialization.observation.nativeLocations,
-                      }),
+            buildArtifact: ({ materialization }) => {
+              const { observation } = materialization;
+              const first = observation.targets[0];
+              if (first === undefined || observation.nativeLocations === undefined) {
+                const preview = desiredActivation(ref) ? buildArtifact() : Effect.succeed(artifact);
+                return preview.pipe(
+                  Effect.map((current) => ({
+                    ...current,
+                    ...(observation.nativeLocations === undefined
+                      ? {}
+                      : { nativeLocations: observation.nativeLocations }),
+                  })),
+                );
+              }
+              const version = registryVersion(ref);
+              return Effect.succeed({
+                path: first.path,
+                scope: location.scope,
+                change: "updated" as const,
+                agents: observation.agents,
+                targets: observation.targets.map((target) => ({
+                  ...target,
+                  change: "updated" as const,
                 })),
-              ),
+                nativeLocations: observation.nativeLocations,
+                ...(version === undefined ? {} : { version }),
+              });
+            },
           }),
           artifact,
         } satisfies PlannedJobStep<MaterializeStepRequirements>;
@@ -1517,6 +1535,7 @@ export const collectMaterializeSteps = (
         .filter((target) => target.lastWrite === "modified")
         .map((target) => `Replaced ${target.path}, which was modified since AXM last wrote it`);
       const operation = buildMaterializeOperation(subagentManager, {
+        warnings: replaced,
         nativeInsertionEligiblePaths: directoryRoutes.subagent,
         toStepFailure: args.adapter.toStepFailure,
         ref,
@@ -1543,17 +1562,6 @@ export const collectMaterializeSteps = (
       return {
         ...(agentOutcomes === undefined ? {} : { agentOutcomes }),
         ...operation,
-        ...(replaced.length === 0 || !("run" in operation)
-          ? {}
-          : {
-              run: operation.run.pipe(
-                Effect.map((result): JobStepResult =>
-                  result.result === "success"
-                    ? { ...result, warnings: [...(result.warnings ?? []), ...replaced] }
-                    : result,
-                ),
-              ),
-            }),
         artifact: {
           path:
             (desiredActivation(ref) ? nativeLocations[0]?.address.path : undefined) ??

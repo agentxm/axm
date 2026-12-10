@@ -8,6 +8,7 @@ import * as Path from "effect/Path";
 
 import {
   captureContainerIdentity,
+  type ContainerIdentity,
   readContainerReceipts,
   updateContainerReceipts,
 } from "../locations/index.js";
@@ -66,7 +67,8 @@ const fixture = Effect.gen(function* () {
         yield* fs.writeFileString(file, content);
         yield* recordFootprint({ path: file, change: existed ? "modified" : "created" });
       }),
-    retire: retireWorkspacePath,
+    retire: (target: string, expected: "file" | ContainerIdentity) =>
+      retireWorkspacePath(target, { emptyOnly: expected !== "file" }),
   };
   const command = <A, E, R>(transition: Effect.Effect<A, E, R>) =>
     Effect.gen(function* () {

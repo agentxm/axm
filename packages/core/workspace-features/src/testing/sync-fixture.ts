@@ -234,11 +234,9 @@ export const addConfiguredAgent = (id: string, execution: PlanExecution) =>
     const candidate = yield* ConfigureAgents.add.prepare({ ids: [id], detected: false });
     if (candidate._tag === "Unchanged")
       throw new Error("The fixture expects a newly configured agent");
-    const materialization = yield* SyncWorkspace.planMaterialization({
+    const materialization = SyncWorkspace.planMaterialization({
       configuredAgents: candidate.configuredAgents,
       newlyConfiguredAgentIds: candidate.agentIds,
     });
-    return yield* ConfigureAgents.add.previewOrApply(candidate, execution, {
-      steps: materialization.steps,
-    });
+    return yield* ConfigureAgents.add.previewOrApply(candidate, execution, materialization);
   });

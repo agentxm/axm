@@ -13,7 +13,7 @@ import * as Predicate from "effect/Predicate";
 import { parse as parseShell } from "shell-quote";
 import { applyEdits, modify } from "jsonc-parser";
 import { HookConfigInvalid } from "../errors.js";
-import { parseNativeConfigRoot } from "../native-config-syntax.js";
+import { parseNativeConfigRoot, withProposedNativeText } from "../native-config-syntax.js";
 
 const parseJsonConfig = (
   configPath: string,
@@ -21,6 +21,7 @@ const parseJsonConfig = (
   format: "json" | "jsonc" = "jsonc",
 ): Effect.Effect<Readonly<Record<string, unknown>>, HookConfigInvalid> =>
   parseNativeConfigRoot({
+    source: configPath,
     format,
     raw,
     onFailure: (failure) =>
@@ -319,7 +320,7 @@ const renderHooksJson = (
 ): Effect.Effect<string, HookConfigInvalid> =>
   Effect.gen(function* () {
     let next = raw.trim().length === 0 ? "{}\n" : raw;
-    const parsed = yield* parseJsonConfig(configPath, next, format);
+    const parsed = yield* parseJsonConfig(configPath, raw, format);
     yield* validateHooksShape(configPath, settingsKey, parsed);
     const edit = (keys: ReadonlyArray<string | number>, value: unknown, insertion = false) => {
       onEdit();
@@ -438,6 +439,6 @@ const renderHooksJson = (
         for (const [offset, group] of additions.entries())
           edit([settingsKey, event, insertionIndex + offset], group, true);
     }
-    yield* parseJsonConfig(configPath, next, format);
+    yield* parseJsonConfig(configPath, next, format).pipe(withProposedNativeText(raw, next));
     return next === (raw.trim().length === 0 ? "{}\n" : raw) ? raw : next;
   });

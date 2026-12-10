@@ -77,6 +77,7 @@ export const captureNativeArtifactLocations = (args: {
     const path = yield* Path.Path;
     const readers = Object.freeze(yield* nativeArtifactReaders(args));
     const locationSet = yield* captureNativeLocationSet({
+      workspaceRoot: args.workspaceRoot,
       entries: args.entries.map((entry) => path.resolve(args.workspaceRoot, entry)),
       referents: nativeArtifactReferents(path, { ...args, readers, sourcePaths: [] }),
     });
@@ -121,6 +122,7 @@ export const nativeArtifactLocationOutcomes = (args: {
     const locations =
       args.locationSet ??
       (yield* captureNativeLocationSet({
+        workspaceRoot: args.workspaceRoot,
         entries: args.targets.map((target) => path.resolve(args.workspaceRoot, target.path)),
         referents: nativeArtifactReferents(path, {
           workspaceRoot: args.workspaceRoot,

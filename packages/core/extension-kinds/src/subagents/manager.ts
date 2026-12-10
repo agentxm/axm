@@ -1,3 +1,4 @@
+import { inspectMaterializedPackage } from "@agentxm/workspace-kernel/acquisition";
 /** Subagent package acquisition and native implementation materialization. */
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -7,9 +8,9 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import { fromFileLocation, isLexicallyWithin } from "@agentxm/host-primitives";
 import {
-  loadSubagentPackage,
   selectSubagentImplementation,
   type DecodedSubagentPackage,
+  type ParsedManifestSource,
 } from "@agentxm/extension-content";
 import type { SubagentExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/subagent";
 import { isConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
@@ -23,13 +24,15 @@ import {
   AcceptedResolutionWriter,
   LockfileReader,
   SettingsReader,
+  observeWorkspaceSubagentPackage,
   WorkspaceLocation,
   workspaceReadPhaseFor,
+  WorkspaceOperations,
   WorkspaceRecords,
   computeExtensionPathsForLayout,
   sanitizeName,
-  computeMaterializedTreeIntegrity,
-  computePackageContentHash,
+  type WalkedFileText,
+  observePackageContentHash,
   acceptedCanonicalObservationCapturing,
   removableAcceptedCanonicalPath,
   type AcceptedCanonicalObservation,
@@ -49,7 +52,7 @@ import {
 } from "@agentxm/workspace-kernel/materialization";
 import {
   CodingAgentRepository,
-  captureAgentOutputAuthority,
+  captureSubagentOutputNames,
   prepareSubagentImplementation,
   decideOutputDeletion,
   ProjectionOutputPosture,
@@ -57,7 +60,7 @@ import {
   type ProjectionOutputPostureValue,
   decideWholeFileWrite,
   extensionNameFromFilename,
-  observeAgentOutputs,
+  observeNamedSubagentOutputs,
   captureNativeArtifactLocations,
   nativeArtifactLocationOutcomes,
   projectionIsCurrent,
@@ -67,7 +70,6 @@ import {
   subagentProjectionGeneration,
   subagentProvenance,
   scopeUnitPath,
-  type AgentOutputAuthority,
   type AgentOutputObservation,
   applyProjectionPlansWithResults,
   planSingletonProjection,
@@ -83,7 +85,7 @@ import {
   acquiredDirectoryForRef,
   retireCanonicalDirectory,
 } from "@agentxm/workspace-kernel/acquisition";
-import { SourceHostProviders } from "@agentxm/workspace-kernel/sources";
+import { readPackageForPlanning, SourceHostProviders } from "@agentxm/workspace-kernel/sources";
 import type {
   ConfiguredAgentOutcome,
   JobStepArtifactTarget,
@@ -95,6 +97,7 @@ export const SubagentManagerLive = Layer.effect(
   SubagentManager,
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;
+    const operations = yield* WorkspaceOperations;
     const settings = yield* SettingsReader;
     const lockfile = yield* LockfileReader;
     const records = yield* WorkspaceRecords;
@@ -118,8 +121,12 @@ export const SubagentManagerLive = Layer.effect(
         "subagents",
         sanitizeName(ref.subagent.name),
       );
-    const readPackage = (root: string) =>
-      loadSubagentPackage(root).pipe(
+    const readPackage = (
+      root: string,
+      parsedManifest?: ParsedManifestSource,
+      observed?: WalkedFileText,
+    ) =>
+      observeWorkspaceSubagentPackage(root, parsedManifest, observed).pipe(
         Effect.map((pkg) => ({ package: pkg, sourceRoot: root })),
         Effect.mapError(
           (cause) =>
@@ -371,9 +378,10 @@ export const SubagentManagerLive = Layer.effect(
           return yield* readPackage(canonical);
         if (ref.refType === "registry" || ref.refType === "http")
           return yield* Effect.gen(function* () {
-            const { directory } = yield* ref.refType === "http"
-              ? sources.acquireForTransition(ref)
-              : sources.fetch(ref);
+            const directory =
+              ref.refType === "http"
+                ? (yield* sources.acquireForTransition(ref)).directory
+                : yield* readPackageForPlanning(sources, ref);
             return yield* readPackage(directory);
           });
         return yield* readPackage(fromFileLocation(ref.location));
@@ -411,31 +419,9 @@ export const SubagentManagerLive = Layer.effect(
         }),
       );
     /** Native files of these names in every Subagent container, declared or not. */
-    const observeNamed = (names: ReadonlySet<string>, authority: AgentOutputAuthority) =>
-      observeAgentOutputs({
-        nativeDirectoryInputs: location.nativeDirectoryInputs,
-        workspaceRoot: baseDir,
-        scope: location.scope,
-        desiredAgentIds: new Set<string>(),
-        expectedNames: {
-          skill: new Set<string>(),
-          subagent: new Set<string>(),
-          hook: new Set<string>(),
-          "mcp-server": new Set<string>(),
-        },
-        ...authority,
-        expectedSubagentNames: new Set([...authority.expectedSubagentNames, ...names]),
-        authoredSkills: { layout: currentLayout(), entries: {} },
-      }).pipe(
+    const observeNamed = (names: ReadonlySet<string>) =>
+      observeNamedSubagentOutputs({ workspaceRoot: baseDir, scope: location.scope, names }).pipe(
         Effect.provideService(CodingAgentRepository, agentRepo),
-        Effect.map((inventory) =>
-          inventory.outputs.filter(
-            (output) =>
-              output.extensionType === "subagent" &&
-              names.has(output.entryName) &&
-              output.ownership === "owned",
-          ),
-        ),
       );
     /** The names a package's files carry: its own and each native name it renders. */
     const nativeNames = (ref: SubagentExtensionRef, targets: PreparedTargets) =>
@@ -506,7 +492,7 @@ export const SubagentManagerLive = Layer.effect(
      * any declared package cannot be read, nothing is treated as orphaned.
      */
     const orphanStems = (
-      authority: AgentOutputAuthority,
+      declaredNames: ReadonlySet<string>,
       rows: ReadonlyMap<ProjectionUnitPath, RecordedProjectionRow>,
     ) =>
       Effect.gen(function* () {
@@ -515,11 +501,11 @@ export const SubagentManagerLive = Layer.effect(
         const stems = new Set(
           [...rows.keys()]
             .map((unit) => extensionNameFromFilename(path.basename(unit)))
-            .filter((stem) => !authority.expectedSubagentNames.has(stem)),
+            .filter((stem) => !declaredNames.has(stem)),
         );
         if (stems.size === 0) return stems;
         const claimed = new Set<string>();
-        for (const name of authority.expectedSubagentNames) {
+        for (const name of declaredNames) {
           const names = yield* acceptedNames(name);
           if (Option.isNone(names)) return new Set<string>();
           for (const claim of names.value) claimed.add(claim);
@@ -536,19 +522,20 @@ export const SubagentManagerLive = Layer.effect(
      */
     const retireOutputs = (args: {
       readonly names: ReadonlySet<string>;
-      readonly authority: AgentOutputAuthority;
+      readonly declaredNames: ReadonlySet<string>;
       readonly keep: ReadonlySet<string>;
       readonly rows: ReadonlyMap<ProjectionUnitPath, RecordedProjectionRow>;
       readonly reportUnrecorded: boolean;
     }) =>
       Effect.gen(function* () {
+        if (args.rows.size === 0 && !args.reportUnrecorded)
+          return { outputs: [], nativeLocations: [], rowChanges: [] };
         const posture = yield* ProjectionOutputPosture;
         const configuredAgentIds = new Set(yield* settings.configuredAgents);
-        const orphans = yield* orphanStems(args.authority, args.rows);
-        const outputs = (yield* observeNamed(
-          new Set([...args.names, ...orphans]),
-          args.authority,
-        )).filter((output) => !args.keep.has(output.path));
+        const orphans = yield* orphanStems(args.declaredNames, args.rows);
+        const outputs = (yield* observeNamed(new Set([...args.names, ...orphans]))).filter(
+          (output) => !args.keep.has(output.path),
+        );
         const recordedOutputs: Array<{
           readonly output: AgentOutputObservation;
           readonly unit: ProjectionUnitPath;
@@ -598,10 +585,11 @@ export const SubagentManagerLive = Layer.effect(
             scope: location.scope,
             subagentName: output.entryName,
             renderedFilePaths: [path.relative(baseDir, output.path)],
-            decideRemoval: ({ filePath, bytes }) =>
+            decideRemoval: ({ filePath, fileSystem, bytes }) =>
               Effect.gen(function* () {
                 const decision = yield* decideOutputDeletion({
                   bytes: Option.some(bytes),
+                  source: { fileSystem, path: filePath },
                   recorded: Option.some(recorded),
                   expectedRender: Option.none(),
                   discardModified: posture.discardModified === true,
@@ -639,7 +627,9 @@ export const SubagentManagerLive = Layer.effect(
       changes.length === 0 ? Effect.void : accepted.withBatch(accepted.stageProjections(changes));
     /** The bytes a planned destination holds now, or `None` when it cannot be read. */
     const readDestination = (destination: string) =>
-      fs.readFileString(destination).pipe(Effect.option);
+      Effect.flatMap(workspaceReadPhaseFor(location), (phase) =>
+        (phase?.fileSystem ?? fs).readFileString(destination).pipe(Effect.option),
+      );
     /**
      * Refuse before any write when a planned destination holds a file AXM has
      * no record of writing and whose bytes differ from the render. An
@@ -654,14 +644,14 @@ export const SubagentManagerLive = Layer.effect(
       read: (destination: string) => Effect.Effect<Option.Option<string>> = readDestination,
     ) =>
       Effect.gen(function* () {
-        const posture = yield* ProjectionOutputPosture;
-        const rows = yield* subagentRows;
         const targets = yield* preparedTargets(ref, pkg, configuredAgents);
         for (const target of targets)
           if (target.directory._tag === "misconfigured")
             return yield* new SubagentDefinitionInvalid({ detail: target.directory.reason });
         const planned = yield* plannedFiles(ref, targets);
         if (unrecorded === "report") return { targets, planned };
+        const posture = yield* ProjectionOutputPosture;
+        const rows = yield* subagentRows;
         for (const destination of planned.keys()) {
           const decision = yield* decideAt({
             planned,
@@ -695,18 +685,25 @@ export const SubagentManagerLive = Layer.effect(
       force: boolean,
       nativeInsertionEligible: boolean,
       project: boolean,
+      needContentHash = true,
     ) =>
       Effect.gen(function* () {
+        let packageHash: Effect.Success<ReturnType<typeof observePackageContentHash>> | undefined;
         const { canonicalPath } = getCanonicalPaths(ref);
         let prepared: Effect.Success<ReturnType<typeof preflight>> | undefined;
         let validations = 0;
         const validateWith = (
           root: string,
           read: (destination: string) => Effect.Effect<Option.Option<string>>,
+          observed?: WalkedFileText,
         ) =>
           Effect.gen(function* () {
-            const pkg = yield* readPackage(root);
+            const pkg = yield* readPackage(root, undefined, observed);
             if (project) prepared = yield* preflight(ref, pkg, undefined, "refuse", read);
+            packageHash =
+              needContentHash && observed?.contentHash !== undefined
+                ? yield* observed.contentHash
+                : undefined;
             validations++;
           });
         // What the source validation read at each planned destination, before
@@ -724,13 +721,17 @@ export const SubagentManagerLive = Layer.effect(
           targetPath: canonicalPath,
         };
         const sourceReads = new Map<string, Option.Option<string>>();
-        const validate = (root: string) =>
-          validateWith(root, (destination) => {
-            const kept = sourceReads.get(destination);
-            return root === canonicalPath && external.reuse !== true && kept !== undefined
-              ? Effect.succeed(kept)
-              : readDestination(destination);
-          });
+        const validate = (root: string, observed?: WalkedFileText) =>
+          validateWith(
+            root,
+            (destination) => {
+              const kept = sourceReads.get(destination);
+              return root === canonicalPath && external.reuse !== true && kept !== undefined
+                ? Effect.succeed(kept)
+                : readDestination(destination);
+            },
+            observed,
+          );
         if (ref.refType === "workspace") {
           yield* verifyWorkspaceRefLocation({
             ref,
@@ -738,11 +739,11 @@ export const SubagentManagerLive = Layer.effect(
             canonicalPath,
             invalid: (detail) => new SubagentDefinitionInvalid({ detail }),
           });
-          yield* validate(canonicalPath);
-          return {
-            treeIntegrity: yield* computeMaterializedTreeIntegrity(canonicalPath),
-            prepared,
-          };
+          const treeIntegrity = yield* inspectMaterializedPackage(canonicalPath, {
+            validate,
+            validationFiles: "package-content",
+          });
+          return { treeIntegrity, prepared, packageHash };
         }
         if (ref.refType !== "registry")
           yield* validateWith(
@@ -762,6 +763,7 @@ export const SubagentManagerLive = Layer.effect(
           accepted: yield* lockfile.entry("subagent", ref.subagent.name),
           force,
           validate,
+          validationFiles: "package-content",
           copyFailure: {
             code: "internal",
             detail: (target) => `Failed to copy subagent files to ${target}`,
@@ -772,7 +774,7 @@ export const SubagentManagerLive = Layer.effect(
         // reused canonical bytes. The self-copy path performs neither; retain
         // its fresh check. Prepared outputs belong to that accepted snapshot.
         if (validations === beforeAcquisition) yield* validate(canonicalPath);
-        return { treeIntegrity: materialized.treeIntegrity, prepared };
+        return { treeIntegrity: materialized.treeIntegrity, prepared, packageHash };
       });
     const materializeInstall: SubagentManagerService["materializeInstall"] = Effect.fn(
       "SubagentManager.materializeInstall",
@@ -785,12 +787,17 @@ export const SubagentManagerLive = Layer.effect(
     }) {
       const { canonicalPath } = getCanonicalPaths(ref);
       const posture = yield* ProjectionOutputPosture;
-      const authority = yield* captureAgentOutputAuthority();
+      const declaredNames = yield* captureSubagentOutputNames();
       const materialized = yield* materializeCanonical(
         ref,
         force === true,
         nativeInsertionEligible === true,
         true,
+        !(
+          ref.refType === "workspace" &&
+          preparedSourceHash !== undefined &&
+          path.resolve(preparedSourceHash.root) === path.resolve(canonicalPath)
+        ),
       );
       const prepared = materialized.prepared;
       if (prepared === undefined)
@@ -838,29 +845,28 @@ export const SubagentManagerLive = Layer.effect(
                   });
                   if (outcome._tag === "conflict")
                     return yield* new SubagentDefinitionInvalid({ detail: outcome.reason });
-                  return { destination, file, outcome };
+                  const output =
+                    outcome.decision === "current"
+                      ? undefined
+                      : yield* projectionOutputDigest(file.content, {
+                          fileSystem: yield* FileSystem.FileSystem,
+                          path: destination,
+                        });
+                  return { destination, file, outcome, output };
                 }),
             },
           }),
         ),
       );
       const keep = new Set(results.map(({ destination }) => destination));
-      const written = (yield* Effect.forEach(results, ({ file, outcome }) =>
-        Effect.gen(function* (): Effect.fn.Return<ReadonlyArray<ProjectionRowChange>> {
-          return outcome.decision === "current"
-            ? []
-            : [
-                {
-                  kind: "subagents",
-                  path: file.unit,
-                  row: { gen: file.gen, output: yield* projectionOutputDigest(file.content) },
-                },
-              ];
-        }),
-      )).flat();
+      const written = results.flatMap(({ file, output }): ReadonlyArray<ProjectionRowChange> =>
+        output === undefined
+          ? []
+          : [{ kind: "subagents", path: file.unit, row: { gen: file.gen, output } }],
+      );
       const retired = yield* retireOutputs({
         names: nativeNames(ref, targets),
-        authority,
+        declaredNames,
         keep,
         rows,
         reportUnrecorded: false,
@@ -899,7 +905,9 @@ export const SubagentManagerLive = Layer.effect(
         path.resolve(preparedSourceHash.root) === path.resolve(canonicalPath) &&
         !touchedPackage()
           ? preparedSourceHash.hash
-          : yield* computePackageContentHash(canonicalPath);
+          : materialized.packageHash !== undefined && !touchedPackage()
+            ? materialized.packageHash
+            : yield* observePackageContentHash(canonicalPath);
       return {
         sourceHash: Option.some(sourceHash),
         treeIntegrity: Option.fromUndefinedOr(materialized.treeIntegrity),
@@ -920,24 +928,27 @@ export const SubagentManagerLive = Layer.effect(
       retainCanonical: boolean,
     ): SubagentManagerService["materializeUninstall"] =>
       Effect.fn("SubagentManager.materializeRemoval")(function* ({ target }) {
-        const { observed: canonical, subagentPackage } =
-          yield* acceptedCanonicalObservationCapturing({
-            type: "subagent",
-            name: target.name,
-          });
-        const authority = yield* captureAgentOutputAuthority();
-        // Nothing is written before the names are derived, so the observation
-        // that decides retirement also names the outputs to withdraw.
-        const names = yield* acceptedNamesFrom(
-          target.name,
-          canonical,
-          subagentPackage ?? Option.none(),
+        const { canonical, names, declaredNames, rows } = yield* operations.prepare(
+          "observations",
+          Effect.gen(function* () {
+            const { observed, subagentPackage } = yield* acceptedCanonicalObservationCapturing({
+              type: "subagent",
+              name: target.name,
+            });
+            const declaredNames = yield* captureSubagentOutputNames();
+            const names = yield* acceptedNamesFrom(
+              target.name,
+              observed,
+              subagentPackage ?? Option.none(),
+            );
+            return { canonical: observed, names, declaredNames, rows: yield* subagentRows };
+          }),
         );
         const retired = yield* retireOutputs({
           names: Option.getOrElse(names, () => new Set([target.name])),
-          authority,
+          declaredNames,
           keep: new Set(),
-          rows: yield* subagentRows,
+          rows,
           reportUnrecorded: true,
         });
         yield* stageRows(retired.rowChanges);
@@ -967,7 +978,10 @@ export const SubagentManagerLive = Layer.effect(
         const configuredAgents =
           options?.configuredAgents ??
           (yield* (phase?.readers.settings ?? settings).configuredAgents);
-        const pkg = yield* readPackage(options?.sourceRoot ?? getCanonicalPaths(ref).canonicalPath);
+        const pkg = yield* readPackage(
+          options?.sourceRoot ?? getCanonicalPaths(ref).canonicalPath,
+          options?.parsedManifest,
+        );
         // A caller about to write refuses an unrecorded file first, from the
         // package this call just loaded, as `configuredAgentOutcomesForRef`'s
         // destination validation does; that preflight's preparation and plan
@@ -1095,17 +1109,18 @@ export const SubagentManagerLive = Layer.effect(
         }
         // A recorded file of this Subagent outside the plan is withdrawn on the
         // next write, so the projection is not current until it is gone.
-        const observedAuthority = yield* captureAgentOutputAuthority();
         let obsolete = false;
-        for (const output of yield* observeNamed(
-          new Set([...nativeNames(ref, targets), ...(yield* orphanStems(observedAuthority, rows))]),
-          observedAuthority,
-        )) {
-          if (planned.has(output.path)) continue;
-          const unit = yield* scopeUnitPath(baseDir, output.path);
-          if (Option.isSome(unit) && rows.get(unit.value) !== undefined) {
-            obsolete = true;
-            break;
+        if (rows.size > 0) {
+          const declaredNames = yield* captureSubagentOutputNames();
+          for (const output of yield* observeNamed(
+            new Set([...nativeNames(ref, targets), ...(yield* orphanStems(declaredNames, rows))]),
+          )) {
+            if (planned.has(output.path)) continue;
+            const unit = yield* scopeUnitPath(baseDir, output.path);
+            if (Option.isSome(unit) && rows.get(unit.value) !== undefined) {
+              obsolete = true;
+              break;
+            }
           }
         }
         // What a reconciliation would write, judged by the same decision the
@@ -1201,7 +1216,9 @@ export const SubagentManagerLive = Layer.effect(
             false,
           );
           return {
-            sourceHash: Option.some(yield* computePackageContentHash(canonicalPath)),
+            sourceHash: Option.some(
+              materialized.packageHash ?? (yield* observePackageContentHash(canonicalPath)),
+            ),
             treeIntegrity: Option.fromUndefinedOr(materialized.treeIntegrity),
             observation: { agents: [], targets: [] },
           };

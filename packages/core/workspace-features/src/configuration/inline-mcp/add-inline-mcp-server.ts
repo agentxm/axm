@@ -51,7 +51,8 @@ import {
   type PlanResolutionFailure,
 } from "@agentxm/workspace-kernel/planning";
 import {
-  withWorkspaceReadView,
+  type WorkspaceOperations,
+  prepareWorkspaceRead,
   ConfiguredAgentOutcomesProvider,
   LockfileReader,
   SettingsReader,
@@ -62,7 +63,10 @@ import {
   settingsDisplayPath,
   type WorkspaceStateReadFailure,
 } from "@agentxm/workspace-kernel/workspace-state";
-import { FootprintRecorder, WorkspaceTransactionScope } from "@agentxm/workspace-kernel/settlement";
+import {
+  FootprintRecorder,
+  type WorkspaceTransactionScope,
+} from "@agentxm/workspace-kernel/settlement";
 
 import { workspaceChangeFailedToStepFailure, configurationRefused } from "../errors.js";
 import { kernelFailureToStepFailure } from "@agentxm/workspace-kernel/reconciliation";
@@ -203,7 +207,7 @@ const prepareAddInlineMcpServer = (
       replacesExistingEntry: existing !== undefined,
       scope: location.scope,
     });
-  }).pipe(withWorkspaceReadView);
+  }).pipe(prepareWorkspaceRead("observations"));
 
 const configArtifact = (
   scope: WorkspaceScope,
@@ -368,6 +372,7 @@ type AddInlineMcpServerRequirements =
   | WorkspaceLocation
   | SettingsWriter
   | WorkspaceRecords
+  | WorkspaceOperations
   | WorkspaceTransactionScope;
 
 /** Plan a settled inline add: record the entry, then project it. */

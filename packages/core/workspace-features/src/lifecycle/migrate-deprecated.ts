@@ -13,7 +13,7 @@ import {
   DesiredStateReader,
   WorkspaceLocation,
   acceptedResolutionRef,
-  withWorkspaceReadView,
+  prepareWorkspaceRead,
 } from "@agentxm/workspace-kernel/workspace-state";
 import {
   operationPresentation,
@@ -161,13 +161,17 @@ export const prepareDeprecatedMigration = Effect.fn("MigrateDeprecated.prepare")
     reason: deprecation.reason,
     ...(replacementFqn === undefined ? {} : { replacement: replacementFqn }),
     execution: yield* prepareExecutionCandidate(plan, {
+      childMaterials: [
+        ...(install === undefined ? [] : [install.execution.materials]),
+        uninstall.execution.materials,
+      ],
       configuredAgentOperations: [
         ...(install?.execution.configuredAgentOperations ?? []),
         ...uninstall.execution.configuredAgentOperations,
       ],
     }),
   };
-}, withWorkspaceReadView);
+}, prepareWorkspaceRead("observations"));
 
 export const MigrateDeprecated = {
   prepare: prepareDeprecatedMigration,

@@ -274,7 +274,7 @@ describe("Whole-file projection overrides", () => {
       kept: false,
     },
   ])(
-    "decide withdrawal of an $case",
+    "withdraw an $case",
     (row) =>
       Effect.gen(function* () {
         const workspace = disabledSubagent(row.bytes);

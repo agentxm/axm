@@ -3,6 +3,8 @@ import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
 import * as Effect from "effect/Effect";
 import {
+  runWorkspaceTransaction,
+  type WorkspaceOperations,
   withDocumentRoundTripBatch,
   retainedPackageKeyForRef,
   type AcceptedResolutionWriterService,
@@ -15,11 +17,11 @@ import {
   type NativeRetentionWitness,
 } from "../projection/index.js";
 import {
-  runWorkspaceTransaction,
   type WorkspaceTransactionFailure,
   type WorkspaceRestorationIncomplete,
   type WorkspaceTransactionScope,
 } from "../settlement/index.js";
+
 import {
   StepFailure,
   type JobStepArtifact,
@@ -130,7 +132,9 @@ export interface ReconciliationClosureArgs<E, R> {
 export const buildReconciliationClosure = <E, R>(
   args: ReconciliationClosureArgs<E, R>,
 ): Effect.Effect<
-  PlannedJobStep<R | WorkspaceTransactionScope | FileSystem.FileSystem | Path.Path>
+  PlannedJobStep<
+    R | WorkspaceOperations | WorkspaceTransactionScope | FileSystem.FileSystem | Path.Path
+  >
 > =>
   Effect.sync(() => {
     const transitions = args.children.flatMap(({ step }) => step.transitions ?? []);
@@ -163,7 +167,9 @@ export const buildReconciliationClosure = <E, R>(
         errorMessage: readinessErrors.join("; "),
         artifact: plannedArtifact,
         ...(blockingConditionIds.length === 0 ? {} : { blockingConditionIds }),
-      } satisfies PlannedJobStep<R | WorkspaceTransactionScope | FileSystem.FileSystem | Path.Path>;
+      } satisfies PlannedJobStep<
+        R | WorkspaceOperations | WorkspaceTransactionScope | FileSystem.FileSystem | Path.Path
+      >;
     }
 
     const readinessWarnings = args.children.flatMap(({ step }) =>
@@ -187,12 +193,12 @@ export const buildReconciliationClosure = <E, R>(
           : [step.sourceBinding.ref, ...(step.sourceBinding.members ?? [])]),
     );
     const run = runWorkspaceTransaction({
+      ...(args.preTransition === undefined
+        ? {}
+        : { precondition: args.preTransition.pipe(Effect.mapError(args.toStepFailure)) }),
       transition: withDocumentRoundTripBatch(
         (args.acceptedResolutions ?? ((effect) => effect))(
           Effect.gen(function* () {
-            if (args.preTransition !== undefined) {
-              yield* args.preTransition.pipe(Effect.mapError(args.toStepFailure));
-            }
             const retained =
               args.captureNativeRetention === undefined
                 ? []
@@ -314,7 +320,7 @@ export const buildReconciliationClosure = <E, R>(
           ...(executionPreferences.length === 0 ? {} : { executionPreferences }),
           run,
         } satisfies PlannedJobStep<
-          R | WorkspaceTransactionScope | FileSystem.FileSystem | Path.Path
+          R | WorkspaceOperations | WorkspaceTransactionScope | FileSystem.FileSystem | Path.Path
         >)
       : ({
           readiness: "warn",
@@ -328,7 +334,7 @@ export const buildReconciliationClosure = <E, R>(
           ...(executionPreferences.length === 0 ? {} : { executionPreferences }),
           run,
         } satisfies PlannedJobStep<
-          R | WorkspaceTransactionScope | FileSystem.FileSystem | Path.Path
+          R | WorkspaceOperations | WorkspaceTransactionScope | FileSystem.FileSystem | Path.Path
         >);
   });
 

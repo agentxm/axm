@@ -12,6 +12,7 @@
  */
 
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
 import * as HttpClient from "effect/http/HttpClient";
@@ -46,16 +47,23 @@ const UnusedRegistryClients = Layer.succeed(RegistryClientFactory, {
   authorityContext: () => Effect.die("Unexpected Registry authority lookup"),
   withReadPhase: (effect) => effect,
   invalidateReadPhase: Effect.void,
+  resumeReadPhase: Effect.void,
   forEndpoint: () => Effect.die("Local lint requested Registry content"),
   lifecycle: () => Effect.die("Local lint requested Registry lifecycle"),
   wire: () => Effect.die("Local lint requested Registry transport"),
 });
 
 /** Every service a lint run over `fixture` reads the workspace through. */
-export const lintServices = (fixture: LintWorkspaceFixture) =>
+export const lintServices = (fixture: LintWorkspaceFixture, fileSystem?: FileSystem.FileSystem) =>
   fixture.layer.pipe(
     Layer.provideMerge(
-      Layer.mergeAll(NativePlatformTest, NoProjectionParticipants, UnusedRegistryClients),
+      Layer.mergeAll(
+        fileSystem === undefined
+          ? NativePlatformTest
+          : Layer.merge(NativePlatformTest, Layer.succeed(FileSystem.FileSystem, fileSystem)),
+        NoProjectionParticipants,
+        UnusedRegistryClients,
+      ),
     ),
   );
 

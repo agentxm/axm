@@ -1,6 +1,7 @@
 /** Read and validate a package manifest from its owning directory. */
 
 import * as Effect from "effect/Effect";
+import { readManifestJsonSyntax } from "../content/syntax.js";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import type { PlatformError } from "effect/PlatformError";
@@ -21,7 +22,19 @@ import {
 } from "./manifest-policy.js";
 import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
 
+/** Parsed JSON associated with its exact source path and text. */
+export interface ParsedManifestSource {
+  readonly path: string;
+  readonly text: string;
+  readonly raw: unknown;
+}
+
 interface ReadManifestOptions {
+  /** Select the strict text reader when execution can independently confirm a version. */
+  readonly readText?: (
+    file: string,
+    fs: FileSystem.FileSystem,
+  ) => Effect.Effect<string, PlatformError>;
   readonly defaultOwner?: Handle;
   /**
    * The manifest file's text as the caller has just read it, decoded in place
@@ -33,11 +46,6 @@ interface ReadManifestOptions {
    * the text from them exactly as `readFileString` would.
    */
   readonly receiveBytes?: (bytes: Uint8Array) => void;
-  /**
-   * A JSON value parsed earlier from exactly this manifest text at exactly
-   * this path, used in place of parsing the text again; none parses it.
-   */
-  readonly parsedText?: (manifestPath: string, text: string) => Option.Option<unknown>;
 }
 
 /** The manifest a package of `T` declares. */
@@ -47,6 +55,7 @@ interface ReadManifestResult<T extends ExtensionType> {
   readonly path: string;
   readonly fileName: string;
   readonly raw: unknown;
+  readonly source: ParsedManifestSource;
   readonly manifest: ManifestOfType<T>;
   readonly identity: ManifestIdentity;
 }
@@ -120,7 +129,9 @@ const manifestText = (
   if (receiveBytes === undefined)
     return readManifestContent(
       fs,
-      fs.readFileString(manifestPath),
+      options?.readText === undefined
+        ? fs.readFileString(manifestPath)
+        : options.readText(manifestPath, fs),
       directory,
       fileName,
       manifestPath,
@@ -142,19 +153,16 @@ const decodeManifestText = <T extends ExtensionType>(
   options: ReadManifestOptions | undefined,
 ): Effect.Effect<ReadManifestResult<T>, ManifestError> =>
   Effect.gen(function* () {
-    const shared = options?.parsedText?.(manifestPath, content) ?? Option.none();
-    const parsed = Option.isSome(shared)
-      ? shared.value
-      : yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(content).pipe(
-          Effect.mapError(
-            (cause) =>
-              new ManifestError({
-                code: "manifest_invalid_json",
-                detail: `Manifest file "${fileName}" contains invalid JSON.`,
-                cause,
-              }),
-          ),
-        );
+    const parsed = yield* readManifestJsonSyntax(content, manifestPath).pipe(
+      Effect.mapError(
+        (cause) =>
+          new ManifestError({
+            code: "manifest_invalid_json",
+            detail: `Manifest file "${fileName}" contains invalid JSON.`,
+            cause,
+          }),
+      ),
+    );
     const raw = withDefaultOwner(parsed, options?.defaultOwner);
     const decoded = yield* Schema.decodeUnknownEffect(manifestSchemaForType(type))(
       raw,
@@ -185,7 +193,14 @@ const decodeManifestText = <T extends ExtensionType>(
         detail: `Manifest declared type "${identity.type}" disagrees with ${fileName}.`,
       });
     }
-    return { path: manifestPath, fileName, raw, manifest: decoded, identity };
+    return {
+      path: manifestPath,
+      fileName,
+      raw,
+      source: { path: manifestPath, text: content, raw: parsed },
+      manifest: decoded,
+      identity,
+    };
   });
 
 /**

@@ -5,6 +5,9 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import { CanonicalNativePathLive } from "../locations/live.js";
+import { measureAcquiredTree } from "./measure-acquired-tree.js";
 import { copyExtensionDirectory, observeCopySource } from "./copy-directory.js";
 
 /** A recursive walk of `root` with each entry's link value, as a caller takes one. */
@@ -66,6 +69,66 @@ describe("copyExtensionDirectory with a walk of its source", () => {
       );
     }).pipe(Effect.provide(NodeServices.layer));
 
+  it.effect(
+    "the admitted copy selects current directory members, file sizes and link targets after scratch measurement",
+    () =>
+      Effect.gen(function* () {
+        const host = yield* FileSystem.FileSystem;
+        const listed: string[] = [];
+        const counted = FileSystem.make({
+          ...host,
+          readDirectory: (file, options) =>
+            Effect.suspend(() => {
+              if (file === src || file.startsWith(src + path.sep)) listed.push(file);
+              return host.readDirectory(file, options);
+            }),
+        });
+        yield* Effect.gen(function* () {
+          const measured = yield* measureAcquiredTree(src);
+          expect(measured.entries).toBeGreaterThan(0);
+          listed.length = 0;
+          yield* copyExtensionDirectory(src, path.join(tmpDir, "confirmed"));
+          expect(listed.filter((file) => file === src)).toHaveLength(1);
+          expect(listed.filter((file) => file === path.join(src, "nested"))).toHaveLength(1);
+          listed.length = 0;
+          fs.writeFileSync(path.join(src, "nested", "added.md"), "current");
+          const maxBytes = measured.bytes + Buffer.byteLength("current");
+          yield* copyExtensionDirectory(src, path.join(tmpDir, "changed"), { maxBytes });
+          expect(listed.filter((file) => file === path.join(src, "nested"))).toHaveLength(1);
+          expect(fs.readFileSync(path.join(tmpDir, "changed", "nested", "added.md"), "utf8")).toBe(
+            "current",
+          );
+          fs.writeFileSync(path.join(src, "nested", "added.md"), "x".repeat(maxBytes + 1));
+          expect(
+            yield* copyExtensionDirectory(src, path.join(tmpDir, "limited"), { maxBytes }).pipe(
+              Effect.flip,
+            ),
+          ).toMatchObject({
+            _tag: "DirectoryCopyLimitExceeded",
+            resource: "bytes",
+            limit: maxBytes,
+          });
+          expect(fs.existsSync(path.join(tmpDir, "limited"))).toBe(false);
+          fs.unlinkSync(path.join(src, "alias.md"));
+          fs.symlinkSync("../outside", path.join(src, "alias.md"));
+          expect(
+            yield* copyExtensionDirectory(src, path.join(tmpDir, "unsafe")).pipe(Effect.flip),
+          ).toMatchObject({
+            _tag: "NativeLocationError",
+            reason: "escape",
+            target: path.join(src, "alias.md"),
+          });
+          expect(fs.existsSync(path.join(tmpDir, "unsafe", "alias.md"))).toBe(false);
+        }).pipe(
+          Effect.provide(
+            Layer.provideMerge(
+              CanonicalNativePathLive,
+              Layer.succeed(FileSystem.FileSystem, counted),
+            ),
+          ),
+        );
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
   it.effect("copies the same tree from a walk of its source as from a live scan", () =>
     Effect.gen(function* () {
       yield* copy(path.join(tmpDir, "live"), undefined);

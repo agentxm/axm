@@ -31,8 +31,9 @@ export { executionWithdrawalJudgedRoot } from "./plan/execution-withdrawal.js";
 export { planExecutionFailures } from "./plan/step-failure-conversions.js";
 
 export {
+  captureExecutionMaterials,
+  type ExecutionMaterials,
   isExecutionCandidateFresh,
-  makeExecutionCandidate,
   type ExecutionCandidate,
 } from "./plan/execution-candidate.js";
 

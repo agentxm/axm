@@ -3,7 +3,6 @@
 export {
   buildAuthoredExtensionStep,
   buildInstallOperation,
-  buildNewExtensionStep,
   buildSettledInstallStep,
   buildUninstallOperation,
   classifyInstallChange,
@@ -18,7 +17,6 @@ export {
   type AuthoredExtensionOperationArgs,
   type InstallArtifactPresentation,
   type InstallChange,
-  type NewExtensionOperationArgs,
   type RecipeRequirements,
   type UninstallRetentionPolicy,
 } from "./extensions/operations.js";

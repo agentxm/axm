@@ -10,7 +10,6 @@
 
 import * as Effect from "effect/Effect";
 import {
-  DesiredStateReader,
   LockfileReader,
   WorkspaceLocation,
   acquiredExtensionDisplayPathFromLockEntry,
@@ -99,10 +98,9 @@ export const planHookUninstall: (
   InstallStepRequirements | HookManager
 > = Effect.fnUntraced(function* (intent: HookUninstallIntent) {
   const location = yield* WorkspaceLocation;
-  const desiredState = yield* DesiredStateReader;
   const lockfile = yield* LockfileReader;
   const hookManager = yield* HookManager;
-  const retentionPolicy = makeWorkspaceRetentionPolicy(desiredState, kernelFailureToStepFailure);
+  const retentionPolicy = makeWorkspaceRetentionPolicy(kernelFailureToStepFailure);
 
   const steps = yield* Effect.forEach(intent.targets, (target) =>
     Effect.gen(function* () {

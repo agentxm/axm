@@ -2,6 +2,8 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
+import { makeWorkspaceObservation, makeWorkspaceValueObservation } from "../../operations/index.js";
+import { freezeWorkspaceValue } from "../desired/freeze-value.js";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
@@ -67,27 +69,52 @@ const schemaIssuesOf = (issue: SchemaIssue.Issue): ReadonlyArray<PackManifestSch
       message: item.message,
     }));
 
+type PackManifestDecodeFailure =
+  | { readonly reason: "unparsable"; readonly cause: unknown }
+  | { readonly reason: "invalid"; readonly cause: Schema.SchemaError };
+
+const packSyntax = makeWorkspaceObservation<PackManifest, PackManifestDecodeFailure>("documents");
+const selectedPackSyntax = makeWorkspaceValueObservation<PackManifest, PackManifestDecodeFailure>(
+  "selected-live-input",
+);
+
+/** Strict editing and tolerant graph evaluation consume exactly the same grammar and bytes. */
+export const decodeAuthoredPackManifest = (contents: string, source?: string) =>
+  selectedPackSyntax(
+    contents,
+    packSyntax(
+      contents,
+      Effect.gen(function* (): Effect.fn.Return<PackManifest, PackManifestDecodeFailure> {
+        const parsed = yield* Effect.try({
+          try: (): unknown => JSON.parse(contents),
+          catch: (cause) => ({ reason: "unparsable" as const, cause }),
+        });
+        const decoded = Schema.decodeUnknownResult(PackManifestSchema)(parsed);
+        if (Result.isFailure(decoded))
+          return yield* Effect.fail({ reason: "invalid" as const, cause: decoded.failure });
+        return freezeWorkspaceValue(decoded.success);
+      }),
+    ),
+    source,
+  );
+
 /** Interpret one Pack document's text with the same schema policy for every consumer. */
 export const decodePackManifestDocument = (
   contents: string,
+  source?: string,
 ): Effect.Effect<Exclude<PackManifestObservation, { readonly status: "absent" | "unreadable" }>> =>
   Effect.gen(function* (): Effect.fn.Return<
     Exclude<PackManifestObservation, { readonly status: "absent" | "unreadable" }>
   > {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(contents);
-    } catch {
-      return { status: "malformed" };
-    }
-    const decoded = Schema.decodeUnknownResult(PackManifestSchema)(parsed);
-    if (Result.isFailure(decoded)) {
-      return { status: "schema-invalid", issues: schemaIssuesOf(decoded.failure.issue) };
-    }
+    const parsed = yield* decodeAuthoredPackManifest(contents, source).pipe(Effect.result);
+    if (Result.isFailure(parsed))
+      return parsed.failure.reason === "unparsable"
+        ? { status: "malformed" }
+        : { status: "schema-invalid", issues: schemaIssuesOf(parsed.failure.cause.issue) };
     return {
       status: "decoded",
-      manifest: decoded.success,
-      contentIdentity: yield* computePackManifestContentIdentity(decoded.success),
+      manifest: parsed.success,
+      contentIdentity: yield* computePackManifestContentIdentity(parsed.success),
     };
   });
 

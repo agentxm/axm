@@ -1,3 +1,5 @@
+import * as Option from "effect/Option";
+import { CanonicalNativePath, resolveNativeReferent } from "../../../locations/index.js";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -20,6 +22,45 @@ describe("makeScannerFileSystem", () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  it.effect.each(["selected", "foreign"] as const)(
+    "the concurrency-limited native scanner preserves the physical resolver's authority: %s",
+    (mode) =>
+      Effect.gen(function* () {
+        const host = yield* FileSystem.FileSystem;
+        const target = yield* host.realPath(tempDir);
+        let fallbacks = 0;
+        const source = {
+          ...host,
+          realPath: (file: string) =>
+            Effect.sync(() => {
+              fallbacks++;
+            }).pipe(Effect.andThen(host.realPath(file))),
+        };
+        const resolved: string[] = [];
+        const canonical = Object.assign(
+          (file: string) =>
+            Effect.gen(function* () {
+              expect(
+                Option.getOrUndefined(yield* Effect.serviceOption(FileSystem.FileSystem)),
+              ).toBe(source);
+              resolved.push(file);
+              return file;
+            }),
+          { fileSystem: mode === "selected" ? source : host },
+        );
+        const bounded = yield* makeScannerFileSystem(source).pipe(
+          Effect.provideService(CanonicalNativePath, canonical),
+        );
+        expect(
+          yield* resolveNativeReferent(target).pipe(
+            Effect.provideService(FileSystem.FileSystem, bounded),
+            Effect.provideService(CanonicalNativePath, bounded.canonicalPath),
+          ),
+        ).toBe(target);
+        expect(resolved).toEqual(mode === "selected" ? [target] : []);
+        expect(fallbacks).toBe(mode === "selected" ? 0 : 1);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
   it.effect("shares one filesystem allowance across nested scans of different roots", () => {
     const roots = ["first", "second"].map((root) =>
       Array.from({ length: 12 }, (_, index) => {

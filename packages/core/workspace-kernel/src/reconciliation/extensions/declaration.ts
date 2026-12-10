@@ -10,10 +10,11 @@ import { printSourceParams } from "@agentxm/extension-model/unstable/sources/pri
 import {
   AcceptedResolutionWriter,
   DesiredStateReader,
-  SettingsReader,
   SettingsWriter,
   lockEntryToSourceParams,
+  prepareWorkspaceRead,
   type LockEntryByType,
+  type Settings,
 } from "../../workspace-state/index.js";
 
 /**
@@ -33,6 +34,7 @@ const registryDeclarationSource = (args: {
   readonly name: string;
   readonly versionRange: Option.Option<string>;
   readonly current: string | undefined;
+  readonly settings: Settings;
 }) =>
   Effect.gen(function* () {
     const { ref } = args;
@@ -41,7 +43,10 @@ const registryDeclarationSource = (args: {
     const qualified = `${ref.source.name}:${unqualified}`;
     const current = args.current;
     if (current === undefined) return qualified;
-    const graph = yield* (yield* DesiredStateReader).graph();
+    const graph = yield* prepareWorkspaceRead(
+      "documents",
+      (yield* DesiredStateReader).graph({ settings: args.settings }),
+    );
     const node = graph.nodes.find(
       (candidate) =>
         candidate.type === ref.type &&
@@ -76,13 +81,12 @@ export const declareMaterialization = <TRef extends ExtensionRef>(args: {
 }) =>
   Effect.gen(function* () {
     const writer = yield* SettingsWriter;
-    const reader = yield* SettingsReader;
     const { ref, name } = args;
     // The MCP install operation declares its connection row. This generic
     // declaration path still serves source transitions such as demote.
     // Inline and workspace MCP definitions already carry their desired authority.
     if (ref.type === "mcp-server" && ref.refType !== "registry") return;
-    const sourceFor = (current: string | undefined) =>
+    const sourceFor = (current: string | undefined, settings: Settings) =>
       Option.match(args.resolution, {
         onNone: () => Effect.succeed("workspace"),
         onSome: ({ entry }) =>
@@ -92,6 +96,7 @@ export const declareMaterialization = <TRef extends ExtensionRef>(args: {
                 name,
                 versionRange: args.versionRange,
                 current,
+                settings,
               })
             : Effect.succeed(printSourceParams(lockEntryToSourceParams(entry))),
       });
@@ -99,43 +104,35 @@ export const declareMaterialization = <TRef extends ExtensionRef>(args: {
     // Where an entry already carried member preferences, they cross over; the
     // markers that only exist to prove a configuration entry declares nothing
     // do not.
-    if (ref.type === "mcp-server") {
-      const current = (yield* reader.entries("mcp-server"))[name];
-      yield* writer.setEntry("mcp-server", name, {
-        kind: "sourced",
-        source: yield* sourceFor(current?.kind === "sourced" ? current.source : undefined),
-        enabled: current?.enabled ?? true,
-        ...(current?.distribute === undefined ? {} : { distribute: current.distribute }),
-        ...(current?.distribution === undefined ? {} : { distribution: current.distribution }),
-        ...(current?.bindings === undefined ? {} : { bindings: current.bindings }),
-        ...(current?.auth === undefined ? {} : { auth: current.auth }),
-      });
-    } else if (ref.type === "knowledge") {
-      const current = (yield* reader.entries("knowledge"))[name];
-      yield* writer.setEntry("knowledge", name, {
-        source: yield* sourceFor(current?.source),
-        enabled: current?.enabled ?? true,
-        ...(current?.distribute === undefined ? {} : { distribute: current.distribute }),
-        ...(current?.instructionEntry === undefined
-          ? {}
-          : { instructionEntry: current.instructionEntry }),
-      });
-    } else if (ref.type === "skill") {
-      const current = (yield* reader.entries("skill"))[name];
-      yield* writer.setEntry("skill", name, {
-        source: yield* sourceFor(current?.source),
-        enabled: current?.enabled ?? true,
-        ...(current?.distribute === undefined ? {} : { distribute: current.distribute }),
-        ...(current?.origin === undefined ? {} : { origin: current.origin }),
-      });
-    } else {
-      const current = (yield* reader.entries(ref.type))[name];
-      yield* writer.setEntry(ref.type, name, {
-        source: yield* sourceFor(current?.source),
-        enabled: current?.enabled ?? true,
-        ...(current?.distribute === undefined ? {} : { distribute: current.distribute }),
-      });
-    }
+    if (ref.type === "mcp-server")
+      return yield* writer.setEntry("mcp-server", name, (current, settings) =>
+        sourceFor(current?.kind === "sourced" ? current.source : undefined, settings).pipe(
+          Effect.map((source) => ({
+            kind: "sourced" as const,
+            source,
+            enabled: current?.enabled ?? true,
+            ...(current?.distribute === undefined ? {} : { distribute: current.distribute }),
+            ...(current?.distribution === undefined ? {} : { distribution: current.distribution }),
+            ...(current?.bindings === undefined ? {} : { bindings: current.bindings }),
+            ...(current?.auth === undefined ? {} : { auth: current.auth }),
+          })),
+        ),
+      );
+    yield* writer.setEntry(ref.type, name, (current, settings) =>
+      sourceFor(current?.source, settings).pipe(
+        Effect.map((source) => ({
+          source,
+          enabled: current?.enabled ?? true,
+          ...(current?.distribute === undefined ? {} : { distribute: current.distribute }),
+          ...(current && "instructionEntry" in current && current.instructionEntry !== undefined
+            ? { instructionEntry: current.instructionEntry }
+            : {}),
+          ...(current && "origin" in current && current.origin !== undefined
+            ? { origin: current.origin }
+            : {}),
+        })),
+      ),
+    );
   });
 
 export const recordMaterialization = <TRef extends ExtensionRef>(args: {

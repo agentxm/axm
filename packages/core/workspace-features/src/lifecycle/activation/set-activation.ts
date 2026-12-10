@@ -107,6 +107,8 @@ import {
   type PlanResolutionFailure,
 } from "@agentxm/workspace-kernel/planning";
 import {
+  type WorkspaceOperations,
+  runWorkspaceTransaction,
   problemsAffectingSubject,
   unresolvedPackRoutes,
   unresolvedPackRoutesText,
@@ -126,12 +128,12 @@ import {
   type AcceptedCanonicalObservation,
   type AcceptedCanonicalRefError,
   settingsDisplayPath,
-  withWorkspaceReadView,
+  prepareWorkspaceRead,
+  workspaceContentQuery,
 } from "@agentxm/workspace-kernel/workspace-state";
 import {
   FootprintRecorder,
-  runWorkspaceTransaction,
-  WorkspaceTransactionScope,
+  type WorkspaceTransactionScope,
 } from "@agentxm/workspace-kernel/settlement";
 
 // -----------------------------------------------------------------------------
@@ -225,6 +227,7 @@ export type ActivationRequirements =
   | WorkspaceCatalog
   | WorkspaceLocation
   | WorkspaceRecords
+  | WorkspaceOperations
   | WorkspaceTransactionScope;
 
 // -----------------------------------------------------------------------------
@@ -528,7 +531,13 @@ const settleLeaf = <R>(
     // drift. Activation never authorizes replacement of acquired bytes.
     const canonical =
       request.enabled && current.authority !== "inline"
-        ? yield* observeDesiredCanonical(current)
+        ? yield* request.type === "hook" &&
+          (yield* HookManager).configuredAgentOutcomes !== undefined
+            ? observeDesiredCanonical(current).pipe(
+                workspaceContentQuery("capture"),
+                Effect.withSpan("SetActivation.captureHookContributor"),
+              )
+            : observeDesiredCanonical(current)
         : undefined;
     const drifted =
       canonical?.accepted !== undefined &&
@@ -621,9 +630,17 @@ const settleLeaf = <R>(
       if (request.type === "hook" && request.enabled) {
         const hook = yield* HookManager;
         if (hook.configuredAgentOutcomes !== undefined) {
-          return (yield* hook.configuredAgentOutcomes("projected", proposal.after)).filter(
-            (outcome) => outcome.name === name,
+          // Executable contributors must still match the accepted tree at projection.
+          const projected = yield* hook.configuredAgentOutcomes("projected", proposal.after).pipe(
+            workspaceContentQuery("revalidate"),
+            Effect.withSpan("SetActivation.confirmHookContributors", {
+              attributes:
+                canonical?.observation.path === undefined
+                  ? {}
+                  : { "axm.hook.contributor-root": canonical.observation.path },
+            }),
           );
+          return projected.filter((outcome) => outcome.name === name);
         }
       }
       return [];
@@ -641,7 +658,7 @@ const settleLeaf = <R>(
       warning: Option.none(),
       agentOutcomes,
     } satisfies SettledActivation;
-  });
+  }).pipe(Effect.withSpan("SetActivation.settleLeaf"));
 
 /**
  * Settle a Pack activation: enabling realizes every member the Pack
@@ -998,7 +1015,7 @@ const prepareActivation = <R>(
     const candidate = yield* settleActivation(request, prepareRealization);
     if (candidate._tag === "Unchanged") return candidate;
     return yield* prepareActivationExecution(candidate);
-  }).pipe(withWorkspaceReadView);
+  }).pipe(prepareWorkspaceRead("observations"));
 
 const previewOrApplyActivation = (
   candidate: ActivationCandidate,

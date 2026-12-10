@@ -9,9 +9,8 @@ import * as Schema from "effect/Schema";
 import * as Predicate from "effect/Predicate";
 
 import {
-  extractSkillMetadata,
+  readSkillMetadata,
   skillDirectoryName,
-  readExtensionManifest,
   type ExtensionManifest,
   type ManifestIdentity,
 } from "@agentxm/extension-content";
@@ -36,6 +35,7 @@ import {
 import { readPluginMarketplace } from "./plugin-marketplace.js";
 import { SourceNotResolvable } from "./errors.js";
 import type { AcquiredTreeObservation } from "../acquisition/index.js";
+import { observeWorkspaceExtensionManifest } from "../workspace-state/index.js";
 import { readSourceWorkspace } from "./source-workspace.js";
 import {
   extensionTypeForManifestFilename,
@@ -156,7 +156,7 @@ const inspectManifestPackageEntries = (
         detail: `Manifest type could not be determined for ${manifestFile}`,
       });
     }
-    const { manifest, identity } = yield* readExtensionManifest(
+    const { manifest, identity } = yield* observeWorkspaceExtensionManifest(
       directory,
       type,
       Option.isSome(defaultOwner) ? { defaultOwner: defaultOwner.value } : undefined,
@@ -225,7 +225,7 @@ const readPortableSkill = (
     if (isAxmPackageContent) return Option.none<DiscoveredPortableSkillPackage>();
     const content = yield* fs.readFileString(path.join(directory, "SKILL.md")).pipe(Effect.option);
     if (Option.isNone(content)) return Option.none<DiscoveredPortableSkillPackage>();
-    const parsed = extractSkillMetadata(content.value);
+    const parsed = yield* readSkillMetadata(content.value);
     const name = sourceName(
       sourcePath === "." ? skillDirectoryName(parsed.name, rootName) : path.basename(directory),
     );

@@ -1,11 +1,16 @@
+import { vi } from "vitest";
+import { FileSystemRecorder } from "@agentxm/test-support";
+import { recordingAuthoringWorkspaceLayer } from "../test-support/recording-authoring-workspace.js";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as nodePath from "node:path";
 import * as Fiber from "effect/Fiber";
 import * as ConfigProvider from "effect/ConfigProvider";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import {
   readHookEvidence,
+  workspaceQuery,
   WorkspaceLocation,
   computePackageContentHash,
 } from "@agentxm/workspace-kernel/workspace-state";
@@ -46,6 +51,7 @@ describe("Explicit Hook fixture execution", () => {
       readonly exitCode?: number;
       readonly timeoutMs?: number;
       readonly input?: string;
+      readonly repeatedOutput?: boolean;
     } = {},
   ) => {
     const workspace = makeAuthoringWorkspace({ owner: "@acme", agents: [] });
@@ -75,19 +81,17 @@ describe("Explicit Hook fixture execution", () => {
             ],
           },
         ],
-        fixtures: [
-          {
-            id: "selected",
-            implementation: "claude",
-            binding: "audit",
-            input: "fixtures/input.json",
-            expect: {
-              exitCode: options.exitCode ?? 0,
-              stdout: "fixtures/stdout.txt",
-              stderr: "fixtures/stderr.txt",
-            },
+        fixtures: (options.repeatedOutput ? ["selected", "again"] : ["selected"]).map((id) => ({
+          id,
+          implementation: "claude",
+          binding: "audit",
+          input: "fixtures/input.json",
+          expect: {
+            exitCode: options.exitCode ?? 0,
+            stdout: "fixtures/stdout.txt",
+            stderr: options.repeatedOutput ? "fixtures/stdout.txt" : "fixtures/stderr.txt",
           },
-        ],
+        })),
       }),
     );
     workspace.write("hooks/audit/src/hook.cjs", script);
@@ -99,6 +103,39 @@ describe("Explicit Hook fixture execution", () => {
     workspace.write("hooks/audit/fixtures/stderr.txt", "");
     return workspace;
   };
+
+  for (const changed of [false, true]) {
+    it.live(
+      "shares one expected file per fixture and rereads inputs after the child: changed " + changed,
+      () => {
+        const workspace = arrange(
+          [
+            'const fs = require("node:fs");',
+            'const input = fs.readFileSync(0, "utf8");',
+            'fs.appendFileSync("../../received.txt", input + "\\n");',
+            ...(changed ? [`fs.writeFileSync("fixtures/input.json", '{"second":true}');`] : []),
+            'console.log("expected"); console.error("expected");',
+          ].join("\n"),
+          { input: "{}", repeatedOutput: true },
+        );
+        return Effect.gen(function* () {
+          const recording = yield* FileSystemRecorder;
+          const result = yield* TestHook.run({ directory: "hooks/audit" }).pipe(Effect.result);
+          expect(result._tag).toBe(changed ? "Failure" : "Success");
+          expect(workspace.read("received.txt")).toBe(
+            changed ? '{}\n{"second":true}\n' : "{}\n{}\n",
+          );
+          // The first package hash also supplies fixture one, the next child
+          // gets a new read, and the independent final hash sees the real bytes.
+          for (const file of ["input.json", "stdout.txt"]) {
+            expect(
+              recording.contentReads(nodePath.join(workspace.root, "hooks/audit/fixtures", file)),
+            ).toBe(3);
+          }
+        }).pipe(Effect.provide(recordingAuthoringWorkspaceLayer(workspace)));
+      },
+    );
+  }
 
   for (const row of [
     {
@@ -244,22 +281,50 @@ setInterval(() => {}, 1000);
         configurationHash: result.configurationHash,
         scope: location.scope,
       };
-      expect(yield* readHookEvidence(input)).toMatchObject({
-        state: "historical",
-        receipt: { nativeInvocation: "not-observed" },
-      });
-      expect(
-        yield* readHookEvidence({ ...input, configurationHash: "changed-configuration" }),
-      ).toMatchObject({ state: "stale" });
-      expect(yield* readHookEvidence({ ...input, scope: "user" })).toMatchObject({
-        state: "stale",
-      });
+      const recorder = yield* FileSystemRecorder;
       const fs = yield* FileSystem.FileSystem;
-      yield* fs.writeFileString(
-        result.receiptPath,
-        JSON.stringify({ ...result, platform: { ...result.platform, os: "other-platform" } }),
+      const selected = workspaceQuery(
+        Effect.all(
+          [
+            readHookEvidence(input),
+            readHookEvidence(input),
+            readHookEvidence({ ...input, configurationHash: "changed-configuration" }),
+            readHookEvidence({ ...input, scope: "user" }),
+          ],
+          { concurrency: 4 },
+        ),
       );
-      expect(yield* readHookEvidence(input)).toMatchObject({ state: "stale" });
+      const original = yield* fs.readFileString(result.receiptPath);
+      recorder.reset();
+      const parser = vi.spyOn(JSON, "parse");
+      try {
+        const [matching, duplicate, configuration, scope] = yield* selected;
+        expect(matching).toEqual(duplicate);
+        expect(matching.receipt).not.toBe(duplicate.receipt);
+        expect(matching).toMatchObject({
+          state: "historical",
+          receipt: { nativeInvocation: "not-observed" },
+        });
+        expect(configuration.state).toBe("stale");
+        expect(scope.state).toBe("stale");
+        expect(recorder.contentReads(result.receiptPath)).toBe(1);
+        expect(parser.mock.calls.filter(([text]) => text === original)).toHaveLength(1);
+        const foreign = JSON.stringify({
+          ...result,
+          platform: { ...result.platform, os: "other-platform" },
+        });
+        yield* fs.writeFileString(result.receiptPath, foreign);
+        expect((yield* selected).map((row) => row.state)).toEqual([
+          "stale",
+          "stale",
+          "stale",
+          "stale",
+        ]);
+        expect(recorder.contentReads(result.receiptPath)).toBe(2);
+        expect(parser.mock.calls.filter(([text]) => text === foreign)).toHaveLength(1);
+      } finally {
+        parser.mockRestore();
+      }
       yield* fs.writeFileString(result.receiptPath, JSON.stringify(result));
       workspace.write("hooks/audit/src/hook.cjs", 'console.log("changed");');
       const changedHash = yield* computePackageContentHash(packageRoot);
@@ -270,7 +335,7 @@ setInterval(() => {}, 1000);
       expect(yield* readHookEvidence(input)).toMatchObject({ state: "invalid" });
       yield* fs.remove(result.receiptPath);
       expect(yield* readHookEvidence(input)).toMatchObject({ state: "absent" });
-    }).pipe(Effect.provide(authoringWorkspaceLayer(workspace)));
+    }).pipe(Effect.provide(recordingAuthoringWorkspaceLayer(workspace)));
   });
 
   it.live(

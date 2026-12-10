@@ -449,6 +449,32 @@
       },
       "dependsOn": ["cli:build:diagnostic-sources"]
     },
+    "check:workspace-evidence": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "bun --conditions=axm-source benchmarks/workspace-observation-evidence.ts",
+        "cwd": "."
+      }
+    },
+    "bench:workspace-width": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["cli:build:diagnostic-sources"],
+      "options": {
+        "command": "bun --conditions=axm-source benchmarks/workspace-observation-width.ts",
+        "cwd": "."
+      }
+    },
+    "check:workspace-routes": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["cli:build:diagnostic-sources"],
+      "options": {
+        "command": "bun --conditions=axm-source benchmarks/workspace-observation-routes.ts",
+        "cwd": "."
+      }
+    },
     "bench:registry-network": {
       "executor": "nx:run-commands",
       "cache": false,

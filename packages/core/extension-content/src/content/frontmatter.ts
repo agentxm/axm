@@ -8,6 +8,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
+import { CurrentContentSyntax } from "./syntax.js";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import YAML, { YAMLParseError } from "yaml";
@@ -96,47 +97,61 @@ export const findFrontmatterBoundaries = (content: string): FrontmatterBoundarie
   return { yamlStart, yamlEnd, bodyStart: yamlEnd + closing[0].length };
 };
 
-/**
- * Parse frontmatter from content synchronously.
- *
- * Throws on malformed YAML. Use `parseFrontmatterEffect` for full error channel.
- *
- * @experimental This API is unstable and may change without notice.
- */
-export const parseFrontmatterSync = (content: string): FrontmatterResult => {
-  const boundaries = findFrontmatterBoundaries(content);
-  if (boundaries === undefined) {
-    return { frontmatter: undefined, body: content };
+/** The grammar's raw mapping or the two diagnostics its public consumers expose. */
+export type FrontmatterYaml =
+  | { readonly ok: true; readonly value: unknown }
+  | { readonly ok: false; readonly detail: string; readonly diagnostic: FrontmatterParseFailure };
+
+const parseYaml = (raw: string): FrontmatterYaml => {
+  try {
+    const value: unknown = YAML.parse(raw);
+    return { ok: true, value };
+  } catch (cause) {
+    return {
+      ok: false,
+      detail: cause instanceof Error ? cause.message : String(cause),
+      // YAML begins immediately after the opening delimiter on line one.
+      diagnostic: normalizeFrontmatterParseFailure(cause, 1),
+    };
   }
-
-  const yamlContent = content.slice(boundaries.yamlStart, boundaries.yamlEnd);
-  const frontmatter: unknown = (() => {
-    try {
-      return YAML.parse(yamlContent);
-    } catch (error) {
-      const documentLineOffset = content.slice(0, boundaries.yamlStart).split("\n").length - 1;
-      throw normalizeFrontmatterParseFailure(error, documentLineOffset);
-    }
-  })();
-  const body = content.slice(boundaries.bodyStart);
-
-  return { frontmatter: frontmatter ?? undefined, body };
 };
 
-/**
- * Parse frontmatter from content as an Effect.
- *
- * Returns `FrontmatterParseFailure` in the error channel for malformed YAML.
- *
- * @experimental This API is unstable and may change without notice.
- */
+export const readFrontmatterYaml = (raw: string, source?: string) =>
+  Effect.flatMap(CurrentContentSyntax, (syntax) =>
+    syntax.frontmatterYaml(
+      raw,
+      Effect.sync(() => parseYaml(raw)),
+      source,
+    ),
+  );
+
+const parsedDocument = (yaml: unknown, body: string): FrontmatterResult => ({
+  frontmatter: yaml ?? undefined,
+  body,
+});
+
+/** Parse a document synchronously, throwing a document-relative failure for malformed YAML. */
+export const parseFrontmatterSync = (content: string): FrontmatterResult => {
+  const bounds = findFrontmatterBoundaries(content);
+  if (bounds === undefined) return parsedDocument(undefined, content);
+  const parsed = parseYaml(content.slice(bounds.yamlStart, bounds.yamlEnd));
+  if (!parsed.ok) throw parsed.diagnostic;
+  return parsedDocument(parsed.value, content.slice(bounds.bodyStart));
+};
+
+/** Observe compatible YAML while retaining the caller's own document and failure contract. */
 export const parseFrontmatterEffect = (
   content: string,
+  source?: string,
 ): Effect.Effect<FrontmatterResult, FrontmatterParseFailure> =>
-  Effect.try({
-    try: () => parseFrontmatterSync(content),
-    catch: (error) =>
-      error instanceof FrontmatterParseFailure
-        ? error
-        : new FrontmatterParseFailure({ reason: FRONTMATTER_PARSE_FALLBACK_REASON }),
+  Effect.suspend(() => {
+    const bounds = findFrontmatterBoundaries(content);
+    if (bounds === undefined) return Effect.succeed(parsedDocument(undefined, content));
+    return readFrontmatterYaml(content.slice(bounds.yamlStart, bounds.yamlEnd), source).pipe(
+      Effect.flatMap((parsed) =>
+        parsed.ok
+          ? Effect.succeed(parsedDocument(parsed.value, content.slice(bounds.bodyStart)))
+          : Effect.fail(parsed.diagnostic),
+      ),
+    );
   });

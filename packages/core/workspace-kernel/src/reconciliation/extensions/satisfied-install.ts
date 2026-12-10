@@ -17,7 +17,7 @@ import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/
 import { extensionRefName } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import { parseRegistrySourceRef } from "@agentxm/extension-model/unstable/extensions";
 import { kernelFailureToStepFailure } from "../failure-rendering.js";
-import { sourceRefContentKey } from "../../acquisition/index.js";
+import { observeSourceRefContentKey } from "../../acquisition/index.js";
 import {
   acceptedLockedResolutionRef,
   computePackManifestContentIdentity,
@@ -27,7 +27,7 @@ import {
   observeDesiredCanonical,
   SettingsReader,
   WorkspaceLocation,
-  withWorkspaceReadView,
+  prepareWorkspaceRead,
   type AcceptedCanonicalObservation,
   type ConfiguredAgentOutcomesRequest,
   type ConfiguredExtensionObservation,
@@ -104,7 +104,8 @@ export const restoresAcceptedResolution = (
   accepted: ExtensionRef,
 ): Effect.Effect<boolean> =>
   Effect.gen(function* () {
-    if (sourceRefContentKey(accepted) !== sourceRefContentKey(ref)) return false;
+    if ((yield* observeSourceRefContentKey(accepted)) !== (yield* observeSourceRefContentKey(ref)))
+      return false;
     if (
       !sameDistribution(
         "distribution" in accepted ? accepted.distribution : undefined,
@@ -165,7 +166,8 @@ export const observeSatisfiedInstall = (args: {
   readonly force?: boolean;
   readonly declaration?: InstallDeclaration;
 }) =>
-  withWorkspaceReadView(
+  prepareWorkspaceRead(
+    "documents",
     Effect.gen(function* () {
       if (args.force === true || !refMaySettle(args.ref))
         return Option.none<ConfiguredExtensionObservation>();

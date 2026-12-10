@@ -33,7 +33,7 @@ import {
   SettingsWriter,
   type SettingsWriterService,
   type WorkspaceSettingsReadFailure,
-  withWorkspaceReadView,
+  prepareWorkspaceRead,
 } from "@agentxm/workspace-kernel/workspace-state";
 
 import * as FileSystem from "effect/FileSystem";
@@ -328,7 +328,6 @@ const settleDemotion = Effect.fn("Demote.prepare")(function* (request: DemoteReq
   const settings = yield* SettingsReader;
   const settingsWriter = yield* SettingsWriter;
   const path = yield* Path.Path;
-  const fs = yield* FileSystem.FileSystem;
   const parsed = yield* Effect.fromResult(parseFqn(request.fqn));
 
   if (isWorkspaceSourceLocator(request.source)) {
@@ -380,7 +379,7 @@ const settleDemotion = Effect.fn("Demote.prepare")(function* (request: DemoteReq
             }
             // The authored copy is what demotion gives up. Its absence is not
             // a failure: the acquired package is already authoritative.
-            yield* fs
+            yield* (yield* FileSystem.FileSystem)
               .remove(authoredDir, { recursive: true })
               .pipe(Effect.catch(() => Effect.void));
             return result;
@@ -415,7 +414,7 @@ const settleDemotion = Effect.fn("Demote.prepare")(function* (request: DemoteReq
     authoredPath: authoredDir,
     execution: yield* prepareExecutionCandidate(plan),
   } satisfies DemoteCandidate;
-}, withWorkspaceReadView);
+}, prepareWorkspaceRead("observations"));
 
 const prepareDemote: (
   request: DemoteRequest,

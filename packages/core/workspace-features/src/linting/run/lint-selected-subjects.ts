@@ -1,3 +1,6 @@
+import { workspaceQuery, workspaceScopeModel } from "@agentxm/workspace-kernel/workspace-state";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -23,15 +26,25 @@ import { packsSharedMembersDistributableRule } from "../catalog/workspace/packs-
  * This result does not claim that unrelated workspace subjects were linted or
  * that missing content was inspected.
  */
-export const lintSelectedSubjects = Effect.fn("LintSelectedSubjects")(function* (
-  args: BuildLintWorkspaceArgs & {
-    readonly subjects: ReadonlyArray<{ readonly type: ExtensionType; readonly name: string }>;
-  },
+type SelectedSubjectRequest = Omit<BuildLintWorkspaceArgs, "readModel"> & {
+  readonly subjects: ReadonlyArray<{ readonly type: ExtensionType; readonly name: string }>;
+};
+
+const evaluateSelectedSubjects = Effect.fn("LintSelectedSubjects")(function* (
+  args: SelectedSubjectRequest,
 ) {
+  const platform = { fs: yield* FileSystem.FileSystem, path: yield* Path.Path };
+  const readModel = yield* workspaceScopeModel({
+    scope: args.scope,
+    projectRoot: args.workspaceRoot,
+    userHome: args.userHome,
+  });
   const selected = new Set(args.subjects.map(({ type, name }) => `${type}:${name}`));
   const selectsSubject = (type: ExtensionType, name: string) => selected.has(`${type}:${name}`);
   const { rule, view, observedPackages } = yield* buildLintWorkspace({
     ...args,
+    platform,
+    readModel,
     selectsPackage: selectsSubject,
   });
   const config = lintConfigFromSettings(yield* rule.workspace.state.settings);
@@ -84,3 +97,10 @@ export const lintSelectedSubjects = Effect.fn("LintSelectedSubjects")(function* 
     inlineSubjects,
   };
 });
+
+/** Direct calls and embedded checks scope the explicitly supplied input to the same workspace execution. */
+export const lintSelectedSubjects = (args: SelectedSubjectRequest) =>
+  workspaceQuery(evaluateSelectedSubjects(args)).pipe(
+    Effect.provideService(FileSystem.FileSystem, args.platform.fs),
+    Effect.provideService(Path.Path, args.platform.path),
+  );

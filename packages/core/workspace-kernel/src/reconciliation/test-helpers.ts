@@ -5,6 +5,7 @@ import { AbsolutePathSchema } from "@agentxm/extension-model/unstable/path-types
 import { WorkspaceStateTest } from "../workspace-state/testing.js";
 import {
   SettingsWriter,
+  type SettingsWriterService,
   AcceptedResolutionWriter,
   SettingsWriteError,
   LockfileWriteError,
@@ -45,9 +46,9 @@ export const recipeWorkspace = (root: string, faults: RecipeWriteFaults = {}) =>
             );
           return {
             ...writer,
-            setEntry: (...args: Parameters<typeof writer.setEntry>) =>
+            setEntry: (type, name, entry, options) =>
               writer
-                .setEntry(...args)
+                .setEntry(type, name, entry, options)
                 .pipe(
                   Effect.andThen(
                     faults.setEntry === undefined ? Effect.void : inject(faults.setEntry()),
@@ -61,7 +62,7 @@ export const recipeWorkspace = (root: string, faults: RecipeWriteFaults = {}) =>
                     faults.removeEntry === undefined ? Effect.void : inject(faults.removeEntry()),
                   ),
                 ),
-          };
+          } satisfies SettingsWriterService;
         }),
       ),
       Layer.effect(

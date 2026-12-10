@@ -40,6 +40,8 @@ const FileEvidence = Schema.Struct({
   contentDigest: Schema.NonEmptyString,
   tests: count,
   passed: count,
+  /** Individually asserted outcomes for consumers that need a particular case, including table rows. */
+  passedCases: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
   failed: count,
   skipped: count,
   pending: count,
@@ -54,6 +56,7 @@ const EvidenceRunSchema = Schema.Struct({
   finishedAt: Schema.NonEmptyString,
   inputs: InputSnapshot,
   inputsStable: Schema.Boolean,
+  functionCoverageDigest: Schema.optionalKey(Schema.NonEmptyString),
   environment: Schema.Struct({
     node: Schema.NonEmptyString,
     platform: Schema.NonEmptyString,

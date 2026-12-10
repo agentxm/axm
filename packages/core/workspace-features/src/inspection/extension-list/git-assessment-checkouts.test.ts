@@ -113,6 +113,19 @@ const acceptedEntry = (repository: ServedSkillRepository, accepted: AcceptedGitS
 const assessGitSkills = (entries: Readonly<Record<string, AcceptedGitSkill>>) =>
   Effect.gen(function* () {
     const repository = yield* serveSkillRepository;
+    const filesystem = yield* FileSystem.FileSystem;
+    const checkouts: string[] = [];
+    const measured = FileSystem.make({
+      ...filesystem,
+      makeTempDirectory: (options) =>
+        filesystem.makeTempDirectory(options).pipe(
+          Effect.tap((directory) =>
+            Effect.sync(() => {
+              if (options?.prefix === "axm-source-discovery-") checkouts.push(directory);
+            }),
+          ),
+        ),
+    });
     const workspace = WorkspaceCatalogLive.pipe(
       Layer.provideMerge(CodingAgentRepositoryLive),
       Layer.provideMerge(
@@ -144,7 +157,7 @@ const assessGitSkills = (entries: Readonly<Record<string, AcceptedGitSkill>>) =>
             ArtifactHttpClient,
             HttpClient.make(() => Effect.die("Unexpected HTTP artifact request")),
           ),
-          Layer.succeed(FileSystem.FileSystem, yield* FileSystem.FileSystem),
+          Layer.succeed(FileSystem.FileSystem, measured),
           Layer.succeed(Path.Path, yield* Path.Path),
         ),
       ),
@@ -159,9 +172,12 @@ const assessGitSkills = (entries: Readonly<Record<string, AcceptedGitSkill>>) =>
       assessment: { state: "not-checked" },
     }));
     const assessed = yield* Effect.scoped(assessExtensionListItems(items, "outdated")).pipe(
+      Effect.provideService(FileSystem.FileSystem, measured),
       Effect.provide(Layer.mergeAll(workspace, sources, FetchHttpClient.layer, NodeServices.layer)),
     );
     return {
+      checkouts: checkouts.length,
+      retained: checkouts.filter((directory) => fs.existsSync(directory)),
       states: Object.fromEntries(
         assessed.map((item) => [
           item.name,
@@ -179,8 +195,11 @@ describe("list --outdated Git checkouts", () => {
       const outcome = yield* assessGitSkills({
         alpha: { name: "alpha", revision: "other", resolvedFrom: "main" },
         beta: { name: "beta", revision: "main", resolvedFrom: "main" },
+        gamma: { name: "gamma", revision: "main", resolvedFrom: "main" },
       });
-      expect(outcome.states).toEqual({ alpha: "changed", beta: "current" });
+      expect(outcome.states).toEqual({ alpha: "changed", beta: "current", gamma: "current" });
+      expect(outcome.checkouts).toBe(2);
+      expect(outcome.retained).toEqual([]);
     }),
   );
 
@@ -192,6 +211,8 @@ describe("list --outdated Git checkouts", () => {
       });
       expect(outcome.states["gamma"]).toBe("current");
       expect(outcome.states["alpha"]).toMatch(/^unknown: /);
+      expect(outcome.checkouts).toBe(2);
+      expect(outcome.retained).toEqual([]);
     }),
   );
 });

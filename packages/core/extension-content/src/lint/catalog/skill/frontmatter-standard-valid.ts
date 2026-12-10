@@ -10,8 +10,7 @@
 
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
-import YAML from "yaml";
-import { findFrontmatterBoundaries } from "../../../content/frontmatter.js";
+import { findFrontmatterBoundaries, readFrontmatterYaml } from "../../../content/frontmatter.js";
 import { validateSkillFrontmatter } from "../../../content/skill-content.js";
 import type { SkillRuleContext } from "../../context.js";
 import type { AdvisoryFinding, AdvisoryRule } from "../../rule.js";
@@ -19,17 +18,6 @@ import type { AdvisoryFinding, AdvisoryRule } from "../../rule.js";
 const RULE_ID = "skill/frontmatter-standard-valid";
 const SKILL_MD = "SKILL.md";
 const decoder = new TextDecoder("utf-8", { fatal: false, ignoreBOM: true });
-
-const parseFrontmatterMapping = (content: string): unknown | undefined => {
-  const boundaries = findFrontmatterBoundaries(content);
-  if (boundaries === undefined) return undefined;
-  try {
-    const parsed: unknown = YAML.parse(content.slice(boundaries.yamlStart, boundaries.yamlEnd));
-    return Predicate.isObject(parsed) ? parsed : undefined;
-  } catch {
-    return undefined;
-  }
-};
 
 const finding = (message: string): AdvisoryFinding => ({
   kind: "advisory",
@@ -54,9 +42,11 @@ export const frontmatterStandardValidRule: AdvisoryRule<SkillRuleContext> = {
         Effect.catch(() => Effect.succeed(undefined)),
       );
       if (content === undefined) return [];
-      const parsed = parseFrontmatterMapping(content);
-      if (parsed === undefined) return [];
-      const validation = validateSkillFrontmatter(parsed, context.subject.expectedName);
+      const bounds = findFrontmatterBoundaries(content);
+      if (bounds === undefined) return [];
+      const parsed = yield* readFrontmatterYaml(content.slice(bounds.yamlStart, bounds.yamlEnd));
+      if (!parsed.ok || !Predicate.isObject(parsed.value)) return [];
+      const validation = validateSkillFrontmatter(parsed.value, context.subject.expectedName);
       return validation.valid ? [] : validation.errors.map(finding);
     }),
 };

@@ -11,7 +11,8 @@
  * read or transition it.
  */
 
-import type { PathState } from "./path-state.js";
+import type * as FileSystem from "effect/FileSystem";
+import type { ObserveFileDigest, PathState } from "./path-state.js";
 import type { WorkspaceRecoveryEntry } from "./errors.js";
 
 interface RetiredEntry {
@@ -19,6 +20,7 @@ interface RetiredEntry {
   readonly backup: string;
   readonly original: PathState;
   readonly storeIdentity: string;
+  readonly digests?: { readonly fs: FileSystem.FileSystem; readonly read: ObserveFileDigest };
 }
 
 /** One pre-mutation preimage of a protected path, keyed to its owning closure. */
@@ -38,7 +40,13 @@ export type Snapshot = {
   readonly retirements?: ReadonlyArray<RetiredEntry>;
 } & (
   | { readonly target: string; readonly state: "absent" }
-  | { readonly target: string; readonly state: "copied"; readonly backup: string }
+  | {
+      readonly target: string;
+      readonly state: "copied";
+      readonly backup: string;
+      /** This exact ordinary file supplied a strongly versioned binary preimage. */
+      readonly versionedFile?: true;
+    }
   | { readonly target: string; readonly state: "symlink"; readonly linkTarget: string }
 );
 

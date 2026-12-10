@@ -5,7 +5,7 @@ import * as Semver from "semver";
 import type { GitRemoteRefs } from "@agentxm/workspace-kernel/sources";
 
 export type GitSelectorAssessment =
-  | { readonly kind: "branch" }
+  | { readonly kind: "branch"; readonly commit: string }
   | { readonly kind: "tag"; readonly newerTag?: string }
   | { readonly kind: "commit" }
   | { readonly kind: "unknown" };
@@ -24,13 +24,18 @@ const newerSemanticTag = (selector: string, tags: ReadonlyArray<string>): string
 
 /** Branches advance; advertised tags and commit selectors remain pinned. */
 export const assessGitSelector = (
-  selector: string,
+  selector: string | undefined,
   remote: GitRemoteRefs,
 ): GitSelectorAssessment => {
+  if (selector === undefined)
+    return remote.head === undefined
+      ? { kind: "unknown" }
+      : { kind: "branch", commit: remote.head };
   if (remote.tags.includes(selector)) {
     const newerTag = newerSemanticTag(selector, remote.tags);
     return { kind: "tag", ...(newerTag === undefined ? {} : { newerTag }) };
   }
-  if (remote.branches.includes(selector)) return { kind: "branch" };
+  const commit = Object.hasOwn(remote.branches, selector) ? remote.branches[selector] : undefined;
+  if (commit !== undefined) return { kind: "branch", commit };
   return /^[a-f0-9]{40}$/iu.test(selector) ? { kind: "commit" } : { kind: "unknown" };
 };

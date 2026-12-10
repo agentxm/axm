@@ -7,6 +7,7 @@ import {
   LockfileReader,
   readOtherScopeState,
   WorkspaceLocation,
+  workspaceQuery,
 } from "@agentxm/workspace-kernel/workspace-state";
 
 import type { KnowledgeConceptCapabilitiesOutput } from "../documents.js";
@@ -58,4 +59,4 @@ export const reportKnowledgeDiscoveryCapabilities = Effect.fnUntraced(function* 
       scopeCollisions,
     } satisfies KnowledgeConceptCapabilitiesOutput,
   } as const;
-});
+}, workspaceQuery);

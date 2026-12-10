@@ -1,4 +1,3 @@
-import { annotateWork, withWork } from "@agentxm/host-primitives/work-observation";
 import * as Effect from "effect/Effect";
 /**
  * Evidence-bearing queries over one desired-state evaluation.
@@ -11,7 +10,7 @@ import * as Effect from "effect/Effect";
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as crypto from "node:crypto";
+import { makeSelectedSourceHash } from "./rendered-files.js";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions/common";
 import type {
   DesiredExtensionNode,
@@ -19,6 +18,8 @@ import type {
   DesiredStateGraph,
   DesiredStateProblem,
 } from "./desired-state-graph.js";
+
+const desiredStateHash = makeSelectedSourceHash("axm.hash.desired-state");
 
 /** What one problem is about: a configured Pack, or one desired extension. */
 export type DesiredProblemSubject =
@@ -180,12 +181,5 @@ export const desiredStateIdentity = (graph: DesiredStateGraph): Effect.Effect<st
       },
       (key, value: unknown) => (key === "detail" ? undefined : value),
     );
-    const digest = yield* Effect.sync(() =>
-      crypto.createHash("sha256").update(input).digest("hex"),
-    );
-    yield* annotateWork({
-      "axm.work.count": 1,
-      "axm.work.bytes": Buffer.byteLength(input),
-    });
-    return digest;
-  }).pipe((effect) => withWork("axm.hash.desired-state", effect));
+    return yield* desiredStateHash(input);
+  });

@@ -15,6 +15,8 @@ import { extensionRefLifecycleWarnings } from "@agentxm/workspace-kernel/resolut
 import {
   DesiredStateReader,
   SettingsReader,
+  prepareWorkspaceRead,
+  runWorkspaceTransaction,
   WorkspaceLocation,
   desiredStateProblemText,
   effectiveDesiredConstraint,
@@ -23,7 +25,6 @@ import {
   type DesiredStateGraph,
 } from "@agentxm/workspace-kernel/workspace-state";
 
-import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -37,7 +38,6 @@ import {
   type ResolveInstallRequirements,
 } from "@agentxm/workspace-kernel/reconciliation";
 import { installMcpServer } from "../../install/install-operation.js";
-import { materializeRegistryPackage } from "@agentxm/workspace-kernel/acquisition";
 import { fromFileLocation } from "@agentxm/host-primitives";
 import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-files";
 import {
@@ -65,6 +65,7 @@ import type { McpServerExtensionRef } from "@agentxm/extension-model/unstable/ex
 import type { Source } from "@agentxm/extension-model/unstable/sources/types";
 import type { VersionRange } from "@agentxm/extension-model/unstable/version-constraints";
 import {
+  readPackageForPlanning,
   SourceHostProviders,
   resolveSource,
   parseRegistryInstallTarget,
@@ -557,295 +558,277 @@ export const finalizeMcpServerInstallIntent: (
 /** The closure a settled MCP intent becomes. */
 export const planMcpServerInstall: (
   intent: McpServerInstallIntent,
-) => Effect.Effect<Plan<InstallStepRequirements>, OperationRefused, InstallStepRequirements> =
-  Effect.fnUntraced(function* (intent: McpServerInstallIntent) {
-    const location = yield* WorkspaceLocation;
-    const settings = yield* SettingsReader;
-    // A user-scope workspace can only hold an MCP configuration when every
-    // configured agent has a user-scope MCP config target to write into.
-    if (location.scope === "user") {
-      const configuredAgents = yield* settings.configuredAgents.pipe(
-        Effect.mapError((cause) =>
-          installRefused({
-            category: "internal",
-            detail: "Configured agents could not be read",
-            cause,
-          }),
-        ),
-      );
-      const refused = configuredAgents.flatMap((agentId) => {
-        const capability = configuredMcpCapability(agentId);
-        if (capability === undefined) {
-          return [`${agentId}: no MCP config support`];
-        }
-        return declaredMcpWriterTargets(capability).some(
-          ({ target }) => target.scope === location.scope,
-        )
-          ? []
-          : [`${agentId}: no ${location.scope} MCP config target`];
-      });
-      if (refused.length > 0) {
-        return yield* installRefused({
-          category: "validation",
-          detail: `Cannot install MCP servers for this user with the configured agent locations: ${refused.join("; ")}`,
-        });
+) => Effect.Effect<
+  Plan<InstallStepRequirements>,
+  OperationRefused,
+  InstallStepRequirements | SourceHostProviders
+> = Effect.fnUntraced(function* (intent: McpServerInstallIntent) {
+  const location = yield* WorkspaceLocation;
+  const settings = yield* SettingsReader;
+  // A user-scope workspace can only hold an MCP configuration when every
+  // configured agent has a user-scope MCP config target to write into.
+  if (location.scope === "user") {
+    const configuredAgents = yield* settings.configuredAgents.pipe(
+      Effect.mapError((cause) =>
+        installRefused({
+          category: "internal",
+          detail: "Configured agents could not be read",
+          cause,
+        }),
+      ),
+    );
+    const refused = configuredAgents.flatMap((agentId) => {
+      const capability = configuredMcpCapability(agentId);
+      if (capability === undefined) {
+        return [`${agentId}: no MCP config support`];
       }
+      return declaredMcpWriterTargets(capability).some(
+        ({ target }) => target.scope === location.scope,
+      )
+        ? []
+        : [`${agentId}: no ${location.scope} MCP config target`];
+    });
+    if (refused.length > 0) {
+      return yield* installRefused({
+        category: "validation",
+        detail: `Cannot install MCP servers for this user with the configured agent locations: ${refused.join("; ")}`,
+      });
     }
+  }
 
-    const preferences = yield* Effect.scoped(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const ref = intent.ref;
-        // Inspect verified package bytes outside the workspace. A fresh install
-        // has no canonical manifest for the usual projection inspection to read.
-        const manifestPath =
-          ref.refType === "registry"
-            ? yield* Effect.gen(function* () {
-                const scratch = yield* fs.makeTempDirectoryScoped({ prefix: "axm-mcp-preflight-" });
-                return yield* materializeRegistryPackage({
-                  baseDir: scratch,
-                  destinationPath: path.join(scratch, "package"),
-                  sourceLocation: ref.source.location,
-                  owner: ref.owner,
-                  type: "mcp-server",
-                  name: ref.name,
-                  version: ref.version,
-                  integrity: ref.integrity,
-                  publisherBindingId: ref.publisherBindingId,
-                  lifecycleWarnings: extensionRefLifecycleWarnings(ref),
-                  messages: {
-                    integrityMismatchDetail: `Integrity mismatch for ${ref.name}@${ref.version}`,
-                  },
-                });
-              })
-            : fromFileLocation(ref.location);
-        const nativeComponent =
-          ref.refType === "local" || ref.refType === "git-hosted" ? ref.nativeComponent : undefined;
-        if (nativeComponent !== undefined) {
-          if (
-            intent.distributionId !== undefined ||
-            (intent.bindingRequests?.length ?? 0) > 0 ||
-            intent.nativeOauth === true
-          )
-            return yield* installRefused({
-              category: "validation",
-              detail:
-                "Plugin MCP connections retain their upstream declaration; Registry distribution, binding and authentication overrides are unsupported",
-            });
-          const definition = yield* readPluginMcpDefinition(manifestPath, nativeComponent);
-          const entries = yield* settings.entries("mcp-server");
-          const entry = entries[intent.localName];
-          yield* validatePluginMcpServerTargets({
-            nativeDirectoryInputs: location.nativeDirectoryInputs,
-
-            workspaceRoot: location.baseDir,
-            definition,
-            source: printSourceParams(ref.source),
-            ...(entry?.distribution === undefined ? {} : { distribution: entry?.distribution }),
-            ...(entry?.bindings === undefined ? {} : { bindings: entry?.bindings }),
-            ...(entry?.auth === undefined ? {} : { auth: entry?.auth }),
-            agentIds: yield* settings.configuredAgents,
-            scope: location.scope,
-            serverName: intent.localName,
-            enabled: entries[intent.localName]?.enabled ?? true,
-          }).pipe(
-            Effect.mapError((cause) =>
-              installRefused({
-                category: "conflict",
-                detail: kernelFailureToStepFailure(cause).detail,
-                cause,
-              }),
-            ),
-          );
-          return {};
-        }
-        const manifest = yield* decodeMcpServerManifestAt(
-          path.join(manifestPath, manifestFilenameForType("mcp-server")),
-        ).pipe(
-          Effect.mapError((cause) =>
-            installRefused({
-              category: "validation",
-              detail: `Cannot read MCP manifest for ${intent.localName}: ${kernelFailureToStepFailure(cause).detail}`,
-              cause,
-            }),
-          ),
-        );
+  const preferences = yield* Effect.scoped(
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const ref = intent.ref;
+      // Acquisition owns temporary package files. Inspecting a Registry
+      // package does not change any input of the active workspace decision.
+      const manifestPath =
+        ref.refType === "registry"
+          ? yield* readPackageForPlanning(yield* SourceHostProviders, ref)
+          : fromFileLocation(ref.location);
+      const nativeComponent =
+        ref.refType === "local" || ref.refType === "git-hosted" ? ref.nativeComponent : undefined;
+      if (nativeComponent !== undefined) {
+        if (
+          intent.distributionId !== undefined ||
+          (intent.bindingRequests?.length ?? 0) > 0 ||
+          intent.nativeOauth === true
+        )
+          return yield* installRefused({
+            category: "validation",
+            detail:
+              "Plugin MCP connections retain their upstream declaration; Registry distribution, binding and authentication overrides are unsupported",
+          });
+        const definition = yield* readPluginMcpDefinition(manifestPath, nativeComponent);
         const entries = yield* settings.entries("mcp-server");
         const entry = entries[intent.localName];
-        const selection = selectMcpDistribution({
-          manifest,
-          selector: intent.distributionId === undefined ? entry?.distribution : undefined,
-          id: intent.distributionId,
-          allowUnambiguous: intent.authorizeSelection === true,
-        });
-        if (selection._tag === "blocked")
-          return yield* installRefused({ category: "validation", detail: selection.reason });
-        const bindings = yield* applyBindingRequests(
-          selection.candidate,
-          entry?.bindings ?? [],
-          intent.bindingRequests ?? [],
-        );
-        const auth = intent.nativeOauth === true ? { type: "native-oauth" as const } : entry?.auth;
-        const preferences = {
-          distribution: selection.candidate.selector,
-          bindings,
-          ...(auth === undefined ? {} : { auth }),
-        };
-        const graph = yield* (yield* DesiredStateReader).graph();
-        const closure = graph.mcpSourceClosures.find((candidate) =>
-          McpSourceKey.equals(candidate.key, intent.sourceKey),
-        );
-        for (const name of closure?.localNames ?? []) {
-          if (name === intent.localName) continue;
-          const preference =
-            entries[name] ??
-            graph.nodes.find((node) => node.type === "mcp-server" && node.name === name)
-              ?.preference;
-          const resolution = resolveMcpInvocation({
-            manifest,
-            distribution: preference?.distribution,
-            bindings: preference?.bindings,
-            auth: preference?.auth,
-          });
-          if (resolution._tag === "blocked")
-            return yield* installRefused({
-              category: "validation",
-              detail: `Shared MCP alias ${name} blocks the source update: ${resolution.reason}`,
-            });
-        }
-        yield* validateManifestMcpServerTargets({
+        yield* validatePluginMcpServerTargets({
           nativeDirectoryInputs: location.nativeDirectoryInputs,
 
           workspaceRoot: location.baseDir,
-          manifest,
+          definition,
+          source: printSourceParams(ref.source),
+          ...(entry?.distribution === undefined ? {} : { distribution: entry?.distribution }),
+          ...(entry?.bindings === undefined ? {} : { bindings: entry?.bindings }),
+          ...(entry?.auth === undefined ? {} : { auth: entry?.auth }),
           agentIds: yield* settings.configuredAgents,
           scope: location.scope,
           serverName: intent.localName,
-          ...preferences,
           enabled: entries[intent.localName]?.enabled ?? true,
         }).pipe(
           Effect.mapError((cause) =>
             installRefused({
               category: "conflict",
               detail: kernelFailureToStepFailure(cause).detail,
-              recover:
-                "Use an MCP package whose transport and symbolic inputs are supported by every configured reader of the shared target.",
               cause,
             }),
           ),
         );
-        return preferences;
-      }),
-    ).pipe(
-      Effect.mapError((cause) =>
-        cause instanceof OperationRefused
-          ? cause
-          : installRefused({
-              category: "validation",
-              detail: `Cannot inspect MCP package ${intent.localName}`,
-              cause,
-            }),
-      ),
-    );
+        return {};
+      }
+      const manifest = yield* decodeMcpServerManifestAt(
+        path.join(manifestPath, manifestFilenameForType("mcp-server")),
+      ).pipe(
+        Effect.mapError((cause) =>
+          installRefused({
+            category: "validation",
+            detail: `Cannot read MCP manifest for ${intent.localName}: ${kernelFailureToStepFailure(cause).detail}`,
+            cause,
+          }),
+        ),
+      );
+      const entries = yield* settings.entries("mcp-server");
+      const entry = entries[intent.localName];
+      const selection = selectMcpDistribution({
+        manifest,
+        selector: intent.distributionId === undefined ? entry?.distribution : undefined,
+        id: intent.distributionId,
+        allowUnambiguous: intent.authorizeSelection === true,
+      });
+      if (selection._tag === "blocked")
+        return yield* installRefused({ category: "validation", detail: selection.reason });
+      const bindings = yield* applyBindingRequests(
+        selection.candidate,
+        entry?.bindings ?? [],
+        intent.bindingRequests ?? [],
+      );
+      const auth = intent.nativeOauth === true ? { type: "native-oauth" as const } : entry?.auth;
+      const preferences = {
+        distribution: selection.candidate.selector,
+        bindings,
+        ...(auth === undefined ? {} : { auth }),
+      };
+      const graph = yield* (yield* DesiredStateReader).graph();
+      const closure = graph.mcpSourceClosures.find((candidate) =>
+        McpSourceKey.equals(candidate.key, intent.sourceKey),
+      );
+      for (const name of closure?.localNames ?? []) {
+        if (name === intent.localName) continue;
+        const preference =
+          entries[name] ??
+          graph.nodes.find((node) => node.type === "mcp-server" && node.name === name)?.preference;
+        const resolution = resolveMcpInvocation({
+          manifest,
+          distribution: preference?.distribution,
+          bindings: preference?.bindings,
+          auth: preference?.auth,
+        });
+        if (resolution._tag === "blocked")
+          return yield* installRefused({
+            category: "validation",
+            detail: `Shared MCP alias ${name} blocks the source update: ${resolution.reason}`,
+          });
+      }
+      yield* validateManifestMcpServerTargets({
+        nativeDirectoryInputs: location.nativeDirectoryInputs,
 
-    const sourceBinding = {
-      extensionType: "mcp-server",
-      target: intent.localName,
-      ref: intent.ref,
-    } satisfies SourceBindingProposal;
-    const registryBinding: RegistryBindingProposal | undefined =
-      intent.ref.refType === "registry"
-        ? {
-            extensionType: "mcp-server",
-            target: intent.localName,
-            owner: intent.ref.owner,
-            packageName: intent.ref.name,
-            version: intent.ref.version,
-            publisherBindingId: intent.ref.publisherBindingId,
-          }
-        : undefined;
-    const lifecycleWarnings = extensionRefLifecycleWarnings(intent.ref);
-    const registryLifecycle = extensionRefRegistryLifecycle(intent.ref);
-    const currentGraph = yield* (yield* DesiredStateReader).graph().pipe(
-      Effect.mapError((cause) =>
-        installRefused({
-          category: "validation",
-          detail: "Cannot establish affected MCP connections",
-          cause,
-        }),
-      ),
-    );
-    const entries = yield* settings.entries("mcp-server").pipe(
-      Effect.mapError((cause) =>
-        installRefused({
-          category: "validation",
-          detail: "Cannot read affected MCP connections",
-          cause,
-        }),
-      ),
-    );
-    const sourceClosure = currentGraph.mcpSourceClosures.find((candidate) =>
-      McpSourceKey.equals(candidate.key, intent.sourceKey),
-    );
-    const activeNames = [
-      ...new Set([intent.localName, ...(sourceClosure?.localNames ?? [])]),
-    ].filter((name) =>
+        workspaceRoot: location.baseDir,
+        manifest,
+        agentIds: yield* settings.configuredAgents,
+        scope: location.scope,
+        serverName: intent.localName,
+        ...preferences,
+        enabled: entries[intent.localName]?.enabled ?? true,
+      }).pipe(
+        Effect.mapError((cause) =>
+          installRefused({
+            category: "conflict",
+            detail: kernelFailureToStepFailure(cause).detail,
+            recover:
+              "Use an MCP package whose transport and symbolic inputs are supported by every configured reader of the shared target.",
+            cause,
+          }),
+        ),
+      );
+      return preferences;
+    }),
+  ).pipe(
+    Effect.mapError((cause) =>
+      cause instanceof OperationRefused
+        ? cause
+        : installRefused({
+            category: "validation",
+            detail: `Cannot inspect MCP package ${intent.localName}`,
+            cause,
+          }),
+    ),
+  );
+
+  const sourceBinding = {
+    extensionType: "mcp-server",
+    target: intent.localName,
+    ref: intent.ref,
+  } satisfies SourceBindingProposal;
+  const registryBinding: RegistryBindingProposal | undefined =
+    intent.ref.refType === "registry"
+      ? {
+          extensionType: "mcp-server",
+          target: intent.localName,
+          owner: intent.ref.owner,
+          packageName: intent.ref.name,
+          version: intent.ref.version,
+          publisherBindingId: intent.ref.publisherBindingId,
+        }
+      : undefined;
+  const lifecycleWarnings = extensionRefLifecycleWarnings(intent.ref);
+  const registryLifecycle = extensionRefRegistryLifecycle(intent.ref);
+  const currentGraph = yield* (yield* DesiredStateReader).graph().pipe(
+    Effect.mapError((cause) =>
+      installRefused({
+        category: "validation",
+        detail: "Cannot establish affected MCP connections",
+        cause,
+      }),
+    ),
+  );
+  const entries = yield* settings.entries("mcp-server").pipe(
+    Effect.mapError((cause) =>
+      installRefused({
+        category: "validation",
+        detail: "Cannot read affected MCP connections",
+        cause,
+      }),
+    ),
+  );
+  const sourceClosure = currentGraph.mcpSourceClosures.find((candidate) =>
+    McpSourceKey.equals(candidate.key, intent.sourceKey),
+  );
+  const activeNames = [...new Set([intent.localName, ...(sourceClosure?.localNames ?? [])])].filter(
+    (name) =>
       name === intent.localName
         ? entries[name]?.enabled !== false
         : currentGraph.nodes.some(
             (node) => node.type === "mcp-server" && node.name === name && node.enabled,
           ),
-    );
-    const exposureRefs =
-      intent.ref.refType === "workspace"
-        ? []
-        : activeNames.map((name) => ({
-            ...intent.ref,
-            server: { ...intent.ref.server, name: ExtensionNameSchema.make(name) },
-          }));
-    const executionPreferences = activeNames.map((name) => {
-      const preference:
-        | Pick<Parameters<typeof resolveMcpInvocation>[0], "distribution" | "bindings" | "auth">
-        | undefined = name === intent.localName ? preferences : entries[name];
-      return {
-        type: "mcp-server" as const,
-        name,
-        ...(preference?.distribution === undefined
-          ? {}
-          : { distribution: preference.distribution }),
-        ...(preference?.bindings === undefined ? {} : { bindings: preference.bindings }),
-        ...(preference?.auth === undefined ? {} : { auth: preference.auth }),
-      };
-    });
-
+  );
+  const exposureRefs =
+    intent.ref.refType === "workspace"
+      ? []
+      : activeNames.map((name) => ({
+          ...intent.ref,
+          server: { ...intent.ref.server, name: ExtensionNameSchema.make(name) },
+        }));
+  const executionPreferences = activeNames.map((name) => {
+    const preference:
+      | Pick<Parameters<typeof resolveMcpInvocation>[0], "distribution" | "bindings" | "auth">
+      | undefined = name === intent.localName ? preferences : entries[name];
     return {
-      _tag: "Plan",
-      name: "Install MCP server",
-      description: Option.some(`Install MCP server ${intent.localName}`),
-      presentation: operationPresentation(
-        { imperative: "install", past: "Installed", gerund: "Installing" },
-        "mcp-server",
-      ),
-      jobs: [
-        {
-          concurrency: 1,
-          steps: [
-            {
-              key: `mcp-server:${intent.localName}`,
-              label: intent.localName,
-              ...(lifecycleWarnings.length === 0
-                ? { readiness: "ready" as const }
-                : { readiness: "warn" as const, warnMessage: lifecycleWarnings.join("; ") }),
-              sourceBinding,
-              executionPreferences,
-              exposureRefs,
-              ...(intent.ref.refType === "local"
-                ? { materialPaths: [fromFileLocation(intent.ref.location)] }
-                : {}),
-              ...(registryBinding === undefined ? {} : { registryBinding }),
-              ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
-              run: installMcpServer({
+      type: "mcp-server" as const,
+      name,
+      ...(preference?.distribution === undefined ? {} : { distribution: preference.distribution }),
+      ...(preference?.bindings === undefined ? {} : { bindings: preference.bindings }),
+      ...(preference?.auth === undefined ? {} : { auth: preference.auth }),
+    };
+  });
+
+  return {
+    _tag: "Plan",
+    name: "Install MCP server",
+    description: Option.some(`Install MCP server ${intent.localName}`),
+    presentation: operationPresentation(
+      { imperative: "install", past: "Installed", gerund: "Installing" },
+      "mcp-server",
+    ),
+    jobs: [
+      {
+        concurrency: 1,
+        steps: [
+          {
+            key: `mcp-server:${intent.localName}`,
+            label: intent.localName,
+            ...(lifecycleWarnings.length === 0
+              ? { readiness: "ready" as const }
+              : { readiness: "warn" as const, warnMessage: lifecycleWarnings.join("; ") }),
+            sourceBinding,
+            executionPreferences,
+            exposureRefs,
+            ...(intent.ref.refType === "local"
+              ? { materialPaths: [fromFileLocation(intent.ref.location)] }
+              : {}),
+            ...(registryBinding === undefined ? {} : { registryBinding }),
+            ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
+            run: runWorkspaceTransaction({
+              transition: installMcpServer({
                 name: "install-mcp-server",
                 args: {
                   ref: intent.ref,
@@ -856,10 +839,12 @@ export const planMcpServerInstall: (
                   declaration: { name: intent.localName, versionRange: intent.versionRange },
                   ...preferences,
                 },
-              }).pipe(Effect.mapError(kernelFailureToStepFailure)),
-            },
-          ],
-        },
-      ],
-    } satisfies Plan<InstallStepRequirements>;
-  });
+              }),
+              validate: () => Effect.void,
+            }).pipe(Effect.mapError(kernelFailureToStepFailure)),
+          },
+        ],
+      },
+    ],
+  } satisfies Plan<InstallStepRequirements>;
+}, prepareWorkspaceRead("documents"));

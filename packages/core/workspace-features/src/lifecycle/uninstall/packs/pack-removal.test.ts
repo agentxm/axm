@@ -3,6 +3,7 @@ import * as nodePath from "node:path";
 
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Tracer from "effect/Tracer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach } from "vitest";
 
@@ -14,6 +15,7 @@ import { DisableExtension } from "../../activation/set-activation.js";
 import { readSettings } from "../../install/test-helpers.js";
 import {
   applyInstallAcceptingExecutionChanges,
+  fileRegistryPackagePath,
   installRequest,
   makeInstallWorld,
   type InstallWorld,
@@ -128,6 +130,60 @@ describe("pack removal", () => {
             const result = yield* removePack("toolkit");
             expect(deriveOperationOutcome(result), JSON.stringify(result)).toBe("applied");
             expect(workspace.readFile(".claude/settings.json")).not.toContain("guard/src/");
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+
+  it.effect.each([false, true])(
+    "checks native use of the admitted Pack immediately before retirement, registration added: %s",
+    (addReference) => {
+      const { workspace, registry } = world();
+      registry.writePack("toolkit", [{ version: "1.0.0", dependencies: {} }]);
+      const root = fileRegistryPackagePath(registry, "packs", "toolkit");
+      const native = JSON.stringify({
+        mcpServers: { external: { command: nodePath.join(workspace.root, root, "tool") } },
+      });
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            yield* installPack("@acme/packs/toolkit");
+            const manifest = workspace.readFile(nodePath.join(root, "pack.json"));
+            const stages: string[] = [];
+            const tracer = Tracer.make({
+              span(options) {
+                if (
+                  options.name === "PackManager.prepareUninstall" ||
+                  options.name === "PackManager.materializeUninstall"
+                ) {
+                  stages.push(options.name);
+                  if (addReference && options.name === "PackManager.materializeUninstall")
+                    workspace.writeFile(".mcp.json", native);
+                }
+                return new Tracer.NativeSpan(options);
+              },
+            });
+            const resolution = yield* removePack("toolkit").pipe(
+              Effect.withTracer(tracer),
+              Effect.withTracerEnabled(true),
+            );
+            expect(stages).toEqual([
+              "PackManager.prepareUninstall",
+              "PackManager.materializeUninstall",
+            ]);
+            if (addReference) {
+              expect(JSON.stringify(resolution)).toContain(
+                "native registrations still reference it",
+              );
+              expect(workspace.readFile(nodePath.join(root, "pack.json"))).toBe(manifest);
+              expect(workspace.readFile(".mcp.json")).toBe(native);
+              expect(workspace.readFile("axm.lock")).toContain("toolkit");
+            } else {
+              expect(deriveOperationOutcome(resolution)).toBe("applied");
+              expect(fs.existsSync(nodePath.join(workspace.root, root))).toBe(false);
+              expect(workspace.readFile("axm.lock")).not.toContain("toolkit");
+            }
           }),
         )
         .pipe(Effect.provide(NodeServices.layer));

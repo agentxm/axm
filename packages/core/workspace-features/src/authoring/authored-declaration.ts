@@ -19,9 +19,16 @@ import type {
 
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
+import {
+  resolveWorkspaceExtensionRef,
+  WorkspaceLocation,
+} from "@agentxm/workspace-kernel/workspace-state";
+import { authoringRefused } from "./errors.js";
 
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions";
 import {
+  type ExtensionTarget,
   type AcceptedResolutionWriterService,
   type DesiredStateWriterService,
   type SettingsReaderService,
@@ -150,3 +157,45 @@ export const authoredDeclaration = (
     retireExternalResolution: ports.accepted.removeAccepted(type, name),
   };
 };
+
+type ResolvedWorkspacePackage = Effect.Success<ReturnType<typeof resolveWorkspaceExtensionRef>>;
+
+function hasPackageType<T extends ExtensionType>(
+  ref: ResolvedWorkspacePackage,
+  expected: T,
+): ref is Extract<ResolvedWorkspacePackage, { readonly type: T }> {
+  return ref.type === expected;
+}
+
+/** Read the exact scaffolded package under admission, independently of its activation. */
+export const authoredPackageSelection =
+  (identity: NonNullable<Parameters<typeof resolveWorkspaceExtensionRef>[0]["staticPackage"]>) =>
+  <Target extends ExtensionTarget>(target: Target) => ({
+    target,
+    readDeclaredPackage: Effect.gen(function* () {
+      const type = target.type;
+      const workspace = yield* WorkspaceLocation;
+      const ref = yield* resolveWorkspaceExtensionRef({
+        settingsName: identity.name,
+        source: "workspace",
+        expectedType: type,
+        layout: yield* Ref.get(workspace.layout),
+        scope: workspace.scope,
+        staticPackage: identity,
+      }).pipe(
+        Effect.mapError((cause) =>
+          authoringRefused({
+            category: "validation",
+            detail: `The authored ${type} package could not be read from ${identity.root}`,
+            cause,
+          }),
+        ),
+      );
+      if (!hasPackageType<Target["type"]>(ref, type))
+        return yield* authoringRefused({
+          category: "validation",
+          detail: `Expected a ${type} package at ${identity.root}`,
+        });
+      return ref;
+    }),
+  });

@@ -5,7 +5,7 @@ import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import { pathsOverlap, resolveNativeEntry } from "../../locations/index.js";
-import { acquiredDirectoryForRef, sourceRefContentKey } from "../../acquisition/index.js";
+import { acquiredDirectoryForRef, observeSourceRefContentKey } from "../../acquisition/index.js";
 import { fromFileLocation } from "@agentxm/host-primitives";
 import { StepFailure } from "../../operations/index.js";
 import {
@@ -69,7 +69,7 @@ export const preflightPackagePlacement = (
       if (Result.isFailure(claim))
         return yield* new StepFailure({ category: "validation", detail: claim.failure.detail });
       if (acquire && ref.refType !== "local") {
-        const snapshot = sourceRefContentKey(ref);
+        const snapshot = yield* observeSourceRefContentKey(ref);
         const prior = snapshots.get(claim.success.packageKey);
         if (prior !== undefined && prior !== snapshot)
           return yield* new StepFailure({

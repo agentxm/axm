@@ -7,16 +7,24 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import { readFileStringIfPresent, writeFilePreservingIdentity } from "@agentxm/host-primitives";
+import { isNotFound, writeFilePreservingIdentity } from "@agentxm/host-primitives";
 import { AGENT_DESCRIPTORS } from "@agentxm/extension-model/unstable/agents/registry";
 import { isConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
-import { assertNativeMutationWithinRoots, resolveNativeReferent } from "../../locations/index.js";
+import {
+  assertNativeMutationWithinRoots,
+  readNativeTextUnderWriteLock,
+  resolveNativeReferent,
+} from "../../locations/index.js";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
 import { SubagentIoFailed, type CodingAgentFailure } from "../errors.js";
-import { NativeWriteAuthority, type NativeWriteRefused } from "../native-write-authority.js";
+import {
+  NativeWriteAuthority,
+  prepareNativeParentDirectories,
+  type NativeWriteRefused,
+} from "../native-write-authority.js";
 import { renderSubagent } from "./rendering/index.js";
 import type {
   AddSubagentArgs,
@@ -84,7 +92,9 @@ export const writePreparedSubagentFile = Effect.fn("axm.subagent.apply")(functio
             reason: `Preserved unowned Subagent entry: ${requested}`,
           } as const;
       }
-      const prior = yield* readFileStringIfPresent(fs, filePath).pipe(
+      const prior = yield* readNativeTextUnderWriteLock(fs, filePath).pipe(
+        Effect.map(Option.some),
+        Effect.catchIf(isNotFound, () => Effect.succeedNone),
         Effect.mapError(
           (cause) =>
             new SubagentIoFailed({
@@ -112,13 +122,12 @@ export const writePreparedSubagentFile = Effect.fn("axm.subagent.apply")(functio
           if (args.nativeInsertionEligiblePaths.has(physical)) eligibleDirectory = true;
         }
       }
-      const capture = yield* authority.captureCreatedDirectories({
+      yield* authority.protect(filePath, { parents: "journaled" });
+      const recordDirectories = yield* prepareNativeParentDirectories(authority, {
         path: filePath,
         unit: JSON.stringify(["subagent-parent-directories", filePath]),
         eligible: args.nativeInsertionEligible === true || eligibleDirectory,
       });
-      yield* authority.protect(filePath);
-      const createdDirectories = yield* authority.createParentDirectories(filePath);
       yield* writeFilePreservingIdentity(fs, {
         targetPath: filePath,
         content: args.content,
@@ -130,7 +139,7 @@ export const writePreparedSubagentFile = Effect.fn("axm.subagent.apply")(functio
         mapError: (cause) =>
           new SubagentIoFailed({ detail: `Failed to write subagent file: ${filePath}`, cause }),
       }).pipe(Effect.withSpan("axm.subagent.publish"));
-      yield* authority.recordCreatedDirectories({ capture, createdDirectories });
+      yield* recordDirectories;
       return {
         _tag: "written",
         change: Option.isSome(prior) ? "updated" : "created",
@@ -292,9 +301,13 @@ export const removeSubagentFiles = (
             ),
           );
           if (current.kind !== "file") return { _tag: "absent" } as const;
-          const raw = yield* fs.readFileString(filePath).pipe(Effect.option);
+          const raw = yield* readNativeTextUnderWriteLock(fs, filePath).pipe(Effect.option);
           if (Option.isNone(raw)) return { _tag: "absent" } as const;
-          const decision = yield* args.decideRemoval({ filePath, bytes: raw.value });
+          const decision = yield* args.decideRemoval({
+            filePath,
+            fileSystem: fs,
+            bytes: raw.value,
+          });
           if (decision._tag === "retain") return decision;
           yield* authority.protect(filePath);
           yield* fs.remove(filePath).pipe(

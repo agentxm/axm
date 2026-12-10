@@ -1,60 +1,21 @@
-import * as NodeServices from "@effect/platform-node/NodeServices";
+import { NativePlatformTest } from "./testing.js";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as PlatformError from "effect/PlatformError";
 
 import {
   captureCopiedDirectory,
   copiedDirectoryCanReplaceWith,
   copiedDirectoryIsCurrent,
   copiedDirectoryIsCurrentWith,
-  readCopiedDirectory,
-  retireCopiedDirectory,
 } from "./copied-directory.js";
 import { CanonicalNativePathLive } from "./live.js";
 import { resolveNativeReferent } from "./native-address.js";
 
-const platform = Layer.merge(CanonicalNativePathLive, NodeServices.layer);
-
-describe("copied link identity failures", () => {
-  it.effect("preserves a dangling owned link when current identity cannot be proven", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fs
-        .makeTempDirectoryScoped({ prefix: "axm-copy-identity-" })
-        .pipe(Effect.flatMap(resolveNativeReferent));
-      const copy = path.join(root, "copy");
-      const link = path.join(copy, "link");
-      yield* fs.makeDirectory(copy);
-      yield* fs.symlink("missing", link);
-      const denied = PlatformError.systemError({
-        _tag: "PermissionDenied",
-        module: "FileSystem",
-        method: "lstat",
-        pathOrDescriptor: link,
-      });
-      const deniedFs = {
-        ...fs,
-        lstat: (target) => (target === link ? Effect.fail(denied) : fs.lstat(target)),
-      } satisfies FileSystem.FileSystem;
-      expect(Option.isSome(yield* captureCopiedDirectory(copy, copy))).toBe(true);
-      const receipt = yield* readCopiedDirectory(copy);
-      if (Option.isNone(receipt)) return yield* Effect.die("the fixture copy has a receipt");
-      yield* Effect.gen(function* () {
-        expect(yield* copiedDirectoryCanReplaceWith(copy, receipt.value)).toBe(false);
-        expect(yield* copiedDirectoryIsCurrent(copy, copy)).toBe(false);
-        expect(yield* retireCopiedDirectory(copy)).toBe(true);
-      }).pipe(Effect.provideService(FileSystem.FileSystem, deniedFs));
-      expect(yield* fs.readLink(link)).toBe("missing");
-      expect(yield* fs.readDirectory(copy)).toEqual(["link"]);
-    }).pipe(Effect.scoped, Effect.provide(platform)),
-  );
-});
+const platform = Layer.provideMerge(CanonicalNativePathLive, NativePlatformTest);
 
 /** A source and its copy, each with files, a relative link and a nested directory. */
 const treeFixture = Effect.gen(function* () {

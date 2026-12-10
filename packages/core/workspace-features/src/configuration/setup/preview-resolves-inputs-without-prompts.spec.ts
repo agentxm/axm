@@ -332,6 +332,33 @@ describe("Setup preview input resolution", () => {
         .pipe(Effect.provide(NativePlatformTest));
     });
   }
+  it.effect("a workspace-relative instruction link still refuses an external referent", () => {
+    const created = fixture();
+    created.writeHomeFile("outside.md", "external content");
+    fs.symlinkSync(path.join(created.home, "outside.md"), path.join(created.root, "TEAM.md"));
+    return created
+      .provide(
+        Effect.gen(function* () {
+          const before = created.snapshot();
+          const failure = yield* Effect.flip(
+            runSetup(
+              request(created, {
+                agents: ["claude-code"],
+                instructions: { fileName: "TEAM.md" },
+                yes: true,
+              }),
+            ),
+          );
+          expect(failure).toMatchObject({ _tag: "OperationRefused", category: "validation" });
+          expect(created.snapshot()).toEqual(before);
+          expect(fs.readFileSync(path.join(created.home, "outside.md"), "utf8")).toBe(
+            "external content",
+          );
+        }),
+      )
+      .pipe(Effect.provide(NativePlatformTest));
+  });
+
   it.effect("rejects project instruction choices in user scope without writes", () => {
     const created = fixture();
     return created

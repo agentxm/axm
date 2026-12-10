@@ -8,7 +8,6 @@
 
 import * as Effect from "effect/Effect";
 import {
-  DesiredStateReader,
   LockfileReader,
   WorkspaceLocation,
   type McpServerExtensionTarget,
@@ -54,10 +53,9 @@ export const planMcpServerUninstall: (
   InstallStepRequirements | McpServerManager | FileSystem.FileSystem | Path.Path
 > = Effect.fnUntraced(function* (intent: McpServerUninstallIntent) {
   const location = yield* WorkspaceLocation;
-  const desiredState = yield* DesiredStateReader;
   const lockfile = yield* LockfileReader;
   const mcpServerManager = yield* McpServerManager;
-  const retentionPolicy = makeWorkspaceRetentionPolicy(desiredState, kernelFailureToStepFailure);
+  const retentionPolicy = makeWorkspaceRetentionPolicy(kernelFailureToStepFailure);
 
   const steps = intent.targets.map((target): PlannedJobStep<InstallStepRequirements> => {
     const step = buildUninstallOperation(mcpServerManager, retentionPolicy, {

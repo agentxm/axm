@@ -15,6 +15,7 @@ import { WorkspaceTransactionScopeTest } from "../../settlement/testing.js";
 import { makeRegistrySkillLockEntry } from "../../workspace-state/testing.js";
 import { exactVersion, extensionName, handle, recipeWorkspace } from "../test-helpers.js";
 import { declareMaterialization } from "./declaration.js";
+import { SettingsWriter } from "../../workspace-state/index.js";
 
 const SKILL = "review";
 const FQN = `@acme/skills/${SKILL}`;
@@ -33,7 +34,10 @@ afterEach(() => {
   nodeFs.rmSync(root, { recursive: true, force: true });
 });
 
-const writeSettings = (declared: string) =>
+const writeSettings = (
+  declared:
+    string | { readonly source: string; readonly enabled: boolean; readonly distribute: boolean },
+) =>
   nodeFs.writeFileSync(
     nodePath.join(root, "axm.json"),
     JSON.stringify({
@@ -58,7 +62,7 @@ const declaredSource = (): unknown => {
 };
 
 /** Declare the skill resolved from `primary` with the durable range `range`. */
-const declareFromPrimary = (range: string) => {
+const declareFromPrimary = (range: string, beforeWriter: Effect.Effect<void> = Effect.void) => {
   const ref: RegistrySkillRef = {
     type: "skill",
     refType: "registry",
@@ -89,6 +93,11 @@ const declareFromPrimary = (range: string) => {
       }),
     }),
   }).pipe(
+    Effect.updateService(SettingsWriter, (writer) => ({
+      ...writer,
+      setEntry: (type, name, entry, options) =>
+        beforeWriter.pipe(Effect.andThen(writer.setEntry(type, name, entry, options))),
+    })),
     Effect.provide(
       Layer.provideMerge(
         recipeWorkspace(root),
@@ -106,6 +115,26 @@ const declareFromPrimary = (range: string) => {
 };
 
 describe("declareMaterialization", () => {
+  it.effect(
+    "preserves settings and Registry binding changed before the declaration writer is admitted",
+    () =>
+      Effect.gen(function* () {
+        writeSettings(`${primary.name}:${FQN}@1.0.0`);
+        yield* declareFromPrimary(
+          "^1.1.0",
+          Effect.sync(() =>
+            writeSettings({ source: `${FQN}@1.0.0`, enabled: false, distribute: false }),
+          ),
+        );
+        const current = JSON.parse(nodeFs.readFileSync(nodePath.join(root, "axm.json"), "utf8"));
+        expect(current.skills[SKILL]).toEqual({
+          source: `${FQN}@^1.1.0`,
+          enabled: false,
+          distribute: false,
+        });
+      }),
+  );
+
   it.effect("rewrites a declaration bound to a different Registry as the resolved binding", () =>
     Effect.gen(function* () {
       writeSettings(`${mirror.name}:${FQN}@1.0.0`);

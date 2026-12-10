@@ -79,20 +79,21 @@ export const setupSkillPlanRows = (
     );
     const rows = yield* Effect.forEach(targets, (target) =>
       Effect.gen(function* () {
-        const entry = yield* resolveNativeEntry(target.path);
-        resolved.push({ path: target.path, entry });
         const base = {
           target: path.relative(root, target.path),
           ...(!("agentIds" in target) || target.agentIds.length === 0
             ? {}
             : { agentIds: target.agentIds }),
         };
-        if (!("agentIds" in target))
+        if (!("agentIds" in target)) {
+          const entry = yield* resolveNativeEntry(target.path);
+          resolved.push({ path: target.path, entry });
           return {
             ...base,
             action: entry.kind === "absent" ? "create" : "update",
             detail: { _tag: "bundledSkill" },
           } satisfies SetupPlanRow;
+        }
         const inspected = yield* inspectSkillAgentArtifact({
           canonicalSkillSrcPath: path.join(canonical.path, "src"),
           targetDir: path.dirname(target.path),
@@ -107,6 +108,7 @@ export const setupSkillPlanRows = (
             inspected.failure.reason === "unreadable"
           )
             return yield* inspected.failure;
+          resolved.push({ path: target.path, entry: yield* resolveNativeEntry(target.path) });
           return {
             ...base,
             action: "blocked",
@@ -120,6 +122,8 @@ export const setupSkillPlanRows = (
             },
           } satisfies SetupPlanRow;
         }
+        const entry = inspected.success.address;
+        resolved.push({ path: target.path, entry });
         const currentLink = inspected.success.state === "current" && entry.kind === "symlink";
         return {
           ...base,

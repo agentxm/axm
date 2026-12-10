@@ -1,0 +1,266 @@
+import type { FirstWorkRow } from "./workspace-observation-first-work.js";
+import type { FirstWorkContext } from "./workspace-observation-first-receipt.js";
+
+/** Observe one exclusive mkdir's native inode, independent readback and empty listing. */
+export const observeDirectoryPublications = () => {
+  const identified = new Map<string, string>();
+  const recorded = new Map<string, string>();
+  const empty = new Map<string, string>();
+  const journaled = new Map<string, { inode: string; creation: string }>();
+  const verified = new Map<string, string>();
+  const physical = (c: FirstWorkContext, entry: string) =>
+    JSON.stringify([entry, c.port, c.unit, c.closure, c.transaction, c.mutationIndex]);
+  const key = (c: FirstWorkContext) =>
+    JSON.stringify([
+      c.directoryCreation,
+      c.directoryEntry,
+      c.port,
+      c.transaction,
+      c.unit,
+      c.closure,
+      c.mutationIndex,
+    ]);
+  const observe = (
+    c: FirstWorkContext,
+    operation: string,
+    path: string,
+    value: unknown,
+    error: unknown,
+  ) => {
+    if (
+      !c.holder ||
+      !(
+        (c.directoryCreation && c.directoryEntry === path) ||
+        c.directoryVerification?.entry === path
+      ) ||
+      c.port === undefined
+    )
+      return;
+    const id = key(c);
+    if (
+      operation === "lstat" &&
+      (c.directoryStage === "created" || c.directoryStage === "recorded" || c.directoryVerification)
+    ) {
+      if (error != null || !value || typeof value !== "object") return;
+      const directory = Reflect.get(value, "isDirectory");
+      if (typeof directory !== "function" || !Reflect.apply(directory, value, [])) return;
+      const fields = ["dev", "ino", "birthtimeMs", "mode"].map((field) =>
+        Reflect.get(value, field),
+      );
+      if (!fields.every((field) => typeof field === "number" || typeof field === "bigint")) return;
+      const inode = fields.map(String).join(":");
+      if (c.directoryVerification?.entry === path) {
+        const source = journaled.get(physical(c, path));
+        if (source?.inode === inode) verified.set(c.directoryVerification.id, source.creation);
+      } else if (c.directoryStage === "created") identified.set(id, inode);
+      else if (identified.get(id) === inode) recorded.set(id, inode);
+    } else if (
+      c.directoryStage === "recorded" &&
+      operation === "readdir" &&
+      error == null &&
+      Array.isArray(value) &&
+      value.length === 0
+    ) {
+      const inode = recorded.get(id);
+      if (inode !== undefined && c.directoryCreation) {
+        empty.set(id, inode);
+        journaled.set(physical(c, path), { inode, creation: c.directoryCreation });
+      }
+    }
+  };
+  return {
+    observe,
+    verified: (c: FirstWorkContext) =>
+      c.directoryVerification && verified.get(c.directoryVerification.id),
+    confirmed: (c: FirstWorkContext) => c.directoryStage === "recorded" && empty.has(key(c)),
+  };
+};
+
+export interface DirectoryWork {
+  readonly ordinals?: readonly number[] | undefined;
+  readonly operation: string;
+  readonly sources: ReadonlyArray<string>;
+  readonly context: FirstWorkContext;
+}
+
+interface DirectoryMutation {
+  readonly operation: string;
+  readonly targets: ReadonlyArray<string>;
+  readonly directoryCreation?: string | undefined;
+  readonly transaction?: number | undefined;
+  readonly closure?: string | undefined;
+  readonly unit?: string | undefined;
+}
+
+/** Join a journal listing to its granted entry, actual mkdir and independently matched empty inode. */
+export const confirmedDirectoryListings = (
+  work: ReadonlyArray<DirectoryWork>,
+  mutations: ReadonlyArray<DirectoryMutation>,
+) => {
+  const claims = new Map<string, { claim: FirstWorkContext; absentAt?: number | undefined }>();
+  const empty = new Map<string, FirstWorkContext>();
+  for (const row of work) {
+    const c = row.context;
+    if (!c.directoryCreation || !c.holder || c.port === undefined || c.transaction === undefined)
+      continue;
+    if (
+      c.claimStage === "admit" &&
+      c.claimRelation === "entry" &&
+      c.claimAcquired &&
+      c.claimOperation &&
+      c.directoryClaimTarget &&
+      c.claimGrant?.entry === c.directoryClaimTarget
+    ) {
+      const current = claims.get(c.directoryCreation);
+      const ordinal = row.ordinals?.[0];
+      const absent =
+        row.operation.replace(/^promises\./u, "") === "lstat" &&
+        row.sources.length === 1 &&
+        row.sources[0] === c.directoryClaimTarget &&
+        c.nativeStatus === "ENOENT" &&
+        ordinal !== undefined &&
+        c.claimGrant.published < ordinal;
+      if (!current || (absent && current.absentAt === undefined)) {
+        claims.set(c.directoryCreation, { claim: c, absentAt: absent ? ordinal : undefined });
+      }
+    }
+    if (
+      c.emptyDirectoryPublication &&
+      c.directoryStage === "recorded" &&
+      c.nativeStatus === "success" &&
+      c.directoryEntry &&
+      row.sources.length === 1 &&
+      row.sources[0] === c.directoryEntry &&
+      row.operation.replace(/^promises\./u, "") === "lstat"
+    )
+      empty.set(c.directoryCreation, c);
+  }
+  return (id: string, target: string, sequence: number, unit?: string, closure?: string) => {
+    const selected = claims.get(id),
+      claim = selected?.claim,
+      listing = empty.get(id),
+      created = mutations[sequence - 1];
+    return claim !== undefined &&
+      listing !== undefined &&
+      created?.operation === "mkdir" &&
+      created.directoryCreation === id &&
+      created.targets.length === 1 &&
+      created.targets[0] === target &&
+      claim.directoryClaimTarget === target &&
+      listing.directoryEntry === target &&
+      claim.port === listing.port &&
+      claim.transaction === listing.transaction &&
+      listing.transaction === created.transaction &&
+      claim.unit === unit &&
+      listing.unit === unit &&
+      created.unit === unit &&
+      claim.closure === closure &&
+      listing.closure === closure &&
+      created.closure === closure &&
+      claim.mutationIndex !== undefined &&
+      claim.mutationIndex < sequence &&
+      listing.mutationIndex === sequence
+      ? selected
+      : undefined;
+  };
+};
+
+/** A newly created physical parent was verified before a distinct child was nominated
+ * for a native lease. The table must subsequently grant that exact child, on the same
+ * transaction and port. Only the first lookup of each operand/primitive earns credit. */
+export const grantedChildSelections = (
+  rows: readonly FirstWorkRow[],
+  journaled: ReturnType<typeof confirmedDirectoryListings>,
+) => {
+  const admissions = new Map<string, FirstWorkRow>();
+  for (const row of rows) {
+    const c = row.context,
+      grant = c.claimGrant;
+    if (
+      grant &&
+      c.claimOperation &&
+      c.claimAcquired &&
+      c.claimRelation === "entry" &&
+      c.claimStage === "admit" &&
+      row.kind === "metadata" &&
+      row.operation === "lstat" &&
+      row.sources.length === 1 &&
+      row.sources[0] === grant.entry &&
+      (row.ordinals?.[0] ?? -1) > grant.published
+    )
+      admissions.set(c.claimOperation, row);
+  }
+  const consumed = new Set<string>();
+  return (prior: FirstWorkRow, row: FirstWorkRow, ordinal: number) => {
+    const a = prior.context,
+      b = row.context,
+      parent = a.directoryVerification?.entry;
+    const creation = a.verifiedDirectoryCreation;
+    const granted = b.claimOperation && admissions.get(b.claimOperation);
+    if (
+      !granted ||
+      !parent ||
+      !creation ||
+      !a.holder ||
+      !b.holder ||
+      a.port === undefined ||
+      a.port !== b.port ||
+      b.port !== granted.context.port ||
+      a.transaction === undefined ||
+      a.transaction !== b.transaction ||
+      b.transaction !== granted.context.transaction ||
+      a.unit !== b.unit ||
+      b.unit !== granted.context.unit ||
+      a.closure !== b.closure ||
+      b.closure !== granted.context.closure ||
+      a.mutationIndex === undefined ||
+      a.mutationIndex !== b.mutationIndex ||
+      b.claimStage !== "select" ||
+      !b.snapshotEntry ||
+      !b.claimAcquired ||
+      !b.snapshot ||
+      b.snapshot !== granted.context.snapshot ||
+      row.kind !== "metadata" ||
+      prior.kind !== "metadata" ||
+      row.input !== prior.input ||
+      row.sources.length !== 1 ||
+      row.sources[0] !== row.input ||
+      row.options !== prior.options ||
+      row.operation !== prior.operation ||
+      row.result !== prior.result ||
+      !["stat", "lstat", "realpath", "readlink", "access"].includes(
+        row.operation.replace(/^promises\./u, "").replace(/Sync$/u, ""),
+      )
+    )
+      return false;
+    const grant = granted.context.claimGrant;
+    const child = b.snapshotEntry;
+    const subject =
+      b.claimRelation === "marker" && /\/(?:axm\.json|\.axm)$/u.test(row.input)
+        ? row.input.slice(0, row.input.lastIndexOf("/"))
+        : b.claimRelation === "ancestor"
+          ? row.input
+          : undefined;
+    if (
+      !grant ||
+      grant.entry !== child ||
+      !child.startsWith(parent + "/") ||
+      !(ordinal < grant.read && grant.read < grant.published) ||
+      !subject ||
+      !(parent === subject || parent.startsWith(subject.endsWith("/") ? subject : subject + "/")) ||
+      !journaled(creation, parent, a.mutationIndex, a.unit, a.closure)
+    )
+      return false;
+    const key = JSON.stringify([
+      b.transaction,
+      grant.published,
+      child,
+      row.input,
+      row.operation.replace(/^promises\./u, "").replace(/Sync$/u, ""),
+      row.options,
+    ]);
+    if (consumed.has(key)) return false;
+    consumed.add(key);
+    return true;
+  };
+};

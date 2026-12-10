@@ -11,16 +11,28 @@
  * @experimental This API is unstable and may change without notice.
  */
 
+import { workspaceReadPhaseFor } from "./read-phase.js";
+import { WorkspaceReads } from "./workspace-operations.js";
 import * as ServiceMap from "effect/Context";
 import * as Effect from "effect/Effect";
-import type * as FileSystem from "effect/FileSystem";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import { envOption } from "@agentxm/host-primitives";
 
 import { makeAbsolutePath, type AbsolutePath } from "@agentxm/extension-model/unstable/path-types";
-import { resolveNativeReferent } from "../../locations/index.js";
+import {
+  initializedDocuments,
+  initializedSettings,
+  type InitializedSettings,
+  makeInitializedDocuments,
+} from "./initialized-documents.js";
+import {
+  selectedExecutionDirectory,
+  ReadableFileVersions,
+  resolveNativeReferent,
+} from "../../locations/index.js";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import {
   createDefaultSettings,
@@ -31,6 +43,8 @@ import type { Lockfile } from "../desired/lockfile/schema.js";
 import { WorkspaceNotInitialized, WorkspaceLayoutError } from "./errors.js";
 import {
   resolveProjectWorkspaceLayout,
+  configuredAuthoredDirectory,
+  resolveAuthoredDirectories,
   resolveProjectWorkspaceStatePaths,
   resolveUserWorkspaceLayout,
   type WorkspaceLayout,
@@ -45,12 +59,15 @@ import type {
 } from "./contracts.js";
 import {
   freshStateLoadersFor,
+  stateLoadersFor,
+  readModelFor,
   readLockfileCell,
   readSettingsCell,
   type StateCellPaths,
 } from "./state-cells.js";
 
 export interface WorkspaceLocationService extends StateCellPaths {
+  readonly [initializedSettings]?: InitializedSettings;
   /** Whether this is the user workspace or a project workspace. */
   readonly scope: WorkspaceScope;
   /** User home or project root that anchors scope resolution. */
@@ -76,6 +93,55 @@ export class WorkspaceLocation extends ServiceMap.Service<
   WorkspaceLocation,
   WorkspaceLocationService
 >()("@agentxm/workspace-kernel/workspace-state/WorkspaceLocation") {}
+
+interface WorkspaceScopeSelection {
+  readonly scope: WorkspaceScope;
+  readonly projectRoot?: string;
+  readonly userHome: string;
+}
+
+/** Match explicit scope selection against the executing location before admitting its document cells. */
+const scopePaths = (selection: WorkspaceScopeSelection) =>
+  Effect.gen(function* () {
+    yield* WorkspaceReads;
+    const location = yield* WorkspaceLocation;
+    const path = yield* Path.Path;
+    const userHome = makeAbsolutePath(path, selection.userHome);
+    const projectRoot =
+      selection.scope === "project" && selection.projectRoot !== undefined
+        ? makeAbsolutePath(path, selection.projectRoot)
+        : location.projectRoot;
+    const selected =
+      projectRoot === location.projectRoot && userHome === location.userHome
+        ? location
+        : {
+            ...location,
+            projectRoot,
+            userHome,
+            nativeDirectoryInputs: { ...location.nativeDirectoryInputs, userHome },
+          };
+    const documentRootMatches =
+      selection.scope === "project"
+        ? projectRoot === location.projectRoot
+        : userHome === location.userHome;
+    return { selected, documents: documentRootMatches ? location : selected };
+  });
+
+/** Optional persisted documents, including their separate read and decode failures. */
+export const workspaceScopeState = (selection: WorkspaceScopeSelection) =>
+  Effect.flatMap(scopePaths(selection), ({ documents }) =>
+    stateLoadersFor(documents, selection.scope),
+  );
+
+/** The scoped inventory and raw document view for rules on the selected input. */
+export const workspaceScopeModel = (selection: WorkspaceScopeSelection) =>
+  Effect.gen(function* () {
+    const { selected, documents } = yield* scopePaths(selection);
+    const phase = yield* workspaceReadPhaseFor(selected);
+    return yield* phase !== undefined && selection.scope === selected.scope
+      ? phase.readModel
+      : readModelFor(selected, selection.scope, yield* stateLoadersFor(documents, selection.scope));
+  });
 
 const requireInitializedWorkspace = <R>(
   settingsPath: string,
@@ -138,34 +204,12 @@ export const captureNativeDirectoryInputs = (userHome: string) =>
 
 const defaultBuiltInSources: ReadonlyArray<SourceHostConfig> = [];
 
-/** A constructed location and the project and user settings its layout was resolved from. */
-interface WorkspaceLocationWithSettings {
-  readonly location: WorkspaceLocationService;
-  /** Project settings, defaulting when absent. */
-  readonly projectSettings: Settings;
-  /** User settings, defaulting when absent. */
-  readonly userSettings: Settings;
-}
-
-/**
- * Resolve the workspace location, returning the settings the construction
- * decoded for its layout. Each document is decoded at most once per logical
- * scope within this call; the loaders are released when it returns, so the
- * location's later readers observe fresh documents.
- */
-export const makeWorkspaceLocationWithSettings = (
-  options: WorkspaceStateOptions,
-): Effect.Effect<
-  WorkspaceLocationWithSettings,
-  WorkspaceStateError,
-  FileSystem.FileSystem | Path.Path
-> =>
+/** Physical identity used for settings provenance and workspace authorities. */
+export const resolveWorkspaceRoot = (root: AbsolutePath) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
-    const configuredUserHome = yield* resolveUserHome();
-    const selectedRoot = yield* resolveNativeReferent(
-      options.scope === "user" ? configuredUserHome : options.projectRoot,
-    ).pipe(
+    if ((yield* selectedExecutionDirectory)?.root === root) return root;
+    const referent = yield* resolveNativeReferent(root).pipe(
       Effect.mapError(
         (cause) =>
           new WorkspaceLayoutError({
@@ -174,10 +218,28 @@ export const makeWorkspaceLocationWithSettings = (
           }),
       ),
     );
+    return makeAbsolutePath(path, referent);
+  });
+
+/** Resolve and validate an initialized workspace, or an explicitly permitted first-use location. */
+export const makeWorkspaceLocation = (
+  options: WorkspaceStateOptions,
+): Effect.Effect<
+  WorkspaceLocationService,
+  WorkspaceStateError,
+  FileSystem.FileSystem | Path.Path
+> =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const configuredUserHome = yield* resolveUserHome();
     const projectRoot =
-      options.scope === "project" ? makeAbsolutePath(path, selectedRoot) : options.projectRoot;
+      options.scope === "project"
+        ? yield* resolveWorkspaceRoot(options.projectRoot)
+        : options.projectRoot;
     const userHome =
-      options.scope === "user" ? makeAbsolutePath(path, selectedRoot) : configuredUserHome;
+      options.scope === "user"
+        ? yield* resolveWorkspaceRoot(configuredUserHome)
+        : configuredUserHome;
     const nativeDirectoryInputs = yield* captureNativeDirectoryInputs(userHome);
     const initialUserLayout = yield* resolveUserWorkspaceLayout(userHome);
     const userRuntimeDir = initialUserLayout.runtimeDir;
@@ -193,7 +255,7 @@ export const makeWorkspaceLocationWithSettings = (
       ...(options.initialSettings === undefined
         ? {}
         : { initialSettings: options.initialSettings }),
-      ...(options.observationView === undefined
+      ...(options.observationView?.kind !== "git-index"
         ? {}
         : { observationView: options.observationView }),
       scope: options.scope,
@@ -206,8 +268,29 @@ export const makeWorkspaceLocationWithSettings = (
 
     // Construction-owned loaders, keyed by logical scope: project and user
     // documents stay distinct even when both runtime directories coincide.
-    const projectLoaders = yield* Effect.cached(freshStateLoadersFor(cells, "project"));
-    const userLoaders = yield* Effect.cached(freshStateLoadersFor(cells, "user"));
+    const fs = yield* FileSystem.FileSystem;
+    const versions = yield* ReadableFileVersions;
+    const matchingVersions = versions?.fileSystem === fs ? versions : undefined;
+    const initial =
+      options.observationView?.kind !== "git-index"
+        ? makeInitializedDocuments(
+            fs,
+            path,
+            matchingVersions?.version ?? (() => Effect.succeed(undefined)),
+            matchingVersions?.directoryVersion,
+            matchingVersions?.versionOrMissing,
+          )
+        : undefined;
+    const construct = (scope: WorkspaceScope, paths: { settingsPath: string; lockPath: string }) =>
+      freshStateLoadersFor(cells, scope, initial?.documents.grammarFor(scope)).pipe(
+        Effect.flatMap(
+          (source) =>
+            initial?.capture(scope, paths.settingsPath, paths.lockPath, source) ??
+            Effect.succeed(source),
+        ),
+      );
+    const projectLoaders = yield* Effect.cached(construct("project", initialProjectState));
+    const userLoaders = yield* Effect.cached(construct("user", initialUserLayout));
     const loadersFor = (scope: WorkspaceScope) =>
       scope === "project" ? projectLoaders : userLoaders;
 
@@ -233,42 +316,36 @@ export const makeWorkspaceLocationWithSettings = (
     const userSettings = yield* readSettingsCell(cells, userRuntimeDir, "user", loadersFor).pipe(
       Effect.map(Option.getOrElse(() => createDefaultSettings())),
     );
-    const projectLayout = yield* resolveProjectWorkspaceLayout(projectRoot, projectSettings);
-    const userLayout = yield* resolveUserWorkspaceLayout(userHome, userSettings);
-    const layout = yield* Ref.make<WorkspaceLayout>(
-      options.scope === "project" ? projectLayout : userLayout,
-    );
+    // Both settings documents participate in configuration validity. Only a selected
+    // project owns the physical authored-root checks for its workspace layout.
+    const selectedLayout =
+      options.scope === "project"
+        ? yield* resolveProjectWorkspaceLayout(
+            projectRoot,
+            projectSettings,
+            initial ? yield* initial.selectAuthoredDirectories(projectRoot) : undefined,
+          )
+        : yield* resolveAuthoredDirectories(path, projectRoot, (type) =>
+            configuredAuthoredDirectory(projectSettings, type),
+          ).pipe(Effect.andThen(resolveUserWorkspaceLayout(userHome, userSettings)));
+    const layout = yield* Ref.make<WorkspaceLayout>(selectedLayout);
 
     return {
-      location: {
-        ...cells,
-        nativeDirectoryInputs,
-        baseDir,
-        runtimeDir,
-        settingsPath,
-        lockPath,
-        layout,
-        builtInSources: options.builtInSources ?? defaultBuiltInSources,
-      },
-      projectSettings,
-      userSettings,
+      ...cells,
+      ...(initial !== undefined
+        ? {
+            ...(options.initialSettings === undefined
+              ? { [initializedSettings]: initial.settings }
+              : {}),
+            [initializedDocuments]: initial.documents,
+          }
+        : {}),
+      nativeDirectoryInputs,
+      baseDir,
+      runtimeDir,
+      settingsPath,
+      lockPath,
+      layout,
+      builtInSources: options.builtInSources ?? defaultBuiltInSources,
     };
-  });
-
-/**
- * Resolve the workspace location from an existing workspace on disk.
- *
- * The workspace must already be initialized unless `allowUninitialized` is
- * set. Missing or invalid settings and invalid or unsupported lockfiles fail
- * fast with a typed `WorkspaceStateError`.
- */
-export const makeWorkspaceLocation = (
-  options: WorkspaceStateOptions,
-): Effect.Effect<
-  WorkspaceLocationService,
-  WorkspaceStateError,
-  FileSystem.FileSystem | Path.Path
-> =>
-  makeWorkspaceLocationWithSettings(options).pipe(
-    Effect.map((constructed) => constructed.location),
-  );
+  }).pipe(Effect.withSpan("Workspace.selectLocation"));

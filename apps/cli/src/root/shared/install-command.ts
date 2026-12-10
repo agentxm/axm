@@ -22,7 +22,6 @@ import {
   InstallExtensions,
   type InstallExtensionsCandidate,
   type InstallExtensionsRequest,
-  type InstallExtensionsSelection,
 } from "@agentxm/workspace-features/lifecycle";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 
@@ -114,24 +113,27 @@ const settlingFailure = (failure: unknown) =>
   failure instanceof InstallSelectionCancelled ? failure : failureToAppError(failure);
 
 /** Plan a settled selection and carry it through to its reported outcome. */
-const complete = <R>(args: InstallCommandArgs<R>, selection: InstallExtensionsSelection) =>
+const complete = <R, E, PrepareR>(
+  args: InstallCommandArgs<R>,
+  prepare: Effect.Effect<InstallExtensionsCandidate, E, PrepareR>,
+) =>
   Effect.gen(function* () {
     const { execution, recovery } = yield* makeInstallPlanInvocation(
       { preview: args.preview },
       args.recoveryLocators,
       args.recoveryArguments ?? [],
     );
-    const candidate = yield* InstallExtensions.plan(args.request, selection).pipe(
-      Effect.mapError(failureToAppError),
+    const candidate = yield* prepare.pipe(
+      Effect.mapError(settlingFailure),
       withUnrecordedOutputRecovery(recovery),
     );
     yield* showDiagnostics(candidate);
 
     const noOpMessage = args.noOpMessage;
     const { resolution, installedSkills, instructionFilesPending } =
-      yield* InstallExtensions.previewOrApply(candidate, execution).pipe(
-        Effect.mapError(failureToAppError),
-      );
+      yield* InstallExtensions.previewOrApply(candidate, execution, {
+        instructionStatus: !args.preview,
+      }).pipe(Effect.mapError(failureToAppError));
 
     yield* recordSkillInstalls(installedSkills);
 
@@ -159,17 +161,16 @@ const complete = <R>(args: InstallCommandArgs<R>, selection: InstallExtensionsSe
 
     // An applied install whose extensions wait on instruction files nobody set
     // up says what settles them rather than look finished.
-    const suggestions: ReadonlyArray<FailureSuggestedAction> =
-      !args.preview && instructionFilesPending
-        ? [
-            {
-              description:
-                "Instruction files are not set up, so agents do not see installed Rules or Knowledge yet; set them up",
-              invocation: { command: ["setup"], arguments: [] },
-            },
-            ...args.suggestions,
-          ]
-        : args.suggestions;
+    const suggestions: ReadonlyArray<FailureSuggestedAction> = instructionFilesPending
+      ? [
+          {
+            description:
+              "Instruction files are not set up, so agents do not see installed Rules or Knowledge yet; set them up",
+            invocation: { command: ["setup"], arguments: [] },
+          },
+          ...args.suggestions,
+        ]
+      : args.suggestions;
 
     yield* emitOperationResolution(resolution, {
       recovery,
@@ -200,13 +201,14 @@ const complete = <R>(args: InstallCommandArgs<R>, selection: InstallExtensionsSe
  */
 const body = <R>(args: InstallCommandArgs<R>) =>
   Effect.gen(function* () {
-    const selection = yield* InstallExtensions.select(args.request).pipe(
+    const firstInstall = args.firstInstall;
+    if (firstInstall === undefined)
+      return yield* complete(args, InstallExtensions.prepare(args.request));
+    const selected = yield* InstallExtensions.select(args.request).pipe(
       Effect.mapError(settlingFailure),
     );
-    const firstInstall = args.firstInstall;
-    if (firstInstall === undefined) return yield* complete(args, selection);
     const firstUse = yield* firstInstall.establish;
-    return yield* complete(args, selection).pipe(
+    return yield* complete(args, InstallExtensions.plan(args.request, selected)).pipe(
       withWorkspace(firstUseWorkspace(firstInstall.scope, firstUse)),
     );
   });

@@ -3,6 +3,8 @@
  */
 
 import { execSync, type ExecSyncOptions } from "node:child_process";
+import { Hash } from "node:crypto";
+import { vi } from "vitest";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as nodePath from "node:path";
@@ -232,6 +234,59 @@ layer(NodeServices.layer, { excludeTestServices: true })((it) => {
     });
   });
 
+  it.effect(
+    "a visibility write reselects the file index and reuses only the exact revision input",
+    () =>
+      Effect.gen(function* () {
+        const host = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* host.makeTempDirectoryScoped({
+          prefix: "axm-local-visibility-revision-",
+        });
+        const directory = path.join(root, "extensions", "@test", "skills", "my-skill");
+        const index = path.join(directory, "index.json");
+        yield* host.makeDirectory(directory, { recursive: true });
+        yield* host.writeFileString(index, JSON.stringify(makeIndex()));
+        let reads = 0;
+        const io = FileSystem.make({
+          ...host,
+          readFile: (file) =>
+            Effect.suspend(() => {
+              if (file === index) reads++;
+              return host.readFile(file);
+            }),
+        });
+        const client = createLocalRegistryClient(root, io, path);
+        const frames = yield* Effect.acquireRelease(
+          Effect.sync(() => vi.spyOn(Hash.prototype, "update")),
+          (spy) => Effect.sync(() => spy.mockRestore()),
+        );
+        const query = client.getExtensionVisibility({ ...makeIndexArgs(), intent: null });
+        const original = yield* query;
+        if (original.actual === null) throw new Error("missing fixture visibility");
+        const change = {
+          target: original.target,
+          visibility: "public",
+          revision: original.actual.revision,
+          authority: { kind: "operator" },
+        } as const;
+        expect((yield* client.updateExtensionVisibility(change)).result).toBe("already-satisfied");
+        expect(reads).toBe(2);
+        expect(frames.mock.calls).toHaveLength(1);
+        yield* host.writeFileString(
+          index,
+          JSON.stringify({ ...makeIndex(), visibility: "private" }),
+        );
+        expect(yield* Effect.flip(client.updateExtensionVisibility(change))).toMatchObject({
+          category: "conflict",
+        });
+        expect(reads).toBe(3);
+        expect(frames.mock.calls).toHaveLength(2);
+        expect((yield* query).actual?.value).toBe("private");
+        expect(frames.mock.calls).toHaveLength(2);
+      }).pipe(Effect.scoped),
+  );
+
   describe("LocalRegistryClient.previewExtensionPublishes", () => {
     it.effect("evaluates two packs' constraints independently against shared extension facts", () =>
       Effect.gen(function* () {
@@ -334,7 +389,8 @@ layer(NodeServices.layer, { excludeTestServices: true })((it) => {
           ],
         });
         const preview = previewResponse.candidates[0];
-        if (preview?.kind !== "resolved" || preview.condition === undefined) return;
+        if (preview?.kind !== "resolved" || preview.condition === undefined)
+          throw new Error("Expected a publishable version with a Registry condition");
         yield* fs.makeDirectory(skillDir, { recursive: true });
         yield* fs.writeFileString(
           nodePath.join(skillDir, "index.json"),

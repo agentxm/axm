@@ -6,15 +6,16 @@ import { withWork } from "@agentxm/host-primitives/work-observation";
  * @packageDocumentation
  */
 
-import { sweepStaleAtomicWriteTemps, writeFileAtomic } from "@agentxm/host-primitives";
+import { isNotFound, sweepStaleAtomicWriteTemps, writeFileAtomic } from "@agentxm/host-primitives";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as JsonPatch from "effect/JsonPatch";
 import * as Path from "effect/Path";
+import type { PlatformError } from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
-import { freezeWorkspaceValue } from "../freeze-value.js";
+import { parseSettingsJson, type SettingsSourceBytes } from "./read.js";
 import { SettingsWriteError } from "./errors.js";
 import { protectWorkspacePath, recordFilePublication } from "../../../settlement/index.js";
 import {
@@ -95,18 +96,15 @@ type ParsedSettingsText = {
  * rendering, patch diffing and the round-trip unit diff read one value that
  * none of them can change.
  */
-const parseSettingsText = (text: string): ParsedSettingsText => {
-  let value: unknown;
-  try {
-    value = freezeWorkspaceValue<unknown>(JSON.parse(text));
-  } catch {
-    value = undefined;
-  }
+const settingsTextView = (syntax: Option.Option<unknown>): ParsedSettingsText => {
+  const value = Option.getOrUndefined(syntax);
   return {
     json: Option.getOrUndefined(Schema.decodeUnknownOption(Schema.Json)(value)),
     image: settingsImage(value),
   };
 };
+
+const parseSettingsText = (text: string) => settingsTextView(parseSettingsJson(text));
 
 const serializeCanonicalSettings = (settings: Readonly<Record<string, unknown>>): string =>
   JSON.stringify(settings, null, 2) + "\n";
@@ -209,6 +207,10 @@ export const writeSettingsAtPath = (
   settingsPath: string,
   settings: Settings,
   roundTrip?: SettingsRoundTripContext,
+  source?: {
+    readonly selected: SettingsSourceBytes | undefined;
+    readonly current: Effect.Effect<string, PlatformError>;
+  },
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -246,53 +248,50 @@ export const writeSettingsAtPath = (
         reason: "target_not_json",
       });
     } else {
-      const existsResult = yield* Effect.result(fs.exists(settingsPath));
-      if (existsResult._tag === "Failure") {
-        yield* Effect.logDebug("Falling back to canonical settings serialization", {
-          settingsPath,
-          reason: "existence_check_failed",
-        });
-      } else if (!existsResult.success) {
-        existed = false;
-      } else {
-        const readResult = yield* Effect.result(fs.readFileString(settingsPath));
-        if (readResult._tag === "Failure") {
+      const readResult = yield* Effect.result(source?.current ?? fs.readFileString(settingsPath));
+      if (readResult._tag === "Failure") {
+        existed = !isNotFound(readResult.failure);
+        if (existed)
           yield* Effect.logDebug("Falling back to canonical settings serialization", {
             settingsPath,
             reason: "read_failed",
           });
-        } else if (readResult.success.trim() !== "") {
-          priorRaw = readResult.success;
-          const parsedPrior = yield* Effect.sync(() => parseSettingsText(readResult.success)).pipe(
-            (effect) =>
-              withWork("axm.parse.settings-round-trip", effect, {
-                attributes: { "axm.work.count": 1, "axm.parse.phase": "prior" },
-              }),
+      } else if (readResult.success.trim() !== "") {
+        priorRaw = readResult.success;
+        // A previous selection supplies grammar only after the writer has seen
+        // the same physical path and exact text. The live read still owns admission.
+        const selected = source?.selected;
+        const parsedPrior =
+          selected?.path === settingsPath && selected.bytes === priorRaw
+            ? settingsTextView(yield* selected.syntax)
+            : yield* withWork(
+                "axm.parse.settings-round-trip",
+                Effect.sync(() => parseSettingsText(readResult.success)),
+                { attributes: { "axm.work.count": 1, "axm.parse.phase": "prior" } },
+              );
+        priorImage = parsedPrior.image;
+        const prior = parsedPrior.json;
+        if (prior === undefined) {
+          yield* Effect.logDebug("Falling back to canonical settings serialization", {
+            settingsPath,
+            reason: "parse_failed",
+          });
+        } else {
+          const rendered = yield* renderExistingSettings(
+            readResult.success,
+            prior,
+            targetResult.success,
+            canonicalContent,
+          ).pipe((effect) =>
+            withWork("axm.render.settings", effect, { attributes: { "axm.work.count": 1 } }),
           );
-          priorImage = parsedPrior.image;
-          const prior = parsedPrior.json;
-          if (prior === undefined) {
+          content = rendered.content;
+          contentImage = rendered.image;
+          if (rendered.fallbackReason !== undefined) {
             yield* Effect.logDebug("Falling back to canonical settings serialization", {
               settingsPath,
-              reason: "parse_failed",
+              reason: rendered.fallbackReason,
             });
-          } else {
-            const rendered = yield* renderExistingSettings(
-              readResult.success,
-              prior,
-              targetResult.success,
-              canonicalContent,
-            ).pipe((effect) =>
-              withWork("axm.render.settings", effect, { attributes: { "axm.work.count": 1 } }),
-            );
-            content = rendered.content;
-            contentImage = rendered.image;
-            if (rendered.fallbackReason !== undefined) {
-              yield* Effect.logDebug("Falling back to canonical settings serialization", {
-                settingsPath,
-                reason: rendered.fallbackReason,
-              });
-            }
           }
         }
       }

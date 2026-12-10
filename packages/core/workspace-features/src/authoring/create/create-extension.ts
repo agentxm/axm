@@ -47,10 +47,8 @@ import {
 } from "@agentxm/workspace-kernel/materialization";
 import {
   buildAuthoredExtensionStep,
-  buildNewExtensionStep,
   type AuthoredExtensionOperationArgs,
   type InstallArtifactPresentation,
-  type NewExtensionOperationArgs,
   type RecipeRequirements,
 } from "@agentxm/workspace-kernel/reconciliation";
 import { materializeAuthoredMcpServer } from "@agentxm/extension-kinds/mcp-connections";
@@ -95,13 +93,12 @@ import {
 import type { CredentialStore } from "@agentxm/registry-access/credentials";
 import type { RegistryContext } from "@agentxm/registry-client";
 import {
-  withWorkspaceReadView,
-  withLiveWorkspaceObservations,
+  WorkspaceOperations,
+  prepareWorkspaceRead,
   AcceptedResolutionWriter,
   DesiredStateWriter,
   computeExtensionPathsForLayout,
   computePackPathsForLayout,
-  computeSourceHash,
   type ConfiguredAgentOutcomesProvider,
   type DesiredStateReader,
   type LockfileReader,
@@ -111,9 +108,10 @@ import {
   type WorkspaceLayout,
 } from "@agentxm/workspace-kernel/workspace-state";
 
-import { authoredDeclaration } from "../authored-declaration.js";
+import { authoredDeclaration, authoredPackageSelection } from "../authored-declaration.js";
 import {
   authoredNativeArtifact,
+  hasAuthoredNativePreflight,
   preflightAuthoredNativeProjection,
   type AuthoredNativeProjection,
 } from "../native-projection.js";
@@ -257,6 +255,7 @@ type CreateExtensionFailure =
 
 /** Everything settling a creation reads before it freezes a candidate. */
 type PrepareCreateExtensionRequirements =
+  | WorkspaceOperations
   | ManagerRequirements
   | FileSystem.FileSystem
   | Path.Path
@@ -295,7 +294,7 @@ const declaration = (
   const target = authoredDeclaration(ports, type, name);
   return {
     isConfigured: target.read.pipe(Effect.map((current) => current.configured)),
-    declare: target.declare({ enabled: true }),
+    declare: target.declare({ enabled: type !== "hook" }),
   };
 };
 
@@ -460,21 +459,6 @@ const authoredPackageStep = <TRef extends ExtensionRef, TFacts>(
   >,
 ): PlannedJobStep<CreateExtensionRequirements | RecipeRequirements> =>
   buildAuthoredExtensionStep<TRef, TFacts, AuthoringStepFailure, CreateExtensionRequirements>(
-    manager,
-    args,
-  );
-
-/**
- * Build the authored-creation step with the requirements this use case keeps
- * in `R`. The recipe pins one requirement set across the manager and the
- * closures, so naming it here is what lets the workspace state ports and agent
- * repository stay requirements instead of captured values.
- */
-const authoredStep = <TRef extends ExtensionRef, TFacts>(
-  manager: AuthorMaterialization<TRef, TFacts, ExtensionManagerFailure, ManagerRequirements>,
-  args: NewExtensionOperationArgs<TRef, TFacts, AuthoringStepFailure, CreateExtensionRequirements>,
-): PlannedJobStep<CreateExtensionRequirements | RecipeRequirements> =>
-  buildNewExtensionStep<TRef, TFacts, AuthoringStepFailure, CreateExtensionRequirements>(
     manager,
     args,
   );
@@ -656,36 +640,28 @@ const prepareCreateExtension: (
     );
   const plannedNativeLocations = yield* inspectSkillDestinations(projected);
 
-  // The scaffold's source hash is settled once and handed to both native
-  // preflights, which would otherwise hash the staging they just wrote only
-  // to fill a ref field no preflight consumer reads.
-  const scaffoldSourceHash = yield* computeSourceHash("scaffold");
-  const nativePreflight = Effect.scoped(
-    Effect.gen(function* () {
-      if (!["rule", "hook", "knowledge", "subagent"].includes(request.type))
-        return yield* Effect.succeed<AuthoredNativeProjection>({});
-      const fs = yield* FileSystem.FileSystem;
-      const stagedPackage = yield* fs
-        .makeTempDirectoryScoped({ prefix: "axm-create-preview-" })
-        .pipe(
-          Effect.mapError((cause) =>
-            authoringRefused({
-              category: "internal",
-              detail: "Could not stage authored package preview",
-              cause,
-            }),
-          ),
-        );
-      yield* scaffold.populate(stagedPackage);
-      return yield* preflightAuthoredNativeProjection({
-        identity: { type: request.type, owner, name },
-        packageRoot: stagedPackage,
-        enabled: request.type !== "hook",
-        sourceHash: Effect.succeed(scaffoldSourceHash),
-      });
-    }),
-  );
-  const nativeProjection = yield* withLiveWorkspaceObservations(nativePreflight);
+  const hasNativePreflight = hasAuthoredNativePreflight(request.type, request.type !== "hook");
+  const nativePreflight = hasNativePreflight
+    ? Effect.scoped(
+        Effect.gen(function* () {
+          const stagedPackage = yield* (yield* WorkspaceOperations).stagePackage(
+            (directory) => scaffold.populate(directory).pipe(Effect.as(directory)),
+            (cause) =>
+              authoringRefused({
+                category: "internal",
+                detail: "Could not stage authored package preview",
+                cause,
+              }),
+          );
+          return yield* preflightAuthoredNativeProjection({
+            identity: { type: request.type, owner, name },
+            packageRoot: stagedPackage,
+            enabled: request.type !== "hook",
+          });
+        }),
+      )
+    : Effect.succeed<AuthoredNativeProjection>({});
+  const nativeProjection = yield* nativePreflight;
   const plannedArtifact: JobStepArtifact = {
     ...nativeProjection,
     path: authoredPath,
@@ -703,10 +679,12 @@ const prepareCreateExtension: (
     ...(request.type === "skill" ? { nativeLocations: plannedNativeLocations } : {}),
   };
 
+  const authoredTarget = authoredPackageSelection({ owner, name, root: location });
   const common = {
     toStepFailure: authoringStepFailure,
-    versionRange: Option.none<string>(),
+
     label: fqn,
+    location,
     message: `Created ${subject} ${fqn}`,
     plannedArtifact,
     nativeInsertionEligible: true,
@@ -724,34 +702,18 @@ const prepareCreateExtension: (
       canonicalPath: location,
       subject: scaffold.subject,
       requiredFiles: scaffold.contentFiles,
+      publicationReadback: { textDigests: [scaffold.entryFile] },
       populate: scaffold.populate,
     }),
     markAuthored: establish.pipe(Effect.andThen(declare)),
   } as const;
 
-  const sourceRef = {
-    refType: "workspace",
-    source: { type: "workspace", owner, extensionType: request.type, name },
-    scope: locationService.scope,
-    owner,
-    name,
-    version: scaffold.version,
-    sourceHash: scaffoldSourceHash,
-    location,
-  } as const;
-
   const step = yield* Effect.gen(function* () {
     switch (request.type) {
       case "skill":
-        return authoredStep(yield* SkillManager, {
+        return authoredPackageStep(yield* SkillManager, {
           ...common,
-          ref: {
-            ...sourceRef,
-            type: "skill",
-            source: { ...sourceRef.source, extensionType: "skill" as const },
-            skill: { name, description: Option.none(), metadata: Option.none() },
-          },
-          target: { type: "skill", name },
+          ...authoredTarget({ type: "skill", name }),
           buildArtifact: ({ change, materialization }) =>
             Effect.gen(function* () {
               const { installable, locations } = yield* skillTargetLocations();
@@ -783,15 +745,9 @@ const prepareCreateExtension: (
             }),
         });
       case "subagent":
-        return authoredStep(yield* SubagentManager, {
+        return authoredPackageStep(yield* SubagentManager, {
           ...common,
-          ref: {
-            ...sourceRef,
-            type: "subagent",
-            source: { ...sourceRef.source, extensionType: "subagent" as const },
-            subagent: { name, description: Option.none() },
-          },
-          target: { type: "subagent", name },
+          ...authoredTarget({ type: "subagent", name }),
           buildArtifact: ({ change, materialization }) =>
             authoredNativeArtifact({
               type: "subagent",
@@ -802,15 +758,9 @@ const prepareCreateExtension: (
             }),
         });
       case "rule":
-        return authoredStep(yield* RuleManager, {
+        return authoredPackageStep(yield* RuleManager, {
           ...common,
-          ref: {
-            ...sourceRef,
-            type: "rule",
-            source: { ...sourceRef.source, extensionType: "rule" as const },
-            rule: { name },
-          },
-          target: { type: "rule", name },
+          ...authoredTarget({ type: "rule", name }),
           buildArtifact: ({ change }) =>
             authoredNativeArtifact({
               type: "rule",
@@ -824,14 +774,9 @@ const prepareCreateExtension: (
         return authoredPackageStep(hook, {
           ...common,
           enabled: false,
-          finalizeAuthored: authoredDeclaration(
-            { settings, settingsWriter, accepted, desiredStateWriter },
-            "hook",
-            name,
-          ).declare({ enabled: false }),
-          location,
+
           nativeInsertionEligible: false,
-          target: { type: "hook", name },
+          ...authoredTarget({ type: "hook", name }),
           buildArtifact: ({ change }) =>
             authoredNativeArtifact({
               type: "hook",
@@ -842,15 +787,9 @@ const prepareCreateExtension: (
         });
       }
       case "knowledge":
-        return authoredStep(yield* KnowledgeManager, {
+        return authoredPackageStep(yield* KnowledgeManager, {
           ...common,
-          ref: {
-            ...sourceRef,
-            type: "knowledge",
-            source: { ...sourceRef.source, extensionType: "knowledge" as const },
-            knowledge: { name },
-          },
-          target: { type: "knowledge", name },
+          ...authoredTarget({ type: "knowledge", name }),
           buildArtifact: ({ change }) =>
             authoredNativeArtifact({
               type: "knowledge",
@@ -860,15 +799,9 @@ const prepareCreateExtension: (
             }),
         });
       case "pack":
-        return authoredStep(yield* PackManager, {
+        return authoredPackageStep(yield* PackManager, {
           ...common,
-          ref: {
-            ...sourceRef,
-            type: "pack",
-            source: { ...sourceRef.source, extensionType: "pack" as const },
-            pack: { name, dependencies: {} },
-          },
-          target: { type: "pack", owner, name },
+          ...authoredTarget({ type: "pack", owner, name }),
           buildArtifact: () => Effect.succeed(plannedArtifact),
         });
       case "mcp-server": {
@@ -878,8 +811,7 @@ const prepareCreateExtension: (
         const nonInteractive = request.nonInteractive;
         return authoredPackageStep(yield* McpServerManager, {
           ...common,
-          target: { type: "mcp-server", name },
-          location,
+          ...authoredTarget({ type: "mcp-server", name }),
           enabled: true,
           materializeInstall: (ref) =>
             materializeAuthoredMcpServer({
@@ -930,7 +862,7 @@ const prepareCreateExtension: (
     settingsPath,
     execution,
   } satisfies CreateExtensionCandidate;
-}, withWorkspaceReadView);
+}, prepareWorkspaceRead("observations"));
 
 // -----------------------------------------------------------------------------
 // previewOrApply

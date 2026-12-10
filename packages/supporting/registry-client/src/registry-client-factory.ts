@@ -72,9 +72,14 @@ const withoutConfigurationError = (
 
 export interface RegistryClientFactoryService {
   /** A fresh metadata observation phase, including nested calls made by the effect. */
-  readonly withReadPhase: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
+  readonly withReadPhase: <A, E, R>(
+    effect: Effect.Effect<A, E, R>,
+    mode?: "observed" | "live",
+  ) => Effect.Effect<A, E, R>;
   /** End the current phase before mutation; later queries must open a fresh phase. */
   readonly invalidateReadPhase: Effect.Effect<void>;
+  /** Begin the next metadata generation after a workspace prerequisite finishes. */
+  readonly resumeReadPhase: Effect.Effect<void>;
   readonly authorityContext: (
     endpoint: RegistryEndpoint,
   ) => Effect.Effect<RegistryAuthorityContext, RegistryRequestFailed>;
@@ -166,69 +171,95 @@ export const makeRegistryClientFactory = Effect.fn("RegistryClientFactory.make")
     // borrow requests executed under another client's policy.
     const policies = new Map<string, RegistryRequestPolicy>();
     const policyIds = new WeakMap<RegistryRequestPolicy, string>();
-    const currentPhase = ServiceMap.Reference<
-      | (RegistryReadPhaseService & {
-          readonly invalidate: Effect.Effect<void>;
-          readonly isOpen: Effect.Effect<boolean>;
-        })
+    type MetadataGeneration = RegistryReadPhaseService & {
+      readonly invalidate: Effect.Effect<void>;
+      readonly isOpen: Effect.Effect<boolean>;
+    };
+    const owner = ServiceMap.Reference<
+      | {
+          readonly current: () => MetadataGeneration;
+          readonly resume: Effect.Effect<void>;
+        }
       | undefined
     >(`@agentxm/registry-client/read-phase/${randomUUID()}`, { defaultValue: () => undefined });
-    const withReadPhase: RegistryClientFactoryService["withReadPhase"] = (effect) =>
-      Effect.acquireUseRelease(
-        Scope.make(),
-        (scope) =>
-          Effect.gen(function* () {
-            const open = yield* Ref.make(true);
-            const phase = yield* makeLiveRegistryReadPhase(
-              authorityContext,
-              (endpoint, policy) => {
-                const requestPolicy = policies.get(policy);
-                return rawForEndpoint(
-                  endpoint,
-                  requestPolicy === undefined ? undefined : { requestPolicy },
-                );
-              },
-              scope,
+    const currentPhase = Effect.map(owner, (phase) => phase?.current());
+    const newGeneration = (scope: Scope.Closeable) =>
+      Effect.gen(function* () {
+        const open = yield* Ref.make(true);
+        const phase = yield* makeLiveRegistryReadPhase(
+          authorityContext,
+          (endpoint, policy) => {
+            const requestPolicy = policies.get(policy);
+            return rawForEndpoint(
+              endpoint,
+              requestPolicy === undefined ? undefined : { requestPolicy },
             );
-            yield* Scope.addFinalizer(scope, Effect.andThen(Ref.set(open, false), phase.clear));
-            const guarded = {
-              invalidate: Scope.close(scope, Exit.void),
-              isOpen: Ref.get(open),
-              clear: phase.clear,
-              getMany: (endpoint, args, policy) =>
-                Effect.gen(function* () {
-                  if (!(yield* Ref.get(open)))
-                    return yield* new RegistryRequestFailed({
-                      category: "conflict",
-                      detail: "Registry metadata read phase has ended.",
-                    });
-                  return yield* Effect.acquireUseRelease(
-                    Effect.forkIn(phase.getMany(endpoint, args, policy), scope),
-                    Fiber.join,
-                    Fiber.interrupt,
-                  );
-                }),
-              get: (endpoint, args, policy) =>
-                Effect.gen(function* () {
-                  if (!(yield* Ref.get(open)))
-                    return yield* new RegistryRequestFailed({
-                      category: "conflict",
-                      detail: "Registry metadata read phase has ended.",
-                    });
-                  return yield* Effect.acquireUseRelease(
-                    Effect.forkIn(phase.get(endpoint, args, policy), scope),
-                    Fiber.join,
-                    Fiber.interrupt,
-                  );
-                }),
-            } satisfies RegistryReadPhaseService & {
-              readonly invalidate: Effect.Effect<void>;
-              readonly isOpen: Effect.Effect<boolean>;
-            };
-            return yield* Effect.provideService(effect, currentPhase, guarded);
-          }),
-        (scope, exit) => Scope.close(scope, exit),
-      );
+          },
+          scope,
+        );
+        yield* Scope.addFinalizer(scope, Effect.andThen(Ref.set(open, false), phase.clear));
+        const guarded = {
+          invalidate: Scope.close(scope, Exit.void),
+          isOpen: Ref.get(open),
+          clear: phase.clear,
+          getMany: (endpoint, args, policy) =>
+            Effect.gen(function* () {
+              if (!(yield* Ref.get(open)))
+                return yield* new RegistryRequestFailed({
+                  category: "conflict",
+                  detail: "Registry metadata read phase has ended.",
+                });
+              return yield* Effect.acquireUseRelease(
+                Effect.forkIn(phase.getMany(endpoint, args, policy), scope),
+                Fiber.join,
+                Fiber.interrupt,
+              );
+            }),
+          get: (endpoint, args, policy) =>
+            Effect.gen(function* () {
+              if (!(yield* Ref.get(open)))
+                return yield* new RegistryRequestFailed({
+                  category: "conflict",
+                  detail: "Registry metadata read phase has ended.",
+                });
+              return yield* Effect.acquireUseRelease(
+                Effect.forkIn(phase.get(endpoint, args, policy), scope),
+                Fiber.join,
+                Fiber.interrupt,
+              );
+            }),
+        } satisfies RegistryReadPhaseService & {
+          readonly invalidate: Effect.Effect<void>;
+          readonly isOpen: Effect.Effect<boolean>;
+        };
+        return guarded;
+      });
+    const withReadPhase: RegistryClientFactoryService["withReadPhase"] = (effect, mode) =>
+      mode === "live"
+        ? Effect.provideService(effect, owner, undefined)
+        : Effect.acquireUseRelease(
+            Scope.make(),
+            (lifetime) =>
+              Effect.gen(function* () {
+                const open = Scope.fork(lifetime, "sequential").pipe(Effect.flatMap(newGeneration));
+                let current = yield* open;
+                return yield* Effect.provideService(effect, owner, {
+                  current: () => current,
+                  resume: Effect.suspend(() =>
+                    current.invalidate.pipe(
+                      Effect.andThen(open),
+                      Effect.tap((next) =>
+                        Effect.sync(() => {
+                          current = next;
+                        }),
+                      ),
+                      Effect.asVoid,
+                    ),
+                  ),
+                });
+              }),
+            (lifetime, exit) => Scope.close(lifetime, exit),
+          );
     const forEndpoint: RegistryClientFactoryService["forEndpoint"] = (endpoint, options) =>
       Effect.gen(function* () {
         let policy = "default";
@@ -294,6 +325,7 @@ export const makeRegistryClientFactory = Effect.fn("RegistryClientFactory.make")
     return {
       authorityContext,
       withReadPhase,
+      resumeReadPhase: Effect.flatMap(owner, (active) => active?.resume ?? Effect.void),
       invalidateReadPhase: Effect.flatMap(
         currentPhase,
         (phase) => phase?.invalidate ?? Effect.void,

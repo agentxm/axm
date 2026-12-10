@@ -13,10 +13,12 @@ import { NativeEntryRemoval } from "../locations/index.js";
  * @packageDocumentation
  */
 
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
-import type * as FileSystem from "effect/FileSystem";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Option from "effect/Option";
 import { nativeAuthorityRoots } from "../locations/index.js";
 
 import { WorkspaceTransactionScope, type WorkspaceFileWriteLocks } from "../settlement/index.js";
@@ -34,21 +36,30 @@ import { LockfileReader, LockfileReaderLive } from "./workspace/lockfile-reader.
 import {
   WorkspaceLocation,
   makeWorkspaceLocation,
-  makeWorkspaceLocationWithSettings,
+  resolveWorkspaceRoot,
 } from "./workspace/location.js";
-import { resolveUserWorkspaceLayout } from "./workspace/layout.js";
+import {
+  resolveProjectWorkspaceStatePaths,
+  resolveUserWorkspaceLayout,
+} from "./workspace/layout.js";
+import { resolveUserHome } from "./workspace/paths.js";
+import { createDefaultSettings } from "./desired/settings/index.js";
+import { readSettingsBytes, decodeSettingsDocument } from "./desired/settings/read.js";
 import { type WorkspaceStateError, type WorkspaceStateOptions } from "./workspace/contracts.js";
-import { SettingsReader, SettingsReaderLive } from "./workspace/settings-reader.js";
+import { initializedSettings } from "./workspace/initialized-documents.js";
+import { currentWorkspaceReadPhase, workspaceReadPhaseFor } from "./workspace/read-phase.js";
+import {
+  SettingsReader,
+  SettingsReaderLive,
+  readConfiguredSourceSelection,
+} from "./workspace/settings-reader.js";
 import { SettingsWriter, SettingsWriterLive } from "./workspace/settings-writer.js";
 import { WorkspaceStateShared, makeWorkspaceStateShared } from "./workspace/shared.js";
 import { WorkspaceRecords, WorkspaceRecordsLive } from "./workspace/workspace-records.js";
 
-import { WorkspaceReadViews, WorkspaceReadViewsLive } from "./workspace/read-view.js";
-import {
-  sourceConfigurationSnapshotFrom,
-  type SourceConfigurationSnapshot,
-} from "./workspace/registry-selection.js";
-import type { WorkspaceSettingsReadFailure } from "./workspace/contracts.js";
+import { WorkspaceOperations } from "./workspace/workspace-operations.js";
+import { WorkspaceOperationsLive } from "./workspace/read-view.js";
+import type { SourceConfigurationSnapshot } from "./workspace/registry-selection.js";
 
 export type { WorkspaceStateOptions } from "./workspace/contracts.js";
 
@@ -60,7 +71,7 @@ export const WorkspaceLocationLive = (
 
 /** The narrow reader and writer services over one workspace location. */
 export type WorkspaceStateServices =
-  | WorkspaceReadViews
+  | WorkspaceOperations
   | WorkspaceLocation
   | SettingsReader
   | LockfileReader
@@ -96,7 +107,7 @@ const stateServicesOver = (
     Layer.provideMerge(LockfileReaderLive, base),
   );
   const withViews = Layer.provideMerge(
-    Layer.provide(WorkspaceReadViewsLive, FilesystemPackManifests),
+    Layer.provide(WorkspaceOperationsLive, FilesystemPackManifests),
     readers,
   );
   const withPaths = Layer.provideMerge(ExtensionPathsLive, withViews);
@@ -168,33 +179,80 @@ export const layer = (
   | RegistryClientFactory
 > => Layer.provideMerge(Layer.fresh(WorkspaceTransactionScopeLive), WorkspaceStateLive(options));
 
-/**
- * Read the project and user settings that select an invocation's Registry,
- * from a project root that need not be initialized. Only the documents are
- * read: no workspace services are composed, and the settings are those the
- * location construction decoded for its layout.
- */
-export const readProjectSourceConfiguration = (args: {
+/** Registry selection needs the two settings documents, including their strict decoding and provenance. */
+export const makeProjectSourceConfigurationReader = (args: {
   readonly projectRoot: WorkspaceStateOptions["projectRoot"];
   readonly builtInSources: NonNullable<WorkspaceStateOptions["builtInSources"]>;
-}): Effect.Effect<
-  SourceConfigurationSnapshot,
-  WorkspaceStateError | WorkspaceSettingsReadFailure,
-  FileSystem.FileSystem | Path.Path
-> =>
+}) =>
   Effect.gen(function* () {
-    const { location, projectSettings, userSettings } = yield* makeWorkspaceLocationWithSettings({
-      scope: "project",
-      projectRoot: args.projectRoot,
-      builtInSources: args.builtInSources,
-      allowUninitialized: true,
-    });
-    const userLayout = yield* resolveUserWorkspaceLayout(location.userHome);
-    return sourceConfigurationSnapshotFrom({
-      projectPath: location.settingsPath,
-      project: projectSettings,
-      userPath: userLayout.settingsPath,
-      user: userSettings,
-      builtInSources: location.builtInSources,
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+    const config = yield* ConfigProvider.ConfigProvider;
+    const invocation = <A, E>(body: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path>) =>
+      body.pipe(
+        Effect.provide(services),
+        Effect.provideService(ConfigProvider.ConfigProvider, config),
+      );
+    return Effect.gen(function* () {
+      const active = yield* currentWorkspaceReadPhase;
+      // An authorized Registry request installs its invocation-owned wire filesystem. It can
+      // still select the working documents of the operation that asked for that very Registry.
+      const callerFs = Option.getOrUndefined(yield* Effect.serviceOption(FileSystem.FileSystem));
+      const phase =
+        active === undefined
+          ? undefined
+          : yield* workspaceReadPhaseFor(active.location).pipe((read) =>
+              callerFs === fs && active.sourceFileSystem === fs
+                ? Effect.provideService(read, FileSystem.FileSystem, active.fileSystem)
+                : read,
+            );
+      const working =
+        phase?.sourceFileSystem === fs &&
+        phase.path === path &&
+        phase.location.observationView?.kind !== "git-index" &&
+        phase.location.initialSettings === undefined
+          ? phase
+          : undefined;
+      const root =
+        working?.location.projectRoot === args.projectRoot
+          ? args.projectRoot
+          : yield* invocation(resolveWorkspaceRoot(args.projectRoot));
+      const userHome = yield* invocation(resolveUserHome());
+      const project = resolveProjectWorkspaceStatePaths(path, root);
+      const user = yield* invocation(resolveUserWorkspaceLayout(userHome));
+      const compatible =
+        working?.location.projectRoot === root && working.location.userHome === userHome
+          ? working.documents
+          : undefined;
+      const location = Option.getOrUndefined(yield* Effect.serviceOption(WorkspaceLocation));
+      const initial =
+        location?.projectRoot === root && location.userHome === userHome
+          ? location[initializedSettings]
+          : undefined;
+      const settingsAt = (scope: "project" | "user" = "project") => {
+        const file = scope === "user" ? user.settingsPath : project.settingsPath;
+        const fresh = decodeSettingsDocument(readSettingsBytes({ fs, settingsPath: file }));
+        const read =
+          initial?.fileSystem === fs && initial.path === path
+            ? initial.read(scope, file, fresh)
+            : fresh;
+        return read.pipe(Effect.map(Option.getOrElse(createDefaultSettings)));
+      };
+      const selected =
+        compatible === undefined
+          ? yield* invocation(
+              readConfiguredSourceSelection({ settings: settingsAt }, args.builtInSources, false),
+            )
+          : yield* readConfiguredSourceSelection(compatible, args.builtInSources, true);
+      return {
+        project: { path: project.settingsPath, settings: selected.project },
+        user: { path: user.settingsPath, settings: selected.user },
+        sources: selected.sources,
+      } satisfies SourceConfigurationSnapshot;
     });
   });
+
+export const readProjectSourceConfiguration = (
+  args: Parameters<typeof makeProjectSourceConfigurationReader>[0],
+) => Effect.flatten(makeProjectSourceConfigurationReader(args));

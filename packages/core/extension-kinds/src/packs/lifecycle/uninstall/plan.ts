@@ -350,7 +350,6 @@ export const planPackUninstall: (
     const conversion = yield* StepFailureConversion;
     const location = yield* WorkspaceLocation;
     const layout = yield* Ref.get(location.layout);
-    const desiredState = yield* DesiredStateReader;
     const path = yield* Path.Path;
     const packManager = yield* PackManager;
     const ruleManager = yield* RuleManager;
@@ -442,7 +441,7 @@ export const planPackUninstall: (
       }),
     );
 
-    const retentionPolicy = makeWorkspaceRetentionPolicy(desiredState, conversion.toStepFailure);
+    const retentionPolicy = makeWorkspaceRetentionPolicy(conversion.toStepFailure);
 
     const allTargets = new Map<string, ExtensionTarget>();
     for (const pack of intent.packsToUninstall) {

@@ -5,6 +5,7 @@ import {
   settleDesiredNodeConstraint,
   type DesiredExtensionNode,
 } from "./desired-state-graph.js";
+import { publishedCanonicalIsInstalled } from "./observed-installed.js";
 import { desiredConstraintOf } from "./test-stubs.js";
 import * as nodeOs from "node:os";
 import * as nodePath from "node:path";
@@ -113,6 +114,34 @@ layer(NodeServices.layer, { excludeTestServices: true })("canonical observation"
     root = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), "axm-canonical-observation-"));
   });
   afterEach(() => nodeFs.rmSync(root, { recursive: true, force: true }));
+
+  it.effect(
+    "an accepted publication location requires the current named manifest and content directory",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const layout = yield* projectLayout(root);
+        const accepted = acceptedGit();
+        const canonical = canonicalPathForAcceptedExtension(path, layout, desiredSkill(), accepted);
+        if (canonical === undefined) return yield* Effect.die("Expected the accepted Git location");
+        const content = path.join(canonical, "src");
+        const manifest = path.join(canonical, "skill.json");
+        const valid = (name: string) =>
+          JSON.stringify({ owner: "@acme", type: "skill", name, version: "1.0.0" });
+        const presence = publishedCanonicalIsInstalled(layout, "skill", "review", accepted);
+        expect(yield* presence).toBe(false);
+        yield* fs.makeDirectory(content, { recursive: true });
+        yield* fs.writeFileString(manifest, valid("review"));
+        expect(yield* presence).toBe(true);
+        yield* fs.writeFileString(manifest + ".next", valid("renamed"));
+        yield* fs.rename(manifest + ".next", manifest);
+        expect(yield* presence).toBe(false);
+        yield* fs.writeFileString(manifest, valid("review"));
+        yield* fs.remove(content);
+        expect(yield* presence).toBe(false);
+      }),
+  );
 
   for (const { sourceRoot, range } of [
     { sourceRoot: "vendor", range: "^2.0.0" },

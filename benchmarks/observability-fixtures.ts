@@ -226,7 +226,11 @@ const verifyAdoptionFailureDiagnostic: NonNullable<ObservabilityScenario["verify
     )(raw);
     const expectedMessage =
       "Preserved unowned skill artifact at " +
-      path.join(fixture.workspace, ".agents", "skills", "bench-001");
+      path.join(fixture.workspace, ".agents", "skills", "bench-001") +
+      ". No accepted source link or copy receipt proves ownership. " +
+      "Preserve the target content, then have its owner move this entry outside agent skill discovery directories without deleting its target. " +
+      "Review every other link to that target before retrying installation. " +
+      "--replace-unrecorded does not authorize replacing this unowned artifact.";
     if (output.result.failure.message !== expectedMessage + " (internal)")
       return yield* fixtureFailure(
         "Adoption diagnostic must remain bound to the expected native refusal.",
@@ -840,29 +844,32 @@ export const verifyContainerReceiptEvidence =
 export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
   root: string,
   invoke: PrepareInvocation,
-  options: { readonly proxyApi: string; readonly proxyPort: number },
+  options: { readonly proxyApi: string; readonly proxyPort: number } | "direct",
 ) {
   const scenarios: ObservabilityScenario[] = [];
   const proxyOwner = path.join(root, "proxy-owner");
-  const registryOrigin = "http://[::1]:" + options.proxyPort;
+  let registryOrigin = "";
   const selectProfile = (upstream: string, profile: "baseline" | "typical" | "slow") =>
-    controlNetwork({ action: "stop", worktree: proxyOwner, api: options.proxyApi }).pipe(
-      Effect.andThen(
-        controlNetwork({
-          action: "start",
-          worktree: proxyOwner,
-          api: options.proxyApi,
-          upstream,
-          port: options.proxyPort,
-          profile,
-        }),
+    options === "direct"
+      ? Effect.void
+      : controlNetwork({ action: "stop", worktree: proxyOwner, api: options.proxyApi }).pipe(
+          Effect.andThen(
+            controlNetwork({
+              action: "start",
+              worktree: proxyOwner,
+              api: options.proxyApi,
+              upstream,
+              port: options.proxyPort,
+              profile,
+            }),
+          ),
+        );
+  if (options !== "direct")
+    yield* Effect.addFinalizer(() =>
+      controlNetwork({ action: "stop", worktree: proxyOwner, api: options.proxyApi }).pipe(
+        Effect.ignore,
       ),
     );
-  yield* Effect.addFinalizer(() =>
-    controlNetwork({ action: "stop", worktree: proxyOwner, api: options.proxyApi }).pipe(
-      Effect.ignore,
-    ),
-  );
 
   const registryCases = new Set<string>([
     "registry/1/list/warm/baseline",
@@ -881,11 +888,13 @@ export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
       Effect.promise(() => startLifecycleRegistry(fixture.root, 100)),
       (server) => Effect.promise(() => server.close()),
     );
+    registryOrigin = options === "direct" ? registry.url : "http://[::1]:" + options.proxyPort;
     yield* selectProfile(registry.url, "baseline");
     const names = Array.from(
       { length: count },
       (_, index) => "bench-" + String(index + 1).padStart(3, "0"),
     );
+    if (count === 1) fixture.writeHook("bench-001", [{ version: "1.0.0" }]);
     for (const name of names)
       fixture.writeSkill(name, [{ version: "1.0.0", body: "Baseline " + name + "." }]);
     const configure = (directory: string, agent: "claude-code" | "codex") =>

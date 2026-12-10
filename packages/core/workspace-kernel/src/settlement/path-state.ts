@@ -1,44 +1,101 @@
-import { withWork } from "@agentxm/host-primitives/work-observation";
-import { createHash } from "node:crypto";
-
+import { isLexicallyWithin, type FilePublication } from "@agentxm/host-primitives";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import type * as Path from "effect/Path";
 import type { PlatformError } from "effect/PlatformError";
-import { nativeInode } from "../locations/index.js";
+import {
+  admittedFileContent,
+  digestUsingPublication,
+  digestPublishedText,
+  nativeInode,
+  nativeEntryIdentity,
+  preimageDigest,
+  wasReadUnderNativeWriteLock,
+  type AdmittedFileContent,
+} from "../locations/index.js";
+
+/** Compare a restored entry with its independently opened backup. Missing or unreadable
+ * entries cannot verify a restoration, including a descendant of an otherwise equal tree. */
+export const matchesRestorationSource = Effect.fnUntraced(
+  function* (
+    fs: FileSystem.FileSystem,
+    path: Path.Path,
+    target: string,
+    backup: string,
+    versionedTarget = false,
+  ): Effect.fn.Return<boolean, PlatformError> {
+    const actual = yield* fs.lstat(target);
+    const original = yield* fs.lstat(backup);
+    if (actual.type !== original.type) return false;
+    if (actual.type === "SymbolicLink")
+      return (yield* fs.readLink(target)) === (yield* fs.readLink(backup));
+    if (actual.type === "Directory") {
+      const names = yield* fs.readDirectory(target);
+      const sources = new Set(yield* fs.readDirectory(backup));
+      if (names.length !== sources.size || names.some((name) => !sources.has(name))) return false;
+      for (const name of names) {
+        if (
+          !(yield* matchesRestorationSource(
+            fs,
+            path,
+            path.join(target, name),
+            path.join(backup, name),
+          ))
+        )
+          return false;
+      }
+      return true;
+    }
+    if (actual.type !== "File" || actual.size !== original.size) return false;
+    const held = versionedTarget ? yield* admittedFileContent(fs, target) : Option.none();
+    if (Option.isSome(held) && held.value.current === undefined) return false;
+    const bytes = Option.isSome(held) ? held.value.copyBytes() : yield* fs.readFile(target);
+    return Buffer.compare(bytes, yield* fs.readFile(backup)) === 0;
+  },
+  Effect.catch(() => Effect.succeed(false)),
+);
 
 /** Flat entry observations allow one writer's delta to update only its own subtree. */
 export type PathState = ReadonlyMap<string, string>;
 
-/**
- * Entry identity a publication carries from before its write became visible:
- * the identity a `file:` observation of the published entry must show. None
- * when the entry could never be observed as a file with that identity.
- */
-export const publicationIdentity = (info: FileSystem.File.Info): Option.Option<string> => {
-  const inode = nativeInode(info);
-  if (info.type !== "File" || Option.isNone(inode) || Option.isNone(info.birthtime))
-    return Option.none();
-  return Option.some(`${info.dev}:${inode.value}:${info.birthtime.value.getTime()}:${info.mode}`);
-};
+const publicationIdentity = (info: FileSystem.File.Info): Option.Option<string> =>
+  info.type === "File" ? nativeEntryIdentity(info) : Option.none();
 
-/** Ancestors of `target`, nearest first, stopping after `through` when the walk meets it. */
-const walkAncestors = Effect.fnUntraced(function* (
+/** Record every existing ancestor's live directory identity. A canonical native spelling
+ * identifies the spellings of its prefixes. A link at a later prefix must be resolved
+ * afresh, including a redirect introduced while this route is being inspected. */
+export const observeAncestorRoute = Effect.fnUntraced(function* (
   fs: FileSystem.FileSystem,
   path: Path.Path,
   target: string,
-  through: string | undefined,
 ) {
   const route = new Map<string, string>();
   let parent = path.dirname(target);
+  let canonical = false;
   while (true) {
-    const observed = yield* fs.stat(parent).pipe(Effect.result);
-    if (observed._tag === "Failure") {
-      if (observed.failure.reason._tag !== "NotFound") return yield* observed.failure;
-    } else {
-      const info = observed.success;
-      const physical = yield* fs.realPath(parent);
+    const ordinary: Option.Option<FileSystem.File.Info> = canonical
+      ? Option.filter(
+          yield* fs.lstat(parent).pipe(Effect.option),
+          (info) =>
+            info.type === "Directory" &&
+            Option.isSome(nativeInode(info)) &&
+            Option.isSome(info.birthtime),
+        )
+      : Option.none<FileSystem.File.Info>();
+    const observed: Option.Option<FileSystem.File.Info> = Option.isSome(ordinary)
+      ? ordinary
+      : yield* fs.stat(parent).pipe(
+          Effect.map(Option.some),
+          Effect.catchIf(
+            (failure) => failure.reason._tag === "NotFound",
+            () => Effect.succeedNone,
+          ),
+        );
+    if (Option.isSome(observed)) {
+      const info = observed.value;
+      const physical: string = Option.isSome(ordinary) ? parent : yield* fs.realPath(parent);
+      canonical = physical === parent;
       const inode = nativeInode(info);
       route.set(
         parent,
@@ -46,35 +103,26 @@ const walkAncestors = Effect.fnUntraced(function* (
           ? "unreadable"
           : `${physical}:${info.dev}:${inode.value}:${info.birthtime.value.getTime()}:${info.mode}`,
       );
+    } else {
+      canonical = false;
     }
     const next = path.dirname(parent);
-    if (parent === through || next === parent) return route;
+    if (next === parent) return route;
     parent = next;
   }
 });
 
-/** Existing directory routes only: later AXM-created ancestors are covered by their snapshots. */
-export const observeAncestorRoute = (fs: FileSystem.FileSystem, path: Path.Path, target: string) =>
-  walkAncestors(fs, path, target, undefined);
-
-/**
- * The route baseline of `target` under `nativeRoot`: the target's ancestor
- * walk merged with the root's, the root walk's values winning for shared
- * ancestors. A target at or under the root walks only up to the root, so the
- * ancestors above it are walked once, by the later root walk.
- */
+/** From a target below the native root, one walk includes both routes. An external
+ * spelling must also capture the selected root's own ancestors. */
 export const observeNativeRoute = Effect.fnUntraced(function* (
   fs: FileSystem.FileSystem,
   path: Path.Path,
   target: string,
   nativeRoot: string,
 ) {
-  const underRoot = target === nativeRoot || target.startsWith(`${nativeRoot}${path.sep}`);
-  const targetWalk =
-    target === nativeRoot
-      ? new Map<string, string>()
-      : yield* walkAncestors(fs, path, target, underRoot ? nativeRoot : undefined);
-  return new Map([...targetWalk, ...(yield* observeAncestorRoute(fs, path, nativeRoot))]);
+  const parents = yield* observeAncestorRoute(fs, path, target);
+  if (isLexicallyWithin(path, nativeRoot, target)) return parents;
+  return new Map([...parents, ...(yield* observeAncestorRoute(fs, path, nativeRoot))]);
 });
 
 /**
@@ -85,6 +133,8 @@ interface EntryObservation {
   readonly root: string;
   readonly state: PathState;
   readonly bytes: Option.Option<Uint8Array>;
+  readonly admittedFile?: AdmittedFileContent;
+  readonly matchesPublication?: boolean;
 }
 
 /** Selects, from a directory's own root value, which of its children are observed. */
@@ -98,42 +148,88 @@ const unobservable = (root: string): EntryObservation => ({
   bytes: Option.none(),
 });
 
+export type ObserveFileDigest = (
+  file: string,
+  bytes: Uint8Array,
+  compute: Effect.Effect<string>,
+) => Effect.Effect<string>;
+
+export type ObservedRegularFile = (file: string, bytes: Uint8Array, digest: string) => void;
+
+interface EntryReadOptions {
+  readonly regularFile?: ObservedRegularFile | undefined;
+  readonly selectedDocument?: boolean;
+  readonly publication?: FilePublication;
+  readonly digest?: ObserveFileDigest | undefined;
+}
+
 const observeEntry = Effect.fnUntraced(
   function* (
     fs: FileSystem.FileSystem,
     path: Path.Path,
     target: string,
     descent: Descent,
+    options?: EntryReadOptions,
   ): Effect.fn.Return<EntryObservation, PlatformError> {
-    const link = yield* fs.readLink(target).pipe(Effect.option);
-    if (Option.isSome(link)) return unobservable(`link:${link.value}`);
-    const info = yield* fs.stat(target).pipe(Effect.result);
+    const info = yield* fs.lstat(target).pipe(Effect.result);
     if (info._tag === "Failure") {
       return unobservable(info.failure.reason._tag === "NotFound" ? "absent" : "unreadable");
     }
-    const inode = nativeInode(info.success);
-    if (Option.isNone(inode) || Option.isNone(info.success.birthtime))
-      return unobservable("unreadable");
-    const identity = `${info.success.dev}:${inode.value}:${info.success.birthtime.value.getTime()}:${info.success.mode}`;
+    if (info.success.type === "SymbolicLink")
+      return unobservable(`link:${yield* fs.readLink(target)}`);
+    const identity = nativeEntryIdentity(info.success);
+    if (Option.isNone(identity)) return unobservable("unreadable");
     if (info.success.type !== "Directory") {
-      const bytes = yield* fs.readFile(target);
-      const digest = yield* Effect.sync(() =>
-        createHash("sha256").update(bytes).digest("hex"),
-      ).pipe((effect) =>
-        withWork("axm.hash.preimage", effect, {
-          attributes: { "axm.work.count": 1, "axm.work.bytes": bytes.byteLength },
-        }),
-      );
-      const root = `file:${identity}:${digest}`;
-      return { root, state: new Map([["", root]]), bytes: Option.some(bytes) };
+      const accepted =
+        options?.selectedDocument && info.success.type === "File"
+          ? yield* admittedFileContent(fs, target)
+          : Option.none();
+      const captured = Option.getOrUndefined(accepted);
+      // A strong version that moved during the read cannot authorize rollback.
+      if (captured !== undefined && captured.current === undefined)
+        return unobservable("unreadable");
+      const bytes = captured?.copyBytes() ?? (yield* fs.readFile(target));
+      // The publication's staged identity and complete intended bytes must both match
+      // the current entry before its digest can supply any later receipt or claim.
+      const publication = options?.publication;
+      const intended = publication?.content;
+      const verified =
+        publication !== undefined &&
+        intended !== undefined &&
+        info.success.type === "File" &&
+        Option.contains(publicationIdentity(publication.info), identity.value) &&
+        Buffer.compare(
+          bytes,
+          typeof intended === "string" ? Buffer.from(intended, "utf8") : intended,
+        ) === 0;
+      const compute =
+        verified && typeof intended === "string"
+          ? digestPublishedText(fs, target, intended)
+          : (captured?.sha256 ?? digestUsingPublication(fs, target, bytes, preimageDigest(bytes)));
+      const digest = yield* options?.digest?.(target, bytes, compute) ?? compute;
+      if (info.success.type === "File") options?.regularFile?.(target, bytes, digest);
+      const root = `file:${identity.value}:${digest}`;
+      return {
+        root,
+        state: new Map([["", root]]),
+        bytes: Option.some(bytes),
+        ...(publication === undefined ? {} : { matchesPublication: verified }),
+        ...(captured === undefined ? {} : { admittedFile: captured }),
+      };
     }
     const entries = yield* fs.readDirectory(target);
-    const root = `directory:${identity}`;
+    const root = `directory:${identity.value}`;
     const state = new Map([["", root]]);
     const observed = descent(root);
     for (const entry of entries) {
       if (!observed(entry)) continue;
-      const child = yield* observePathState(fs, path, path.join(target, entry));
+      const child = yield* observePathState(
+        fs,
+        path,
+        path.join(target, entry),
+        options?.regularFile,
+        options?.digest,
+      );
       for (const [name, value] of child) state.set(path.join(entry, name), value);
     }
     return { root, state, bytes: Option.none() };
@@ -141,20 +237,39 @@ const observeEntry = Effect.fnUntraced(
   Effect.catch(() => Effect.succeed(unobservable("unreadable"))),
 );
 
+/** Confirm selected workspace documents and an exact native file previously read under its writer lock. */
+export const observeRollbackPreimage = (
+  fs: FileSystem.FileSystem,
+  path: Path.Path,
+  file: string,
+  selectedDocument: boolean,
+  digest?: ObserveFileDigest,
+) =>
+  Effect.gen(function* () {
+    const confirmed = selectedDocument || (yield* wasReadUnderNativeWriteLock(fs, file));
+    return yield* observeEntry(fs, path, file, everyChild, { selectedDocument: confirmed, digest });
+  });
+
 export const observePathState = (
   fs: FileSystem.FileSystem,
   path: Path.Path,
   target: string,
+  regularFile?: ObservedRegularFile,
+  digest?: ObserveFileDigest,
 ): Effect.Effect<PathState> =>
-  observeEntry(fs, path, target, everyChild).pipe(Effect.map(({ state }) => state));
+  observeEntry(fs, path, target, everyChild, { regularFile, digest }).pipe(
+    Effect.map(({ state }) => state),
+  );
 
 /**
- * Readback of a just-published file: the same observation as
- * `observePathState`, plus the bytes it read and digested, so verification
- * can compare them with the intended content without a second digest.
+ * Independently match a publisher's staged identity and bytes against the actual entry.
  */
-export const observePublishedFile = (fs: FileSystem.FileSystem, path: Path.Path, target: string) =>
-  observeEntry(fs, path, target, everyChild);
+export const observePublishedFile = (
+  fs: FileSystem.FileSystem,
+  path: Path.Path,
+  target: string,
+  publication: FilePublication,
+) => observeEntry(fs, path, target, everyChild, { publication });
 
 /**
  * The root value `observePathState` would report, observed the same way —
@@ -183,6 +298,29 @@ export const observePathStateExcept = (
   observeEntry(fs, path, target, (root) =>
     whenRoot === undefined || root === whenRoot ? (child) => child !== excludedChild : () => true,
   ).pipe(Effect.map(({ state }) => state));
+
+/**
+ * Materialized content of regular directories. File identity, directory permissions and
+ * non-executable permission bits do not change package content. Links need containment
+ * validation by the strict tree reader, so leave them with that reader.
+ */
+export const regularDirectoryContents = (state: PathState): Option.Option<PathState> => {
+  if (!state.get("")?.startsWith("directory:")) return Option.none();
+  const content = new Map<string, string>();
+  for (const [relative, value] of state) {
+    if (value.startsWith("directory:")) {
+      content.set(relative, "directory");
+      continue;
+    }
+    const parts = value.split(":");
+    const mode = Number(parts[4]);
+    const digest = parts[5];
+    if (parts[0] !== "file" || (mode & 0o170000) !== 0o100000 || digest === undefined)
+      return Option.none();
+    content.set(relative, `file:${mode & 0o111}:${digest}`);
+  }
+  return Option.some(content);
+};
 
 export const equalPathStates = (left: PathState, right: PathState): boolean =>
   left.size === right.size &&

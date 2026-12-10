@@ -114,7 +114,7 @@ import * as Effect from "effect/Effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 const { listRemoteRefs } = await import(process.argv[1]);
 const refs = await Effect.runPromise(listRemoteRefs("probe").pipe(Effect.provide(NodeServices.layer)));
-if (!refs.branches.includes("main")) process.exitCode = 2;
+if (!Object.hasOwn(refs.branches, "main")) process.exitCode = 2;
 if (process.env.GIT_EDITOR !== "git-editor-sentinel" || process.env.git_pager !== "pager-alias-sentinel") {
   process.exitCode = 3;
 }
@@ -329,7 +329,9 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
 
         const refs = yield* listRemoteRefs(remote).pipe(Effect.provide(NodeServices.layer));
 
-        expect(refs.branches).toHaveLength(1);
+        const commit = execSync("git rev-parse HEAD", { cwd: source, encoding: "utf8" }).trim();
+        expect(refs.head).toBe(commit);
+        expect(Object.values(refs.branches)).toEqual([commit]);
         expect(refs.tags).toEqual(["v1.0.0", "v2.0.0"]);
       }),
     );

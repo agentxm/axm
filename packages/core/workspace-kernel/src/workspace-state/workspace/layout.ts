@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Option from "effect/Option";
 import { AGENT_DESCRIPTORS } from "@agentxm/extension-model/unstable/agents/registry";
 import { WorkspaceLayoutError } from "./errors.js";
 import {
@@ -9,7 +10,7 @@ import {
   type ExtensionType,
 } from "@agentxm/extension-model/unstable/extensions/common";
 import { ACQUIRED_EXTENSIONS_DIR, LOCK_FILENAME, USER_WORKSPACE_DIRECTORY } from "./constants.js";
-import { AXM_DIR_NAME, isLexicallyWithin } from "@agentxm/host-primitives";
+import { AXM_DIR_NAME, isLexicallyWithin, isNotFound } from "@agentxm/host-primitives";
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import type { Settings } from "../desired/settings/schema.js";
 import { makeAbsolutePath, type AbsolutePath } from "@agentxm/extension-model/unstable/path-types";
@@ -128,25 +129,29 @@ const validateExistingAuthoredRoot = (
   realProjectRootOf: Effect.Effect<string>,
   type: ExtensionType,
   root: AbsolutePath,
+  readDirectory: FileSystem.FileSystem["readDirectory"],
+  rootEntry: FileSystem.FileSystem["lstat"],
 ): Effect.Effect<void, WorkspaceLayoutError> =>
   Effect.gen(function* () {
-    const exists = yield* fs
-      .exists(root)
-      .pipe(
-        Effect.mapError((cause) =>
-          layoutError(`Failed to inspect ${type} authored root ${root}`, cause),
-        ),
-      );
-    if (!exists) return;
-
-    const info = yield* fs
-      .lstat(root)
-      .pipe(
-        Effect.mapError((cause) =>
-          layoutError(`Failed to inspect ${type} authored root ${root}`, cause),
-        ),
-      );
+    const entry = yield* rootEntry(root).pipe(
+      Effect.map(Option.some),
+      Effect.catchIf(isNotFound, () => Effect.succeedNone),
+      Effect.mapError((cause) =>
+        layoutError(`Failed to inspect ${type} authored root ${root}`, cause),
+      ),
+    );
+    if (Option.isNone(entry)) return;
+    const info = entry.value;
     if (info.type === "SymbolicLink") {
+      // The previous existence probe treated a dangling configured root as absent.
+      const present = yield* fs
+        .exists(root)
+        .pipe(
+          Effect.mapError((cause) =>
+            layoutError(`Failed to inspect ${type} authored root ${root}`, cause),
+          ),
+        );
+      if (!present) return;
       return yield* layoutError(
         `Invalid ${type} authored root ${root}: authored roots cannot be symlinks`,
       );
@@ -169,13 +174,11 @@ const validateExistingAuthoredRoot = (
       );
     }
 
-    const children = yield* fs
-      .readDirectory(root)
-      .pipe(
-        Effect.mapError((cause) =>
-          layoutError(`Failed to inspect ${type} authored root ${root}`, cause),
-        ),
-      );
+    const children = yield* readDirectory(root).pipe(
+      Effect.mapError((cause) =>
+        layoutError(`Failed to inspect ${type} authored root ${root}`, cause),
+      ),
+    );
     for (const child of children) {
       const childPath = path.join(root, child);
       const childInfo = yield* fs
@@ -236,6 +239,11 @@ export const resolveAuthoredDirectories = (
 export const resolveProjectWorkspaceLayout = (
   projectRoot: AbsolutePath,
   settings: Settings,
+  inspection?: {
+    readonly readDirectory?: FileSystem.FileSystem["readDirectory"];
+    readonly entry?: FileSystem.FileSystem["lstat"];
+    readonly confirmed?: (root: string) => Effect.Effect<boolean>;
+  },
 ): Effect.Effect<ProjectWorkspaceLayout, WorkspaceLayoutError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -251,7 +259,16 @@ export const resolveProjectWorkspaceLayout = (
       fs.realPath(projectRoot).pipe(Effect.orElseSucceed(() => path.resolve(projectRoot))),
     );
     for (const [extensionType, root] of roots) {
-      yield* validateExistingAuthoredRoot(fs, path, realProjectRoot, extensionType, root);
+      if (inspection?.confirmed && (yield* inspection.confirmed(root))) continue;
+      yield* validateExistingAuthoredRoot(
+        fs,
+        path,
+        realProjectRoot,
+        extensionType,
+        root,
+        inspection?.readDirectory ?? fs.readDirectory,
+        inspection?.entry ?? fs.lstat,
+      ).pipe(Effect.withSpan("Workspace.validateAuthoredRoot"));
     }
 
     const authoredRoot = (type: ExtensionType): AbsolutePath => {

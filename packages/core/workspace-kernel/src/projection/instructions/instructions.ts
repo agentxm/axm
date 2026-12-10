@@ -1,3 +1,10 @@
+import { randomUUID } from "node:crypto";
+import {
+  hasWorkspaceObservation,
+  makeReadCellTable,
+  makeWorkspaceObservation,
+  makeWorkspaceValueObservation,
+} from "../../operations/index.js";
 import { annotateWork, withWork } from "@agentxm/host-primitives/work-observation";
 import { NativeEntryRemoval } from "../../locations/index.js";
 import type {
@@ -7,15 +14,12 @@ import type {
   ObservedInstructionForm,
   InstructionStatusItem,
 } from "./instruction-status.js";
-import { createHash } from "node:crypto";
 import {
   instructionChangeLocations,
   observeInstructionNativeLocations,
 } from "./native-outcomes.js";
 import * as Context from "effect/Context";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -24,6 +28,8 @@ import * as Result from "effect/Result";
 import { InstructionMaintenanceFailed, type InstructionMaintenanceFailure } from "./errors.js";
 import {
   makeScannerFileSystem,
+  makeWorkspaceObservationPrerequisite,
+  freezeWorkspaceValue,
   ProjectionUnitPathSchema,
   type InstructionsConfig,
   type ProjectionDigest,
@@ -31,7 +37,12 @@ import {
   type ProjectionUnitPath,
   type RecordedProjectionRow,
 } from "../../workspace-state/index.js";
-import { ACQUIRED_EXTENSIONS_DIR, createSymlink } from "../../workspace-state/index.js";
+import {
+  ACQUIRED_EXTENSIONS_DIR,
+  computeSourceHash,
+  digestSelectedWorkspaceText,
+  createSymlink,
+} from "../../workspace-state/index.js";
 import { extensionTypePluralSegments } from "@agentxm/extension-model/unstable/extensions";
 import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-files";
 import { DISCOVERY_SKIPPED_DIRECTORIES } from "@agentxm/extension-model/unstable/discovery-walk";
@@ -40,13 +51,13 @@ import {
   protectWorkspacePath,
   protectCreatedAncestors,
   retireWorkspacePath,
-  removeEmptyRuntimeDirectories,
 } from "../../settlement/index.js";
 import {
   assertNativeMutationWithin,
   assertNativeMutationWithinRoots,
   nativeAuthorityRoots,
   captureContainerIdentity,
+  nativeEntryIdentity,
   combineNativeLocationOutcomes,
   verifyContainerIdentity,
   isStructuralInsertion,
@@ -78,6 +89,7 @@ import {
 } from "../output-posture.js";
 import {
   NativeWriteAuthority,
+  prepareNativeParentDirectories,
   reconcilePatternList,
   type ManagedRegionState,
 } from "../../agent-adapters/index.js";
@@ -248,10 +260,14 @@ const copyGeneration = (
   unit: ProjectionUnitPath,
   sourceFileName: string,
   sourceContent: string,
-): Effect.Effect<ProjectionDigest> => projectionGeneration([unit, sourceFileName, sourceContent]);
+  target: string,
+): Effect.Effect<ProjectionDigest> =>
+  projectionGeneration([unit, sourceFileName, sourceContent], target);
 
-const gitignoreGeneration = (patterns: ReadonlyArray<string>): Effect.Effect<ProjectionDigest> =>
-  projectionGeneration([GITIGNORE_UNIT, ...patterns]);
+const gitignoreGeneration = (
+  patterns: ReadonlyArray<string>,
+  file: string,
+): Effect.Effect<ProjectionDigest> => projectionGeneration([GITIGNORE_UNIT, ...patterns], file);
 
 export const resolveInstructionsConfig = (
   config: InstructionsConfig | undefined,
@@ -436,7 +452,7 @@ const shouldSkipDir = (name: string, scope: WorkspaceScope): boolean =>
   (scope === "project" && PROJECT_EXTENSION_ROOTS.has(name)) ||
   AGENT_CONVENTION_DIRS.has(name);
 
-interface InstructionTargetCandidate extends OwnFileConvention {
+interface InstructionTargetCandidate extends Omit<OwnFileConvention, "declaration"> {
   readonly root: string;
   readonly targetPath: string;
 }
@@ -481,11 +497,43 @@ const hasEntryAt = (args: {
     return true;
   });
 
+const instructionTreeRoutes = (
+  path: Path.Path,
+  workspaceRoot: string,
+  scope: WorkspaceScope,
+  nativeDirectoryInputs?: NativeDirectoryInputs,
+) => {
+  const conventions = OWN_FILE_CONVENTIONS.flatMap(({ declaration, ...convention }) => {
+    const resolved = resolveNativeReadLocation(
+      path,
+      convention.agentId,
+      declaration,
+      { workspaceRoot, scope },
+      nativeDirectoryInputs ?? { skillsDirectoryOverrides: {} },
+    );
+    return resolved === undefined
+      ? []
+      : [
+          {
+            ...convention,
+            targetPath: resolved.path,
+            relativeTarget: path.relative(workspaceRoot, resolved.path),
+          },
+        ];
+  });
+  const allowedRoots = nativeAuthorityRoots(
+    path,
+    { workspaceRoot, scope },
+    nativeDirectoryInputs ?? { skillsDirectoryOverrides: {} },
+  );
+  return { conventions, allowedRoots };
+};
+
 const walkInstructionTree = (
   workspaceRoot: string,
   fileName: string,
   scope: WorkspaceScope,
-  nativeDirectoryInputs?: NativeDirectoryInputs,
+  { conventions: declaredConventions, allowedRoots }: ReturnType<typeof instructionTreeRoutes>,
 ): Effect.Effect<InstructionTree, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const fs = yield* makeScannerFileSystem(yield* FileSystem.FileSystem);
@@ -515,24 +563,6 @@ const walkInstructionTree = (
             Effect.catch(() => Effect.succeed(false)),
           )
         : Effect.succeed(entry.type === "Directory");
-    const declaredConventions = OWN_FILE_CONVENTIONS.flatMap((convention) => {
-      const resolved = resolveNativeReadLocation(
-        path,
-        convention.agentId,
-        convention.declaration,
-        { workspaceRoot, scope },
-        nativeDirectoryInputs ?? { skillsDirectoryOverrides: {} },
-      );
-      return resolved === undefined
-        ? []
-        : [
-            {
-              ...convention,
-              targetPath: resolved.path,
-              relativeTarget: path.relative(workspaceRoot, resolved.path),
-            },
-          ];
-    });
     const conventions = declaredConventions.filter(
       (convention) =>
         convention.relativeTarget !== fileName && isRelativeWithin(path, convention.relativeTarget),
@@ -629,11 +659,6 @@ const walkInstructionTree = (
     const tree = yield* visit(workspaceRoot, false).pipe(
       Effect.provideService(FileSystem.FileSystem, fs),
     );
-    const allowedRoots = nativeAuthorityRoots(
-      path,
-      { workspaceRoot, scope },
-      nativeDirectoryInputs ?? { skillsDirectoryOverrides: {} },
-    );
     const externalCandidates =
       scope === "project"
         ? []
@@ -662,11 +687,35 @@ const walkInstructionTree = (
     };
   });
 
-/** One walk is one counted unit of observation work. */
+const instructionTrees = makeWorkspaceObservation<InstructionTree, never>();
+
+/** The tree depends on routing inputs and scope, independently of the projection's readers or rows. */
 const discoverInstructionTree = (
-  ...args: Parameters<typeof walkInstructionTree>
-): ReturnType<typeof walkInstructionTree> =>
-  withWork("axm.observation.instruction-tree", walkInstructionTree(...args));
+  workspaceRoot: string,
+  fileName: string,
+  scope: WorkspaceScope,
+  inputs?: NativeDirectoryInputs,
+): ReturnType<typeof walkInstructionTree> => {
+  return Effect.gen(function* () {
+    const routes = instructionTreeRoutes(yield* Path.Path, workspaceRoot, scope, inputs);
+    const key = JSON.stringify([
+      workspaceRoot,
+      fileName,
+      scope,
+      routes.conventions.map(({ agentId, relativeTarget }) => [agentId, relativeTarget]),
+      [...routes.allowedRoots].sort(),
+    ]);
+    return yield* instructionTrees(
+      key,
+      withWork(
+        "axm.observation.instruction-tree",
+        walkInstructionTree(workspaceRoot, fileName, scope, routes).pipe(
+          Effect.map(freezeWorkspaceValue),
+        ),
+      ),
+    );
+  });
+};
 
 export const probeSymlinkSupport = (workspaceRoot: string) =>
   Effect.scoped(
@@ -675,43 +724,46 @@ export const probeSymlinkSupport = (workspaceRoot: string) =>
       const path = yield* Path.Path;
       const root = yield* assertNativeMutationWithin(workspaceRoot, workspaceRoot, "content");
       if (root.referentPath === undefined) return false;
-      // Each probe owns one child of the existing native root. Shared scratch
-      // parents cannot be retired by the creator while another probe uses them.
-      const directoryIdentity = yield* Effect.acquireRelease(
-        Effect.flatMap(
-          fs.makeTempDirectory({
-            directory: root.referentPath,
-            prefix: ".axm-instructions-symlink-probe-",
-          }),
-          (target) => captureContainerIdentity({ nativeRoot: workspaceRoot, target }),
-        ),
-        (identity) => removeEmptyRuntimeDirectories([identity]),
-      );
-      const probeDir = directoryIdentity.physicalPath;
-      const target = path.join(probeDir, "target");
-      const link = path.join(probeDir, "link");
+      // Exclusive sibling names exercise a real file link on the selected filesystem.
+      const nonce = yield* Effect.sync(randomUUID);
+      const stem = `.axm-instructions-symlink-probe-${nonce}`;
+      const spelling = `${stem}.target`;
+      const target = path.join(root.referentPath, spelling);
+      const link = path.join(root.referentPath, `${stem}.link`);
       yield* Effect.acquireRelease(
         Effect.gen(function* () {
-          yield* fs.writeFileString(target, "ok\n");
+          yield* fs.writeFileString(target, nonce, { flag: "wx", mode: 0o600 });
           return yield* captureContainerIdentity({ nativeRoot: workspaceRoot, target });
         }),
         (identity) =>
           Effect.gen(function* () {
             if (
               (yield* verifyContainerIdentity(identity, { nativeRoot: workspaceRoot, target })) &&
-              (yield* fs.readFileString(target)) === "ok\n"
+              (yield* fs.readFileString(target)) === nonce
             )
               yield* fs.remove(target);
           }).pipe(Effect.ignore),
       );
-      yield* Effect.acquireRelease(fs.symlink("target", link), () =>
-        Effect.gen(function* () {
-          if ((yield* fs.readLink(link)) === "target") yield* fs.remove(link);
-        }).pipe(Effect.ignore),
+      const linkIdentity = fs.lstat(link).pipe(Effect.map(nativeEntryIdentity));
+      yield* Effect.acquireRelease(
+        fs.symlink(spelling, link).pipe(Effect.andThen(linkIdentity)),
+        (created) =>
+          Effect.gen(function* () {
+            if (Option.isSome(created) && !Option.contains(yield* linkIdentity, created.value))
+              return;
+            if ((yield* fs.readLink(link)) === spelling) yield* fs.remove(link);
+          }).pipe(Effect.ignore),
       );
-      return (yield* fs.readFileString(link)) === "ok\n";
+      return (yield* fs.readFileString(link)) === nonce;
     }),
   ).pipe(Effect.catch(() => Effect.succeed(false)));
+
+const withSymlinkCapability = makeWorkspaceObservationPrerequisite<boolean, never>();
+/** Read the chosen instruction source and its projection after the temporary native probe has retired. */
+export const withInstructionProjectionCapability = <A, E, R>(
+  workspaceRoot: string,
+  read: (supported: boolean) => Effect.Effect<A, E, R>,
+) => withSymlinkCapability(workspaceRoot, probeSymlinkSupport(workspaceRoot), read);
 
 /**
  * Human-readable status line. Agents whose native convention AXM cannot write —
@@ -760,32 +812,16 @@ class InstructionReadCells extends Context.Service<
   }
 >()("@agentxm/workspace-kernel/projection/instructions/instructions/InstructionReadCells") {}
 
-/** Share admitted referent bytes among the reads `effect` makes, until it ends. */
-const withInstructionReadCells = <A, E, R>(
-  effect: Effect.Effect<A, E, R>,
-): Effect.Effect<A, E, R> =>
-  Effect.suspend(() => {
-    const cells = new Map<string, Effect.Effect<Option.Option<string>>>();
-    let active = true;
-    const read = (referentPath: string, fresh: Effect.Effect<Option.Option<string>>) =>
-      Effect.gen(function* () {
-        if (!active) return yield* fresh;
-        const previous = cells.get(referentPath);
-        if (previous !== undefined) return yield* previous;
-        const created = yield* Effect.cached(fresh);
-        // A concurrent miss may have installed its read meanwhile; share it.
-        const selected = cells.get(referentPath) ?? created;
-        cells.set(referentPath, selected);
-        return yield* selected;
-      });
-    return effect.pipe(
-      Effect.provideService(InstructionReadCells, { read }),
-      Effect.ensuring(
-        Effect.sync(() => {
-          active = false;
-          cells.clear();
-        }),
-      ),
+/** The physical writer and standalone callers negotiate their operands before publication.
+ * Ordinary stable readers already share this referent through the execution's filesystem.
+ */
+const withInstructionReadCells = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    if (yield* hasWorkspaceObservation) return yield* effect;
+    const cells = makeReadCellTable<Option.Option<string>, never>();
+    return yield* effect.pipe(
+      Effect.provideService(InstructionReadCells, { read: cells.read }),
+      Effect.ensuring(Effect.sync(cells.close)),
     );
   });
 
@@ -821,31 +857,10 @@ const withInstructionAdmissionCells = <A, E, R>(
   ) => Effect.Effect<A, E, R>,
 ): Effect.Effect<A, E, R> =>
   Effect.suspend(() => {
-    const cells = new Map<string, InstructionAdmission>();
-    let active = true;
-    const admit = (key: string, fresh: InstructionAdmission) =>
-      Effect.gen(function* () {
-        if (!active) return yield* fresh;
-        const previous = cells.get(key);
-        if (previous !== undefined) return yield* previous;
-        const created = yield* Effect.cachedWithTTL(fresh, (exit) =>
-          Exit.isSuccess(exit) ? Duration.infinity : Duration.zero,
-        );
-        // A concurrent miss may have installed its admission meanwhile; share it.
-        const selected = cells.get(key) ?? created;
-        cells.set(key, selected);
-        return yield* selected;
-      });
+    const cells = makeReadCellTable<Option.Option<NativeEntryAddress>, never>("successes");
     const share = <B, E2, R2>(effect: Effect.Effect<B, E2, R2>) =>
-      Effect.provideService(effect, InstructionAdmissionCells, { admit });
-    return use(share).pipe(
-      Effect.ensuring(
-        Effect.sync(() => {
-          active = false;
-          cells.clear();
-        }),
-      ),
-    );
+      Effect.provideService(effect, InstructionAdmissionCells, { admit: cells.read });
+    return use(share).pipe(Effect.ensuring(Effect.sync(cells.close)));
   });
 
 /** One call's own content admission of a path and, for a readable entry, its referent's bytes. */
@@ -915,6 +930,11 @@ const readFileOption = (
     Option.flatMap((read) => read.content),
   );
 
+// Physical admission always precedes these pure calculations. A selected source
+// owns one previous explicit value for each digest for this workspace execution.
+const witnessAddressDigest = makeWorkspaceValueObservation<string>("selected-live-input");
+const witnessContentDigest = makeWorkspaceValueObservation<string>("selected-live-input");
+
 /**
  * Ephemeral observation proof; only digests and filesystem identity cross
  * planning. The admitted read the content digest was taken from is returned
@@ -962,35 +982,21 @@ const observeInstructionWitness = (
         ? Option.none<AdmittedInstructionRead>()
         : yield* readAdmittedFile(target, workspaceRoot, nativeRoots);
     const content = Option.flatMap(read, (admitted) => admitted.content);
-    const fingerprint = yield* Effect.gen(function* () {
-      let bytes = 0;
-      let count = 0;
-      const digest = (input: string) => {
-        const result = createHash("sha256").update(input).digest("hex");
-        bytes += Buffer.byteLength(input);
-        count++;
-        return result;
-      };
-      return yield* Effect.sync(() =>
-        digest(
-          JSON.stringify({
-            address,
-            parentIdentity,
-            identity,
-            content: Option.map(content, digest),
-          }),
-        ),
-      ).pipe(
-        Effect.ensuring(
-          Effect.suspend(() =>
-            annotateWork({
-              "axm.work.bytes": bytes,
-              "axm.work.count": count,
-            }),
-          ),
-        ),
+    let contentDigest = Option.none<string>();
+    if (Option.isSome(content) && Option.isSome(read)) {
+      const compute = digestSelectedWorkspaceText(
+        fs,
+        read.value.referentPath,
+        content.value,
+        computeSourceHash(content.value, "axm.hash.instruction-witness"),
       );
-    }).pipe((effect) => withWork("axm.hash.instruction-witness", effect));
+      contentDigest = Option.some(
+        yield* witnessContentDigest(content.value, compute, read.value.referentPath),
+      );
+    }
+    const input = JSON.stringify({ address, parentIdentity, identity, content: contentDigest });
+    const calculate = computeSourceHash(input, "axm.hash.instruction-witness");
+    const fingerprint = yield* witnessAddressDigest(input, calculate, target);
     return { anchor, fingerprint, read };
   }).pipe(
     Effect.catch(() =>
@@ -1243,7 +1249,11 @@ interface TargetPathObservationArgs {
   readonly workspaceRoot: string;
   readonly sourcePath: string;
   readonly targetPath: string;
-  readonly sourceContent: Option.Option<string>;
+  readonly sourceContent: Effect.Effect<
+    Option.Option<string>,
+    never,
+    FileSystem.FileSystem | Path.Path
+  >;
   readonly sourceFileName: string;
   readonly rows: InstructionProjectionRows;
 }
@@ -1274,7 +1284,7 @@ const classifyTargetPath = (
     const path = yield* Path.Path;
     if (isSamePath(path, args.sourcePath, args.targetPath)) {
       return unkeyed(
-        observed("owned-current", Option.isSome(args.sourceContent) ? "file" : "none"),
+        observed("owned-current", Option.isSome(yield* args.sourceContent) ? "file" : "none"),
       );
     }
 
@@ -1327,7 +1337,12 @@ const classifyTargetPath = (
     }
     const unit = yield* observedUnitPath(args.workspaceRoot, args.targetPath);
     return {
-      target: yield* judgeTargetFile(args, unit, targetContent.value),
+      target: yield* judgeTargetFile(
+        args,
+        unit,
+        targetContent.value,
+        Option.isSome(unit) ? yield* args.sourceContent : Option.none(),
+      ),
       rowKey: unit,
     };
   });
@@ -1337,10 +1352,11 @@ const judgeTargetFile = (
   args: TargetPathObservationArgs,
   unit: Option.Option<ProjectionUnitPath>,
   targetContent: string,
+  sourceContent: Option.Option<string>,
 ): Effect.Effect<ObservedTargetPath> =>
   Effect.gen(function* () {
     const recorded = recordedRow(args.rows, unit);
-    if (Option.isNone(args.sourceContent) || Option.isNone(unit))
+    if (Option.isNone(sourceContent) || Option.isNone(unit))
       // Without a source only AXM's last write can show the copy is unedited,
       // the same evidence the deletion guard uses.
       return Option.isSome(recorded)
@@ -1354,9 +1370,14 @@ const judgeTargetFile = (
         : observed("unowned", "file");
     const decision = yield* decideWholeFileWrite({
       recorded,
-      gen: yield* copyGeneration(unit.value, args.sourceFileName, args.sourceContent.value),
+      gen: yield* copyGeneration(
+        unit.value,
+        args.sourceFileName,
+        sourceContent.value,
+        args.targetPath,
+      ),
       bytes: Option.some(targetContent),
-      rendered: args.sourceContent.value,
+      rendered: sourceContent.value,
       replaceUnrecorded: false,
     });
     switch (decision._tag) {
@@ -1369,7 +1390,7 @@ const judgeTargetFile = (
               lastWrite: yield* recordedOutputComparison(
                 recorded.value,
                 targetContent,
-                args.sourceContent.value,
+                sourceContent.value,
               ),
             }
           : observed("owned-current", "copy");
@@ -1469,7 +1490,7 @@ const observePlannedItems = (args: {
                 nativeRoots: args.nativeRoots,
                 sourcePath: item.sourcePath,
                 targetPath: item.targetPath,
-                sourceContent,
+                sourceContent: Effect.succeed(sourceContent),
                 sourceFileName: args.config.fileName,
                 rows: args.rows,
               });
@@ -1651,6 +1672,7 @@ const reconcileGitignorePatterns = (content: string, patterns: ReadonlyArray<str
 /** The row recording `raw`'s alias region, or its withdrawal once the region is gone. */
 const gitignoreRowChange = (args: {
   readonly raw: string;
+  readonly file: string;
   readonly patterns: ReadonlyArray<string>;
   readonly recorded: Option.Option<RecordedProjectionRow>;
 }): Effect.Effect<Option.Option<ProjectionRowChange>> =>
@@ -1661,7 +1683,7 @@ const gitignoreRowChange = (args: {
         kind: INSTRUCTIONS_KIND,
         path: GITIGNORE_UNIT,
         row: {
-          gen: yield* gitignoreGeneration(args.patterns),
+          gen: yield* gitignoreGeneration(args.patterns, args.file),
           output: yield* projectionOutputDigest(region.value.body),
         },
       });
@@ -1856,7 +1878,7 @@ const observeInstructionsGitignore = (args: {
     const current =
       currentRegionState !== "malformed" &&
       (desired
-        ? projectionIsCurrent(recorded, yield* gitignoreGeneration(patterns), complete)
+        ? projectionIsCurrent(recorded, yield* gitignoreGeneration(patterns, file), complete)
         : currentRegionState === "absent");
     const lastWrite =
       current || Option.isNone(currentContent)
@@ -2180,6 +2202,16 @@ export const observeInstructionProjection = (
   never,
   FileSystem.FileSystem | Path.Path | NativeEntryRemoval
 > =>
+  args.symlinkSupported === undefined
+    ? withInstructionProjectionCapability(args.workspaceRoot, (supported) =>
+        readInstructionProjection(args, supported),
+      )
+    : readInstructionProjection(args, args.symlinkSupported);
+
+const readInstructionProjection = (
+  args: ObserveInstructionProjectionArgs,
+  symlinkSupported: boolean,
+) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const nativeRoots = nativeAuthorityRoots(
@@ -2252,8 +2284,6 @@ export const observeInstructionProjection = (
         !(args.withdrawnSources ?? []).includes(path.resolve(root, args.config.fileName)),
     );
     const proposed = planFor(roots, args.configuredAgents);
-    const symlinkSupported =
-      args.symlinkSupported ?? (yield* probeSymlinkSupport(args.workspaceRoot));
     // The planned items and the missing-source check share their content
     // admissions: nothing writes between them, and every kept path is admitted
     // again by its witness below. The stale-candidate stage between them and
@@ -2683,7 +2713,7 @@ const preparePhysicalInstructionTargets = (
         sourcePath: sourceFile,
         targetPath: address.entryPath,
         sourceFileName: snapshot.status.sourceFileName,
-        sourceContent: yield* readFileOption(sourceFile, workspaceRoot, nativeRoots),
+        sourceContent: readFileOption(sourceFile, workspaceRoot, nativeRoots),
         rows: snapshot.rows,
       });
       if (
@@ -2861,6 +2891,7 @@ const writeOneTarget = (args: {
           item.unit.value,
           args.snapshot.status.sourceFileName,
           args.sourceContent,
+          item.targetFile,
         ),
         output: yield* projectionOutputDigest(args.sourceContent),
       },
@@ -3084,7 +3115,12 @@ export const removeInstructionsGitignore = (args: {
     return {
       path: Option.map(written, ({ path }) => path),
       rowChange: Option.isSome(written)
-        ? yield* gitignoreRowChange({ raw: written.value.raw, patterns: [], recorded })
+        ? yield* gitignoreRowChange({
+            raw: written.value.raw,
+            file: written.value.path,
+            patterns: [],
+            recorded,
+          })
         : unchanged.rowChange,
     };
   });
@@ -3154,6 +3190,7 @@ const recordPreparedCopies = (
               item.unit.value,
               snapshot.status.sourceFileName,
               sourceContent.value,
+              item.targetFile,
             ),
             output: yield* projectionOutputDigest(sourceContent.value),
           },
@@ -3271,7 +3308,19 @@ export const applyInstructionProjection = (args: {
       const removals = yield* removeGuardedTargets(snapshot, stale, true);
       return { written, removed: removals.removed, retained: removals.retained, rowChanges: [] };
     }
-    if (changes.length > 0) yield* assertInstructionWitnesses(snapshot);
+    if (changes.length > 0) {
+      // The first target admits its own sources and destination before publishing. With no
+      // retirement before it, those same witnesses need no earlier read in the global guard.
+      const firstWrite = stale.length === 0 ? targets[0] : undefined;
+      const remaining =
+        firstWrite &&
+        new Set(
+          snapshot.witnesses
+            .filter((witness) => !firstWrite.observedPaths.includes(witness.path))
+            .map((witness) => witness.path),
+        );
+      yield* assertInstructionWitnesses(snapshot, remaining);
+    }
     const removals = yield* removeGuardedTargets(snapshot, stale, false);
     const targetRows = yield* Effect.forEach(
       targets,
@@ -3289,26 +3338,24 @@ export const applyInstructionProjection = (args: {
             snapshot.eligibleAgentIds.includes(item.agentId) &&
             (snapshot.eligibleTargets === undefined ||
               snapshot.eligibleTargets.includes(item.targetFile));
-          const directories = yield* authority
-            .captureCreatedDirectories({
-              path: item.targetFile,
-              unit: aliasDirectoryUnit(item.targetFile),
-              eligible,
-            })
-            .pipe(Effect.mapError(insertionFailure));
-          const createdDirectories = yield* authority
-            .createParentDirectories(item.targetFile)
-            .pipe(Effect.mapError(insertionFailure));
+          const recordDirectories = yield* prepareNativeParentDirectories(authority, {
+            path: item.targetFile,
+            unit: aliasDirectoryUnit(item.targetFile),
+            eligible,
+          }).pipe(Effect.mapError(insertionFailure));
           return yield* Effect.uninterruptible(
             writeOneTarget({ snapshot, item, sourceContent: sourceContent.value }).pipe(
-              Effect.tap(() =>
-                authority
-                  .recordCreatedDirectories({ capture: directories, createdDirectories })
-                  .pipe(Effect.mapError(insertionFailure)),
-              ),
+              Effect.tap(() => recordDirectories.pipe(Effect.mapError(insertionFailure))),
             ),
           );
-        }),
+        }).pipe(
+          Effect.withSpan("Instructions.publishAlias", {
+            attributes: {
+              "axm.instructions.source": path.relative(args.workspaceRoot, item.sourceFile),
+              "axm.instructions.target": path.relative(args.workspaceRoot, item.targetFile),
+            },
+          }),
+        ),
       { concurrency: 1 },
     );
     const recordRows = yield* recordPreparedCopies(snapshot, records);
@@ -3324,6 +3371,7 @@ export const applyInstructionProjection = (args: {
         ? Option.none()
         : yield* gitignoreRowChange({
             raw: writtenIgnore.value.raw,
+            file: writtenIgnore.value.path,
             patterns,
             recorded: Option.fromNullishOr(snapshot.rows.get(GITIGNORE_UNIT)),
           });

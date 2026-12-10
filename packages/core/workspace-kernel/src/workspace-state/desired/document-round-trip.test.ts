@@ -1,3 +1,5 @@
+import { runWorkspaceTransaction } from "../../settlement/testing.js";
+
 import { linkSync, symlinkSync, unlinkSync } from "node:fs";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -8,7 +10,8 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 
 import { NativePlatformTest } from "../../locations/testing.js";
-import { WorkspaceFileWriteLocks, runWorkspaceTransaction } from "../../settlement/index.js";
+import { WorkspaceFileWriteLocks } from "../../settlement/index.js";
+
 import { WorkspaceFileWriteLocksLive } from "../../settlement/live.js";
 import { WorkspaceTransactionScopeTest } from "../../settlement/testing.js";
 import { prepareDocumentRoundTrip } from "./document-round-trip.js";
@@ -141,6 +144,66 @@ describe("document round-trip receipt store writes", () => {
 });
 
 describe("document round-trip preparation of an existing document", () => {
+  it.effect(
+    "stored inverse selection uses one observed document identity and publication still rejects a replacement",
+    () =>
+      Effect.gen(function* () {
+        const paths = yield* fixture;
+        const fs = yield* FileSystem.FileSystem;
+        const name = "owned.json",
+          target = paths.root + "/" + name;
+        yield* Effect.gen(function* () {
+          yield* transaction(publishCreated(paths, name));
+          const before = yield* fs.readFileString(target);
+          const locks = yield* WorkspaceFileWriteLocks;
+          const lookedUp: string[] = [];
+          const counted = FileSystem.make({
+            ...fs,
+            lstat: (file) =>
+              fs.lstat(file).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    if (file === target) lookedUp.push(file);
+                  }),
+                ),
+              ),
+          });
+          const prepare = (withdrawals: readonly string[]) =>
+            prepareDocumentRoundTrip({
+              context: {
+                nativeRoot: paths.root,
+                runtimeDir: paths.runtimeDir,
+                eligible: true,
+                locks,
+              },
+              target,
+              before,
+              after: "{}\n",
+              unitPrefix: `["${name}",`,
+              insertions: [],
+              withdrawals,
+              acceptAbsent: true,
+              acceptRestored: () => Effect.succeed(true),
+              mapFailure: (failedTarget, cause) => ({ target: failedTarget, cause }),
+            }).pipe(Effect.provideService(FileSystem.FileSystem, counted));
+          expect((yield* prepare([])).remove).toBe(false);
+          const initial = lookedUp.splice(0);
+          expect(initial.length).toBeGreaterThan(0);
+          const selected = yield* prepare([`["${name}","owned"]`]);
+          expect(selected.remove).toBe(true);
+          expect(selected.content).toBe("");
+          expect(lookedUp.splice(0)).toEqual(initial);
+          yield* fs.writeFileString(target + ".replacement", before);
+          yield* fs.rename(target + ".replacement", target);
+          expect((yield* selected.revalidate.pipe(Effect.result))._tag).toBe("Failure");
+          const foreign = yield* prepare([`["${name}","owned"]`]);
+          expect(foreign.remove).toBe(false);
+          expect(foreign.content).toBe("{}\n");
+          expect(yield* fs.readFileString(target)).toBe(before);
+        }).pipe(Effect.provide(settlement(paths.root, paths.runtimeDir)));
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
   it.effect("refuses a hardlinked or dangling document before capturing it", () =>
     Effect.gen(function* () {
       const paths = yield* fixture;

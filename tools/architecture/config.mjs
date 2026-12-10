@@ -75,6 +75,38 @@ export const cycleRoots = [
 // (their own cycles are out of scope), so file cycles are judged from the roots.
 export const cycleRootPath = `^(?:${cycleRoots.join("|")})/`;
 
+// A feature declares its demand. Only workspace composition installs the executor and only
+// that executor constructs an observation port. Logical writers can retire through their port.
+export const workspaceObservationBoundaries = [
+  {
+    name: "workspace-composition-owns-observation-execution",
+    severity: "error",
+    from: { pathNot: "^packages/core/workspace-kernel/src/workspace-state/live\\.ts$" },
+    to: { path: "^packages/core/workspace-kernel/src/workspace-state/workspace/read-view\\.ts$" },
+  },
+  {
+    name: "executor-owns-observation-ports",
+    severity: "error",
+    from: {
+      pathNot: "^packages/core/workspace-kernel/src/workspace-state/workspace/read-view\\.ts$",
+    },
+    to: {
+      path: "^packages/core/workspace-kernel/src/workspace-state/workspace/observation-read-view\\.ts$",
+    },
+  },
+  {
+    name: "executor-and-document-writers-own-invalidation",
+    severity: "error",
+    from: {
+      pathNot:
+        "^packages/core/workspace-kernel/src/workspace-state/workspace/(read-view|documents)\\.ts$",
+    },
+    to: {
+      path: "^packages/core/workspace-kernel/src/workspace-state/workspace/read-phase-lifetime\\.ts$",
+    },
+  },
+];
+
 // Folder cycles count only between slices (one folder under src/). Sub-folders
 // inside one slice are organisational (lifecycle/install and lifecycle/uninstall
 // may cycle), so the folder rule matches slice folders at both ends.

@@ -11,6 +11,14 @@ import { readSkillDirectoryName } from "../workspace-state/index.js";
 
 import type * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
+import * as ConfigProvider from "effect/ConfigProvider";
+import {
+  hasWorkspaceObservation,
+  makeWorkspaceObservation,
+  observationInputIdentity,
+} from "../operations/index.js";
+import { freezeWorkspaceValue } from "../workspace-state/index.js";
+import { CanonicalNativePath, NativeResolutionRoot } from "../locations/index.js";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
@@ -19,8 +27,13 @@ import * as Schema from "effect/Schema";
 import { readFileStringIfPresent } from "@agentxm/host-primitives";
 import {
   captureNativeLocationSet,
+  selectNativeLinkCandidates,
+  captureNativeDirectoryNames,
+  type NativeDirectoryNames,
   resolveNativeEntry,
   resolveNativeReferent,
+  resolveNativeReferentStatus,
+  withNativeLocationSpellings,
   readCopiedDirectory,
   resolveNativeReadLocation,
   type NativeDirectoryInputs,
@@ -51,6 +64,7 @@ import {
 import { collectNativeAgentMcpServers } from "./mcps/inspection.js";
 import {
   readHookSettingsObservation,
+  type CodingAgent,
   type HookNativeDeclaration,
   type NativeConfigObservationDiagnostic,
 } from "../agent-adapters/index.js";
@@ -120,16 +134,25 @@ interface ResolvedContainer {
   readonly sharedPolicy?: boolean;
 }
 
-const groupContainers = (containers: ReadonlyArray<ResolvedContainer>) =>
+const groupContainers = (
+  workspaceRoot: string,
+  containers: ReadonlyArray<ResolvedContainer>,
+  retainReferents = false,
+) =>
   Effect.gen(function* () {
     const grouped = new Map<string, { claimants: Set<string>; sharedPolicy: boolean }>();
     const observed = yield* captureNativeLocationSet({
+      workspaceRoot,
+      existingReferentsOnly: !retainReferents,
       referents: containers.map((container) => container.path),
     });
     const referents: Array<readonly [string, Result.Result<string, NativeLocationError>]> = [];
     for (const container of containers) {
+      const absent = observed.isAbsentReferent(container.path);
+      if (absent && !retainReferents) continue;
       const resolved = yield* observed.referent(container.path).pipe(Effect.result);
-      referents.push([container.path, resolved]);
+      if (retainReferents) referents.push([container.path, resolved]);
+      if (absent) continue;
       const physicalPath = Result.isSuccess(resolved) ? resolved.success : container.path;
       const group = grouped.get(physicalPath) ?? {
         claimants: new Set<string>(),
@@ -231,10 +254,14 @@ const readNamedOutputDirectory = (
   container: { readonly path: string; readonly claimantAgentIds: ReadonlyArray<string> },
   extensionType: "skill" | "subagent",
   outputs: Array<AgentOutputObservation>,
+  read: Effect.Effect<
+    ReadonlyArray<string>,
+    Effect.Error<ReturnType<FileSystem.FileSystem["readDirectory"]>>,
+    FileSystem.FileSystem | Path.Path
+  >,
 ) =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const entries = yield* fs.readDirectory(container.path).pipe(Effect.result);
+    const entries = yield* Effect.result(read);
     if (Result.isSuccess(entries)) return entries.success;
     if (entries.failure.reason._tag !== "NotFound") {
       outputs.push({
@@ -257,8 +284,332 @@ const readNamedOutputDirectory = (
     return [];
   });
 
+interface SkillInventoryArgs extends Pick<
+  ObserveAgentOutputsArgs,
+  | "workspaceRoot"
+  | "scope"
+  | "desiredAgentIds"
+  | "expectedSkillSources"
+  | "authoredSkills"
+  | "retainSkillLocations"
+> {
+  readonly expectedSkills: ReadonlySet<string>;
+  /** Only emit entries that may be owned by the supplied sources. */
+  readonly ownedCandidatesOnly?: boolean;
+  /** Also return the exact source body this inventory reads when the next consumer will hash it. */
+  readonly captureBodyOf?: string;
+  /** The same source/package name already read by this owner, with no intervening native change. */
+  readonly namedSource?: {
+    readonly source: string;
+    readonly packageName: string;
+    readonly nativeName: string;
+  };
+}
+
+const loadSkillOutputs = Effect.fnUntraced(function* (
+  args: SkillInventoryArgs,
+  agents: ReadonlyArray<CodingAgent>,
+) {
+  const path = yield* Path.Path;
+  let sourceBody: Uint8Array | undefined;
+  const outputs: Array<AgentOutputObservation> = [];
+  const expectedSkillSources: Array<{
+    packageName: string;
+    source: string;
+    nativeName: string;
+    present: boolean;
+  }> = [];
+  const skillReferents: Array<readonly [string, Result.Result<string, NativeLocationError>]> = [];
+  const skillEntries: Array<
+    readonly [string, Result.Result<NativeEntryAddress, NativeLocationError>]
+  > = [];
+  for (const [packageName, sources] of Object.entries(args.expectedSkillSources)) {
+    for (const source of sources) {
+      const physical = yield* resolveNativeReferentStatus(source).pipe(Effect.result);
+      skillReferents.push([source, Result.map(physical, (observation) => observation.path)]);
+      const nativeName =
+        args.namedSource?.source === source && args.namedSource.packageName === packageName
+          ? Option.some(args.namedSource.nativeName)
+          : yield* readSkillDirectoryName(
+              source,
+              packageName,
+              source === args.captureBodyOf
+                ? (bytes) => {
+                    sourceBody = bytes;
+                  }
+                : undefined,
+            ).pipe(Effect.option);
+      if (Result.isFailure(physical) || Option.isNone(nativeName)) continue;
+      expectedSkillSources.push({
+        packageName,
+        source: physical.success.path,
+        present: !physical.success.absent,
+        nativeName: nativeName.value,
+      });
+    }
+  }
+
+  const skillContainers = yield* Effect.forEach(agents, (agent) =>
+    agent
+      .resolveNativeReadLocations({
+        workspaceRoot: args.workspaceRoot,
+        scope: args.scope,
+        kind: "skill",
+      })
+      .pipe(
+        Effect.map((locations) =>
+          locations.map((location): ResolvedContainer => ({
+            path: location.path,
+            agentId: agent.id,
+          })),
+        ),
+      ),
+  ).pipe(Effect.map((containers) => containers.flat()));
+
+  const allSkillContainers = [
+    { path: path.join(args.workspaceRoot, ".agents/skills"), sharedPolicy: true },
+    ...skillContainers,
+  ];
+  const skillGroups = yield* groupContainers(
+    args.workspaceRoot,
+    allSkillContainers,
+    args.retainSkillLocations,
+  );
+  skillReferents.push(...skillGroups.referents);
+  const listedDirectories = new Map<string, NativeDirectoryNames>();
+  const containers = yield* Effect.forEach(skillGroups.containers, (container) =>
+    readNamedOutputDirectory(
+      container,
+      "skill",
+      outputs,
+      captureNativeDirectoryNames(container.path, {
+        includeLinks: args.ownedCandidatesOnly === true,
+      }).pipe(
+        Effect.map((listing) => {
+          listedDirectories.set(container.path, listing);
+          return listing.names;
+        }),
+      ),
+    ).pipe(Effect.map((entries) => ({ container, entries }))),
+  );
+  const include =
+    args.ownedCandidatesOnly === true
+      ? yield* selectNativeLinkCandidates(
+          listedDirectories,
+          expectedSkillSources.map(({ source }) => source),
+          expectedSkillSources.every(({ present }) => present),
+        )
+      : () => true;
+  const candidatesByContainer = containers.map(({ container, entries }) => ({
+    container,
+    entries: entries.filter((name) => include(container.path, name)),
+  }));
+  const locations = yield* captureNativeLocationSet({
+    entries: candidatesByContainer.flatMap(({ container, entries }) =>
+      entries.map((entry) => path.join(container.path, entry)),
+    ),
+    listedDirectories,
+    ...(args.ownedCandidatesOnly
+      ? {
+          linkedDirectories: new Set(
+            expectedSkillSources
+              .filter((candidate) => candidate.present)
+              .map((candidate) => candidate.source),
+          ),
+        }
+      : {}),
+  }).pipe(Effect.withSpan("axm.projection.select-skill-entries"));
+  for (const { container, entries } of candidatesByContainer) {
+    const desiredContainer =
+      container.sharedPolicy ||
+      containerIsDesired(container.claimantAgentIds, args.desiredAgentIds);
+    for (const entry of entries) {
+      const artifactPath = path.join(container.path, entry);
+      const nativeEntry = yield* locations.entry(artifactPath).pipe(Effect.result);
+      skillEntries.push([artifactPath, nativeEntry]);
+      if (Result.isSuccess(nativeEntry) && nativeEntry.success.kind === "absent") continue;
+      const address = Result.isSuccess(nativeEntry)
+        ? Option.some(nativeEntry.success)
+        : Option.none();
+      let proof: AgentOutputOwnershipProof | undefined;
+      const candidates = expectedSkillSources.filter((candidate) => candidate.nativeName === entry);
+      const packageNames = new Set(candidates.map((candidate) => candidate.packageName));
+      let extensionName = packageNames.size === 1 ? candidates[0]?.packageName : undefined;
+      const extensionType = "skill";
+      if (
+        Option.isSome(address) &&
+        address.value.kind === "symlink" &&
+        address.value.linkTarget !== undefined
+      ) {
+        const immediatePath = path.resolve(
+          path.dirname(address.value.entryPath),
+          address.value.linkTarget,
+        );
+        const immediate = yield* locations.entry(immediatePath).pipe(Effect.option);
+        // Never follow a foreign leaf chain into the managed store for ownership.
+        if (
+          Option.isSome(immediate) &&
+          immediate.value.kind !== "symlink" &&
+          expectedSkillSources.some((candidate) => candidate.source === immediate.value.entryPath)
+        ) {
+          proof = "canonical-source-link";
+          extensionName = expectedSkillSources.find(
+            (candidate) => candidate.source === immediate.value.entryPath,
+          )?.packageName;
+        }
+      } else if (Option.isSome(address) && address.value.kind === "directory") {
+        if (yield* isAuthoredSkillPackage(args.authoredSkills, artifactPath, entry)) continue;
+        const receipt = yield* readCopiedDirectory(artifactPath);
+        if (Option.isSome(receipt)) {
+          if (expectedSkillSources.some((candidate) => candidate.source === receipt.value.source)) {
+            proof = "copied-directory-receipt";
+            extensionName = expectedSkillSources.find(
+              (candidate) => candidate.source === receipt.value.source,
+            )?.packageName;
+          }
+        }
+      }
+      outputs.push({
+        extensionType,
+        containerPath: container.path,
+        path: artifactPath,
+        nativeEntry,
+        entryName: entry,
+        ...(extensionName === undefined ? {} : { extensionName }),
+        claimantAgentIds: container.claimantAgentIds,
+        ownership: proof === undefined ? "unowned" : "owned",
+        ...(proof === undefined ? {} : { proof }),
+        desired:
+          desiredContainer &&
+          args.expectedSkills.has(extensionName ?? entry) &&
+          candidates.some((candidate) => candidate.packageName === extensionName),
+      });
+    }
+  }
+
+  return {
+    outputs,
+    ...(sourceBody === undefined ? {} : { sourceBody }),
+    ...(args.retainSkillLocations === true
+      ? {
+          skillLocations: yield* observedNativeLocationSet({
+            entries: skillEntries,
+            referents: skillReferents,
+          }),
+        }
+      : {}),
+  };
+}, withNativeLocationSpellings);
+
+/** Observe only the native containers and declarations that can own Skill artifacts. */
+export const observeSkillAgentOutputs = (args: SkillInventoryArgs) =>
+  Effect.gen(function* () {
+    const agents = yield* (yield* CodingAgentRepository).all;
+    return yield* loadSkillOutputs(args, agents);
+  }).pipe(Effect.withSpan("axm.projection.skill-inventory"));
+
+interface SubagentInventoryArgs extends Pick<
+  ObserveAgentOutputsArgs,
+  "workspaceRoot" | "scope" | "desiredAgentIds" | "expectedSubagentNames"
+> {
+  readonly desiredNames: ReadonlySet<string>;
+  readonly selectedNames?: ReadonlySet<string>;
+}
+
+/** Observe named files only in containers that can own Subagent outputs. */
+const loadSubagentOutputs = Effect.fnUntraced(function* (
+  args: SubagentInventoryArgs,
+  agents: ReadonlyArray<CodingAgent>,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const outputs: Array<AgentOutputObservation> = [];
+  const subagentContainers = yield* Effect.forEach(agents, (agent) =>
+    agent
+      .resolveNativeReadLocations({
+        workspaceRoot: args.workspaceRoot,
+        scope: args.scope,
+        kind: "subagent",
+      })
+      .pipe(
+        Effect.map((locations) =>
+          locations
+            .filter((location) => location.declaration.shape === "directory")
+            .map((location): ResolvedContainer => ({ path: location.path, agentId: agent.id })),
+        ),
+      ),
+  ).pipe(Effect.map((containers) => containers.flat()));
+
+  for (const container of (yield* groupContainers(args.workspaceRoot, subagentContainers))
+    .containers) {
+    const desiredContainer = containerIsDesired(container.claimantAgentIds, args.desiredAgentIds);
+    for (const entry of yield* readNamedOutputDirectory(
+      container,
+      "subagent",
+      outputs,
+      fs.readDirectory(container.path),
+    )) {
+      const entryName = extensionNameFromFilename(entry);
+      if (args.selectedNames !== undefined && !args.selectedNames.has(entryName)) continue;
+      const artifactPath = path.join(container.path, entry);
+      const nativeEntry = yield* resolveNativeEntry(artifactPath).pipe(Effect.result);
+      if (Result.isSuccess(nativeEntry)) {
+        const entry = nativeEntry.success;
+        if (entry.kind === "absent" || entry.kind === "directory" || entry.kind === "other")
+          continue;
+        // A regular file was classified by the stat its resolution just made;
+        // only a link's referent type is still unobserved.
+        if (entry.kind === "symlink" && entry.referentPath !== undefined) {
+          const stat = yield* fs.stat(artifactPath).pipe(Effect.option);
+          if (Option.isSome(stat) && stat.value.type !== "File") continue;
+        }
+      }
+      // Ownership remains the declaration at its native path. Health does not confer ownership.
+      const managed = args.expectedSubagentNames.has(entryName);
+      const outputPath = Result.isSuccess(nativeEntry)
+        ? (nativeEntry.success.referentPath ?? nativeEntry.success.entryPath)
+        : artifactPath;
+      outputs.push({
+        extensionType: "subagent",
+        containerPath: container.path,
+        path: outputPath,
+        nativeEntry,
+        entryName,
+        claimantAgentIds: container.claimantAgentIds,
+        ownership: managed ? "owned" : "unowned",
+        ...(managed ? { proof: "declared-native-path" } : {}),
+        desired: desiredContainer && args.desiredNames.has(entryName),
+      });
+    }
+  }
+
+  return outputs;
+});
+
+/** Locate files an operation can retire by its declared or rendered Subagent names. */
+export const observeNamedSubagentOutputs = (args: {
+  readonly workspaceRoot: string;
+  readonly scope: WorkspaceScope;
+  readonly names: ReadonlySet<string>;
+}) =>
+  Effect.gen(function* () {
+    const agents = yield* (yield* CodingAgentRepository).all;
+    const outputs = yield* loadSubagentOutputs(
+      {
+        workspaceRoot: args.workspaceRoot,
+        scope: args.scope,
+        desiredAgentIds: new Set(),
+        desiredNames: new Set(),
+        expectedSubagentNames: args.names,
+        selectedNames: args.names,
+      },
+      agents,
+    );
+    return outputs.filter((output) => output.ownership === "owned");
+  });
+
 /** Observe every known agent output without writing to the workspace. */
-export const observeAgentOutputs = (
+const loadAgentOutputs = (
   args: ObserveAgentOutputsArgs,
 ): Effect.Effect<
   AgentOutputInventory,
@@ -270,172 +621,17 @@ export const observeAgentOutputs = (
     const path = yield* Path.Path;
     const agentRepo = yield* CodingAgentRepository;
     const agents = yield* agentRepo.all;
-    const outputs: Array<AgentOutputObservation> = [];
+    const { outputs, ...skillLocations } = yield* loadSkillOutputs(
+      { ...args, expectedSkills: args.expectedNames.skill },
+      agents,
+    );
     const diagnostics: Array<NativeConfigObservationDiagnostic> = [];
-    const expectedSkillSources: Array<{ packageName: string; source: string; nativeName: string }> =
-      [];
-    const skillReferents: Array<readonly [string, Result.Result<string, NativeLocationError>]> = [];
-    const skillEntries: Array<
-      readonly [string, Result.Result<NativeEntryAddress, NativeLocationError>]
-    > = [];
-    for (const [packageName, sources] of Object.entries(args.expectedSkillSources)) {
-      for (const source of sources) {
-        const physical = yield* resolveNativeReferent(source).pipe(Effect.result);
-        skillReferents.push([source, physical]);
-        const nativeName = yield* readSkillDirectoryName(source, packageName).pipe(Effect.option);
-        if (Result.isFailure(physical) || Option.isNone(nativeName)) continue;
-        expectedSkillSources.push({
-          packageName,
-          source: physical.success,
-          nativeName: nativeName.value,
-        });
-      }
-    }
-
-    const skillContainers = yield* Effect.forEach(agents, (agent) =>
-      agent
-        .resolveNativeReadLocations({
-          workspaceRoot: args.workspaceRoot,
-          scope: args.scope,
-          kind: "skill",
-        })
-        .pipe(
-          Effect.map((locations) =>
-            locations.map((location): ResolvedContainer => ({
-              path: location.path,
-              agentId: agent.id,
-            })),
-          ),
-        ),
-    ).pipe(Effect.map((containers) => containers.flat()));
-
-    const skillGroups = yield* groupContainers([
-      { path: path.join(args.workspaceRoot, ".agents/skills"), sharedPolicy: true },
-      ...skillContainers,
-    ]);
-    skillReferents.push(...skillGroups.referents);
-    for (const container of skillGroups.containers) {
-      const desiredContainer =
-        container.sharedPolicy ||
-        containerIsDesired(container.claimantAgentIds, args.desiredAgentIds);
-      for (const entry of yield* readNamedOutputDirectory(container, "skill", outputs)) {
-        const artifactPath = path.join(container.path, entry);
-        const nativeEntry = yield* resolveNativeEntry(artifactPath).pipe(Effect.result);
-        skillEntries.push([artifactPath, nativeEntry]);
-        if (Result.isSuccess(nativeEntry) && nativeEntry.success.kind === "absent") continue;
-        const address = Result.isSuccess(nativeEntry)
-          ? Option.some(nativeEntry.success)
-          : Option.none();
-        let proof: AgentOutputOwnershipProof | undefined;
-        const candidates = expectedSkillSources.filter(
-          (candidate) => candidate.nativeName === entry,
-        );
-        const packageNames = new Set(candidates.map((candidate) => candidate.packageName));
-        let extensionName = packageNames.size === 1 ? candidates[0]?.packageName : undefined;
-        const extensionType: PerAgentType = "skill";
-        if (
-          Option.isSome(address) &&
-          address.value.kind === "symlink" &&
-          address.value.linkTarget !== undefined
-        ) {
-          const immediatePath = path.resolve(container.path, address.value.linkTarget);
-          const immediate = yield* resolveNativeEntry(immediatePath).pipe(Effect.option);
-          // Never follow a foreign leaf chain into the managed store for ownership.
-          if (
-            Option.isSome(immediate) &&
-            immediate.value.kind !== "symlink" &&
-            expectedSkillSources.some((candidate) => candidate.source === immediate.value.entryPath)
-          ) {
-            proof = "canonical-source-link";
-            extensionName = expectedSkillSources.find(
-              (candidate) => candidate.source === immediate.value.entryPath,
-            )?.packageName;
-          }
-        } else if (Option.isSome(address) && address.value.kind === "directory") {
-          if (yield* isAuthoredSkillPackage(args.authoredSkills, artifactPath, entry)) continue;
-          const receipt = yield* readCopiedDirectory(artifactPath);
-          if (Option.isSome(receipt)) {
-            if (
-              expectedSkillSources.some((candidate) => candidate.source === receipt.value.source)
-            ) {
-              proof = "copied-directory-receipt";
-              extensionName = expectedSkillSources.find(
-                (candidate) => candidate.source === receipt.value.source,
-              )?.packageName;
-            }
-          }
-        }
-        outputs.push({
-          extensionType,
-          containerPath: container.path,
-          path: artifactPath,
-          nativeEntry,
-          entryName: entry,
-          ...(extensionName === undefined ? {} : { extensionName }),
-          claimantAgentIds: container.claimantAgentIds,
-          ownership: proof === undefined ? "unowned" : "owned",
-          ...(proof === undefined ? {} : { proof }),
-          desired:
-            (extensionType === "skill"
-              ? desiredContainer
-              : containerIsDesired(container.claimantAgentIds, args.desiredAgentIds)) &&
-            args.expectedNames[extensionType].has(extensionName ?? entry) &&
-            candidates.some((candidate) => candidate.packageName === extensionName),
-        });
-      }
-    }
-
-    const subagentContainers = yield* Effect.forEach(agents, (agent) =>
-      agent
-        .resolveNativeReadLocations({
-          workspaceRoot: args.workspaceRoot,
-          scope: args.scope,
-          kind: "subagent",
-        })
-        .pipe(
-          Effect.map((locations) =>
-            locations
-              .filter((location) => location.declaration.shape === "directory")
-              .map((location): ResolvedContainer => ({ path: location.path, agentId: agent.id })),
-          ),
-        ),
-    ).pipe(Effect.map((containers) => containers.flat()));
-
-    for (const container of (yield* groupContainers(subagentContainers)).containers) {
-      const desiredContainer = containerIsDesired(container.claimantAgentIds, args.desiredAgentIds);
-      for (const entry of yield* readNamedOutputDirectory(container, "subagent", outputs)) {
-        const artifactPath = path.join(container.path, entry);
-        const nativeEntry = yield* resolveNativeEntry(artifactPath).pipe(Effect.result);
-        if (Result.isSuccess(nativeEntry)) {
-          const entry = nativeEntry.success;
-          if (entry.kind === "absent" || entry.kind === "directory" || entry.kind === "other")
-            continue;
-          // A regular file was classified by the stat its resolution just made;
-          // only a link's referent type is still unobserved.
-          if (entry.kind === "symlink" && entry.referentPath !== undefined) {
-            const stat = yield* fs.stat(artifactPath).pipe(Effect.option);
-            if (Option.isSome(stat) && stat.value.type !== "File") continue;
-          }
-        }
-        // Ownership remains the declaration at its native path. Health does not confer ownership.
-        const entryName = extensionNameFromFilename(entry);
-        const managed = args.expectedSubagentNames.has(entryName);
-        const outputPath = Result.isSuccess(nativeEntry)
-          ? (nativeEntry.success.referentPath ?? nativeEntry.success.entryPath)
-          : artifactPath;
-        outputs.push({
-          extensionType: "subagent",
-          containerPath: container.path,
-          path: outputPath,
-          nativeEntry,
-          entryName,
-          claimantAgentIds: container.claimantAgentIds,
-          ownership: managed ? "owned" : "unowned",
-          ...(managed ? { proof: "declared-native-path" } : {}),
-          desired: desiredContainer && args.expectedNames.subagent.has(entryName),
-        });
-      }
-    }
+    outputs.push(
+      ...(yield* loadSubagentOutputs(
+        { ...args, desiredNames: args.expectedNames.subagent },
+        agents,
+      )),
+    );
 
     const capabilityAgentIds = CAPABILITY_AGENTS.map(({ id }) => id);
     const managedMcpServers = yield* collectNativeAgentMcpServers({
@@ -521,6 +717,7 @@ export const observeAgentOutputs = (
         });
     });
     const observedHooks = yield* captureNativeLocationSet({
+      workspaceRoot: args.workspaceRoot,
       referents: hookReaders.map((reader) => reader.location.path),
     });
     for (const { agentId, settingsKey, location } of hookReaders) {
@@ -614,15 +811,40 @@ export const observeAgentOutputs = (
       outputs,
       ownedResidue: outputs.filter((output) => output.ownership === "owned" && !output.desired),
       unownedFootprints: outputs.filter((output) => output.ownership === "unowned"),
-      ...(args.retainSkillLocations === true
-        ? {
-            skillLocations: yield* observedNativeLocationSet({
-              entries: skillEntries,
-              referents: skillReferents,
-            }),
-          }
-        : {}),
+      ...skillLocations,
     };
+  });
+
+const readInventory = makeWorkspaceObservation<AgentOutputInventory, Config.ConfigError>();
+
+/** Only immutable inventory data is shared. A requested location resolver belongs to its caller. */
+export const observeAgentOutputs = (args: ObserveAgentOutputsArgs) =>
+  Effect.gen(function* () {
+    if (args.retainSkillLocations || !(yield* hasWorkspaceObservation))
+      return yield* loadAgentOutputs(args);
+    const repository = yield* CodingAgentRepository;
+    const canonical = yield* CanonicalNativePath;
+    const key = JSON.stringify([
+      args.workspaceRoot,
+      args.scope,
+      args.nativeDirectoryInputs,
+      observationInputIdentity(repository),
+      observationInputIdentity(yield* ConfigProvider.ConfigProvider),
+      observationInputIdentity(canonical),
+      yield* NativeResolutionRoot,
+      observationInputIdentity(args.authoredSkills.layout),
+      Object.entries(args.authoredSkills.entries)
+        .filter(([, entry]) => entry.origin === "bundled")
+        .map(([name]) => name)
+        .sort(),
+      [...args.desiredAgentIds].sort(),
+      Object.entries(args.expectedNames).map(([kind, names]) => [kind, [...names].sort()]),
+      args.expectedHooks,
+      [...args.declaredMcpNames].sort(),
+      args.expectedSkillSources,
+      [...args.expectedSubagentNames].sort(),
+    ]);
+    return yield* readInventory(key, loadAgentOutputs(args).pipe(Effect.map(freezeWorkspaceValue)));
   });
 
 /**

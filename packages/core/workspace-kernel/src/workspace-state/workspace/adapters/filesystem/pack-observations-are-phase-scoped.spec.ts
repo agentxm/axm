@@ -1,3 +1,4 @@
+import { CurrentObservationScope } from "../../../../operations/index.js";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
@@ -89,9 +90,11 @@ it.effect.each([
       yield* Effect.gen(function* () {
         const manifests = yield* PackManifests;
         let active = true;
+        const retirements = new Set<() => void>();
         const phase: WorkspaceReadPhaseState = {
           location: yield* WorkspaceLocation,
           observations: true,
+          readModel: Effect.die("Pack-only observation does not read inventory"),
           stateLoaders: () => Effect.die("Pack-only observation does not read workspace documents"),
           records: yield* WorkspaceRecords,
           fileSystem: observedFs,
@@ -100,11 +103,16 @@ it.effect.each([
             locks: yield* LockfileReader,
             settings: yield* SettingsReader,
           },
-          packDocuments: new Map(),
+          sourceFileSystem: observedFs,
+          retireProviderReads: Effect.void,
+          path,
+          onRetire: (release) => retirements.add(release),
           isActive: () => active,
           endedBy: () => (active ? undefined : "phase-exit"),
           close: () => {
             active = false;
+            for (const release of retirements) release();
+            retirements.clear();
           },
         };
         const read = manifests
@@ -114,7 +122,11 @@ it.effect.each([
             relativeTo: root,
             workspace: { baseDir: root, settings: createDefaultSettings() },
           })
-          .manifest.pipe(Effect.provideService(CurrentWorkspaceReadPhase, phase));
+          .manifest.pipe(
+            Effect.provideService(CurrentWorkspaceReadPhase, phase),
+            Effect.provideService(CurrentObservationScope, phase),
+            Effect.provideService(FileSystem.FileSystem, observedFs),
+          );
         let first = yield* read.pipe(Effect.forkChild({ startImmediately: true }));
         yield* Deferred.await(entered);
         const cancelled = yield* read.pipe(Effect.forkChild({ startImmediately: true }));

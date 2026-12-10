@@ -12,12 +12,8 @@ import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
-import { withMcpInspectionReadView } from "@agentxm/workspace-kernel/projection";
 import { StepFailureConversion } from "@agentxm/workspace-kernel/reconciliation";
-import {
-  DesiredStateReader,
-  withWorkspaceObservationReadView,
-} from "@agentxm/workspace-kernel/workspace-state";
+import { DesiredStateReader, workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 
 import { fileRegistryPackagePath } from "../testing/install-world.js";
 import {
@@ -77,23 +73,21 @@ const packageRoot = (
 /** Plan recovery the way the sync preflight does, inside one observation read phase. */
 const planRecovery = (workspace: SyncFixture) =>
   workspace.provide(
-    withWorkspaceObservationReadView(
-      withMcpInspectionReadView(
-        Effect.gen(function* () {
-          const graph = (yield* (yield* DesiredStateReader).evaluate()).graph;
-          const adapter = yield* StepFailureConversion;
-          const recovery = yield* collectConfiguredPackRecovery({
-            selection: { target: Option.none(), types: [] },
-            adapter,
-            graph,
-          });
-          const step = recovery?.steps[0];
-          return {
-            readiness: step?.readiness,
-            errorMessage: step?.readiness === "error" ? step.errorMessage : undefined,
-          };
-        }),
-      ),
+    workspaceQuery(
+      Effect.gen(function* () {
+        const graph = (yield* (yield* DesiredStateReader).evaluate()).graph;
+        const adapter = yield* StepFailureConversion;
+        const recovery = yield* collectConfiguredPackRecovery({
+          selection: { target: Option.none(), types: [] },
+          adapter,
+          graph,
+        });
+        const step = recovery?.steps[0];
+        return {
+          readiness: step?.readiness,
+          errorMessage: step?.readiness === "error" ? step.errorMessage : undefined,
+        };
+      }),
     ),
   );
 

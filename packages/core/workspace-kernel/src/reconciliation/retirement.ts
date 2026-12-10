@@ -10,6 +10,7 @@ import {
   type ExtensionType,
 } from "@agentxm/extension-model/unstable/extensions";
 import {
+  runWorkspaceTransaction,
   AcceptedResolutionWriter,
   DesiredStateReader,
   LockfileReader,
@@ -27,7 +28,8 @@ import {
   type LockEntry,
   type TreeIntegrity,
 } from "../workspace-state/index.js";
-import { protectWorkspacePath, runWorkspaceTransaction } from "../settlement/index.js";
+import { protectWorkspacePath } from "../settlement/index.js";
+
 import type { PlannedJobStep } from "../operations/index.js";
 import { syncRefused } from "./errors.js";
 import type { StepFailureConversionService } from "./step-failure-conversion.js";
@@ -329,6 +331,7 @@ export const collectUnreachableRetirementVerifying = (
         }),
         validate: () =>
           Effect.gen(function* () {
+            const liveFs = yield* FileSystem.FileSystem;
             const currentLocks = yield* LockfileReader;
             for (const row of removable) {
               if (Option.isSome(yield* currentLocks.entry(row.type, row.key)))
@@ -338,7 +341,7 @@ export const collectUnreachableRetirementVerifying = (
                 });
               if (
                 row.removeCanonical &&
-                (yield* fs.exists(row.canonical).pipe(
+                (yield* liveFs.exists(row.canonical).pipe(
                   Effect.mapError((cause) =>
                     syncRefused({
                       category: "internal",

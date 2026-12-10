@@ -1,3 +1,4 @@
+import { WorkspaceOperationsLive } from "./read-view.js";
 import { expect, it } from "@effect/vitest";
 import { RegistryClientFactory } from "@agentxm/registry-client";
 import { RegistryClientFactoryTest, testRegistryEndpoint } from "@agentxm/registry-client/testing";
@@ -7,6 +8,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import { makeWorkspaceObservationPrerequisite } from "./read-phase.js";
 import { NativePlatformTest } from "../../locations/testing.js";
 import { WorkspaceReadTest, handle, extensionName } from "../testing.js";
 import { createDefaultSettings } from "../desired/settings/index.js";
@@ -14,11 +16,10 @@ import { LOCKFILE_VERSION } from "../desired/lockfile/index.js";
 import { WorkspaceDocuments, batchableWorkspaceDocuments } from "./documents.js";
 import { PackManifests } from "./pack-manifests.js";
 import {
-  WorkspaceReadViewsLive,
-  withWorkspaceReadView,
-  withWorkspaceObservationReadView,
-  withFreshWorkspaceObservationReadView,
-} from "./read-view.js";
+  prepareWorkspaceRead,
+  workspaceQuery,
+  verifyWorkspaceRead,
+} from "./workspace-operations.js";
 
 it.effect(
   "shares registry metadata within a workspace view and invalidates it before writing",
@@ -67,7 +68,7 @@ it.effect(
         writeSettings: () => Effect.void,
         commitAcceptedResolutions: () => Effect.die("This scenario only writes settings"),
       });
-      const layer = WorkspaceReadViewsLive.pipe(
+      const layer = WorkspaceOperationsLive.pipe(
         Layer.provideMerge(WorkspaceReadTest({ baseDir: root })),
         Layer.provide(Layer.succeed(WorkspaceDocuments, documents)),
         Layer.provide(
@@ -89,25 +90,44 @@ it.effect(
             name: extensionName("shared"),
           })
           .pipe(Effect.map((index) => Option.map(index, (value) => value.versions[0]?.version)));
-        yield* withWorkspaceReadView(
+        yield* prepareWorkspaceRead(
+          "documents",
           Effect.gen(function* () {
             expect(yield* read).toEqual(Option.some("1.0.0"));
             version = "2.0.0";
-            expect(yield* withWorkspaceObservationReadView(read)).toEqual(Option.some("1.0.0"));
+            expect(yield* workspaceQuery(read)).toEqual(Option.some("1.0.0"));
             expect(requests).toBe(1);
-            expect(yield* withFreshWorkspaceObservationReadView(read)).toEqual(
-              Option.some("2.0.0"),
-            );
+            expect(yield* verifyWorkspaceRead(read)).toEqual(Option.some("2.0.0"));
             expect(requests).toBe(2);
-            expect(yield* read).toEqual(Option.some("1.0.0"));
+            // Independent verification retires the parent provider observation, too.
+            expect(yield* Effect.flip(read)).toMatchObject({ category: "conflict" });
+            expect(requests).toBe(2);
             yield* documents.writeSettings(createDefaultSettings());
             expect(yield* read.pipe(Effect.flip)).toMatchObject({ category: "conflict" });
-            expect(yield* withWorkspaceReadView(read)).toEqual(Option.some("2.0.0"));
+            expect(yield* prepareWorkspaceRead("documents", read)).toEqual(Option.some("2.0.0"));
             expect(requests).toBe(3);
           }),
         );
-        expect(yield* withWorkspaceReadView(read)).toEqual(Option.some("2.0.0"));
+        expect(yield* prepareWorkspaceRead("documents", read)).toEqual(Option.some("2.0.0"));
         expect(requests).toBe(4);
+        yield* workspaceQuery(
+          Effect.gen(function* () {
+            expect(yield* read).toEqual(Option.some("2.0.0"));
+            expect(requests).toBe(5);
+            version = "3.0.0";
+            const acquire = Effect.flatMap(FileSystem.FileSystem, (selected) =>
+              selected.writeFileString(`${root}/prepared`, "ready"),
+            );
+            const prerequisite = makeWorkspaceObservationPrerequisite<
+              void,
+              Effect.Error<typeof acquire>
+            >();
+            yield* prerequisite(root, acquire, () => Effect.void);
+            expect(yield* read).toEqual(Option.some("3.0.0"));
+            expect(yield* read).toEqual(Option.some("3.0.0"));
+            expect(requests).toBe(6);
+          }),
+        );
       }).pipe(Effect.provide(layer));
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
 );

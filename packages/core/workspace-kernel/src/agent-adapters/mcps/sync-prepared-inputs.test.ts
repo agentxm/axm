@@ -21,7 +21,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Result from "effect/Result";
 import { makeRecordingNativeWriteAuthority } from "../testing.js";
-import type { NativeWriteAuthority } from "../native-write-authority.js";
+import { NativeWriteAuthority } from "../native-write-authority.js";
 import type { McpServerDeclaration } from "./expected-entry.js";
 import {
   prepareMcpServerRemovals,
@@ -111,16 +111,76 @@ const removeReview = (
   });
 
 describe("MCP sync writes from a validated proposal", () => {
+  it.effect(
+    "post-write consumer reporting includes only admitted current aliases of the written config",
+    () =>
+      withWorkspace((root) =>
+        Effect.gen(function* () {
+          const path = nodePath.join(root, ".mcp.json");
+          const alias = nodePath.join(root, ".cursor/mcp.json");
+          const other = nodePath.join(root, "other.json");
+          mkdirSync(nodePath.dirname(alias));
+          writeFileSync(path, json({ mcpServers: {} }));
+          writeFileSync(other, json({ mcpServers: {} }));
+          symlinkSync("../.mcp.json", alias);
+          const consumers = Effect.gen(function* () {
+            const { result } = yield* observe(addReview(root));
+            expect(result._tag).toBe("Success");
+            if (Result.isFailure(result)) return [];
+            return result.success.flatMap(
+              (outcome) =>
+                outcome.targets?.flatMap(
+                  (target) => target.nativeLocation?.potentialReaders ?? [],
+                ) ?? [],
+            );
+          });
+          expect(yield* consumers).toContain("cursor");
+          unlinkSync(alias);
+          symlinkSync("../other.json", alias);
+          expect(yield* consumers).not.toContain("cursor");
+          expect(readFileSync(other, "utf8")).toBe(json({ mcpServers: {} }));
+        }),
+      ),
+  );
   it.effect("a foreign edit before the locked read is rendered again and preserved", () =>
     withWorkspace((root) =>
       Effect.gen(function* () {
         const file = nodePath.join(root, ".mcp.json");
         writeFileSync(file, json({ mcpServers: { foreign } }));
-        const observed = yield* observe(addReview(root), (path, ordinal) => {
-          // Discovery and validation have read it; the writer's locked read is next.
-          if (path === file && ordinal === 3)
-            writeFileSync(file, json({ mcpServers: { foreign }, extra: true }));
+        let underLock = false;
+        let prepareReads = 0;
+        let lockedReads = 0;
+        let entered = false;
+        const write = addReview(root).pipe(
+          Effect.updateService(NativeWriteAuthority, (writer) => ({
+            ...writer,
+            withExclusiveWrite: (path, operation) =>
+              writer.withExclusiveWrite(
+                path,
+                Effect.gen(function* () {
+                  if (path === file) {
+                    entered = true;
+                    underLock = true;
+                    writeFileSync(file, json({ mcpServers: { foreign }, extra: true }));
+                  }
+                  return yield* typeof operation === "function" ? operation(undefined) : operation;
+                }).pipe(
+                  Effect.ensuring(
+                    Effect.sync(() => {
+                      underLock = false;
+                    }),
+                  ),
+                ),
+              ),
+          })),
+        );
+        const observed = yield* observe(write, (path) => {
+          if (path !== file) return;
+          if (underLock) lockedReads++;
+          else if (!entered) prepareReads++;
         });
+        expect(prepareReads).toBe(1);
+        expect(lockedReads).toBe(1);
         expect(observed.result._tag).toBe("Success");
         expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({
           mcpServers: { foreign, review: { command: "node" } },
@@ -128,6 +188,44 @@ describe("MCP sync writes from a validated proposal", () => {
         });
       }),
     ),
+  );
+
+  it.effect(
+    "consumer readback refuses a config changed after its native writer releases the lock",
+    () =>
+      withWorkspace((root) =>
+        Effect.gen(function* () {
+          const target = nodePath.join(root, ".mcp.json");
+          const foreign = "{unparseable after publication";
+          writeFileSync(target, json({ mcpServers: {} }));
+          const readsAfterRelease: string[] = [];
+          let released = false;
+          let published: unknown;
+          const write = addReview(root).pipe(
+            Effect.updateService(NativeWriteAuthority, (writer) => ({
+              ...writer,
+              withExclusiveWrite: (path, operation) =>
+                writer.withExclusiveWrite(path, operation).pipe(
+                  Effect.tap(() =>
+                    Effect.sync(() => {
+                      if (path !== target) return;
+                      published = JSON.parse(readFileSync(target, "utf8"));
+                      writeFileSync(target, foreign);
+                      released = true;
+                    }),
+                  ),
+                ),
+            })),
+          );
+          const observed = yield* observe(write, (path) => {
+            if (released && target === path) readsAfterRelease.push(readFileSync(target, "utf8"));
+          });
+          expect(published).toMatchObject({ mcpServers: { review: { command: "node" } } });
+          expect(readsAfterRelease).toEqual([foreign]);
+          expect(failureOf(observed.result)).toMatchObject({ _tag: "McpConfigInvalid" });
+          expect(readFileSync(target, "utf8")).toBe(foreign);
+        }),
+      ),
   );
 
   it.effect("a declared route retargeted before validation is refused before any write", () =>
@@ -275,6 +373,44 @@ describe("MCP withdrawals of several entries from one preparation", () => {
       const second = yield* removals.remove("lint", { dryRun: true });
       return [first, second];
     });
+
+  it.effect("a prepared withdrawal admits its primary declaration once before reading it", () =>
+    withWorkspace((temporary) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const root = yield* fs.realPath(temporary);
+        const file = nodePath.join(root, ".mcp.json");
+        yield* fs.writeFileString(file, both);
+        const observed = yield* observe(
+          Effect.gen(function* () {
+            const removals = yield* prepareMcpServerRemovals(["claude-code"], removalArgs(root));
+            let statuses = 0;
+            const beforeRead: number[] = [];
+            const port: FileSystem.FileSystem = {
+              ...fs,
+              lstat: (target) =>
+                Effect.suspend(() => {
+                  if (target === file) statuses++;
+                  return fs.lstat(target);
+                }),
+              readFileString: (target, encoding) =>
+                Effect.suspend(() => {
+                  if (target === file) beforeRead.push(statuses);
+                  return fs.readFileString(target, encoding);
+                }),
+            };
+            yield* removals
+              .remove("review", { dryRun: true })
+              .pipe(Effect.provideService(FileSystem.FileSystem, port));
+            expect(beforeRead[0]).toBe(1);
+          }),
+        );
+        expect(observed.result._tag).toBe("Success");
+        expect(observed.authority.records).toEqual([]);
+        expect(yield* fs.readFileString(file)).toBe(both);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    ),
+  );
 
   it.effect("a route retargeted after the first dry run is refused for the second", () =>
     withWorkspace((root) =>

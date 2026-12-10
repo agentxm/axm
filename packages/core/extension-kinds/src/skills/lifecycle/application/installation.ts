@@ -44,6 +44,7 @@ export interface SkillInstallationFacts<E, Preparation, Execution, NativeLocatio
   /** Read after the transition has realized the content, never during preview. */
   readonly readContent: (
     ref: SkillExtensionRef,
+    skillSrcPath?: string,
   ) => Effect.Effect<{ readonly fileCount: number }, E, Execution>;
 }
 
@@ -110,12 +111,14 @@ export const prepareSkillInstallation = <E, Preparation, Execution, NativeLocati
       buildArtifact: <ObservedNativeLocation>({
         change,
         nativeLocations,
+        skillSrcPath,
       }: {
         readonly change: InstallChange;
+        readonly skillSrcPath?: string;
         readonly nativeLocations?: ReadonlyArray<ObservedNativeLocation>;
       }) =>
         Effect.gen(function* () {
-          const content = yield* facts.readContent(ref);
+          const content = yield* facts.readContent(ref, skillSrcPath);
           const source = gitHostedSkillArtifactSource(ref);
           return {
             path: before.displayPath.length === 0 ? "." : before.displayPath,

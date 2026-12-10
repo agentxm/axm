@@ -1,3 +1,4 @@
+import { realpath } from "node:fs/promises";
 import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
@@ -9,8 +10,10 @@ import * as PlatformError from "effect/PlatformError";
 import {
   assertNativeMutationWithin,
   CanonicalNativePath,
+  NativeLocationError,
   pathsOverlap,
   resolveExistingNativeSpelling,
+  resolveNativeEntry,
   resolveNativeReferent,
 } from "./native-address.js";
 import { observationViewLayer } from "./observation-view.js";
@@ -188,6 +191,152 @@ describe("physical spelling", () => {
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
+
+it.effect("one no-follow status decides an ordinary or absent native leaf", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(resolveNativeReferent));
+    const leaf = path.join(root, "selected");
+    const calls: string[] = [];
+    const observed = FileSystem.make({
+      ...fs,
+      lstat: (file) => {
+        if (file === leaf) calls.push("lstat");
+        return fs.lstat(file);
+      },
+      stat: (file) => {
+        if (file === leaf) calls.push("stat");
+        return fs.stat(file);
+      },
+      readLink: (file) => {
+        if (file === leaf) calls.push("readlink");
+        return fs.readLink(file);
+      },
+    });
+    const read = resolveNativeEntry(leaf).pipe(
+      Effect.provideService(FileSystem.FileSystem, observed),
+    );
+    expect((yield* read).kind).toBe("absent");
+    expect(calls).toEqual(["lstat"]);
+    yield* fs.writeFileString(leaf, "appeared");
+    expect((yield* read).kind).toBe("file");
+    expect(calls).toEqual(["lstat", "lstat"]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  "reads a symlink entry once per address and observes its new target at a later admission",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(resolveNativeReferent));
+      const file = path.join(root, "entry");
+      const first = path.join(root, "first");
+      const next = path.join(root, "next");
+      yield* fs.writeFileString(first, "one");
+      yield* fs.writeFileString(next, "two");
+      yield* fs.symlink(first, file);
+      let entries = 0;
+      const observed = FileSystem.make({
+        ...fs,
+        readLink: (target) =>
+          Effect.suspend(() => {
+            if (target === file) entries++;
+            return fs.readLink(target);
+          }),
+      });
+      const address = resolveNativeEntry(file).pipe(
+        Effect.provideService(FileSystem.FileSystem, observed),
+      );
+      expect((yield* address).linkTarget).toBe(first);
+      expect(entries).toBe(1);
+      yield* fs.remove(file);
+      yield* fs.symlink(next, file);
+      expect((yield* address).linkTarget).toBe(next);
+      expect(entries).toBe(2);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  "a native admission of the root itself resolves its current referent once per selection",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem,
+        path = yield* Path.Path;
+      const temp = yield* fs.makeTempDirectoryScoped(),
+        root = yield* fs.realPath(temp);
+      const target = path.join(root, "selected");
+      yield* fs.makeDirectory(target);
+      const calls: string[] = [];
+      const canonical = Object.assign(
+        (file: string) =>
+          Effect.sync(() => {
+            calls.push(file);
+            return file;
+          }),
+        { fileSystem: fs },
+      );
+      const selection = assertNativeMutationWithin(target, target, "content").pipe(
+        Effect.provideService(CanonicalNativePath, canonical),
+      );
+      expect((yield* selection).kind).toBe("directory");
+      expect(calls).toEqual([target]);
+      yield* fs.remove(target);
+      yield* fs.writeFileString(target, "replacement");
+      expect((yield* selection).kind).toBe("file");
+      expect(calls).toEqual([target, target]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+it.effect(
+  "a native descendant proves its ordinary root spelling once and a redirected parent loses that authority",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem,
+        path = yield* Path.Path;
+      const temp = yield* fs
+        .makeTempDirectoryScoped()
+        .pipe(Effect.flatMap((file) => fs.realPath(file)));
+      const root = path.join(temp, "root"),
+        foreign = path.join(temp, "other");
+      const folder = path.join(root, "agent"),
+        target = path.join(folder, "config");
+      yield* fs.makeDirectory(folder, { recursive: true });
+      yield* fs.makeDirectory(foreign);
+      yield* fs.writeFileString(target, "local");
+      yield* fs.writeFileString(path.join(foreign, "config"), "independent");
+      const calls: string[] = [];
+      const canonical = Object.assign(
+        (entry: string) =>
+          Effect.tryPromise({
+            try: () => {
+              calls.push(entry);
+              return realpath(entry);
+            },
+            catch: (cause) =>
+              new NativeLocationError({ target: entry, reason: "unreadable", cause }),
+          }),
+        { fileSystem: fs },
+      );
+      const admit = (file: string) =>
+        assertNativeMutationWithin(root, file, "content").pipe(
+          Effect.provideService(CanonicalNativePath, canonical),
+        );
+      expect((yield* admit(target)).referentPath).toBe(target);
+      expect(calls).toEqual([target]);
+      calls.length = 0;
+      const missing = path.join(folder, "missing");
+      expect((yield* admit(missing)).kind).toBe("absent");
+      expect(calls).toEqual([folder]);
+      yield* fs.remove(folder, { recursive: true });
+      yield* fs.symlink(foreign, folder);
+      const denied = yield* admit(target).pipe(Effect.flip);
+      expect(denied.reason).toBe("escape");
+      expect(calls).toContain(root);
+      expect(yield* fs.readFileString(path.join(foreign, "config"))).toBe("independent");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
 
 it.effect("observes a retargeted root alias when an admission runs again", () =>
   Effect.gen(function* () {

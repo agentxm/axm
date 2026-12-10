@@ -43,7 +43,7 @@ import {
 import type { GitSource, LocalSource } from "@agentxm/extension-model/unstable/sources/types";
 import {
   findLocalOrGitExtensionPackagesFromSource,
-  makeSharedSourceClones,
+  withSharedGitDiscoveryCheckouts,
 } from "@agentxm/workspace-kernel/sources";
 
 export interface DiscoverResultEntry {
@@ -322,7 +322,6 @@ export const discover = (projectDir: string, registryFactory: RegistryClientFact
       };
 
       // Recommendations from one Git URL and revision walk one checkout, each with its own filter.
-      const clones = yield* makeSharedSourceClones;
       const packages = yield* Effect.forEach(declaredPackages, (pkg) =>
         Effect.gen(function* () {
           const extensions = yield* Effect.forEach(
@@ -338,15 +337,11 @@ export const discover = (projectDir: string, registryFactory: RegistryClientFact
               }
               const resolutionSource = toResolutionSource(source, projectDir, path);
               return Effect.result(
-                findLocalOrGitExtensionPackagesFromSource(
-                  resolutionSource,
-                  {
-                    names: [parts.name],
-                    owner: Option.some(parts.owner),
-                    type: parts.type,
-                  },
-                  { clones },
-                ),
+                findLocalOrGitExtensionPackagesFromSource(resolutionSource, {
+                  names: [parts.name],
+                  owner: Option.some(parts.owner),
+                  type: parts.type,
+                }),
               ).pipe(
                 Effect.map((resolution) => {
                   if (Result.isFailure(resolution)) {
@@ -383,5 +378,5 @@ export const discover = (projectDir: string, registryFactory: RegistryClientFact
         totalDetected: detected.length,
         registryAvailable,
       } satisfies DiscoverResult;
-    }),
+    }).pipe(withSharedGitDiscoveryCheckouts),
   ).pipe(Effect.annotateLogs({ command: "discover", projectDir }), Effect.withSpan("discover"));

@@ -1,3 +1,8 @@
+import {
+  workspaceExtensionManifestCapture,
+  observeWorkspaceSubagentPackage,
+} from "./extension-manifest.js";
+import { makeWorkspaceObservation, observationInputIdentity } from "../../operations/index.js";
 import type { HttpArtifactSnapshot } from "@agentxm/extension-model/unstable/sources/http-artifact";
 import { isHttpLockEntry } from "./lock-entry.js";
 import * as Effect from "effect/Effect";
@@ -7,7 +12,7 @@ import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import {
   computeMaterializedTreeDigestsMatching,
-  computeMaterializedTreeIntegrity,
+  observeMaterializedTreeIntegrity,
   computeMaterializedTreeIntegrityReading,
   computeMaterializedTreeIntegrityWalking,
   type CapturedTreeWalk,
@@ -20,12 +25,7 @@ import {
   type ExtensionType,
 } from "@agentxm/extension-model/unstable/extensions";
 import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
-import {
-  loadSubagentPackage,
-  readExtensionManifestCapture,
-  type DecodedSubagentPackage,
-  type ExtensionManifest,
-} from "@agentxm/extension-content";
+import { type DecodedSubagentPackage, type ExtensionManifest } from "@agentxm/extension-content";
 import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
 import {
   extensionPathSourceFromLockEntry,
@@ -239,7 +239,9 @@ const constraintMismatchObservation = (args: {
     source: "desired-state-graph",
     identity: desiredPackageKey(args.desired.identity),
     locator: args.desired.source,
-    constraints: desiredConstraintContributors(args.desired),
+    constraints: desiredConstraintContributors(args.desired).map((contributor) => ({
+      ...contributor,
+    })),
   },
   ...(args.acceptedVersion === undefined ? {} : { acceptedVersion: args.acceptedVersion }),
   ...(args.observedVersion === undefined ? {} : { observedVersion: args.observedVersion }),
@@ -268,7 +270,7 @@ const observeTreeAgainstAccepted = (
   never,
   FileSystem.FileSystem | Path.Path
 > =>
-  Effect.map(Effect.result(computeMaterializedTreeIntegrity(root)), (observed) =>
+  Effect.map(Effect.result(observeMaterializedTreeIntegrity(root)), (observed) =>
     Result.isFailure(observed)
       ? { matches: false }
       : observed.success === accepted.treeIntegrity
@@ -393,7 +395,7 @@ interface ReusedCanonicalTree {
  */
 export const observeAcceptedCanonicalReuseReading = (
   args: AcceptedCanonicalReuseArgs,
-  readPaths: ReadonlyArray<string>,
+  readPaths: ReadonlyArray<string> | "package-content",
 ): Effect.Effect<Option.Option<ReusedCanonicalTree>, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const candidate = reuseCandidate(args);
@@ -669,7 +671,7 @@ type CanonicalPreContentJudgement = ReturnType<typeof judgeCanonicalBeforeConten
  * state, also handing the caller the manifest text the observation read. The
  * text is never retained here.
  */
-export const observeCanonicalExtensionCapturing = ({
+const observeCanonicalContent = ({
   layout,
   desired: observed,
   accepted,
@@ -801,7 +803,7 @@ export const observeCanonicalExtensionCapturing = ({
       });
     }
 
-    const capture = yield* readExtensionManifestCapture(root, desired.type);
+    const capture = yield* workspaceExtensionManifestCapture(root, desired.type);
     const captured = (
       observation: CanonicalObservation,
       subagentPackage: Option.Option<CapturedSubagentPackage> = Option.none(),
@@ -859,13 +861,16 @@ export const observeCanonicalExtensionCapturing = ({
     // the contained loader; the caller receives that load.
     const { payloadComplete, subagentPackage } =
       desired.type === "subagent"
-        ? yield* Effect.map(loadSubagentPackage(root).pipe(Effect.option), (loaded) => ({
-            payloadComplete: Option.isSome(loaded),
-            subagentPackage: Option.some<CapturedSubagentPackage>({
-              root,
-              loaded: () => Option.map(loaded, (pkg) => freezeWorkspaceValue(pkg)),
+        ? yield* Effect.map(
+            observeWorkspaceSubagentPackage(root, read.success.source).pipe(Effect.option),
+            (loaded) => ({
+              payloadComplete: Option.isSome(loaded),
+              subagentPackage: Option.some<CapturedSubagentPackage>({
+                root,
+                loaded: () => Option.map(loaded, (pkg) => freezeWorkspaceValue(pkg)),
+              }),
             }),
-          }))
+          )
         : {
             payloadComplete: yield* hasRequiredPayload(fs, path, root, desired.type).pipe(
               Effect.orElseSucceed(() => false),
@@ -980,3 +985,23 @@ export const observeCanonicalExtensionCapturing = ({
     );
     return treeWalk === undefined ? usable : { ...usable, treeWalk };
   });
+
+const ordinaryCanonicalCapture = makeWorkspaceObservation<CanonicalObservationCapture, never>();
+
+/** Bind an ordinary canonical judgement to the exact layout, desired node and accepted row. */
+export const observeCanonicalExtensionCapturing = (args: ObserveCanonicalArgs) => {
+  const read = observeCanonicalContent(args);
+  const verifiesAccepted =
+    args.accepted !== undefined && args.desired.identity.authority !== "workspace";
+  if (
+    args.verifiedTree !== undefined ||
+    (verifiesAccepted && (args.digestAcceptedTree !== undefined || args.retainTreeWalk))
+  )
+    return read;
+  const key = JSON.stringify([
+    observationInputIdentity(args.layout),
+    observationInputIdentity(args.desired),
+    observationInputIdentity(args.accepted),
+  ]);
+  return ordinaryCanonicalCapture(key, read.pipe(Effect.map(freezeWorkspaceValue)));
+};

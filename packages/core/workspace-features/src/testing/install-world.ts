@@ -30,20 +30,23 @@ import {
 
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 /** The request every route builds, with the parts a given example leaves out. */
-export const installRequest = (args: {
-  readonly type?: InstallableExtensionType;
-  readonly subject: InstallSubject;
-  readonly names?: ReadonlyArray<string>;
-  readonly selectors?: InstallExtensionsRequest["selectors"];
-  readonly all?: boolean;
-  readonly localName?: string;
-  readonly bind?: ReadonlyArray<string>;
-  readonly bindEnv?: ReadonlyArray<string>;
-  readonly distributionId?: string;
-  readonly nativeOauth?: boolean;
-  readonly nonInteractive?: boolean;
-  readonly planName?: string;
-}): InstallExtensionsRequest => {
+export const installRequest = (
+  args: {
+    readonly subject: InstallSubject;
+    readonly selectors?: InstallExtensionsRequest["selectors"];
+    readonly all?: boolean;
+    readonly localName?: string;
+    readonly bind?: ReadonlyArray<string>;
+    readonly bindEnv?: ReadonlyArray<string>;
+    readonly distributionId?: string;
+    readonly nativeOauth?: boolean;
+    readonly nonInteractive?: boolean;
+    readonly planName?: string;
+  } & (
+    | { readonly type: InstallableExtensionType; readonly names?: ReadonlyArray<string> }
+    | { readonly type?: undefined; readonly names?: never }
+  ),
+): InstallExtensionsRequest => {
   const selectors =
     args.selectors ?? (args.type === undefined ? {} : { [args.type]: args.names ?? [] });
   return {

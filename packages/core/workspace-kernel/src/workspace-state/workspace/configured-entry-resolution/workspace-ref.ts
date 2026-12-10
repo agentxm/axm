@@ -9,13 +9,10 @@ import {
   type ExtensionType,
   manifestFilenameForType,
 } from "@agentxm/extension-model/unstable/extensions/common";
-import {
-  readExtensionManifest,
-  type ExtensionManifest,
-  type ManifestError,
-} from "@agentxm/extension-content";
+import type { ExtensionManifest, ManifestError } from "@agentxm/extension-content";
+import { observeWorkspaceExtensionManifest } from "../extension-manifest.js";
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
-import { computePackageContentHash } from "../package-hash.js";
+import { observePackageContentHash } from "../package-hash.js";
 import { WorkspaceSourceInvalid, type PackageContentHashFailed } from "../errors.js";
 import type { PathTraversalDetected } from "../../utils/path-safety.js";
 import { validatePathSafety } from "../../utils/path-safety.js";
@@ -72,7 +69,7 @@ export const resolveWorkspaceExtensionRef = (args: {
       ManifestError,
       FileSystem.FileSystem | Path.Path
     >;
-    readonly hash?: ReturnType<typeof computePackageContentHash>;
+    readonly hash?: ReturnType<typeof observePackageContentHash>;
   };
 }): Effect.Effect<
   WorkspaceExtensionRef,
@@ -133,7 +130,7 @@ export const resolveWorkspaceExtensionRef = (args: {
         : undefined;
     const manifestPath = path.join(packageDir, manifestFilenameForType(args.expectedType));
     const { manifest } = yield* (
-      prepared?.manifest ?? readExtensionManifest(packageDir, args.expectedType)
+      prepared?.manifest ?? observeWorkspaceExtensionManifest(packageDir, args.expectedType)
     ).pipe(
       Effect.mapError((cause) => {
         const detail =
@@ -152,7 +149,7 @@ export const resolveWorkspaceExtensionRef = (args: {
       );
     }
 
-    const sourceHash = yield* prepared?.hash ?? computePackageContentHash(packageDir);
+    const sourceHash = yield* prepared?.hash ?? observePackageContentHash(packageDir);
     const details = {
       source,
       owner: source.owner,

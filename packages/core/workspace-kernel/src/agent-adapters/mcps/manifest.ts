@@ -1,3 +1,5 @@
+import { readManifestJsonSyntax } from "@agentxm/extension-content";
+import { makeWorkspaceObservation } from "../../operations/index.js";
 import { withWork } from "@agentxm/host-primitives/work-observation";
 /** Typed MCP manifest reads shared by projection and connection lifecycle. */
 
@@ -14,6 +16,8 @@ import {
 import { McpConfigInvalid, McpConfigIoFailed } from "../errors.js";
 import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
 
+const parsedManifest = makeWorkspaceObservation<McpServerManifest, McpConfigInvalid>("documents");
+
 /** Decode the manifest at this path from one read of its text, mapping that read's failure. */
 export const decodeMcpServerManifestRead = <R>(
   manifestPath: string,
@@ -29,15 +33,15 @@ export const decodeMcpServerManifestRead = <R>(
           }),
       ),
     );
-    return yield* Effect.gen(function* () {
-      const parsed = yield* Effect.try({
-        try: () => {
-          const value: unknown = JSON.parse(raw);
-          return value;
-        },
-        catch: () =>
-          new McpConfigInvalid({ detail: `Invalid JSON in MCP server manifest: ${manifestPath}` }),
-      });
+    const decode = Effect.gen(function* () {
+      const parsed = yield* readManifestJsonSyntax(raw, manifestPath).pipe(
+        Effect.mapError(
+          () =>
+            new McpConfigInvalid({
+              detail: `Invalid JSON in MCP server manifest: ${manifestPath}`,
+            }),
+        ),
+      );
       return yield* Schema.decodeUnknownEffect(McpServerManifestSchema)(parsed).pipe(
         Effect.mapError(
           () =>
@@ -51,6 +55,10 @@ export const decodeMcpServerManifestRead = <R>(
         attributes: { "axm.manifest.kind": "mcp", "axm.work.count": 1 },
       }),
     );
+    // Supplied bytes may come from a staged or independently verified source.
+    // Admit that read first, then share only its exact path and text.
+    const value = yield* parsedManifest(JSON.stringify([manifestPath, raw]), decode);
+    return structuredClone(value);
   });
 
 export const decodeMcpServerManifestAt = (

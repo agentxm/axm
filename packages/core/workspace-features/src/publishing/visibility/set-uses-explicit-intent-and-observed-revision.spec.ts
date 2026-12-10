@@ -1,20 +1,20 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "@effect/vitest";
-import { afterEach } from "vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { VisibilityMutationResultSchema } from "@agentxm/registry-protocol/unstable/publish";
 
 import { set } from "../lifecycle/visibility.js";
 import {
+  makeRegistryManagementWorld,
   jsonRegistryResponse,
   observedRevision,
   registryProblem,
   registryTarget,
   registryTargetPath,
 } from "../test-helpers.js";
-import { makeVisibilityWorld, visibilityEvaluation } from "./test-helpers.js";
+import { visibilityEvaluation } from "./test-helpers.js";
 
 export const specification = defineSpecification({
   requirement: "cli/visibility/set/uses-explicit-intent-and-observed-revision",
@@ -25,8 +25,8 @@ export const specification = defineSpecification({
   role: "experience",
   goals: ["safe-repetition"],
   boundaryRationale:
-    "Production visibility reads authored manifests and settings from native temporary directories; the HTTP service port records Registry requests without a live service.",
-  boundary: "platform",
+    "The explicit setter receives a recorded Registry HTTP port. Its environment contains no workspace location, readers or transaction authority.",
+  boundary: "memory",
   methods: ["example", "contract"],
   derivedFrom: ["apps/cli/src/root/visibility/handler.ts", "AgentXM Registry API 0.1.0"],
   supersedes: [],
@@ -35,11 +35,6 @@ export const specification = defineSpecification({
 });
 
 describe("Explicit visibility mutation", () => {
-  const cleanups: Array<() => void> = [];
-  afterEach(() => {
-    for (const cleanup of cleanups.splice(0)) cleanup();
-  });
-
   for (const behavior of ["changed", "already-satisfied", "rejected", "not-established"] as const) {
     it.effect(behavior, () =>
       Effect.gen(function* () {
@@ -51,7 +46,7 @@ describe("Explicit visibility mutation", () => {
           result: behavior === "already-satisfied" ? "already-satisfied" : "changed",
           revision: "opaque-new-revision",
         };
-        const world = makeVisibilityWorld((request) =>
+        const world = makeRegistryManagementWorld((request) =>
           request.method === "GET"
             ? jsonRegistryResponse(
                 visibilityEvaluation(
@@ -67,7 +62,6 @@ describe("Explicit visibility mutation", () => {
               ? registryProblem("conflict", 412)
               : jsonRegistryResponse(mutation),
         );
-        cleanups.push(world.cleanup);
 
         const outcome = yield* world.provide(
           set({ target: registryTarget, visibility: "private" }).pipe(Effect.exit),

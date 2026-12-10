@@ -16,7 +16,6 @@ import * as Ref from "effect/Ref";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Schema from "effect/Schema";
 
 import {
   isCatalogExtensionType,
@@ -31,7 +30,6 @@ import {
   type Handle,
   type PackMemberConstraintMap,
 } from "@agentxm/extension-model/unstable/extensions";
-import { PackManifestSchema } from "@agentxm/extension-model/unstable/packs/manifest-schema";
 import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
 import {
   operationPresentation,
@@ -46,13 +44,15 @@ import {
   type ExecutionCandidate,
 } from "@agentxm/workspace-kernel/planning";
 import {
-  withWorkspaceReadView,
+  type WorkspaceOperations,
+  prepareWorkspaceRead,
   problemsAffectingPack,
   DesiredStateReader,
   SettingsReader,
   WorkspaceLocation,
   WorkspaceRecords,
   computePackPathsForLayout,
+  decodeAuthoredPackManifest,
   configuredRowsByName,
   resolveWorkspaceExtensionRef,
   usableAcceptedCanonical,
@@ -99,6 +99,7 @@ type PackMembershipRequirements =
   | Path.Path
   | SettingsReader
   | WorkspaceLocation
+  | WorkspaceOperations
   | WorkspaceTransactionScope;
 
 interface PackMembershipChange {
@@ -231,15 +232,8 @@ const preparePackMembership = Effect.fn("ChangePackMembership.prepare")(function
         (cause) => new PackManifestUnavailable({ path: manifestPath, reason: "unreadable", cause }),
       ),
     );
-  const json = yield* Effect.try({
-    try: (): unknown => JSON.parse(manifestContent),
-    catch: (cause) =>
-      new PackManifestUnavailable({ path: manifestPath, reason: "unparsable", cause }),
-  });
-  const manifest = yield* Schema.decodeUnknownEffect(PackManifestSchema)(json).pipe(
-    Effect.mapError(
-      (cause) => new PackManifestUnavailable({ path: manifestPath, reason: "invalid", cause }),
-    ),
+  const manifest = yield* decodeAuthoredPackManifest(manifestContent, manifestPath).pipe(
+    Effect.mapError((failure) => new PackManifestUnavailable({ path: manifestPath, ...failure })),
   );
 
   const pattern = isGlobPattern(request.selector);
@@ -338,7 +332,7 @@ const preparePackMembership = Effect.fn("ChangePackMembership.prepare")(function
     execution: yield* prepareExecutionCandidate(plan),
   };
   return change;
-}, withWorkspaceReadView);
+}, prepareWorkspaceRead("observations"));
 
 interface ResolvedMember {
   readonly fqn: string;

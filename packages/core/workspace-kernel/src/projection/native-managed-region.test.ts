@@ -1,10 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Cause from "effect/Cause";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
+import { NativeWriteAuthority } from "../agent-adapters/index.js";
+import { runWorkspaceTransaction, WorkspaceTransactionScopeTest } from "../settlement/testing.js";
 import { readContainerReceipts } from "../locations/index.js";
 import { NativePlatformTest } from "../locations/testing.js";
 import { WorkspaceFileWriteLocksLive } from "../settlement/live.js";
@@ -46,6 +49,134 @@ const regionArgs = (
 const regionUnit = (root: string, region: string) => JSON.stringify([region, "project", root]);
 
 describe("native region withdrawal receipts", () => {
+  it.effect(
+    "renders from the changed region base after a read-only preview and exclusive admission",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const target = path.join(root, "AGENTS.md");
+        yield* fs.writeFileString(target, "# Original\n");
+        const args = regionArgs(root, "rules", "managed body");
+        const compared = yield* Effect.gen(function* () {
+          const preview = yield* reconcileNativeManagedRegion({ ...args, dryRun: true });
+          const previewText = yield* fs.readFileString(target);
+          const applied = yield* reconcileNativeManagedRegion(args).pipe(
+            Effect.updateService(NativeWriteAuthority, (writer) => ({
+              ...writer,
+              withExclusiveWrite: (file, effect) =>
+                writer.withExclusiveWrite(
+                  file,
+                  fs
+                    .writeFileString(target, "# Foreign addition\n")
+                    .pipe(
+                      Effect.orDie,
+                      Effect.andThen(typeof effect === "function" ? effect(undefined) : effect),
+                    ),
+                ),
+            })),
+          );
+          return { preview, previewText, applied, published: yield* fs.readFileString(target) };
+        }).pipe(
+          Effect.provide(
+            NativeWriteAuthorityLive.pipe(
+              Layer.provide(
+                Layer.merge(WorkspaceReadTest({ baseDir: root }), WorkspaceFileWriteLocksLive),
+              ),
+            ),
+          ),
+        );
+        expect(compared.preview.changed).toBe(true);
+        expect(compared.previewText).toBe("# Original\n");
+        expect(compared.applied.changed).toBe(true);
+        expect(compared.published).toContain("# Foreign addition");
+        expect(compared.published).toContain("managed body");
+        expect(compared.published).not.toContain("# Original");
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect.each(["before publication is recorded", "after the insertion receipt"] as const)(
+    "preserves a competing managed-region edit %s",
+    (boundary) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const target = path.join(root, "AGENTS.md");
+        const previous = "# Original instructions\n";
+        const foreign = "# A competing editor owns this text\n";
+        yield* fs.writeFileString(target, previous);
+        const authority = NativeWriteAuthorityLive.pipe(
+          Layer.provide(
+            Layer.merge(WorkspaceReadTest({ baseDir: root }), WorkspaceFileWriteLocksLive),
+          ),
+        );
+        let injected = false;
+        const replace = fs.writeFileString(target, foreign).pipe(
+          Effect.orDie,
+          Effect.tap(() =>
+            Effect.sync(() => {
+              injected = true;
+            }),
+          ),
+        );
+        const transition = reconcileNativeManagedRegion(regionArgs(root, "rules", "body")).pipe(
+          Effect.updateService(NativeWriteAuthority, (writer) => ({
+            ...writer,
+            record: (change, publication) =>
+              (boundary === "before publication is recorded" ? replace : Effect.void).pipe(
+                Effect.andThen(writer.record(change, publication)),
+              ),
+            recordInsertion: (request) =>
+              writer
+                .recordInsertion(request)
+                .pipe(
+                  Effect.tap(() =>
+                    boundary === "after the insertion receipt" ? replace : Effect.void,
+                  ),
+                ),
+          })),
+        );
+        const result = yield* runWorkspaceTransaction({
+          claimDefaultTargets: false,
+          targets: [target],
+          transition,
+          validate: () => Effect.void,
+        }).pipe(
+          Effect.provide([
+            authority,
+            WorkspaceTransactionScopeTest({
+              workspaceDir: path.join(root, ".axm"),
+              settingsPath: path.join(root, "axm.json"),
+              lockPath: path.join(root, "axm.lock"),
+            }),
+          ]),
+          Effect.result,
+        );
+        expect(injected).toBe(true);
+        expect(yield* fs.readFileString(target)).toBe(foreign);
+        if (result._tag !== "Failure" || result.failure._tag !== "WorkspaceRestorationIncomplete")
+          return expect.fail("Expected retained rollback evidence for the competing native edit");
+        const cause = Option.getOrUndefined(Cause.findErrorOption(result.failure.transitionCause));
+        expect(cause).toMatchObject(
+          boundary === "before publication is recorded"
+            ? { _tag: "NativeWriteRefused" }
+            : { _tag: "ManagedRegionViolation", reason: "Native region readback changed" },
+        );
+        if (result.failure.snapshotDir !== undefined) {
+          const retained = result.failure.snapshotDir;
+          yield* Effect.addFinalizer(() =>
+            fs.remove(retained, { recursive: true, force: true }).pipe(Effect.orDie),
+          );
+        }
+        const recovery = result.failure.recovery.find((entry) => entry.originalPath === target);
+        expect(recovery?.kind).toBe("snapshot");
+        if (recovery !== undefined)
+          expect(yield* fs.readFileString(recovery.recoveryPath)).toBe(previous);
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
   it.effect("keeps another region's receipts when one region withdraws", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

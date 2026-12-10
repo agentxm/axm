@@ -1,5 +1,6 @@
 import * as nodePath from "node:path";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
@@ -10,6 +11,8 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions/common";
 import { extensionRefName } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
+import { WorkspaceInvariantFacts } from "@agentxm/workspace-kernel/projection";
+import { previewSync } from "../../testing/sync-fixture.js";
 import { PlanSources } from "@agentxm/workspace-kernel/planning";
 import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
 
@@ -27,14 +30,14 @@ export const specification = defineSpecification({
   requirement: "cli/update/no-op-work-is-bounded",
   title: "An update with nothing to change observes the workspace a fixed number of times",
   statement:
-    "When no entry a root configured update selects advances or has drifted, whether it comes from a Registry or a Git source, the update shall acquire no source content, shall write nothing under any canonical package, native output, settings or lockfile path, shall observe the selected entries once while planning and once under the workspace lock whatever their number, and shall discover the workspace's instruction files, in each of those phases, once for each of the Rule and Knowledge types among them, plus once while planning to confirm that instruction reconciliation can proceed.",
+    "When no entry a root configured update selects advances or has drifted, whether it comes from a Registry or a Git source, the update shall acquire no source content, shall write nothing under any canonical package, native output, settings or lockfile path, shall observe the selected entries once while planning and once under the workspace lock whatever their number, and shall discover the workspace's instruction files once per phase when selected Rules or Knowledge require them, including all readiness and reporting consumers.",
   class: "quality",
   characteristic: "performance",
   role: "supporting",
   goals: ["safe-repetition"],
   boundary: "platform",
   boundaryRationale:
-    "Production planning, validation and settlement services run over a native temporary workspace installed from a file Registry; a recording filesystem beneath every service observes each write by path, and the work observer counts each observation and each instruction file discovery.",
+    "Production planning, validation and settlement services run over a native temporary workspace installed from a file Registry; a recording filesystem beneath every service observes each write by path, and listings of a dedicated directory count physical walks independently of the instruction work observer.",
   methods: ["example"],
   derivedFrom: ["cli/update/settles-current-entries-before-apply"],
   supersedes: [],
@@ -133,11 +136,15 @@ const measuredRootUpdate = (world: InstallWorld) =>
         instructionDiscovery: kinds.filter((kind) => kind === INSTRUCTION_DISCOVERY).length,
       };
     };
+    const fs = yield* FileSystem.FileSystem;
+    const witness = nodePath.join(world.workspace.root, "instruction-walk-witness");
+    yield* fs.makeDirectory(witness, { recursive: true });
+    const listings = () => recorder.calls({ path: witness, method: "readDirectoryEntries" }).length;
     recorder.reset();
     return yield* Effect.gen(function* () {
       const candidate = yield* UpdateExtensions.prepare(configuredUpdateRequest({}));
       if (candidate.outcome !== "planned") throw new Error(candidate.outcome);
-      const planning = observations();
+      const planning = { ...observations(), directoryListings: listings() };
       const { resolution } = yield* UpdateExtensions.previewOrApply(
         candidate,
         preapprovedPlanExecution,
@@ -145,7 +152,7 @@ const measuredRootUpdate = (world: InstallWorld) =>
       return {
         outcome: deriveOperationOutcome(resolution),
         planning,
-        applying: observations(),
+        applying: { ...observations(), directoryListings: listings() - planning.directoryListings },
         acquired,
         // The recording beneath every service saw the update's own filesystem calls.
         recorded: recorder.calls().length > 0,
@@ -164,20 +171,46 @@ const measuredRootUpdate = (world: InstallWorld) =>
     );
   });
 
-/**
- * What a root update of current entries does, given the number of instruction
- * types (Rules, Knowledge) among them.
- */
-const bounded = (instructionTypes: number) => ({
+const bounded = {
   outcome: "no-op",
-  // Planning discovers instruction files once for each instruction type it
-  // observes, and once more to confirm instruction reconciliation can proceed.
-  planning: { settlement: 1, instructionDiscovery: instructionTypes + 1 },
-  applying: { settlement: 1, instructionDiscovery: instructionTypes },
+  planning: { settlement: 1, instructionDiscovery: 1, directoryListings: 1 },
+  applying: { settlement: 1, instructionDiscovery: 1, directoryListings: 1 },
   acquired: [],
   recorded: true,
   writes: [],
-});
+};
+
+/** The end-of-preparation check must independently revisit the tree before claiming convergence. */
+const verifySyncBudget = (world: InstallWorld) =>
+  Effect.gen(function* () {
+    const recorder = yield* FileSystemRecorder;
+    const invariants = yield* WorkspaceInvariantFacts;
+    const witness = nodePath.join(world.workspace.root, "instruction-walk-witness");
+    const listings = () => recorder.calls({ path: witness, method: "readDirectoryEntries" }).length;
+    let walks = 0;
+    const checkpoints: Array<{ walks: number; listings: number }> = [];
+    recorder.reset();
+    const result = yield* previewSync().pipe(
+      Effect.provideService(WorkspaceInvariantFacts, {
+        ...invariants,
+        projectionFactsForGraph: (graph, subjects) =>
+          Effect.suspend(() => {
+            checkpoints.push({ walks, listings: listings() });
+            return invariants.projectionFactsForGraph(graph, subjects);
+          }),
+      }),
+      Effect.provideService(CurrentWorkObserver, {
+        record: ({ kind }) => {
+          if (kind === INSTRUCTION_DISCOVERY) walks++;
+        },
+        detailSelected: () => false,
+      }),
+    );
+    expect(result._tag).toBe("AlreadyReconciled");
+    expect(checkpoints).toHaveLength(2);
+    expect(checkpoints.at(-1)).toEqual({ walks: 1, listings: 1 });
+    expect({ walks, listings: listings() }).toEqual({ walks: 2, listings: 2 });
+  });
 
 it.effect(
   "a root update of current entries acquires and writes nothing and observes them a fixed number of times in each phase",
@@ -201,12 +234,14 @@ it.effect(
           );
           yield* install(world, "skill", "review");
           yield* install(world, "rule", "style");
-          expect(yield* measuredRootUpdate(world)).toEqual(bounded(1));
+          expect(yield* measuredRootUpdate(world)).toEqual(bounded);
+          yield* verifySyncBudget(world);
 
           yield* install(world, "skill", "release-notes");
           yield* install(world, "knowledge", "handbook");
           yield* install(world, "rule", "naming");
-          expect(yield* measuredRootUpdate(world)).toEqual(bounded(2));
+          expect(yield* measuredRootUpdate(world)).toEqual(bounded);
+          yield* verifySyncBudget(world);
         }),
       )
       .pipe(

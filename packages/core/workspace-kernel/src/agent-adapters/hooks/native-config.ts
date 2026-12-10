@@ -7,13 +7,15 @@ import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
 import {
   assertNativeMutationWithinRoots,
+  readSelectedFileText,
+  readNativeTextUnderWriteLock,
   nativeAuthorityRoots,
   noPhysicalOverlapWith,
   type NativeLocationOutcome,
   type NativeDirectoryInputs,
 } from "../../locations/index.js";
 import { HookConfigInvalid, HookIoFailed } from "../errors.js";
-import { NativeWriteAuthority } from "../native-write-authority.js";
+import { NativeWriteAuthority, prepareNativeFileWrite } from "../native-write-authority.js";
 import { preflightNativeConfigReaders } from "../native-config-readers.js";
 import {
   parseNativeConfigRoot,
@@ -87,6 +89,7 @@ export const reconcileNativeHookConfig = (args: NativeHookConfigArgs) =>
       const spellings = [...new Set([args.path, ...args.aliases])].filter(
         (alias) => args.dryRun !== true || alias !== args.path,
       );
+      let selectedAddress = args.dryRun === true ? address : undefined;
       for (const alias of spellings) {
         const { address: resolved } = yield* assertNativeMutationWithinRoots(
           roots,
@@ -96,9 +99,9 @@ export const reconcileNativeHookConfig = (args: NativeHookConfigArgs) =>
         );
         if ((resolved.referentPath ?? resolved.entryPath) !== physical)
           return yield* new HookConfigInvalid({ detail: "Hook alias changed after planning" });
+        if (resolved.lexicalPath === physical) selectedAddress = resolved;
       }
-      // The target is resolved by the first declaration's check and judged against every root.
-      const assertNoOverlapWithTarget = yield* noPhysicalOverlapWith(physical);
+      const assertNoOverlapWithTarget = yield* noPhysicalOverlapWith(physical, selectedAddress);
       for (const source of args.declarations) {
         if (!path.isAbsolute(source.root))
           return yield* new HookConfigInvalid({
@@ -110,14 +113,18 @@ export const reconcileNativeHookConfig = (args: NativeHookConfigArgs) =>
           });
         yield* assertNoOverlapWithTarget(path.resolve(args.workspaceRoot, source.root));
       }
-      const read = () =>
-        readFileStringIfPresent(fs, physical).pipe(
+      const read = (readFileString: FileSystem.FileSystem["readFileString"]) =>
+        readFileStringIfPresent({ readFileString }, physical).pipe(
           Effect.mapError(
             (cause) =>
               new HookIoFailed({ detail: `Cannot read hooks configuration: ${physical}`, cause }),
           ),
         );
-      const before = yield* read();
+      const before = yield* read((file) =>
+        args.dryRun === true
+          ? readSelectedFileText(fs, file)
+          : readNativeTextUnderWriteLock(fs, file),
+      );
       const raw = Option.getOrElse(before, () => "");
       // Whole-file parsing and complete desired content are validated before any unit writes.
       const planned = yield* updateHooksJson(
@@ -156,6 +163,7 @@ export const reconcileNativeHookConfig = (args: NativeHookConfigArgs) =>
       const foreignOnly =
         observed.length === 0 &&
         (yield* parseNativeConfigRoot({
+          source: physical,
           format: args.format,
           raw,
           onFailure: (cause) =>
@@ -187,8 +195,7 @@ export const reconcileNativeHookConfig = (args: NativeHookConfigArgs) =>
       }
       let current = before;
       if (args.dryRun !== true && planned !== raw) {
-        yield* authority.protect(physical);
-        yield* authority.createParentDirectories(physical);
+        yield* prepareNativeFileWrite(authority, physical, before);
         yield* writeFilePreservingIdentity(fs, {
           targetPath: physical,
           content: planned,
@@ -200,7 +207,7 @@ export const reconcileNativeHookConfig = (args: NativeHookConfigArgs) =>
           mapError: (cause) =>
             new HookIoFailed({ detail: `Cannot write hooks configuration: ${physical}`, cause }),
         });
-        current = yield* read();
+        current = yield* read(fs.readFileString);
         if (Option.getOrElse(current, () => "") !== planned)
           return yield* new HookConfigInvalid({
             detail: `Hook configuration failed readback: ${physical}`,

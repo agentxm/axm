@@ -1,5 +1,4 @@
 import * as Effect from "effect/Effect";
-import type * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import {
@@ -28,11 +27,6 @@ interface KnowledgePackageReadOptions {
    * path, decoded in place of reading the file again.
    */
   readonly manifestText?: string;
-  /**
-   * A JSON value parsed earlier from exactly the manifest text at exactly the
-   * manifest path, used in place of parsing that text again.
-   */
-  readonly parsedManifestText?: (manifestPath: string, text: string) => Option.Option<unknown>;
 }
 
 /** Read and decode one Knowledge package manifest without inspecting its bundle body. */
@@ -43,9 +37,6 @@ export const readKnowledgePackageManifest = Effect.fnUntraced(function* (
   const path = yield* Path.Path;
   const { manifest } = yield* readExtensionManifest(packageRoot, "knowledge", {
     ...(options?.manifestText === undefined ? {} : { text: options.manifestText }),
-    ...(options?.parsedManifestText === undefined
-      ? {}
-      : { parsedText: options.parsedManifestText }),
   });
   const sourceRoot = path.join(packageRoot, KNOWLEDGE_SOURCE_DIR);
   return { sourceRoot, manifest };
@@ -62,6 +53,15 @@ export const inspectKnowledgePackageWithManifest = Effect.fnUntraced(function* (
   const path = yield* Path.Path;
   const sourceRoot = path.join(packageRoot, KNOWLEDGE_SOURCE_DIR);
   const inspected = yield* inspectKnowledgeBundle(sourceRoot);
+  return describeKnowledgePackage(sourceRoot, manifest, inspected);
+});
+
+/** Apply manifest-level diagnostics to an independently observed bundle body. */
+export const describeKnowledgePackage = (
+  sourceRoot: string,
+  manifest: KnowledgeManifest,
+  inspected: KnowledgeInspection,
+) => {
   const inspection: KnowledgeInspection = {
     ...inspected,
     diagnostics:
@@ -70,7 +70,7 @@ export const inspectKnowledgePackageWithManifest = Effect.fnUntraced(function* (
         : inspected.diagnostics,
   };
   return { name: manifest.name, sourceRoot, manifest, inspection };
-});
+};
 
 /** Inspect one complete Knowledge package, including manifest-level profile diagnostics. */
 export const inspectKnowledgePackage = Effect.fnUntraced(function* (

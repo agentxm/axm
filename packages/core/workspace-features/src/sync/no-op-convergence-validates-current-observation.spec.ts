@@ -1,11 +1,11 @@
 import * as Effect from "effect/Effect";
-import * as Context from "effect/Context";
+import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { WorkspaceReadViews, WorkspaceRecords } from "@agentxm/workspace-kernel/workspace-state";
+import { WorkspaceOperations, WorkspaceRecords } from "@agentxm/workspace-kernel/workspace-state";
 import { WorkspaceInvariantFacts } from "@agentxm/workspace-kernel/projection";
 import { writeLocalRulePackage, writeLocalSkillPackage } from "../testing/local-packages.js";
 import { SyncWorkspace } from "./sync-workspace.js";
@@ -35,15 +35,18 @@ const afterSkillInventoryObserved = <A, E, R>(
   onObservation: () => void,
 ) =>
   Effect.gen(function* () {
-    const views = yield* WorkspaceReadViews;
+    const operations = yield* WorkspaceOperations;
     return yield* effect.pipe(
-      Effect.provideService(WorkspaceReadViews, {
-        ...views,
-        capture: (options) =>
-          views.capture(options).pipe(
-            Effect.map((context) => {
-              const records = Context.get(context, WorkspaceRecords);
-              return Context.add(context, WorkspaceRecords, {
+      Effect.provideService(WorkspaceOperations, {
+        ...operations,
+        prepare: (mode, body) =>
+          operations.prepare(
+            mode,
+            Effect.gen(function* () {
+              const selected = yield* Effect.serviceOption(WorkspaceRecords);
+              if (Option.isNone(selected)) return yield* body;
+              const records = selected.value;
+              return yield* Effect.provideService(body, WorkspaceRecords, {
                 ...records,
                 getExtensionInventory: (type, selection) =>
                   records

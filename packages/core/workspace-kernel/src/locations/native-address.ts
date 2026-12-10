@@ -4,9 +4,14 @@ import * as Context from "effect/Context";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Result from "effect/Result";
-import type * as PlatformError from "effect/PlatformError";
-import { nativeInode } from "./native-inode.js";
+import * as PlatformError from "effect/PlatformError";
+import { hasForeignMarkerOnRoute } from "./workspace-markers.js";
+import {
+  nativeEntryIdentity,
+  nativeInode,
+  observeNativeReferent,
+  type NativeReferentObservation,
+} from "./native-inode.js";
 import { isLexicallyWithin } from "@agentxm/host-primitives";
 
 export class NativeLocationError extends Data.TaggedError("NativeLocationError")<{
@@ -45,8 +50,65 @@ export const NativeResolutionRoot = Context.Reference<string | undefined>(
 
 /** A live canonical spelling port; absent on hosts without an authoritative OS answer. */
 export const CanonicalNativePath = Context.Reference<
-  ((target: string) => Effect.Effect<string | undefined, NativeLocationError>) | undefined
+  | (((target: string) => Effect.Effect<string | undefined, NativeLocationError>) & {
+      readonly fileSystem?: FileSystem.FileSystem;
+      /** An exact existing spelling returned by the host also establishes the spelling of its ancestors. */
+      readonly spellsAncestors?: true;
+      /** A direct literal and a matching followed native directory identity admit its physical spelling. */
+      readonly spellsDirectDirectoryLinks?: true;
+    })
+  | undefined
 >("@agentxm/workspace-kernel/locations/CanonicalNativePath", { defaultValue: () => undefined });
+
+/** A forwarding filesystem may keep the source's native spelling authority only
+ * when the source resolver belongs to the filesystem it actually delegates to. */
+export const delegateCanonicalNativePath = (
+  original: Context.Service.Shape<typeof CanonicalNativePath>,
+  source: FileSystem.FileSystem,
+  destination: FileSystem.FileSystem,
+  read: ((target: string) => Effect.Effect<string | undefined, NativeLocationError>) | undefined,
+) =>
+  read && original?.fileSystem !== undefined
+    ? original.fileSystem === source
+      ? Object.assign((target: string) => read(target), {
+          fileSystem: destination,
+          ...(original.spellsAncestors ? { spellsAncestors: original.spellsAncestors } : {}),
+          ...(original.spellsDirectDirectoryLinks
+            ? { spellsDirectDirectoryLinks: original.spellsDirectDirectoryLinks }
+            : {}),
+        })
+      : undefined
+    : read;
+
+/** An existing host-spelled descendant proves its ordinary parent spelling within
+ * the finite read selection that observed it. A redirected or constrained source
+ * resolves the parent independently. */
+export const selectedRootSpelling = (
+  canonical: Context.Service.Shape<typeof CanonicalNativePath>,
+  fs: FileSystem.FileSystem,
+  selected: { readonly directory: string; readonly path: Path.Path } | undefined,
+  isActive: () => boolean = () => true,
+) => {
+  if (!selected || canonical?.fileSystem !== fs || !canonical.spellsAncestors) return canonical;
+  const { directory, path } = selected;
+  const prefix = directory.endsWith(path.sep) ? directory : directory + path.sep;
+  let spelled = false;
+  return delegateCanonicalNativePath(canonical, fs, fs, (target) =>
+    Effect.gen(function* () {
+      if (
+        !isActive() ||
+        (yield* NativeResolutionRoot) !== undefined ||
+        Option.getOrUndefined(yield* Effect.serviceOption(FileSystem.FileSystem)) !== fs ||
+        Option.getOrUndefined(yield* Effect.serviceOption(Path.Path)) !== path
+      )
+        return yield* canonical(target);
+      if (spelled && target === directory) return directory;
+      const found = yield* canonical(target);
+      if (found === target && target.startsWith(prefix)) spelled = true;
+      return found;
+    }),
+  );
+};
 
 /** Only the current admission may reuse the root it just resolved. */
 const NativeSpellingRoot = Context.Reference<string | undefined>(
@@ -65,6 +127,37 @@ const portNativeSpelling = (
     if (capturedRoot === undefined && canonical !== undefined) return yield* canonical(target);
     return undefined;
   });
+
+/** A native dentry answer already followed the path. Use it directly only for that exact filesystem. */
+const nativeReferentLookup = Effect.gen(function* () {
+  const canonical = yield* CanonicalNativePath;
+  if (
+    canonical?.fileSystem === undefined ||
+    (yield* NativeResolutionRoot) !== undefined ||
+    canonical.fileSystem !== (yield* FileSystem.FileSystem)
+  )
+    return undefined;
+  return (target: string) =>
+    canonical(target).pipe(
+      Effect.catch((error) => {
+        const cause = error.cause;
+        return typeof cause === "object" &&
+          cause !== null &&
+          "code" in cause &&
+          cause.code === "ENOENT"
+          ? Effect.fail(
+              PlatformError.systemError({
+                _tag: "NotFound",
+                module: "FileSystem",
+                method: "realPath",
+                pathOrDescriptor: target,
+                cause,
+              }),
+            )
+          : Effect.fail<PlatformError.PlatformError | NativeLocationError>(error);
+      }),
+    );
+});
 
 /** realPath can retain caller spelling; only ambiguous lookups need actual directory entries. */
 const listedNativeSpelling = (target: string) =>
@@ -130,22 +223,60 @@ const existingNativeSpelling = (target: string) =>
     return spelling ?? (yield* listedNativeSpelling(target));
   });
 
+interface SelectedNativeRoots {
+  readonly candidates: ReadonlySet<string>;
+  readonly observations: Map<string, ObservedNativeEntry>;
+}
+
 /** Follow the nearest existing physical ancestor and spell it with the given step. */
 const resolveReferentWith = (
   target: string,
   spellExisting: (
     resolved: string,
   ) => Effect.Effect<string, NativeLocationError, FileSystem.FileSystem | Path.Path>,
-): Effect.Effect<string, NativeLocationError, FileSystem.FileSystem | Path.Path> =>
+  roots?: SelectedNativeRoots,
+): Effect.Effect<
+  { readonly path: string; readonly absent: boolean },
+  NativeLocationError,
+  FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     let current = path.resolve(target);
     const suffix: Array<string> = [];
+    let absent = false;
+    const direct =
+      spellExisting === existingNativeSpelling ? yield* nativeReferentLookup : undefined;
     while (true) {
-      const resolved = yield* fs.realPath(current).pipe(Effect.result);
-      if (resolved._tag === "Success")
-        return path.join(yield* spellExisting(resolved.success), ...suffix.reverse());
+      // If this missing path reaches a root the same assertion must inspect,
+      // collect its no-follow identity before the required canonical lookup.
+      const rootInfo =
+        direct !== undefined && roots?.candidates.has(current)
+          ? yield* fs.lstat(current).pipe(Effect.option)
+          : undefined;
+      const lookup =
+        direct === undefined
+          ? fs.realPath(current).pipe(Effect.flatMap(spellExisting))
+          : direct(current).pipe(
+              Effect.flatMap((real) =>
+                real === undefined
+                  ? fs.realPath(current).pipe(Effect.flatMap(listedNativeSpelling))
+                  : Effect.succeed(real),
+              ),
+            );
+      const resolved = yield* lookup.pipe(Effect.result);
+      if (resolved._tag === "Success") {
+        if (
+          rootInfo &&
+          Option.isSome(rootInfo) &&
+          rootInfo.value.type === "Directory" &&
+          resolved.success === current
+        )
+          roots?.observations.set(current, ordinaryEntry(current, rootInfo.value));
+        return { path: path.join(resolved.success, ...suffix.reverse()), absent };
+      }
+      if (resolved.failure instanceof NativeLocationError) return yield* resolved.failure;
       if (!notFound(resolved.failure)) {
         return yield* new NativeLocationError({
           target,
@@ -154,13 +285,16 @@ const resolveReferentWith = (
         });
       }
       // exists() follows the leaf and mistakes a dangling link for absence.
-      const link = yield* fs.readLink(current).pipe(Effect.option);
-      if (Option.isSome(link)) {
+      const link = yield* fs.readLink(current).pipe(Effect.result);
+      if (link._tag === "Success") {
         return yield* new NativeLocationError({
           target,
           reason: suffix.length === 0 ? "dangling-leaf" : "dangling-ancestor",
         });
       }
+      // A failed referent lookup alone might describe a dangling link. Only a
+      // missing entry on both native lookups proves this route absent.
+      if (notFound(link.failure)) absent = true;
       const parent = path.dirname(current);
       if (parent === current) {
         return yield* new NativeLocationError({
@@ -174,11 +308,14 @@ const resolveReferentWith = (
     }
   });
 
+export const resolveNativeReferentStatus = (target: string) =>
+  resolveReferentWith(target, existingNativeSpelling);
+
 /** Resolve missing suffixes through the nearest existing physical ancestor. */
 export const resolveNativeReferent = (
   target: string,
 ): Effect.Effect<string, NativeLocationError, FileSystem.FileSystem | Path.Path> =>
-  resolveReferentWith(target, existingNativeSpelling);
+  Effect.map(resolveNativeReferentStatus(target), (found) => found.path);
 
 /**
  * Resolve an existing path strictly: a missing path or dangling link fails
@@ -195,42 +332,45 @@ export const resolveExistingNativeSpelling = (
 > =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
+    const direct = yield* nativeReferentLookup;
+    if (direct !== undefined) {
+      const resolved = yield* direct(target);
+      if (resolved !== undefined) return resolved;
+      return yield* fs.realPath(target).pipe(Effect.flatMap(listedNativeSpelling));
+    }
     const real = yield* fs.realPath(target);
     const spelling = yield* portNativeSpelling(real);
     if (spelling !== undefined) return spelling;
-    return yield* resolveReferentWith(real, listedNativeSpelling);
+    return (yield* resolveReferentWith(real, listedNativeSpelling)).path;
   });
-
-/**
- * The followed stat that a resolution made of an entry's referent, as plain
- * values. It describes the same object `referentPath` names.
- */
-export interface NativeReferentObservation {
-  readonly type: FileSystem.File.Type;
-  readonly device: string;
-  readonly inode: string | undefined;
-  /** Milliseconds; undefined where the host reports no birth time. */
-  readonly birthtime: number | undefined;
-  readonly mode: number;
-}
-
-/** The plain identity values of one followed stat. */
-export const observeNativeReferent = (info: FileSystem.File.Info): NativeReferentObservation => ({
-  type: info.type,
-  device: info.dev.toString(),
-  inode: Option.getOrUndefined(nativeInode(info)),
-  birthtime: Option.getOrUndefined(Option.map(info.birthtime, (time) => time.getTime())),
-  mode: info.mode,
-});
 
 /**
  * An entry's address with the followed stat its resolution made, none when that
  * stat found nothing. Valid only within the check that resolved it.
  */
 export interface ObservedNativeEntry {
+  /** The actual no-follow entry inspected at this spelling, including a dangling link. */
+  readonly entryInfo?: FileSystem.File.Info | undefined;
   readonly address: NativeEntryAddress;
   readonly referent: Option.Option<NativeReferentObservation>;
 }
+
+/** Compare an entry selected for a proposed mutation with the holder's independent observation. */
+export const sameObservedNativeEntry = (
+  selected: ObservedNativeEntry,
+  current: ObservedNativeEntry,
+): boolean => {
+  const identity =
+    selected.entryInfo && Option.getOrUndefined(nativeEntryIdentity(selected.entryInfo));
+  return (
+    identity !== undefined &&
+    current.entryInfo !== undefined &&
+    Option.contains(nativeEntryIdentity(current.entryInfo), identity) &&
+    selected.address.kind === current.address.kind &&
+    selected.address.entryPath === current.address.entryPath &&
+    selected.address.linkTarget === current.address.linkTarget
+  );
+};
 
 export const resolveNativeEntry = (
   target: string,
@@ -238,52 +378,57 @@ export const resolveNativeEntry = (
   Effect.map(resolveObservedNativeEntry(target), ({ address }) => address);
 
 /** `resolveNativeEntry`, keeping the followed stat that produced the address. */
-export const resolveObservedNativeEntry = (
+const ordinaryEntry = (spelling: string, info: FileSystem.File.Info): ObservedNativeEntry => ({
+  entryInfo: info,
+  address: {
+    lexicalPath: spelling,
+    entryPath: spelling,
+    referentPath: spelling,
+    kind: info.type === "File" ? "file" : info.type === "Directory" ? "directory" : "other",
+    linkTarget: undefined,
+    device: info.dev.toString(),
+    inode: Option.getOrUndefined(nativeInode(info)),
+    links: Option.getOrUndefined(Option.map(info.nlink, String)),
+  },
+  referent: Option.some(observeNativeReferent(info)),
+});
+
+const entryStatus = (read: FileSystem.FileSystem["stat"], file: string, target: string) =>
+  read(file).pipe(
+    Effect.map(Option.some),
+    Effect.catchIf(notFound, () => Effect.succeedNone),
+    Effect.mapError((cause) => new NativeLocationError({ target, reason: "unreadable", cause })),
+  );
+
+const observeEntry = (
   target: string,
+  roots?: SelectedNativeRoots,
+  knownDirectories?: ReadonlySet<string>,
+  lexicalStatus?: Option.Option<FileSystem.File.Info>,
 ): Effect.Effect<ObservedNativeEntry, NativeLocationError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const lexicalPath = path.resolve(target);
-    const lexicalLink = yield* fs.readLink(lexicalPath).pipe(Effect.result);
-    if (Result.isFailure(lexicalLink) && !notFound(lexicalLink.failure)) {
-      const info = yield* fs.stat(lexicalPath).pipe(
-        Effect.map(Option.some),
-        Effect.catch((cause) =>
-          notFound(cause)
-            ? Effect.succeedNone
-            : Effect.fail(new NativeLocationError({ target, reason: "unreadable", cause })),
-        ),
-      );
-      if (Option.isSome(info)) {
-        // An existing ordinary leaf has one entry/referent path. Resolve it live
-        // once rather than independently normalizing its parent and then the leaf.
-        const referentPath = yield* resolveNativeReferent(lexicalPath);
-        // Aliases must still admit reads through their physical spelling.
-        if (referentPath === lexicalPath) {
-          const inode = nativeInode(info.value);
-          return {
-            address: {
-              lexicalPath,
-              entryPath: referentPath,
-              referentPath,
-              kind:
-                info.value.type === "File"
-                  ? "file"
-                  : info.value.type === "Directory"
-                    ? "directory"
-                    : "other",
-              linkTarget: undefined,
-              device: info.value.dev.toString(),
-              inode: Option.getOrUndefined(inode),
-              links: Option.getOrUndefined(Option.map(info.value.nlink, String)),
-            },
-            referent: Option.some(observeNativeReferent(info.value)),
-          };
-        }
+    const lexical = lexicalStatus ?? (yield* entryStatus(fs.lstat, lexicalPath, target));
+    if (Option.isSome(lexical) && lexical.value.type !== "SymbolicLink") {
+      const info = lexical.value;
+      // An existing ordinary leaf has one entry/referent path. Resolve it live
+      // once rather than independently normalizing its parent and then the leaf.
+      const referentPath = yield* resolveNativeReferent(lexicalPath);
+      // Aliases must still admit reads through their physical spelling.
+      if (referentPath === lexicalPath) {
+        return ordinaryEntry(lexicalPath, info);
       }
     }
-    const parent = yield* resolveNativeReferent(path.dirname(lexicalPath)).pipe(
+    const parentPath = path.dirname(lexicalPath);
+    const parent = yield* (
+      Option.isNone(lexical) && roots
+        ? resolveReferentWith(parentPath, existingNativeSpelling, roots).pipe(
+            Effect.map((found) => found.path),
+          )
+        : resolveNativeReferent(parentPath)
+    ).pipe(
       // The parent's own dangling leaf is this entry's dangling ancestor.
       Effect.mapError((cause) =>
         cause.reason === "dangling-leaf"
@@ -292,7 +437,21 @@ export const resolveObservedNativeEntry = (
       ),
     );
     const entryPath = path.join(parent, path.basename(lexicalPath));
-    const link = yield* fs.readLink(entryPath).pipe(Effect.option);
+    // A differently spelled physical parent is an independent constrained lookup.
+    const entry =
+      entryPath === lexicalPath ? lexical : yield* entryStatus(fs.lstat, entryPath, target);
+    const link =
+      Option.isSome(entry) && entry.value.type === "SymbolicLink"
+        ? Option.some(
+            yield* fs
+              .readLink(entryPath)
+              .pipe(
+                Effect.mapError(
+                  (cause) => new NativeLocationError({ target, reason: "unreadable", cause }),
+                ),
+              ),
+          )
+        : Option.none<string>();
     let canonicalEntry = entryPath;
     if (Option.isSome(link)) {
       const entries = yield* fs
@@ -313,14 +472,50 @@ export const resolveObservedNativeEntry = (
         canonicalEntry = path.join(parent, actual);
       }
     }
-    const info = yield* fs.stat(entryPath).pipe(
-      Effect.map(Option.some),
-      Effect.catch((cause) =>
-        notFound(cause)
-          ? Effect.succeedNone
-          : Effect.fail(new NativeLocationError({ target, reason: "unreadable", cause })),
-      ),
-    );
+    const info = Option.isSome(link) ? yield* entryStatus(fs.stat, entryPath, target) : entry;
+    // A live stat through the link still tests this exact route and its current
+    // referent. An independently inspected ordinary directory can supply its
+    // physical spelling only for that same object and a direct literal.
+    if (
+      knownDirectories?.size &&
+      Option.isSome(link) &&
+      Option.isSome(info) &&
+      info.value.type === "Directory"
+    ) {
+      const native = yield* CanonicalNativePath;
+      const immediate = path.resolve(parent, link.value);
+      if (
+        native?.fileSystem === fs &&
+        native.spellsDirectDirectoryLinks &&
+        (yield* NativeResolutionRoot) === undefined &&
+        knownDirectories.has(immediate) &&
+        (link.value === immediate || link.value === path.relative(parent, immediate))
+      ) {
+        const directory = yield* observeEntry(immediate).pipe(Effect.option);
+        const inode = nativeInode(info.value);
+        if (
+          Option.isSome(directory) &&
+          Option.isSome(inode) &&
+          directory.value.address.kind === "directory" &&
+          directory.value.address.entryPath === immediate &&
+          directory.value.address.device === info.value.dev.toString() &&
+          directory.value.address.inode === inode.value
+        ) {
+          return {
+            entryInfo: Option.getOrUndefined(entry),
+            address: {
+              ...directory.value.address,
+              lexicalPath,
+              entryPath: canonicalEntry,
+              kind: "symlink",
+              linkTarget: link.value,
+              links: Option.getOrUndefined(Option.map(info.value.nlink, String)),
+            },
+            referent: Option.some(observeNativeReferent(info.value)),
+          };
+        }
+      }
+    }
     const referentPath = Option.isSome(info)
       ? yield* resolveNativeReferent(entryPath)
       : Option.isSome(link)
@@ -328,6 +523,7 @@ export const resolveObservedNativeEntry = (
         : entryPath;
     const inode = Option.isSome(info) ? nativeInode(info.value) : Option.none<string>();
     return {
+      entryInfo: Option.getOrUndefined(entry),
       address: {
         lexicalPath,
         // Referent resolution supplies observed spelling for existing non-links, including case aliases.
@@ -354,7 +550,60 @@ export const resolveObservedNativeEntry = (
     };
   });
 
+/** Preserve the full followed address using an independently inspected ordinary
+ * directory only for a freshly selected literal that points directly to it. */
+export const resolveNativeEntryForDirectories = (
+  target: string,
+  directories: ReadonlySet<string>,
+) => Effect.map(observeEntry(target, undefined, directories), ({ address }) => address);
+
+/** A reader that needs only the entry kind does not require the physical spelling of an
+ * existing file. A missing entry can still have a redirected or dangling ancestor. */
+export const readNativeEntryKind = (
+  target: string,
+): Effect.Effect<
+  NativeEntryAddress["kind"],
+  NativeLocationError,
+  FileSystem.FileSystem | Path.Path
+> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const file = path.resolve(target);
+    const status = yield* entryStatus(fs.lstat, file, target);
+    if (Option.isSome(status) && (yield* NativeResolutionRoot) === undefined) {
+      switch (status.value.type) {
+        case "File":
+          return "file";
+        case "Directory":
+          return "directory";
+        case "SymbolicLink":
+          return "symlink";
+        default:
+          return "other";
+      }
+    }
+    return (yield* observeEntry(file, undefined, undefined, status)).address.kind;
+  });
+
 // Admission roots are capability prefixes, not arbitrary live aliases.
+export const resolveObservedNativeEntry = (target: string) => observeEntry(target);
+
+/** One selected target and any bounded ordinary root its missing suffix actually visited. */
+export const resolveNativeTargetAndRoots = (target: string, roots: readonly string[]) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const observations = new Map<string, ObservedNativeEntry>();
+    const candidates = new Set(roots.map((root) => path.resolve(root)));
+    const observedTarget = yield* observeEntry(target, { candidates, observations });
+    if (
+      observedTarget.address.kind !== "absent" ||
+      observedTarget.address.lexicalPath !== observedTarget.address.entryPath
+    )
+      observations.clear();
+    return { observedTarget, observations };
+  });
+
 const contains = (path: Path.Path, parent: string, child: string): boolean =>
   isLexicallyWithin(path, parent, child, { windowsPrefix: true });
 
@@ -424,12 +673,14 @@ export const assertNoPhysicalOverlap = (
 /**
  * The overlap check of several sources against one output within a single
  * check. Each call resolves its source first, as `assertNoPhysicalOverlap`
- * does; the output is resolved only by the first call and that resolution
- * lives only as long as the returned checker.
+ * does. An immediately admitted output supplies its physical spelling; otherwise
+ * the first call resolves the output for the lifetime of this checker.
  */
-export const noPhysicalOverlapWith = (target: string) =>
+export const noPhysicalOverlapWith = (target: string, selected?: NativeEntryAddress) =>
   Effect.map(
-    Effect.cached(resolveNativeEntry(target)),
+    selected?.lexicalPath === target
+      ? Effect.succeed(Effect.succeed(selected))
+      : Effect.cached(resolveNativeEntry(target)),
     (targetAddress) =>
       (
         source: string,
@@ -466,23 +717,50 @@ export const admitNativeMutationWithin = (
   target: string,
   mutation: "entry" | "content" = "entry",
   ownerRoot: string = root,
+  observeDirectory?: (directory: string, referent: NativeReferentObservation) => void,
 ) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
-    const physicalRoot = yield* resolveNativeReferent(root);
+    const lexicalRoot = path.resolve(root);
+    const lexicalOwner = path.resolve(ownerRoot);
+    const lexicalTarget = path.resolve(target);
+    const inExactSpelling = (ancestor: string) =>
+      lexicalTarget === ancestor ||
+      lexicalTarget.startsWith(ancestor.endsWith(path.sep) ? ancestor : ancestor + path.sep);
+    // A native entry's canonical parent already establishes every exact
+    // ancestor spelling. For a missing suffix this is the same nearest-existing
+    // ancestor used by root resolution. A link still has its own followed referent.
+    const native =
+      inExactSpelling(lexicalRoot) &&
+      (yield* NativeSpellingRoot) === undefined &&
+      (yield* nativeReferentLookup) !== undefined;
+    const selected = native
+      ? yield* resolveObservedNativeEntry(target).pipe(Effect.result)
+      : undefined;
+    const observed = selected?._tag === "Success" ? selected.success : undefined;
+    const parentSpelling = observed?.address.entryPath === lexicalTarget;
+    const self = lexicalRoot === lexicalTarget ? observed?.address.referentPath : undefined;
+    const enclosed = lexicalRoot !== lexicalTarget && parentSpelling;
+    const physicalRoot = self ?? (enclosed ? lexicalRoot : yield* resolveNativeReferent(root));
     const physicalOwnerRoot =
-      path.resolve(root) === path.resolve(ownerRoot)
+      lexicalOwner === lexicalRoot
         ? physicalRoot
-        : yield* resolveNativeReferent(ownerRoot);
-    const { address, referent } = yield* resolveObservedNativeEntryWithin(target, physicalRoot);
+        : parentSpelling && lexicalOwner !== lexicalTarget && inExactSpelling(lexicalOwner)
+          ? lexicalOwner
+          : yield* resolveNativeReferent(ownerRoot);
+    const entry =
+      observed && (self !== undefined || enclosed)
+        ? observed
+        : yield* resolveObservedNativeEntryWithin(target, physicalRoot);
     yield* assertResolvedNativeMutationWithin({
       physicalRoot,
       physicalOwnerRoot,
       target,
       mutation,
-      address,
+      address: entry.address,
+      ...(observeDirectory ? { observeDirectory } : {}),
     });
-    return { physicalRoot, physicalOwnerRoot, address, referent };
+    return { physicalRoot, physicalOwnerRoot, ...entry };
   });
 
 /** Internal to one admission: callers supply only its fresh resolutions, never retained witnesses. */
@@ -492,9 +770,9 @@ export const assertResolvedNativeMutationWithin = (args: {
   readonly target: string;
   readonly mutation: "entry" | "content";
   readonly address: NativeEntryAddress;
+  readonly observeDirectory?: (directory: string, referent: NativeReferentObservation) => void;
 }) =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const { physicalRoot, physicalOwnerRoot, target, mutation, address } = args;
     const boundary = mutation === "content" ? address.referentPath : address.entryPath;
@@ -509,23 +787,16 @@ export const assertResolvedNativeMutationWithin = (args: {
     ) {
       return yield* new NativeLocationError({ target, reason: "hardlink" });
     }
-    let parent = path.dirname(boundary);
-    while (parent !== physicalRoot && contains(path, physicalRoot, parent)) {
-      if (parent === physicalOwnerRoot) {
-        parent = path.dirname(parent);
-        continue;
-      }
-      const conflict = yield* fs.exists(path.join(parent, "axm.json")).pipe(
-        Effect.flatMap((settings) =>
-          settings ? Effect.succeed(true) : fs.exists(path.join(parent, ".axm")),
-        ),
-        Effect.mapError(
-          (cause) => new NativeLocationError({ target, reason: "unreadable", cause }),
-        ),
-      );
-      if (conflict) return yield* new NativeLocationError({ target, reason: "workspace-conflict" });
-      parent = path.dirname(parent);
-    }
+    const publishingParent = path.dirname(boundary);
+    const foreign = yield* hasForeignMarkerOnRoute(
+      physicalRoot,
+      publishingParent,
+      physicalOwnerRoot,
+      args.observeDirectory,
+    ).pipe(
+      Effect.mapError((cause) => new NativeLocationError({ target, reason: "unreadable", cause })),
+    );
+    if (foreign) return yield* new NativeLocationError({ target, reason: "workspace-conflict" });
     return address;
   });
 

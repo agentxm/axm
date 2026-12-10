@@ -15,7 +15,7 @@ import {
   NativeSubagentRuntimeRequired,
   NativeSubagentImportUnsupported,
 } from "./authored-package-errors.js";
-import { copyExtensionDirectory } from "@agentxm/workspace-kernel/acquisition";
+import { copyExtensionDirectory, observeCopyRoot } from "@agentxm/workspace-kernel/acquisition";
 import {
   extensionTypeForManifestFilename,
   manifestFilenameForType,
@@ -104,9 +104,9 @@ export const importNativeExtensionPackage = (
     switch (args.target.type) {
       case "skill": {
         if (source.kind === "directory") {
-          yield* copyExtensionDirectory(args.sourcePath, path.join(args.targetDir, "src")).pipe(
-            Effect.mapError(mapWriteError("Native skill content could not be copied")),
-          );
+          yield* copyExtensionDirectory(args.sourcePath, path.join(args.targetDir, "src"), {
+            sourceObservation: observeCopyRoot(args.sourcePath, source.entries),
+          }).pipe(Effect.mapError(mapWriteError("Native skill content could not be copied")));
         } else {
           yield* fs
             .makeDirectory(path.join(args.targetDir, "src"), { recursive: true })

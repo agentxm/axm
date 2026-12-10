@@ -1,12 +1,19 @@
+import { createHash } from "node:crypto";
 import type { PlanSourcesService } from "./plan-sources.js";
 import type { NativeEntryRemoval } from "../../locations/index.js";
-import { NativePlatformTest } from "../../locations/testing.js";
+import { NativePlatformTest, NativeReadableFileVersionsTest } from "../../locations/testing.js";
+import { ReadableFileVersions } from "../../locations/index.js";
 import {
   MAX_OPERATION_SCRATCH_BYTES,
   OperationScratchBudget,
   makeOperationScratchBudget,
 } from "../../acquisition/index.js";
-import { WorkspaceTransactionScopeLive } from "../../settlement/live.js";
+import * as ConfigProvider from "effect/ConfigProvider";
+import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
+import {
+  WorkspaceFileWriteLocksLive,
+  WorkspaceTransactionScopeLive,
+} from "../../settlement/live.js";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as FileSystem from "effect/FileSystem";
@@ -15,7 +22,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import type * as PlatformError from "effect/PlatformError";
+import * as PlatformError from "effect/PlatformError";
 
 import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions";
 import type { SkillExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/skill";
@@ -29,6 +36,7 @@ import {
   type PlanExecution,
   StepFailure,
   deriveOperationOutcome,
+  previewPlanExecution,
 } from "../../operations/index.js";
 import { preapprovedPlanExecution } from "./plan-execution-fixtures.js";
 import {
@@ -43,9 +51,14 @@ import { PlanSourcesTest, ResolvePlanInteractionTest } from "../testing.js";
 import {
   ConfiguredAgentOutcomesProviderTest,
   WorkspaceReadTest,
+  WorkspaceStateTest,
 } from "../../workspace-state/testing.js";
 import {
   ConfiguredAgentOutcomesProvider,
+  DesiredStateReader,
+  prepareWorkspaceRead,
+  verifyWorkspaceRead,
+  type WorkspaceOperations,
   ConfiguredAgentOutcomesUnavailable,
   workspaceTransactionFailureToStepFailure,
 } from "../../workspace-state/index.js";
@@ -364,6 +377,273 @@ describe("previewOrApply", () => {
     }).pipe(Effect.provide(context.layer));
   });
 
+  it.effect("a disabled-only postcondition needs no current desired graph", () =>
+    Effect.gen(function* () {
+      const plan: Plan = {
+        _tag: "Plan",
+        name: "Disable skill",
+        description: Option.none(),
+        jobs: [
+          {
+            concurrency: 1,
+            steps: [
+              {
+                readiness: "ready",
+                label: "review",
+                run: Effect.succeed({ result: "success", message: "disabled" }),
+              },
+            ],
+          },
+        ],
+      };
+      const candidate = yield* prepareExecutionCandidate(plan, {
+        configuredAgentOperations: [
+          { extensionType: "skill", name: "review", plannedState: "disabled" },
+        ],
+      });
+      let graphReads = 0;
+      const desired = yield* DesiredStateReader;
+      const result = yield* resolveExecutionCandidate(candidate, preapprovedPlanExecution).pipe(
+        Effect.provideService(DesiredStateReader, {
+          ...desired,
+          graph: (options) =>
+            Effect.sync(() => {
+              graphReads++;
+            }).pipe(Effect.andThen(desired.graph(options))),
+        }),
+      );
+      expect(result.units.map((unit) => unit.state)).toEqual(["committed"]);
+      expect(graphReads).toBe(0);
+    }).pipe(Effect.provide(makeTestContext().layer)),
+  );
+
+  it.effect("preview uses sealed membership and apply reads its admitted settings once", () =>
+    Effect.gen(function* () {
+      const host = yield* FileSystem.FileSystem;
+      const root = yield* host.realPath(
+        yield* host.makeTempDirectoryScoped({ prefix: "axm-admitted-membership-" }),
+      );
+      const settingsPath = `${root}/axm.json`;
+      const initial = JSON.stringify({ agents: ["claude-code"] });
+      const changed = JSON.stringify({ agents: ["cursor"] });
+      yield* host.writeFileString(settingsPath, initial);
+      const reads: string[] = [];
+      const disk = FileSystem.make({
+        ...host,
+        readFile: (target) =>
+          host.readFile(target).pipe(
+            Effect.tap((bytes) =>
+              Effect.sync(() => {
+                if (target === settingsPath) reads.push(new TextDecoder().decode(bytes));
+              }),
+            ),
+          ),
+      });
+      const state = WorkspaceStateTest({
+        scope: "project",
+        projectRoot: decodeAbsolutePathSync(root),
+        allowUninitialized: true,
+      }).pipe(Layer.provide(WorkspaceFileWriteLocksLive));
+      const admittedReads: number[] = [];
+      const plan: Plan = {
+        _tag: "Plan",
+        name: "Disable Skill",
+        description: Option.none(),
+        jobs: [
+          {
+            concurrency: 1,
+            steps: [
+              {
+                label: "review",
+                readiness: "ready",
+                run: Effect.sync(() => {
+                  admittedReads.push(reads.length);
+                  return { result: "success" as const, message: "disabled" };
+                }),
+              },
+            ],
+          },
+        ],
+      };
+      yield* Effect.gen(function* () {
+        const candidate = yield* prepareExecutionCandidate(plan, {
+          configuredAgentOperations: [
+            { extensionType: "skill", name: "review", plannedState: "disabled" },
+          ],
+        });
+        reads.length = 0;
+        const preview = yield* resolveExecutionCandidate(candidate, previewPlanExecution);
+        expect(preview.units[0]?.agentOutcomes?.map((value) => value.agentId)).toEqual([
+          "claude-code",
+        ]);
+        expect(reads).toEqual([]);
+        const applied = yield* resolveExecutionCandidate(candidate, preapprovedPlanExecution);
+        expect(applied.units[0]?.agentOutcomes?.map((value) => value.agentId)).toEqual([
+          "claude-code",
+        ]);
+        expect(admittedReads).toEqual([1]);
+        yield* host.writeFileString(settingsPath, changed);
+        reads.length = 0;
+        const stale = yield* resolveExecutionCandidate(candidate, preapprovedPlanExecution);
+        expect(stale.blocking?.class).toBe("stale-candidate");
+        expect(reads).toEqual([changed]);
+        expect(admittedReads).toEqual([1]);
+      }).pipe(
+        Effect.provide(
+          state.pipe(
+            Layer.provideMerge(Layer.succeed(FileSystem.FileSystem, disk)),
+            Layer.provideMerge(makeTestContext(root).layer),
+            Layer.provide(
+              ConfigProvider.layer(
+                ConfigProvider.fromEnv({ env: { AXM_USER_HOME: `${root}/home` } }),
+              ),
+            ),
+          ),
+        ),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect.each(["native", "unversioned", "substituted"] as const)(
+    "independently settled units confirm the held candidate documents through the %s port",
+    (mode) =>
+      Effect.gen(function* () {
+        const host = yield* FileSystem.FileSystem;
+        const root = yield* host.realPath(yield* host.makeTempDirectoryScoped());
+        const settings = `${root}/axm.json`;
+        const lock = `${root}/axm.lock`;
+        const neighbor = `${root}/other`;
+        const initial = '{"owner":"@one"}';
+        const changed = '{"owner":"@two"}';
+        yield* host.writeFileString(settings, '{"owner":"@old"}');
+        yield* host.writeFileString(lock, "version = 1\n");
+        yield* host.writeFileString(neighbor, "other");
+        const reads = new Map<string, number>();
+        const disk = FileSystem.make({
+          ...host,
+          readFile: (file) =>
+            Effect.suspend(() => {
+              reads.set(file, (reads.get(file) ?? 0) + 1);
+              return host.readFile(file);
+            }),
+        });
+        const units = Effect.gen(function* () {
+          const values = verifyWorkspaceRead(
+            Effect.gen(function* () {
+              const fs = yield* FileSystem.FileSystem;
+              return {
+                settings: yield* fs.readFileString(settings),
+                lock: yield* fs.readFileString(lock),
+                other: yield* fs.readFileString(neighbor),
+              };
+            }),
+          );
+          const counts = () => [settings, lock, neighbor].map((file) => reads.get(file) ?? 0);
+          let previous: number[] = [];
+          const first = Effect.gen(function* () {
+            // A competing writer changes the selected document after admission, before this unit's first request.
+            const before = reads.get(settings) ?? 0;
+            yield* host.writeFileString(settings, initial);
+            expect(yield* values).toEqual({
+              settings: initial,
+              lock: "version = 1\n",
+              other: "other",
+            });
+            expect(reads.get(settings)).toBe(before + 1);
+            previous = counts();
+            return { result: "success" as const, message: "first unit" };
+          });
+          const second = Effect.gen(function* () {
+            expect(yield* values).toEqual({
+              settings: initial,
+              lock: "version = 1\n",
+              other: "other",
+            });
+            expect(counts()).toEqual(
+              previous.map((n, index) => n + (mode === "native" && index < 2 ? 0 : 1)),
+            );
+            previous = counts();
+            const original = yield* host.stat(settings);
+            const replacement = `${root}/replacement`;
+            yield* host.writeFileString(replacement, changed);
+            if (Option.isSome(original.mtime))
+              yield* host.utimes(replacement, original.mtime.value, original.mtime.value);
+            yield* host.rename(replacement, settings);
+            expect(yield* values).toEqual({
+              settings: changed,
+              lock: "version = 1\n",
+              other: "other",
+            });
+            expect(counts()).toEqual(
+              previous.map((n, index) => n + (mode === "native" && index === 1 ? 0 : 1)),
+            );
+            return { result: "success" as const, message: "second unit" };
+          });
+          const plan: Plan<WorkspaceOperations | FileSystem.FileSystem> = {
+            _tag: "Plan",
+            name: "Update independent units",
+            description: Option.none(),
+            executionCapabilities: { rollback: "non-rollbackable" },
+            jobs: [
+              {
+                concurrency: 1,
+                steps: [first, second].map((run, index) => ({
+                  readiness: "ready",
+                  label: `unit ${String(index)}`,
+                  run: run.pipe(
+                    Effect.mapError(
+                      (cause) =>
+                        new StepFailure({
+                          category: "internal",
+                          detail: "read fixture documents",
+                          cause,
+                        }),
+                    ),
+                  ),
+                })),
+              },
+            ],
+          };
+          const resolved = yield* previewOrApply(plan, { execution: preapprovedPlanExecution });
+          expect(resolved.units.map((unit) => unit.state)).toEqual(["committed", "committed"]);
+          const afterRelease = counts();
+          expect(yield* values).toEqual({
+            settings: changed,
+            lock: "version = 1\n",
+            other: "other",
+          });
+          expect(counts()).toEqual(afterRelease.map((n) => n + 1));
+        });
+        const versionPort =
+          mode === "native"
+            ? NativeReadableFileVersionsTest
+            : Layer.succeed(ReadableFileVersions, {
+                fileSystem: mode === "substituted" ? host : disk,
+                version: () => Effect.succeed(undefined),
+              });
+        const state = WorkspaceStateTest({
+          scope: "project",
+          projectRoot: decodeAbsolutePathSync(root),
+          allowUninitialized: true,
+        }).pipe(Layer.provide(WorkspaceFileWriteLocksLive));
+        yield* units.pipe(
+          Effect.provide(
+            state.pipe(
+              Layer.provideMerge(
+                versionPort.pipe(Layer.provideMerge(Layer.succeed(FileSystem.FileSystem, disk))),
+              ),
+              Layer.provideMerge(makeTestContext(root, productionScope(`${root}/.axm`)).layer),
+              Layer.provide(
+                ConfigProvider.layer(
+                  ConfigProvider.fromEnv({ env: { AXM_USER_HOME: `${root}/home` } }),
+                ),
+              ),
+            ),
+          ),
+        );
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
   it.effect("blocks a step whose current native observation is unavailable", () => {
     const context = makeTestContext();
     const plan: Plan = {
@@ -512,14 +792,104 @@ describe("previewOrApply", () => {
         lockPath: path.join(directory, "axm.lock"),
         baseDir: directory,
       };
-      const original = yield* makeExecutionCandidate(plan, paths);
-      expect(yield* isExecutionCandidateFresh(original)).toBe(true);
+      const typed: string[] = [];
+      const links: string[] = [];
+      const port = FileSystem.make({
+        ...fs,
+        lstat: (target) =>
+          Effect.sync(() => typed.push(target)).pipe(Effect.andThen(fs.lstat(target))),
+        readLink: (target) =>
+          Effect.sync(() => links.push(target)).pipe(Effect.andThen(fs.readLink(target))),
+      });
+      const captured = [paths.settingsPath, paths.lockPath, payload, link, script].sort();
+      const original = yield* makeExecutionCandidate(plan, paths).pipe(
+        Effect.provideService(FileSystem.FileSystem, port),
+      );
+      expect(typed.splice(0).sort()).toEqual(captured);
+      expect(links.splice(0)).toEqual([link]);
+      expect(
+        yield* isExecutionCandidateFresh(original).pipe(
+          Effect.provideService(FileSystem.FileSystem, port),
+        ),
+      ).toBe(true);
+      expect(typed.splice(0).sort()).toEqual(captured);
+      expect(links.splice(0)).toEqual([link]);
       yield* fs.chmod(script, 0o755);
       expect(yield* isExecutionCandidateFresh(original)).toBe(false);
       const executable = yield* makeExecutionCandidate(plan, paths);
       yield* fs.remove(link);
       yield* fs.symlink("run.sh", link);
       expect(yield* isExecutionCandidateFresh(executable)).toBe(false);
+    }).pipe(Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect("refuses a replaced link or unreadable entry without opening the replacement", () =>
+    Effect.gen(function* () {
+      const host = yield* FileSystem.FileSystem;
+      const baseDir = yield* host.makeTempDirectoryScoped();
+      const target = `${baseDir}/material`;
+      yield* host.symlink("old", target);
+      const plan: Plan = {
+        _tag: "Plan",
+        name: "Review selected material",
+        description: Option.none(),
+        materialPaths: [target],
+        jobs: [],
+      };
+      const paths = {
+        baseDir,
+        settingsPath: `${baseDir}/axm.json`,
+        lockPath: `${baseDir}/axm.lock`,
+      };
+      const opened: string[] = [];
+      const racing = FileSystem.make({
+        ...host,
+        readLink: (entry) =>
+          entry === target
+            ? host
+                .remove(entry)
+                .pipe(
+                  Effect.andThen(host.writeFileString(entry, "competing file")),
+                  Effect.andThen(host.readLink(entry)),
+                )
+            : host.readLink(entry),
+        readFile: (entry) =>
+          Effect.sync(() => opened.push(entry)).pipe(Effect.andThen(host.readFile(entry))),
+      });
+      const refused = yield* makeExecutionCandidate(plan, paths).pipe(
+        Effect.provideService(FileSystem.FileSystem, racing),
+        Effect.result,
+      );
+      expect(refused).toMatchObject({
+        _tag: "Failure",
+        failure: { _tag: "CandidateFingerprintFailed", target },
+      });
+      expect(opened).toEqual([]);
+      expect(yield* host.readFileString(target)).toBe("competing file");
+
+      const inaccessible = FileSystem.make({
+        ...racing,
+        lstat: (entry) =>
+          entry === target
+            ? Effect.fail(
+                PlatformError.systemError({
+                  _tag: "PermissionDenied",
+                  module: "FileSystem",
+                  method: "lstat",
+                  pathOrDescriptor: entry,
+                }),
+              )
+            : host.lstat(entry),
+      });
+      const denied = yield* makeExecutionCandidate(plan, paths).pipe(
+        Effect.provideService(FileSystem.FileSystem, inaccessible),
+        Effect.result,
+      );
+      expect(denied).toMatchObject({
+        _tag: "Failure",
+        failure: { _tag: "CandidateFingerprintFailed", target },
+      });
+      expect(opened).toEqual([]);
     }).pipe(Effect.provide(NativePlatformTest)),
   );
 
@@ -608,47 +978,203 @@ describe("previewOrApply", () => {
     }).pipe(Effect.provide(NativePlatformTest)),
   );
 
-  it.effect("refuses a stale candidate when validation shares paths with an additional check", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "axm-shared-validation-" });
-      const material = `${directory}/manifest.json`;
-      yield* fs.writeFileString(material, "prepared");
-      let appliedCount = 0;
-      const context = makeTestContext(directory);
-      const plan: Plan = {
-        _tag: "Plan",
-        name: "Update material",
-        description: Option.none(),
-        materialPaths: [material],
-        jobs: [
-          {
-            concurrency: 1,
-            steps: [
-              {
-                readiness: "ready",
-                label: "material",
-                run: Effect.sync(() => {
-                  appliedCount += 1;
-                  return { result: "success" as const, message: "updated" };
+  it.effect(
+    "overlapping material entries keep their framed candidate digest with one read per source",
+    () =>
+      Effect.gen(function* () {
+        const host = yield* FileSystem.FileSystem;
+        const root = yield* host.makeTempDirectoryScoped();
+        const directory = `${root}/pkg/src`;
+        const source = `${directory}/SKILL.md`;
+        yield* host.makeDirectory(directory, { recursive: true });
+        yield* host.writeFileString(source, "initial");
+        const materialPaths = [`${root}/pkg`, directory, source];
+        const plan: Plan = {
+          _tag: "Plan",
+          name: "Overlapping package",
+          description: Option.none(),
+          materialPaths,
+          jobs: [],
+        };
+        const paths = {
+          settingsPath: `${root}/axm.json`,
+          lockPath: `${root}/axm.lock`,
+          baseDir: root,
+        };
+        let bytes = 0;
+        let directories = 0;
+        const counted = FileSystem.make({
+          ...host,
+          readFile: (file) =>
+            host.readFile(file).pipe(
+              Effect.tap(() =>
+                Effect.sync(() => {
+                  if (file === source) bytes++;
                 }),
-              },
-            ],
-          },
-        ],
-      };
+              ),
+            ),
+          readDirectory: (file) =>
+            host.readDirectory(file).pipe(
+              Effect.tap(() =>
+                Effect.sync(() => {
+                  if (file === directory) directories++;
+                }),
+              ),
+            ),
+        });
+        const candidate = yield* makeExecutionCandidate(plan, paths).pipe(
+          Effect.provideService(FileSystem.FileSystem, counted),
+        );
+        const expected = createHash("sha256");
+        const leaf = ["pkg/src/SKILL.md", "file", "0", "initial"];
+        const contents = ["pkg/src", "directory", ...leaf];
+        for (const part of [
+          "axm.json",
+          "absent",
+          "axm.lock",
+          "absent",
+          "pkg",
+          "directory",
+          ...contents,
+          ...contents,
+          ...leaf,
+        ])
+          expected
+            .update(String(Buffer.byteLength(part)))
+            .update("\0")
+            .update(part)
+            .update("\0");
+        expect(candidate.materialFingerprint).toBe(expected.digest("hex"));
+        expect([directories, bytes]).toEqual([1, 1]);
+        const routed = FileSystem.make({
+          ...host,
+          readFile: (file) =>
+            file === source
+              ? Effect.succeed(new TextEncoder().encode("separate view"))
+              : host.readFile(file),
+        });
+        expect(
+          yield* isExecutionCandidateFresh(candidate, {
+            sharedPaths: new Set([source]),
+            unshared: counted,
+          }).pipe(Effect.provideService(FileSystem.FileSystem, routed)),
+        ).toBe(false);
+        yield* host.writeFileString(source, "changed");
+        expect(
+          yield* isExecutionCandidateFresh(candidate).pipe(
+            Effect.provideService(FileSystem.FileSystem, counted),
+          ),
+        ).toBe(false);
+        expect([directories, bytes]).toEqual([3, 3]);
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
 
-      const candidate = yield* prepareExecutionCandidate(plan).pipe(Effect.provide(context.layer));
-      yield* fs.writeFileString(material, "changed-after-prepare");
-      const result = yield* resolveExecutionCandidate(candidate, preapprovedPlanExecution, {
-        additionalFreshness: () => Effect.succeed(true),
-        additionalFreshnessMaterialPaths: [material],
-      }).pipe(Effect.provide(context.layer));
-
-      expect(deriveOperationOutcome(result)).toBe("blocked");
-      expect(result.blocking?.class).toBe("stale-candidate");
-      expect(appliedCount).toBe(0);
-    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  it.effect.each(["before sealing", "inside the independent gate"] as const)(
+    "seals the observed plan input and refuses an edit %s",
+    (editAt) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const directory = yield* fs.realPath(
+          yield* fs.makeTempDirectoryScoped({ prefix: "axm-shared-validation-" }),
+        );
+        const material = `${directory}/manifest.json`;
+        yield* fs.writeFileString(material, "prepared");
+        const reads: Array<string> = [];
+        const counted = FileSystem.make({
+          ...fs,
+          readFile: (target) =>
+            fs.readFile(target).pipe(
+              Effect.tap((bytes) =>
+                Effect.sync(() => {
+                  if (target === material) reads.push(new TextDecoder().decode(bytes));
+                }),
+              ),
+            ),
+        });
+        const state = WorkspaceStateTest({
+          scope: "project",
+          projectRoot: decodeAbsolutePathSync(directory),
+          allowUninitialized: true,
+        }).pipe(Layer.provide(WorkspaceFileWriteLocksLive));
+        const output = `${directory}/selected.txt`;
+        const context = makeTestContext(directory);
+        const planFrom = (selected: string): Plan<FileSystem.FileSystem> => ({
+          _tag: "Plan",
+          name: "Update material",
+          description: Option.none(),
+          materialPaths: [material],
+          jobs: [
+            {
+              concurrency: 1,
+              steps: [
+                {
+                  readiness: "ready",
+                  label: selected,
+                  run: fs
+                    .writeFileString(output, selected)
+                    .pipe(
+                      Effect.orDie,
+                      Effect.as({ result: "success" as const, message: "updated" }),
+                    ),
+                },
+              ],
+            },
+          ],
+        });
+        yield* Effect.gen(function* () {
+          const candidate = yield* prepareWorkspaceRead(
+            "observations",
+            Effect.gen(function* () {
+              const inputs = yield* FileSystem.FileSystem;
+              const selected = yield* inputs.readFileString(material);
+              if (editAt === "before sealing")
+                yield* fs.writeFileString(material, "changed before seal");
+              return yield* prepareExecutionCandidate(planFrom(selected));
+            }),
+          );
+          const result = yield* resolveExecutionCandidate(
+            candidate,
+            preapprovedPlanExecution,
+            editAt === "before sealing"
+              ? undefined
+              : {
+                  additionalFreshnessMaterialPaths: [material],
+                  additionalFreshness: () =>
+                    Effect.gen(function* () {
+                      const observed = yield* FileSystem.FileSystem;
+                      const values = yield* Effect.all(
+                        [observed.readFileString(material), observed.readFileString(material)],
+                        { concurrency: 2 },
+                      ).pipe(Effect.orDie);
+                      expect(values).toEqual(["prepared", "prepared"]);
+                      return true;
+                    }),
+                  beforeApply: () =>
+                    fs.writeFileString(material, "edited by gate").pipe(Effect.orDie),
+                },
+          );
+          expect(deriveOperationOutcome(result)).toBe("blocked");
+          expect(result.blocking?.class).toBe("stale-candidate");
+          expect(yield* fs.exists(output)).toBe(false);
+          expect(reads).toEqual(
+            editAt === "before sealing"
+              ? ["prepared", "changed before seal"]
+              : ["prepared", "prepared", "edited by gate"],
+          );
+        }).pipe(
+          Effect.provide(
+            state.pipe(
+              Layer.provideMerge(Layer.succeed(FileSystem.FileSystem, counted)),
+              Layer.provideMerge(context.layer),
+              Layer.provide(
+                ConfigProvider.layer(
+                  ConfigProvider.fromEnv({ env: { AXM_USER_HOME: `${directory}/home` } }),
+                ),
+              ),
+            ),
+          ),
+        );
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 
   it.live("C-15: interruption mid-apply restores only the in-flight closure", () =>

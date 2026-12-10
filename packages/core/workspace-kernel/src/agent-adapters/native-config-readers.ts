@@ -10,9 +10,12 @@ import {
 } from "@agentxm/extension-model/unstable/agent-capabilities";
 import {
   captureNativeLocationSet,
+  CanonicalNativePath,
+  type NativeLocationSet,
   resolveNativeReadLocation,
   type NativeDirectoryInputs,
 } from "../locations/index.js";
+import { makeWorkspaceObservation, observationInputIdentity } from "../operations/index.js";
 import { McpConfigInvalid } from "./errors.js";
 import {
   hasNativeHookIntroductions,
@@ -20,7 +23,11 @@ import {
 } from "./hooks/reader-semantics.js";
 import { readDeclaredHookUnits } from "./hooks/managed-groups.js";
 import { interpretNativeMcpEntry } from "./mcps/reader-semantics.js";
-import { invalidNativeConfig, parseNativeConfigRoot } from "./native-config-syntax.js";
+import {
+  invalidNativeConfig,
+  parseNativeConfigRoot,
+  withProposedNativeText,
+} from "./native-config-syntax.js";
 
 interface NativeConfigReader {
   readonly agentId: string;
@@ -46,22 +53,28 @@ const valueAtPath = (
 const grammarFamily = (format: NativeConfigReadLocation["format"] | "text") =>
   format === "yaml" || format === "toml" || format === "text" ? format : "json";
 
-export const preflightNativeConfigReaders = (args: {
+interface NativeReaderSelection {
   readonly workspaceRoot: string;
   readonly nativeDirectoryInputs: NativeDirectoryInputs;
   readonly scope: "project" | "user";
-  readonly physicalPath: string;
   readonly configuredAgentIds: ReadonlyArray<string>;
+}
+
+interface NativeReaderProposal {
+  readonly physicalPath: string;
   readonly writerFormat: NativeConfigReadLocation["format"] | "text";
   readonly raw: string;
   readonly proposedRaw?: string;
   readonly preserveMcpSemantics?: boolean;
-}) =>
+}
+
+const observedCatalogPaths = makeWorkspaceObservation<NativeLocationSet, never>();
+
+const selectReaders = (args: NativeReaderSelection, includePotential: boolean) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
-    const readers: NativeConfigReader[] = [];
-    const entrySemantics = new Map<string, unknown>();
     const declaredReaders = AGENTS.flatMap((agent) => {
+      if (!includePotential && !args.configuredAgentIds.includes(agent.id)) return [];
       const declarations: Array<{
         readonly kind: NativeConfigReader["kind"];
         readonly file: NativeConfigReadLocation;
@@ -76,6 +89,7 @@ export const preflightNativeConfigReaders = (args: {
       if ("locations" in permissions)
         for (const file of permissions.locations) declarations.push({ kind: "permissions", file });
       return declarations.flatMap((declaration) => {
+        if (!includePotential && declaration.file.applicability.kind !== "always") return [];
         const location = resolveNativeReadLocation(
           path,
           agent.id,
@@ -87,9 +101,23 @@ export const preflightNativeConfigReaders = (args: {
         return location === undefined ? [] : [{ agent, declaration, location }];
       });
     });
-    const observations = yield* captureNativeLocationSet({
-      referents: declaredReaders.map(({ location }) => location.path),
-    });
+    const referents = [...new Set(declaredReaders.map(({ location }) => location.path))].sort();
+    const canonical = yield* CanonicalNativePath;
+    const observations = yield* observedCatalogPaths(
+      JSON.stringify([observationInputIdentity(canonical), args.workspaceRoot, referents]),
+      captureNativeLocationSet({ workspaceRoot: args.workspaceRoot, referents }),
+    );
+    return { declaredReaders, observations };
+  });
+
+const validateReaders = (
+  selection: Effect.Success<ReturnType<typeof selectReaders>>,
+  args: NativeReaderSelection & NativeReaderProposal,
+) =>
+  Effect.gen(function* () {
+    const { declaredReaders, observations } = selection;
+    const readers: NativeConfigReader[] = [];
+    const entrySemantics = new Map<string, unknown>();
     for (const { agent, declaration, location } of declaredReaders) {
       const configured =
         args.configuredAgentIds.includes(agent.id) &&
@@ -125,6 +153,7 @@ export const preflightNativeConfigReaders = (args: {
         ? [args.raw]
         : [args.raw, args.proposedRaw]) {
         const root = yield* parseNativeConfigRoot({
+          source: args.physicalPath,
           format: reader.format,
           raw,
           onFailure: invalidNativeConfig(reader.format, alias),
@@ -255,4 +284,19 @@ export const preflightNativeConfigReaders = (args: {
       readers.push(reader);
     }
     return readers;
-  });
+  }).pipe(withProposedNativeText(args.raw, args.proposedRaw));
+
+/** Inspect both configured constraints and potential consumers for publication reporting. */
+export const preflightNativeConfigReaders = (args: NativeReaderSelection & NativeReaderProposal) =>
+  Effect.flatMap(selectReaders(args, true), (selection) => validateReaders(selection, args));
+
+/** The physical aliases constraining these proposals, for this read-only validation. */
+export const selectConfiguredNativeReaderCheck = (args: NativeReaderSelection) =>
+  Effect.map(
+    selectReaders(args, false),
+    (selection) => (proposal: NativeReaderProposal) =>
+      Effect.asVoid(validateReaders(selection, { ...args, ...proposal })),
+  );
+
+export const checkConfiguredNativeReaders = (args: NativeReaderSelection & NativeReaderProposal) =>
+  Effect.flatMap(selectConfiguredNativeReaderCheck(args), (check) => check(args));

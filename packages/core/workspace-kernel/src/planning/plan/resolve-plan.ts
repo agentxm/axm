@@ -24,6 +24,7 @@ import * as Path from "effect/Path";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import { containerReceiptPath, withHeldWorkspaceDocuments } from "../../locations/index.js";
 import type { TreeIntegrity } from "../../workspace-state/index.js";
 import * as Result from "effect/Result";
 import * as Scope from "effect/Scope";
@@ -80,11 +81,14 @@ import { isSourceResolutionFailure } from "../../sources/index.js";
 import { resolutionFailureToStepFailure } from "../resolution-step-failure.js";
 
 import {
+  runWorkspaceTransaction,
   SettingsReader,
   WorkspaceLocation,
-  withFreshWorkspaceObservationReadView,
+  verifyWorkspaceRead,
+  withLiveWorkspaceObservations,
   candidateFingerprintFailedToStepFailure,
   configErrorToStepFailure,
+  workspaceStateReadFailureToStepFailure,
   restorationIncompleteToStepFailure,
   workspaceTransactionFailureToStepFailure,
 } from "../../workspace-state/index.js";
@@ -96,14 +100,15 @@ import {
   isWorkspaceFootprint,
   readFootprint,
   rollbackWorkspaceClosure,
-  runWorkspaceTransaction,
   settleWorkspaceClosure,
   withWorkspaceClosure,
 } from "../../settlement/index.js";
+
 import {
   AcquiredContent,
   sourceRefContentKey,
-  selectAcquisitionQueue,
+  observeSourceRefContentKey,
+  observeAcquisitionQueue,
   AcquiredTreeLimitExceeded,
   measureAcquiredTree,
   MAX_ACQUIRED_TREE_BYTES,
@@ -167,7 +172,6 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
   const mode = execution.request.mode;
   const candidatePlan = candidate.plan;
   const operations = candidate.configuredAgentOperations;
-  const configuredAgents = operations.length === 0 ? [] : yield* settings.configuredAgents;
   const readiness = scanPlanReadiness({
     ...candidatePlan,
     jobs: candidatePlan.jobs.filter((job) => job.executionPolicy !== "best-effort"),
@@ -318,7 +322,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
       }
     }
   }
-  const queue = selectAcquisitionQueue(sourceRefs());
+  const queue = yield* observeAcquisitionQueue(sourceRefs());
   if (queue.type === "limit") {
     return notExecuted({
       failure: new StepFailure({
@@ -356,7 +360,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
           uniqueSourceRefs,
           (ref) =>
             Effect.gen(function* () {
-              const key = sourceRefContentKey(ref);
+              const key = yield* observeSourceRefContentKey(ref);
               const denial = eligibility.get(key);
               if (denial !== undefined) return { ref, key, failure: denial };
               const childScope = yield* Scope.fork(acquisitionScope);
@@ -375,7 +379,9 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
                   sources.acquire(ref),
                 );
                 if (reservation !== undefined) {
-                  const measured = yield* measureAcquiredTree(files.scratchRoot ?? files.directory);
+                  const measured = yield* measureAcquiredTree(
+                    files.scratchRoot ?? files.directory,
+                  ).pipe(Effect.withSpan("AcquiredPackage.measureRetainedScratch"));
                   yield* reservation.settle(measured.bytes);
                 }
                 return files;
@@ -442,7 +448,8 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
 
   const acquiredContent = {
     materializedPackages: yield* Ref.make<ReadonlyMap<string, TreeIntegrity>>(new Map()),
-    requestedKeys: new Set(uniqueSourceRefs.map(sourceRefContentKey)),
+    // The request names the same transport authority that actually acquired it.
+    requestedKeys: new Set(acquiredResults.map(({ key }) => key)),
     filesByKey: new Map(
       acquiredResults.flatMap((result) =>
         "files" in result ? [[result.key, result.files] as const] : [],
@@ -548,55 +555,55 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
   const startedUnits = yield* Ref.make(0);
   const resolvedUnits = yield* Ref.make(0);
   const additionalFreshness = options?.additionalFreshness;
-  const sharedFreshnessPaths = options?.additionalFreshnessMaterialPaths;
-  const unsharedFreshness = Effect.gen(function* () {
-    if (!(yield* isExecutionCandidateFresh(candidate))) {
-      return yield* new StaleExecutionCandidate({ candidate: candidatePlan.name });
-    }
-    if (additionalFreshness !== undefined && !(yield* additionalFreshness(candidate))) {
-      return yield* new StaleExecutionCandidate({ candidate: candidatePlan.name });
-    }
-  });
-  // The candidate check and the additional check observe their overlapping
-  // documents once, inside one fresh observation that ends before any gate or
-  // write; every other candidate material is read through the port the check
-  // uses without sharing.
-  const candidateFreshness =
-    additionalFreshness === undefined || sharedFreshnessPaths === undefined
-      ? unsharedFreshness
-      : Effect.gen(function* () {
-          const unshared = yield* FileSystem.FileSystem;
-          const sharedFreshness = Effect.gen(function* () {
-            const sharedPaths = new Set(sharedFreshnessPaths);
+  // The candidate's independently sealed materials use the live filesystem. Only
+  // declared overlaps may share their bytes with the domain check in this phase.
+  const sharedPaths = new Set(
+    additionalFreshness === undefined ? [] : options?.additionalFreshnessMaterialPaths,
+  );
+  if (operations.length > 0) sharedPaths.add(location.settingsPath);
+  const candidateFreshness = (readMembership: boolean) =>
+    withLiveWorkspaceObservations(
+      Effect.flatMap(FileSystem.FileSystem, (unshared) =>
+        verifyWorkspaceRead(
+          Effect.gen(function* () {
             if (!(yield* isExecutionCandidateFresh(candidate, { sharedPaths, unshared }))) {
               return yield* new StaleExecutionCandidate({ candidate: candidatePlan.name });
             }
-            if (!(yield* additionalFreshness(candidate))) {
+            if (additionalFreshness !== undefined && !(yield* additionalFreshness(candidate))) {
               return yield* new StaleExecutionCandidate({ candidate: candidatePlan.name });
             }
-          });
-          // Only capturing the observation can fail here; without one, the
-          // checks run unshared exactly as they would without the paths.
-          const shared = yield* withFreshWorkspaceObservationReadView(
-            Effect.result(sharedFreshness),
-          ).pipe(Effect.option);
-          return Option.isSome(shared)
-            ? yield* Effect.fromResult(shared.value)
-            : yield* unsharedFreshness;
-        });
+            // Post-apply reporting concerns the membership admitted with the candidate.
+            // Its settings bytes have already participated in this same fresh fingerprint.
+            return readMembership && operations.length > 0
+              ? yield* settings.configuredAgents.pipe(
+                  Effect.mapError(workspaceStateReadFailureToStepFailure),
+                )
+              : [];
+          }),
+        ),
+      ),
+    );
   const applyFreshCandidate = Effect.gen(function* () {
-    yield* withPhaseSpan(
+    const configuredAgents = yield* withPhaseSpan(
       "validation",
       Effect.gen(function* () {
         yield* enterPhase("validation");
-        yield* candidateFreshness;
         if (options?.beforeApply !== undefined) {
-          yield* options.beforeApply(candidate);
-          yield* candidateFreshness;
+          yield* candidateFreshness(false).pipe(
+            Effect.withSpan("axm.candidate.pre-gate", {
+              attributes: { "axm.candidate.material-inputs": candidate.id },
+            }),
+          );
+          yield* withLiveWorkspaceObservations(options.beforeApply(candidate));
         }
+        return yield* candidateFreshness(true).pipe(
+          Effect.withSpan("axm.candidate.admission", {
+            attributes: { "axm.candidate.material-inputs": candidate.id },
+          }),
+        );
       }),
     );
-    return yield* withPhaseSpan(
+    const result = yield* withPhaseSpan(
       "apply",
       Effect.gen(function* () {
         yield* enterPhase("apply");
@@ -610,11 +617,12 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
             ...job,
             steps: job.steps.map((step) => {
               if (step.readiness === "error") return step;
-              const acquisitionFailure = Option.isSome(acquired)
-                ? acquisitionRefsForStep(step)
-                    .map((ref) => acquired.value.failuresByKey.get(sourceRefContentKey(ref)))
-                    .find((failure) => failure !== undefined)
-                : undefined;
+              const acquisitionFailure =
+                Option.isSome(acquired) && acquired.value.failuresByKey.size > 0
+                  ? acquisitionRefsForStep(step)
+                      .map((ref) => acquired.value.failuresByKey.get(sourceRefContentKey(ref)))
+                      .find((failure) => failure !== undefined)
+                  : undefined;
               const admissionFailure = eligibilityFailureForStep(step) ?? acquisitionFailure;
               return {
                 ...step,
@@ -676,9 +684,10 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
         });
       }),
     );
+    return { result, configuredAgents };
   });
   const applyCandidate = Effect.gen(function* () {
-    const result = yield* applyFreshCandidate.pipe(
+    const { result, configuredAgents } = yield* applyFreshCandidate.pipe(
       Effect.mapError(
         (error) =>
           ({
@@ -788,47 +797,56 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
   const requiresRegistryAccess = candidatePlan.jobs.some((job) =>
     job.steps.some((step) => registryExposureRefsForStep(step).length > 0),
   );
+  const leaseDocuments = {
+    receipts: containerReceiptPath(path, location.runtimeDir),
+    ...(candidatePlan.executionCapabilities?.rollback === "non-rollbackable"
+      ? { aggregate: location }
+      : {}),
+  };
+  const attemptUnderLease = Effect.gen(function* () {
+    const waited = yield* Ref.make(false);
+    const contention = yield* acquireWorkspaceTransition({
+      command: applyExecution.approvalRecovery.command.join(" "),
+      candidateId: candidate.id,
+      // Contention is a first-class lifecycle fact: observers render the
+      // wait and its holder; nothing here decides how it is worded.
+      onWaiting: (holder) =>
+        Ref.set(waited, true).pipe(
+          Effect.andThen(
+            publishWaiting({
+              blockingClass: "resource-conflict",
+              subject: transitionSubject,
+              detail: Option.match(holder, {
+                onNone: () => "another operation",
+                onSome: (value) => `${value.command} (pid ${String(value.pid)})`,
+              }),
+            }),
+          ),
+        ),
+    });
+    const didWait = yield* Ref.get(waited);
+    if (didWait) yield* publishWaitEnded(transitionSubject);
+    if (Option.isSome(contention)) {
+      return { type: "contention", contention: contention.value } as const;
+    }
+    // Release this attempt's lock before obtaining any new remote decision.
+    if (didWait && requiresRegistryAccess) return { type: "retry-access" } as const;
+    return yield* guardedApply.pipe(
+      Effect.provideService(AcquiredContent, acquiredContent),
+      Effect.match({
+        onFailure: (error) => ({ type: "failure", error }) as const,
+        onSuccess: (value) => ({ type: "success", value }) as const,
+      }),
+    );
+  }).pipe(
+    (attempt) => withHeldWorkspaceDocuments(leaseDocuments, attempt),
+    withLiveWorkspaceObservations,
+    Effect.scoped,
+  );
   const applyResult = yield* Effect.gen(function* () {
     // Repeated contenders cannot keep an invocation retrying indefinitely.
     for (let attempt = 0; attempt < 3; attempt++) {
-      const result = yield* Effect.scoped(
-        Effect.gen(function* () {
-          const waited = yield* Ref.make(false);
-          const contention = yield* acquireWorkspaceTransition({
-            command: applyExecution.approvalRecovery.command.join(" "),
-            candidateId: candidate.id,
-            // Contention is a first-class lifecycle fact: observers render the
-            // wait and its holder; nothing here decides how it is worded.
-            onWaiting: (holder) =>
-              Ref.set(waited, true).pipe(
-                Effect.andThen(
-                  publishWaiting({
-                    blockingClass: "resource-conflict",
-                    subject: transitionSubject,
-                    detail: Option.match(holder, {
-                      onNone: () => "another operation",
-                      onSome: (value) => `${value.command} (pid ${String(value.pid)})`,
-                    }),
-                  }),
-                ),
-              ),
-          });
-          const didWait = yield* Ref.get(waited);
-          if (didWait) yield* publishWaitEnded(transitionSubject);
-          if (Option.isSome(contention)) {
-            return { type: "contention", contention: contention.value } as const;
-          }
-          // Release this attempt's lock before obtaining any new remote decision.
-          if (didWait && requiresRegistryAccess) return { type: "retry-access" } as const;
-          return yield* guardedApply.pipe(
-            Effect.provideService(AcquiredContent, acquiredContent),
-            Effect.match({
-              onFailure: (error) => ({ type: "failure", error }) as const,
-              onSuccess: (value) => ({ type: "success", value }) as const,
-            }),
-          );
-        }),
-      );
+      const result = yield* attemptUnderLease;
       if (result.type !== "retry-access") return result;
       if (attempt < 2) {
         const refreshed = yield* validateRegistryExposure(candidatePlan, "after-contention");

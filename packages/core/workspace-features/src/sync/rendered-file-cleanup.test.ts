@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
 import { NativeEntryRemoval, resolveNativeReferent } from "@agentxm/workspace-kernel/locations";
-import { runWorkspaceTransaction } from "@agentxm/workspace-kernel/settlement";
+
 import { WorkspaceTransactionScopeTest } from "@agentxm/workspace-kernel/settlement/testing";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
@@ -21,11 +21,13 @@ import {
   type CodingAgentRepositoryService,
   type AgentOutputAuthority,
 } from "@agentxm/workspace-kernel/projection";
+import { runWorkspaceTransaction } from "@agentxm/workspace-kernel/settlement/testing";
 import {
   LOCKFILE_VERSION,
   ProjectionUnitPathSchema,
   type Lockfile,
 } from "@agentxm/workspace-kernel/workspace-state";
+
 import { codingAgentForId } from "@agentxm/workspace-kernel/agent-adapters";
 import { WorkspaceReadTest } from "@agentxm/workspace-kernel/workspace-state/testing";
 import {

@@ -61,7 +61,10 @@ import { prepareAcquisitionPlan } from "../prepare-acquisition-plan.js";
 import {
   SettingsReader,
   WorkspaceLocation,
-  withWorkspaceReadView,
+  WorkspaceOperations,
+  prepareWorkspaceRead,
+  withLiveWorkspaceObservations,
+  workspaceQuery,
 } from "@agentxm/workspace-kernel/workspace-state";
 import { planHookInstall } from "@agentxm/extension-kinds/hooks";
 import { planKnowledgeInstall } from "@agentxm/extension-kinds/knowledge";
@@ -110,15 +113,14 @@ import {
   findRetainedSourceComponents,
   retainedSelectionSatisfied,
   mergeRetainedSourceRefs,
-  withRetainedVerdicts,
 } from "./retained-source-components.js";
-import { makeLocatorProbeSources } from "./locator-probe-sharing.js";
+import { locatorProbeSources } from "./locator-probe-sharing.js";
 import {
   SourceHostProviders,
+  pinGitLocatorSelection,
   formatRegistryProbe,
   type SourceHostProvidersService,
 } from "@agentxm/workspace-kernel/sources";
-import { makeLocatorSourceView } from "./git-discovery.js";
 import {
   selectAcrossSourceTypes,
   selectInstallRefs,
@@ -155,6 +157,8 @@ export interface InstallExtensionsRequest {
    */
   readonly type: Option.Option<InstallableExtensionType>;
   readonly subject: InstallSubject;
+  /** A source request addressed to an existing workspace can require the configured destinations to match. */
+  readonly workspaceAgents?: ReadonlyArray<string>;
   /** Names or glob patterns, kept separate for each installable type. */
   readonly selectors: InstallExtensionSelectors;
   /** Take everything the source offers without asking. */
@@ -799,7 +803,7 @@ const nothingInstallable = installRefused({
  * to choose. A locator's selection also carries the source view its types
  * shared, so planning reads the same captured checkout.
  */
-export type InstallExtensionsSelection =
+type InstallExtensionsSelection =
   | { readonly kind: "bundled" }
   | { readonly kind: "typed"; readonly source: string; readonly settled: SettledTypeInstall }
   | {
@@ -833,13 +837,11 @@ const settleLocatorInstall = (source: string, request: InstallExtensionsRequest)
     const candidateTypes =
       explicitlySelectedTypes.length > 0 ? explicitlySelectedTypes : installableExtensionTypes;
     const sources = yield* SourceHostProviders;
-    const locatorSources = yield* makeLocatorSourceView(sources, candidateTypes.length);
+    const locatorSources = yield* pinGitLocatorSelection(sources);
     const settled = yield* Effect.gen(function* () {
       // The probes read one unchanged tree; only an unfiltered probe loop shares its walks.
       const probeSources =
-        explicitlySelectedTypes.length === 0
-          ? yield* makeLocatorProbeSources(locatorSources)
-          : locatorSources;
+        explicitlySelectedTypes.length === 0 ? locatorProbeSources(locatorSources) : locatorSources;
       const attempts = yield* Effect.forEach(
         candidateTypes,
         (type) =>
@@ -852,7 +854,7 @@ const settleLocatorInstall = (source: string, request: InstallExtensionsRequest)
             ),
           ),
         { concurrency: 1 },
-      ).pipe(withRetainedVerdicts, Effect.provideService(SourceHostProviders, probeSources));
+      ).pipe(Effect.provideService(SourceHostProviders, probeSources));
       const opened = attempts.flatMap((attempt) => (Option.isSome(attempt) ? [attempt.value] : []));
       // A type the request or the locator already named keeps its own answer.
       const left = opened.filter((choice) => choice.selection.selectors.length === 0);
@@ -889,6 +891,21 @@ const settleLocatorInstall = (source: string, request: InstallExtensionsRequest)
     } satisfies InstallExtensionsSelection;
   });
 
+/** A person's selection can outlive the source and workspace facts that led to the question. */
+const withInstallSelectionInteraction = <A, E, R>(program: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const operations = yield* WorkspaceOperations;
+    const interaction = yield* InstallSelectionInteraction;
+    return yield* program.pipe(
+      Effect.provideService(InstallSelectionInteraction, {
+        select: (choices) =>
+          withLiveWorkspaceObservations(interaction.select(choices)).pipe(
+            Effect.provideService(WorkspaceOperations, operations),
+          ),
+      }),
+    );
+  });
+
 /** Settle what an install takes, asking where the request left it open. */
 const selectInstallExtensions: (
   request: InstallExtensionsRequest,
@@ -896,59 +913,82 @@ const selectInstallExtensions: (
   InstallExtensionsSelection,
   InstallExtensionsFailure,
   PrepareInstallRequirements | InstallSelectionInteraction | BundledAxmSkillAsset
-> = Effect.fn("InstallExtensions.select")(function* (request: InstallExtensionsRequest) {
-  if (request.subject.kind === "bundled") {
-    return { kind: "bundled" } satisfies InstallExtensionsSelection;
-  }
+> = Effect.fn("InstallExtensions.select")(
+  function* (request: InstallExtensionsRequest) {
+    const requestedAgents = request.workspaceAgents;
+    if (requestedAgents !== undefined && requestedAgents.length > 0) {
+      const configured = yield* (yield* SettingsReader).configuredAgents;
+      const missing = requestedAgents.filter((agent) => !configured.includes(agent));
+      if (missing.length > 0 || configured.some((agent) => !requestedAgents.includes(agent)))
+        return yield* installRefused({
+          category: "usage",
+          detail:
+            "--agent initializes workspace destinations; this workspace already has a different configured agent set",
+          recover:
+            missing.length > 0
+              ? `Configure the missing workspace agents (${missing.join(", ")}) before installing, then omit --agent`
+              : "Omit --agent to install for the configured workspace agents",
+        });
+    }
+    if (request.subject.kind === "bundled") {
+      return { kind: "bundled" } satisfies InstallExtensionsSelection;
+    }
 
-  const source = request.subject.source;
-  if (
-    request.all &&
-    installableExtensionTypes.some(
-      (candidate) => installSelectorsFor(request.selectors, candidate).length > 0,
-    )
-  ) {
-    return yield* installRefused({
-      category: "usage",
-      detail: "--all cannot be combined with a per-type selector",
-      recover:
-        "Pass --all alone to take everything the source offers, or name the extensions to install with their per-type selectors",
+    const source = request.subject.source;
+    if (
+      request.all &&
+      installableExtensionTypes.some(
+        (candidate) => installSelectorsFor(request.selectors, candidate).length > 0,
+      )
+    ) {
+      return yield* installRefused({
+        category: "usage",
+        detail: "--all cannot be combined with a per-type selector",
+        recover:
+          "Pass --all alone to take everything the source offers, or name the extensions to install with their per-type selectors",
+      });
+    }
+    const type = yield* Option.match(request.type, {
+      onSome: (value) => Effect.succeed<InstallableExtensionType | "locator">(value),
+      onNone: () => resolveRootInstallIntent(source).pipe(Effect.map((intent) => intent.type)),
     });
-  }
-  const type = yield* Option.match(request.type, {
-    onSome: (value) => Effect.succeed<InstallableExtensionType | "locator">(value),
-    onNone: () => resolveRootInstallIntent(source).pipe(Effect.map((intent) => intent.type)),
-  });
 
-  const hasMcpOnlyInput =
-    Option.isSome(request.localName) ||
-    request.bind.length > 0 ||
-    request.bindEnv.length > 0 ||
-    request.distributionId !== undefined ||
-    request.nativeOauth === true;
-  const locatorSelectsOnlyMcp =
-    installSelectorsFor(request.selectors, "mcp-server").length > 0 &&
-    installableExtensionTypes.every(
-      (candidate) =>
-        candidate === "mcp-server" ||
-        installSelectorsFor(request.selectors, candidate).length === 0,
+    const hasMcpOnlyInput =
+      Option.isSome(request.localName) ||
+      request.bind.length > 0 ||
+      request.bindEnv.length > 0 ||
+      request.distributionId !== undefined ||
+      request.nativeOauth === true;
+    const locatorSelectsOnlyMcp =
+      installSelectorsFor(request.selectors, "mcp-server").length > 0 &&
+      installableExtensionTypes.every(
+        (candidate) =>
+          candidate === "mcp-server" ||
+          installSelectorsFor(request.selectors, candidate).length === 0,
+      );
+    if (
+      hasMcpOnlyInput &&
+      type !== "mcp-server" &&
+      !(type === "locator" && locatorSelectsOnlyMcp)
+    ) {
+      return yield* installRefused({
+        category: "usage",
+        detail: "--as and --env are only valid when installing MCP servers",
+        recover: "Select MCP servers with --mcp-server, or use an @owner/mcps/name source",
+      });
+    }
+
+    if (type === "locator") return yield* settleLocatorInstall(source, request);
+
+    const opened = yield* openTypeChoice(type, source, request);
+    const settled = yield* settleOpened(opened, selectFrom).pipe(
+      Effect.catchTag("SelectionRefused", (refused) => Effect.fail(refused.failure)),
     );
-  if (hasMcpOnlyInput && type !== "mcp-server" && !(type === "locator" && locatorSelectsOnlyMcp)) {
-    return yield* installRefused({
-      category: "usage",
-      detail: "--as and --env are only valid when installing MCP servers",
-      recover: "Select MCP servers with --mcp-server, or use an @owner/mcps/name source",
-    });
-  }
-
-  if (type === "locator") return yield* settleLocatorInstall(source, request);
-
-  const opened = yield* openTypeChoice(type, source, request);
-  const settled = yield* settleOpened(opened, selectFrom).pipe(
-    Effect.catchTag("SelectionRefused", (refused) => Effect.fail(refused.failure)),
-  );
-  return { kind: "typed", source, settled } satisfies InstallExtensionsSelection;
-}, withWorkspaceReadView);
+    return { kind: "typed", source, settled } satisfies InstallExtensionsSelection;
+  },
+  withInstallSelectionInteraction,
+  prepareWorkspaceRead("observations"),
+);
 
 // -----------------------------------------------------------------------------
 // plan
@@ -1072,7 +1112,7 @@ const settleInstallPlan: <Execution>(
     execution,
     skillCandidates,
   } satisfies InstallExtensionsCandidate<Execution>;
-}, withWorkspaceReadView);
+}, prepareWorkspaceRead("observations"));
 
 /** Plan a settled selection into a candidate without writing anything. */
 const planInstallExtensions = (
@@ -1095,6 +1135,7 @@ const settleInstallExtensions = <Execution>(
 > =>
   selectInstallExtensions(request).pipe(
     Effect.flatMap((selection) => settleInstallPlan(request, selection, seal)),
+    prepareWorkspaceRead("observations"),
     Effect.withSpan("InstallExtensions.prepare"),
   );
 
@@ -1122,9 +1163,12 @@ const prepareCompositeInstallExtensions = (request: InstallExtensionsRequest) =>
 type ResolveInstallExtensionsRequirements =
   PrepareInstallRequirements | BundledAxmSkillAsset | PlanSources;
 
-interface InstallExtensionsResult {
+interface InstallSettlement {
   readonly resolution: OperationResolution;
   readonly installedSkills: ReadonlyArray<InstalledSkill>;
+}
+
+interface InstallExtensionsResult extends InstallSettlement {
   /**
    * Whether what this install settles reaches agents through instruction
    * files the project workspace has not set up yet. Rules and Knowledge render
@@ -1138,28 +1182,50 @@ const instructionFilesPendingFor = (types: ReadonlyArray<InstallableExtensionTyp
   Effect.gen(function* () {
     if (!types.some((type) => type === "knowledge" || type === "rule")) return false;
     if ((yield* WorkspaceLocation).scope !== "project") return false;
-    return Option.isNone(yield* (yield* SettingsReader).instructionsConfig);
+    return yield* workspaceQuery(
+      Effect.flatMap(SettingsReader, (settings) => settings.instructionsConfig).pipe(
+        Effect.map(Option.isNone),
+      ),
+    ).pipe(Effect.withSpan("InstallExtensions.instructionFilesPending"));
   });
 
-/** Preview or apply a settled install, resolving to one operation outcome. */
-const previewOrApplyInstallExtensions = (
-  candidate: InstallExtensionsCandidate,
-  execution: PlanExecution,
-): Effect.Effect<
-  InstallExtensionsResult,
+type InstallResult<A> = Effect.Effect<
+  A,
   InstallExtensionsFailure,
   ResolveInstallExtensionsRequirements
-> =>
-  Effect.gen(function* () {
+>;
+
+/** Callers that present instruction status receive the current post-resolution workspace fact. */
+function previewOrApplyInstallExtensions(
+  candidate: InstallExtensionsCandidate,
+  execution: PlanExecution,
+): InstallResult<InstallExtensionsResult>;
+function previewOrApplyInstallExtensions(
+  candidate: InstallExtensionsCandidate,
+  execution: PlanExecution,
+  details: { readonly instructionStatus: boolean },
+): InstallResult<InstallSettlement & { readonly instructionFilesPending?: boolean }>;
+function previewOrApplyInstallExtensions(
+  candidate: InstallExtensionsCandidate,
+  execution: PlanExecution,
+  details = { instructionStatus: true },
+): InstallResult<InstallSettlement & { readonly instructionFilesPending?: boolean }> {
+  return Effect.gen(function* () {
     const resolution = yield* resolveExecutionCandidate(candidate.execution, execution);
     const installedSkills = yield* settledSkillAcquisitions(
       candidate.skillCandidates,
       resolution,
       "install",
     );
-    const instructionFilesPending = yield* instructionFilesPendingFor(candidate.types);
-    return { resolution, installedSkills, instructionFilesPending };
+    return {
+      resolution,
+      installedSkills,
+      ...(details.instructionStatus
+        ? { instructionFilesPending: yield* instructionFilesPendingFor(candidate.types) }
+        : {}),
+    };
   });
+}
 
 /** The install use case: settle a request, then preview or apply it. */
 export const InstallExtensions = {

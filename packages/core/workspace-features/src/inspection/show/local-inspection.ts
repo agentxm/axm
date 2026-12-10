@@ -45,7 +45,8 @@ import {
 } from "@agentxm/workspace-kernel/workspace-state";
 import { buildInventoryDocument } from "../inventory-document.js";
 import { inspectInventory } from "../inventory-inspection.js";
-import { withLocalInspectionReadView, inspectionReadDiagnostics } from "./content-read-view.js";
+import { workspaceContentQuery } from "@agentxm/workspace-kernel/workspace-state";
+import { inspectionReadDiagnostics } from "./content-diagnostics.js";
 import { filterShowAgentOutcomes, type ShowAgentOutcome } from "./agent-outcomes.js";
 import {
   type InspectionIdentity,
@@ -1011,5 +1012,5 @@ export const LocalInspection = {
             )
           : complete,
     } satisfies LocalInspectionDocument;
-  }, withLocalInspectionReadView),
+  }, workspaceContentQuery("capture")),
 };

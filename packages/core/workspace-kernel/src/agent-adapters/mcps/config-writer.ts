@@ -19,8 +19,16 @@ import {
   type NativeFormatFailure,
 } from "../errors.js";
 import { runWithTransientFileBackup } from "../transient-backup.js";
-import { withNativeConfigReadView } from "../native-config-syntax.js";
-import { NativeWriteAuthority, type NativeArtifactChange } from "../native-write-authority.js";
+import {
+  withNativeConfigPublicationView,
+  withNativeConfigReadView,
+  withProposedNativeText,
+} from "../native-config-syntax.js";
+import {
+  NativeWriteAuthority,
+  prepareNativeFileWrite,
+  type NativeArtifactChange,
+} from "../native-write-authority.js";
 import { editNativeTomlMcpEntry, detachNativeTomlMcpEntry } from "./toml-adoption.js";
 import { deleteYamlEntry, readYamlEntry, setYamlEntry, setYamlScalar } from "../yaml.js";
 import {
@@ -29,6 +37,7 @@ import {
   readNativeMcpDocument,
   readNativeMcpValues,
   resolveAgentMcpConfigTargetPath,
+  recheckMcpConfigTargetPaths,
 } from "./native-config.js";
 import type {
   McpActivationField,
@@ -116,8 +125,7 @@ const writeIfChanged = (
     if (oldRaw === newRaw) return { targets: [] };
     const fs = yield* FileSystem.FileSystem;
     const authority = yield* NativeWriteAuthority;
-    yield* authority.protect(configPath);
-    yield* authority.createParentDirectories(configPath);
+    yield* prepareNativeFileWrite(authority, configPath, before);
     yield* runWithTransientFileBackup({
       sourcePath: configPath,
       oldRaw,
@@ -165,7 +173,8 @@ const upsertJsonLike = (args: {
   Effect.gen(function* () {
     const blank = args.raw.trim().length === 0;
     const initial = blank ? "{}\n" : args.raw;
-    yield* decodeJsonMcpConfig(args.configPath, initial, args.serversPath, args.format);
+    if (!blank)
+      yield* decodeJsonMcpConfig(args.configPath, args.raw, args.serversPath, args.format);
     const formatted = applyEdits(
       initial,
       modify(initial, [...args.serversPath, args.serverName], args.entry, {
@@ -366,6 +375,7 @@ const preserveOtherNativeValues = (args: {
   readonly after: string;
 }) =>
   Effect.gen(function* () {
+    yield* readNativeMcpValues({ ...args, raw: args.after });
     const before = yield* readNativeMcpDocument({ ...args, raw: args.before });
     const after = yield* readNativeMcpDocument({ ...args, raw: args.after });
     const foreignValues = (
@@ -385,7 +395,7 @@ const preserveOtherNativeValues = (args: {
       return yield* new McpConfigInvalid({
         detail: `Cannot change MCP entries without changing unrelated values at ${args.configPath}`,
       });
-  });
+  }).pipe(withProposedNativeText(args.before, args.after));
 
 export const prepareMcpWrite = (args: WriteAgentMcpConfigArgs, configPath: string, raw: string) =>
   Effect.gen(function* () {
@@ -420,12 +430,6 @@ export const prepareMcpWrite = (args: WriteAgentMcpConfigArgs, configPath: strin
         case "vscode-settings":
           return yield* upsertJsonLike({ ...renderArgs, format: target.format });
       }
-    });
-    yield* readNativeMcpValues({
-      configPath,
-      raw: next,
-      format: target.format,
-      serversPath: args.serversPath,
     });
     yield* preserveOtherNativeValues({
       configPath,
@@ -565,9 +569,11 @@ export const writePreparedAgentMcpConfig = (
     const authority = yield* NativeWriteAuthority;
     return yield* authority.withExclusiveWrite(
       configPath,
-      withNativeConfigReadView(
+      withNativeConfigPublicationView(
         Effect.gen(function* () {
-          const before = yield* readNativeMcpConfig(configPath);
+          const before = yield* readNativeMcpConfig(configPath, "write-lock").pipe(
+            Effect.withSpan("axm.publish.read-locked-mcp-config"),
+          );
           const raw = Option.getOrElse(before, () => "");
           const { next, existed } = reusablePreparation(args, configPath, raw, prepared)
             ? prepared
@@ -594,6 +600,7 @@ export const writePreparedAgentMcpConfig = (
             raw === next ? "unchanged" : existed ? "updated" : "created",
           );
         }),
+        "structured",
       ),
     );
   });
@@ -646,18 +653,18 @@ export type RemoveAgentMcpConfigsArgs = Omit<RemoveAgentMcpConfigArgs, "serverNa
   readonly serverNames: ReadonlyArray<string>;
 };
 
-const renderMcpRemovals = (args: RemoveAgentMcpConfigsArgs, configPath: string, raw: string) =>
+export const renderMcpRemovals = (
+  args: RemoveAgentMcpConfigsArgs,
+  configPath: string,
+  raw: string,
+) =>
   Effect.gen(function* () {
     let next = raw;
     for (const serverName of [...new Set(args.serverNames)].sort()) {
-      next = yield* renderMcpRemoval({ ...args, serverName }, configPath, next);
+      next = yield* renderMcpRemoval({ ...args, serverName }, configPath, next).pipe(
+        withProposedNativeText(raw, next),
+      );
     }
-    yield* readNativeMcpValues({
-      configPath,
-      raw: next,
-      format: args.target.format,
-      serversPath: args.serversPath,
-    });
     yield* preserveOtherNativeValues({
       configPath,
       format: args.target.format,
@@ -669,28 +676,10 @@ const renderMcpRemovals = (args: RemoveAgentMcpConfigsArgs, configPath: string, 
     return next;
   });
 
-/**
- * Render all native removals of one planned physical file without publishing
- * an intermediate shared-file state, from one read of that file, and return
- * the preimage with its proposal so co-reader checks judge the same bytes.
- */
-export const renderAgentMcpConfigRemovals = (
-  args: RemoveAgentMcpConfigsArgs,
-  expectedPath: string,
-) =>
-  Effect.gen(function* () {
-    const configPath = yield* resolveAgentMcpConfigTargetPath(args.workspaceRoot, args.target);
-    if (configPath !== expectedPath)
-      return yield* new McpConfigInvalid({
-        detail: `MCP location changed before removal: ${args.target.path}`,
-      });
-    const raw = yield* readExisting(configPath);
-    return { raw, proposedRaw: yield* renderMcpRemovals(args, configPath, raw) };
-  });
-
 /** Publish one physical file after every selected owned key has been prepared. */
 export const removeAgentMcpConfigs = (
   args: RemoveAgentMcpConfigsArgs,
+  selection?: { readonly path: string; readonly declaredTargets: ReadonlyArray<McpConfigTarget> },
 ): Effect.Effect<
   AgentMcpConfigWriteResult,
   NativeFormatFailure,
@@ -698,39 +687,55 @@ export const removeAgentMcpConfigs = (
 > =>
   Effect.gen(function* () {
     const configPath = yield* resolveAgentMcpConfigTargetPath(args.workspaceRoot, args.target);
+    if (selection && configPath !== selection.path)
+      return yield* new McpConfigInvalid({
+        detail: `MCP location changed before removal: ${args.target.path}`,
+      });
+    const perform = Effect.gen(function* () {
+      const before = yield* args.dryRun === true
+        ? readNativeMcpConfig(configPath)
+        : readNativeMcpConfig(configPath, "write-lock").pipe(
+            Effect.withSpan("axm.publish.read-locked-mcp-config"),
+          );
+      // Recheck the declared routes after the locked read: a native alias can change
+      // while waiting for the lock or during that read, even when the selected bytes match.
+      yield* recheckMcpConfigTargetPaths(
+        args.workspaceRoot,
+        selection?.declaredTargets ?? [args.target],
+        configPath,
+        "removal",
+      );
+      const raw = Option.getOrElse(before, () => "");
+      const values = yield* readNativeMcpValues({
+        configPath,
+        raw,
+        format: args.target.format,
+        serversPath: args.serversPath,
+      });
+      const names = [...new Set(args.serverNames)]
+        .filter((name) => Object.hasOwn(values, name))
+        .sort();
+      const rendered = yield* renderMcpRemovals(args, configPath, raw);
+      if (raw === rendered) return { targets: [] };
+      const result: AgentMcpConfigWriteResult =
+        args.dryRun === true
+          ? { targets: [{ path: args.target.path, change: "updated" }] }
+          : yield* writeIfChanged(configPath, args.target.path, before, rendered);
+      const outcomes = yield* Effect.forEach(names, (serverName) =>
+        describeNativeResult(
+          { ...args, serverName },
+          configPath,
+          result,
+          args.disableOnly && args.activationField.required !== null ? "updated" : "removed",
+        ),
+      );
+      return { targets: outcomes.flatMap((outcome) => outcome.targets) };
+    });
+    if (args.dryRun === true) return yield* withNativeConfigReadView(perform);
     const authority = yield* NativeWriteAuthority;
     return yield* authority.withExclusiveWrite(
       configPath,
-      withNativeConfigReadView(
-        Effect.gen(function* () {
-          const before = yield* readNativeMcpConfig(configPath);
-          const raw = Option.getOrElse(before, () => "");
-          const values = yield* readNativeMcpValues({
-            configPath,
-            raw,
-            format: args.target.format,
-            serversPath: args.serversPath,
-          });
-          const names = [...new Set(args.serverNames)]
-            .filter((name) => Object.hasOwn(values, name))
-            .sort();
-          const rendered = yield* renderMcpRemovals(args, configPath, raw);
-          if (raw === rendered) return { targets: [] };
-          const result: AgentMcpConfigWriteResult =
-            args.dryRun === true
-              ? { targets: [{ path: args.target.path, change: "updated" }] }
-              : yield* writeIfChanged(configPath, args.target.path, before, rendered);
-          const outcomes = yield* Effect.forEach(names, (serverName) =>
-            describeNativeResult(
-              { ...args, serverName },
-              configPath,
-              result,
-              args.disableOnly && args.activationField.required !== null ? "updated" : "removed",
-            ),
-          );
-          return { targets: outcomes.flatMap((outcome) => outcome.targets) };
-        }),
-      ),
+      withNativeConfigPublicationView(perform, "structured"),
     );
   });
 
@@ -748,9 +753,11 @@ export const retireAgentMcpConfig = (
     return yield* authority
       .withExclusiveWrite(
         configPath,
-        withNativeConfigReadView(
+        withNativeConfigPublicationView(
           Effect.gen(function* () {
-            const before = yield* readNativeMcpConfig(configPath);
+            const before = yield* readNativeMcpConfig(configPath, "write-lock").pipe(
+              Effect.withSpan("axm.publish.read-locked-mcp-config"),
+            );
             const raw = Option.getOrElse(before, () => "");
             const values = yield* readNativeMcpValues({
               configPath,
@@ -798,6 +805,7 @@ export const retireAgentMcpConfig = (
             });
             return yield* writeIfChanged(configPath, args.target.path, before, next);
           }),
+          "structured",
         ),
       )
       .pipe(Effect.flatMap((result) => describeNativeResult(args, configPath, result, "removed")));

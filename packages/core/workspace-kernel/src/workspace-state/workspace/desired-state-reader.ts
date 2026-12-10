@@ -1,4 +1,9 @@
-import type { DesiredStateReaderService } from "./read-contracts.js";
+import { isDeepStrictEqual } from "node:util";
+import { annotateWork, withWork } from "@agentxm/host-primitives/work-observation";
+import { makeReadCellTable } from "../../operations/index.js";
+import { copyWorkspaceDocument } from "../desired/copy-document.js";
+import { workspaceReadPhaseFor } from "./read-phase.js";
+import type { DesiredStateReaderService, SettingsReaderService } from "./read-contracts.js";
 export type { DesiredStateReaderService, DesiredStateEvaluation } from "./read-contracts.js";
 import { copyProspectivePack } from "./desired-evaluation-inputs.js";
 /**
@@ -217,11 +222,76 @@ export const captureDesiredStateInputs = Effect.fnUntraced(function* (
   };
 });
 
+interface DesiredEvaluationLifetime {
+  readonly configuredSources: SettingsReaderService["configuredSources"];
+  readonly successor?: () => DesiredStateReaderService | undefined;
+  readonly isActive: () => boolean;
+  readonly onRetire: (release: () => void) => void;
+}
+
+/** Own proposed inputs at request construction. Equivalent owned proposals share one evaluation. */
+const observedEvaluations = (
+  load: DesiredStateReaderService["evaluate"],
+  lifetime: DesiredEvaluationLifetime,
+): DesiredStateReaderService["evaluate"] => {
+  type Input = Parameters<typeof load>[0];
+  type Evaluation = ReturnType<typeof load>;
+  const cells = makeReadCellTable<Effect.Success<Evaluation>, Effect.Error<Evaluation>, Input>();
+  const proposals: Array<NonNullable<Input>> = [];
+  lifetime.onRetire(() => {
+    proposals.length = 0;
+    cells.clear();
+  });
+  return (options) => {
+    // Inherited settings come from the phase's own documents, including for a retained reader.
+    const candidate =
+      options === undefined
+        ? undefined
+        : copyWorkspaceDocument({
+            ...(options.settings === undefined ? {} : { settings: options.settings }),
+            ...(options.acceptedResolutions === undefined
+              ? {}
+              : { acceptedResolutions: options.acceptedResolutions }),
+            ...(options.prospectivePacks === undefined
+              ? {}
+              : { prospectivePacks: options.prospectivePacks.map(copyProspectivePack) }),
+          });
+    return withWork(
+      "axm.resolve.desired-state-reuse",
+      Effect.suspend(() => {
+        const successor = lifetime.successor?.();
+        if (successor !== undefined) return successor.evaluate(candidate);
+        const work = Effect.annotateCurrentSpan("axm.work.count", 1).pipe(
+          Effect.andThen(load(candidate)),
+          Effect.withSpan("axm.resolve.desired-state"),
+        );
+        if (!lifetime.isActive())
+          return annotateWork({
+            "axm.cache.outcome": "bypass",
+            "axm.work.executed": 1,
+            "axm.work.reused-count": 0,
+          }).pipe(Effect.andThen(work));
+        let key: Input = candidate;
+        if (candidate !== undefined) {
+          const equal = proposals.find(
+            (owned) => owned === candidate || isDeepStrictEqual(owned, candidate),
+          );
+          if (equal === undefined) proposals.push(candidate);
+          else key = equal;
+        }
+        return cells.read(key, work);
+      }),
+      { attributes: { "axm.work.requested": 1 } },
+    );
+  };
+};
+
 export const makeDesiredStateReader = (
   location: WorkspaceLocationService,
   documents: WorkspaceDocumentsService,
   manifests: PackManifestsPort,
   path: Path.Path,
+  lifetime?: DesiredEvaluationLifetime,
 ): DesiredStateReaderService => {
   const inheritedScope: WorkspaceScope = location.scope === "project" ? "user" : "project";
   const inheritedSettingsPath =
@@ -237,7 +307,7 @@ export const makeDesiredStateReader = (
     { path: location.lockPath, role: "accepted-resolutions" },
   ];
 
-  const evaluate: DesiredStateReaderService["evaluate"] = Effect.fn("DesiredStateReader.evaluate")(
+  const load: DesiredStateReaderService["evaluate"] = Effect.fn("DesiredStateReader.evaluate")(
     function* (options) {
       const settings = options?.settings ?? (yield* documents.settings());
       const inheritedSettings =
@@ -245,6 +315,11 @@ export const makeDesiredStateReader = (
       const layout = yield* Ref.get(location.layout);
       const acceptedResolutions =
         options?.acceptedResolutions ?? (yield* documents.acceptedResolutions);
+      // A graph with authoritative settings uses the same source precedence as catalog lookups.
+      const sharedSources =
+        lifetime?.isActive() && options?.settings === undefined
+          ? yield* lifetime.configuredSources
+          : undefined;
       const inputs = yield* captureDesiredStateInputs({
         manifests,
         baseDir: location.baseDir,
@@ -252,6 +327,9 @@ export const makeDesiredStateReader = (
         settings,
         inheritedSettings,
         builtInSources: location.builtInSources,
+        ...(sharedSources === undefined
+          ? {}
+          : { registryEndpoints: registryEndpointsOf(sharedSources) }),
         layout,
         acceptedResolutions,
         ...(options?.prospectivePacks === undefined
@@ -263,6 +341,15 @@ export const makeDesiredStateReader = (
     },
   );
 
+  // Ports bound before execution still demand the selected operation's evaluation.
+  const evaluate: DesiredStateReaderService["evaluate"] =
+    lifetime === undefined
+      ? (options) =>
+          Effect.flatMap(
+            workspaceReadPhaseFor(location),
+            (phase) => phase?.readers.desired.evaluate(options) ?? load(options),
+          )
+      : observedEvaluations(load, lifetime);
   const graph: DesiredStateReaderService["graph"] = (options) =>
     Effect.map(evaluate(options), (evaluation) => evaluation.graph);
 

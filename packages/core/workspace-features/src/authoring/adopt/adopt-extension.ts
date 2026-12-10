@@ -32,7 +32,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type { RegistryClientFactory } from "@agentxm/registry-client";
-import { readExtensionManifest } from "@agentxm/extension-content";
 
 import {
   SkillManager,
@@ -72,14 +71,14 @@ import {
 } from "@agentxm/workspace-kernel/operations";
 import type { CodingAgentRepository } from "@agentxm/workspace-kernel/projection";
 import {
-  withWorkspaceReadView,
+  type WorkspaceOperations,
+  prepareWorkspaceRead,
   DesiredStateReader,
   LockfileReader,
   AcceptedResolutionWriter,
   DesiredStateWriter,
   SettingsWriter,
   observeInstallRoot,
-  computePackageContentHash,
   desiredNodeReachesRow,
   desiredReachesAcceptedRow,
   retainedPackageBindings,
@@ -95,7 +94,7 @@ import {
 } from "@agentxm/workspace-kernel/workspace-state";
 import { protectCreatedAncestors } from "@agentxm/workspace-kernel/settlement";
 
-import { authoredDeclaration } from "../authored-declaration.js";
+import { authoredDeclaration, authoredPackageSelection } from "../authored-declaration.js";
 import { authoredNativeArtifact, preflightAuthoredNativeProjection } from "../native-projection.js";
 import {
   CreateDestinationInspectionFailed,
@@ -186,6 +185,7 @@ type AdoptExtensionFailure =
 
 /** Everything settling an adoption reads before it freezes a candidate. */
 type PrepareAdoptExtensionRequirements =
+  | WorkspaceOperations
   | ManagerRequirements
   | FileSystem.FileSystem
   | Path.Path
@@ -301,40 +301,17 @@ const prepareAdoptExtension: (
   const acquiredCopy = acquiredCopies.find((entry) => entry.owner === parsed.owner);
   const sourceDir = acquiredCopy?.path ?? targetDir;
 
-  // The package's manifest read and tree hash, at most once each per validity
-  // boundary: prepare makes one, and every in-lock preflight run makes its
-  // own. Each runs where its first consumer needs it, so that consumer still
-  // observes, and refuses, exactly what it read before they were shared.
-  const packageEvidence = Effect.gen(function* () {
-    const live = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
-    return {
-      root: sourceDir,
-      type: parsed.type,
-      manifest: yield* Effect.cached(
-        readExtensionManifest(sourceDir, parsed.type).pipe(Effect.provideContext(live)),
-      ),
-      hash: yield* Effect.cached(
-        computePackageContentHash(sourceDir).pipe(Effect.provideContext(live)),
-      ),
-    };
-  });
-  type PackageEvidence = Effect.Success<typeof packageEvidence>;
-
-  // The native preflight receives this boundary's manifest decode, which it
-  // deep-freezes before its manager prepares from it.
-  const nativePreflight = (evidence: PackageEvidence) =>
+  const nativePreflight = () =>
     preflightAuthoredNativeProjection({
       identity: parsed,
       packageRoot: sourceDir,
       enabled,
-      decodedManifest: evidence.manifest.pipe(Effect.map(({ manifest }) => manifest)),
-      sourceHash: evidence.hash,
     });
 
   // In-place adoption is decided from what is on disk now and repeated under
   // the transaction lock, so preview and apply refuse the same states. Only
   // prepare passes its inventory; the lock observes the install root afresh.
-  const inPlaceRefusals = (evidence: PackageEvidence, observed?: typeof acquiredCopies) =>
+  const inPlaceRefusals = (observed?: typeof acquiredCopies) =>
     Effect.gen(function* () {
       const installedCopy = (observed ?? (yield* observeAcquiredCopies)).find(
         (entry) => entry.owner === undefined || entry.owner === parsed.owner,
@@ -357,7 +334,6 @@ const prepareAdoptExtension: (
         layout: layout,
         scope: location.scope,
         staticPackage: { owner: parsed.owner, name, root: targetDir },
-        prepared: evidence,
       }).pipe(
         Effect.mapError((cause) =>
           authoringRefused({
@@ -375,9 +351,7 @@ const prepareAdoptExtension: (
       Effect.mapError((cause) => new CreateDestinationInspectionFailed({ path: targetDir, cause })),
     );
   const mode: AdoptExtensionCandidate["mode"] = authoredExists ? "in-place" : "move";
-  // A package read in prepare is shared only by prepare's own consumers.
-  const prepareEvidence = yield* packageEvidence;
-  yield* mode === "in-place" ? inPlaceRefusals(prepareEvidence, acquiredCopies) : createOnly;
+  yield* mode === "in-place" ? inPlaceRefusals(acquiredCopies) : createOnly;
   if (mode === "move" && acquiredCopy === undefined) {
     return yield* authoringRefused({
       category: "not_found",
@@ -417,7 +391,7 @@ const prepareAdoptExtension: (
   // that stays invisible is not what adoption was asked for.
   const enabled = mode === "in-place" ? true : Option.getOrElse(current.enabled, () => true);
 
-  const nativeProjection = yield* nativePreflight(prepareEvidence);
+  const nativeProjection = yield* nativePreflight();
 
   const moveArtifact: JobStepArtifact = {
     ...nativeProjection,
@@ -441,23 +415,23 @@ const prepareAdoptExtension: (
     targets: [{ path: settingsPath, change: "updated" }, ...(nativeProjection.targets ?? [])],
   };
 
+  const authoredTarget = authoredPackageSelection({ owner: parsed.owner, name, root: targetDir });
   const shared = {
     toStepFailure: authoringStepFailure,
     location: targetDir,
-    versionRange: Option.none<string>(),
+
     label: `Adopt ${fqn}`,
     enabled,
     nativeInsertionEligible: false,
     markAuthored: Effect.gen(function* () {
       yield* declaration.retireExternalResolution;
-      yield* declaration.declare({ enabled: true, mcpPreferences: current.mcpPreferences });
+      yield* declaration.declare({ enabled, mcpPreferences: current.mcpPreferences });
       if (acquiredCopy?.lockKey !== undefined) {
         const graph = yield* (yield* DesiredStateReader).graph();
         if (!desiredReachesAcceptedRow(graph, { type: parsed.type, key: acquiredCopy.lockKey }))
           yield* accepted.removeAccepted(parsed.type, acquiredCopy.lockKey);
       }
     }),
-    finalizeAuthored: declaration.declare({ enabled, mcpPreferences: current.mcpPreferences }),
   } as const;
 
   const common =
@@ -473,11 +447,13 @@ const prepareAdoptExtension: (
               change,
               projected: enabled,
             }),
-          preflight: Effect.gen(function* () {
-            const evidence = yield* packageEvidence;
-            yield* nativePreflight(evidence);
-            yield* inPlaceRefusals(evidence);
-          }),
+          preflight: prepareWorkspaceRead(
+            "observations",
+            Effect.gen(function* () {
+              yield* nativePreflight();
+              yield* inPlaceRefusals();
+            }),
+          ),
           scaffold: Effect.void,
         }
       : {
@@ -493,23 +469,24 @@ const prepareAdoptExtension: (
               change,
               projected: enabled,
             }),
-          preflight: Effect.gen(function* () {
-            const evidence = yield* packageEvidence;
-            yield* nativePreflight(evidence);
-            yield* createOnly;
-            // The acquired directory must already hold a resolvable package: a move
-            // that lands unreadable content would leave the workspace authoring
-            // something it cannot materialize.
-            yield* resolveWorkspaceExtensionRef({
-              settingsName: name,
-              source: "workspace",
-              expectedType: parsed.type,
-              layout: layout,
-              scope: location.scope,
-              staticPackage: { owner: parsed.owner, name, root: sourceDir },
-              prepared: evidence,
-            });
-          }).pipe(Effect.asVoid),
+          preflight: prepareWorkspaceRead(
+            "observations",
+            Effect.gen(function* () {
+              yield* nativePreflight();
+              yield* createOnly;
+              // The acquired directory must already hold a resolvable package: a move
+              // that lands unreadable content would leave the workspace authoring
+              // something it cannot materialize.
+              yield* resolveWorkspaceExtensionRef({
+                settingsName: name,
+                source: "workspace",
+                expectedType: parsed.type,
+                layout: layout,
+                scope: location.scope,
+                staticPackage: { owner: parsed.owner, name, root: sourceDir },
+              });
+            }),
+          ).pipe(Effect.asVoid),
           scaffold: Effect.gen(function* () {
             yield* protectCreatedAncestors(fs, path, path.dirname(targetDir));
             yield* fs.makeDirectory(path.dirname(targetDir), { recursive: true });
@@ -528,27 +505,39 @@ const prepareAdoptExtension: (
   const step = yield* Effect.gen(function* () {
     switch (parsed.type) {
       case "skill":
-        return adoptStep(yield* SkillManager, { ...common, target: { type: "skill", name } });
+        return adoptStep(yield* SkillManager, {
+          ...common,
+          ...authoredTarget({ type: "skill", name }),
+        });
       case "subagent":
-        return adoptStep(yield* SubagentManager, { ...common, target: { type: "subagent", name } });
+        return adoptStep(yield* SubagentManager, {
+          ...common,
+          ...authoredTarget({ type: "subagent", name }),
+        });
       case "rule":
-        return adoptStep(yield* RuleManager, { ...common, target: { type: "rule", name } });
+        return adoptStep(yield* RuleManager, {
+          ...common,
+          ...authoredTarget({ type: "rule", name }),
+        });
       case "hook":
-        return adoptStep(yield* HookManager, { ...common, target: { type: "hook", name } });
+        return adoptStep(yield* HookManager, {
+          ...common,
+          ...authoredTarget({ type: "hook", name }),
+        });
       case "knowledge":
         return adoptStep(yield* KnowledgeManager, {
           ...common,
-          target: { type: "knowledge", name },
+          ...authoredTarget({ type: "knowledge", name }),
         });
       case "pack":
         return adoptStep(yield* PackManager, {
           ...common,
-          target: { type: "pack", owner: parsed.owner, name },
+          ...authoredTarget({ type: "pack", owner: parsed.owner, name }),
         });
       case "mcp-server":
         return adoptStep(yield* McpServerManager, {
           ...common,
-          target: { type: "mcp-server", name },
+          ...authoredTarget({ type: "mcp-server", name }),
           materializeInstall: (ref) =>
             materializeAuthoredMcpServer({
               ref,
@@ -591,7 +580,7 @@ const prepareAdoptExtension: (
     enabled,
     execution: yield* prepareExecutionCandidate(plan),
   } satisfies AdoptExtensionCandidate;
-}, withWorkspaceReadView);
+}, prepareWorkspaceRead("observations"));
 
 // -----------------------------------------------------------------------------
 // previewOrApply

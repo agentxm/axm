@@ -3,6 +3,13 @@ import { tmpdir } from "node:os";
 import * as nodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
+import { vi } from "vitest";
+import { parse as parseJsonc } from "jsonc-parser";
+vi.mock("jsonc-parser", { spy: true });
+import { parseNativeConfigRoot } from "../../agent-adapters/index.js";
+import { WorkspaceFileWriteLocks } from "../../settlement/index.js";
+import { parse as parseToml } from "smol-toml";
+vi.mock("smol-toml", { spy: true });
 import * as Effect from "effect/Effect";
 import * as ConfigProvider from "effect/ConfigProvider";
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
@@ -10,21 +17,14 @@ import { OfflineHttpClient, RegistryClientFactoryTest } from "@agentxm/registry-
 import { NativePlatformTest } from "../../locations/testing.js";
 import { WorkspaceStateLive } from "../../workspace-state/live.js";
 import { WorkspaceFileWriteLocksLive } from "../../settlement/live.js";
-import {
-  withWorkspaceObservationReadView,
-  withLiveWorkspaceObservations,
-} from "../../workspace-state/index.js";
+import { workspaceQuery, withLiveWorkspaceObservations } from "../../workspace-state/index.js";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import type { McpServerEntry } from "../../workspace-state/index.js";
 import * as Layer from "effect/Layer";
 import { NativeWriteAuthorityPermissive } from "../../agent-adapters/testing.js";
-import {
-  collectNativeAgentMcpServers,
-  inspectDesiredMcpServer,
-  withMcpInspectionReadView,
-} from "./inspection.js";
+import { collectNativeAgentMcpServers, inspectDesiredMcpServer } from "./inspection.js";
 
 /** One agent's inspection of one connection, judged from the desired-state facts. */
 const inspectAgentMcpServer = (args: {
@@ -173,6 +173,122 @@ describe("agent MCP config inspection", () => {
     ),
   );
 
+  it.effect(
+    "a locked native reader reacquires the file and shares only syntax for its exact current grammar and text",
+    () =>
+      Effect.gen(function* () {
+        const host = yield* FileSystem.FileSystem;
+        const workspaceRoot = yield* host.makeTempDirectoryScoped();
+        const file = nodePath.join(workspaceRoot, "settings.json");
+        const first = '{ "setting": "original" /* selected live */ }';
+        const second = '{ "setting": "replaced" /* selected live */ }';
+        yield* host.writeFileString(file, first);
+        let payloads = 0;
+        const count = (path: string) => {
+          if (path === file) payloads++;
+        };
+        const fs = FileSystem.make({
+          ...host,
+          readFile: (path) =>
+            Effect.suspend(() => {
+              count(path);
+              return host.readFile(path);
+            }),
+        });
+        const state = (
+          root = workspaceRoot,
+          observationView?: Parameters<typeof WorkspaceStateLive>[0]["observationView"],
+        ) =>
+          WorkspaceStateLive({
+            projectRoot: decodeAbsolutePathSync(root),
+            ...(observationView ? { observationView } : {}),
+            scope: "project",
+            allowUninitialized: true,
+          }).pipe(
+            Layer.provide(WorkspaceFileWriteLocksLive),
+            Layer.provide(RegistryClientFactoryTest(OfflineHttpClient)),
+            Layer.provide(
+              ConfigProvider.layer(
+                ConfigProvider.fromEnv({
+                  env: { AXM_USER_HOME: nodePath.join(workspaceRoot, "home") },
+                }),
+              ),
+            ),
+            Layer.provide(Layer.succeed(FileSystem.FileSystem, fs)),
+          );
+        const read = (format: "json" | "jsonc", input = file, address = input) =>
+          Effect.gen(function* () {
+            const source = yield* FileSystem.FileSystem;
+            return yield* parseNativeConfigRoot({
+              format,
+              source: address,
+              raw: yield* source.readFileString(input),
+              onFailure: (failure) => failure,
+            });
+          });
+        const calls = (raw: string) =>
+          vi.mocked(parseJsonc).mock.calls.filter(([input]) => input === raw).length;
+        yield* Effect.gen(function* () {
+          const lock = yield* WorkspaceFileWriteLocks;
+          const selected = yield* workspaceQuery(read("jsonc"));
+          Reflect.set(selected, "setting", "caller mutation");
+          const sibling = nodePath.join(workspaceRoot, "other.json");
+          const siblingText = '{"other":"native"}';
+          yield* host.writeFileString(sibling, siblingText);
+          expect(yield* workspaceQuery(read("jsonc", sibling))).toEqual({ other: "native" });
+          expect(calls(siblingText)).toBe(1);
+          const locked = withLiveWorkspaceObservations(lock.withLock(file, read("jsonc")));
+          expect(yield* locked).toEqual({ setting: "original" });
+          expect(payloads).toBe(2);
+          expect(calls(first)).toBe(1);
+          expect(
+            yield* withLiveWorkspaceObservations(lock.withLock(file, Effect.flip(read("json")))),
+          ).toMatchObject({ reason: "syntax" });
+          expect(calls(first)).toBe(2);
+          yield* host.writeFileString(file, second);
+          expect(yield* locked).toEqual({ setting: "replaced" });
+          expect(payloads).toBe(4);
+          expect(calls(second)).toBe(1);
+          const otherPort: FileSystem.FileSystem = {
+            ...fs,
+            readFileString: () => Effect.succeed(second),
+          };
+          expect(
+            yield* withLiveWorkspaceObservations(
+              Effect.provideService(read("jsonc"), FileSystem.FileSystem, otherPort),
+            ),
+          ).toEqual({ setting: "replaced" });
+          expect(calls(second)).toBe(2);
+          expect(yield* locked).toEqual({ setting: "replaced" });
+          expect(payloads).toBe(5);
+          expect(calls(second)).toBe(2);
+          const indexRoot = yield* host.makeTempDirectoryScoped();
+          const staged = nodePath.join(indexRoot, "settings.json");
+          yield* host.writeFileString(staged, second);
+          const fromIndex = workspaceQuery(read("jsonc", staged, file));
+          yield* Effect.gen(function* () {
+            expect(yield* fromIndex).toEqual({ setting: "replaced" });
+            expect(yield* fromIndex).toEqual({ setting: "replaced" });
+          }).pipe(
+            Effect.provide(
+              state(indexRoot, {
+                kind: "git-index",
+                readRoot: indexRoot,
+                displayRoot: workspaceRoot,
+                fingerprint: "selected-native-config",
+              }),
+            ),
+          );
+          expect(calls(second)).toBe(4);
+          expect(yield* locked).toEqual({ setting: "replaced" });
+          expect(calls(second)).toBe(4);
+        }).pipe(Effect.provide(state()), Effect.provideService(FileSystem.FileSystem, fs));
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(WorkspaceFileWriteLocksLive.pipe(Layer.provideMerge(NativePlatformTest))),
+      ),
+  );
+
   it.effect("retires MCP observations with the enclosing workspace phase", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -197,19 +313,41 @@ describe("agent MCP config inspection", () => {
           ),
         ),
       );
-      yield* withWorkspaceObservationReadView(
-        withMcpInspectionReadView(
-          Effect.gen(function* () {
-            const before = yield* inspectAgentMcpServer(request);
-            expect(before.status).toBe("absent");
-            writeCodexConfig(workspaceRoot, ["[mcp_servers.context]", 'command = "different"']);
-            expect(yield* inspectAgentMcpServer(request)).toEqual(before);
-            yield* withLiveWorkspaceObservations(Effect.void);
-            // The MCP wrapper is still open, but its workspace observations expired.
-            expect((yield* inspectAgentMcpServer(request)).status).toBe("drift");
+      const file = nodePath.join(workspaceRoot, ".codex", "config.toml");
+      let reads = 0;
+      const counted = FileSystem.make({
+        ...fs,
+        readFile: (target) =>
+          Effect.suspend(() => {
+            if (target === file) reads++;
+            return fs.readFile(target);
           }),
-        ),
-      ).pipe(Effect.provide(state));
+      });
+      writeCodexConfig(workspaceRoot, ["[mcp_servers.other]", 'command = "present"']);
+      const parses = (needle: string) =>
+        vi.mocked(parseToml).mock.calls.filter(([raw]) => raw.includes(needle)).length;
+      yield* workspaceQuery(
+        Effect.gen(function* () {
+          const [one, two] = yield* Effect.all(
+            [inspectAgentMcpServer(request), inspectAgentMcpServer(request)],
+            { concurrency: 2 },
+          );
+          expect(one.status).toBe("absent");
+          expect(two).toEqual(one);
+          expect(reads).toBe(1);
+          expect(parses('command = "present"')).toBe(1);
+          writeCodexConfig(workspaceRoot, [
+            "[mcp_servers.context]",
+            'command = "intervening-edit"',
+          ]);
+          expect(yield* inspectAgentMcpServer(request)).toEqual(one);
+          expect(reads).toBe(1);
+          yield* withLiveWorkspaceObservations(Effect.void);
+          expect((yield* inspectAgentMcpServer(request)).status).toBe("drift");
+          expect(reads).toBe(2);
+          expect(parses('command = "intervening-edit"')).toBe(1);
+        }),
+      ).pipe(Effect.provideService(FileSystem.FileSystem, counted), Effect.provide(state));
     }).pipe(
       Effect.scoped,
       Effect.provide(Layer.merge(NativePlatformTest, NativeWriteAuthorityPermissive)),

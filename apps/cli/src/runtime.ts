@@ -4,28 +4,28 @@ import { observedFileSystem } from "./cli-runtime/observed-filesystem.js";
 import { observedTransport } from "./cli-runtime/observed-transport.js";
 import { LocalTraceEnabled } from "./cli-runtime/local-trace-enabled.js";
 import { PlanSources, makePlanSources } from "@agentxm/workspace-kernel/planning";
-import { NativeEntryRemoval } from "@agentxm/workspace-kernel/locations";
 import { axmBooleanEnabled } from "@agentxm/host-primitives";
 import {
   CanonicalNativePathLive,
   NativeEntryRemovalLive,
+  NativeRootCaptureTiming,
+  ReadableFileVersionsLive,
 } from "@agentxm/workspace-kernel/locations/live";
 import { ArtifactHttpClient } from "@agentxm/workspace-kernel/sources";
-import { resolveExistingNativeSpelling } from "@agentxm/workspace-kernel/locations";
 import {
   WorkspaceTransactionScopesLive,
   WorkspaceFileWriteLocksLive,
 } from "@agentxm/workspace-kernel/settlement/live";
-import type { WorkspaceFileWriteLocks } from "@agentxm/workspace-kernel/settlement";
 import { UpdateCheckCacheLive } from "./cli-runtime/update-cache.js";
 import { CliUpgradeObservationLive } from "./cli-runtime/upgrade-observation.js";
 import { recordingConfigurationFailure } from "./cli-runtime/configuration-failure.js";
+import { CommandCapabilitiesAnnotation } from "./root/shared/command-capabilities.js";
 import { CommandRoute } from "./cli-runtime/command-route.js";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
-import * as ConfigProvider from "effect/ConfigProvider";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -106,19 +106,17 @@ import { detectCallerAgent } from "./telemetry/caller-agent.js";
 import { resolveTelemetryMode, type TelemetryClientOptions } from "./telemetry/index.js";
 import {
   selectRegistry,
+  selectExistingWorkspaceRoot,
   type WorkspaceStateOptions,
   type SourceHostConfig,
 } from "@agentxm/workspace-kernel/workspace-state";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import {
   layer as coreWorkspaceLayer,
-  readProjectSourceConfiguration,
-  WorkspaceLocationLive,
+  makeProjectSourceConfigurationReader,
+  WorkspaceStateLive,
 } from "@agentxm/workspace-kernel/workspace-state/live";
-import {
-  decodeAbsolutePathSync,
-  type AbsolutePath,
-} from "@agentxm/extension-model/unstable/path-types";
+import { type AbsolutePath } from "@agentxm/extension-model/unstable/path-types";
 import { ExecutionDirectory } from "./execution-directory.js";
 import {
   UpgradePreparationLive,
@@ -265,9 +263,13 @@ const observedNodeServices = Layer.provideMerge(
   NodeServices.layer,
 );
 
-export const PlatformLayer = Layer.mergeAll(
+const versionedNodeServices = Layer.provideMerge(
+  Layer.merge(ReadableFileVersionsLive, CanonicalNativePathLive),
   observedNodeServices,
-  CanonicalNativePathLive,
+);
+
+export const PlatformLayer = Layer.mergeAll(
+  versionedNodeServices,
   NativeEntryRemovalLive,
   AxmHttpClientLayer,
   makeArtifactHttpClientLayer(globalThis.fetch),
@@ -329,6 +331,14 @@ const registryAccessLayer = Layer.provideMerge(
   Layer.mergeAll(registryClientFactoryLayer, credentialStoreLayer, PlatformLayer),
 );
 
+/** Project settings already selected for commands that need no installed workspace. */
+export class InvocationProjectSettings extends Context.Service<
+  InvocationProjectSettings,
+  {
+    readonly configuredAgents: Effect.Effect<ReadonlyArray<string>, RegistrySelectionFailed>;
+  }
+>()("@agentxm/cli/InvocationProjectSettings") {}
+
 /**
  * The invocation's Registry selection, decided lazily and at most once from
  * the execution directory's project and user settings. A selection that cannot
@@ -338,26 +348,20 @@ const registryAccessLayer = Layer.provideMerge(
 export const makeRegistryContextLayer = (
   projectRoot: AbsolutePath,
   explicit: Option.Option<string>,
-  builtInSources: ReadonlyArray<SourceHostConfig> = getBuiltInSources(),
+  builtInSources: ReadonlyArray<SourceHostConfig> = builtInRegistrySources,
 ): Layer.Layer<
-  RegistryContext,
+  RegistryContext | InvocationProjectSettings,
   never,
-  FileSystem.FileSystem | Path.Path | WorkspaceFileWriteLocks | NativeEntryRemoval
+  FileSystem.FileSystem | Path.Path
 > =>
-  Layer.effect(
-    RegistryContext,
+  Layer.effectContext(
     Effect.gen(function* () {
       // The selection is read later, from whichever command first asks; it
-      // reads the settings through the invocation's own file services and
-      // write locks, under the configuration it was composed with.
-      const services = yield* Effect.context<
-        FileSystem.FileSystem | Path.Path | WorkspaceFileWriteLocks | NativeEntryRemoval
-      >();
-      const configProvider = yield* ConfigProvider.ConfigProvider;
+      // reads the settings through the invocation's own filesystem and paths
+      // under the configuration it was composed with.
+      const read = yield* makeProjectSourceConfigurationReader({ projectRoot, builtInSources });
       const snapshot = yield* Effect.cached(
-        readProjectSourceConfiguration({ projectRoot, builtInSources }).pipe(
-          Effect.provide(services),
-          Effect.provideService(ConfigProvider.ConfigProvider, configProvider),
+        read.pipe(
           Effect.mapError(
             (cause) =>
               new RegistrySelectionFailed({
@@ -374,13 +378,22 @@ export const makeRegistryContextLayer = (
         );
       const bound = yield* Effect.cached(select(explicit));
       const defaultBound = yield* Effect.cached(select(Option.none()));
-      return { bound, defaultBound, target: select } satisfies RegistryContextService;
+      return Context.make(RegistryContext, {
+        bound,
+        defaultBound,
+        target: select,
+      } satisfies RegistryContextService).pipe(
+        Context.add(InvocationProjectSettings, {
+          configuredAgents: snapshot.pipe(
+            Effect.map((current) => current.project.settings.agents ?? []),
+          ),
+        }),
+      );
     }),
   );
 
 const runtimeBaseLayer = Layer.mergeAll(
-  observedNodeServices,
-  CanonicalNativePathLive,
+  versionedNodeServices,
   NativeEntryRemovalLive,
   makeAxmSkillCompatibilityPolicyLayer(loadVersion()),
   // Browser and clipboard work use the same invocation-owned process observer.
@@ -434,7 +447,7 @@ interface RuntimeEnvConfig {
   readonly debug: Option.Option<string>;
 }
 
-const getBuiltInSources = (): ReadonlyArray<SourceHostConfig> => [
+const builtInRegistrySources: ReadonlyArray<SourceHostConfig> = [
   { name: "agentxm", type: "registry", location: decodeRegistryEndpointSync(AGENTXM_REGISTRY_URL) },
 ];
 
@@ -466,7 +479,7 @@ const makeWorkspaceProgramLayer = (workspace: Omit<WorkspaceStateOptions, "built
   const wsLayer = Layer.provide(
     coreWorkspaceLayer({
       ...workspace,
-      builtInSources: getBuiltInSources(),
+      builtInSources: builtInRegistrySources,
     }),
     AgentPresenceProbeLive,
   );
@@ -510,10 +523,10 @@ const makeWorkspaceProgramLayer = (workspace: Omit<WorkspaceStateOptions, "built
 };
 
 /** Setup binds projection ports to its explicit scope before settings exist. */
-export const setupProjectionLayer = (workspace: Omit<WorkspaceStateOptions, "builtInSources">) =>
-  Layer.provide(
+export const setupWorkspaceLayer = (workspace: Omit<WorkspaceStateOptions, "builtInSources">) =>
+  Layer.provideMerge(
     Layer.mergeAll(CodingAgentRepositoryLive, NativeWriteAuthorityLive),
-    WorkspaceLocationLive({ ...workspace, allowUninitialized: true }),
+    WorkspaceStateLive({ ...workspace, allowUninitialized: true }),
   );
 
 const envToBool = (opt: Option.Option<string>): boolean =>
@@ -532,16 +545,19 @@ type CliWorkspaceOptions = Omit<WorkspaceStateOptions, "builtInSources" | "proje
 };
 
 export const withWorkspace =
-  (options: WorkspaceScope | CliWorkspaceOptions) =>
+  (options: WorkspaceScope | CliWorkspaceOptions, invalidInput?: ExpectedCliError) =>
   <A, R>(program: Effect.Effect<A, ExpectedCliError, R>) =>
     Effect.gen(function* () {
       const executionDirectory = yield* ExecutionDirectory;
+      const capabilities = yield* CommandCapabilitiesAnnotation;
+      const readOnly =
+        capabilities?.effect === "none" &&
+        !capabilities.modes?.some((mode) => mode.effect !== "none");
       const configured = typeof options === "string" ? { scope: options } : options;
       const resolved = {
         ...configured,
         projectRoot: configured.projectRoot ?? executionDirectory.path,
       } satisfies Omit<WorkspaceStateOptions, "builtInSources">;
-      const wsLayer = makeWorkspaceProgramLayer(resolved);
       const scopedRoutes = Option.match(yield* Effect.serviceOption(ScopedRoutes), {
         onNone: (): ReadonlySet<string> => new Set(),
         onSome: ({ routes }) => routes,
@@ -553,16 +569,24 @@ export const withWorkspace =
       // A workspace opened inside another shares its layer memoization, and
       // services bound to the outer location would answer for this one. Each
       // boundary builds its own.
-      return yield* Effect.scoped(
-        Layer.build(Layer.fresh(wsLayer)).pipe(
-          // Building the workspace reads its settings and state before the
-          // command runs, so a failure here is a configuration failure.
-          recordingConfigurationFailure(scopedFailure),
-          Effect.flatMap((workspaceContext) =>
-            Effect.provide(program, workspaceContext).pipe(Effect.mapError(scopedFailure)),
-          ),
-        ),
-      ).pipe(
+      const selected =
+        invalidInput === undefined
+          ? Effect.scoped(
+              Layer.build(Layer.fresh(makeWorkspaceProgramLayer(resolved))).pipe(
+                Effect.provideService(
+                  NativeRootCaptureTiming,
+                  readOnly ? "first-use" : "selection",
+                ),
+                // Building the workspace reads its settings and state before the
+                // command runs, so a failure here is a configuration failure.
+                recordingConfigurationFailure(scopedFailure),
+                Effect.flatMap((workspaceContext) =>
+                  Effect.provide(program, workspaceContext).pipe(Effect.mapError(scopedFailure)),
+                ),
+              ),
+            )
+          : Effect.fail(scopedFailure(invalidInput));
+      return yield* selected.pipe(
         Effect.ensuring(
           Effect.gen(function* () {
             const semanticProperties = yield* getCommandSemanticProperties;
@@ -606,29 +630,15 @@ export const withProjectionOutputPosture =
  * command runs from, spelled as the filesystem names it.
  */
 const resolveExecutionDirectory = (selected: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directoryError = (cause: unknown) =>
+  selectExistingWorkspaceRoot(selected).pipe(
+    Effect.mapError((cause) =>
       makeAppError({
         code: "usage",
         detail: `Could not run from the selected directory '${selected}'.`,
         cause,
-      });
-    const canonical = yield* resolveExistingNativeSpelling(selected).pipe(
-      Effect.mapError(directoryError),
-    );
-    const info = yield* fs.stat(canonical).pipe(Effect.mapError(directoryError));
-    if (info.type !== "Directory") {
-      return yield* makeAppError({
-        code: "usage",
-        detail: `Could not run from the selected directory '${selected}'.`,
-        cause: new Error("The selected path is not a directory."),
-      });
-    }
-    yield* fs.stat(`${canonical}${path.sep}.`).pipe(Effect.mapError(directoryError));
-    return { path: decodeAbsolutePathSync(canonical) };
-  });
+      }),
+    ),
+  );
 
 export const withRuntime =
   (options?: { readonly registry?: Option.Option<string> }) =>
@@ -692,6 +702,7 @@ export const withRuntime =
         Effect.provide(
           makeRegistryContextLayer(executionDirectory.path, options?.registry ?? Option.none()),
         ),
+        executionDirectory.provide,
         Effect.scoped,
         Effect.catchTag("RegistryAccessFailed", (error) => Effect.fail(failureToAppError(error))),
       );

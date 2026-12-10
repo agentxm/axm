@@ -16,6 +16,7 @@ import {
   LockfileReader,
   SettingsReader,
   WorkspaceLocation,
+  WorkspaceOperations,
   workspaceReadPhaseFor,
   WorkspaceRecords,
   type McpServerLockEntry,
@@ -23,11 +24,9 @@ import {
   computeExtensionPathsForLayout,
   acquiredPackageRelativePath,
   validateExactResolvedVersion,
-  acceptedCanonicalObservation,
   acceptedCanonicalObservationCapturing,
   acceptedCanonicalObservationPath,
   acceptedLockedResolutionRef,
-  removableAcceptedCanonicalPath,
   type CapturedManifest,
   type TreeIntegrity,
   acceptedRowKey,
@@ -47,7 +46,7 @@ import {
 import { installMcpServer } from "./install/install-operation.js";
 import {
   inspectDesiredMcpServer,
-  nativePackageReferences,
+  inspectAcceptedPackageRetirement,
 } from "@agentxm/workspace-kernel/projection";
 import {
   McpConfigIoFailed,
@@ -78,7 +77,7 @@ import {
 import { buildExternalMcpServerLockEntry } from "./lock-entry-builder.js";
 import {
   retireCanonicalDirectory,
-  sourceRefContentKey,
+  observeSourceRefContentKey,
 } from "@agentxm/workspace-kernel/acquisition";
 
 // Build lock entry from registry ref
@@ -104,6 +103,7 @@ export const McpServerManagerLive = Layer.effect(
   McpServerManager,
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;
+    const operations = yield* WorkspaceOperations;
     const settings = yield* SettingsReader;
     const lockfile = yield* LockfileReader;
     const desiredState = yield* DesiredStateReader;
@@ -172,7 +172,8 @@ export const McpServerManagerLive = Layer.effect(
             canonical.value.accepted !== undefined &&
             canonical.value.observation.status === "usable" &&
             Option.isSome(accepted) &&
-            sourceRefContentKey(accepted.value) === sourceRefContentKey(ref)
+            (yield* observeSourceRefContentKey(accepted.value)) ===
+              (yield* observeSourceRefContentKey(ref))
           )
             // Nothing is written, so the manifest this observation read is the
             // one the kept tree holds; the install selects from its decode.
@@ -338,27 +339,21 @@ export const McpServerManagerLive = Layer.effect(
         };
 
         if (retainCanonical || retainShared) return withdrawn;
-        const canonical = yield* acceptedCanonicalObservation({
-          type: "mcp-server",
-          name: target.name,
-        });
-        const serverPath = removableAcceptedCanonicalPath(canonical);
-        if (Option.isSome(serverPath)) {
-          const retained = yield* nativePackageReferences({
-            workspaceRoot: baseDir,
-            nativeDirectoryInputs: location.nativeDirectoryInputs,
-            scope: location.scope,
-            packageRoot: serverPath.value,
-          });
+        const retirement = yield* operations.prepare(
+          "observations",
+          inspectAcceptedPackageRetirement(target),
+        );
+        if (Option.isSome(retirement)) {
+          const { directory, references: retained } = retirement.value;
           if (retained.length > 0)
             return yield* new McpConfigInvalid({
               detail: `Cannot remove MCP package while native registrations still reference it at ${retained.join(", ")}. Remove those exact registrations explicitly, then retry uninstall.`,
             });
-          yield* retireCanonicalDirectory(serverPath.value).pipe(
+          yield* retireCanonicalDirectory(directory).pipe(
             Effect.mapError(
               (cause) =>
                 new McpConfigIoFailed({
-                  detail: `Failed to remove MCP server package: ${serverPath.value}`,
+                  detail: `Failed to remove MCP server package: ${directory}`,
                   cause,
                 }),
             ),

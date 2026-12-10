@@ -1,7 +1,12 @@
 // The artifact a unit planned settled reports, for each type it settles. It
 // is kind-neutral: the canonical package path, never a native target, and no
 // file count, so no tree is read to describe a unit that changes nothing.
+import * as fs from "node:fs";
+import { Hash } from "node:crypto";
+import { vi } from "vitest";
 import * as nodePath from "node:path";
+import * as Tracer from "effect/Tracer";
+import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
 import * as Effect from "effect/Effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
@@ -16,7 +21,7 @@ import {
   makeInstallWorld,
 } from "../../testing/install-world.js";
 import { makeGitSkillRepository } from "../../testing/git-repositories.js";
-import { configuredUpdateRequest } from "./test-helpers.js";
+import { applyUpdateAcceptingExecutionChanges, configuredUpdateRequest } from "./test-helpers.js";
 import { UpdateExtensions } from "./update-extensions.js";
 
 const TYPES = ["skill", "subagent", "rule", "hook", "knowledge"] as const;
@@ -148,4 +153,150 @@ it.effect(
       );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   120_000,
+);
+
+it.effect(
+  "a settled Hook update verifies a newly linked native reader before reporting convergence",
+  () =>
+    Effect.gen(function* () {
+      const world = yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          makeInstallWorld({ settings: { agents: ["claude-code", "gemini-cli"] } }),
+        ),
+        (world) => Effect.sync(world.cleanup),
+      );
+      const { registry, workspace } = world;
+      const manifest = {
+        owner: "@acme",
+        name: "steady",
+        type: "hook",
+        version: "1.0.0",
+        description: "Audit tool calls.",
+        implementations: [
+          ["claude-code", "PreToolUse"],
+          ["gemini-cli", "BeforeTool"],
+        ].map(([protocol, event]) => ({
+          id: protocol,
+          protocol,
+          bindings: [
+            {
+              id: "audit",
+              event,
+              handler: { type: "command", runtime: "bash", entrypoint: "src/hook.sh" },
+            },
+          ],
+        })),
+      };
+      registry.writeHook("steady", [
+        { version: "1.0.0", files: { "hook.json": JSON.stringify(manifest) } },
+      ]);
+      yield* workspace.provide(
+        Effect.gen(function* () {
+          const installed = yield* applyInstallAcceptingExecutionChanges(
+            installRequest({
+              type: "hook",
+              subject: { kind: "source", source: "@acme/hooks/steady" },
+            }),
+          );
+          expect(deriveOperationOutcome(installed)).toBe("applied");
+          const native = nodePath.join(workspace.root, ".claude", "settings.json");
+          const other = nodePath.join(workspace.root, ".gemini", "settings.json");
+          const before = fs.readFileSync(native, "utf8");
+          const update = applyUpdateAcceptingExecutionChanges(
+            configuredUpdateRequest({ type: "hook" }),
+          );
+          const good = yield* update;
+          if (good._tag !== "Resolved")
+            return expect.fail("Expected the settled Hook to be selected");
+          expect(good.resolution.units).toEqual([expect.objectContaining({ state: "unchanged" })]);
+          expect(good.resolution.failure).toBeUndefined();
+          let linked = false;
+          const tracer = Tracer.make({
+            span(options) {
+              const span = new Tracer.NativeSpan(options);
+              if (!linked && span.name === "axm.verify.configured-agent-outcomes") {
+                fs.renameSync(other, other + ".saved");
+                fs.symlinkSync(native, other);
+                linked = true;
+              }
+              return span;
+            },
+          });
+          const outcome = yield* update.pipe(
+            Effect.withTracer(tracer),
+            Effect.withTracerEnabled(true),
+          );
+          if (outcome._tag !== "Resolved")
+            return expect.fail("Expected the settled Hook to be verified");
+          expect(linked).toBe(true);
+          expect(deriveOperationOutcome(outcome.resolution)).toBe("failed");
+          expect(fs.readFileSync(native, "utf8")).toBe(before);
+          expect(fs.readlinkSync(other)).toBe(native);
+        }),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  "a settled Hook compares the current canonical executable again before declaring its configured outcome",
+  () =>
+    Effect.gen(function* () {
+      const world = yield* Effect.acquireRelease(
+        Effect.sync(() => makeInstallWorld({ settings: { agents: ["claude-code"] } })),
+        (value) => Effect.sync(value.cleanup),
+      );
+      world.registry.writeHook("steady", [{ version: "1.0.0" }]);
+      yield* world.workspace.provide(
+        Effect.gen(function* () {
+          const installed = yield* applyInstallAcceptingExecutionChanges(
+            installRequest({
+              type: "hook",
+              subject: { kind: "source", source: "@acme/hooks/steady" },
+            }),
+          );
+          expect(deriveOperationOutcome(installed)).toBe("applied");
+          const script = nodePath.join(
+            world.workspace.root,
+            fileRegistryPackagePath(world.registry, "hooks", "steady"),
+            "src",
+            "hook.sh",
+          );
+          const original = fs.readFileSync(script);
+          const changed = Buffer.from(original);
+          changed[changed.length - 1] = changed.at(-1) === 10 ? 32 : 10;
+          const hashes = yield* Effect.acquireRelease(
+            Effect.sync(() => vi.spyOn(Hash.prototype, "update")),
+            (spy) => Effect.sync(() => spy.mockRestore()),
+          );
+          const same = (value: unknown, bytes: Buffer) =>
+            value instanceof Uint8Array && Buffer.compare(value, bytes) === 0;
+          const count = (bytes: Buffer) =>
+            hashes.mock.calls.filter(([part]) => same(part, bytes)).length;
+          let capturedBeforeOutcome: number | undefined;
+          const tracer = Tracer.make({
+            span(options) {
+              const span = new Tracer.NativeSpan(options);
+              if (
+                capturedBeforeOutcome === undefined &&
+                span.name === "axm.verify.configured-agent-outcomes"
+              ) {
+                capturedBeforeOutcome = count(original);
+                const previous = fs.statSync(script);
+                fs.writeFileSync(script, changed);
+                fs.utimesSync(script, previous.atime, previous.mtime);
+              }
+              return span;
+            },
+          });
+          const resolved = yield* applyUpdateAcceptingExecutionChanges(
+            configuredUpdateRequest({ type: "hook" }),
+          ).pipe(Effect.withTracer(tracer), Effect.withTracerEnabled(true));
+          if (resolved._tag !== "Resolved") return expect.fail("Expected the settled Hook outcome");
+          expect(capturedBeforeOutcome).toBeGreaterThan(0);
+          expect(count(changed)).toBeGreaterThan(0);
+          expect(deriveOperationOutcome(resolved.resolution)).toBe("failed");
+          expect(fs.readFileSync(script)).toEqual(changed);
+        }),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

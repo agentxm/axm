@@ -4,6 +4,7 @@ import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Predicate from "effect/Predicate";
 import { parse as parseToml } from "smol-toml";
@@ -12,6 +13,8 @@ import {
   SubagentNativeNameSchema,
   type SubagentManifest,
 } from "@agentxm/extension-model/unstable/subagents/manifest-schema";
+import { readManifestJsonSyntax } from "./syntax.js";
+import type { ParsedManifestSource } from "../packaging/manifest-file.js";
 import { parseFrontmatterEffect } from "./frontmatter.js";
 import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
 
@@ -329,6 +332,8 @@ export const resolveSubagentPackage = <E, R>(args: {
 /** Read regular source files only after resolving them inside the owning package. */
 export const loadSubagentPackage = (
   packageRoot: string,
+  parsedSource?: ParsedManifestSource,
+  observedText?: (absolutePath: string) => Option.Option<string>,
 ): Effect.Effect<DecodedSubagentPackage, SubagentContentError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -372,7 +377,10 @@ export const loadSubagentPackage = (
             detail: `Source "${source}" must be a regular file.`,
           });
         }
-        return yield* fs.readFileString(realSource);
+        const observed = observedText?.(realSource);
+        return observed !== undefined && Option.isSome(observed)
+          ? observed.value
+          : yield* fs.readFileString(realSource);
       }).pipe(
         Effect.mapError((cause) =>
           cause instanceof SubagentContentError
@@ -391,16 +399,22 @@ export const loadSubagentPackage = (
         const read = readSources.get(source);
         return read === undefined ? readContainedFile(source) : Effect.succeed(read);
       });
-    const manifestSource = yield* readFile(manifestFilenameForType("subagent"));
-    const manifest: unknown = yield* Effect.try({
-      try: (): unknown => JSON.parse(manifestSource),
-      catch: () =>
-        new SubagentContentError({
-          reason: "manifest-invalid",
-          source: manifestFilenameForType("subagent"),
-          detail: "Subagent manifest must contain valid JSON.",
-        }),
-    });
+    const filename = manifestFilenameForType("subagent");
+    const manifestSource = yield* readFile(filename);
+    const manifest =
+      parsedSource?.path === path.join(packageRoot, filename) &&
+      parsedSource.text === manifestSource
+        ? parsedSource.raw
+        : yield* readManifestJsonSyntax(manifestSource, path.join(packageRoot, filename)).pipe(
+            Effect.mapError(
+              () =>
+                new SubagentContentError({
+                  reason: "manifest-invalid",
+                  source: filename,
+                  detail: "Subagent manifest must contain valid JSON.",
+                }),
+            ),
+          );
     return yield* readSubagentPackage({ manifest, readFile });
   });
 

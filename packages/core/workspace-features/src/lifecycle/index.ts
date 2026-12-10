@@ -25,7 +25,6 @@ export {
   InstallExtensions,
   type InstallExtensionsCandidate,
   type InstallExtensionsRequest,
-  type InstallExtensionsSelection,
   type InstallExtensionSelectors,
   type InstallSubject,
   installSelectorsFor,

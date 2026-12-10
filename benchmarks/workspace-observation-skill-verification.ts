@@ -1,0 +1,429 @@
+import type { FirstWorkRow } from "./workspace-observation-first-work.js";
+
+type NativeWorkEvent = { readonly row: FirstWorkRow; readonly ordinal: number };
+const primitive = (row: FirstWorkRow) => row.operation.replace(/^promises\./u, "");
+const owner = (row: FirstWorkRow) => JSON.stringify([row.context.unit, row.context.closure]);
+const inventory = (c: FirstWorkRow["context"]) =>
+  c.owner === "axm.projection.skill-inventory" ||
+  (c.owner === "axm.projection.select-skill-entries" && c.selectingSkillEntries !== undefined);
+
+/** Actual successful native link selections on both sides of the materializer opening its accepted row. */
+const verifiedSkillLinks = (events: readonly NativeWorkEvent[]) => {
+  type Link = { result: string; ordinal: number; referent: string | undefined };
+  const published = new Map<string, Link>();
+  const observed = new Map<string, Link>();
+  const comparisons = new Map<string, number>();
+  const subjects = new Map<string, Set<string>>();
+  for (const { row, ordinal } of events) {
+    const c = row.context,
+      target = row.sources[0];
+    if (
+      !c.holder ||
+      !c.unit ||
+      !c.closure ||
+      c.nativeStatus !== "success" ||
+      row.kind !== "metadata" ||
+      row.sources.length !== 1 ||
+      !target
+    )
+      continue;
+    const unit = owner(row);
+    if (
+      target === "<workspace>/axm.lock" &&
+      primitive(row) === "stat" &&
+      c.documentUse === "compare" &&
+      c.acceptedWriter
+    ) {
+      comparisons.set(JSON.stringify([unit, c.acceptedWriter]), ordinal);
+      continue;
+    }
+    if (primitive(row) !== "readlink" || !target.startsWith("<workspace>/")) continue;
+    const key = JSON.stringify([unit, target]);
+    const witness = { result: row.result, ordinal, referent: c.nativeLinkReferent };
+    if (c.owner === "axm.publish.skill-artifact" && c.skillPlacementTarget === target)
+      published.set(key, witness);
+    const written = published.get(key);
+    if (
+      inventory(c) &&
+      written?.result === row.result &&
+      written.referent === c.nativeLinkReferent &&
+      written.ordinal < ordinal
+    )
+      observed.set(key, witness);
+    if (
+      !c.nativeVerification ||
+      !c.acceptedComparison ||
+      c.freshBoundary !== "verification" ||
+      c.scope === undefined
+    )
+      continue;
+    const checked = observed.get(key),
+      comparison = comparisons.get(JSON.stringify([unit, c.acceptedComparison]));
+    if (
+      checked?.result !== row.result ||
+      checked.referent !== c.nativeLinkReferent ||
+      comparison === undefined ||
+      !(checked.ordinal < comparison && comparison < ordinal)
+    )
+      continue;
+    const verification = JSON.stringify([unit, c.scope, c.nativeVerification]);
+    const operands = subjects.get(verification) ?? new Set<string>();
+    operands.add(target);
+    if (c.nativeLinkReferent?.startsWith("<workspace>/")) operands.add(c.nativeLinkReferent);
+    operands.add(target.slice(0, target.lastIndexOf("/")));
+    subjects.set(verification, operands);
+  }
+  const used = new Set<string>();
+  return (before: FirstWorkRow, after: FirstWorkRow, ordinal: number) => {
+    const a = before.context,
+      b = after.context,
+      op = primitive(after),
+      input = after.sources[0];
+    if (
+      !input ||
+      before.sources[0] !== input ||
+      after.kind !== "metadata" ||
+      before.kind !== "metadata" ||
+      !["realpath", "lstat", "stat", "readlink"].includes(op) ||
+      op !== primitive(before) ||
+      !inventory(a) ||
+      !a.holder ||
+      !b.holder ||
+      !b.nativeVerification ||
+      b.freshBoundary !== "verification" ||
+      b.scope === undefined ||
+      a.scope === b.scope ||
+      owner(before) !== owner(after) ||
+      a.nativeStatus !== "success" ||
+      b.nativeStatus !== "success"
+    )
+      return false;
+    const verification = JSON.stringify([owner(after), b.scope, b.nativeVerification]);
+    const check = JSON.stringify([verification, input, after.operation]);
+    const comparedAt = comparisons.get(JSON.stringify([owner(after), b.acceptedComparison]));
+    if (
+      !subjects.get(verification)?.has(input) ||
+      used.has(check) ||
+      comparedAt === undefined ||
+      !(before.ordinals ?? []).some((at) => at < comparedAt) ||
+      (before.ordinals ?? []).some((at) => at >= comparedAt && at < ordinal) ||
+      ordinal <= comparedAt
+    )
+      return false;
+    used.add(check);
+    return true;
+  };
+};
+
+/** A first, unstamped lookup cannot vouch for a later versioned census. */
+const confirmedNativeLinkCensuses = (events: readonly NativeWorkEvent[]) => {
+  type Stamp = { row: FirstWorkRow; ordinal: number };
+  const before = new Map<string, Stamp>();
+  const brackets = new Map<string, Array<readonly [number, number]>>();
+  const key = (row: FirstWorkRow, directory: string) => JSON.stringify([owner(row), directory]);
+  for (const { row, ordinal } of events) {
+    const c = row.context;
+    if (
+      row.kind !== "metadata" ||
+      primitive(row) !== "stat" ||
+      row.sources.length !== 1 ||
+      row.sources[0] !== row.input ||
+      !c.holder ||
+      !c.unit ||
+      !c.closure ||
+      c.nativeStatus !== "success" ||
+      c.directoryReads === undefined
+    )
+      continue;
+    const k = key(row, row.input);
+    if (c.contentGuard === "before-list") before.set(k, { ordinal, row });
+    if (c.contentGuard !== "after-list") continue;
+    const start = before.get(k);
+    before.delete(k);
+    if (
+      !start ||
+      start.row.options !== row.options ||
+      start.row.result !== row.result ||
+      start.row.context.directoryReads === undefined ||
+      c.directoryReads !== start.row.context.directoryReads + 1
+    )
+      continue;
+    const saved = brackets.get(k) ?? [];
+    saved.push([start.ordinal, ordinal]);
+    brackets.set(k, saved);
+  }
+  const consumed = new Set<string>();
+  return (prior: FirstWorkRow, current: FirstWorkRow, ordinal: number) => {
+    const a = prior.context,
+      b = current.context;
+    if (
+      a.linkCensus?.stage !== "first" ||
+      b.linkCensus?.stage !== "capture" ||
+      a.linkCensus.id === b.linkCensus.id ||
+      !a.listedNativeLink ||
+      !b.listedNativeLink ||
+      !a.holder ||
+      !b.holder ||
+      !a.unit ||
+      !b.unit ||
+      a.unit === b.unit ||
+      !a.closure ||
+      !b.closure ||
+      a.closure === b.closure ||
+      a.nativeStatus !== "success" ||
+      b.nativeStatus !== "success" ||
+      !a.nativeLinkReferent ||
+      a.nativeLinkReferent !== b.nativeLinkReferent ||
+      prior.kind !== "metadata" ||
+      current.kind !== "metadata" ||
+      prior.sources.length !== 1 ||
+      prior.sources[0] !== prior.input ||
+      current.sources.length !== 1 ||
+      current.sources[0] !== current.input ||
+      primitive(prior) !== "readlink" ||
+      primitive(current) !== "readlink" ||
+      !current.input.startsWith("<workspace>/") ||
+      prior.input !== current.input ||
+      prior.result !== current.result ||
+      prior.ordinals?.length !== 1 ||
+      current.ordinals?.length !== 1 ||
+      current.ordinals[0] !== ordinal
+    )
+      return false;
+    const initial = prior.ordinals[0];
+    if (initial === undefined) return false;
+    const directory = current.input.slice(0, current.input.lastIndexOf("/"));
+    const confirmed = brackets.get(key(current, directory));
+    const subject = JSON.stringify([b.linkCensus.id, current.input]);
+    if (
+      consumed.has(subject) ||
+      !confirmed?.some(([from, to]) => initial < from && from < ordinal && ordinal < to)
+    )
+      return false;
+    consumed.add(subject);
+    return true;
+  };
+};
+
+/** The materializer chooses each output, then inventory determines ownership after
+ * every placement. Match a proved native link and its live followed status at
+ * both decisions. A repeated syscall within either decision adds no evidence. */
+const placedLinkSelections = (events: readonly NativeWorkEvent[]) => {
+  const groups = new Map<string, { placement: NativeWorkEvent[]; inventory: NativeWorkEvent[] }>();
+  for (const event of events) {
+    const { row } = event;
+    const c = row.context;
+    if (
+      row.kind !== "metadata" ||
+      !c.holder ||
+      !c.unit ||
+      c.unit !== c.closure ||
+      row.sources.length !== 1 ||
+      row.sources[0] !== row.input ||
+      !row.input.startsWith("<workspace>/") ||
+      !["lstat", "readlink", "stat"].includes(primitive(row))
+    )
+      continue;
+    const placed = c.owner === "axm.publish.skill-artifact" && c.skillPlacementTarget === row.input;
+    const chosen = c.owner === "axm.projection.select-skill-entries" && c.selectingSkillEntries;
+    if (!placed && !chosen) continue;
+    const key = JSON.stringify([c.unit, row.input]);
+    const group = groups.get(key) ?? { placement: [], inventory: [] };
+    (placed ? group.placement : group.inventory).push(event);
+    groups.set(key, group);
+  }
+  const pairs = new Map<number, number>();
+  for (const { placement, inventory } of groups.values()) {
+    const [priorStatus, priorLink, priorTarget] = placement;
+    const [status, link, target] = inventory;
+    if (
+      placement.length !== 3 ||
+      inventory.length !== 3 ||
+      !priorStatus ||
+      !priorLink ||
+      !priorTarget ||
+      !status ||
+      !link ||
+      !target ||
+      priorTarget.ordinal >= status.ordinal ||
+      !status.row.context.selectedEntryIsLink ||
+      !link.row.context.nativeLinkReferent?.startsWith("<workspace>/") ||
+      link.row.context.nativeLinkReferent !== priorLink.row.context.nativeLinkReferent ||
+      inventory.some(
+        ({ row }) => row.context.selectingSkillEntries !== status.row.context.selectingSkillEntries,
+      ) ||
+      ![priorStatus, status].every(({ row }) => primitive(row) === "lstat") ||
+      ![priorLink, link].every(({ row }) => primitive(row) === "readlink") ||
+      ![priorTarget, target].every(({ row }) => primitive(row) === "stat")
+    )
+      continue;
+    const decisions = [
+      [priorStatus, status],
+      [priorLink, link],
+      [priorTarget, target],
+    ] as const;
+    if (
+      !decisions.every(
+        ([a, b]) =>
+          a.row.count === 1 &&
+          b.row.count === 1 &&
+          a.row.context.nativeStatus === "success" &&
+          b.row.context.nativeStatus === "success" &&
+          a.row.operation === b.row.operation &&
+          a.row.options === b.row.options &&
+          a.row.result === b.row.result,
+      )
+    )
+      continue;
+    for (const [a, b] of decisions) pairs.set(b.ordinal, a.ordinal);
+  }
+  return pairs;
+};
+
+/** Current owned links and a shared competing source have different physical checks. */
+const selectedNativeSkillChecks = (events: readonly NativeWorkEvent[]) => {
+  type Sample = { ordinal: number; row: FirstWorkRow };
+  const parent = (file: string) => file.slice(0, file.lastIndexOf("/"));
+  const key = (scope: string, target: string) => JSON.stringify([scope, target]);
+  const known = new Map<string, Map<string, Set<string>>>();
+  const saved = new Map<string, { stamp: string; options: string; referents: Set<string> }>();
+  const opened = new Map<string, Sample>();
+  const placed = new Map<string, Map<string, string>>();
+  const selected = new Set<string>();
+  const fileSelections = new Set<number>();
+  const outsideSelections = new Map<number, string>();
+  for (const { row, ordinal } of events) {
+    const c = row.context;
+    if (
+      row.kind !== "metadata" ||
+      !c.holder ||
+      !c.unit ||
+      !c.closure ||
+      !row.input.startsWith("<workspace>/") ||
+      row.sources.length !== 1 ||
+      row.sources[0] !== row.input
+    )
+      continue;
+    const scope = owner(row);
+    const op = primitive(row);
+    if (op === "lstat" && c.inspectedCompetingSkill && c.nativeStatus === "ENOENT") {
+      const directories = known.get(scope);
+      const requested = new Set(placed.get(scope)?.values());
+      if (
+        directories &&
+        requested.size === 1 &&
+        !requested.has(row.input) &&
+        [...directories.values()].filter((referents) => referents.has(row.input)).length >= 2
+      )
+        for (const source of requested) outsideSelections.set(ordinal, source);
+      continue;
+    }
+    if (c.nativeStatus !== "success") continue;
+    if (op === "lstat" && c.selectingSkillEntries && c.selectedEntryIsLink)
+      selected.add(key(c.selectingSkillEntries, row.input));
+    if (op === "readlink" && c.nativeLinkReferent) {
+      if (c.skillPlacementTarget === row.input) {
+        const choices = placed.get(scope) ?? new Map<string, string>();
+        choices.set(row.input, c.nativeLinkReferent);
+        placed.set(scope, choices);
+      }
+      if (
+        c.selectingSkillEntries &&
+        selected.has(key(c.selectingSkillEntries, row.input)) &&
+        placed.get(scope)?.get(row.input) === c.nativeLinkReferent
+      )
+        fileSelections.add(ordinal);
+      if (c.linkCensus && c.listedNativeLink) {
+        const directory = parent(row.input);
+        const groups = known.get(scope) ?? new Map<string, Set<string>>();
+        const values = groups.get(directory) ?? new Set<string>();
+        values.add(c.nativeLinkReferent);
+        groups.set(directory, values);
+        known.set(scope, groups);
+      }
+    }
+    if (op !== "stat" || c.directoryReads === undefined || !c.contentGuard) continue;
+    const directory = row.input,
+      witness = key(scope, directory);
+    if (c.contentGuard === "before-list") {
+      opened.set(witness, { row, ordinal });
+      const previous = saved.get(directory);
+      const groups = known.get(scope) ?? new Map<string, Set<string>>();
+      groups.set(
+        directory,
+        previous?.stamp === row.result && previous.options === row.options
+          ? new Set(previous.referents)
+          : new Set(),
+      );
+      known.set(scope, groups);
+    } else if (c.contentGuard === "after-list") {
+      const before = opened.get(witness);
+      opened.delete(witness);
+      saved.delete(directory);
+      const values = known.get(scope)?.get(directory);
+      if (
+        before &&
+        before.row.options === row.options &&
+        before.row.result === row.result &&
+        before.row.context.directoryReads !== undefined &&
+        c.directoryReads === before.row.context.directoryReads + 1 &&
+        values?.size
+      )
+        saved.set(directory, {
+          stamp: row.result,
+          options: row.options,
+          referents: new Set(values),
+        });
+    }
+  }
+  const placedLinks = placedLinkSelections(events);
+  const used = new Set<number>();
+  return (prior: FirstWorkRow, row: FirstWorkRow, ordinal: number) => {
+    const start = prior.ordinals?.length === 1 ? prior.ordinals[0] : undefined;
+    if (
+      start === undefined ||
+      start >= ordinal ||
+      used.has(ordinal) ||
+      row.ordinals?.length !== 1 ||
+      row.ordinals[0] !== ordinal ||
+      prior.input !== row.input ||
+      prior.operation !== row.operation ||
+      prior.result !== row.result
+    )
+      return undefined;
+    if (placedLinks.get(ordinal) === start) {
+      used.add(ordinal);
+      return "reopened-the-placed-native-link-for-current-ownership-inspection";
+    }
+    if (
+      outsideSelections.has(start) &&
+      outsideSelections.has(ordinal) &&
+      outsideSelections.get(start) !== outsideSelections.get(ordinal) &&
+      prior.context.unit !== row.context.unit &&
+      prior.context.closure !== row.context.closure
+    ) {
+      used.add(ordinal);
+      return "inspected-the-shared-competing-native-source-for-a-different-materialized-skill";
+    }
+    if (
+      fileSelections.has(ordinal) &&
+      prior.sources.length === 1 &&
+      prior.sources[0] === prior.input &&
+      prior.context.linkCensus &&
+      prior.context.listedNativeLink &&
+      prior.context.nativeStatus === "success" &&
+      prior.context.nativeLinkReferent === row.context.nativeLinkReferent &&
+      owner(prior) === owner(row)
+    ) {
+      used.add(ordinal);
+      return "rechecked-the-selected-native-symlink-after-its-directory-entry-was-enumerated";
+    }
+    return undefined;
+  };
+};
+
+export const nativeSkillWorkEvidence = (events: ReadonlyArray<NativeWorkEvent>) => ({
+  closure: verifiedSkillLinks(events),
+  census: confirmedNativeLinkCensuses(events),
+  selection: selectedNativeSkillChecks(events),
+});

@@ -23,6 +23,32 @@ describe("ImportNativeExtension", () => {
   });
 
   it.effect(
+    "refuses the sealed import when another writer changes the selected native MCP connection",
+    () =>
+      Effect.gen(function* () {
+        const created = makeAuthoringWorkspace({ owner: "@acme", agents: ["claude-code"] });
+        cleanups.push(created.cleanup);
+        writeNativeRemoteMcp(created);
+        yield* Effect.gen(function* () {
+          const candidate = yield* ImportNativeExtension.prepare({
+            type: "mcp-server",
+            target: "@acme/mcps/context",
+            enable: false,
+            nonInteractive: true,
+            discovery: nativeMcpDiscovery(created),
+          });
+          const before = created.read(".mcp.json");
+          expect(before).toContain("review-team");
+          created.write(".mcp.json", String(before).replace("review-team", "edited-team"));
+          const afterEdit = created.snapshot();
+          const result = yield* ImportNativeExtension.previewOrApply(candidate, applyExecution);
+          expect(result.blocking?.class).toBe("stale-candidate");
+          expect(created.snapshot()).toEqual(afterEdit);
+        }).pipe(Effect.scoped, Effect.provide(authoringWorkspaceLayer(created)));
+      }),
+  );
+
+  it.effect(
     "restores an authored MCP package and its new parent after a late native write failure",
     () =>
       Effect.gen(function* () {

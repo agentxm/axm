@@ -31,11 +31,11 @@ import {
   type ResolvedInstructionsConfig,
 } from "./instructions.js";
 import { reconcileInstructions } from "./reconciliation.js";
-import { WorkspaceReadTest } from "../../workspace-state/testing.js";
-import { ProjectionRowsTest } from "../../workspace-state/testing.js";
+import { ProjectionRowsTest, WorkspaceReadTest } from "../../workspace-state/testing.js";
 import {
   AcceptedResolutionWriter,
   LockfileReader,
+  type WorkspaceOperations,
   type ProjectionRowChange,
 } from "../../workspace-state/index.js";
 
@@ -86,6 +86,7 @@ describe("agent instructions", () => {
       A,
       E,
       | NodeServices.NodeServices
+      | WorkspaceOperations
       | NativeEntryRemoval
       | NativeWriteAuthority
       | AcceptedResolutionWriter
@@ -97,7 +98,8 @@ describe("agent instructions", () => {
         Layer.mergeAll(
           NativeWriteAuthorityPermissive,
           NativePlatformTest,
-          CanonicalNativePathLive,
+          Layer.provide(CanonicalNativePathLive, NodeServices.layer),
+          WorkspaceReadTest({ baseDir: tempDir }),
           ProjectionRowsTest(),
         ),
       ),
@@ -899,7 +901,7 @@ describe("instruction projection admission boundaries", () => {
           Layer.mergeAll(
             NativeWriteAuthorityPermissive,
             NativePlatformTest,
-            CanonicalNativePathLive,
+            Layer.provide(CanonicalNativePathLive, NodeServices.layer),
           ),
         ),
       );
@@ -976,6 +978,32 @@ describe("instruction projection admission boundaries", () => {
         expect(recording.contentReads(ws.source)).toBe(0);
       }),
     ),
+  );
+
+  it.effect(
+    "admits the source of the first missing alias once and publishes those exact bytes",
+    () =>
+      recorded(
+        Effect.gen(function* () {
+          const ws = yield* workspace({});
+          const recorder = yield* FileSystemRecorder;
+          const snapshot = yield* observeAt(ws.root, {
+            configuredAgents: ["claude-code"],
+            symlinkSupported: false,
+          });
+          recorder.reset();
+          const applied = yield* applyInstructionProjection({
+            workspaceRoot: ws.root,
+            config: TRACKED,
+            snapshot,
+            dryRun: false,
+          });
+          const alias = path.join(ws.root, "CLAUDE.md");
+          expect(applied.written).toContain(alias);
+          expect(recorder.contentReads(ws.source)).toBe(1);
+          expect(fs.readFileSync(alias, "utf8")).toBe("# Workspace\n");
+        }),
+      ),
   );
 
   it.effect("refuses a source edited after observation before publishing anything", () =>
@@ -1262,25 +1290,25 @@ describe("instruction projection admission boundaries", () => {
       yield* host.writeFileString(at("docs", "AGENTS.md"), "# Docs\n");
       yield* host.writeFileString(path.join(outside, "AGENTS.md"), "# Outside\n");
       yield* host.symlink(outside, at("linked"));
-      const snapshot = yield* recordedOver(ReparsePointListings(new Set([at("docs")])))(
-        Effect.gen(function* () {
-          const recording = yield* FileSystemRecorder;
-          recording.reset();
-          const observed = yield* observeAt(root, {
-            configuredAgents: ["claude-code"],
-            symlinkSupported: true,
-          });
-          // One `lstat` decides each entry the listing reports as a link: the
-          // reparse-point directory is listed, the real link is not.
-          expect(recording.calls({ path: at("docs"), method: "lstat" })).toHaveLength(1);
-          expect(
-            recording.calls({ path: at("docs"), method: "readDirectoryEntries" }),
-          ).toHaveLength(1);
-          expect(recording.counts(at("linked"))).toEqual({ lstat: 1 });
-          return observed;
-        }),
-      );
-      expect([...snapshot.status.roots].sort()).toEqual([at("docs"), root].sort());
+      const observe = Effect.gen(function* () {
+        const recording = yield* FileSystemRecorder;
+        recording.reset();
+        const snapshot = yield* observeAt(root, {
+          configuredAgents: ["claude-code"],
+          symlinkSupported: true,
+        });
+        expect(recording.calls({ path: at("docs"), method: "readDirectoryEntries" })).toHaveLength(
+          1,
+        );
+        expect(recording.counts(at("linked"))).toEqual({ lstat: 1 });
+        expect([...snapshot.status.roots].sort()).toEqual([at("docs"), root].sort());
+        return recording.calls({ path: at("docs"), method: "lstat" }).length;
+      });
+      const ordinary = yield* recorded(observe);
+      const reparse = yield* recordedOver(ReparsePointListings(new Set([at("docs")])))(observe);
+      // Both projections admit the directory's own instruction file. Only a link
+      // dirent requires the extra lstat to decide whether discovery may enter it.
+      expect(reparse).toBe(ordinary + 1);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
   );
 });

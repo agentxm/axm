@@ -7,6 +7,8 @@
  */
 
 import { withoutLocalGitEnvironment } from "@agentxm/host-primitives";
+import * as Effect from "effect/Effect";
+import { makeWorkspaceValueObservation } from "../operations/index.js";
 import { createHash } from "node:crypto";
 
 /** Transport context with repository selectors removed; fingerprint this same environment. */
@@ -15,13 +17,20 @@ export const inheritedGitEnvironment = () =>
   withoutLocalGitEnvironment(process.env, { preserveCommandConfig: true });
 
 /** Distinguish source reads under different inherited transport or credential contexts. */
-export const gitTransportContextFingerprint = (): string =>
-  createHash("sha256")
-    .update(
-      JSON.stringify(
-        Object.entries(inheritedGitEnvironment()).sort(([left], [right]) =>
-          left.localeCompare(right),
-        ),
-      ),
-    )
-    .digest("hex");
+const serializeTransport = () =>
+  JSON.stringify(
+    Object.entries(inheritedGitEnvironment()).sort(([left], [right]) => left.localeCompare(right)),
+  );
+const fingerprint = (serialized: string) => createHash("sha256").update(serialized).digest("hex");
+export const gitTransportContextFingerprint = () => fingerprint(serializeTransport());
+
+const transportFingerprint = makeWorkspaceValueObservation<string>("selected-live-input");
+
+/** Re-read the inherited authority on demand. Only the same complete input can share a digest. */
+export const selectedGitTransportFingerprint = Effect.suspend(() => {
+  const input = serializeTransport();
+  return transportFingerprint(
+    input,
+    Effect.sync(() => fingerprint(input)),
+  );
+});

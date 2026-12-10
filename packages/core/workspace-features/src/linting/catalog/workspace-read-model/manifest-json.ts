@@ -1,3 +1,4 @@
+import { readManifestJsonSyntax } from "@agentxm/extension-content";
 /**
  * Manifest JSON reader for workspace lint projections.
  *
@@ -11,7 +12,6 @@
 
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 import {
   type ExtensionFileAccessor,
   makeManifestJsonParseFailure,
@@ -40,7 +40,7 @@ export const readManifestJsonCapture = (
     }
 
     const raw = decoder.decode(bytes);
-    const json = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(raw).pipe(
+    const json = yield* readManifestJsonSyntax(raw).pipe(
       Effect.catch(() => Effect.succeed(makeManifestJsonParseFailure(filename))),
     );
     return { json, text: Option.some(raw) };

@@ -12,6 +12,49 @@ import * as Scope from "effect/Scope";
 import { makeBoundaryClaims } from "./boundary-claims.js";
 
 describe("physical boundary admission timing", () => {
+  it.effect(
+    "checks a repeated claim without publishing the same table and detects lost ownership",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath));
+        const owner = path.join(root, "owner");
+        const namespace = path.join(root, "runtime");
+        const table = path.join(namespace, "active.json");
+        let publications = 0;
+        const counted = FileSystem.make({
+          ...fs,
+          rename: (from, to) =>
+            fs.rename(from, to).pipe(
+              Effect.tap(() =>
+                Effect.sync(() => {
+                  if (to === table) publications++;
+                }),
+              ),
+            ),
+        });
+        yield* Effect.gen(function* () {
+          const claims = yield* makeBoundaryClaims(owner, namespace);
+          const first = path.join(owner, "first");
+          const second = path.join(owner, "second");
+          const initial = publications;
+          yield* claims.claim([first]);
+          expect(publications - initial).toBe(1);
+          yield* claims.claim([first]);
+          expect(publications - initial).toBe(1);
+          yield* claims.claim([first, second]);
+          expect(publications - initial).toBe(2);
+          expect(yield* fs.readFileString(table)).toContain(second);
+          yield* fs.writeFileString(table, "[]");
+          const lost = yield* claims.claim([second]).pipe(Effect.flip);
+          expect(lost.cause).toBe("boundary-claim-ownership-lost");
+          expect(yield* fs.readFileString(table)).toBe("[]");
+          expect(publications - initial).toBe(2);
+        }).pipe(Effect.scoped, Effect.provideService(FileSystem.FileSystem, counted));
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
   it.effect("refuses a redirected namespace ancestor before creating external descendants", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

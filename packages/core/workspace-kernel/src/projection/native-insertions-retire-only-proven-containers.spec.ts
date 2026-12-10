@@ -1,3 +1,6 @@
+import { runWorkspaceTransaction } from "../settlement/testing.js";
+import { readFileStringIfPresent } from "@agentxm/host-primitives";
+
 import { NativePlatformTest } from "../locations/testing.js";
 import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
@@ -7,10 +10,14 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
-import { NativeWriteAuthority } from "../agent-adapters/index.js";
+import {
+  NativeWriteAuthority,
+  prepareNativeFileWrite,
+  prepareNativeParentDirectories,
+} from "../agent-adapters/index.js";
 import { readContainerReceipts } from "../locations/index.js";
 import { WorkspaceFileWriteLocksLive } from "../settlement/live.js";
-import { runWorkspaceTransaction } from "../settlement/index.js";
+
 import { WorkspaceTransactionScopeTest } from "../settlement/testing.js";
 import { WorkspaceReadTest } from "../workspace-state/testing.js";
 import { NativeWriteAuthorityLive } from "./live.js";
@@ -39,6 +46,364 @@ const authorityLayer = (root: string) =>
   );
 
 describe("native insertion receipts", () => {
+  it.effect(
+    "an admitted child needs no second ancestor walk when its parent exists and a later nested workspace is refused",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const ancestor = path.join(root, "packages");
+        const parent = path.join(ancestor, "rules");
+        const marker = path.join(ancestor, "axm.json");
+        const leaf = path.join(parent, "example");
+        yield* fs.makeDirectory(parent, { recursive: true });
+        const probes: string[] = [];
+        const counted = FileSystem.make({
+          ...fs,
+          access: (target, options) =>
+            Effect.sync(() => probes.push(target)).pipe(Effect.andThen(fs.access(target, options))),
+        });
+        yield* Effect.gen(function* () {
+          const authority = yield* NativeWriteAuthority;
+          const prepare = prepareNativeParentDirectories(authority, {
+            path: leaf,
+            unit: "example",
+            eligible: true,
+          });
+          const record = yield* prepare;
+          yield* record;
+          expect(probes.filter((target) => target === marker)).toHaveLength(1);
+          expect(yield* fs.exists(leaf)).toBe(false);
+          yield* fs.writeFileString(marker, "{}");
+          expect(yield* prepare.pipe(Effect.result)).toMatchObject({
+            _tag: "Failure",
+            failure: { _tag: "NativeWriteRefused", cause: { reason: "workspace-conflict" } },
+          });
+          expect(yield* fs.readFileString(marker)).toBe("{}");
+          expect(yield* fs.exists(leaf)).toBe(false);
+        }).pipe(
+          Effect.provide(authorityLayer(root)),
+          Effect.provideService(FileSystem.FileSystem, counted),
+        );
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+  it.effect.each([false, true])(
+    "a protected file selects its missing parent once and preserves foreign children on rollback: %s",
+    (changed) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const runtime = path.join(root, ".axm");
+        yield* fs.makeDirectory(runtime);
+        const first = path.join(root, "native");
+        const parent = path.join(first, "nested");
+        const file = path.join(parent, "output.json");
+        const foreign = path.join(parent, "outside.txt");
+        let scans = 0;
+        let started = false;
+        const observed: FileSystem.FileSystem = {
+          ...fs,
+          exists: (target) =>
+            Effect.suspend(() => {
+              if (!started && target === parent) scans++;
+              return fs.exists(target);
+            }),
+          makeDirectory: (target, options) =>
+            Effect.suspend(() => {
+              if (target === first) started = true;
+              return fs.makeDirectory(target, options);
+            }),
+        };
+        const settlement = WorkspaceTransactionScopeTest({
+          workspaceDir: runtime,
+          settingsPath: path.join(root, "axm.json"),
+          lockPath: path.join(root, "axm.lock"),
+        });
+        const outcome = yield* runWorkspaceTransaction({
+          claimDefaultTargets: false,
+          transition: Effect.gen(function* () {
+            const authority = yield* NativeWriteAuthority;
+            const created = yield* prepareNativeFileWrite(authority, file, Option.none());
+            expect(created.map((entry) => entry.physicalPath)).toEqual([first, parent]);
+            yield* fs.writeFileString(file, "owned");
+            yield* authority.record({ path: file, change: "created" });
+            if (changed) yield* fs.writeFileString(foreign, "foreign");
+            return yield* Effect.fail("publication failed");
+          }),
+          validate: () => Effect.void,
+        }).pipe(
+          Effect.provide(Layer.merge(authorityLayer(root), settlement)),
+          Effect.provideService(FileSystem.FileSystem, observed),
+          Effect.result,
+        );
+        expect(scans).toBe(1);
+        expect(outcome._tag).toBe("Failure");
+        if (changed) {
+          expect(yield* fs.readFileString(foreign)).toBe("foreign");
+          if (
+            outcome._tag === "Failure" &&
+            typeof outcome.failure !== "string" &&
+            outcome.failure._tag === "WorkspaceRestorationIncomplete" &&
+            outcome.failure.snapshotDir !== undefined
+          )
+            yield* fs.remove(outcome.failure.snapshotDir, { recursive: true, force: true });
+        } else {
+          expect(outcome).toMatchObject({ _tag: "Failure", failure: "publication failed" });
+          expect(yield* fs.exists(first)).toBe(false);
+        }
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect.each(["present", "displaced", "redirected", "appeared"] as const)(
+    "a file publication checks its selected target after journaling under the writer lock: %s",
+    (state) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const runtime = path.join(root, ".axm");
+        const parent = path.join(root, "native");
+        const previous = path.join(root, "previous");
+        const other = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const target = path.join(parent, "settings.json");
+        const external = path.join(other, "settings.json");
+        yield* fs.makeDirectory(runtime);
+        yield* fs.makeDirectory(parent);
+        if (state !== "appeared") yield* fs.writeFileString(target, "original");
+        yield* fs.writeFileString(external, "foreign");
+        const selected = WorkspaceTransactionScopeTest({
+          workspaceDir: runtime,
+          settingsPath: path.join(root, "axm.json"),
+          lockPath: path.join(root, "axm.lock"),
+        });
+        const attempted = yield* runWorkspaceTransaction({
+          claimDefaultTargets: false,
+          transition: Effect.gen(function* () {
+            const authority = yield* NativeWriteAuthority;
+            return yield* authority.withExclusiveWrite(
+              target,
+              Effect.gen(function* () {
+                const before = yield* readFileStringIfPresent(fs, target);
+                const preparing = {
+                  ...authority,
+                  protect: (...args: Parameters<typeof authority.protect>) =>
+                    authority.protect(...args).pipe(
+                      Effect.tap(() =>
+                        Effect.gen(function* () {
+                          if (state === "present") return;
+                          if (state === "appeared")
+                            return yield* fs.writeFileString(target, "new file").pipe(Effect.orDie);
+                          yield* fs.rename(parent, previous).pipe(Effect.orDie);
+                          if (state === "redirected")
+                            yield* fs.symlink(other, parent).pipe(Effect.orDie);
+                        }),
+                      ),
+                    ),
+                };
+                return yield* prepareNativeFileWrite(preparing, target, before).pipe(
+                  Effect.andThen(fs.writeFileString(target, "updated")),
+                  Effect.result,
+                );
+              }),
+            );
+          }),
+          validate: () => Effect.void,
+        }).pipe(Effect.provide(Layer.merge(authorityLayer(root), selected)));
+        expect(yield* fs.readFileString(external)).toBe("foreign");
+        if (state === "present") {
+          expect(attempted._tag).toBe("Success");
+          expect(yield* fs.readFileString(target)).toBe("updated");
+        } else {
+          expect(attempted).toMatchObject({
+            _tag: "Failure",
+            failure: { _tag: "NativeWriteRefused" },
+          });
+          if (state === "appeared") {
+            expect(yield* fs.readFileString(target)).toBe("new file");
+            return;
+          }
+          expect(yield* fs.readFileString(path.join(previous, "settings.json"))).toBe("original");
+          if (state === "displaced") expect(yield* fs.exists(parent)).toBe(false);
+          else expect(yield* fs.readLink(parent)).toBe(other);
+        }
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect.each([false, true])(
+    "a present insertion uses its existing file identity and detects the same file in a replacement parent: %s",
+    (replaced) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const parent = path.join(root, "native");
+        const target = path.join(parent, "instructions.json");
+        yield* fs.makeDirectory(parent);
+        yield* fs.writeFileString(target, "{}");
+        let parentScans = 0;
+        const port: FileSystem.FileSystem = {
+          ...fs,
+          exists: (name) =>
+            Effect.suspend(() => {
+              if (name === parent) parentScans++;
+              return fs.exists(name);
+            }),
+        };
+        yield* Effect.gen(function* () {
+          const authority = yield* NativeWriteAuthority;
+          const selected = {
+            path: target,
+            unit: "entry",
+            beforeRaw: Option.some("{}"),
+            eligible: true,
+          };
+          const capture = yield* authority.captureInsertion(selected);
+          expect(Option.isSome(capture.beforeIdentity)).toBe(true);
+          const afterRaw = '{"entry":1}';
+          yield* fs.writeFileString(target, afterRaw);
+          if (replaced) {
+            const previous = parent + "-old";
+            yield* fs.rename(parent, previous);
+            yield* fs.makeDirectory(parent);
+            yield* fs.link(path.join(previous, path.basename(target)), target);
+          }
+          const record = yield* authority
+            .recordInsertion({ capture, afterRaw, createdDirectories: [] })
+            .pipe(Effect.result);
+          expect(parentScans).toBe(0);
+          const stored = yield* readContainerReceipts(path.join(root, ".axm"));
+          if (replaced) {
+            expect(record).toMatchObject({
+              _tag: "Failure",
+              failure: { _tag: "NativeWriteRefused" },
+            });
+            expect(stored.entries).toEqual([]);
+            expect(yield* fs.readFileString(target)).toBe(afterRaw);
+          } else {
+            expect(record._tag).toBe("Success");
+            expect(stored.entries.map((entry) => entry.unit)).toContain("entry");
+          }
+        }).pipe(
+          Effect.provide(authorityLayer(root)),
+          Effect.provideService(FileSystem.FileSystem, port),
+        );
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+  it.effect.each(["unchanged", "replaced-parent", "redirected-parent"] as const)(
+    "bulk recording verifies every created directory but reads the shared native ancestor once: %s",
+    (scenario) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const first = path.join(root, "one");
+        const second = path.join(first, "two");
+        const third = path.join(second, "three");
+        const artifact = path.join(third, "four", "subject");
+        let recording = false;
+        let commonParentStats = 0;
+        const absentParent = path.dirname(artifact);
+        let parentSelections = 0;
+        let mkdirStarted = false;
+        const checked = FileSystem.make({
+          ...fs,
+          access: (file, options) =>
+            Effect.suspend(() => {
+              if (!mkdirStarted && file === absentParent) parentSelections++;
+              return fs.access(file, options);
+            }),
+          makeDirectory: (file, options) =>
+            Effect.suspend(() => {
+              mkdirStarted = true;
+              return fs.makeDirectory(file, options);
+            }),
+          stat: (file) =>
+            Effect.suspend(() => {
+              if (recording && file === first) commonParentStats++;
+              return fs.stat(file);
+            }),
+        });
+        yield* Effect.gen(function* () {
+          const authority = yield* NativeWriteAuthority;
+          const record = yield* prepareNativeParentDirectories(authority, {
+            path: artifact,
+            unit: "nested",
+            eligible: true,
+          });
+          expect(parentSelections).toBe(1);
+          yield* fs.writeFileString(artifact, "kept");
+          if (scenario !== "unchanged") {
+            const saved = second + "-original";
+            yield* fs.rename(second, saved);
+            if (scenario === "redirected-parent") yield* fs.symlink(saved, second);
+            else {
+              yield* fs.makeDirectory(second);
+              yield* fs.rename(path.join(saved, "three"), third);
+            }
+          }
+          recording = true;
+          const result = yield* record.pipe(Effect.result);
+          recording = false;
+          const stored = yield* readContainerReceipts(path.join(root, ".axm"));
+          if (scenario === "unchanged") {
+            expect(result._tag).toBe("Success");
+            expect(
+              stored.entries
+                .filter((item) => item.unit === "nested")
+                .map((item) => item.identity.physicalPath),
+            ).toEqual([first, second, third, path.dirname(artifact)]);
+            expect(commonParentStats).toBe(1);
+          } else {
+            expect(result).toMatchObject({
+              _tag: "Failure",
+              failure: { _tag: "NativeWriteRefused" },
+            });
+            expect(stored.entries.map((item) => item.unit)).not.toContain("nested");
+            expect(yield* fs.readFileString(artifact)).toBe("kept");
+          }
+        }).pipe(
+          Effect.provide(authorityLayer(root)),
+          Effect.provideService(FileSystem.FileSystem, checked),
+        );
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+  it.effect(
+    "a prepared parent receipt refuses a replacement and never owns a preexisting directory",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem,
+          path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped(),
+          parent = path.join(root, "existing");
+        yield* fs.makeDirectory(parent);
+        yield* Effect.gen(function* () {
+          const authority = yield* NativeWriteAuthority;
+          const existing = {
+            path: path.join(parent, "ordinary"),
+            unit: (physical: string) => physical,
+            eligible: true,
+          };
+          const recordExisting = yield* prepareNativeParentDirectories(authority, existing);
+          yield* fs.writeFileString(existing.path, "new leaf");
+          yield* recordExisting;
+          const child = path.join(parent, "new-directory"),
+            artifact = path.join(child, "entry");
+          const record = yield* prepareNativeParentDirectories(authority, {
+            path: artifact,
+            unit: "entry",
+            eligible: true,
+          });
+          yield* fs.rename(child, child + "-foreign");
+          yield* fs.makeDirectory(child);
+          yield* fs.writeFileString(artifact, "replacement");
+          expect(yield* Effect.flip(record)).toMatchObject({ _tag: "NativeWriteRefused" });
+          expect((yield* readContainerReceipts(path.join(root, ".axm"))).entries).toEqual([]);
+          expect(yield* fs.readFileString(artifact)).toBe("replacement");
+        }).pipe(Effect.provide(authorityLayer(root)));
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
   it.effect("retires a shared created parent when its last owned artifact withdraws", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -50,10 +415,12 @@ describe("native insertion receipts", () => {
         const first = { path: path.join(parent, "first"), unit: "first" };
         const second = { path: path.join(parent, "second"), unit: "second" };
         for (const target of [first, second]) {
-          const capture = yield* authority.captureCreatedDirectories({ ...target, eligible: true });
-          const createdDirectories = yield* authority.createParentDirectories(target.path);
+          const record = yield* prepareNativeParentDirectories(authority, {
+            ...target,
+            eligible: true,
+          });
           yield* fs.writeFileString(target.path, target.unit);
-          yield* authority.recordCreatedDirectories({ capture, createdDirectories });
+          yield* record;
         }
         yield* fs.remove(first.path);
         yield* authority.retireCreatedDirectories(first);

@@ -15,8 +15,16 @@ import {
   type SourceHash,
 } from "@agentxm/extension-model/unstable/sources/source-hash";
 
+import { makeWorkspaceObservation, makeWorkspaceValueObservation } from "../../operations/index.js";
+
+const contentHash = makeWorkspaceObservation<SourceHash, never>("documents");
 const decodeSourceHash = Schema.decodeUnknownSync(SourceHashSchema);
 
+type HashWork =
+  | "axm.hash.content"
+  | "axm.hash.desired-state"
+  | "axm.hash.targeted-update"
+  | "axm.hash.instruction-witness";
 /**
  * Compute a SHA-256 hash of arbitrary content.
  *
@@ -25,11 +33,24 @@ const decodeSourceHash = Schema.decodeUnknownSync(SourceHashSchema);
  *
  * @experimental This API is unstable and may change without notice.
  */
-export const computeSourceHash = (content: string): Effect.Effect<SourceHash> =>
-  Effect.sync(() =>
+export const computeSourceHash = (
+  content: string,
+  work: HashWork = "axm.hash.content",
+): Effect.Effect<SourceHash> => {
+  const calculate = Effect.sync(() =>
     decodeSourceHash(crypto.createHash("sha256").update(content).digest("hex")),
   ).pipe((effect) =>
-    withWork("axm.hash.content", effect, {
+    withWork(work, effect, {
       attributes: { "axm.work.count": 1, "axm.work.bytes": Buffer.byteLength(content) },
     }),
   );
+  return contentHash(content, calculate);
+};
+
+/** Keep one exact selected input and its digest for this consumer under the
+ * bound workspace authority. Physical reads and foreign ports remain independent. */
+export const makeSelectedSourceHash = (work: HashWork = "axm.hash.content") => {
+  const selected = makeWorkspaceValueObservation<SourceHash>("selected-content");
+  return (content: string, source?: string) =>
+    selected(content, computeSourceHash(content, work), source);
+};

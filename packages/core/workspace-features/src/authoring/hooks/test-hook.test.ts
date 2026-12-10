@@ -2,9 +2,18 @@ import * as nodeFs from "node:fs";
 import * as nodePath from "node:path";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { computePackageContentHash } from "@agentxm/workspace-kernel/workspace-state";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
+import {
+  computePackageContentHash,
+  workspaceQuery,
+  WorkspaceLocation,
+  hookReceiptFilename,
+} from "@agentxm/workspace-kernel/workspace-state";
 import {
   authoringWorkspaceLayer,
+  authoringWorkspaceEnvironment,
   makeAuthoringWorkspace,
 } from "../test-support/authoring-workspace.js";
 import { TestHook } from "./test-hook.js";
@@ -87,11 +96,43 @@ describe("hook fixture execution receipts", () => {
       script:
         'const fs = require("node:fs"); fs.appendFileSync("hook.json", " "); process.stdin.pipe(process.stdout);',
     });
-    return Effect.gen(function* () {
-      const failure = yield* TestHook.run({ directory: "hooks/audit" }).pipe(Effect.flip);
-      expect(failure).toMatchObject({
-        detail: "Hook execution changed package content; no current-content receipt was written",
-      });
-    }).pipe(Effect.provide(authoringWorkspaceLayer(arranged.workspace)));
+    const manifestPath = nodePath.join(arranged.root, "hook.json");
+    let manifestReads = 0;
+    const counted = Layer.effect(
+      FileSystem.FileSystem,
+      Effect.gen(function* () {
+        const platform = yield* FileSystem.FileSystem;
+        return FileSystem.make({
+          ...platform,
+          readFile: (file) =>
+            Effect.suspend(() => {
+              if (file === manifestPath) manifestReads++;
+              return platform.readFile(file);
+            }),
+        });
+      }),
+    ).pipe(Layer.provideMerge(NativePlatformTest));
+    const environment = authoringWorkspaceEnvironment(arranged.workspace, counted);
+    return workspaceQuery(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const before = yield* fs.readFileString(manifestPath);
+        expect(yield* fs.readFileString(manifestPath)).toBe(before);
+        expect(manifestReads).toBe(1);
+        const failure = yield* TestHook.run({ directory: "hooks/audit" }).pipe(Effect.flip);
+        expect(failure).toMatchObject({
+          detail: "Hook execution changed package content; no current-content receipt was written",
+        });
+        // One manifest for admission, one independent hash after the child process.
+        expect(manifestReads).toBe(3);
+        expect(yield* fs.readFileString(manifestPath)).toBe(before + " ");
+        const location = yield* WorkspaceLocation;
+        expect(
+          nodeFs.existsSync(
+            nodePath.join(location.runtimeDir, "hook-tests", hookReceiptFilename(arranged.root)),
+          ),
+        ).toBe(false);
+      }),
+    ).pipe(Effect.provide(environment.layer));
   });
 });

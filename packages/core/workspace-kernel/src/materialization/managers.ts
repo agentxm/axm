@@ -87,7 +87,6 @@ interface AcquiredContentFacts extends MaterializationFacts {
 export interface SkillMaterializationFacts extends AcquiredContentFacts {
   /** The realized Skill body directory, when the operation materialized its content. */
   readonly skillSrcPath?: string;
-  readonly sourceHash: Option.Option<SourceHash>;
 }
 
 /** What a subagent materialization observed. */

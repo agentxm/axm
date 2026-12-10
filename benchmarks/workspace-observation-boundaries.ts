@@ -291,7 +291,7 @@ export const selectedReadBudget = (
     )
       failures.push(
         scenario +
-          " must use its one native post-publication Skill body for journal, identity, and source hash.",
+          " must use its one native post-publication Skill body for the journal and native identity.",
       );
   }
   if (scenario === "typed/packs/unpack") {

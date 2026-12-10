@@ -59,8 +59,6 @@ export const computePackageContentHash = (
   packageDir: string,
   options?: {
     readonly rootFile?: { readonly name: string; readonly bytes: Uint8Array };
-    /** Bytes of exact root-relative regular files observed by the current publication. */
-    readonly regularFiles?: ReadonlyMap<string, Uint8Array>;
     readonly decodeText?: {
       readonly entries: ReadonlyArray<string>;
       readonly receive: (relative: string, text: string) => void;
@@ -99,7 +97,7 @@ export const computePackageContentHash = (
             const bytes =
               rootFile !== undefined && prefix === "" && entry === rootFile.name
                 ? rootFile.bytes
-                : (options?.regularFiles?.get(relative) ?? (yield* fs.readFile(absolute)));
+                : yield* fs.readFile(absolute);
             frame(`file:${info.mode & 0o111}`, relative, bytes);
             if (decoded.has(relative))
               options?.decodeText?.receive(relative, new TextDecoder().decode(bytes));

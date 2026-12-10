@@ -1578,7 +1578,7 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
       ...[false, true].map((removal) =>
         checks(
           feature("sync/postconditions-share-observation.test.ts"),
-          "Skill output inventory and source hashing share current raw bytes until a native removal " +
+          "Skill ownership reads one native body and accepted package integrity detects a later edit, retirement " +
             removal,
           ...all,
         ),

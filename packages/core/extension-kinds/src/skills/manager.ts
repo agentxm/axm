@@ -38,8 +38,6 @@ import {
   sanitizeName,
   readSkillDirectoryName,
   skillDirectoryNameFromRead,
-  computePackageContentHash,
-  observePackageContentHash,
   configuredRowsByName,
   acceptedCanonicalOwnership,
 } from "@agentxm/workspace-kernel/workspace-state";
@@ -93,18 +91,6 @@ export const SkillManagerLive = Layer.effect(
       { workspaceRoot: baseDir, scope: location.scope },
       location.nativeDirectoryInputs,
     );
-
-    const materializedSourceHash = (
-      ref: SkillExtensionRef,
-      sourcePath: string,
-      publishedFiles?: ReadonlyMap<string, Uint8Array>,
-    ) => {
-      if (ref.refType === "workspace") return Effect.succeed(ref.sourceHash);
-      const root = ref.refType === "registry" ? path.dirname(sourcePath) : sourcePath;
-      return publishedFiles === undefined
-        ? observePackageContentHash(root)
-        : computePackageContentHash(root, { regularFiles: publishedFiles });
-    };
 
     const materializeInstall: SkillManagerService["materializeInstall"] = Effect.fn(
       "SkillManager.materializeInstall",
@@ -260,9 +246,6 @@ export const SkillManagerLive = Layer.effect(
       const unchangedPlacements = changes.every((change) => change === "unchanged");
       const inventory = yield* observeSkillAgentOutputs({
         ownedCandidatesOnly: true,
-        ...(ref.refType === "workspace" || unchangedPlacements
-          ? {}
-          : { captureBodyOf: skillSrcPath }),
         workspaceRoot: baseDir,
         scope: location.scope,
         desiredAgentIds: new Set(configuredAgents.map((agent) => agent.id)),
@@ -336,32 +319,11 @@ export const SkillManagerLive = Layer.effect(
             }),
         ),
       );
-      // A withdrawal between the inventory and the hash ends the ownership read.
-      const regularFiles = unchangedPlacements
-        ? materialized.publishedFiles
-        : inventory.sourceBody === undefined
-          ? undefined
-          : new Map([
-              [ref.refType === "registry" ? "src/SKILL.md" : "SKILL.md", inventory.sourceBody],
-            ]);
-      const inspectContent = materializedSourceHash(
-        ref,
-        skillSrcPath,
-        obsolete.length === 0 ? regularFiles : undefined,
-      );
-      const sourceHash = yield* unchangedPlacements || ref.refType === "workspace"
-        ? inspectContent
-        : inspectContent.pipe(
-            Effect.withSpan("axm.publish.skill-post-placement-source", {
-              attributes: { "axm.projection.skill": ref.skill.name },
-            }),
-          );
       if (ref.refType !== "workspace" && materialized.treeIntegrity === undefined) {
         return yield* new InstallStateMissing({ type: "skill", name: ref.skill.name });
       }
       return {
         skillSrcPath,
-        sourceHash: Option.some(sourceHash),
         treeIntegrity: Option.fromUndefinedOr(
           ref.refType === "workspace" ? undefined : materialized.treeIntegrity,
         ),
@@ -527,7 +489,6 @@ export const SkillManagerLive = Layer.effect(
             if (packageRoot !== undefined) yield* retireCanonicalDirectory(packageRoot);
           }
           return {
-            sourceHash: Option.none(),
             treeIntegrity: Option.none(),
             observation: {
               nativeLocations,
@@ -575,13 +536,7 @@ export const SkillManagerLive = Layer.effect(
               nativeInsertionEligible: nativeInsertionEligible === true,
             },
           });
-          const sourceHash = yield* materializedSourceHash(
-            ref,
-            materialized.skillSrcPath,
-            materialized.publishedFiles,
-          );
           return {
-            sourceHash: Option.some(sourceHash),
             treeIntegrity: Option.fromUndefinedOr(materialized.treeIntegrity),
             observation: { agents: [], targets: [] },
           };

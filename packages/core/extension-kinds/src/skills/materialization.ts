@@ -130,7 +130,6 @@ const materializeFromDisk = (
     const materialized: MaterializedSkillCanonical = {
       skillSrcPath,
       treeIntegrity: acquired.treeIntegrity,
-      ...(body === undefined ? {} : { publishedFiles: new Map([["SKILL.md", body]]) }),
     };
     return { materialized, skillMd: publishedSkillBody(bodyPath, body) };
   });
@@ -173,7 +172,7 @@ const materializeRegistry = (
           detail: (target) => `Failed to copy skill files to ${target}`,
         },
         validationFiles: ["skill.json", "src/SKILL.md"],
-        publicationReadback: { bytes: ["skill.json", "src/SKILL.md"] },
+        publicationReadback: { bytes: ["src/SKILL.md"] },
         validate: (stagingPath, observedText) =>
           validateAxmSkillCandidateReadingSkillMd({
             ...(observedText === undefined ? {} : { observedText }),
@@ -192,9 +191,6 @@ const materializeRegistry = (
       const materialized: MaterializedSkillCanonical = {
         skillSrcPath,
         treeIntegrity: acquired.treeIntegrity,
-        ...(acquired.publishedFiles === undefined
-          ? {}
-          : { publishedFiles: acquired.publishedFiles }),
       };
       const body = acquired.publishedFiles?.get("src/SKILL.md");
       return {
@@ -229,7 +225,6 @@ export type CanonicalReuseContext = {
 };
 
 interface MaterializedSkillCanonical {
-  readonly publishedFiles?: ReadonlyMap<string, Uint8Array>;
   readonly skillSrcPath: string;
   readonly treeIntegrity?: TreeIntegrity;
 }

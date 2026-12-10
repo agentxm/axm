@@ -302,7 +302,6 @@ interface SkillInventoryArgs extends Pick<
   /** Only emit entries that may be owned by the supplied sources. */
   readonly ownedCandidatesOnly?: boolean;
   /** Also return the exact source body this inventory reads when the next consumer will hash it. */
-  readonly captureBodyOf?: string;
   /** The same source/package name already read by this owner, with no intervening native change. */
   readonly namedSource?: {
     readonly source: string;
@@ -316,7 +315,6 @@ const loadSkillOutputs = Effect.fnUntraced(function* (
   agents: ReadonlyArray<CodingAgent>,
 ) {
   const path = yield* Path.Path;
-  let sourceBody: Uint8Array | undefined;
   const outputs: Array<AgentOutputObservation> = [];
   const expectedSkillSources: Array<{
     packageName: string;
@@ -335,15 +333,7 @@ const loadSkillOutputs = Effect.fnUntraced(function* (
       const nativeName =
         args.namedSource?.source === source && args.namedSource.packageName === packageName
           ? Option.some(args.namedSource.nativeName)
-          : yield* readSkillDirectoryName(
-              source,
-              packageName,
-              source === args.captureBodyOf
-                ? (bytes) => {
-                    sourceBody = bytes;
-                  }
-                : undefined,
-            ).pipe(Effect.option);
+          : yield* readSkillDirectoryName(source, packageName).pipe(Effect.option);
       if (Result.isFailure(physical) || Option.isNone(nativeName)) continue;
       expectedSkillSources.push({
         packageName,
@@ -494,7 +484,6 @@ const loadSkillOutputs = Effect.fnUntraced(function* (
 
   return {
     outputs,
-    ...(sourceBody === undefined ? {} : { sourceBody }),
     ...(args.retainSkillLocations === true
       ? {
           skillLocations: yield* observedNativeLocationSet({

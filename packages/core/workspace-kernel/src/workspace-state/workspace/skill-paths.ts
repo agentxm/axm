@@ -60,27 +60,11 @@ const directoryNameFromContent = (content: Option.Option<string>, packageName: s
       );
 
 /** Read native identity from content; absent content retains a diagnostic fallback. */
-export const readSkillDirectoryName = (
-  contentRoot: string,
-  packageName: string,
-  receiveBytes?: (bytes: Uint8Array) => void,
-) =>
+export const readSkillDirectoryName = (contentRoot: string, packageName: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const source =
-      receiveBytes === undefined
-        ? fs
-        : {
-            readFileString: (file: string) =>
-              fs.readFile(file).pipe(
-                Effect.map((bytes) => {
-                  receiveBytes(bytes);
-                  return new TextDecoder().decode(bytes);
-                }),
-              ),
-          };
-    const content = yield* readFileStringIfPresent(source, path.join(contentRoot, "SKILL.md"));
+    const content = yield* readFileStringIfPresent(fs, path.join(contentRoot, "SKILL.md"));
     return yield* directoryNameFromContent(content, packageName);
   });
 

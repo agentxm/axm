@@ -510,29 +510,42 @@ describe("Post-write verification outcomes", () => {
             let changed = false;
             const seen: string[] = [];
             const beforePlacement: string[] = [];
-            const inMaterializer = (span: Tracer.AnySpan) => {
+            let materialized = false;
+            const verifiedBodies: string[] = [];
+            const hasOwner = (span: Tracer.AnySpan, name: string) => {
               for (let at: Tracer.AnySpan | undefined = span; at !== undefined; at = parentOf(at)) {
-                if (at._tag === "Span" && at.name === "SkillManager.materializeInstall")
-                  return true;
+                if (at._tag === "Span" && at.name === name) return true;
               }
               return false;
             };
             observation.hooks.started = (span) => {
-              if (span.name === "axm.projection.skill-inventory" && inMaterializer(span))
+              if (
+                span.name === "axm.projection.skill-inventory" &&
+                hasOwner(span, "SkillManager.materializeInstall")
+              )
                 inventory = true;
             };
             observation.hooks.ended = (span) => {
+              if (span.name === "SkillManager.materializeInstall") materialized = true;
               const selectedBoundary = removal
                 ? span.name === "axm.projection.skill-inventory"
                 : boundary === "placement" && span.name === "axm.publish.skill-artifact";
-              if (selectedBoundary && !changed && inMaterializer(span)) {
+              if (
+                selectedBoundary &&
+                !changed &&
+                hasOwner(span, "SkillManager.materializeInstall")
+              ) {
                 fs.writeFileSync(body, after);
                 changed = true;
               }
             };
             observation.hooks.onRead = (file, span) => {
-              if (file === body && inMaterializer(span))
-                (inventory ? seen : beforePlacement).push(fs.readFileSync(body, "utf8"));
+              if (file !== body) return;
+              const bytes = fs.readFileSync(body, "utf8");
+              if (hasOwner(span, "SkillManager.materializeInstall"))
+                (inventory ? seen : beforePlacement).push(bytes);
+              if (materialized && hasOwner(span, "axm.hash.materialized-tree"))
+                verifiedBodies.push(bytes);
             };
             const result = yield* resolve;
             const unit = describeOutcome(result).units.find((unit) => unit.id === "skill:review");
@@ -549,9 +562,8 @@ describe("Post-write verification outcomes", () => {
             expect(inventory).toBe(true);
             expect(changed).toBe(boundary !== "unchanged");
             if (boundary === "placement") expect(beforePlacement).toContain(before);
-            expect(seen).toEqual(
-              removal ? [before, after] : [boundary === "placement" ? after : before],
-            );
+            expect(seen).toEqual([boundary === "placement" ? after : before]);
+            expect(verifiedBodies).toContain(changed ? after : before);
             expect(fs.readFileSync(body, "utf8")).toBe(changed ? after : before);
             if (!changed) expect(fs.realpathSync(selected)).toBe(source);
           }),
@@ -561,7 +573,7 @@ describe("Post-write verification outcomes", () => {
   };
 
   it.effect.each([false, true])(
-    "Skill output inventory and source hashing share current raw bytes until a native removal %s",
+    "Skill ownership reads one native body and accepted package integrity detects a later edit, retirement %s",
     (removal) => inspectAcrossNativeChange(removal ? "retirement" : "unchanged"),
   );
   it.effect(

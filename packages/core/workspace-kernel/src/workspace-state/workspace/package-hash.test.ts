@@ -51,43 +51,6 @@ layer(NodeServices.layer)("package content hashing", (it) => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect(
-    "hashing published regular files reads other files once and reopens replaced inputs for the next decision",
-    () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const root = yield* fs.makeTempDirectoryScoped();
-        const source = path.join(root, "src/SKILL.md");
-        const manifest = path.join(root, "skill.json");
-        yield* fs.makeDirectory(path.dirname(source), { recursive: true });
-        yield* fs.writeFileString(source, "one");
-        yield* fs.writeFileString(manifest, "{}");
-        const original = yield* computePackageContentHash(root);
-        const bytes = yield* fs.readFile(source);
-        const reads: string[] = [];
-        const observed = {
-          ...fs,
-          readFile: (file: string) =>
-            Effect.sync(() => {
-              reads.push(file);
-            }).pipe(Effect.andThen(fs.readFile(file))),
-        };
-        const first = yield* computePackageContentHash(root, {
-          regularFiles: new Map([["src/SKILL.md", bytes]]),
-        }).pipe(Effect.provideService(FileSystem.FileSystem, observed));
-        expect(first).toBe(original);
-        expect(reads).toEqual([manifest]);
-        yield* fs.writeFileString(source, "two");
-        reads.length = 0;
-        const next = yield* computePackageContentHash(root).pipe(
-          Effect.provideService(FileSystem.FileSystem, observed),
-        );
-        expect(next).not.toBe(original);
-        expect(reads.sort()).toEqual([manifest, source].sort());
-      }).pipe(Effect.scoped),
-  );
-
   /** A package whose root manifest and fixture hold bytes that do not round-trip through text. */
   const awkwardPackage = Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

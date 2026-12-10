@@ -1,8 +1,6 @@
 import * as fs from "node:fs";
 import {
   UNCONSTRAINED_DESIRED_NODE,
-  computeSourceHash,
-  computePackageContentHash,
   observeCanonicalExtensionCapturing,
   resolveProjectWorkspaceLayout,
 } from "@agentxm/workspace-kernel/workspace-state";
@@ -19,6 +17,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Result from "effect/Result";
 import { RegistryTransportTest } from "@agentxm/registry-client/testing";
 import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
 import type { GitSource } from "@agentxm/extension-model/unstable/sources/types";
@@ -208,19 +207,11 @@ describe("portable React Router skill acquisition", () => {
       const body = path.join(canonical, "SKILL.md");
       const recorder = yield* FileSystemRecorder;
       expect(recorder.contentReads(body)).toBe(1);
-      expect(Option.isSome(skillMd) && skillMd.value.path).toBe(body);
-      expect(materialized.publishedFiles?.get("SKILL.md")).toEqual(
-        new Uint8Array(fs.readFileSync(body)),
-      );
-      if (!materialized.publishedFiles)
-        return expect.unreachable("Expected the published portable body");
-      const advisory = yield* computePackageContentHash(canonical, {
-        regularFiles: materialized.publishedFiles,
+      expect(Option.getOrUndefined(skillMd)).toEqual({
+        path: body,
+        outcome: Result.succeed(fs.readFileSync(body, "utf8")),
       });
-      expect(recorder.contentReads(body)).toBe(1);
-      expect(yield* computePackageContentHash(canonical)).toBe(advisory);
-      expect(recorder.contentReads(body)).toBe(2);
-      expect(fs.readFileSync(path.join(canonical, "SKILL.md"), "utf8")).toContain("# React Router");
+      expect(fs.readFileSync(body, "utf8")).toContain("# React Router");
       expect(fs.readFileSync(path.join(canonical, "references", "framework.md"), "utf8")).toBe(
         "# Framework\n",
       );
@@ -232,7 +223,6 @@ describe("portable React Router skill acquisition", () => {
       const resolution = yield* acceptedResolutionFor({
         ref,
         acquired: Option.some({
-          sourceHash: yield* computeSourceHash("react-router-content"),
           treeIntegrity: materialized.treeIntegrity,
           workspaceRelativeLocalSourcePath: Option.none(),
         }),

@@ -750,11 +750,7 @@ export const reconcileReads = (
     skillSources.set(subject, event.sequence);
     if (
       prior === undefined ||
-      !event.spans.some(
-        (s) =>
-          s.name === "axm.publish.skill-post-placement-source" ||
-          s.name === "axm.projection.skill-inventory",
-      )
+      !event.spans.some((s) => s.name === "axm.projection.skill-inventory")
     )
       return undefined;
     if (event.spans.some((s) => s.name === "axm.projection.inspect-sibling-skill-packages")) {
@@ -796,7 +792,6 @@ export const reconcileReads = (
     // This witness applies only to the independently checked physical package source.
     if (
       !event.target.includes("/agent_extensions/") &&
-      !event.spans.some((s) => s.name === "axm.publish.skill-post-placement-source") &&
       !mutations.some(
         (m) => m.skillPlacement?.invocation === manager.spanId && selects(m.skillPlacement.source),
       )

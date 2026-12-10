@@ -1503,6 +1503,10 @@ export const reconcileFirstWork = (
       accountable(selectedSkill);
       continue;
     }
+    if (skillWork.firstCensus(prior, row, ordinal)) {
+      accountable("enumerated-native-links-after-publishing-the-selected-package");
+      continue;
+    }
     if (skillWork.census(prior, row, ordinal)) {
       accountable("confirmed-the-first-versioned-directory-census-after-a-live-link-lookup");
       continue;

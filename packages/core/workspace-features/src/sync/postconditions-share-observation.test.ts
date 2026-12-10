@@ -882,7 +882,10 @@ describe("Post-write verification outcomes", () => {
     },
   );
 
-  const redirectedSkill = (boundary: "placement" | "accepted row", replaceParent = false) => {
+  const redirectedSkill = (
+    boundary: "placement" | "accepted row",
+    replacement: "link" | "directory" | "directory alias" = "link",
+  ) => {
     const workspace = makeSyncFixture({
       settings: {
         owner: "@acme",
@@ -894,6 +897,15 @@ describe("Post-write verification outcomes", () => {
     writeLocalSkillPackage(workspace.root, { name: "review" });
     const observation = makeObservation();
     const native = nodePath.join(workspace.root, ".claude/skills/review");
+    const container = nodePath.dirname(native);
+    const originalContainer = nodePath.join(workspace.root, "prior-container");
+    const replacementContainer = nodePath.join(workspace.root, "replacement-container");
+    if (replacement === "directory alias") {
+      fs.mkdirSync(originalContainer);
+      fs.mkdirSync(replacementContainer);
+      fs.mkdirSync(nodePath.dirname(container), { recursive: true });
+      fs.symlinkSync(originalContainer, container, "dir");
+    }
     const foreign = nodePath.join(workspace.root, "other-skill");
     fs.mkdirSync(foreign);
     fs.writeFileSync(nodePath.join(foreign, "SKILL.md"), "# Outside\n");
@@ -910,12 +922,16 @@ describe("Post-write verification outcomes", () => {
         (boundary === "accepted row"
           ? span.name === "AcceptedResolutionWriter.setAccepted"
           : span.name === "axm.publish.skill-artifact" &&
-            span.attributes.get("axm.projection.directory") === ".claude/skills")
+            span.attributes.get("axm.projection.directory") ===
+              (replacement === "directory alias" ? "prior-container" : ".claude/skills"))
       ) {
         if (boundary === "accepted row")
           expect(span.attributes.get("axm.accepted-row.comparison")).toBe("unchanged");
         replaced = true;
-        if (replaceParent) {
+        if (replacement === "directory alias") {
+          fs.unlinkSync(container);
+          fs.symlinkSync(replacementContainer, container, "dir");
+        } else if (replacement === "directory") {
           fs.renameSync(
             nodePath.join(workspace.root, ".claude"),
             nodePath.join(workspace.root, "prior-claude"),
@@ -928,7 +944,14 @@ describe("Post-write verification outcomes", () => {
       }
     };
     observation.hooks.onLink = (target, spelling, span) => {
-      if (!armed || target !== native || operationPhase(span) !== "apply") return;
+      if (!armed || operationPhase(span) !== "apply") return;
+      if (
+        target !== native &&
+        (replacement !== "directory alias" ||
+          (target !== nodePath.join(originalContainer, "review") &&
+            target !== nodePath.join(replacementContainer, "review")))
+      )
+        return;
       for (let at: Tracer.AnySpan | undefined = span; at !== undefined; at = parentOf(at)) {
         if (at._tag !== "Span") continue;
         if (
@@ -976,8 +999,11 @@ describe("Post-write verification outcomes", () => {
             });
             if (boundary === "placement") expect(inventory).toBe(true);
             expect(fs.readlinkSync(native)).toBe(foreign);
-            if (replaceParent) {
-              const original = nodePath.join(workspace.root, "prior-claude/skills/review");
+            if (replacement !== "link") {
+              const original =
+                replacement === "directory alias"
+                  ? nodePath.join(originalContainer, "review")
+                  : nodePath.join(workspace.root, "prior-claude/skills/review");
               expect(fs.lstatSync(original).isSymbolicLink()).toBe(true);
               expect(fs.readlinkSync(original)).not.toBe(foreign);
             }
@@ -993,11 +1019,16 @@ describe("Post-write verification outcomes", () => {
   );
   it.effect(
     "a restore refuses a native namespace replaced after its package row was confirmed and preserves both directories",
-    () => redirectedSkill("accepted row", true),
+    () => redirectedSkill("accepted row", "directory"),
   );
   it.effect(
     "a restore's ownership inventory reopens a retained native Skill link redirected after placement",
     () => redirectedSkill("placement"),
+  );
+
+  it.effect(
+    "post-placement inventory regroups a redirected native container and preserves both competing Skill links",
+    () => redirectedSkill("placement", "directory alias"),
   );
 
   it.effect.each(["native output", "lockfile"] as const)(

@@ -619,6 +619,114 @@ const verifiedSkillLinks = (
   };
 };
 
+/** Candidate inspection selected individual entries before publication. The
+ * writer then enumerated the whole physical container, including a direct
+ * link into the package whose native staging rename just completed. */
+const postPublicationCensuses = (
+  events: readonly NativeWorkEvent[],
+  writes: Parameters<typeof publishedPackageAt>[0],
+) => {
+  const roots = new Map<string, { index: number; root: string }[]>();
+  for (const [index, write] of writes.entries()) {
+    const root = publishedPackageAt(writes, index + 1, write.unit, write.closure);
+    if (!root) continue;
+    const key = JSON.stringify([write.unit, write.closure]);
+    const values = roots.get(key) ?? [];
+    values.push({ index: index + 1, root });
+    roots.set(key, values);
+  }
+  const key = (row: FirstWorkRow) =>
+    JSON.stringify([row.context.readExecution, row.context.scope, row.context.port, row.input]);
+  const directory = (input: string) => input.slice(0, input.lastIndexOf("/"));
+  const censusKey = (row: FirstWorkRow) =>
+    JSON.stringify([
+      row.context.readExecution,
+      owner(row),
+      row.context.port,
+      row.context.linkCensus?.id,
+      directory(row.input),
+    ]);
+  const statuses = new Map<string, number>();
+  const selected = new Set<number>();
+  const enumerated = new Map<string, number>();
+  for (const { row, ordinal } of events) {
+    const c = row.context;
+    if (
+      row.kind !== "metadata" ||
+      !c.holder ||
+      !c.readExecution ||
+      c.port === undefined ||
+      c.nativeStatus !== "success" ||
+      row.sources.length !== 1 ||
+      row.sources[0] !== row.input
+    )
+      continue;
+    if (
+      c.active &&
+      c.scope !== undefined &&
+      c.candidate &&
+      c.freshBoundary === "verification" &&
+      !c.unit
+    ) {
+      if (primitive(row) === "lstat") statuses.set(key(row), ordinal);
+      if (primitive(row) === "readlink" && c.nativeLinkReferent) {
+        const status = statuses.get(key(row));
+        if (status !== undefined && status < ordinal) selected.add(ordinal);
+      }
+    }
+    if (
+      primitive(row) !== "readlink" ||
+      !c.listedNativeLink ||
+      c.linkCensus?.stage !== "first" ||
+      !c.nativeLinkReferent ||
+      c.mutationIndex === undefined
+    )
+      continue;
+    const installed = roots
+      .get(owner(row))
+      ?.find(
+        (published) =>
+          published.index <= (c.mutationIndex ?? 0) &&
+          c.nativeLinkReferent?.startsWith(published.root + "/"),
+      );
+    if (installed) enumerated.set(censusKey(row), installed.index);
+  }
+  const used = new Set<string>();
+  return (prior: FirstWorkRow, row: FirstWorkRow, ordinal: number) => {
+    const a = prior.context,
+      b = row.context,
+      from = prior.ordinals?.[0];
+    const changed = enumerated.get(censusKey(row));
+    const subject = JSON.stringify([censusKey(row), row.input]);
+    if (
+      changed === undefined ||
+      from === undefined ||
+      !selected.has(from) ||
+      prior.ordinals?.length !== 1 ||
+      row.ordinals?.length !== 1 ||
+      row.ordinals[0] !== ordinal ||
+      used.has(subject) ||
+      a.mutationIndex === undefined ||
+      a.mutationIndex >= changed ||
+      a.readExecution !== b.readExecution ||
+      a.port === b.port ||
+      !b.listedNativeLink ||
+      b.linkCensus?.stage !== "first" ||
+      !b.unit ||
+      !b.closure ||
+      b.nativeStatus !== "success" ||
+      prior.input !== row.input ||
+      prior.result !== row.result ||
+      prior.options !== row.options ||
+      primitive(row) !== "readlink" ||
+      a.nativeLinkReferent !== b.nativeLinkReferent
+    )
+      return false;
+    used.add(subject);
+    return true;
+  };
+};
+
 /** A first, unstamped lookup cannot vouch for a later versioned census. */
 const confirmedNativeLinkCensuses = (events: readonly NativeWorkEvent[]) => {
   type Stamp = { row: FirstWorkRow; ordinal: number };
@@ -714,6 +822,9 @@ const confirmedNativeLinkCensuses = (events: readonly NativeWorkEvent[]) => {
  * both decisions. A repeated syscall within either decision adds no evidence. */
 const placedLinkSelections = (events: readonly NativeWorkEvent[]) => {
   const groups = new Map<string, { placement: NativeWorkEvent[]; inventory: NativeWorkEvent[] }>();
+  const parents = new Map<string, { placement: NativeWorkEvent[]; inventory: NativeWorkEvent[] }>();
+  const parentKey = (row: FirstWorkRow, path: string) =>
+    JSON.stringify([row.context.unit, row.context.closure, row.context.port, path]);
   for (const event of events) {
     const { row } = event;
     const c = row.context;
@@ -724,10 +835,22 @@ const placedLinkSelections = (events: readonly NativeWorkEvent[]) => {
       c.unit !== c.closure ||
       row.sources.length !== 1 ||
       row.sources[0] !== row.input ||
-      !row.input.startsWith("<workspace>/") ||
-      !["lstat", "readlink", "stat"].includes(primitive(row))
+      !row.input.startsWith("<workspace>/")
     )
       continue;
+    if (primitive(row) === "realpath" && c.nativeStatus === "success") {
+      const selected = c.skillPlacementTarget;
+      const placement =
+        selected !== undefined && selected.slice(0, selected.lastIndexOf("/")) === row.input;
+      if (placement || c.owner === "axm.projection.skill-inventory") {
+        const key = parentKey(row, row.input);
+        const group = parents.get(key) ?? { placement: [], inventory: [] };
+        (placement ? group.placement : group.inventory).push(event);
+        parents.set(key, group);
+      }
+      continue;
+    }
+    if (!["lstat", "readlink", "stat"].includes(primitive(row))) continue;
     const placed = c.owner === "axm.publish.skill-artifact" && c.skillPlacementTarget === row.input;
     const chosen = c.owner === "axm.projection.select-skill-entries" && c.selectingSkillEntries;
     if (!placed && !chosen) continue;
@@ -780,6 +903,25 @@ const placedLinkSelections = (events: readonly NativeWorkEvent[]) => {
     )
       continue;
     for (const [a, b] of decisions) pairs.set(b.ordinal, a.ordinal);
+    // Placement resolves the selected link's physical parent. After placement,
+    // inventory regroups all configured containers before selecting this link.
+    const directory = status.row.input.slice(0, status.row.input.lastIndexOf("/"));
+    const namespace = parents.get(parentKey(priorStatus.row, directory));
+    const first = namespace?.placement.filter(
+      ({ ordinal }) => priorStatus.ordinal < ordinal && ordinal < priorLink.ordinal,
+    );
+    const next = namespace?.inventory.filter(
+      ({ ordinal }) => priorTarget.ordinal < ordinal && ordinal < status.ordinal,
+    );
+    if (
+      first?.length === 1 &&
+      next?.length === 1 &&
+      first[0] &&
+      next[0] &&
+      first[0].row.result === next[0].row.result &&
+      first[0].row.options === next[0].row.options
+    )
+      pairs.set(next[0].ordinal, first[0].ordinal);
   }
   return pairs;
 };
@@ -897,7 +1039,9 @@ const selectedNativeSkillChecks = (events: readonly NativeWorkEvent[]) => {
       return undefined;
     if (placedLinks.get(ordinal) === start) {
       used.add(ordinal);
-      return "reopened-the-placed-native-link-for-current-ownership-inspection";
+      return primitive(row) === "realpath"
+        ? "regrouped-the-live-native-container-before-inspecting-its-placed-link"
+        : "reopened-the-placed-native-link-for-current-ownership-inspection";
     }
     if (
       outsideSelections.has(start) &&
@@ -932,5 +1076,6 @@ export const nativeSkillWorkEvidence = (
 ) => ({
   closure: verifiedSkillLinks(events, writes),
   census: confirmedNativeLinkCensuses(events),
+  firstCensus: postPublicationCensuses(events, writes),
   selection: selectedNativeSkillChecks(events),
 });

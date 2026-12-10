@@ -1484,7 +1484,7 @@ export const reconcileFirstWork = (
     if (skillWork.closure(prior, row, ordinal)) {
       accountable(
         b.scope === undefined
-          ? "confirmed-the-workspace-root-for-the-next-physically-published-skill"
+          ? "confirmed-the-native-namespace-for-the-next-physically-published-skill"
           : "verified-current-selected-native-skill-after-the-accepted-row-comparison",
       );
       continue;

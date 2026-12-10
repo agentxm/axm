@@ -23,11 +23,25 @@ export const publishedLinkAdmissions = (
   const subject = (row: FirstWorkRow) =>
     JSON.stringify([owner(row), row.context.port, row.context.skillPlacementTarget]);
   const links = new Map<string, { target: string; source: string; index: number }>();
+  const inventoryLinks = new Map<string, string>();
+  const inventoryKey = (row: FirstWorkRow) =>
+    JSON.stringify([row.context.readExecution, row.context.scope, row.context.port, row.input]);
   const seen = new Map<string, number>();
   const checkKey = (row: FirstWorkRow) =>
     JSON.stringify([subject(row), primitive(row), row.input, row.options]);
   for (const { row, ordinal } of events) {
     const c = row.context;
+    if (
+      c.active &&
+      c.holder &&
+      !c.unit &&
+      c.scope !== undefined &&
+      c.readExecution &&
+      primitive(row) === "readlink" &&
+      c.nativeStatus === "success" &&
+      c.nativeLinkReferent
+    )
+      inventoryLinks.set(inventoryKey(row), c.nativeLinkReferent);
     if (
       !c.holder ||
       !c.unit ||
@@ -67,7 +81,6 @@ export const publishedLinkAdmissions = (
     if (
       !link ||
       seen.get(checkKey(row)) !== ordinal ||
-      a.port !== b.port ||
       a.mutationIndex === undefined ||
       a.mutationIndex > link.index ||
       b.mutationIndex !== link.index + 1 ||
@@ -77,6 +90,17 @@ export const publishedLinkAdmissions = (
     )
       return false;
     const source = row.input;
+    if (a.port !== b.port)
+      return (
+        source === link.target &&
+        prior.input === source &&
+        primitive(prior) === primitive(row) &&
+        prior.options === row.options &&
+        a.readExecution !== undefined &&
+        a.readExecution === b.readExecution &&
+        inventoryLinks.get(inventoryKey(prior)) === link.source &&
+        (primitive(row) === "lstat" || primitive(row) === "readlink")
+      );
     if (/\/(?:axm\.json|\.axm)$/u.test(source)) {
       const directory = source.slice(0, source.lastIndexOf("/"));
       return link.target.startsWith(directory + "/");
@@ -100,6 +124,10 @@ const verifiedSkillLinks = (
   const comparisons = new Map<string, number>();
   const subjects = new Map<string, Set<string>>();
   const retainedLinks = new Map<string, number>();
+  const verifiedNamespaces = new Map<string, { root: string; ordinal: number }>();
+  const nextNamespaces = new Map<string, { root: string; ordinal: number }>();
+  const namespaceKey = (row: FirstWorkRow, parent: string) =>
+    JSON.stringify([owner(row), row.context.readExecution, row.context.mutationIndex, parent]);
   const restoredPackages = new Map<
     string,
     { root: string; placed: number; inspected: number; verified: number }
@@ -131,8 +159,18 @@ const verifiedSkillLinks = (
     if (primitive(row) !== "readlink" || !target.startsWith("<workspace>/")) continue;
     const key = JSON.stringify([unit, target]);
     const witness = { result: row.result, ordinal, referent: c.nativeLinkReferent };
-    if (c.owner === "axm.publish.skill-artifact" && c.skillPlacementTarget === target)
+    if (c.owner === "axm.publish.skill-artifact" && c.skillPlacementTarget === target) {
       published.set(key, witness);
+      const root =
+        c.mutationIndex === undefined
+          ? undefined
+          : publishedPackageAt(writes, c.mutationIndex, c.unit, c.closure);
+      if (root && c.nativeLinkReferent === root + "/src")
+        nextNamespaces.set(namespaceKey(row, target.slice(0, target.lastIndexOf("/"))), {
+          root,
+          ordinal,
+        });
+    }
     const written = published.get(key);
     if (
       inventory(c) &&
@@ -166,6 +204,10 @@ const verifiedSkillLinks = (
     if (c.mutationIndex !== undefined) {
       const installed = publishedPackageAt(writes, c.mutationIndex, c.unit, c.closure);
       if (installed && c.nativeLinkReferent === installed + "/src") {
+        verifiedNamespaces.set(namespaceKey(row, target.slice(0, target.lastIndexOf("/"))), {
+          root: installed,
+          ordinal,
+        });
         const key = JSON.stringify([verification, c.acceptedComparison, c.mutationIndex]);
         if (!retainedLinks.has(key)) {
           retainedLinks.set(key, ordinal);
@@ -201,6 +243,41 @@ const verifiedSkillLinks = (
       !b.holder
     )
       return false;
+    if (
+      op === "realpath" &&
+      input !== undefined &&
+      a.readExecution !== undefined &&
+      a.readExecution === b.readExecution &&
+      a.unit !== b.unit &&
+      a.closure !== b.closure &&
+      a.active &&
+      a.nativeVerification &&
+      a.acceptedComparison &&
+      a.freshBoundary === "verification" &&
+      a.mutationIndex !== undefined &&
+      b.mutationIndex !== undefined &&
+      a.mutationIndex < b.mutationIndex &&
+      b.scope === undefined &&
+      !b.skillPlacementTarget &&
+      a.nativeStatus === "success" &&
+      b.nativeStatus === "success" &&
+      before.result === after.result
+    ) {
+      const previous = verifiedNamespaces.get(namespaceKey(before, input)),
+        next = nextNamespaces.get(namespaceKey(after, input));
+      const key = namespaceKey(after, input);
+      if (
+        previous &&
+        next &&
+        previous.root !== next.root &&
+        previous.ordinal < ordinal &&
+        ordinal < next.ordinal &&
+        !used.has(key)
+      ) {
+        used.add(key);
+        return true;
+      }
+    }
     if (input === "<workspace>/" && a.scope !== undefined && b.scope === undefined) {
       const previous = restoredPackages.get(unitAt(before)),
         next = restoredPackages.get(unitAt(after));

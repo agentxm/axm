@@ -34,3 +34,7 @@ d2a0b59214949382b64b73868a43344774f75c13:tools/test-support/src/device-auth-serv
 4fa487526f17031a8ef8f399154a00412e718e93:benchmarks/evidence/local-observability/source-verification/index.json:sourcegraph-access-token:5
 4fa487526f17031a8ef8f399154a00412e718e93:benchmarks/evidence/local-observability/source-verification/index.json:sourcegraph-access-token:6
 4fa487526f17031a8ef8f399154a00412e718e93:benchmarks/evidence/local-observability/source-verification/index.json:sourcegraph-access-token:8
+
+# Reviewed 2026-12-10. A generated-looking test UUID identified a disposable
+# file lease and its temporary claim-table filename. The fixture now generates its ID.
+ddfff31f1042cfe0d1efbec915d5ccf9489efd4a:scripts/workspace-observation-first-work.test.ts:generic-api-key:1961

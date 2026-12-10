@@ -23,7 +23,7 @@ import {
   nativeSkillWorkEvidence,
   publishedLinkAdmissions,
 } from "../benchmarks/workspace-observation-skill-verification.js";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   mkdtempSync,
   mkdirSync,
@@ -2606,7 +2606,7 @@ it("only a lease whose published table gained the exact target can justify its f
     entry = "<workspace>/native/output",
     target = root + "/native/output";
   const table = root + "/.axm-runtime/physical-boundaries/active.json";
-  const token = "47c50fbc-5e27-458d-80d8-60277e4b195f";
+  const token = randomUUID();
   const stage = table.replace("active.json", token + ".tmp");
   const image = (targets: readonly string[], owner = root) =>
     JSON.stringify([{ token, owner, targets }]);

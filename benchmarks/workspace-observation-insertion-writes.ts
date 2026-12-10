@@ -19,6 +19,7 @@ export const confirmedInsertionWrites = (
 ) => {
   const baselines = new Map<string, NativePayloadWitness>();
   const confirmed = new Map<string, { readonly writeIndex: number; readonly readback: number }>();
+  const publishedBaselines = new Map<number, NativePayloadWitness>();
   const counted = new Set<string>();
   for (const read of reads) {
     const gate = read.insertionRead;
@@ -64,13 +65,17 @@ export const confirmedInsertionWrites = (
           event.targets.length === 1 &&
           event.targets[0] === read.target,
       );
-    if (offset >= 0)
+    if (offset >= 0) {
       confirmed.set(JSON.stringify([key, end]), { writeIndex: start + offset, readback: end });
+      if (prior.fileLock === gate.lock) publishedBaselines.set(prior.ordinal, prior);
+    }
   }
   return (previous: FirstWorkRow, current: FirstWorkRow) => {
     const a = previous.context,
       b = current.context;
-    const subject = b.insertionIdentity;
+    const baseline =
+      b.lastFileRead === undefined ? undefined : publishedBaselines.get(b.lastFileRead);
+    const subject = b.insertionIdentity ?? baseline?.target;
     if (
       current.kind !== "metadata" ||
       !/^(?:promises\.)?(?:realpath|lstat|stat)$/u.test(current.operation) ||
@@ -97,6 +102,28 @@ export const confirmedInsertionWrites = (
     )
       return false;
     const key = keyOf(b.fileLock, subject, b.unit, b.closure);
+    if (
+      baseline &&
+      !b.insertionIdentity &&
+      !b.snapshot &&
+      !b.claimOperation &&
+      !b.selectedFile &&
+      baseline.target === current.input &&
+      baseline.fileLock === b.fileLock &&
+      baseline.unit === b.unit &&
+      baseline.closure === b.closure &&
+      baseline.sequence === a.mutationIndex &&
+      a.mutationIndex === b.mutationIndex &&
+      a.byteReads !== undefined &&
+      b.byteReads === a.byteReads + 1 &&
+      a.lastFileRead !== b.lastFileRead
+    ) {
+      const once = JSON.stringify([key, baseline.ordinal, current.operation, current.options]);
+      if (counted.has(once)) return;
+      counted.add(once);
+      return "reconfirmed-the-native-insertion-container-after-reading-its-exact-locked-baseline";
+    }
+    if (!b.insertionIdentity) return;
     const proof = confirmed.get(JSON.stringify([key, b.mutationIndex]));
     if (!proof || a.mutationIndex > proof.writeIndex) return false;
     const once = JSON.stringify([
@@ -108,7 +135,7 @@ export const confirmedInsertionWrites = (
     ]);
     if (counted.has(once)) return false;
     counted.add(once);
-    return true;
+    return "confirmed-the-native-file-and-its-parents-after-the-locked-insertion";
   };
 };
 

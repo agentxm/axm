@@ -1296,8 +1296,9 @@ export const reconcileFirstWork = (
       );
       continue;
     }
-    if (confirmedInsertion(prior, row)) {
-      accountable("confirmed-the-native-file-and-its-parents-after-the-locked-insertion");
+    const insertionBoundary = confirmedInsertion(prior, row);
+    if (insertionBoundary) {
+      accountable(insertionBoundary);
       continue;
     }
     const inputCondition = a.publicationCondition;

@@ -88,6 +88,61 @@ describe("native insertion receipts", () => {
         );
       }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
+  it.effect.each([false, true])(
+    "capturing an insertion inspects the container after reading its bytes if a nested workspace appears: %s",
+    (changed) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const parent = path.join(root, "native");
+        const file = path.join(parent, "settings.json");
+        const marker = path.join(parent, "axm.json");
+        yield* fs.makeDirectory(parent);
+        yield* fs.writeFileString(file, "original");
+        let read = false;
+        const observed: FileSystem.FileSystem = {
+          ...fs,
+          readFileString: (entry, encoding) =>
+            fs.readFileString(entry, encoding).pipe(
+              Effect.tap(() =>
+                Effect.gen(function* () {
+                  if (entry !== file) return;
+                  read = true;
+                  if (changed) yield* fs.writeFileString(marker, "new owner");
+                }),
+              ),
+            ),
+        };
+        const result = yield* Effect.gen(function* () {
+          const authority = yield* NativeWriteAuthority;
+          return yield* authority
+            .captureInsertion({
+              path: file,
+              beforeRaw: Option.some("original"),
+              eligible: true,
+              unit: "selected",
+            })
+            .pipe(Effect.result);
+        }).pipe(
+          Effect.provide(authorityLayer(root)),
+          Effect.provideService(FileSystem.FileSystem, observed),
+        );
+        expect(read).toBe(true);
+        if (changed) {
+          expect(result).toMatchObject({
+            _tag: "Failure",
+            failure: { _tag: "NativeWriteRefused", cause: { reason: "workspace-conflict" } },
+          });
+          expect(yield* fs.readFileString(marker)).toBe("new owner");
+        } else
+          expect(result).toMatchObject({
+            _tag: "Success",
+            success: { physicalPath: file, beforeIdentity: { _tag: "Some" } },
+          });
+        expect(yield* fs.readFileString(file)).toBe("original");
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
   it.effect(
     "the file journal preserves the selected path if a parent redirects during ancestor protection",
     () =>

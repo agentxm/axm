@@ -830,6 +830,38 @@ it("a native insertion identity requires a completed write between two admitted 
       recorder.metadata("lstat", operand, "", "stable", at);
     return reconcileFirstWork(recorder.rows(), events, reads);
   };
+  const heldBaseline = { ...before, fileLock: "held" };
+  const baselineBoundary =
+    "reconfirmed-the-native-insertion-container-after-reading-its-exact-locked-baseline";
+  const capture = (
+    base: NativePayloadWitness = heldBaseline,
+    body = file,
+    mutation = write,
+    repeat = false,
+  ) => {
+    const observed = makeFirstWorkRecorder(() => previous);
+    observed.metadata("lstat", file, "", "unchanged", previous);
+    observed.material(body, "before", 4);
+    if (repeat) observed.material(body, "second", 6);
+    observed.metadata("lstat", file, "", "unchanged", previous);
+    return reconcileFirstWork(observed.rows(), [mutation], [base, after]).causes[baselineBoundary];
+  };
+  expect(capture()).toBe(1);
+  expect(capture(heldBaseline, parent)).toBeUndefined();
+  expect(capture(heldBaseline, file, write, true)).toBeUndefined();
+  expect(capture(heldBaseline, file, { ...write, targets: [parent] })).toBeUndefined();
+  for (const change of [
+    { fileLock: "other" },
+    { ordinal: 2 },
+    { unexplained: true },
+    { outcome: "missing" },
+    { target: parent },
+    { unit: "other" },
+    { closure: "other" },
+    { sequence: 1 },
+  ]) {
+    expect(capture({ ...heldBaseline, ...change })).toBeUndefined();
+  }
   const cause = "confirmed-the-native-file-and-its-parents-after-the-locked-insertion";
   expect(measure().causes[cause]).toBe(1);
   expect(measure([before, after], [write], current, parent, true).unresolvedCount).toBe(1);

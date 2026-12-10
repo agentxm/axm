@@ -470,6 +470,13 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
         "repeat-cause",
         "correctness",
       ),
+      ...[false, true].map((changed) =>
+        checks(
+          kernel("projection/native-insertions-retire-only-proven-containers.spec.ts"),
+          `capturing an insertion inspects the container after reading its bytes if a nested workspace appears: ${changed}`,
+          ...laterRead,
+        ),
+      ),
       ...["present", "displaced", "redirected", "appeared", "new workspace marker"].map((state) =>
         checks(
           kernel("projection/native-insertions-retire-only-proven-containers.spec.ts"),

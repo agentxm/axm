@@ -123,6 +123,8 @@ export const readCompetingMcpEntries = (
         configPath: location.path,
         raw: raw.value,
       });
+      const names = Object.keys(values);
+      if (names.length === 0 && location.format === args.target.format) continue;
       const sameContainer =
         location.serversPath.length === args.serversPath.length &&
         location.serversPath.every((key, index) => key === args.serversPath[index]);
@@ -159,7 +161,7 @@ export const readCompetingMcpEntries = (
       const lower =
         args.agentId === "github-copilot-cli" &&
         location.path === path.join(args.workspaceRoot, ".github/mcp.json");
-      for (const name of Object.keys(values))
+      for (const name of names)
         results.push({
           name,
           blocks: !lower,

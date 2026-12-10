@@ -845,10 +845,9 @@ await Effect.runPromise(
             "Help reached instead of the requested operation in " + scenario.id,
           );
         // Challenge the same native read independently of the recorded ordinary process.
-        // Each fixture installs the package in place so its native receipts refer to this workspace.
+        // Repeat the ordinary fixture setup so the native decision sees the same starting state.
         if (
-          /^typed\/(hooks|rules|mcps|subagents|knowledge|packs)\/uninstall$/u.test(scenario.id) &&
-          scenario.prepare
+          /^typed\/(hooks|rules|mcps|subagents|knowledge|packs)\/uninstall$/u.test(scenario.id)
         ) {
           for (const stage of scenario.id === "typed/hooks/uninstall"
             ? ["package", "parent"]
@@ -857,7 +856,7 @@ await Effect.runPromise(
               const mode = replay ? "prior" : "live";
               const destination = path.join(tmp, "sample", "replay-" + stage + "-" + mode);
               const trial = copyTemplate(scenario.template, destination);
-              yield* scenario.prepare(trial, prepare);
+              if (scenario.prepare) yield* scenario.prepare(trial, prepare);
               const installed = installedEntry(trial, "bench-" + scenario.args[0]);
               if (!installed) return yield* fixtureFailure("Missing retirement challenge package.");
               const before = snapshotDigest(snapshotTree(installed, []));

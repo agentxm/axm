@@ -330,7 +330,7 @@ export const SubagentManagerLive = Layer.effect(
     type PlannedFiles = Effect.Success<ReturnType<typeof plannedFiles>>;
     const decideAt = (args: {
       readonly planned: PlannedFiles;
-      readonly rows: ReadonlyMap<ProjectionUnitPath, RecordedProjectionRow>;
+      readonly rows?: ReadonlyMap<ProjectionUnitPath, RecordedProjectionRow>;
       readonly destination: string;
       readonly bytes: Option.Option<string>;
       readonly posture: ProjectionOutputPostureValue;
@@ -343,7 +343,7 @@ export const SubagentManagerLive = Layer.effect(
             reason: `Subagent file is not a planned destination: ${args.destination}`,
           };
         const decision = yield* decideWholeFileWrite({
-          recorded: Option.fromUndefinedOr(args.rows.get(file.unit)),
+          recorded: Option.fromUndefinedOr(args.rows?.get(file.unit)),
           gen: file.gen,
           bytes: args.bytes,
           rendered: file.content,
@@ -651,23 +651,27 @@ export const SubagentManagerLive = Layer.effect(
         const planned = yield* plannedFiles(ref, targets);
         if (unrecorded === "report") return { targets, planned };
         const posture = yield* ProjectionOutputPosture;
-        const rows = yield* subagentRows;
-        for (const destination of planned.keys()) {
+        let rows: Effect.Success<typeof subagentRows> | undefined;
+        for (const [destination, file] of planned) {
+          // A preflight only refuses an unrecorded conflict. Read ownership
+          // when the destination would otherwise be refused. The writer
+          // still reads current rows and checks the actual native file.
           const decision = yield* decideAt({
             planned,
-            rows,
             destination,
             bytes: yield* read(destination),
             posture,
           });
-          if (decision._tag === "conflict")
-            return yield* new SubagentNativeConflict({
-              detail: decision.reason,
-              problem: {
-                code: "projection-output-unrecorded",
-                paths: [destination],
-              },
-            });
+          if (decision._tag !== "conflict") continue;
+          rows ??= yield* subagentRows;
+          if (rows.has(file.unit)) continue;
+          return yield* new SubagentNativeConflict({
+            detail: decision.reason,
+            problem: {
+              code: "projection-output-unrecorded",
+              paths: [destination],
+            },
+          });
         }
         return { targets, planned };
       }).pipe(

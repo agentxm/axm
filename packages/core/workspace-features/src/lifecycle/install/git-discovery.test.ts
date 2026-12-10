@@ -338,9 +338,11 @@ it.effect(
         const host = yield* FileSystem.FileSystem;
         const { fileSystem, recording } = makeRecordingFileSystem(host);
         const rootListings = () =>
-          recording.calls({ path: source }).filter(
-            ({ method }) => method === "readDirectory" || method === "readDirectoryEntries",
-          );
+          recording
+            .calls({ path: source })
+            .filter(
+              ({ method }) => method === "readDirectory" || method === "readDirectoryEntries",
+            );
         const acquired = yield* world.workspace
           .provide(
             Effect.scoped(

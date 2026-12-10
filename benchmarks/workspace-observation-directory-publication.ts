@@ -276,9 +276,9 @@ export const confirmedDirectoryListings = (
       index + 1 === sequence ||
       (targetVersion !== undefined &&
         listing?.version === targetVersion &&
-        mutations.slice(index + 1, sequence).every((write) =>
-          write.targets.every((p) => !within(p, target) && !within(target, p)),
-        ));
+        mutations
+          .slice(index + 1, sequence)
+          .every((write) => write.targets.every((p) => !within(p, target) && !within(target, p))));
     return claim !== undefined &&
       listing !== undefined &&
       created?.operation === "mkdir" &&

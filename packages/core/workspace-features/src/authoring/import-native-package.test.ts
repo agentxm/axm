@@ -51,9 +51,11 @@ describe("importNativeExtensionPackage", () => {
         });
         for (const directory of [source, path.join(source, "references")])
           expect(
-            recording.calls({ path: directory }).filter(
-              ({ method }) => method === "readDirectory" || method === "readDirectoryEntries",
-            ),
+            recording
+              .calls({ path: directory })
+              .filter(
+                ({ method }) => method === "readDirectory" || method === "readDirectoryEntries",
+              ),
           ).toHaveLength(1);
         expect(fs.readFileSync(path.join(target, "src/references/detail.md"), "utf8")).toBe(
           "nested",

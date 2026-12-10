@@ -3097,7 +3097,13 @@ it("only the admitted, independently identified and still-empty mkdir can author
       const check = { ...recorded, version: 1 };
       recorder.observe(capture, "lstat", entry, original, undefined);
       recorder.observe(check, "lstat", entry, original, undefined);
-      recorder.observe({ ...check, mutationIndex: 2, version }, "readdir", entry, received, undefined);
+      recorder.observe(
+        { ...check, mutationIndex: 2, version },
+        "readdir",
+        entry,
+        received,
+        undefined,
+      );
       return recorder.confirmed(check);
     };
     expect(interleaved(1)).toBe(true);

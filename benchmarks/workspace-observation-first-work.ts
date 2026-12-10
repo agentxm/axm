@@ -11,6 +11,7 @@ import {
 import {
   confirmedInsertionWrites,
   documentReceiptSelections,
+  documentPublicationReadbacks,
 } from "./workspace-observation-insertion-writes.js";
 import {
   confirmedCreationParents,
@@ -930,6 +931,7 @@ export const reconcileFirstWork = (
     .flatMap((row) => (row.ordinals ?? []).map((ordinal) => ({ ordinal, row })))
     .sort((a, b) => a.ordinal - b.ordinal);
   const temporaryLinks = confirmedTemporaryLinkChecks(events, mutations, payloads);
+  const checkedPublishedDocument = documentPublicationReadbacks(events, payloads, mutations);
   const checkedDocumentReceipt = documentReceiptSelections(events, payloadByOrdinal, mutations);
   const lockedReceipts = lockedReceiptLookups(events);
   const fileLockRoutes = fileLockRouteChecks(events, lockedReceipts, payloads, mutations);
@@ -1262,6 +1264,12 @@ export const reconcileFirstWork = (
     const receiptLookup = lockedReceipts.get(ordinal) ?? fileLockRoutes.get(ordinal);
     if (receiptLookup) {
       accountable(receiptLookup);
+      continue;
+    }
+    if (checkedPublishedDocument(prior, ordinal)) {
+      accountable(
+        "selected-the-native-file-for-its-structural-inverse-after-journal-publication-readback",
+      );
       continue;
     }
     if (checkedDocumentReceipt(prior, ordinal)) {

@@ -112,15 +112,46 @@ export const confirmedInsertionWrites = (
   };
 };
 
+interface NativeEvent {
+  readonly row: FirstWorkRow;
+  readonly ordinal: number;
+}
+
+const stagedDocument = (
+  mutations: readonly NativeWrite[],
+  at: number,
+  c: FirstWorkRow["context"],
+) => {
+  const stage = mutations[at],
+    publication = mutations[at + 1],
+    file = publication?.targets[1],
+    temporary = stage?.targets[0];
+  if (
+    (file !== "<workspace>/axm.json" && file !== "<workspace>/axm.lock") ||
+    !c.unit ||
+    !c.closure ||
+    !temporary?.startsWith(file + ".tmp.") ||
+    stage?.operation !== "writeFile" ||
+    publication?.operation !== "rename" ||
+    publication.targets[0] !== temporary ||
+    publication.fileWriteLock !== c.fileLock ||
+    stage.unit !== c.unit ||
+    stage.closure !== c.closure ||
+    publication.unit !== c.unit ||
+    publication.closure !== c.closure
+  )
+    return undefined;
+  return { file, temporary };
+};
+
 /** A structural inverse is chosen against a physical document, its store is
  * consulted, and its physical route and bytes are checked before replacement. */
 export const documentReceiptSelections = (
-  events: readonly { readonly ordinal: number; readonly row: FirstWorkRow }[],
+  events: readonly NativeEvent[],
   payloads: ReadonlyMap<number, NativePayloadWitness>,
   mutations: readonly NativeWrite[],
 ) => {
-  type Event = (typeof events)[number];
-  const selected = new Map<number, Event[]>();
+  const selected = new Map<number, NativeEvent[]>();
   const verified = new Map<number, number>();
   for (const e of events) {
     const { row } = e,
@@ -135,23 +166,9 @@ export const documentReceiptSelections = (
       row.kind !== "metadata"
     )
       continue;
-    const stage = mutations[at],
-      publication = mutations[at + 1];
-    const file = publication?.targets[1],
-      temporary = stage?.targets[0];
-    if (
-      (file !== "<workspace>/axm.json" && file !== "<workspace>/axm.lock") ||
-      publication?.operation !== "rename" ||
-      stage?.operation !== "writeFile" ||
-      !temporary?.startsWith(file + ".tmp.") ||
-      publication.targets[0] !== temporary ||
-      stage.unit !== c.unit ||
-      stage.closure !== c.closure ||
-      publication.unit !== c.unit ||
-      publication.closure !== c.closure ||
-      c.fileLock !== publication.fileWriteLock
-    )
-      continue;
+    const publication = stagedDocument(mutations, at, c);
+    if (!publication) continue;
+    const { file } = publication;
     const history = selected.get(at) ?? [];
     selected.set(at, history);
     const held = c.claimGrant ?? c.claimHold;
@@ -241,6 +258,118 @@ export const documentReceiptSelections = (
     ) {
       history.push(e);
     }
+  }
+  return (previous: FirstWorkRow, ordinal: number) => {
+    const expected = verified.get(ordinal);
+    return expected !== undefined && previous.ordinals?.includes(expected) === true;
+  };
+};
+
+/** The journal checked the new file. The structural inverse still needs to
+ * capture the physical entry and bytes it will actually name. */
+export const documentPublicationReadbacks = (
+  events: readonly NativeEvent[],
+  payloads: readonly NativePayloadWitness[],
+  mutations: readonly NativeWrite[],
+) => {
+  const sources = new Set<string>();
+  const bytes = new Map<number, NativePayloadWitness[]>();
+  for (const event of events) {
+    const { row } = event,
+      c = row.context;
+    if (
+      row.kind === "metadata" &&
+      row.operation === "stat" &&
+      /^<workspace>\/axm\.(?:json|lock)\.tmp\./u.test(row.input) &&
+      c.holder &&
+      c.port !== undefined &&
+      c.nativeStatus === "success" &&
+      c.mutationIndex !== undefined
+    ) {
+      sources.add(JSON.stringify([c.unit, c.closure, c.port, c.mutationIndex, row.input]));
+    }
+  }
+  for (const read of payloads) {
+    if (
+      read.holder &&
+      read.outcome === "present" &&
+      !read.unexplained &&
+      read.scope === undefined &&
+      read.ordinal !== undefined &&
+      read.sequence !== undefined &&
+      /readFile(?:Sync)?$/u.test(read.operation) &&
+      (read.target === "<workspace>/axm.json" || read.target === "<workspace>/axm.lock")
+    ) {
+      const group = bytes.get(read.sequence) ?? [];
+      group.push(read);
+      bytes.set(read.sequence, group);
+    }
+  }
+  const verified = new Map<number, number>();
+  for (const [index, event] of events.entries()) {
+    const previous = events[index - 2],
+      digest = events[index - 1],
+      address = events[index + 1],
+      owner = events[index + 2];
+    const { row, ordinal } = event,
+      c = row.context,
+      file = row.input,
+      at = c.mutationIndex;
+    if (
+      (file !== "<workspace>/axm.json" && file !== "<workspace>/axm.lock") ||
+      !c.holder ||
+      !c.unit ||
+      !c.closure ||
+      c.port === undefined ||
+      at === undefined ||
+      c.lastFileRead === undefined ||
+      row.kind !== "metadata" ||
+      row.operation !== "lstat" ||
+      c.nativeStatus !== "success" ||
+      previous?.row.operation !== row.operation ||
+      previous.row.input !== file ||
+      previous.row.result !== row.result ||
+      previous.row.options !== row.options ||
+      previous.row.context.lastFileRead === undefined ||
+      previous.row.context.lastFileRead >= c.lastFileRead ||
+      digest?.row.kind !== "hash" ||
+      digest.row.sources.length !== 1 ||
+      digest.row.sources[0] !== file ||
+      address?.row.operation !== "promises.realpath" ||
+      address.row.input !== file ||
+      address.row.context.lastFileRead !== c.lastFileRead ||
+      owner?.row.operation !== "stat" ||
+      owner.row.input !== "<workspace>/" ||
+      ![previous, digest, address, owner].every(
+        ({ row: other }) =>
+          other.context.unit === c.unit &&
+          other.context.closure === c.closure &&
+          other.context.port === c.port &&
+          other.context.mutationIndex === at &&
+          other.context.holder &&
+          other.context.fileLock === c.fileLock,
+      )
+    )
+      continue;
+    const publication = stagedDocument(mutations, at - 2, c);
+    if (
+      publication?.file !== file ||
+      !sources.has(JSON.stringify([c.unit, c.closure, c.port, at - 1, publication.temporary]))
+    )
+      continue;
+    const reads = (bytes.get(at) ?? []).filter(
+      (r) =>
+        r.target === file &&
+        r.unit === c.unit &&
+        r.closure === c.closure &&
+        r.fileLock === c.fileLock,
+    );
+    const journalRead = c.lastFileRead;
+    if (
+      reads.some((r) => r.ordinal === journalRead) &&
+      reads.some((r) => r.ordinal === journalRead + 1)
+    )
+      verified.set(ordinal, previous.ordinal);
   }
   return (previous: FirstWorkRow, ordinal: number) => {
     const expected = verified.get(ordinal);

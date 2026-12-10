@@ -1,4 +1,7 @@
-import { documentReceiptSelections } from "../benchmarks/workspace-observation-insertion-writes.js";
+import {
+  documentReceiptSelections,
+  documentPublicationReadbacks,
+} from "../benchmarks/workspace-observation-insertion-writes.js";
 import { acquiredCopySelections } from "../benchmarks/workspace-observation-acquired-copy.js";
 import { observeLockDirectoryGrants } from "../benchmarks/workspace-observation-lock-directories.js";
 import {
@@ -4255,4 +4258,70 @@ it("accepts one package verification only for its own physically published row, 
   expect(publishedPackageVerification(writes, checks, evidence(received))(after, after, 10)).toBe(
     false,
   );
+});
+
+it("a structural inverse reselects the renamed file after the journal’s own physical read", () => {
+  const file = "<workspace>/axm.lock",
+    temporary = file + ".tmp.4",
+    root = "<workspace>/";
+  const ownership = { unit: "u", closure: "c", holder: true, fileLock: "w", port: 1 };
+  const event = (
+    ordinal: number,
+    operation: string,
+    input: string,
+    extra: Partial<FirstWorkContext> = {},
+  ) => {
+    const row: FirstWorkRow = {
+      kind: operation === "digest" ? "hash" : "metadata",
+      operation,
+      input,
+      sources: [input],
+      options: "",
+      result: "value",
+      count: 1,
+      ordinals: [ordinal],
+      context: { ...ownership, mutationIndex: 2, nativeStatus: "success", ...extra },
+    };
+    return { ordinal, row };
+  };
+  const stamp = event(1, "stat", temporary, { mutationIndex: 1 }),
+    original = event(2, "lstat", file, { lastFileRead: 1 });
+  const digest = event(3, "digest", file),
+    receipt = event(4, "lstat", file, { lastFileRead: 5 });
+  const spelling = event(5, "promises.realpath", file, { lastFileRead: 5 }),
+    parent = event(6, "stat", root);
+  const events = [stamp, original, digest, receipt, spelling, parent];
+  const read: NativePayloadWitness = {
+    ...ownership,
+    target: file,
+    operation: "readFile",
+    sequence: 2,
+    ordinal: 5,
+    unexplained: false,
+    outcome: "present",
+  };
+  const reads = [read, { ...read, ordinal: 6 }];
+  const stage = { ...ownership, operation: "writeFile", targets: [temporary] };
+  const rename = {
+    ...ownership,
+    fileWriteLock: "w",
+    operation: "rename",
+    targets: [temporary, file],
+  };
+  const classify = (rows = events, values = reads, writes = [stage, rename]) =>
+    documentPublicationReadbacks(rows, values, writes)(original.row, 4);
+  expect(classify()).toBe(true);
+  for (const skip of events) expect(classify(events.filter((r) => r !== skip))).toBe(false);
+  expect(classify(events, [read, { ...read, ordinal: 8 }])).toBe(false);
+  for (const skip of reads)
+    expect(
+      classify(
+        events,
+        reads.filter((r) => r !== skip),
+      ),
+    ).toBe(false);
+  expect(
+    classify(events, reads, [stage, { ...rename, targets: [temporary, root + "foreign"] }]),
+  ).toBe(false);
+  expect(classify(events, [read, { ...read, ordinal: 6, closure: "foreign" }])).toBe(false);
 });

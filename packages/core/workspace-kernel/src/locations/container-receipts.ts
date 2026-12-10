@@ -23,6 +23,7 @@ import * as Schema from "effect/Schema";
 
 import {
   admitNativeMutationWithin,
+  admitExclusiveDirectoryName,
   CanonicalNativePath,
   NativeResolutionRoot,
   assertResolvedNativeMutationWithin,
@@ -329,10 +330,9 @@ export const admitDirectoryCreation = (
 ) =>
   Effect.gen(function* () {
     const directories = new Map<string, NativeReferentObservation>();
-    const admitted = yield* admitNativeMutationWithin(
+    const admitted = yield* admitExclusiveDirectoryName(
       nativeRoot,
       target,
-      "entry",
       ownerRoot,
       (directory, referent) => directories.set(directory, referent),
     );

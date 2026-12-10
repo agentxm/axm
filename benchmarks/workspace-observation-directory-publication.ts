@@ -94,9 +94,9 @@ interface DirectoryMutation {
   readonly unit?: string | undefined;
 }
 
-/** A missing child and its parent are separate decisions. Before the exclusive
- * mkdir, a live no-follow inspection of the parent separates the two physical
- * spellings. Keeping the first spelling cannot detect a moved ancestor. */
+/** The native mkdir observer records a missing entry becoming present at an
+ * exclusive mkdir. The child readback follows that write. The parent's own live
+ * identity separates the two physical spellings before the write. */
 export const confirmedCreationParents = (
   events: ReadonlyArray<{ row: FirstWorkRow; ordinal: number }>,
   writes: ReadonlyArray<DirectoryMutation>,
@@ -143,14 +143,11 @@ export const confirmedCreationParents = (
     const entry = group[0]?.row.context.directoryEntry;
     if (!entry) continue;
     const child = group.filter(({ row }) => row.input === entry && row.operation === "lstat");
-    const missing = child.filter(
-      ({ row }) => row.context.directoryStage === "admit" && row.context.nativeStatus === "ENOENT",
-    );
     const captured = child.find(
       ({ row }) =>
         row.context.directoryStage === "created" && row.context.nativeStatus === "success",
     );
-    if (missing.length !== 1 || !missing[0] || !captured) continue;
+    if (!captured) continue;
     const parent = (name: string) => {
       const prefix = name.endsWith("/") ? name : name + "/";
       return entry.startsWith(prefix) && !entry.slice(prefix.length).includes("/");
@@ -175,7 +172,6 @@ export const confirmedCreationParents = (
       first.row.input === last.row.input &&
       first.row.options === last.row.options &&
       first.row.result === last.row.result &&
-      missing[0].ordinal < first.ordinal &&
       first.ordinal < identity.ordinal &&
       identity.ordinal < last.ordinal &&
       last.ordinal < captured.ordinal

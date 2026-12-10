@@ -726,6 +726,28 @@ export const assertNativeMutationWithin = (
     ({ address }) => address,
   );
 
+const exactNativeAncestor = (path: Path.Path, ancestor: string, target: string) =>
+  target === ancestor ||
+  target.startsWith(ancestor.endsWith(path.sep) ? ancestor : ancestor + path.sep);
+
+/** Only the canonical spelling just observed for this entry can establish an ancestor. */
+const physicalMutationRoots = (
+  path: Path.Path,
+  root: string,
+  owner: string,
+  target: string,
+  exact: boolean,
+  self?: string,
+) =>
+  Effect.gen(function* () {
+    const enclosed = (ancestor: string) =>
+      exact && target !== ancestor && exactNativeAncestor(path, ancestor, target);
+    const physicalRoot = self ?? (enclosed(root) ? root : yield* resolveNativeReferent(root));
+    const physicalOwnerRoot =
+      owner === root ? physicalRoot : enclosed(owner) ? owner : yield* resolveNativeReferent(owner);
+    return { physicalRoot, physicalOwnerRoot };
+  });
+
 /**
  * `assertNativeMutationWithin`, returning the fresh resolutions it admitted:
  * the physical roots, the entry's address and the followed stat behind it.
@@ -742,14 +764,11 @@ export const admitNativeMutationWithin = (
     const lexicalRoot = path.resolve(root);
     const lexicalOwner = path.resolve(ownerRoot);
     const lexicalTarget = path.resolve(target);
-    const inExactSpelling = (ancestor: string) =>
-      lexicalTarget === ancestor ||
-      lexicalTarget.startsWith(ancestor.endsWith(path.sep) ? ancestor : ancestor + path.sep);
     // A native entry's canonical parent already establishes every exact
     // ancestor spelling. For a missing suffix this is the same nearest-existing
     // ancestor used by root resolution. A link still has its own followed referent.
     const native =
-      inExactSpelling(lexicalRoot) &&
+      exactNativeAncestor(path, lexicalRoot, lexicalTarget) &&
       (yield* NativeSpellingRoot) === undefined &&
       (yield* nativeReferentLookup) !== undefined;
     const selected = native
@@ -759,13 +778,14 @@ export const admitNativeMutationWithin = (
     const parentSpelling = observed?.address.entryPath === lexicalTarget;
     const self = lexicalRoot === lexicalTarget ? observed?.address.referentPath : undefined;
     const enclosed = lexicalRoot !== lexicalTarget && parentSpelling;
-    const physicalRoot = self ?? (enclosed ? lexicalRoot : yield* resolveNativeReferent(root));
-    const physicalOwnerRoot =
-      lexicalOwner === lexicalRoot
-        ? physicalRoot
-        : parentSpelling && lexicalOwner !== lexicalTarget && inExactSpelling(lexicalOwner)
-          ? lexicalOwner
-          : yield* resolveNativeReferent(ownerRoot);
+    const { physicalRoot, physicalOwnerRoot } = yield* physicalMutationRoots(
+      path,
+      lexicalRoot,
+      lexicalOwner,
+      lexicalTarget,
+      parentSpelling,
+      self,
+    );
     const entry =
       observed && (self !== undefined || enclosed)
         ? observed
@@ -781,6 +801,66 @@ export const admitNativeMutationWithin = (
     return { physicalRoot, physicalOwnerRoot, ...entry };
   });
 
+/** A prospective ordinary name belongs to its live physical parent. Exclusive mkdir
+ * arbitrates the leaf and refuses to replace an existing file, link or directory. */
+export const admitExclusiveDirectoryName = (
+  root: string,
+  target: string,
+  ownerRoot: string,
+  observeDirectory?: (directory: string, referent: NativeReferentObservation) => void,
+) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const lexical = path.resolve(target);
+    const parent = path.dirname(lexical);
+    const physicalParent = yield* resolveNativeReferent(parent);
+    const boundary = path.join(physicalParent, path.basename(lexical));
+    const exact =
+      parent === physicalParent &&
+      (yield* NativeSpellingRoot) === undefined &&
+      (yield* nativeReferentLookup) !== undefined;
+    const roots = yield* physicalMutationRoots(
+      path,
+      path.resolve(root),
+      path.resolve(ownerRoot),
+      lexical,
+      exact,
+    );
+    yield* assertPhysicalBoundary({ ...roots, target, boundary, observeDirectory });
+    return roots;
+  });
+
+const assertPhysicalBoundary = (
+  args: {
+    readonly physicalRoot: string;
+    readonly physicalOwnerRoot: string;
+    readonly target: string;
+    readonly boundary: string;
+    readonly observeDirectory?:
+      ((directory: string, referent: NativeReferentObservation) => void) | undefined;
+  },
+  content?: NativeEntryAddress,
+) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    if (!contains(path, args.physicalRoot, args.boundary))
+      return yield* new NativeLocationError({ target: args.target, reason: "escape" });
+    if (content && content.kind !== "directory" && BigInt(content.links ?? "1") > 1n)
+      return yield* new NativeLocationError({ target: args.target, reason: "hardlink" });
+    const foreign = yield* hasForeignMarkerOnRoute(
+      args.physicalRoot,
+      path.dirname(args.boundary),
+      args.physicalOwnerRoot,
+      args.observeDirectory,
+    ).pipe(
+      Effect.mapError(
+        (cause) => new NativeLocationError({ target: args.target, reason: "unreadable", cause }),
+      ),
+    );
+    if (foreign)
+      return yield* new NativeLocationError({ target: args.target, reason: "workspace-conflict" });
+  });
+
 /** Internal to one admission: callers supply only its fresh resolutions, never retained witnesses. */
 export const assertResolvedNativeMutationWithin = (args: {
   readonly physicalRoot: string;
@@ -791,30 +871,14 @@ export const assertResolvedNativeMutationWithin = (args: {
   readonly observeDirectory?: (directory: string, referent: NativeReferentObservation) => void;
 }) =>
   Effect.gen(function* () {
-    const path = yield* Path.Path;
-    const { physicalRoot, physicalOwnerRoot, target, mutation, address } = args;
+    const { target, mutation, address } = args;
     const boundary = mutation === "content" ? address.referentPath : address.entryPath;
     if (boundary === undefined)
       return yield* new NativeLocationError({ target, reason: "dangling-leaf" });
-    if (!contains(path, physicalRoot, boundary))
-      return yield* new NativeLocationError({ target, reason: "escape" });
-    if (
-      mutation === "content" &&
-      address.kind !== "directory" &&
-      BigInt(address.links ?? "1") > 1n
-    ) {
-      return yield* new NativeLocationError({ target, reason: "hardlink" });
-    }
-    const publishingParent = path.dirname(boundary);
-    const foreign = yield* hasForeignMarkerOnRoute(
-      physicalRoot,
-      publishingParent,
-      physicalOwnerRoot,
-      args.observeDirectory,
-    ).pipe(
-      Effect.mapError((cause) => new NativeLocationError({ target, reason: "unreadable", cause })),
+    yield* assertPhysicalBoundary(
+      { ...args, boundary },
+      mutation === "content" ? address : undefined,
     );
-    if (foreign) return yield* new NativeLocationError({ target, reason: "workspace-conflict" });
     return address;
   });
 

@@ -119,6 +119,78 @@ describe("empty runtime directory removal", () => {
 });
 
 describe("runtime directory proof", () => {
+  it.effect.each([
+    "unchanged",
+    "replaced parent",
+    "competing workspace",
+    "competing leaf",
+  ] as const)(
+    "exclusive directory creation checks the physical parent after reading its workspace marker: %s",
+    (mode) =>
+      Effect.gen(function* () {
+        const { fs, path, root } = yield* fixture;
+        const args = scratchArgs(path, root);
+        const runtime = args.workspaceDir;
+        const marker = path.join(runtime, "axm.json");
+        const moved = runtime + "-previous";
+        const outside = yield* fs.makeTempDirectoryScoped();
+        yield* fs.makeDirectory(runtime);
+        let inspected = false;
+        const attempts: string[] = [];
+        const leafBeforeMkdir: string[] = [];
+        const port: FileSystem.FileSystem = {
+          ...fs,
+          lstat: (file) =>
+            Effect.gen(function* () {
+              if (!attempts.length && file === args.target) leafBeforeMkdir.push(file);
+              return yield* fs.lstat(file);
+            }),
+          exists: (file) =>
+            Effect.gen(function* () {
+              if (!inspected && file === marker) {
+                inspected = true;
+                if (mode === "replaced parent") {
+                  yield* fs.rename(runtime, moved);
+                  yield* fs.makeDirectory(runtime);
+                  yield* fs.writeFileString(path.join(runtime, "neighbor"), "preserve");
+                }
+                if (mode === "competing workspace") yield* fs.writeFileString(marker, "workspace");
+                if (mode === "competing leaf") yield* fs.symlink(outside, args.target);
+              }
+              return yield* fs.exists(file);
+            }),
+          makeDirectory: (file, options) =>
+            Effect.gen(function* () {
+              attempts.push(file);
+              return yield* fs.makeDirectory(file, options);
+            }),
+        };
+        const result = yield* createWorkspaceDirectories(args).pipe(
+          Effect.provideService(FileSystem.FileSystem, port),
+          Effect.result,
+        );
+        expect(inspected).toBe(true);
+        if (mode === "unchanged") {
+          expect(result._tag).toBe("Success");
+          expect(attempts).toEqual([args.target]);
+          expect(leafBeforeMkdir).toEqual([]);
+          expect(yield* fs.readDirectory(args.target)).toEqual([]);
+        } else {
+          expect(result._tag).toBe("Failure");
+          if (mode === "competing leaf") {
+            expect(yield* fs.readLink(args.target)).toBe(outside);
+            expect(yield* fs.readDirectory(outside)).toEqual([]);
+          } else {
+            expect(attempts).toEqual([]);
+            expect(yield* fs.exists(args.target)).toBe(false);
+            if (mode === "replaced parent") {
+              expect(yield* fs.readFileString(path.join(runtime, "neighbor"))).toBe("preserve");
+              expect(yield* fs.readDirectory(moved)).toEqual([]);
+            } else expect(yield* fs.readFileString(marker)).toBe("workspace");
+          }
+        }
+      }).pipe(Effect.scoped, Effect.provide(platform)),
+  );
   it.effect(
     "lock preparation observes its exclusive leaf once and retains its identity for cleanup",
     () =>

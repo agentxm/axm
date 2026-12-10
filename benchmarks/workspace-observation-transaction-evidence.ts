@@ -569,6 +569,15 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
           ),
         ),
       ),
+      ...["unchanged", "replaced parent", "competing workspace", "competing leaf"].map((mode) =>
+        checks(
+          kernel("settlement/runtime-directories.test.ts"),
+          `exclusive directory creation checks the physical parent after reading its workspace marker: ${mode}`,
+          "different-decisions",
+          "correctness",
+          "repeat-cause",
+        ),
+      ),
       ...["ordinary", "redirected parent"].map((mode) =>
         checks(
           kernel("settlement/receipt-store.test.ts"),

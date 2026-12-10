@@ -51,8 +51,9 @@ it("requires two matching spellings on either side of the physical parent inspec
   const inspect = event(3, parent, "lstat");
   const last = event(4, parent, "promises.realpath");
   const created = event(5, child, "lstat", { mutationIndex: 1, directoryStage: "created" });
-  const events = [missing, first, inspect, last, created];
+  const events = [first, inspect, last, created];
   expect(confirmedCreationParents(events, writes).get(4)).toBe(first.row);
+  expect(confirmedCreationParents([missing, ...events], writes).get(4)).toBe(first.row);
   for (const required of events)
     expect(
       confirmedCreationParents(
@@ -72,6 +73,9 @@ it("requires two matching spellings on either side of the physical parent inspec
     );
   expect(confirmedCreationParents([...events, last], writes).size).toBe(0);
   expect(confirmedCreationParents(events, [{ ...write, targets: [child + "/other"] }]).size).toBe(
+    0,
+  );
+  expect(confirmedCreationParents(events, [{ ...write, directoryCreation: undefined }]).size).toBe(
     0,
   );
   expect(confirmedCreationParents(events, []).size).toBe(0);

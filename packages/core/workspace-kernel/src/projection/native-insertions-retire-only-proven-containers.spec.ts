@@ -494,7 +494,8 @@ describe("native insertion receipts", () => {
         const third = path.join(second, "three");
         const artifact = path.join(third, "four", "subject");
         let recording = false;
-        let commonParentStats = 0, intermediateSelections = 0,
+        let commonParentStats = 0,
+          intermediateSelections = 0,
           markerChecks = 0,
           markerInserted = false;
         const marker = path.join(first, "axm.json");
@@ -524,10 +525,11 @@ describe("native insertion receipts", () => {
                   )
                 : access;
             }),
-          lstat: (file) => Effect.suspend(() => {
-            if (recording && file === second) intermediateSelections++;
-            return fs.lstat(file);
-          }),
+          lstat: (file) =>
+            Effect.suspend(() => {
+              if (recording && file === second) intermediateSelections++;
+              return fs.lstat(file);
+            }),
           makeDirectory: (file, options) =>
             Effect.suspend(() => {
               mkdirStarted = true;

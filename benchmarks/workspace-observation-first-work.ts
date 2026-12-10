@@ -5,7 +5,10 @@ import {
   confirmedCandidateAdmissions,
   observeMaterialEntries,
 } from "./workspace-observation-candidate-admissions.js";
-import { confirmedInsertionWrites } from "./workspace-observation-insertion-writes.js";
+import {
+  confirmedInsertionWrites,
+  documentReceiptSelections,
+} from "./workspace-observation-insertion-writes.js";
 import {
   confirmedCreationParents,
   confirmedDirectoryListings,
@@ -923,6 +926,7 @@ export const reconcileFirstWork = (
     .flatMap((row) => (row.ordinals ?? []).map((ordinal) => ({ ordinal, row })))
     .sort((a, b) => a.ordinal - b.ordinal);
   const temporaryLinks = confirmedTemporaryLinkChecks(events, mutations, payloads);
+  const checkedDocumentReceipt = documentReceiptSelections(events, payloadByOrdinal, mutations);
   const lockedReceipts = lockedReceiptLookups(events);
   const fileLockRoutes = fileLockRouteChecks(events, lockedReceipts, payloads, mutations);
   const capturedDocuments = claimedDocumentCopies(rows);
@@ -1252,6 +1256,12 @@ export const reconcileFirstWork = (
     const receiptLookup = lockedReceipts.get(ordinal) ?? fileLockRoutes.get(ordinal);
     if (receiptLookup) {
       accountable(receiptLookup);
+      continue;
+    }
+    if (checkedDocumentReceipt(prior, ordinal)) {
+      accountable(
+        "confirmed-the-document-after-receipt-selection-before-publishing-its-staged-replacement",
+      );
       continue;
     }
     if (confirmedInsertion(prior, row)) {

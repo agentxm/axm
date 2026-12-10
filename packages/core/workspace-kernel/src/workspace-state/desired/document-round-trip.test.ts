@@ -8,6 +8,9 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
+import { SettingsSchema } from "./settings/schema.js";
+import { writeSettingsAtPath } from "./settings/settings.js";
 
 import { NativePlatformTest } from "../../locations/testing.js";
 import { WorkspaceFileWriteLocks } from "../../settlement/index.js";
@@ -246,3 +249,68 @@ describe("document round-trip preparation of an existing document", () => {
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 });
+
+it.effect.each(["replace file", "replace parent", "edit bytes"] as const)(
+  "settings refuses a competing change during structural receipt selection: %s",
+  (change) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem,
+        path = yield* Path.Path;
+      const base = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+      const root = path.join(base, "project"),
+        runtimeDir = path.join(root, ".axm");
+      const target = path.join(root, "axm.json"),
+        store = path.join(runtimeDir, "projection-containers.json");
+      const original = '{"agents":[]}\n',
+        edited = '{"agents":["cursor"]}\n';
+      yield* fs.makeDirectory(runtimeDir, { recursive: true });
+      yield* fs.writeFileString(target, original);
+      const settings = yield* Schema.decodeUnknownEffect(SettingsSchema)({
+        agents: ["claude-code"],
+      });
+      let changed = false,
+        published = false;
+      const forwarding = FileSystem.make({
+        ...fs,
+        lstat: (name) =>
+          Effect.gen(function* () {
+            if (name === store && !changed) {
+              changed = true;
+              const moved = path.join(base, "moved");
+              if (change === "replace parent") {
+                yield* fs.rename(root, moved);
+                yield* fs.makeDirectory(runtimeDir, { recursive: true });
+                yield* fs.rename(path.join(moved, "axm.json"), target);
+              } else if (change === "replace file") {
+                yield* fs.rename(target, moved);
+                yield* fs.writeFileString(target, original);
+              } else yield* fs.writeFileString(target, edited);
+            }
+            return yield* fs.lstat(name);
+          }),
+        rename: (from, to) =>
+          fs.rename(from, to).pipe(
+            Effect.tap(() =>
+              Effect.sync(() => {
+                if (to === target) published = true;
+              }),
+            ),
+          ),
+      });
+      const result = yield* Effect.gen(function* () {
+        const locks = yield* WorkspaceFileWriteLocks;
+        return yield* writeSettingsAtPath(target, settings, {
+          locks,
+          nativeRoot: root,
+          runtimeDir,
+          eligible: true,
+        }).pipe(Effect.provideService(FileSystem.FileSystem, forwarding), Effect.result);
+      }).pipe(Effect.provide(settlement(root, runtimeDir)));
+      expect(result).toMatchObject({
+        _tag: "Failure",
+        failure: { cause: "document-changed-before-publication" },
+      });
+      expect({ changed, published }).toEqual({ changed: true, published: false });
+      expect(yield* fs.readFileString(target)).toBe(change === "edit bytes" ? edited : original);
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+);

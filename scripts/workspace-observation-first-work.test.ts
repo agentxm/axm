@@ -1,3 +1,4 @@
+import { documentReceiptSelections } from "../benchmarks/workspace-observation-insertion-writes.js";
 import { acquiredCopySelections } from "../benchmarks/workspace-observation-acquired-copy.js";
 import { observeLockDirectoryGrants } from "../benchmarks/workspace-observation-lock-directories.js";
 import {
@@ -2204,6 +2205,93 @@ it("credits a batch base only against its own recorded lockfile copy and subsequ
         context: { ...batch, ...altered },
       }),
     ).toBeUndefined();
+});
+
+it("credits a second document identity only across the actual inverse store lookup and authorized publication", () => {
+  const owner = { unit: "u", closure: "c" };
+  const file = "<workspace>/axm.json",
+    root = "<workspace>/",
+    store = root + ".axm/projection-containers.json";
+  const event = (
+    at: number,
+    operation: string,
+    input: string,
+    extra: Partial<FirstWorkContext> = {},
+  ) => {
+    const row: FirstWorkRow = {
+      kind: "metadata",
+      operation,
+      input,
+      sources: [input],
+      options: "",
+      result: input,
+      ordinals: [at],
+      count: 1,
+      context: {
+        ...owner,
+        holder: true,
+        port: 1,
+        mutationIndex: 0,
+        nativeStatus: "success",
+        ...(input === file ? { lastFileRead: 2 } : {}),
+        ...extra,
+      },
+    };
+    return { ordinal: at, row };
+  };
+  const before = [
+    event(1, "lstat", file),
+    event(2, "promises.realpath", file),
+    event(3, "stat", root),
+  ];
+  const probe = event(4, "lstat", store);
+  const repeated = [
+    event(5, "lstat", file),
+    event(6, "promises.realpath", file),
+    event(7, "stat", root),
+  ];
+  const lease = event(10, "lstat", file, {
+    claimHold: { entry: file, read: 9 },
+    snapshotEntry: file,
+    snapshotClaim: "l",
+    claimOperation: "l",
+    claimRelation: "entry",
+    claimStage: "admit",
+    claimAcquired: true,
+    entryKind: "file",
+    lastFileRead: 8,
+  });
+  const rows = [...before, probe, ...repeated, lease];
+  const bytes: NativePayloadWitness = {
+    ...owner,
+    target: file,
+    holder: true,
+    operation: "readFile",
+    ordinal: 8,
+    unexplained: false,
+    outcome: "present",
+    sequence: 0,
+  };
+  const stage = { ...owner, operation: "writeFile", targets: [file + ".tmp.x"] };
+  const rename = { ...owner, operation: "rename", targets: [file + ".tmp.x", file] };
+  const classify = (events = rows, selected = bytes, writes = [stage, rename]) => {
+    const uses = documentReceiptSelections(events, new Map([[8, selected]]), writes);
+    return before.map((e) => uses(e.row, e.ordinal + 4));
+  };
+  expect(classify()).toEqual([true, true, true]);
+  for (const missing of [...before, probe, ...repeated, lease]) {
+    expect(classify(rows.filter((item) => item !== missing))).toEqual([false, false, false]);
+  }
+  expect(classify([...before, event(4, "lstat", store, { port: 2 }), ...repeated, lease])).toEqual([
+    false,
+    false,
+    false,
+  ]);
+  expect(classify(rows, { ...bytes, target: store })).toEqual([false, false, false]);
+  expect(classify(rows, { ...bytes, unexplained: true })).toEqual([false, false, false]);
+  expect(
+    classify(rows, bytes, [stage, { ...rename, targets: [file + ".tmp.other", file] }]),
+  ).toEqual([false, false, false]);
 });
 
 it("document publication requires a new physical lease on the rendered input and its own temp-file rename", () => {

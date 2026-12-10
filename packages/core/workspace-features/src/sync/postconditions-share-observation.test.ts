@@ -783,7 +783,7 @@ describe("Post-write verification outcomes", () => {
     },
   );
 
-  it.effect.each(["axm.json", "axm.lock"] as const)(
+  it.effect.each(["axm.json", "axm.lock", "user settings", "installed manifest"] as const)(
     "a restore verifies a competing %s edit after an unchanged accepted row and retained native link",
     (document) => {
       const workspace = makeSyncFixture({
@@ -807,8 +807,11 @@ describe("Post-write verification outcomes", () => {
         text: fs.readFileSync(lockFile, "utf8"),
       });
       let beforeForeignWrite: ReturnType<typeof accepted> | undefined;
-      const foreign = document === "axm.json" ? "{invalid json" : "invalid = [";
-      const file = nodePath.join(workspace.root, document);
+      const foreign = document === "axm.lock" ? "invalid = [" : "{invalid json";
+      let file =
+        document === "user settings"
+          ? nodePath.join(workspace.home, ".axm", "workspace", "axm.json")
+          : nodePath.join(workspace.root, document);
       observation.hooks.ended = (span) => {
         if (
           armed &&
@@ -819,7 +822,7 @@ describe("Post-write verification outcomes", () => {
           injected = true;
           comparison = span.attributes.get("axm.accepted-row.comparison");
           beforeForeignWrite = accepted();
-          workspace.writeFile(document, foreign);
+          fs.writeFileSync(file, foreign);
         }
       };
       observation.hooks.onRead = (target, span) => {
@@ -858,6 +861,7 @@ describe("Post-write verification outcomes", () => {
               expect(nodePath.relative(workspace.root, canonical).split(nodePath.sep)[0]).toBe(
                 "agent_extensions",
               );
+              if (document === "installed manifest") file = nodePath.join(canonical, "skill.json");
               fs.rmSync(canonical, { recursive: true });
               armed = true;
               const result = yield* apply;
@@ -870,7 +874,7 @@ describe("Post-write verification outcomes", () => {
                 expect.objectContaining({ id: "skill:review", state: "failed" }),
               );
               expect(fs.lstatSync(link).ino).toBe(linkIdentity);
-              expect(workspace.readFile(document)).toBe(foreign);
+              expect(fs.readFileSync(file, "utf8")).toBe(foreign);
             }),
           ),
         )

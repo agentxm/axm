@@ -85,16 +85,13 @@ export const makeBaseManagerMembers = <
     readonly published?: LockEntry;
   }) =>
     Effect.gen(function* () {
-      if (
-        published !== undefined &&
-        (yield* publishedCanonicalIsInstalled(
+      if (published !== undefined)
+        return yield* publishedCanonicalIsInstalled(
           yield* Ref.get(args.location.layout),
           args.type,
           target.name,
           published,
-        ))
-      )
-        return true;
+        );
       const phase = yield* workspaceReadPhaseFor(args.location);
       return yield* isObservedInstalled(phase?.records ?? args.records, args.type, target.name);
     }).pipe(Effect.withSpan(`${args.spanPrefix}.isInstalled`)),

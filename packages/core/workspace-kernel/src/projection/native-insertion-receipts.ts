@@ -74,7 +74,7 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
     target: args.path,
     ...(args.aliases === undefined ? {} : { aliases: args.aliases }),
   });
-  const captureIdentity = (args: Omit<NativeInsertionTarget, "unit">) =>
+  const selectContainer = (args: Omit<NativeInsertionTarget, "unit">) =>
     Effect.flatMap(witnesses, (initial) =>
       admitAndCaptureContainerIdentity({
         nativeRoots: roots,
@@ -83,21 +83,27 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
         target: args.path,
         ...(args.aliases ? { aliases: args.aliases } : {}),
       }),
-    ).pipe(Effect.map(({ identity }) => identity));
+    );
   const identityContext = (identity: ContainerIdentity) => ({
     nativeRoot: identity.nativeRoot,
     ownerRoot,
     target: identity.target,
     aliases: identity.aliases.map((alias) => alias.path),
   });
-  const currentIdentity = (identity: ContainerIdentity) =>
-    captureIdentity({
+  const currentContainer = (identity: ContainerIdentity) =>
+    selectContainer({
       path: identity.target,
       aliases: identity.aliases.map((alias) => alias.path),
     }).pipe(
-      Effect.map((current) => sameContainerIdentity(current, identity)),
-      Effect.catch(() => Effect.succeed(false)),
+      Effect.map((current) =>
+        sameContainerIdentity(current.identity, identity)
+          ? Option.some(current.address)
+          : Option.none(),
+      ),
+      Effect.orElseSucceed(() => Option.none()),
     );
+  const currentIdentity = (identity: ContainerIdentity) =>
+    currentContainer(identity).pipe(Effect.map(Option.isSome));
   const verifyCreatedDirectories = (
     directories: ReadonlyArray<ContainerIdentity>,
     missing: ReadonlyArray<string>,
@@ -241,7 +247,7 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
           });
         const physicalPath = address.referentPath ?? address.entryPath;
         const beforeIdentity = Option.isSome(actual)
-          ? Option.some(yield* captureIdentity(args))
+          ? Option.some((yield* selectContainer(args)).identity)
           : Option.none<ContainerIdentity>();
         // A present file's complete preimage already contains its owner, physical root,
         // every ancestor and each declared alias. A missing entry needs a separate anchor.
@@ -455,7 +461,7 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
   ) =>
     Effect.gen(function* () {
       if (!Option.contains(yield* currentRaw(args.path), args.raw)) return Option.none();
-      const identity = yield* captureIdentity(args);
+      const { identity } = yield* selectContainer(args);
       const rawDigest = yield* Effect.cached(
         digestText(args.raw, { fs, file: identity.physicalPath }),
       );
@@ -709,12 +715,19 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
           .sort(
             (left, right) => right.identity.physicalPath.length - left.identity.physicalPath.length,
           )) {
+          const selected = yield* currentContainer(receipt.identity);
+          if (Option.isNone(selected)) continue;
+          const address = selected.value;
           if (
-            !(yield* currentIdentity(receipt.identity)) ||
-            (yield* fs.readDirectory(receipt.identity.physicalPath)).length !== 0
+            address.kind !== "directory" ||
+            address.entryPath !== receipt.identity.physicalPath ||
+            (yield* fs.readDirectory(address.entryPath)).length !== 0
           )
             continue;
-          yield* retireWorkspacePath(receipt.identity.physicalPath, { emptyOnly: true });
+          yield* retireWorkspacePath(
+            { address },
+            { emptyOnly: true, selected: { fs, path, address } },
+          );
           retired.add(receipt.identity.physicalPath);
         }
         if (retired.size > 0)

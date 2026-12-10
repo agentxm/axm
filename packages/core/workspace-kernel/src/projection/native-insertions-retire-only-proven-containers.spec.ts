@@ -491,6 +491,64 @@ describe("native insertion receipts", () => {
         }).pipe(Effect.provide(authorityLayer(root)));
       }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
+  it.effect.each([false, true])(
+    "preserves a different empty directory published after its receipt was checked (transaction %s)",
+    (inTransaction) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const parent = path.join(root, "created"),
+          saved = path.join(root, "old-parent"),
+          leaf = path.join(parent, "artifact");
+        const runtime = path.join(root, ".axm");
+        const request = { path: leaf, unit: "source", eligible: true };
+        let waiting = false;
+        let exchanged = false;
+        const host: FileSystem.FileSystem = {
+          ...fs,
+          readDirectory: (entry, options) =>
+            fs.readDirectory(entry, options).pipe(
+              Effect.tap(() =>
+                Effect.gen(function* () {
+                  if (!waiting || exchanged || entry !== parent) return;
+                  exchanged = true;
+                  yield* fs.rename(parent, saved);
+                  yield* fs.makeDirectory(parent);
+                }),
+              ),
+            ),
+        };
+        const settlement = WorkspaceTransactionScopeTest({
+          workspaceDir: runtime,
+          settingsPath: path.join(root, "axm.json"),
+          lockPath: path.join(root, "axm.lock"),
+        });
+        yield* Effect.gen(function* () {
+          const authority = yield* NativeWriteAuthority;
+          const record = yield* prepareNativeParentDirectories(authority, request);
+          yield* fs.writeFileString(leaf, "managed");
+          yield* record;
+          yield* fs.remove(leaf);
+          waiting = true;
+          const cleanup = authority.retireCreatedDirectories(request);
+          const result = inTransaction
+            ? yield* runWorkspaceTransaction({
+                claimDefaultTargets: false,
+                transition: cleanup,
+                validate: () => Effect.void,
+              }).pipe(Effect.result)
+            : yield* Effect.result(cleanup);
+          expect(exchanged).toBe(true);
+          expect(yield* fs.exists(parent)).toBe(true);
+          expect(yield* fs.exists(saved)).toBe(true);
+          expect(result._tag).toBe("Failure");
+        }).pipe(
+          Effect.provide(Layer.merge(authorityLayer(root), settlement)),
+          Effect.provideService(FileSystem.FileSystem, host),
+        );
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
   it.effect("retires a shared created parent when its last owned artifact withdraws", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

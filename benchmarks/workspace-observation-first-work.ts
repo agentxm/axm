@@ -1524,9 +1524,11 @@ export const reconcileFirstWork = (
     }
     if (skillWork.closure(prior, row, ordinal)) {
       accountable(
-        b.scope === undefined
-          ? "confirmed-the-native-namespace-for-the-next-physically-published-skill"
-          : "verified-current-selected-native-skill-after-the-accepted-row-comparison",
+        b.scope !== undefined
+          ? "verified-current-selected-native-skill-after-the-accepted-row-comparison"
+          : b.contentGuard === "before-list" && row.input !== "<workspace>/"
+            ? "confirmed-the-readable-directory-census-for-the-next-restored-native-link"
+            : "confirmed-the-native-namespace-for-the-next-physically-published-skill",
       );
       continue;
     }

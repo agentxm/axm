@@ -1,3 +1,4 @@
+import { retainedDirectoryLinkChecks } from "./workspace-observation-directory-versions.js";
 import { publishedPackageAt } from "./workspace-observation-directory-publication.js";
 import type { FirstWorkRow } from "./workspace-observation-first-work.js";
 
@@ -290,7 +291,11 @@ const verifiedSkillLinks = (
   const comparisons = new Map<string, number>();
   const subjects = new Map<string, Set<string>>();
   const retainedLinks = new Map<string, number>();
-  const verifiedNamespaces = new Map<string, { root: string; ordinal: number }>();
+  const directoryVersions = retainedDirectoryLinkChecks(events);
+  const verifiedNamespaces = new Map<
+    string,
+    { root: string; ordinal: number; placed: number; inspected: number }
+  >();
   const nextNamespaces = new Map<string, { root: string; ordinal: number }>();
   const namespaceKey = (row: FirstWorkRow, parent: string) =>
     JSON.stringify([owner(row), row.context.readExecution, row.context.mutationIndex, parent]);
@@ -373,6 +378,8 @@ const verifiedSkillLinks = (
         verifiedNamespaces.set(namespaceKey(row, target.slice(0, target.lastIndexOf("/"))), {
           root: installed,
           ordinal,
+          placed: written?.ordinal ?? checked.ordinal,
+          inspected: checked.ordinal,
         });
         const key = JSON.stringify([verification, c.acceptedComparison, c.mutationIndex]);
         if (!retainedLinks.has(key)) {
@@ -409,6 +416,40 @@ const verifiedSkillLinks = (
       !b.holder
     )
       return false;
+    const earlier = before.ordinals?.filter((at) => at < ordinal).at(-1);
+    if (
+      (op === "stat" || op === "access") &&
+      earlier !== undefined &&
+      a.unit !== b.unit &&
+      a.closure !== b.closure &&
+      a.contentGuard !== undefined &&
+      b.contentGuard === "before-list" &&
+      a.port === b.port &&
+      a.readExecution === b.readExecution
+    ) {
+      const previous = verifiedNamespaces.get(namespaceKey(before, input)),
+        next = verifiedNamespaces.get(namespaceKey(after, input));
+      const previousLinks = directoryVersions.get(earlier),
+        currentLinks = directoryVersions.get(ordinal);
+      const key = JSON.stringify([namespaceKey(after, input), op, "census"]);
+      if (
+        previous &&
+        next &&
+        previous.root !== next.root &&
+        previous.placed < earlier &&
+        earlier < previous.inspected &&
+        previous.ordinal < next.placed &&
+        next.placed < ordinal &&
+        ordinal < next.inspected &&
+        previousLinks === currentLinks &&
+        previousLinks?.has(previous.root + "/src") &&
+        currentLinks?.has(next.root + "/src") &&
+        !used.has(key)
+      ) {
+        used.add(key);
+        return true;
+      }
+    }
     if (
       op === "realpath" &&
       input !== undefined &&

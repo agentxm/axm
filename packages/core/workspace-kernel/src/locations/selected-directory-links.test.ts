@@ -11,6 +11,43 @@ import { selectNativeLinkCandidates } from "./selected-directory-links.js";
 import { captureNativeLocationSet } from "./native-location-set.js";
 import { withWorkspaceDirectoryReads } from "./directory-listings.js";
 
+it.effect("finds a newly owned Skill link after another writer replaces it at the same name", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem,
+      path = yield* Path.Path;
+    const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+    const native = path.join(root, "native"),
+      store = path.join(root, "store");
+    const first = path.join(store, "first", "src"),
+      next = path.join(store, "next", "src"),
+      alias = path.join(native, "legacy");
+    yield* fs.makeDirectory(native);
+    yield* fs.makeDirectory(first, { recursive: true });
+    yield* fs.makeDirectory(next, { recursive: true });
+    yield* fs.symlink(first, path.join(native, "other"));
+    yield* fs.symlink(first, alias);
+    const owned = Effect.gen(function* () {
+      const listing = yield* captureNativeDirectoryNames(native, { includeLinks: true });
+      const include = yield* selectNativeLinkCandidates(new Map([[native, listing]]), [next]);
+      return include(native, "legacy");
+    });
+    yield* withWorkspaceDirectoryReads(
+      {},
+      Effect.gen(function* () {
+        expect(yield* owned).toBe(false);
+        expect(yield* owned).toBe(false);
+        yield* fs.remove(alias);
+        yield* fs.symlink(next, alias);
+        expect(yield* owned).toBe(true);
+        expect(yield* fs.readLink(alias)).toBe(next);
+      }),
+    );
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(ReadableFileVersionsLive.pipe(Layer.provideMerge(NodeServices.layer))),
+  ),
+);
+
 it.effect(
   "selected Skill links share sibling spelling, recheck source parents and discover redirected and legacy owners",
   () =>

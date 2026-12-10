@@ -15,6 +15,7 @@ import {
 import {
   confirmedInsertionWrites,
   documentReceiptSelections,
+  receiptVersionsAcrossDocumentPublication,
   documentPublicationReadbacks,
 } from "./workspace-observation-insertion-writes.js";
 import {
@@ -939,6 +940,11 @@ export const reconcileFirstWork = (
   const checkedDocumentReceipt = documentReceiptSelections(events, payloadByOrdinal, mutations);
   const lockedReceipts = lockedReceiptLookups(events);
   const publicationRoute = journaledPublicationRoutes(events, mutations);
+  const checkedReceiptStore = receiptVersionsAcrossDocumentPublication(
+    events,
+    mutations,
+    lockedReceipts,
+  );
   const fileLockRoutes = fileLockRouteChecks(events, lockedReceipts, payloads, mutations);
   const capturedDocuments = claimedDocumentCopies(rows);
   const documentChecks = materializationDocumentChecks(rows, mutations);
@@ -1272,6 +1278,10 @@ export const reconcileFirstWork = (
       publicationRoute(prior, row, ordinal);
     if (receiptLookup) {
       accountable(receiptLookup);
+      continue;
+    }
+    if (checkedReceiptStore(prior, ordinal)) {
+      accountable("confirmed-the-receipt-store-under-its-own-grant-after-the-document-rename");
       continue;
     }
     if (checkedPublishedDocument(prior, ordinal)) {

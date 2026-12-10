@@ -413,3 +413,66 @@ it.effect.each(["axm.json", "axm.lock"] as const)(
       expect(result._tag).toBe("Failure");
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
 );
+
+it.effect.each(["before the settings edit", "after the settings rename"] as const)(
+  "a competing unreadable receipt store is preserved when observed %s",
+  (when) =>
+    Effect.gen(function* () {
+      const paths = yield* fixture;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const file = path.join(paths.root, "axm.json");
+      const original = '{"agents":[]}\n';
+      const badStore = "{independent invalid receipt data";
+      yield* fs.writeFileString(file, original);
+      yield* fs.writeFileString(
+        paths.store,
+        when === "before the settings edit"
+          ? badStore
+          : JSON.stringify({ version: 1, entries: [], createdDirectories: [] }),
+      );
+      const proposed = yield* Schema.decodeUnknownEffect(SettingsSchema)({ agents: ["cursor"] });
+      let published = false;
+      const forwarding = FileSystem.make({
+        ...fs,
+        rename: (from, to) =>
+          fs.rename(from, to).pipe(
+            Effect.tap(() =>
+              Effect.gen(function* () {
+                if (to !== file || published) return;
+                published = true;
+                if (when === "after the settings rename")
+                  yield* fs.writeFileString(paths.store, badStore);
+              }),
+            ),
+          ),
+      });
+      const result = yield* Effect.gen(function* () {
+        const locks = yield* WorkspaceFileWriteLocks;
+        return yield* transaction(
+          writeSettingsAtPath(file, proposed, {
+            locks,
+            nativeRoot: paths.root,
+            runtimeDir: paths.runtimeDir,
+            eligible: true,
+          }),
+        ).pipe(Effect.result);
+      }).pipe(
+        Effect.provide(
+          Layer.merge(
+            WorkspaceFileWriteLocksLive,
+            WorkspaceTransactionScopeTest({
+              workspaceDir: paths.runtimeDir,
+              settingsPath: file,
+              lockPath: path.join(paths.root, "axm.lock"),
+            }),
+          ),
+        ),
+        Effect.provideService(FileSystem.FileSystem, forwarding),
+      );
+      expect(result._tag).toBe("Failure");
+      expect(published).toBe(when === "after the settings rename");
+      expect(yield* fs.readFileString(paths.store)).toBe(badStore);
+      expect(yield* fs.readFileString(file)).toBe(original);
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+);

@@ -376,3 +376,67 @@ export const documentPublicationReadbacks = (
     return expected !== undefined && previous.ordinals?.includes(expected) === true;
   };
 };
+
+/** The receipt store must be readable before the document rename. Its update
+ * selects the live store again after acquiring a real lease for that file. */
+export const receiptVersionsAcrossDocumentPublication = (
+  events: readonly NativeEvent[],
+  mutations: readonly NativeWrite[],
+  lockedLookups: ReadonlyMap<number, string>,
+) => {
+  const store = "<workspace>/.axm/projection-containers.json";
+  const previous = new Map<string, readonly NativeEvent[]>();
+  const confirmed = new Map<number, number>();
+  for (const [index, stat] of events.entries()) {
+    const leaf = events[index - 1],
+      access = events[index + 1],
+      c = stat.row.context;
+    const at = c.mutationIndex;
+    if (
+      leaf?.row.operation !== "lstat" ||
+      stat.row.operation !== "promises.stat" ||
+      access?.row.operation !== "promises.access" ||
+      stat.row.input !== store ||
+      !c.unit ||
+      !c.closure ||
+      c.port === undefined ||
+      at === undefined ||
+      c.versionProbe === undefined ||
+      access.row.context.versionProbe !== c.versionProbe ||
+      ![leaf, stat, access].every(
+        ({ row }) =>
+          row.kind === "metadata" &&
+          row.input === store &&
+          row.context.nativeStatus === "success" &&
+          row.context.holder &&
+          row.context.port === c.port &&
+          row.context.unit === c.unit &&
+          row.context.closure === c.closure &&
+          row.context.mutationIndex === at &&
+          row.context.fileLock === c.fileLock,
+      )
+    )
+      continue;
+    const pair = [stat, access];
+    const boundary = (index: number) => JSON.stringify([c.port, c.unit, c.closure, index]);
+    if (lockedLookups.has(leaf.ordinal) && c.fileLock) {
+      const prior = previous.get(boundary(at - 2));
+      if (prior && prior[0]?.row.context.fileLock !== c.fileLock) {
+        for (const [i, event] of pair.entries()) {
+          const other = prior[i];
+          if (
+            other &&
+            event.row.result === other.row.result &&
+            event.row.options === other.row.options
+          )
+            confirmed.set(event.ordinal, other.ordinal);
+        }
+      }
+    }
+    if (stagedDocument(mutations, at, c)) previous.set(boundary(at), pair);
+  }
+  return (before: FirstWorkRow, ordinal: number) => {
+    const match = confirmed.get(ordinal);
+    return match !== undefined && before.ordinals?.includes(match) === true;
+  };
+};

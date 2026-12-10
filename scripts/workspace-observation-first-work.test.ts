@@ -1,6 +1,7 @@
 import {
   documentReceiptSelections,
   documentPublicationReadbacks,
+  receiptVersionsAcrossDocumentPublication,
 } from "../benchmarks/workspace-observation-insertion-writes.js";
 import { acquiredCopySelections } from "../benchmarks/workspace-observation-acquired-copy.js";
 import { observeLockDirectoryGrants } from "../benchmarks/workspace-observation-lock-directories.js";
@@ -4324,4 +4325,47 @@ it("a structural inverse reselects the renamed file after the journal’s own ph
     classify(events, reads, [stage, { ...rename, targets: [temporary, root + "foreign"] }]),
   ).toBe(false);
   expect(classify(events, [read, { ...read, ordinal: 6, closure: "foreign" }])).toBe(false);
+});
+
+it("an intervening document rename separates the early receipt-store read from its newly leased read", () => {
+  const store = "<workspace>/.axm/projection-containers.json",
+    file = "<workspace>/axm.json",
+    temp = file + ".tmp.1";
+  const common = { holder: true, closure: "c", unit: "u", port: 1, nativeStatus: "success" };
+  const at = (ordinal: number, operation: string, context: Partial<FirstWorkContext>) => {
+    const row: FirstWorkRow = {
+      kind: "metadata",
+      input: store,
+      sources: [store],
+      result: "present",
+      options: "opts",
+      count: 1,
+      operation,
+      ordinals: [ordinal],
+      context: { ...common, ...context },
+    };
+    return { row, ordinal };
+  };
+  const pair = (start: number, context: Partial<FirstWorkContext>) =>
+    ["lstat", "promises.stat", "promises.access"].map((operation, i) =>
+      at(start + i, operation, context),
+    );
+  const before = pair(0, { mutationIndex: 0, versionProbe: "v1" }),
+    after = pair(4, { mutationIndex: 2, versionProbe: "v2", fileLock: "receipts" });
+  const events = [...before, ...after],
+    lookup = new Map([[4, "native lease"]]);
+  const stage = { operation: "writeFile", targets: [temp], ...common },
+    rename = { operation: "rename", targets: [temp, file], ...common };
+  const run = (rows = events, writes = [stage, rename], leases = lookup) =>
+    receiptVersionsAcrossDocumentPublication(rows, writes, leases);
+  const stat = before[1],
+    access = before[2];
+  if (!stat || !access) throw new Error("missing source observations");
+  expect(run()(stat.row, 5)).toBe(true);
+  expect(run()(access.row, 6)).toBe(true);
+  for (const omit of events)
+    expect(run(events.filter((event) => event !== omit))(stat.row, 5)).toBe(false);
+  expect(run(events, [stage, { ...rename, targets: [temp, store] }])(stat.row, 5)).toBe(false);
+  expect(run(events, [stage, rename], new Map())(stat.row, 5)).toBe(false);
+  expect(run()(access.row, 5)).toBe(false);
 });

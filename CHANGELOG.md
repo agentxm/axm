@@ -1,3 +1,13 @@
+## 0.53.3 (2026-12-10)
+
+### 🩹 Fixes
+
+- `axm update` no longer plans, acquires or rewrites configured extensions that are already current. A sweep observes its Packs, skills, subagents, rules, hooks and Knowledge bundles once before it plans. An entry whose accepted resolution, canonical content and native output are all current is reported as already current without further work, and a current Pack is reported with its members as one unit. The same observation is repeated under the workspace lock, so a change made while the command runs is refused as stale instead of being missed. Git and HTTP sources that have not moved are no longer fetched and rewritten on every update, and `axm packs update` reports current Packs the same way. MCP connections, Packs with an MCP connection member or a member from a source other than a Registry, `--reinstall`, targeted updates, `install` and `sync` behave as before. Reporting changes for what is already current: `update --preview` counts current entries and Packs as already current instead of forecasting each as an update, shows a current Pack as unchanged with its members, keeps the row of a current entry that carries a warning, counts native locations as apply does, and, when everything it previews is current, names the configured agents in its header and omits the `--verbose` hint. In `--json` and `--verbose` output a current entry reports the path of its package under `agent_extensions/` and its observed agent outcomes on the artifact, and no longer reports a file count or targets. A current Pack's applied unit no longer lists a `projection:aggregate-units` member, and in `axm packs update` every current Pack reports the Pack's own outcome for each configured agent, including a Pack with a Subagent member, which reported none. When all of them are current, Packs that share a member, and a Pack and a member the workspace also declares on its own, are each reported as their own unit, so the counts equal the configured entries, and a current Pack with a hook member prints the unchanged hook settings line that standalone hooks print. ([5d11d5a56](https://github.com/agentxm/axm/commit/5d11d5a56))
+
+### ❤️ Thank You
+
+- Craig Smitham
+
 ## 0.53.2 (2026-12-09)
 
 ### 🚀 Features

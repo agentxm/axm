@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
 
+import { makeWorkspaceTransactionScope } from "./live.js";
 import { makeWorkspaceTransitionLock } from "./transition-lock.js";
 
 let tempDir: string;
@@ -28,6 +29,62 @@ afterEach(() => {
 const services = NativePlatformTest;
 
 describe("workspace transition lock", () => {
+  it.effect.each(["runtime", "scratch", "runtime returning inside"] as const)(
+    "refuses a redirected %s at admission after the workspace was selected",
+    (redirected) =>
+      Effect.gen(function* () {
+        const root = fs.realpathSync(fs.mkdtempSync(path.join(tempDir, "workspace-")));
+        const outside = fs.realpathSync(fs.mkdtempSync(path.join(tempDir, "outside-")));
+        const runtime = path.join(root, ".axm");
+        const scratch = path.join(runtime, "tmp");
+        fs.mkdirSync(scratch, { recursive: true });
+        const host = yield* FileSystem.FileSystem;
+        const scratchLookups: string[] = [];
+        const created: string[] = [];
+        const observed = FileSystem.make({
+          ...host,
+          exists: (name) =>
+            Effect.suspend(() => {
+              if (name === scratch) scratchLookups.push(name);
+              return host.exists(name);
+            }),
+          makeDirectory: (name, options) =>
+            Effect.suspend(() => {
+              created.push(name);
+              return host.makeDirectory(name, options);
+            }),
+        });
+        const transaction = yield* makeWorkspaceTransactionScope({
+          workspaceDir: runtime,
+          settingsPath: path.join(root, "axm.json"),
+          lockPath: path.join(root, "axm.lock"),
+          nativeRoot: root,
+        }).pipe(Effect.provideService(FileSystem.FileSystem, observed));
+        const selected = redirected === "scratch" ? scratch : runtime;
+        fs.renameSync(selected, selected + "-original");
+        fs.symlinkSync(outside, selected);
+        if (redirected === "runtime returning inside") {
+          fs.mkdirSync(path.join(root, "foreign-scratch"));
+          fs.symlinkSync(path.join(root, "foreign-scratch"), path.join(outside, "tmp"));
+        }
+        const failure = yield* Effect.flip(Effect.scoped(transaction.acquire({ command: "sync" })));
+        expect(created).toEqual([]);
+        if (redirected !== "scratch") expect(scratchLookups).toEqual([]);
+        expect(failure).toMatchObject({
+          _tag: "WorkspaceDirectoryError",
+          path: selected,
+          step: "inspect",
+          cause: { reason: "escape" },
+        });
+        expect(fs.readlinkSync(selected)).toBe(outside);
+        expect(fs.readdirSync(outside)).toEqual(
+          redirected === "runtime returning inside" ? ["tmp"] : [],
+        );
+        if (redirected === "runtime returning inside")
+          expect(fs.readdirSync(path.join(root, "foreign-scratch"))).toEqual([]);
+      }).pipe(Effect.scoped, Effect.provide(services)),
+  );
+
   it.live.each([true, false])(
     "C-20: holder metadata preserves ownership through the first refresh (tracing=%s)",
     (tracing) =>

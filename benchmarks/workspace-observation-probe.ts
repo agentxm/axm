@@ -392,11 +392,11 @@ const firstContext = (): FirstWorkContext | undefined => {
       if (typeof relative === "string")
         insertionIdentity = materialName(path.resolve(workspace, relative));
     }
-    if (span.name === "axm.native.file-lock") fileLock = span.spanId;
+    if (span.name === "axm.native.file-lock") fileLock ??= span.spanId;
     if (span.name === "axm.native.select-file-lock" && workspace) {
       const subject = span.attributes.get("axm.native.workspace-entry");
       if (typeof subject === "string")
-        selectedFile = materialName(path.resolve(workspace, subject));
+        selectedFile ??= materialName(path.resolve(workspace, subject));
     }
     if (span.name === "axm.native.claim") {
       claimOperation = span.spanId;

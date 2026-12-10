@@ -154,6 +154,16 @@ export const materializationDocumentChecks = (
   const publishedSkills = new Set<string>();
   const skillOwner = (row: FirstWorkRow, reader: string) =>
     JSON.stringify([row.context.unit, row.context.closure, reader]);
+  const writeClaims = new Map<string, number>();
+  const claimKey = (row: FirstWorkRow) =>
+    JSON.stringify([
+      row.context.unit,
+      row.context.closure,
+      row.context.transaction,
+      row.context.snapshotClaim,
+      row.context.port,
+      row.input,
+    ]);
   const copiedFile = (row: FirstWorkRow) =>
     JSON.stringify([
       row.input,
@@ -177,6 +187,34 @@ export const materializationDocumentChecks = (
     ]);
   for (const row of rows) {
     const c = row.context;
+    const held = c.claimGrant ?? c.claimHold;
+    const admission = row.ordinals?.[0];
+    if (
+      projectDocument(row) &&
+      row.kind === "metadata" &&
+      primitive(row) === "lstat" &&
+      row.count === 1 &&
+      admission !== undefined &&
+      c.holder &&
+      c.unit &&
+      c.transaction !== undefined &&
+      c.claimAcquired &&
+      c.claimStage === "admit" &&
+      c.claimRelation === "entry" &&
+      c.entryKind === "file" &&
+      c.nativeStatus === "success" &&
+      c.snapshotClaim &&
+      c.snapshotClaim === c.claimOperation &&
+      c.snapshotEntry === row.input &&
+      c.port !== undefined &&
+      held !== undefined &&
+      held.entry === row.input &&
+      held.read < admission &&
+      (c.claimGrant === undefined ||
+        (held.read < c.claimGrant.published && c.claimGrant.published < admission))
+    ) {
+      writeClaims.set(claimKey(row), admission);
+    }
     if (c.unit && c.publishedSkill) publishedSkills.add(skillOwner(row, c.publishedSkill));
     if (
       projectDocument(row) &&
@@ -263,6 +301,69 @@ export const materializationDocumentChecks = (
       if (!checkedPatch.has(key)) {
         checkedPatch.add(key);
         return "confirmed-the-current-settings-patch-base-after-selecting-its-logical-edit";
+      }
+    }
+    const file = after.sources[0];
+    const priorAt = before.ordinals?.at(-1),
+      currentAt = after.ordinals?.[0];
+    const grant =
+      b.snapshotStage === "recheck" && b.snapshotClaim
+        ? writeClaims.get(claimKey(after))
+        : undefined;
+    const patch =
+      (file === "<workspace>/axm.json" &&
+        a.settingsMutation?.stage === "patch" &&
+        b.settingsMutation?.stage === "patch" &&
+        a.settingsMutation.owner === b.settingsMutation.owner) ||
+      (file === "<workspace>/axm.lock" && a.acceptedBatchBase !== undefined);
+    if (
+      grant !== undefined &&
+      patch &&
+      priorAt !== undefined &&
+      currentAt !== undefined &&
+      priorAt < grant &&
+      grant < currentAt &&
+      file === before.sources[0] &&
+      file === b.snapshotEntry &&
+      !a.snapshotClaim &&
+      a.holder &&
+      a.transaction !== undefined &&
+      a.transaction === b.transaction &&
+      a.unit === b.unit &&
+      a.closure === b.closure &&
+      primitive(before) === op &&
+      a.versionSourcePort !== undefined &&
+      a.port === a.versionSourcePort &&
+      a.port === b.port &&
+      a.versionSourcePort === b.versionSourcePort &&
+      a.version === b.version &&
+      b.versionProbe !== a.versionProbe &&
+      confirmed(before) &&
+      confirmed(after) &&
+      (op === "stat" || op === "access") &&
+      before.result === after.result &&
+      before.options === after.options &&
+      b.mutationIndex !== undefined
+    ) {
+      const at = b.mutationIndex;
+      const staged = mutations[at],
+        published = mutations[at + 1];
+      const temporary = staged?.targets[0];
+      const key = JSON.stringify([b.unit, b.closure, file, at, op]);
+      if (
+        staged?.operation === "writeFile" &&
+        staged.unit === b.unit &&
+        staged.closure === b.closure &&
+        temporary?.startsWith(file + ".tmp.") &&
+        published?.operation === "rename" &&
+        published.unit === b.unit &&
+        published.closure === b.closure &&
+        published.targets[0] === temporary &&
+        published.targets[1] === file &&
+        !satisfied.has(key)
+      ) {
+        satisfied.add(key);
+        return "rechecked-the-rendered-document-at-its-native-claim-before-atomic-publication";
       }
     }
     if (satisfied.has(perConsumer)) return undefined;

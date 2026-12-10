@@ -2206,6 +2206,83 @@ it("credits a batch base only against its own recorded lockfile copy and subsequ
     ).toBeUndefined();
 });
 
+it("document publication requires a new physical lease on the rendered input and its own temp-file rename", () => {
+  const target = "<workspace>/axm.json";
+  const context: FirstWorkContext = {
+    holder: true,
+    unit: "u",
+    closure: "c",
+    transaction: 1,
+    port: 2,
+    versionSourcePort: 2,
+    version: 0,
+    byteReads: 2,
+    nativeStatus: "success",
+    mutationIndex: 0,
+    settingsMutation: { owner: "edit", stage: "patch" },
+    contentGuard: "before",
+    versionProbe: "base",
+  };
+  const record = (
+    operation: string,
+    at: number,
+    extra: Partial<FirstWorkContext>,
+  ): FirstWorkRow => ({
+    kind: "metadata",
+    operation,
+    input: target,
+    sources: [target],
+    ordinals: [at],
+    count: 1,
+    options: "",
+    result: operation,
+    context: { ...context, ...extra },
+  });
+  const prior = record("stat", 1, {});
+  const access = record("access", 2, {});
+  const lease = record("lstat", 4, {
+    claimAcquired: true,
+    claimStage: "admit",
+    claimRelation: "entry",
+    entryKind: "file",
+    snapshotClaim: "lease",
+    snapshotEntry: target,
+    claimOperation: "lease",
+    claimHold: { entry: target, read: 3 },
+  });
+  const current = {
+    snapshotEntry: target,
+    snapshotStage: "recheck" as const,
+    snapshotClaim: "lease",
+    versionProbe: "again",
+  };
+  const checked = record("stat", 5, current),
+    readable = record("access", 6, current);
+  const measurements = [prior, access, lease, checked, readable];
+  const temp = target + ".tmp.4";
+  const stage = { operation: "writeFile", targets: [temp], unit: "u", closure: "c" };
+  const rename = { operation: "rename", targets: [temp, target], unit: "u", closure: "c" };
+  const writes = [stage, rename];
+  const classify = (rows = measurements, changes = writes) =>
+    materializationDocumentChecks(rows, changes)(prior, checked);
+  expect(classify()).toBe(
+    "rechecked-the-rendered-document-at-its-native-claim-before-atomic-publication",
+  );
+  for (const omitted of [access, lease, readable])
+    expect(classify(measurements.filter((r) => r !== omitted))).toBeUndefined();
+  for (const mismatch of [{ port: 3 }, { snapshotEntry: temp }, { transaction: 2 }]) {
+    const otherLease = { ...lease, context: { ...lease.context, ...mismatch } };
+    expect(classify([prior, access, otherLease, checked, readable])).toBeUndefined();
+  }
+  for (const altered of [
+    { unit: "foreign" },
+    { operation: "unlink" },
+    { targets: [temp + ".other", target] },
+  ]) {
+    expect(classify(measurements, [stage, { ...rename, ...altered }])).toBeUndefined();
+  }
+});
+
 it("requires a new live lease and its actual journal copy before crediting a rollback document check", () => {
   const file = "<workspace>/axm.json";
   const stage: FirstWorkContext = {

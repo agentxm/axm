@@ -128,3 +128,85 @@ it.effect.each(["content", "entry"] as const)(
       }).pipe(Effect.ensuring(cleanup.pipe(Effect.orDie)));
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
 );
+
+it.effect(
+  "the existing rollback claim refuses a settings replacement after the writer read its patch base",
+  () =>
+    Effect.gen(function* () {
+      const host = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* host.realPath(yield* host.makeTempDirectoryScoped());
+      const settings = path.join(root, "axm.json");
+      const initial = '{"owner":"@one","agents":[]}\n';
+      const foreign = '{"owner":"@two","agents":[]}\n';
+      yield* host.writeFileString(settings, initial);
+      const next = yield* Schema.decodeUnknownEffect(SettingsSchema)({
+        owner: "@one",
+        agents: ["cursor"],
+      });
+      let armed = false,
+        moved = false,
+        published = false;
+      const port = {
+        ...host,
+        readFileString: (file: string, encoding?: string) =>
+          host.readFileString(file, encoding).pipe(
+            Effect.tap((text) =>
+              Effect.gen(function* () {
+                if (file === settings && armed && !moved) {
+                  expect(text).toBe(initial);
+                  moved = true;
+                  const replacement = path.join(root, "foreign");
+                  yield* host.writeFileString(replacement, foreign);
+                  yield* host.remove(settings);
+                  yield* host.rename(replacement, settings);
+                }
+              }),
+            ),
+          ),
+        rename: (from: string, to: string) =>
+          host.rename(from, to).pipe(
+            Effect.tap(() =>
+              Effect.sync(() => {
+                if (to === settings) published = true;
+              }),
+            ),
+          ),
+      };
+      const result = yield* runWorkspaceTransaction({
+        claimDefaultTargets: false,
+        targets: [settings],
+        transition: Effect.gen(function* () {
+          armed = true;
+          yield* writeSettingsAtPath(settings, next);
+        }),
+        validate: () => Effect.void,
+      }).pipe(
+        Effect.provide(
+          WorkspaceTransactionScopeTest({
+            workspaceDir: path.join(root, ".axm"),
+            settingsPath: settings,
+            lockPath: path.join(root, "axm.lock"),
+          }),
+        ),
+        Effect.provideService(FileSystem.FileSystem, port),
+        Effect.result,
+      );
+      if (
+        result._tag === "Failure" &&
+        result.failure._tag === "WorkspaceRestorationIncomplete" &&
+        result.failure.snapshotDir !== undefined
+      ) {
+        const directory = result.failure.snapshotDir;
+        yield* Effect.addFinalizer(() =>
+          host.remove(directory, { recursive: true, force: true }).pipe(Effect.orDie),
+        );
+      }
+      expect({ moved, published, result: result._tag }).toEqual({
+        moved: true,
+        published: false,
+        result: "Failure",
+      });
+      expect(yield* host.readFileString(settings)).toBe(foreign);
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+);

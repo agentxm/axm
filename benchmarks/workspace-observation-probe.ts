@@ -1001,6 +1001,7 @@ const recording = <Port extends (...args: never[]) => unknown>(
       const absolute = typeof filePath === "string" ? path.resolve(filePath) : undefined;
       if (metadata && absolute !== undefined && !mutationVersions.has(absolute))
         mutationVersions.set(absolute, 0);
+      const version = absolute === undefined ? undefined : mutationVersions.get(absolute);
       const started = metadata
         ? {
             ...at,
@@ -1015,7 +1016,7 @@ const recording = <Port extends (...args: never[]) => unknown>(
             claimRelation:
               absolute === undefined ? undefined : relationToClaim(absolute, at.claimOperation),
             sites: nativeCallSites(),
-            version: absolute === undefined ? undefined : mutationVersions.get(absolute),
+            version,
           }
         : at;
       const completed = (error: unknown, value: unknown) => {
@@ -1077,7 +1078,7 @@ const recording = <Port extends (...args: never[]) => unknown>(
             ? typedLinkNames.get(path.posix.dirname(name))
             : undefined;
         if (at.directoryStage || at.directoryVerification)
-          directoryPublications.observe(at, primitive, name, value, error);
+          directoryPublications.observe({ ...at, version }, primitive, name, value, error);
         const { snapshot, snapshotEntry, snapshotStage } = at;
         let entryKind: EntryKind | undefined;
         if (snapshot && snapshotEntry) {

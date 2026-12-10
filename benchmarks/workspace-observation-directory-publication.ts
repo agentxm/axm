@@ -18,7 +18,7 @@ export const observeDirectoryPublications = (mark?: () => number) => {
       c.transaction,
       c.unit,
       c.closure,
-      c.mutationIndex,
+      c.version === undefined ? ["sequence", c.mutationIndex] : ["directory version", c.version],
     ]);
   const observe = (
     c: FirstWorkContext,
@@ -249,11 +249,36 @@ export const confirmedDirectoryListings = (
     )
       empty.set(c.directoryCreation, c);
   }
-  return (id: string, target: string, sequence: number, unit?: string, closure?: string) => {
+  const within = (entry: string, root: string) =>
+    entry === root || entry.startsWith(root.endsWith("/") ? root : root + "/");
+  const publications = new Map(
+    mutations.flatMap((m, index) =>
+      m.operation === "mkdir" && m.directoryCreation ? [[m.directoryCreation, index] as const] : [],
+    ),
+  );
+  return (
+    id: string,
+    target: string,
+    sequence: number,
+    unit?: string,
+    closure?: string,
+    targetVersion?: number,
+  ) => {
+    const index = publications.get(id);
+    if (index === undefined || sequence > mutations.length || sequence <= index) return undefined;
     const selected = claims.get(id),
       claim = selected?.claim,
       listing = empty.get(id),
-      created = mutations[sequence - 1];
+      created = mutations[index];
+    // Other tasks may publish siblings while this directory is being journaled.
+    // The probe tracks mutations of the directory and ancestor replacements separately.
+    const sameEntry =
+      index + 1 === sequence ||
+      (targetVersion !== undefined &&
+        listing?.version === targetVersion &&
+        mutations.slice(index + 1, sequence).every((write) =>
+          write.targets.every((p) => !within(p, target) && !within(target, p)),
+        ));
     return claim !== undefined &&
       listing !== undefined &&
       created?.operation === "mkdir" &&
@@ -272,8 +297,11 @@ export const confirmedDirectoryListings = (
       listing.closure === closure &&
       created.closure === closure &&
       claim.mutationIndex !== undefined &&
-      claim.mutationIndex < sequence &&
-      listing.mutationIndex === sequence
+      claim.mutationIndex <= index &&
+      listing.mutationIndex !== undefined &&
+      index < listing.mutationIndex &&
+      listing.mutationIndex <= sequence &&
+      sameEntry
       ? { claim, absentAt: selected?.absentAt, recordedAt: listing.directoryJournaledAt }
       : undefined;
   };

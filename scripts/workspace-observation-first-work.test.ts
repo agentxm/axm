@@ -3003,6 +3003,17 @@ it("only the admitted, independently identified and still-empty mkdir can author
       recorder.observe(recorded, "readdir", entry, listing, undefined);
       return recorder.confirmed(recorded);
     };
+    const interleaved = (version: number) => {
+      const recorder = observeDirectoryPublications();
+      const capture = { ...selected, version: 1 };
+      const check = { ...recorded, version: 1 };
+      recorder.observe(capture, "lstat", entry, original, undefined);
+      recorder.observe(check, "lstat", entry, original, undefined);
+      recorder.observe({ ...check, mutationIndex: 2, version }, "readdir", entry, received, undefined);
+      return recorder.confirmed(check);
+    };
+    expect(interleaved(1)).toBe(true);
+    expect(interleaved(2)).toBe(false);
     const good = witness(original, received);
     expect(good).toBe(true);
     expect(witness(replacement, received)).toBe(false);

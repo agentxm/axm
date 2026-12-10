@@ -915,7 +915,14 @@ export const reconcileReads = (
       event.operation.endsWith("readdir") &&
       event.outcome === "present" &&
       event.spans.some((s) => s.name === "axm.publish.record-created-directory") &&
-      confirmedListing(directory.spanId, event.target, event.sequence, event.unit, event.closure);
+      confirmedListing(
+        directory.spanId,
+        event.target,
+        event.sequence,
+        event.unit,
+        event.closure,
+        event.mutation,
+      );
     const placement = placementAuthority(event);
     const { cause, identity } =
       (journalListing

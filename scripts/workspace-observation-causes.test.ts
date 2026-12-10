@@ -772,6 +772,18 @@ it("only the first empty journal listing of a physically granted and created ino
     false,
     true,
   ]);
+  const witnessed = { ...record, context: { ...record.context, version: 1 } };
+  const later = { ...read, sequence: 2 };
+  const concurrent = (path: string, mutation = 1) =>
+    reconcileReads(
+      [{ ...later, mutation }],
+      [mkdir, { operation: "symlink", targets: [path] }],
+      [claim, witnessed],
+    )[0]?.unexplained;
+  expect(concurrent("<workspace>/.claude/skills/axm")).toBe(false);
+  expect(concurrent("<workspace>/.claude/skills/axm", 2)).toBe(true);
+  for (const conflicting of [target, "<workspace>/", "<workspace>/.agents", target + "/child"])
+    expect(concurrent(conflicting)).toBe(true);
   for (const [allocation, statuses] of [
     [[], [claim, record]],
     [[{ ...mkdir, targets: [target + "-elsewhere"] }], [claim, record]],

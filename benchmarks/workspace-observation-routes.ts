@@ -1,3 +1,8 @@
+import {
+  retirementChallengeStages,
+  retirementStat,
+  validRetirementVariant,
+} from "./workspace-observation-retirements.js";
 /** Exercise the source entry point over the shared, disposable process fixture corpus. */
 import { nativeRead } from "./workspace-observation-causes.js";
 import {
@@ -846,79 +851,59 @@ await Effect.runPromise(
           );
         // Challenge the same native read independently of the recorded ordinary process.
         // Repeat the ordinary fixture setup so the native decision sees the same starting state.
-        if (
-          /^typed\/(hooks|rules|mcps|subagents|knowledge|packs)\/uninstall$/u.test(scenario.id)
-        ) {
-          for (const stage of scenario.id === "typed/hooks/uninstall"
-            ? ["package", "parent"]
-            : ["package"]) {
-            for (const replay of [false, true]) {
-              const mode = replay ? "prior" : "live";
-              const destination = path.join(tmp, "sample", "replay-" + stage + "-" + mode);
-              const trial = copyTemplate(scenario.template, destination);
-              if (scenario.prepare) yield* scenario.prepare(trial, prepare);
-              const installed = installedEntry(trial, "bench-" + scenario.args[0]);
-              if (!installed) return yield* fixtureFailure("Missing retirement challenge package.");
-              const before = snapshotDigest(snapshotTree(installed, []));
-              const selected = stage === "package" ? installed : path.dirname(installed);
-              const rejected = (stage === "package") !== replay;
-              const output = path.join(artifacts, "retirement-" + stage + "-" + mode + ".json");
-              const outcome = yield* invoke(trial, scenario.args, {
-                expectedExitCode: rejected ? 10 : 0,
-                environment: {
-                  AXM_REPLAY_RETIREMENT: selected,
-                  AXM_REPLAY_RECEIPT: output,
-                  AXM_REPLAY_PRIOR_STAT: replay ? "1" : "0",
-                },
-              });
-              const decision = yield* Schema.decodeUnknownEffect(
-                Schema.fromJsonString(
-                  Schema.Struct({
-                    outcome: Schema.Literals(["applied", "failed"]),
-                  }),
-                ),
-              )(outcome.stdout);
-              const read = yield* Schema.decodeUnknownEffect(
-                Schema.fromJsonString(
-                  Schema.Struct({
-                    operation: Schema.Literal("promises.stat"),
-                    prior: Schema.String,
-                    current: Schema.String,
-                    replay: Schema.Boolean,
-                  }),
-                ),
-              )(fs.readFileSync(output, "utf8"));
-              const after = fs.existsSync(installed)
-                ? snapshotDigest(snapshotTree(installed, []))
-                : undefined;
-              const marker = fs.readFileSync(
-                path.join(trial.workspace, "agent_extensions", "axm.json"),
-                "utf8",
-              );
-              if (
-                decision.outcome !== (rejected ? "failed" : "applied") ||
-                read.prior === read.current ||
-                read.replay !== replay ||
-                (rejected ? after !== before : after !== undefined) ||
-                marker !== "independent workspace"
-              )
-                return yield* fixtureFailure(
-                  "The retirement challenge did not distinguish the live decision.",
-                );
-              fs.writeFileSync(
-                output,
-                JSON.stringify({
-                  ...read,
-                  stage,
-                  selected: "<workspace>/" + path.relative(trial.workspace, selected).split(path.sep).join("/"),
-                  outcome: decision.outcome,
-                  exitCode: outcome.exitCode,
-                  before,
-                  after: after ?? null,
-                  marker,
+        for (const stage of retirementChallengeStages(scenario.id)) {
+          for (const replay of [false, true]) {
+            const mode = replay ? "prior" : "live";
+            const destination = path.join(tmp, "sample", "replay-" + stage + "-" + mode);
+            const trial = copyTemplate(scenario.template, destination);
+            if (scenario.prepare) yield* scenario.prepare(trial, prepare);
+            const installed = installedEntry(trial, "bench-" + scenario.args[0]);
+            if (!installed) return yield* fixtureFailure("Missing retirement challenge package.");
+            const before = snapshotDigest(snapshotTree(installed, []));
+            const selected = stage === "package" ? installed : path.dirname(installed);
+            const rejected = (stage === "package") !== replay;
+            const output = path.join(artifacts, "retirement-" + stage + "-" + mode + ".json");
+            const outcome = yield* invoke(trial, scenario.args, {
+              expectedExitCode: rejected ? 10 : 0,
+              environment: {
+                AXM_REPLAY_RETIREMENT: selected,
+                AXM_REPLAY_RECEIPT: output,
+                AXM_REPLAY_PRIOR_STAT: replay ? "1" : "0",
+              },
+            });
+            const decision = yield* Schema.decodeUnknownEffect(
+              Schema.fromJsonString(
+                Schema.Struct({
+                  outcome: Schema.Literals(["applied", "failed"]),
                 }),
+              ),
+            )(outcome.stdout);
+            const read = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(retirementStat))(
+              fs.readFileSync(output, "utf8"),
+            );
+            const after = fs.existsSync(installed)
+              ? snapshotDigest(snapshotTree(installed, []))
+              : undefined;
+            const marker = fs.readFileSync(
+              path.join(trial.workspace, "agent_extensions", "axm.json"),
+              "utf8",
+            );
+            const variant = {
+              ...read,
+              stage,
+              selected:
+                "<workspace>/" + path.relative(trial.workspace, selected).split(path.sep).join("/"),
+              outcome: decision.outcome,
+              exitCode: outcome.exitCode,
+              before,
+              after: after ?? null,
+              marker,
+            };
+            if (!validRetirementVariant(variant, stage, replay))
+              return yield* fixtureFailure(
+                "The retirement challenge did not distinguish the live decision.",
               );
-            }
+            fs.writeFileSync(output, JSON.stringify(variant));
           }
         }
         successful.add(scenario.id);

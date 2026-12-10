@@ -225,7 +225,7 @@ const firstContext = (): FirstWorkContext | undefined => {
   let contentGuard: string | undefined;
   let layoutNamespace: FirstWorkContext["layoutNamespace"];
   let markerCapture: string | undefined;
-  let retirement: string | undefined, retirementStage: FirstWorkContext["retirementStage"];
+  let retirement: string | undefined;
   let namespaceProbe: string | undefined;
   let initializedDocument: "before" | "after" | "confirm" | undefined;
   const lineage: string[] | undefined =
@@ -306,8 +306,6 @@ const firstContext = (): FirstWorkContext | undefined => {
       patchingSettings = true;
     if (span.name.startsWith("SettingsWriter.")) settingsMutation ??= span.spanId;
     if (span.name === "axm.publish.retire-native") retirement ??= span.spanId;
-    if (span.name === "axm.publish.select-retirement-route") retirementStage ??= "select";
-    if (span.name === "axm.publish.admit-quarantine-rename") retirementStage ??= "rename";
     if (span.name === "axm.content.version-before-read") versionProbe = span.spanId;
     if (span.name === "SkillManager.materializeInstall") skillReader = span.spanId;
     if (span.name === "SettingsReader.configuredAgents") configuredMembership = true;
@@ -524,7 +522,6 @@ const firstContext = (): FirstWorkContext | undefined => {
     layoutNamespace,
     markerCapture,
     retirement,
-    retirementStage,
     namespaceProbe,
     ...(namespaceProbe && sourcePort !== undefined ? { namespaceSourcePort: sourcePort } : {}),
     initializedDocument,

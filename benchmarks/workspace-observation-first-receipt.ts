@@ -7,7 +7,6 @@ export const FirstWorkContext = Schema.Struct({
   layoutNamespace: Schema.optional(Schema.Literals(["selected", "confirmed"])),
   markerCapture: Schema.optional(Schema.String),
   retirement: Schema.optional(Schema.String),
-  retirementStage: Schema.optional(Schema.Literals(["select", "rename"])),
   namespaceProbe: Schema.optional(Schema.String),
   namespaceSourcePort: Schema.optional(Schema.Int),
   nativeLinkReferent: Schema.optional(Schema.String),

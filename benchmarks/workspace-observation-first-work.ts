@@ -927,6 +927,7 @@ export const reconcileFirstWork = (
   rows: readonly FirstWorkRow[],
   mutations: readonly MutationWitness[],
   payloads: readonly NativePayloadWitness[] = [],
+  challengedRetirements: ReadonlySet<string> = new Set(),
 ) => {
   const confirmedInsertion = confirmedInsertionWrites(payloads, mutations);
   const payloadByOrdinal = new Map(
@@ -956,7 +957,7 @@ export const reconcileFirstWork = (
   const grantedChild = grantedChildSelections(rows, journaledDirectories);
   const checkedAfterJournal = new Set<string>();
   const markerChecks = markerVersionFences(rows);
-  const retirementCheck = retirementRouteChecks(rows, mutations);
+  const retirementCheck = retirementRouteChecks(rows, mutations, challengedRetirements);
   const skillWork = nativeSkillWorkEvidence(events, mutations);
   const copiedSource = acquiredCopySelections(payloads, mutations);
   const copyRoots = confirmedCopyRoots(events, mutations);

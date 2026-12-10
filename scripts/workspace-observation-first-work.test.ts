@@ -3822,8 +3822,8 @@ it("allocating a closed-over quarantine separates its original target selection 
     capturedKind: "directory",
     savedEntry: target,
   });
-  const select = at(7, parent, "promises.stat", { retirementStage: "select" });
-  const rename = at(8, parent, "promises.stat", { retirementStage: "rename", mutationIndex: 1 });
+  const select = at(7, parent, "promises.stat", {});
+  const rename = at(8, parent, "promises.stat", { mutationIndex: 1 });
   const allocate = { operation: "mkdtemp", targets: [store], retirement: "r1" };
   const moved = {
     operation: "rename",
@@ -3871,7 +3871,7 @@ it("allocating a closed-over quarantine separates its original target selection 
   expect(
     retirementRouteChecks([snap], events)(
       select,
-      { ...rename, context: { ...rename.context, retirementStage: "select" } },
+      { ...rename, context: { ...rename.context, mutationIndex: 2 } },
       8,
     ),
   ).toBeUndefined();

@@ -1,3 +1,4 @@
+import { nativeRetirements, quarantineReadStage } from "./workspace-observation-retirements.js";
 /** Join the native read ledger to its exact operand, admitted authority, and intervening writes. */
 import * as Schema from "effect/Schema";
 import { temporaryLinkLifetimes } from "./workspace-observation-temporary-links.js";
@@ -876,35 +877,42 @@ export const reconcileReads = (
       };
     return undefined;
   };
-  const retirementSelections = new Map<string, number>();
-  const retirementAuthority = (event: NativeRead) => {
-    const stage = event.spans.find(
-      (s) =>
-        s.name === "axm.publish.select-retirement-route" ||
-        s.name === "axm.publish.admit-quarantine-rename",
-    );
-    if (!stage) return undefined;
-    const invocation = event.spans.find((s) => s.name === "axm.publish.retire-native");
-    if (!invocation || !event.holder || event.sequence === undefined)
-      return { cause: undefined, identity: ["missing physical retirement"] };
-    if (stage.name === "axm.publish.select-retirement-route") {
-      if (!retirementSelections.has(invocation.spanId))
-        retirementSelections.set(invocation.spanId, event.sequence);
-    } else {
-      const start = retirementSelections.get(invocation.spanId);
-      if (
-        start === undefined ||
-        !mutations
-          .slice(start, event.sequence)
-          .some((m) => m.operation === "mkdtemp" && m.retirement === invocation.spanId)
-      )
-        return { cause: undefined, identity: ["missing private quarantine before rename"] };
+  const retirements = nativeRetirements(mutations);
+  const selectedQuarantines = new Map<string, NativeRead>();
+  const quarantineReads = new Map<NativeRead, { cause: string; identity: string[] }>();
+  for (const event of events) {
+    if (
+      !event.holder ||
+      event.outcome !== "present" ||
+      !event.operation.toLowerCase().endsWith("readdir")
+    )
+      continue;
+    const id = event.spans.find((s) => s.name === "axm.publish.retire-native")?.spanId;
+    const receipt = id && retirements.get(id);
+    if (
+      !id ||
+      !receipt ||
+      event.unit !== receipt.unit ||
+      event.closure !== receipt.closure ||
+      event.target !== receipt.source.slice(0, receipt.source.lastIndexOf("/"))
+    )
+      continue;
+    const stage = quarantineReadStage(receipt, event.sequence);
+    if (!stage) continue;
+    if (stage === "location") {
+      // Earlier directory reads at this cursor may belong to preimage or claim selection.
+      const earlier = selectedQuarantines.get(id);
+      if (earlier) quarantineReads.delete(earlier);
+      selectedQuarantines.set(id, event);
     }
-    return {
-      cause: stage.name,
-      identity: [stage.name, event.closure ?? event.unit, event.mutation],
-    };
-  };
+    quarantineReads.set(event, {
+      cause:
+        stage === "location"
+          ? "selected the native quarantine location"
+          : "revalidated the native quarantine rename",
+      identity: [id, stage],
+    });
+  }
   const seen = new Map<string, number>();
   const earlierStable = new Map<
     string,
@@ -952,7 +960,7 @@ export const reconcileReads = (
       hookReviewAuthority(event, index, events) ??
       lockedHookConfigurationInput(event, index, events) ??
       contributorAuthority(event) ??
-      retirementAuthority(event) ??
+      quarantineReads.get(event) ??
       instructionAuthority(event) ??
       setupAuthority(event) ??
       nativeAuthority(event, knowledge, replacement);

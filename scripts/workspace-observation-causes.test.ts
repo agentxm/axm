@@ -407,32 +407,36 @@ it("rejects an extra pre-handoff inventory or a width-dependent protected docume
 });
 
 it("requires a successful actual quarantine in the same retirement before the second native route decision", () => {
-  const selected = (name: string, sequence: number) => ({
-    target: "<workspace>/.claude/skills",
+  const parent = "<workspace>/.claude/skills";
+  const before = {
+    target: parent,
     operation: "readdir",
+    outcome: "present" as const,
     holder: true,
-    sequence,
-    spans: [
-      { name: "axm.publish." + name, spanId: name },
-      { name: "axm.publish.retire-native", spanId: "operation" },
-    ],
-  });
-  const before = selected("select-retirement-route", 0);
-  const after = selected("admit-quarantine-rename", 1);
-  const allocated = {
-    operation: "mkdtemp",
-    targets: ["<private-quarantine>"],
-    retirement: "operation",
+    unit: "unit",
+    closure: "closure",
+    sequence: 0,
+    spans: [{ name: "axm.publish.retire-native", spanId: "operation" }],
   };
-  expect(reconcileReads([before, after, after], [allocated]).map((r) => r.unexplained)).toEqual([
-    false,
-    false,
-    true,
-  ]);
-  for (const change of [{ operation: "mkdir" }, { retirement: "other" }])
-    expect(reconcileReads([before, after], [{ ...allocated, ...change }])[1]?.unexplained).toBe(
-      true,
-    );
+  const after = { ...before, sequence: 1 };
+  const staging = "<workspace>/.axm-retired-sample";
+  const allocated = { operation: "mkdtemp", targets: [staging], retirement: "operation" };
+  const renamed = {
+    operation: "rename",
+    targets: [parent + "/skill", staging + "/entry"],
+    unit: "unit",
+    closure: "closure",
+  };
+  expect(
+    reconcileReads([before, after, after], [allocated, renamed]).map((r) => r.unexplained),
+  ).toEqual([false, false, true]);
+  for (const mutations of [
+    [allocated],
+    [allocated, { ...renamed, closure: "elsewhere" }],
+    [allocated, { ...renamed, targets: [parent + "/skill", staging + "/foreign"] }],
+  ]) {
+    expect(reconcileReads([before, after], mutations)[1]?.unexplained).toBe(true);
+  }
 });
 
 it("requires an independent confirmation of the same captured executable Hook directory", () => {

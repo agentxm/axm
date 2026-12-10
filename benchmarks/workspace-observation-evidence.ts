@@ -1,3 +1,8 @@
+import {
+  retirementChallengeStages,
+  retirementVariant,
+  validRetirementVariant,
+} from "./workspace-observation-retirements.js";
 import { FirstWorkContext } from "./workspace-observation-first-receipt.js";
 /** Reconcile public inputs, material decisions and direct owners on the exact measured source. */
 import { execFileSync } from "node:child_process";
@@ -346,7 +351,31 @@ const program = Effect.gen(function* () {
       issues.push("Missing ordinary first-consumer native work receipt: " + o.scenario);
     else {
       const assessed = assessFirstWork(probe.firstWork);
-      const all = reconcileFirstWork(probe.firstWork, probe.mutations ?? [], nativeCauses);
+      const challengedRetirements = new Set<string>();
+      for (const stage of retirementChallengeStages(o.scenario)) {
+        const sample = (mode: "live" | "prior") => {
+          const receipt = path.join(
+            path.dirname(file),
+            "retirement-" + stage + "-" + mode + ".json",
+          );
+          if (!fs.existsSync(receipt)) return undefined;
+          const read = decode(retirementVariant, receipt),
+            replay = mode === "prior";
+          return validRetirementVariant(read, stage, replay) ? read : undefined;
+        };
+        const live = sample("live"),
+          prior = sample("prior");
+        if (live && prior && live.before === prior.before && live.selected === prior.selected)
+          challengedRetirements.add(live.selected);
+        else
+          issues.push("Missing matched native retirement replays for " + o.scenario + " " + stage);
+      }
+      const all = reconcileFirstWork(
+        probe.firstWork,
+        probe.mutations ?? [],
+        nativeCauses,
+        challengedRetirements,
+      );
       firstWork.set(o.scenario, { ...assessed, all });
       if (all.missingOrder)
         issues.push(
@@ -596,7 +625,7 @@ const program = Effect.gen(function* () {
     }
   }
   if (
-    (repeated.some((r) => r.cause === "axm.publish.admit-quarantine-rename") ||
+    (repeated.some((r) => r.cause === "revalidated the native quarantine rename") ||
       [...firstWork.values()].some(
         (w) => w.all.causes["readmitted-the-original-route-after-allocating-its-actual-quarantine"],
       )) &&

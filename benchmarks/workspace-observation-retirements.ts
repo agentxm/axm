@@ -1,3 +1,4 @@
+import * as Schema from "effect/Schema";
 import type { FirstWorkRow } from "./workspace-observation-first-work.js";
 
 interface RetirementMutation {
@@ -10,10 +11,7 @@ interface RetirementMutation {
 
 /** The temporary directory is actually allocated, then the claimed original is renamed into it.
  * Each side of the allocation authorizes a different OS action on the same physical route. */
-export const retirementRouteChecks = (
-  rows: readonly FirstWorkRow[],
-  mutations: readonly RetirementMutation[],
-) => {
+export const nativeRetirements = (mutations: readonly RetirementMutation[]) => {
   const allocations = new Map<
     string,
     {
@@ -61,9 +59,39 @@ export const retirementRouteChecks = (
       closure: change.closure,
     });
   }
+  for (const id of ambiguous) allocations.delete(id);
+  return allocations;
+};
+export const quarantineReadStage = (
+  receipt: { allocation: number; rename: number },
+  cursor: number | undefined,
+) =>
+  cursor === receipt.allocation
+    ? "location"
+    : cursor === receipt.allocation + 1 && cursor === receipt.rename
+      ? "rename"
+      : undefined;
+
+export const retirementRouteChecks = (
+  rows: readonly FirstWorkRow[],
+  mutations: readonly RetirementMutation[],
+  challenged: ReadonlySet<string> = new Set(),
+) => {
+  const allocations = nativeRetirements(mutations);
   const protectedFiles = new Map<string, FirstWorkRow>();
+  const firstDirectoryStat = new Map<number, number>();
   for (const row of rows) {
     const c = row.context;
+    const first = row.ordinals?.[0],
+      cursor = c.mutationIndex;
+    if (
+      first !== undefined &&
+      cursor !== undefined &&
+      row.operation === "promises.stat" &&
+      row.input === "<workspace>/agent_extensions" &&
+      first < (firstDirectoryStat.get(cursor) ?? Infinity)
+    )
+      firstDirectoryStat.set(cursor, first);
     if (
       !c.retirement ||
       !c.snapshot ||
@@ -86,20 +114,17 @@ export const retirementRouteChecks = (
   return (previous: FirstWorkRow, row: FirstWorkRow, ordinal: number) => {
     const a = previous.context,
       b = row.context,
-      entry = b.retirement && allocations.get(b.retirement);
+      entry = a.retirement && allocations.get(a.retirement);
     if (
       !entry ||
       (b.nativeStatus !== "success" && b.nativeStatus !== "ENOENT") ||
       b.nativeStatus !== a.nativeStatus ||
-      !b.retirement ||
-      ambiguous.has(b.retirement) ||
       !b.holder ||
       !a.holder ||
       a.unit !== entry.unit ||
       b.unit !== entry.unit ||
       a.closure !== entry.closure ||
       b.closure !== entry.closure ||
-      a.retirement !== b.retirement ||
       a.port === undefined ||
       a.port !== b.port ||
       a.mutationIndex === undefined ||
@@ -115,6 +140,17 @@ export const retirementRouteChecks = (
       )
     )
       return undefined;
+    // Two independent CLI processes differed only in the first same-operand stat after
+    // this actual rename. Their observed exits and retained package digests disagreed.
+    if (
+      challenged.has(entry.source) &&
+      a.nativeStatus === "success" &&
+      a.mutationIndex === entry.rename &&
+      b.mutationIndex === entry.rename + 1 &&
+      firstDirectoryStat.get(b.mutationIndex) === ordinal
+    )
+      return "one-replayed-native-directory-status-changed-the-actual-withdrawal-outcome";
+    if (!b.retirement || a.retirement !== b.retirement) return undefined;
     const source = row.sources[0];
     if (!source) return undefined;
     // Direct entries, route ancestors, and only the two concrete workspace markers on the route.
@@ -126,30 +162,18 @@ export const retirementRouteChecks = (
       return undefined;
     const prior = previous.ordinals?.filter((at) => at < ordinal).at(-1);
     if (prior === undefined) return undefined;
-    const key = JSON.stringify([
-      b.retirement,
-      b.retirementStage,
-      row.operation,
-      row.input,
-      row.options,
-    ]);
+    const stage = quarantineReadStage(entry, b.mutationIndex);
+    const key = JSON.stringify([b.retirement, stage, row.operation, row.input, row.options]);
     if (consumed.has(key)) return undefined;
     let cause: string | undefined;
-    if (
-      a.retirementStage === "select" &&
-      b.retirementStage === "rename" &&
-      a.mutationIndex <= entry.allocation &&
-      b.mutationIndex === entry.allocation + 1 &&
-      b.mutationIndex <= entry.rename
-    ) {
+    if (quarantineReadStage(entry, a.mutationIndex) === "location" && stage === "rename") {
       cause = "readmitted-the-original-route-after-allocating-its-actual-quarantine";
     } else if (
       a.claimStage === "admit" &&
       a.claimAcquired &&
       a.claimOperation &&
-      b.retirementStage === "select" &&
-      a.mutationIndex <= b.mutationIndex &&
-      b.mutationIndex <= entry.allocation
+      stage === "location" &&
+      a.mutationIndex <= b.mutationIndex
     ) {
       const capture = protectedFiles.get(b.retirement);
       const at = capture?.ordinals?.[0],
@@ -174,4 +198,43 @@ export const retirementRouteChecks = (
     if (cause) consumed.add(key);
     return cause;
   };
+};
+
+export const retirementStat = Schema.Struct({
+  operation: Schema.Literal("promises.stat"),
+  prior: Schema.String,
+  current: Schema.String,
+  replay: Schema.Boolean,
+});
+export const retirementVariant = Schema.Struct({
+  ...retirementStat.fields,
+  stage: Schema.Literals(["package", "parent"]),
+  selected: Schema.String,
+  exitCode: Schema.Int,
+  outcome: Schema.Literals(["applied", "failed"]),
+  before: Schema.String,
+  after: Schema.NullOr(Schema.String),
+  marker: Schema.String,
+});
+export const retirementChallengeStages = (scenario: string): readonly ("package" | "parent")[] => {
+  if (scenario === "typed/hooks/uninstall") return ["package", "parent"];
+  return /^typed\/(rules|mcps|subagents|knowledge|packs)\/uninstall$/u.test(scenario)
+    ? ["package"]
+    : [];
+};
+export const validRetirementVariant = (
+  read: typeof retirementVariant.Type,
+  stage: (typeof retirementVariant.Type)["stage"],
+  replay: boolean,
+) => {
+  const refused = (stage === "package") !== replay;
+  return (
+    read.stage === stage &&
+    read.replay === replay &&
+    read.prior !== read.current &&
+    read.marker === "independent workspace" &&
+    read.exitCode === (refused ? 10 : 0) &&
+    read.outcome === (refused ? "failed" : "applied") &&
+    (refused ? read.before === read.after : read.after === null)
+  );
 };

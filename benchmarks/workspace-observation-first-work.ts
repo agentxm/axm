@@ -29,6 +29,7 @@ import type { FirstWorkContext } from "./workspace-observation-first-receipt.js"
 import {
   nativeSkillWorkEvidence,
   publishedLinkAdmissions,
+  groupedSkillPlacements,
 } from "./workspace-observation-skill-verification.js";
 import {
   confirmedAuthoredRootNamespace,
@@ -947,6 +948,7 @@ export const reconcileFirstWork = (
   const copiedSource = acquiredCopySelections(payloads, mutations);
   const copyRoots = confirmedCopyRoots(events, mutations);
   const linkAdmission = publishedLinkAdmissions(events, mutations);
+  const groupedPlacement = groupedSkillPlacements(events, mutations);
   const reviewedFile = reviewedFileSelections(payloads);
   const acquiredCandidate = confirmedCandidateAdmissions(events, payloadByOrdinal);
   const confirmedRoot = confirmedAuthoredRootNamespace(rows);
@@ -1483,6 +1485,10 @@ export const reconcileFirstWork = (
     }
     if (copiedSource(prior, row)) {
       accountable("selected-the-current-measured-scratch-member-for-its-locked-copy");
+      continue;
+    }
+    if (groupedPlacement(prior, row, ordinal)) {
+      accountable("admitted-the-actual-child-of-a-physically-grouped-skill-destination");
       continue;
     }
     if (linkAdmission(prior, row, ordinal)) {

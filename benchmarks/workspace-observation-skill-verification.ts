@@ -113,6 +113,131 @@ export const publishedLinkAdmissions = (
   };
 };
 
+/** The directory grouping chooses distinct physical parents. The publisher then
+ * admits the child (retained link to a restored package or an absent target to
+ * which it actually added a symlink). The grouping cannot grant this write. */
+export const groupedSkillPlacements = (
+  events: readonly NativeWorkEvent[],
+  writes: readonly {
+    readonly operation: string;
+    readonly targets: readonly string[];
+    readonly unit?: string | undefined;
+    readonly closure?: string | undefined;
+    readonly skillPlacement?: { readonly source: string } | undefined;
+  }[],
+) => {
+  const group = (row: FirstWorkRow) =>
+    JSON.stringify([row.context.readExecution, owner(row), row.context.mutationIndex]);
+  const subject = (row: FirstWorkRow) =>
+    JSON.stringify([group(row), row.context.skillPlacementTarget]);
+  const parents = new Map<string, Set<string>>();
+  const selected = new Map<string, number>();
+  const admitted = new Set<string>();
+  const first = new Map<string, number>();
+  for (const { row, ordinal } of events) {
+    const c = row.context,
+      target = c.skillPlacementTarget,
+      index = c.mutationIndex;
+    if (
+      !c.holder ||
+      !c.readExecution ||
+      !c.unit ||
+      !c.closure ||
+      index === undefined ||
+      !target ||
+      row.kind !== "metadata" ||
+      row.sources.length !== 1 ||
+      row.sources[0] !== row.input
+    )
+      continue;
+    const id = subject(row),
+      directory = target.slice(0, target.lastIndexOf("/")),
+      operation = primitive(row);
+    if (
+      operation === "lstat" &&
+      row.input === target &&
+      !selected.has(id) &&
+      (c.nativeStatus === "success" || c.nativeStatus === "ENOENT")
+    ) {
+      selected.set(id, ordinal);
+      const values = parents.get(group(row)) ?? new Set<string>();
+      values.add(directory);
+      parents.set(group(row), values);
+      if (
+        c.nativeStatus === "ENOENT" &&
+        writes
+          .slice(index)
+          .some(
+            (w) =>
+              w.unit === c.unit &&
+              w.closure === c.closure &&
+              w.operation === "symlink" &&
+              w.targets.length === 1 &&
+              w.targets[0] === target &&
+              w.skillPlacement?.source.startsWith("<workspace>/"),
+          )
+      )
+        admitted.add(id);
+    }
+    if (
+      operation === "realpath" &&
+      row.input === directory &&
+      c.nativeStatus === "success" &&
+      !first.has(id)
+    )
+      first.set(id, ordinal);
+    if (
+      operation === "readlink" &&
+      row.input === target &&
+      c.nativeStatus === "success" &&
+      c.nativeLinkReferent
+    ) {
+      if (!c.nativeLinkReferent.endsWith("/src")) continue;
+      const root = c.nativeLinkReferent.slice(0, -4);
+      let publishedThrough = index;
+      while (publishedThrough > 0) {
+        const cleanup = writes[publishedThrough - 1];
+        if (
+          cleanup?.operation !== "rm" ||
+          cleanup.unit !== c.unit ||
+          cleanup.closure !== c.closure ||
+          cleanup.targets.length !== 1 ||
+          cleanup.targets[0] !== root + ".axm-backup"
+        )
+          break;
+        publishedThrough--;
+      }
+      if (publishedPackageAt(writes, publishedThrough, c.unit, c.closure) === root)
+        admitted.add(id);
+    }
+  }
+  return (before: FirstWorkRow, after: FirstWorkRow, ordinal: number) => {
+    const c = after.context,
+      id = subject(after),
+      entry = selected.get(id),
+      earlier = before.ordinals?.filter((n) => n < ordinal).at(-1);
+    return (
+      earlier !== undefined &&
+      entry !== undefined &&
+      earlier < entry &&
+      entry < ordinal &&
+      first.get(id) === ordinal &&
+      admitted.has(id) &&
+      (parents.get(group(after))?.size ?? 0) > 1 &&
+      c.skillPlacementTarget?.slice(0, c.skillPlacementTarget.lastIndexOf("/")) === after.input &&
+      group(before) === group(after) &&
+      before.context.port === c.port &&
+      !before.context.skillPlacementTarget &&
+      before.context.owner === "SkillManager.materializeInstall" &&
+      before.input === after.input &&
+      primitive(before) === "realpath" &&
+      before.result === after.result &&
+      before.options === after.options &&
+      before.context.nativeStatus === "success"
+    );
+  };
+};
+
 /** Actual successful native link selections on both sides of the materializer opening its accepted row. */
 const verifiedSkillLinks = (
   events: readonly NativeWorkEvent[],

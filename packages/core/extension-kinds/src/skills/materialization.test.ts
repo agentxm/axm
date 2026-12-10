@@ -1,3 +1,4 @@
+import { groupInstallTargetsByDirectory } from "@agentxm/workspace-kernel/materialization";
 import { writeFileSync } from "node:fs";
 import { NativeWriteAuthorityLive } from "@agentxm/workspace-kernel/projection/live";
 import { WorkspaceFileWriteLocksLive } from "@agentxm/workspace-kernel/settlement/live";
@@ -119,6 +120,35 @@ describe("Skill native materialization", () => {
         Effect.provide(Layer.merge(NativeWriteAuthorityPermissive, NativePlatformTest)),
       ),
   );
+  it.effect(
+    "reopens the native Skill destination when its directory changes after physical grouping",
+    () =>
+      Effect.gen(function* () {
+        const { fs, path, source, target, args } = yield* fixture;
+        yield* fs.makeDirectory(args.targetDir, { recursive: true });
+        yield* fs.symlink(source, target);
+        const [location] = yield* groupInstallTargetsByDirectory([], args.baseDir);
+        expect(location?.targetDir).toBe(yield* fs.realPath(args.targetDir));
+        if (!location) return expect.unreachable("Expected the shared Skill directory");
+        yield* fs.rename(args.targetDir, args.targetDir + "-prior");
+        yield* fs.makeDirectory(args.targetDir);
+        yield* fs.makeDirectory(target);
+        yield* fs.writeFileString(path.join(target, "foreign.md"), "preserve");
+        const result = yield* ensureSkillAgentArtifact({
+          ...args,
+          targetDir: location.targetDir,
+        }).pipe(Effect.result);
+        expect(result._tag).toBe("Failure");
+        expect(yield* fs.readFileString(path.join(target, "foreign.md"))).toBe("preserve");
+        expect(yield* fs.readLink(path.join(args.targetDir + "-prior", args.sanitizedName))).toBe(
+          source,
+        );
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(Layer.merge(NativeWriteAuthorityPermissive, NativePlatformTest)),
+      ),
+  );
+
   it.effect(
     "current and absent outputs skip prior source routes and a redirected link is checked afresh",
     () =>

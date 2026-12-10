@@ -511,7 +511,7 @@ describe("Post-write verification outcomes", () => {
             const seen: string[] = [];
             const beforePlacement: string[] = [];
             let materialized = false;
-            const verifiedBodies: string[] = [];
+            const materializedBodies: string[] = [];
             const hasOwner = (span: Tracer.AnySpan, name: string) => {
               for (let at: Tracer.AnySpan | undefined = span; at !== undefined; at = parentOf(at)) {
                 if (at._tag === "Span" && at.name === name) return true;
@@ -544,8 +544,7 @@ describe("Post-write verification outcomes", () => {
               const bytes = fs.readFileSync(body, "utf8");
               if (hasOwner(span, "SkillManager.materializeInstall"))
                 (inventory ? seen : beforePlacement).push(bytes);
-              if (materialized && hasOwner(span, "axm.hash.materialized-tree"))
-                verifiedBodies.push(bytes);
+              if (materialized) materializedBodies.push(bytes);
             };
             const result = yield* resolve;
             const unit = describeOutcome(result).units.find((unit) => unit.id === "skill:review");
@@ -563,7 +562,9 @@ describe("Post-write verification outcomes", () => {
             expect(changed).toBe(boundary !== "unchanged");
             if (boundary === "placement") expect(beforePlacement).toContain(before);
             expect(seen).toEqual([boundary === "placement" ? after : before]);
-            expect(verifiedBodies).toContain(changed ? after : before);
+            // The first independent body read after the materializer returns supplies
+            // the accepted local content check, before any failure cleanup reads.
+            expect(materializedBodies[0]).toBe(changed ? after : before);
             expect(fs.readFileSync(body, "utf8")).toBe(changed ? after : before);
             if (!changed) expect(fs.realpathSync(selected)).toBe(source);
           }),

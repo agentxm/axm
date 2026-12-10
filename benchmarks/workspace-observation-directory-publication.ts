@@ -92,6 +92,27 @@ interface DirectoryMutation {
   readonly unit?: string | undefined;
 }
 
+/** The canonical package selected by one completed native staging rename. */
+export const publishedPackageAt = (
+  writes: ReadonlyArray<DirectoryMutation>,
+  sequence: number,
+  unit: string | undefined,
+  closure: string | undefined,
+): string | undefined => {
+  const write = writes[sequence - 1];
+  if (
+    !unit ||
+    !closure ||
+    write?.operation !== "rename" ||
+    write.unit !== unit ||
+    write.closure !== closure ||
+    write.targets.length !== 2
+  )
+    return undefined;
+  const [staged, installed] = write.targets;
+  return installed && staged === installed + ".axm-staging" ? installed : undefined;
+};
+
 /** Join a journal listing to its granted entry, actual mkdir and independently matched empty inode. */
 export const confirmedDirectoryListings = (
   work: ReadonlyArray<DirectoryWork>,

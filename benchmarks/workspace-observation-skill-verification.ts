@@ -1,3 +1,4 @@
+import { publishedPackageAt } from "./workspace-observation-directory-publication.js";
 import type { FirstWorkRow } from "./workspace-observation-first-work.js";
 
 type NativeWorkEvent = { readonly row: FirstWorkRow; readonly ordinal: number };
@@ -50,21 +51,8 @@ export const publishedLinkAdmissions = (
       sequence < 1
     )
       continue;
-    const publication = writes[sequence - 1];
-    if (
-      !publication ||
-      publication.operation !== "rename" ||
-      publication.unit !== c.unit ||
-      publication.closure !== c.closure ||
-      publication.targets.length !== 2
-    )
-      continue;
-    const [staged, installed] = publication.targets;
-    if (
-      installed &&
-      staged === installed + ".axm-staging" &&
-      c.nativeLinkReferent.startsWith(installed + "/")
-    ) {
+    const installed = publishedPackageAt(writes, sequence, c.unit, c.closure);
+    if (installed && c.nativeLinkReferent.startsWith(installed + "/")) {
       links.set(subject(row), {
         target: row.input,
         source: c.nativeLinkReferent,

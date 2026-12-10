@@ -757,6 +757,29 @@ export const protectSelectedWorkspaceEntry = Effect.fnUntraced(function* (
   );
 });
 
+/** A native writer whose ports, owner and original root witnesses belong to this
+ * transaction can ask the journal to select and protect the entry itself. */
+export const protectWithWorkspaceRoots = (
+  target: string,
+  fs: FileSystem.FileSystem,
+  path: Path.Path,
+  ownerRoot: string,
+  roots: ReadonlyArray<NativeAuthorityRootWitness>,
+) =>
+  Effect.gen(function* () {
+    const active = Option.getOrUndefined(yield* CurrentWorkspaceTransaction);
+    if (
+      !active ||
+      fs !== active.fs ||
+      path !== active.path ||
+      ownerRoot !== path.dirname(active.workspaceDir) ||
+      roots !== active.nativeRootWitnesses
+    )
+      return false;
+    yield* protectInContext(active, target, yield* CurrentWorkspaceClosure);
+    return true;
+  });
+
 /** Snapshot a path before its first mutation when a workspace transaction is active. */
 export const protectWorkspacePath = (target: string) =>
   protectWorkspacePathObserving(target).pipe(Effect.asVoid);

@@ -35,6 +35,8 @@ import {
   prepareWorkspaceDirectories,
   makeReceiptStoreMutation,
   protectSelectedWorkspaceEntry,
+  protectWithWorkspaceRoots,
+  protectCreatedAncestors,
   recordCreatedDirectory,
   retireWorkspacePath,
   WorkspaceFileWriteLocks,
@@ -738,8 +740,23 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
           );
       }),
     );
+  const protect: NativeWriteAuthorityService["protect"] = (target, creation) =>
+    finish(
+      target,
+      Effect.gen(function* () {
+        const journaled = creation?.parents === "journaled";
+        if (
+          journaled &&
+          (yield* protectWithWorkspaceRoots(target, fs, path, ownerRoot, yield* witnesses))
+        )
+          return;
+        const { address } = yield* authorize(target);
+        if (!journaled) yield* protectCreatedAncestors(fs, path, path.dirname(target));
+        yield* protectSelectedWorkspaceEntry(target, { fs, path, address });
+      }),
+    );
   return {
-    authorize: (target: string) => finish(target, authorize(target)),
+    protect,
     prepareParentDirectories,
     createParentDirectories,
     captureInsertion,

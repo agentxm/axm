@@ -32,6 +32,7 @@ export {
 export {
   protectCreatedAncestors,
   protectSelectedWorkspaceEntry,
+  protectWithWorkspaceRoots,
   protectWorkspacePath,
 } from "./context.js";
 export { makeReceiptStoreMutation } from "./receipt-store.js";

@@ -10,12 +10,8 @@
 
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as FileSystem from "effect/FileSystem";
-import * as Path from "effect/Path";
 import { NativeWriteAuthority, NativeWriteRefused } from "../agent-adapters/index.js";
 import {
-  protectSelectedWorkspaceEntry,
-  protectCreatedAncestors,
   recordFootprint,
   recordFilePublication,
   WorkspaceFileWriteLocks,
@@ -26,9 +22,7 @@ export const NativeWriteAuthorityLive = Layer.effect(
   NativeWriteAuthority,
   Effect.gen(function* () {
     const locks = yield* WorkspaceFileWriteLocks;
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const { authorize, ...insertion } = yield* makeNativeInsertionAuthority;
+    const insertion = yield* makeNativeInsertionAuthority;
     return NativeWriteAuthority.of({
       ...insertion,
       withExclusiveWrite: (absolutePath, effect) =>
@@ -39,18 +33,6 @@ export const NativeWriteAuthorityLive = Layer.effect(
               Effect.fail(new NativeWriteRefused({ path: absolutePath, cause })),
             ),
           ),
-      protect: (absolutePath, creation) =>
-        authorize(absolutePath).pipe(
-          Effect.flatMap(({ address }) => {
-            const protect = protectSelectedWorkspaceEntry(absolutePath, { fs, path, address });
-            return creation?.parents === "journaled"
-              ? protect
-              : protectCreatedAncestors(fs, path, path.dirname(absolutePath)).pipe(
-                  Effect.andThen(protect),
-                );
-          }),
-          Effect.mapError((cause) => new NativeWriteRefused({ path: absolutePath, cause })),
-        ),
       record: (change, publication) =>
         publication === undefined
           ? recordFootprint(change)

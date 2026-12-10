@@ -47,7 +47,7 @@ import {
   type ProjectionRowChange,
 } from "../workspace-state/index.js";
 import {
-  protectWorkspacePath,
+  protectSelectedWorkspaceEntry,
   recordFootprint,
   retireCopiedDirectory,
 } from "../settlement/index.js";
@@ -152,7 +152,7 @@ const removeOwnedFile = (
       "entry",
       root,
     );
-    yield* protectWorkspacePath(address.entryPath);
+    yield* protectSelectedWorkspaceEntry(output.path, { fs, path: yield* Path.Path, address });
     const recordRemoval = recordFootprint({ path: address.entryPath, change: "removed" });
     if (output.proof === "copied-directory-receipt") {
       yield* retireCopiedDirectory(address.entryPath);

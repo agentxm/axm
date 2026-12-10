@@ -166,9 +166,7 @@ await Effect.runPromise(
                 : {
                     AXM_WORKSPACE_PROBE_OUTPUT: options.record,
                     AXM_WORKSPACE_FIXTURE_ROOT: tmp,
-                    ...(process.env["AXM_WORKSPACE_WORK_DETAIL"] === "1"
-                      ? { AXM_WORKSPACE_WORK_DETAIL: "1" }
-                      : {}),
+                    AXM_WORKSPACE_WORK_DETAIL: "1",
                     ...(challengeAvailable ? { AXM_WORKSPACE_DEMAND_CHALLENGE: "1" } : {}),
                   }),
               ...options?.environment,

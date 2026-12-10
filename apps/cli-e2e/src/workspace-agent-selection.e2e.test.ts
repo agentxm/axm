@@ -65,6 +65,14 @@ it("filters agent detection independently and applies discovered membership thro
     expect(remove.exitCode, remove.stdout + remove.stderr).toBe(0);
     expect(state()).not.toContain("cursor");
     expect(state()).toContain("claude-code");
+    const retired = ["agents", "add", "codemaker"];
+    const blocked = await f.run([...retired, ...options]);
+    expect(blocked.exitCode).not.toBe(0);
+    expect(blocked.stdout).toContain("--accept-warnings");
+    expect(state()).not.toContain("codemaker");
+    const accepted = await f.run([...retired, "--accept-warnings", ...options]);
+    expect(accepted.exitCode, accepted.stdout + accepted.stderr).toBe(0);
+    expect(state()).toContain("codemaker");
   } finally {
     f.cleanup();
   }

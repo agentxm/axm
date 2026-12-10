@@ -447,6 +447,16 @@ export const decisionCases = (route: string, parameters: ReadonlyArray<string>, 
         "filters agent detection independently and applies discovered membership through the public command",
       ),
     ];
+  if (
+    route === "agents add" &&
+    when.startsWith("A request encounters a confirmable warning override")
+  )
+    return [
+      e2e(
+        "workspace-agent-selection.e2e.test.ts",
+        "filters agent detection independently and applies discovered membership through the public command",
+      ),
+    ];
   if (route === "agents add" && when.startsWith("--detected is supplied"))
     return [
       e2e(

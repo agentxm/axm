@@ -13,6 +13,7 @@ import {
   assertResolvedNoPhysicalOverlap,
   NativeLocationError,
   resolveNativeEntry,
+  resolveObservedNativeEntry,
   validateContainedLink,
 } from "../locations/index.js";
 import * as Data from "effect/Data";
@@ -138,20 +139,26 @@ const scanCopy = (
         const info = yield* fs.lstat(source);
         return yield* info.type === "SymbolicLink" ? fs.readLink(source) : Effect.succeed(info);
       });
+    type Child = { readonly name: string; readonly type?: FileSystem.File.Type };
     const readDirectory = (
       source: string,
       key: string,
-    ): Effect.Effect<ReadonlyArray<string>, PlatformError> => {
-      if (observation === undefined) return fs.readDirectory(source);
+    ): Effect.Effect<ReadonlyArray<Child>, PlatformError> => {
+      if (observation === undefined) return fs.readDirectoryEntries(source);
+      const namesOnly = (names: readonly string[]): readonly Child[] =>
+        names.map((name) => ({ name }));
       const observed = HashMap.get(observation.children, key);
-      if (Option.isSome(observed)) return Effect.succeed(observed.value);
+      if (Option.isSome(observed)) return Effect.succeed(namesOnly(observed.value));
       return key === "" || HashMap.has(observation.links, key)
         ? Effect.succeed([])
-        : fs.readDirectory(source);
+        : fs.readDirectoryEntries(source);
     };
-    const pending = [{ source: src, target: dest, key: "" }];
+    type Member = { source: string; target: string; key: string };
+    const pending: Array<Member & { listedFile?: boolean }> = [
+      { source: src, target: dest, key: "" },
+    ];
     const directories: Array<string> = [];
-    const files: Array<{ source: string; target: string; key: string; mode: number }> = [];
+    const candidates: Member[] = [];
     const links: Array<{ source: string; target: string; value: string }> = [];
     let entries = 0;
     let bytes = 0;
@@ -159,6 +166,10 @@ const scanCopy = (
     while (pending.length > 0) {
       const next = pending.pop();
       if (next === undefined) break;
+      if (next.listedFile) {
+        candidates.push(next);
+        continue;
+      }
       const info = yield* inspectEntry(next.source, next.key);
       if (typeof info === "string") {
         yield* validateContainedLink(src, next.source, info);
@@ -171,25 +182,22 @@ const scanCopy = (
       if (info.type === "Directory") {
         directories.push(next.target);
         const children = (yield* readDirectory(next.source, next.key)).filter(
-          (name) => !isExcluded(name, forAgentArtifact),
+          ({ name }) => !isExcluded(name, forAgentArtifact),
         );
         entries += children.length;
         if (entries > maxEntries) {
           return yield* new DirectoryCopyLimitExceeded({ resource: "entries", limit: maxEntries });
         }
-        for (const name of children) {
+        for (const { name, type } of children) {
           pending.push({
+            listedFile: type === "File",
             source: path.join(next.source, name),
             target: path.join(next.target, name),
             key: next.key === "" ? name : path.join(next.key, name),
           });
         }
       } else if (info.type === "File") {
-        bytes += Number(info.size);
-        if (bytes > maxBytes) {
-          return yield* new DirectoryCopyLimitExceeded({ resource: "bytes", limit: maxBytes });
-        }
-        files.push({ ...next, mode: info.mode & 0o777 });
+        candidates.push(next);
       } else
         return yield* new NativeLocationError({
           target: next.source,
@@ -198,6 +206,27 @@ const scanCopy = (
         });
     }
 
+    // A listing selects possible files. The live pre-write selection owns their
+    // actual kind, byte budget, permissions and physical overlap identity together.
+    const files = yield* Effect.forEach(candidates, (file) =>
+      Effect.gen(function* () {
+        const selected = yield* resolveObservedNativeEntry(file.source);
+        const info =
+          selected.address.kind === "symlink" && file.source === src
+            ? yield* fs.stat(src)
+            : selected.entryInfo;
+        if (info?.type !== "File")
+          return yield* new NativeLocationError({
+            target: file.source,
+            reason: "unreadable",
+            cause: "copy-source-file-changed",
+          });
+        bytes += Number(info.size);
+        if (bytes > maxBytes)
+          return yield* new DirectoryCopyLimitExceeded({ resource: "bytes", limit: maxBytes });
+        return { ...file, mode: info.mode & 0o777, address: selected.address };
+      }),
+    );
     return { directories, files, links };
   });
 
@@ -282,20 +311,17 @@ export const copyExtensionDirectory = (
     );
     // A destination may alias any source member, not only its corresponding
     // filename. Capture the complete read set before authorizing any write.
-    const sources = yield* Effect.forEach(files, (file) =>
-      Effect.map(resolveNativeEntry(file.source), (address) => ({ ...file, address })),
-    );
-    const sourceIdentityUnavailable = sources.some(({ address }) => address.inode === undefined);
+    const sourceIdentityUnavailable = files.some(({ address }) => address.inode === undefined);
     const sourcePaths = new Set(
-      sources.map(({ address }) => address.referentPath ?? address.entryPath),
+      files.map(({ address }) => address.referentPath ?? address.entryPath),
     );
     const sourceIdentities = new Set(
-      sources.flatMap(({ address }) =>
+      files.flatMap(({ address }) =>
         address.inode === undefined ? [] : [JSON.stringify([address.device, address.inode])],
       ),
     );
     // Each destination is resolved once, where its first overlap check needs it.
-    for (const { address, target } of sources) {
+    for (const { address, target } of files) {
       const destination = yield* resolveNativeEntry(target);
       yield* assertResolvedNoPhysicalOverlap(target, srcAddress, destination);
       yield* assertResolvedNoPhysicalOverlap(target, address, destination);

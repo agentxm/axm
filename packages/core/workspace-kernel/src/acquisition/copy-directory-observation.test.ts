@@ -77,10 +77,10 @@ describe("copyExtensionDirectory with a walk of its source", () => {
         const listed: string[] = [];
         const counted = FileSystem.make({
           ...host,
-          readDirectory: (file, options) =>
+          readDirectoryEntries: (file) =>
             Effect.suspend(() => {
               if (file === src || file.startsWith(src + path.sep)) listed.push(file);
-              return host.readDirectory(file, options);
+              return host.readDirectoryEntries(file);
             }),
         });
         yield* Effect.gen(function* () {
@@ -129,6 +129,59 @@ describe("copyExtensionDirectory with a walk of its source", () => {
         );
       }).pipe(Effect.provide(NodeServices.layer)),
   );
+  it.effect(
+    "selects each listed file once and refuses a replacement before writing its target",
+    () =>
+      Effect.gen(function* () {
+        const host = yield* FileSystem.FileSystem;
+        const leaf = path.join(src, "SKILL.md");
+        fs.unlinkSync(path.join(src, "alias.md"));
+        const ordinary = path.join(tmpDir, "ordinary");
+        const changed = path.join(tmpDir, "changed");
+        let selections = 0;
+        let replace = false;
+        const fileSystem = FileSystem.make({
+          ...host,
+          readDirectoryEntries: (directory) =>
+            host.readDirectoryEntries(directory).pipe(
+              Effect.tap(() =>
+                Effect.sync(() => {
+                  if (replace && directory === src) {
+                    fs.renameSync(leaf, path.join(tmpDir, "original"));
+                    fs.symlinkSync(path.join(tmpDir, "original"), leaf);
+                  }
+                }),
+              ),
+            ),
+          lstat: (file) =>
+            Effect.suspend(() => {
+              if (file === leaf) selections++;
+              return host.lstat(file);
+            }),
+        });
+        yield* Effect.gen(function* () {
+          yield* copyExtensionDirectory(src, ordinary);
+          expect(selections).toBe(1);
+          expect(fs.readFileSync(path.join(ordinary, "SKILL.md"), "utf8")).toEqual("# Skill");
+          replace = true;
+          expect(yield* copyExtensionDirectory(src, changed).pipe(Effect.flip)).toMatchObject({
+            _tag: "NativeLocationError",
+            target: leaf,
+            reason: "unreadable",
+          });
+          expect(fs.existsSync(changed)).toBe(false);
+          expect(fs.readFileSync(path.join(tmpDir, "original"), "utf8")).toBe("# Skill");
+        }).pipe(
+          Effect.provide(
+            Layer.provideMerge(
+              CanonicalNativePathLive,
+              Layer.succeed(FileSystem.FileSystem, fileSystem),
+            ),
+          ),
+        );
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("copies the same tree from a walk of its source as from a live scan", () =>
     Effect.gen(function* () {
       yield* copy(path.join(tmpDir, "live"), undefined);

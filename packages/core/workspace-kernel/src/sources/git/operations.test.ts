@@ -15,10 +15,9 @@ import * as Result from "effect/Result";
 import { NetworkDisabled } from "@agentxm/host-primitives";
 import {
   compareDirectoryToHead,
-  getCommitSha,
   getRemoteUrl,
   getExactTag,
-  getTreeSha,
+  readCheckoutRevision,
   listRemoteRefs,
   shallowClone,
   shallowFetchCommit,
@@ -216,13 +215,13 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
     }),
   );
 
-  describe("getTreeSha", () => {
+  describe("checkout revision", () => {
     it.effect("returns tree SHA for repository root", () =>
       Effect.gen(function* () {
         const repoPath = path.join(tempDir, "repo");
         yield* Effect.promise(() => createLocalRepo(repoPath));
 
-        const treeSha = yield* getTreeSha(repoPath);
+        const { gitTreeSha: treeSha } = yield* readCheckoutRevision(repoPath, ".");
         expect(treeSha).toBe(
           execFileSync("git", ["rev-parse", "HEAD^{tree}"], {
             cwd: repoPath,
@@ -230,6 +229,28 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
             encoding: "utf8",
           }).trim(),
         );
+      }),
+    );
+
+    it.effect("pairs the selected commit with the exact named package directory", () =>
+      Effect.gen(function* () {
+        const repo = path.join(tempDir, "repo");
+        yield* Effect.promise(() => createLocalRepo(repo));
+        const name = "package [one]";
+        fs.mkdirSync(path.join(repo, name));
+        fs.writeFileSync(path.join(repo, name, "manifest"), "one");
+        const git = (args: string[]) =>
+          execFileSync("git", args, {
+            cwd: repo,
+            env: isolatedGitEnv(process.env),
+            encoding: "utf8",
+          }).trim();
+        git(["add", "."]);
+        git(["commit", "-m", "Add package"]);
+        expect(yield* readCheckoutRevision(repo, name)).toEqual({
+          gitCommitSha: git(["rev-parse", "--verify", "HEAD"]),
+          gitTreeSha: git(["write-tree", "--prefix=" + name + "/"]),
+        });
       }),
     );
 
@@ -247,7 +268,7 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
         } as const;
         execFileSync("git", ["add", "."], gitOptions);
         execFileSync("git", ["commit", "-m", "Add selected entry"], gitOptions);
-        const failure = yield* getTreeSha(repoPath, "selected").pipe(Effect.flip);
+        const failure = yield* readCheckoutRevision(repoPath, "selected").pipe(Effect.flip);
         expect(failure.operation).toBe("get-tree-sha");
         expect(failure.detail).toContain("not a directory tree");
       }),
@@ -260,7 +281,7 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
         const source = path.join(tempDir, "source");
         const checkout = path.join(tempDir, "checkout");
         yield* Effect.promise(() => createLocalRepo(source));
-        const tree = yield* getTreeSha(source);
+        const { gitTreeSha: tree } = yield* readCheckoutRevision(source, ".");
         fs.mkdirSync(checkout);
         const failure = yield* shallowClone(source, checkout, tree).pipe(
           Effect.provide(NodeServices.layer),
@@ -300,7 +321,7 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
 
         yield* shallowClone(remote, checkout, recorded).pipe(Effect.provide(NodeServices.layer));
 
-        expect(yield* getCommitSha(checkout)).toBe(recorded);
+        expect((yield* readCheckoutRevision(checkout, ".")).gitCommitSha).toBe(recorded);
         expect(fs.readFileSync(path.join(checkout, "README.md"), "utf8")).toBe("# Test Repo");
       }),
     );
@@ -455,7 +476,7 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
       vi.stubEnv("GIT_CONFIG_KEY_0", "include.path");
       vi.stubEnv("GIT_CONFIG_VALUE_0", path.join(tempDir, "untrusted-config"));
 
-      const error = yield* getTreeSha(repoPath).pipe(Effect.flip);
+      const error = yield* readCheckoutRevision(repoPath, ".").pipe(Effect.flip);
 
       expect(error).toBeInstanceOf(GitOperationFailed);
       expect(error.detail).toContain("allowUnsafeConfigEnvCount");
@@ -501,9 +522,8 @@ it.effect("offline refuses every Git execution boundary before inspecting reposi
       shallowFetchCommit(url, directory, "a".repeat(40)).pipe(Effect.asVoid),
       listRemoteRefs(url).pipe(Effect.asVoid),
       getRemoteUrl(directory, "origin").pipe(Effect.asVoid),
-      getCommitSha(directory).pipe(Effect.asVoid),
       getExactTag(directory).pipe(Effect.asVoid),
-      getTreeSha(directory).pipe(Effect.asVoid),
+      readCheckoutRevision(directory, ".").pipe(Effect.asVoid),
       compareDirectoryToHead(directory, directory, []).pipe(Effect.asVoid),
     ];
     for (const operation of operations) {

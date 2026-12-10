@@ -18,7 +18,7 @@ import * as Scope from "effect/Scope";
 
 import { SourceNetworkFailure, SourceNotResolvable, type SourceError } from "../errors.js";
 import {
-  getTreeSha,
+  readCheckoutRevision,
   requireGitExecution,
   shallowClone,
   shallowFetchCommit,
@@ -284,11 +284,11 @@ export const createGitSourceHostProvider = (): SourceHostProvider<
         : yield* fetchCommit;
       const sourcePath = ref.sourcePath ?? ".";
       const packagePath = ref.distribution?.packageRoot ?? sourcePath;
-      const fetchedTree = yield* getTreeSha(tempDir, packagePath);
-      if (fetchedTree !== ref.gitTreeSha) {
+      const revision = yield* readCheckoutRevision(tempDir, packagePath);
+      if (revision.gitTreeSha !== ref.gitTreeSha || revision.gitCommitSha !== ref.gitCommitSha) {
         return yield* new SourceNotResolvable({
           category: "conflict",
-          detail: `Fetched Git content for ${source.url.href} at ${ref.gitCommitSha} did not match the accepted tree`,
+          detail: `Fetched Git content for ${source.url.href} at ${ref.gitCommitSha} did not match the accepted commit and tree`,
         });
       }
       return {

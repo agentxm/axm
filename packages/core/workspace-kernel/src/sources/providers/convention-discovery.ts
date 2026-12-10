@@ -17,13 +17,13 @@ import type { SubagentExtensionRef } from "@agentxm/extension-model/unstable/ext
 import type { FindOptions } from "@agentxm/extension-model/unstable/sources/source-host-provider";
 import type { GitBasedSource, LocalSource } from "@agentxm/extension-model/unstable/sources/types";
 import { coalesceSuccessful } from "../shared-acquisitions.js";
-import { getCommitSha, getTreeSha } from "../git/operations.js";
+import { readCheckoutRevision } from "../git/operations.js";
 import {
   discoverExtensionPackages,
   type DiscoveredExtensionPackage,
   type SourceStanding,
 } from "../package-discovery.js";
-import type { GitOperationFailed, SourceError } from "../errors.js";
+import type { SourceError } from "../errors.js";
 import type { AcquiredTreeObservation } from "../../acquisition/index.js";
 
 type ExternalSource = GitBasedSource | LocalSource;
@@ -70,31 +70,18 @@ const relativeDir = (basePath: string, directory: string) =>
     return path.relative(basePath, directory);
   });
 
-/**
- * The Git metadata one discovery reads from one checkout: its checked-out
- * commit, and the tree of each package directory, each read the first time a
- * discovered extension needs it and reused by the others of that discovery.
- */
-export interface CheckoutMetadata {
-  readonly commitSha: Effect.Effect<string, GitOperationFailed>;
-  readonly treeShaFor: (directory: string) => Effect.Effect<string, GitOperationFailed, Path.Path>;
-}
-
-export const checkoutMetadata = (basePath: string): CheckoutMetadata => {
-  const commits = coalesceSuccessful<string>();
-  const trees = coalesceSuccessful<string>();
-  const readCommit = getCommitSha(basePath);
-  return {
-    commitSha: commits("HEAD", readCommit, readCommit),
-    treeShaFor: (directory) =>
-      relativeDir(basePath, directory).pipe(
-        Effect.flatMap((relative) => {
-          const read = getTreeSha(basePath, relative);
-          return trees(relative, read, read);
-        }),
-      ),
-  };
+/** Every held checkout owns the revision selected for each discovered package directory. */
+export const checkoutMetadata = (basePath: string) => {
+  const revisions = coalesceSuccessful<Pick<GitSourceRefDetails, "gitTreeSha" | "gitCommitSha">>();
+  return (directory: string) =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const relative = path.relative(basePath, directory).split(path.sep).join("/");
+      const read = readCheckoutRevision(basePath, relative);
+      return yield* revisions(relative, read, read);
+    });
 };
+export type CheckoutMetadata = ReturnType<typeof checkoutMetadata>;
 
 const subPathForSource = (source: ExternalSource): Option.Option<string> => {
   switch (source.type) {
@@ -143,8 +130,7 @@ const sourceRefDetails = (
           source,
           sourcePath: sourcePath.split((yield* Path.Path).sep).join("/") || ".",
           location,
-          gitTreeSha: yield* metadata.treeShaFor(packageDirectory),
-          gitCommitSha: yield* metadata.commitSha,
+          ...(yield* metadata(packageDirectory)),
           ...held,
         } satisfies GitSourceRefDetails;
     }

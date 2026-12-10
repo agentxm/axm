@@ -13,7 +13,6 @@ import {
 } from "@agentxm/host-primitives";
 import { createHash } from "node:crypto";
 import * as FileSystem from "effect/FileSystem";
-import * as Array from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -392,13 +391,6 @@ export const getRemoteUrl = (repoPath: string, remoteName: string) =>
     Effect.withSpan("Git.getRemoteUrl"),
   );
 
-/** Get the immutable commit checked out at HEAD. */
-export const getCommitSha = (repoPath: string) =>
-  Effect.tryPromise({
-    try: async (signal) => (await createGit(repoPath, signal).revparse(["HEAD"])).trim(),
-    catch: mapGitError("get-commit-sha", "Failed to get checked-out commit SHA"),
-  }).pipe(withGitOperationBoundary("get-commit-sha"), Effect.withSpan("Git.getCommitSha"));
-
 /** Read the single tag that points at the checked-out commit. */
 export const getExactTag = (repoPath: string) =>
   Effect.tryPromise({
@@ -421,47 +413,24 @@ export const getExactTag = (repoPath: string) =>
     Effect.withSpan("Git.getExactTag"),
   );
 
-/**
- * Get the git tree SHA for a path within a repository.
- *
- * The tree SHA is a hash of the directory's contents at the current commit.
- * Unlike commit SHA, it is stable across rebases that don't change content.
- *
- * @param repoPath - Path to the git repository root
- * @param subPath - Optional subpath within the repository (defaults to root ".")
- * @returns Effect that resolves to the tree SHA, or fails if path is not in a git repo
- *
- * @experimental This API is unstable and may change without notice.
+/** Resolve a checked-out package's commit and directory tree with one Git process.
+ * Git requires a tree when the object path ends in a slash, including at a symlink.
  */
-export const getTreeSha = (repoPath: string, subPath = ".") =>
+export const readCheckoutRevision = (repoPath: string, subPath: string) =>
   Effect.tryPromise({
     try: async (signal) => {
-      const git = createGit(repoPath, signal);
-
-      // For root directory, use rev-parse HEAD^{tree}
-      if (subPath === "." || subPath === "") {
-        const result = await git.revparse(["HEAD^{tree}"]);
-        return result.trim();
-      }
-
-      // For subdirectories, use ls-tree to get the tree object SHA
-      // ls-tree returns: <mode> <type> <sha>\t<path>
-      const result = await git.raw(["ls-tree", "HEAD", subPath]);
-      const trimmed = result.trim();
-      if (!trimmed) {
-        throw new Error(`Path '${subPath}' not found in repository`);
-      }
-      // Parse the output: "040000 tree <sha>\t<path>" or "100644 blob <sha>\t<path>"
-      const parts = trimmed.split(/\s+/);
-      if (parts[0] !== "040000" || parts[1] !== "tree")
-        throw new Error(`Path '${subPath}' is not a directory tree`);
-      const sha = Option.getOrThrowWith(
-        Array.get(parts, 2),
-        () => new Error(`Unexpected ls-tree output: ${trimmed}`),
-      );
-      return sha;
+      const tree = subPath === "." || subPath === "" ? "HEAD^{tree}" : "HEAD:" + subPath + "/";
+      const output = await createGit(repoPath, signal).revparse(["HEAD", tree]);
+      const [gitCommitSha, gitTreeSha, ...extra] = output.trim().split(/\s+/u);
+      const isObjectId = Schema.is(GitObjectIdSchema);
+      if (!isObjectId(gitCommitSha) || !isObjectId(gitTreeSha) || extra.length > 0)
+        throw new Error("Git did not return the selected commit and tree object IDs");
+      return { gitCommitSha, gitTreeSha };
     },
-    catch: mapGitError("get-tree-sha", `Failed to get tree SHA for '${subPath}'`),
+    catch: mapGitError(
+      "get-tree-sha",
+      `Selected path '${subPath}' is absent or is not a directory tree at HEAD`,
+    ),
   }).pipe(withGitOperationBoundary("get-tree-sha"), Effect.withSpan("Git.getTreeSha"));
 
 const supportedObjectFormat = (objectFormat: string): "sha1" | "sha256" => {

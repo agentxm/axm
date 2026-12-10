@@ -102,7 +102,7 @@ it("root check resolves the selected rule path and reapplies an explicit type fi
     const relative = path.join("rules", "selected", "rule.json");
     const manifest = fs.realpathSync(path.join(fixture.selected, relative));
     const rootCheck = (type: string, input = relative) =>
-      run("check", "--path", input, "--type", type, "--checks", "ownership");
+      run("check", "--path", input, "--type", type, "--checks", "ownership", "--strict");
     const before = snapshotTree(fixture.selected);
     const rule = await rootCheck("rule");
     expect([0, 1]).toContain(rule.exitCode);
@@ -113,6 +113,7 @@ it("root check resolves the selected rule path and reapplies an explicit type fi
     };
     expect(JSON.parse(rule.stdout)).toMatchObject({
       result: {
+        strict: true,
         selection: { requests: [selected] },
         inspection: {
           items: [{ identity: { type: "rule", name: "selected" }, observed: { state: "present" } }],

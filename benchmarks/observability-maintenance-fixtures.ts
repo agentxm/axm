@@ -94,11 +94,12 @@ if (executable === 'axm' && args.length === 1 && args[0] === '--version') {
   for (const item of [
     { name: "already-current", target: local.version, outcome: "no-op" },
     { name: "changed", target: "999.0.0", outcome: "applied" },
+    { name: "reinstall", target: local.version, outcome: "applied" },
   ] as const) {
     scenarios.push({
       id: "maintenance/" + item.name,
       command: "upgrade",
-      args: ["upgrade", item.target],
+      args: ["upgrade", item.target, ...(item.name === "reinstall" ? ["--reinstall"] : [])],
       template,
       condition: {
         source: "local",
@@ -142,6 +143,9 @@ if (executable === 'axm' && args.length === 1 && args[0] === '--version') {
           yield* require(timestampInInvocation(
             document.result.canonical.validatedAt,
           ), "Canonical version validation timestamp is outside the observed invocation.");
+          if (item.name === "reinstall")
+            yield* require(document.result.disposition ===
+              "reinstalled", "Reinstalling the current release must report reinstalled.");
           const calls = records();
           const installations = calls.filter(
             (call) => call.executable === "npm" && call.args[0] === "install",

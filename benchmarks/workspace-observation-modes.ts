@@ -18,6 +18,14 @@ const groups = new Map([
 const posture = new Set(["replace-unrecorded", "discard-modified", "ignore-release-age"]);
 export const dispatchWitness = (route: string, parameter: string): NamedCase | undefined => {
   const [group, verb] = route.split(" ");
+  if (
+    route === "publish" &&
+    ["type", "exclude", "backfill", "visibility", "include-dependencies"].includes(parameter)
+  )
+    return cli(
+      "workspace-data-dispatch",
+      "delivers publication filters and selected update to their ordinary feature owners for pack",
+    );
   if (posture.has(parameter))
     return cli("workspace-policy-dispatch", "dispatches each independent policy through " + route);
   if (["scope", "agent", "all"].includes(parameter))
@@ -223,7 +231,7 @@ export const compiledWitness = (route: string, parameter: string) => {
       "typed-workspace-paths.e2e.test.ts",
       group + " show and check resolve the selected manifest and refuse the missing path",
     );
-  if (route === "check" && ["path", "type", "checks"].includes(parameter))
+  if (route === "check" && ["path", "type", "checks", "strict"].includes(parameter))
     return e2e(
       "typed-workspace-paths.e2e.test.ts",
       "root check resolves the selected rule path and reapplies an explicit type filter to the same native file",

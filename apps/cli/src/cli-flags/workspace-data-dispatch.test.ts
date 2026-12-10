@@ -57,13 +57,9 @@ it.live.each(installableExtensionTypes)(
           Effect.sync(() => vi.spyOn(UpdateExtensions, "prepare")),
           (spy) => Effect.sync(() => spy.mockRestore()),
         );
-        yield* run([
-          route,
-          "publish",
+        const publicationFlags = [
           "--owner",
           "@acme",
-          "--exclude",
-          "excluded",
           "--registry",
           registry.source.name,
           "--visibility",
@@ -72,19 +68,23 @@ it.live.each(installableExtensionTypes)(
           "--backfill",
           "--preview",
           ...(type === "pack" ? ["--include-dependencies"] : []),
-        ]);
-        expect(publish).toHaveBeenCalledTimes(1);
-        expect(publish.mock.calls[0]?.[0]).toMatchObject({
-          owners: ["@acme"],
-          types: [type],
-          excludes: [route + "/excluded"],
-          registry: Option.some(registry.source.name),
-          visibility: Option.some("private"),
-          acceptWarnings: true,
-          backfill: true,
-          preview: true,
-          includeDependencies: type === "pack",
-        });
+        ];
+        const excluded = route + "/excluded";
+        yield* run([route, "publish", "--exclude", "excluded", ...publicationFlags]);
+        yield* run(["publish", "--type", type, "--exclude", excluded, ...publicationFlags]);
+        expect(publish).toHaveBeenCalledTimes(2);
+        for (const [request] of publish.mock.calls)
+          expect(request).toMatchObject({
+            owners: ["@acme"],
+            types: [type],
+            excludes: [excluded],
+            registry: Option.some(registry.source.name),
+            visibility: Option.some("private"),
+            acceptWarnings: true,
+            backfill: true,
+            preview: true,
+            includeDependencies: type === "pack",
+          });
         const source = "@acme/" + route + "/selected";
         yield* run([route, "update", "selected", "--source", source, "--reinstall", "--preview"]);
         expect(update).toHaveBeenCalledTimes(1);

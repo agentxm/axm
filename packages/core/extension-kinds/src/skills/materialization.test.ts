@@ -4,7 +4,6 @@ import { WorkspaceFileWriteLocksLive } from "@agentxm/workspace-kernel/settlemen
 import {
   captureCopiedDirectory,
   copiedDirectoryReceiptPath,
-  NativeEntryRemoval,
   resolveNativeReferent,
 } from "@agentxm/workspace-kernel/locations";
 
@@ -397,17 +396,22 @@ describe("Skill native materialization", () => {
       const before = (yield* fs.readDirectory(args.baseDir, { recursive: true })).sort();
       const published = yield* Deferred.make<void>();
       const release = yield* Deferred.make<void>();
-      const removal = yield* NativeEntryRemoval;
-      const controlled = NativeEntryRemoval.of({
-        ...removal,
-        unlink: (entry) =>
-          removal
-            .unlink(entry)
+      const selected = yield* fs.lstat(target);
+      const controlled = {
+        ...fs,
+        rename: (from: string, to: string) =>
+          fs
+            .rename(from, to)
             .pipe(
-              Effect.andThen(Deferred.succeed(published, undefined)),
-              Effect.andThen(Deferred.await(release)),
+              Effect.andThen(
+                from === target
+                  ? Deferred.succeed(published, undefined).pipe(
+                      Effect.andThen(Deferred.await(release)),
+                    )
+                  : Effect.void,
+              ),
             ),
-      });
+      };
 
       yield* Effect.gen(function* () {
         const transaction = yield* runWorkspaceTransaction({
@@ -423,7 +427,7 @@ describe("Skill native materialization", () => {
               lockPath: path.join(args.baseDir, "axm.lock"),
             }),
           ),
-          Effect.provideService(NativeEntryRemoval, controlled),
+          Effect.provideService(FileSystem.FileSystem, controlled),
           Effect.forkChild,
         );
         yield* Deferred.await(published);
@@ -440,10 +444,60 @@ describe("Skill native materialization", () => {
         }
         expect((yield* fs.readDirectory(args.baseDir, { recursive: true })).sort()).toEqual(before);
         expect(yield* fs.readLink(target)).toBe(source);
+        expect((yield* fs.lstat(target)).ino).toEqual(selected.ino);
         expect(yield* fs.readFileString(path.join(source, "SKILL.md"))).toBe(
           "# Source must survive\n",
         );
       }).pipe(Effect.ensuring(Deferred.succeed(release, undefined)));
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(Layer.merge(NativeWriteAuthorityPermissive, NativePlatformTest)),
+    ),
+  );
+
+  it.effect("keeps a replacement link when the source check selected the old one", () =>
+    Effect.gen(function* () {
+      const { fs, path, source, target, args } = yield* fixture;
+      const neighbor = path.join(args.baseDir, "neighbor");
+      const workspaceDir = path.join(args.baseDir, ".axm");
+      yield* fs.makeDirectory(workspaceDir);
+      yield* fs.makeDirectory(neighbor);
+      yield* fs.makeDirectory(args.targetDir, { recursive: true });
+      yield* fs.symlink(source, target);
+      let replaced = false;
+      const port = {
+        ...fs,
+        lstat: (file: string) =>
+          Effect.gen(function* () {
+            const actual = yield* fs.lstat(file);
+            if (file === source && !replaced) {
+              replaced = true;
+              yield* fs.rename(target, target + "-selected");
+              yield* fs.symlink(neighbor, target);
+            }
+            return actual;
+          }),
+      };
+      const result = yield* runWorkspaceTransaction({
+        claimDefaultTargets: false,
+        targets: [],
+        transition: removeSkillAgentArtifact(args),
+        validate: () => Effect.void,
+      }).pipe(
+        Effect.provide(
+          WorkspaceTransactionScopeTest({
+            workspaceDir,
+            settingsPath: path.join(args.baseDir, "axm.json"),
+            lockPath: path.join(args.baseDir, "axm.lock"),
+          }),
+        ),
+        Effect.provideService(FileSystem.FileSystem, port),
+        Effect.result,
+      );
+      expect(replaced).toBe(true);
+      expect(yield* fs.readLink(target + "-selected")).toBe(source);
+      expect(yield* fs.readLink(target)).toBe(neighbor);
+      expect(result._tag).toBe("Failure");
     }).pipe(
       Effect.scoped,
       Effect.provide(Layer.merge(NativeWriteAuthorityPermissive, NativePlatformTest)),

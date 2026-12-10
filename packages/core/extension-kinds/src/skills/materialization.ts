@@ -23,7 +23,7 @@ import {
   resolveNativeEntry,
   resolveNativeReferent,
   NativeLocationError,
-  NativeEntryRemoval,
+  type ObservedNativeEntry,
   type NativeEntryAddress,
   captureCopiedDirectory,
   copiedDirectoryReceiptPath,
@@ -56,6 +56,7 @@ import {
   protectWorkspacePath,
   recordFootprint,
   retireCopiedDirectory,
+  retireWorkspacePath,
 } from "@agentxm/workspace-kernel/settlement";
 import {
   validateAxmSkillCandidate,
@@ -595,30 +596,29 @@ const retireOwnedCopy = (entryPath: string) =>
     yield* authority.retireCreatedDirectories(parentDirectoriesTarget(entryPath));
   });
 
-/** Unlink a link entry whose immediate target this removal just proved owned. */
-const unlinkOwnedLink = (entryPath: string) =>
+/** Give the transaction the exact link whose immediate target proved ownership. */
+const retireOwnedLink = (selected: ObservedNativeEntry) =>
   Effect.gen(function* () {
     const authority = yield* NativeWriteAuthority;
-    yield* protectWorkspacePath(entryPath);
-    // Record the completed mutation before interruption can start restoration.
-    yield* Effect.uninterruptible(
-      (yield* NativeEntryRemoval)
-        .unlink(entryPath)
-        .pipe(Effect.andThen(recordFootprint({ path: entryPath, change: "removed" }))),
-    );
-    yield* authority.retireCreatedDirectories(parentDirectoriesTarget(entryPath));
+    const { address } = selected;
+    yield* retireWorkspacePath(selected, {
+      emptyOnly: false,
+      selected: { fs: yield* FileSystem.FileSystem, path: yield* Path.Path, address },
+    });
+    yield* authority.retireCreatedDirectories(parentDirectoriesTarget(address.entryPath));
   });
 
 const removeOwnedSkillAgentArtifact = (args: SkillAgentArtifactRemoval) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const target = path.join(args.targetDir, args.sanitizedName);
-    const { address } = yield* assertNativeMutationWithinRoots(
+    const selected = yield* assertNativeMutationWithinRoots(
       args.nativeRoots,
       target,
       "entry",
       args.baseDir,
     );
+    const { address } = selected;
     yield* NativeWriteAuthority;
     if (address.kind === "absent") return;
     if (address.kind === "directory") {
@@ -642,7 +642,7 @@ const removeOwnedSkillAgentArtifact = (args: SkillAgentArtifactRemoval) =>
       path.resolve(path.dirname(address.entryPath), address.linkTarget),
     );
     if (immediate.entryPath !== source || immediate.kind === "symlink") return;
-    yield* unlinkOwnedLink(address.entryPath);
+    yield* retireOwnedLink(selected);
   });
 
 export const removeSkillAgentArtifact = (args: SkillAgentArtifactRemoval) =>
@@ -680,12 +680,13 @@ export const removeSkillAgentArtifactForSources = (args: {
         { discard: true },
       );
     const target = path.join(args.targetDir, args.sanitizedName);
-    const { address } = yield* assertNativeMutationWithinRoots(
+    const selected = yield* assertNativeMutationWithinRoots(
       args.nativeRoots,
       target,
       "entry",
       args.baseDir,
     );
+    const { address } = selected;
     yield* NativeWriteAuthority;
     if (address.kind === "absent") return;
     if (address.kind === "directory") {
@@ -708,7 +709,7 @@ export const removeSkillAgentArtifactForSources = (args: {
         path.resolve(path.dirname(address.entryPath), linkTarget),
       );
       if (immediate.entryPath !== referent || immediate.kind === "symlink") continue;
-      yield* unlinkOwnedLink(address.entryPath);
+      yield* retireOwnedLink(selected);
       return yield* afterWrite(index);
     }
   }).pipe(asRemovalFailure(args.targetDir));

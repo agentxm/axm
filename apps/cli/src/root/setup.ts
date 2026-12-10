@@ -1,3 +1,4 @@
+import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 import { withLiveOperation } from "../operation-lifecycle.js";
 import {
   recoveryOption,
@@ -22,6 +23,7 @@ import { setupTelemetryMode, setupTelemetryNotice } from "./setup/telemetry-noti
 import { ExitCode } from "../app-error/index.js";
 import { type WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import * as Effect from "effect/Effect";
+import { identity } from "effect/Function";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
@@ -314,6 +316,8 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
         });
         return { result, transition };
       }).pipe(
+        // Preview and its report read the same workspace. Apply owns its lock and verifies after writing.
+        prepared.request.preview === true ? workspaceQuery : identity,
         Effect.provide(
           setupWorkspaceLayer({ scope: args.scope, projectRoot: executionDirectory.path }),
         ),

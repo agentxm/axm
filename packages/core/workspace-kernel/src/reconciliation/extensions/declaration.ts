@@ -4,6 +4,7 @@ import {
   formatFqn,
   parseSourceQualifiedRegistrySourcePatternParts,
 } from "@agentxm/extension-model/unstable/extensions";
+import type { HookConfigurationValues } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import { sameRegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
@@ -77,6 +78,7 @@ export const declareMaterialization = <TRef extends ExtensionRef>(args: {
   readonly ref: TRef;
   readonly name: string;
   readonly versionRange: Option.Option<string>;
+  readonly hookConfiguration?: HookConfigurationValues | undefined;
   readonly resolution: Option.Option<AcceptedMaterialization<TRef>>;
 }) =>
   Effect.gen(function* () {
@@ -124,6 +126,9 @@ export const declareMaterialization = <TRef extends ExtensionRef>(args: {
           source,
           enabled: current?.enabled ?? true,
           ...(current?.distribute === undefined ? {} : { distribute: current.distribute }),
+          ...(ref.type === "hook" && args.hookConfiguration !== undefined
+            ? { configuration: args.hookConfiguration }
+            : {}),
           ...(current && "instructionEntry" in current && current.instructionEntry !== undefined
             ? { instructionEntry: current.instructionEntry }
             : {}),

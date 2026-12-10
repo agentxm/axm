@@ -574,22 +574,25 @@ const runInstallOperation = Effect.fnUntraced(
                     ref: args.ref,
                     materialization: Option.some(materialization),
                   });
+                  const configuration =
+                    args.ref.type === "hook" ? args.hookConfiguration : undefined;
+                  const configuresDeclaration = args.declaration?.name === target.name;
                   if (args.declaration !== undefined) {
                     yield* declareMaterialization({
                       ref: args.ref,
                       name: args.declaration.name,
                       versionRange: args.declaration.versionRange,
                       resolution,
+                      hookConfiguration: configuresDeclaration ? configuration : undefined,
                     });
                   }
-                  if (args.ref.type === "hook" && args.hookConfiguration !== undefined) {
-                    const configured = (yield* (yield* SettingsReader).entries("hook"))[
-                      target.name
-                    ];
-                    yield* (yield* SettingsWriter).setEntry("hook", target.name, {
-                      ...(configured ?? { kind: "configuration" as const }),
-                      configuration: args.hookConfiguration,
-                    });
+                  if (configuration !== undefined && !configuresDeclaration) {
+                    yield* (yield* SettingsWriter).setEntry("hook", target.name, (current) =>
+                      Effect.succeed({
+                        ...(current ?? { kind: "configuration" as const }),
+                        configuration,
+                      }),
+                    );
                   }
                   yield* recordMaterialization({
                     ref: args.ref,

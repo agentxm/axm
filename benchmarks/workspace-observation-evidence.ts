@@ -332,6 +332,16 @@ const program = Effect.gen(function* () {
     ];
     events.sort((left, right) => (left.ordinal ?? 0) - (right.ordinal ?? 0));
     const nativeCauses = reconcileReads(events, probe.mutations, probe.firstWork);
+    if (o.scenario === "typed/hooks/install-with-configuration") {
+      const publications = (probe.mutations ?? []).filter(
+        (change) => change.operation === "rename" && change.targets[1] === "<workspace>/axm.json",
+      );
+      if (publications.length !== 1)
+        issues.push(
+          "A configured Hook install must publish the declaration and preferences in one settings rename; observed " +
+            publications.length,
+        );
+    }
     if (probe.firstWork === undefined)
       issues.push("Missing ordinary first-consumer native work receipt: " + o.scenario);
     else {

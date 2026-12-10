@@ -16,6 +16,8 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { RegistryTransportTest } from "@agentxm/registry-client/testing";
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
+import type { HookConfigurationValues } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
+import { SettingsWriter } from "../../workspace-state/index.js";
 import type { RegistryRuleRef } from "@agentxm/extension-model/unstable/extensions/refs/rule";
 import { NativeEntryRemovalLive } from "../../locations/live.js";
 import { NativeWriteAuthorityPermissive } from "../../agent-adapters/testing.js";
@@ -97,7 +99,12 @@ const workspace = () =>
  * `afterPreflight` when the step first asks whether the target is installed:
  * after its preflight and before its transaction opens.
  */
-const installAfterPreflight = (ref: ExtensionRef, afterPreflight: () => void) =>
+const installAfterPreflight = (
+  ref: ExtensionRef,
+  afterPreflight: () => void,
+  configuration?: HookConfigurationValues,
+  declare = true,
+) =>
   Effect.gen(function* () {
     let preflightEnded = false;
     const manager = {
@@ -124,7 +131,10 @@ const installAfterPreflight = (ref: ExtensionRef, afterPreflight: () => void) =>
       ManagerRequirements
     >(manager, {
       ref,
-      declaration: { name: extensionName("review"), versionRange: Option.none() },
+      ...(declare
+        ? { declaration: { name: extensionName("review"), versionRange: Option.none() } }
+        : {}),
+      ...(configuration === undefined ? {} : { hookConfiguration: configuration }),
       toStepFailure,
     });
     if (step.readiness === "error") throw new Error(step.errorMessage);
@@ -151,3 +161,50 @@ describe("install step preflight", () => {
     }).pipe(Effect.provide(workspace())),
   );
 });
+
+it.effect.each([true, false] as const)(
+  "Hook installation commits its selected preferences in one settings edit, direct declaration: %s",
+  (declare) =>
+    Effect.gen(function* () {
+      const ref: ExtensionRef = {
+        type: "hook",
+        ...registryDetails,
+        hook: { name: extensionName("review") },
+      };
+      const real = yield* SettingsWriter;
+      let writes = 0,
+        lastPreference = true;
+      yield* installAfterPreflight(ref, () => undefined, { label: "selected" }, declare).pipe(
+        Effect.provideService(SettingsWriter, {
+          ...real,
+          setEntry: (type, name, entry, options) =>
+            Effect.gen(function* () {
+              writes++;
+              lastPreference = !lastPreference;
+              yield* real.setEntry("hook", name, (current) =>
+                Effect.succeed({
+                  ...(current ?? { kind: "configuration" as const }),
+                  enabled: lastPreference,
+                }),
+              );
+              return yield* real.setEntry(type, name, entry, options);
+            }),
+        }),
+      );
+      const settings: unknown = JSON.parse(
+        nodeFs.readFileSync(nodePath.join(root, "axm.json"), "utf8"),
+      );
+      expect(settings).toEqual({
+        owner: "@acme",
+        agents: [],
+        hooks: {
+          review: {
+            ...(declare ? { source: "workspace" } : {}),
+            enabled: lastPreference,
+            configuration: { label: "selected" },
+          },
+        },
+      });
+      expect(writes).toBe(1);
+    }).pipe(Effect.provide(workspace())),
+);

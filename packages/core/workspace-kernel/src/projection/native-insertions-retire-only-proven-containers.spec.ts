@@ -88,6 +88,65 @@ describe("native insertion receipts", () => {
         );
       }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
+  it.effect(
+    "the file journal preserves the selected path if a parent redirects during ancestor protection",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem,
+          path = yield* Path.Path;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const runtime = path.join(root, ".axm"),
+          parent = path.join(root, "selected");
+        const neighbor = path.join(root, "neighbor"),
+          file = path.join(parent, "file");
+        for (const dir of [runtime, parent, neighbor]) yield* fs.makeDirectory(dir);
+        yield* fs.writeFileString(file, "selected");
+        yield* fs.writeFileString(path.join(neighbor, "file"), "independent");
+        let armed = false,
+          redirected = false;
+        const counted = {
+          ...fs,
+          exists: (entry: string) =>
+            Effect.gen(function* () {
+              if (armed && !redirected && entry === parent) {
+                redirected = true;
+                yield* fs.rename(parent, parent + "-original");
+                yield* fs.symlink(neighbor, parent);
+              }
+              return yield* fs.exists(entry);
+            }),
+        };
+        const transition = Effect.gen(function* () {
+          const writer = yield* NativeWriteAuthority;
+          armed = true;
+          yield* writer.protect(file);
+          yield* fs.writeFileString(file, "changed");
+        });
+        const result = yield* runWorkspaceTransaction({
+          claimDefaultTargets: false,
+          transition,
+          validate: () => Effect.void,
+        }).pipe(
+          Effect.provide(
+            Layer.merge(
+              authorityLayer(root),
+              WorkspaceTransactionScopeTest({
+                workspaceDir: runtime,
+                settingsPath: path.join(root, "axm.json"),
+                lockPath: path.join(root, "axm.lock"),
+              }),
+            ),
+          ),
+          Effect.provideService(FileSystem.FileSystem, counted),
+          Effect.result,
+        );
+        expect(redirected).toBe(true);
+        expect(result._tag).toBe("Failure");
+        expect(yield* fs.readFileString(path.join(neighbor, "file"))).toBe("independent");
+        expect(yield* fs.readFileString(path.join(parent + "-original", "file"))).toBe("selected");
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
   it.effect.each([false, true])(
     "a protected file selects its missing parent once and preserves foreign children on rollback: %s",
     (changed) =>

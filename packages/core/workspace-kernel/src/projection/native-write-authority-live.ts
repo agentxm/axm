@@ -14,7 +14,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import { NativeWriteAuthority, NativeWriteRefused } from "../agent-adapters/index.js";
 import {
-  protectWorkspacePath,
   protectSelectedWorkspaceEntry,
   protectCreatedAncestors,
   recordFootprint,
@@ -42,13 +41,14 @@ export const NativeWriteAuthorityLive = Layer.effect(
           ),
       protect: (absolutePath, creation) =>
         authorize(absolutePath).pipe(
-          Effect.flatMap(({ address }) =>
-            creation?.parents === "journaled"
-              ? protectSelectedWorkspaceEntry(absolutePath, { fs, path, address })
+          Effect.flatMap(({ address }) => {
+            const protect = protectSelectedWorkspaceEntry(absolutePath, { fs, path, address });
+            return creation?.parents === "journaled"
+              ? protect
               : protectCreatedAncestors(fs, path, path.dirname(absolutePath)).pipe(
-                  Effect.andThen(protectWorkspacePath(absolutePath)),
-                ),
-          ),
+                  Effect.andThen(protect),
+                );
+          }),
           Effect.mapError((cause) => new NativeWriteRefused({ path: absolutePath, cause })),
         ),
       record: (change, publication) =>

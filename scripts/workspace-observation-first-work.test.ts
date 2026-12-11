@@ -42,6 +42,7 @@ import * as Schema from "effect/Schema";
 import { expect, it } from "vitest";
 import {
   assessFirstWork,
+  firstWorkRepeatPolicy,
   reconcileFirstWork,
   makeFirstWorkRecorder,
   metadataAnswer,
@@ -264,6 +265,53 @@ it("rejects duplicate primary work across owner names while distinguishing gramm
     /local-fixture|token=private|selection A|__proto__|another credential/u,
   );
 });
+
+it.each([
+  ["metadata", "access", true],
+  ["metadata", "existsSync", true],
+  ["metadata", "lstat", true],
+  ["metadata", "promises.stat", true],
+  ["metadata", "promises.readlink", true],
+  ["metadata", "realpathSync", true],
+  ["metadata", "promises.readdir", false],
+  ["metadata", "readFileSync", false],
+  ["metadata", "unknown", false],
+  ["hash", "stat", false],
+  ["hash", "sha256", false],
+  ["parse", "JSON.parse", false],
+  ["fetch", "GET", false],
+  ["git", "ls-remote", false],
+] as const)(
+  "retains scoped and cross-scope %s %s repeats and defers only primitive metadata (%s)",
+  (kind, operation, deferred) => {
+    const input = "<workspace>/fixture";
+    const row: FirstWorkRow = {
+      kind,
+      operation,
+      input,
+      sources: [input],
+      options: "",
+      result: "same",
+      context: { holder: false, active: true, scope: 1, observations: true },
+      count: 2,
+      ordinals: [1, 2],
+    };
+    const rows = [row, { ...row, context: { ...row.context, scope: 2 }, count: 1, ordinals: [3] }];
+    const scoped = assessFirstWork(rows);
+    const all = reconcileFirstWork(rows, []);
+    expect(all.counted).toBe(3);
+    expect(all.unresolved).toMatchObject([
+      { kind, operation, count: 1, example: { previous: 2, current: 3 } },
+    ]);
+    expect(scoped.repeats).toMatchObject([{ kind, operation, count: 2 }]);
+    expect(firstWorkRepeatPolicy(scoped, all)).toEqual({
+      deferredMetadataCount: deferred ? 1 : 0,
+      deferredScopedMetadataGroups: deferred ? 1 : 0,
+      blockingCount: deferred ? 0 : 1,
+      blockingScopedGroups: deferred ? 0 : 1,
+    });
+  },
+);
 
 it("a live reader needs a matching physical cause even after its tracing owner or scope changes", () => {
   let at: FirstWorkContext = { holder: false, mutationIndex: 0, owner: "initial" };

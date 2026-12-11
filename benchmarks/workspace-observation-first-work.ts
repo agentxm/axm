@@ -650,7 +650,7 @@ const versionFence = (before: FirstWorkRow, after: FirstWorkRow): boolean =>
     (after.context.closure ?? after.context.unit) &&
   before.context.version === after.context.version;
 
-const primitiveOf = (row: FirstWorkRow) =>
+const primitiveOf = (row: Pick<FirstWorkRow, "operation">) =>
   row.operation.replace(/^promises\./u, "").replace(/Sync$/u, "");
 const versionKey = (before: FirstWorkRow, after: FirstWorkRow) => {
   const a = before.context;
@@ -1145,6 +1145,7 @@ export const reconcileFirstWork = (
   const unresolved = new Map<
     string,
     {
+      kind: FirstWorkRow["kind"];
       operation: string;
       source: string | undefined;
       from: string | undefined;
@@ -1974,12 +1975,13 @@ export const reconcileFirstWork = (
     const from = a.owner,
       to = b.owner,
       source = row.sources[0];
-    const group = JSON.stringify([row.operation, source, from, to]);
+    const group = JSON.stringify([row.kind, row.operation, source, from, to]);
     const prev = unresolved.get(group);
     if (prev) prev.count++;
     else {
       const previous = prior.ordinals?.filter((order) => order < ordinal).at(-1);
       unresolved.set(group, {
+        kind: row.kind,
         operation: row.operation,
         source,
         from,
@@ -1995,5 +1997,24 @@ export const reconcileFirstWork = (
     unresolvedCount: [...unresolved.values()].reduce((total, row) => total + row.count, 0),
     unresolved: [...unresolved.values()].sort((a, b) => b.count - a.count),
     missingOrder: rows.reduce((n, row) => n + (row.count - (row.ordinals?.length ?? 0)), 0),
+  };
+};
+
+/** Keep the raw repeat ledger. Only individual filesystem metadata probes may await an explanation. */
+export const firstWorkRepeatPolicy = (
+  scoped: ReturnType<typeof assessFirstWork>,
+  all: ReturnType<typeof reconcileFirstWork>,
+) => {
+  const requiresExplanation = (row: Pick<FirstWorkRow, "kind" | "operation">) =>
+    row.kind !== "metadata" || !metadataOperations.has(primitiveOf(row));
+  const blockingCount = all.unresolved
+    .filter(requiresExplanation)
+    .reduce((count, row) => count + row.count, 0);
+  const blockingScopedGroups = scoped.repeats.filter(requiresExplanation).length;
+  return {
+    deferredMetadataCount: all.unresolvedCount - blockingCount,
+    deferredScopedMetadataGroups: scoped.repeats.length - blockingScopedGroups,
+    blockingCount,
+    blockingScopedGroups,
   };
 };

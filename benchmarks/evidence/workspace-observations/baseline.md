@@ -443,7 +443,31 @@ The separate directory and payload read ledger had 6,316 observations on
 repeatedly read targets, with six open explanations. Two are Skill directory
 listings in healthy adoption and four are reads during the refusal and
 rollback. Both healthy adoptions and the refusal satisfied their filesystem
-and process assertions. The final gate still requires same-revision compiled
-CLI and direct feature receipts as well as reconciliation of these repeats.
+and process assertions. At that revision the final gate required same-revision
+compiled CLI and direct feature receipts as well as reconciliation of these repeats.
 [Ordinary entry points](../../workspace-observation-routes.ts) and
 [work-count verification](../../workspace-observation-evidence.ts).
+
+## Acceptance of repeated native work
+
+The final evidence check defers individual unexplained filesystem metadata
+probes for existence, access, status, link text and resolved paths. The
+per-scenario `firstConsumerWork` ledger retains the ordered repeat examples,
+counts and native operations. Its `repeatPolicy.deferredMetadataCount`
+counts individual cross-boundary repeats. Its `deferredScopedMetadataGroups`
+counts groups inside one active observation scope. Both measure work. Timing
+requires separate process trials.
+
+Unexplained directory listings, payload reads, parsing, hashing, Registry
+requests and Git work still fail the check. It also requires the complete
+source campaign, same-revision compiled and direct-owner evidence, independent
+second-consumer answers with zero additional work, work budgets and the
+adverse-condition checks. [Final evidence check](../../workspace-observation-evidence.ts)
+and [first-consumer work tests](../../../scripts/workspace-observation-first-work.test.ts).
+
+Replaying the 350 original receipts from `17dc4c28b` and `ecc9398d2`
+deferred 12,178 primitive probes in each. The earlier recording still failed
+on two hashes in each of the three adoption fixtures. The later recording had
+zero blocking first-consumer repeats. Both replays still failed on four
+directory listings and two file reads. The gate also rejected verification
+inputs from a different revision.

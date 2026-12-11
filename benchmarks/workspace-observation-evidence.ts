@@ -24,7 +24,11 @@ import {
   packMembershipDirectoryViolations,
   selectedReadBudget,
 } from "./workspace-observation-boundaries.js";
-import { assessFirstWork, reconcileFirstWork } from "./workspace-observation-first-work.js";
+import {
+  assessFirstWork,
+  firstWorkRepeatPolicy,
+  reconcileFirstWork,
+} from "./workspace-observation-first-work.js";
 import {
   nativePublicationTests,
   nativeRead,
@@ -260,7 +264,10 @@ const program = Effect.gen(function* () {
   const ports = new Map<string, NonNullable<ReturnType<typeof independentPort>>>();
   const firstWork = new Map<
     string,
-    ReturnType<typeof assessFirstWork> & { all: ReturnType<typeof reconcileFirstWork> }
+    ReturnType<typeof assessFirstWork> & {
+      all: ReturnType<typeof reconcileFirstWork>;
+      repeatPolicy: ReturnType<typeof firstWorkRepeatPolicy>;
+    }
   >();
   const firstRow = Schema.Struct({
     kind: Schema.Literals(["metadata", "parse", "hash", "fetch", "git"]),
@@ -376,23 +383,24 @@ const program = Effect.gen(function* () {
         nativeCauses,
         challengedRetirements,
       );
-      firstWork.set(o.scenario, { ...assessed, all });
+      const repeatPolicy = firstWorkRepeatPolicy(assessed, all);
+      firstWork.set(o.scenario, { ...assessed, all, repeatPolicy });
       if (all.missingOrder)
         issues.push(
           o.scenario + " lacks native ordering for " + all.missingOrder + " ordinary observations.",
         );
-      if (all.unresolvedCount)
+      if (repeatPolicy.blockingCount)
         issues.push(
           o.scenario +
             " has " +
-            all.unresolvedCount +
+            repeatPolicy.blockingCount +
             " ordinary observations awaiting an independent cross-boundary cause.",
         );
-      if (assessed.repeats.length)
+      if (repeatPolicy.blockingScopedGroups)
         issues.push(
           o.scenario +
             " has " +
-            String(assessed.repeats.length) +
+            String(repeatPolicy.blockingScopedGroups) +
             " repeated first-consumer material inputs in one active scope.",
         );
     }

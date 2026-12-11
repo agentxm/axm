@@ -1,0 +1,1413 @@
+{
+  "setup/prompt/local/50": {
+    "verified": 3,
+    "screenAfterInput": "Agents  clau",
+    "cancelExit": 0
+  },
+  "list/local/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "completed",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "sync/preview/local/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "no-op",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/current/moderate/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "no-op",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "sync/restore-warm/direct/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 50,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/hooks/bench-005",
+        "@acme/hooks/bench-011",
+        "@acme/hooks/bench-017",
+        "@acme/hooks/bench-023",
+        "@acme/hooks/bench-029",
+        "@acme/hooks/bench-035",
+        "@acme/hooks/bench-041",
+        "@acme/hooks/bench-047",
+        "@acme/knowledge/bench-006",
+        "@acme/knowledge/bench-012",
+        "@acme/knowledge/bench-018",
+        "@acme/knowledge/bench-024",
+        "@acme/knowledge/bench-030",
+        "@acme/knowledge/bench-036",
+        "@acme/knowledge/bench-042",
+        "@acme/knowledge/bench-048",
+        "@acme/mcps/bench-002",
+        "@acme/mcps/bench-008",
+        "@acme/mcps/bench-014",
+        "@acme/mcps/bench-020",
+        "@acme/mcps/bench-026",
+        "@acme/mcps/bench-032",
+        "@acme/mcps/bench-038",
+        "@acme/mcps/bench-044",
+        "@acme/rules/bench-004",
+        "@acme/rules/bench-010",
+        "@acme/rules/bench-016",
+        "@acme/rules/bench-022",
+        "@acme/rules/bench-028",
+        "@acme/rules/bench-034",
+        "@acme/rules/bench-040",
+        "@acme/rules/bench-046",
+        "@acme/skills/bench-001",
+        "@acme/skills/bench-007",
+        "@acme/skills/bench-013",
+        "@acme/skills/bench-019",
+        "@acme/skills/bench-025",
+        "@acme/skills/bench-031",
+        "@acme/skills/bench-037",
+        "@acme/skills/bench-043",
+        "@acme/subagents/bench-003",
+        "@acme/subagents/bench-009",
+        "@acme/subagents/bench-015",
+        "@acme/subagents/bench-021",
+        "@acme/subagents/bench-027",
+        "@acme/subagents/bench-033",
+        "@acme/subagents/bench-039",
+        "@acme/subagents/bench-045"
+      ]
+    }
+  },
+  "sync/restore-cold/direct/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 50,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/hooks/bench-005",
+        "@acme/hooks/bench-011",
+        "@acme/hooks/bench-017",
+        "@acme/hooks/bench-023",
+        "@acme/hooks/bench-029",
+        "@acme/hooks/bench-035",
+        "@acme/hooks/bench-041",
+        "@acme/hooks/bench-047",
+        "@acme/knowledge/bench-006",
+        "@acme/knowledge/bench-012",
+        "@acme/knowledge/bench-018",
+        "@acme/knowledge/bench-024",
+        "@acme/knowledge/bench-030",
+        "@acme/knowledge/bench-036",
+        "@acme/knowledge/bench-042",
+        "@acme/knowledge/bench-048",
+        "@acme/mcps/bench-002",
+        "@acme/mcps/bench-008",
+        "@acme/mcps/bench-014",
+        "@acme/mcps/bench-020",
+        "@acme/mcps/bench-026",
+        "@acme/mcps/bench-032",
+        "@acme/mcps/bench-038",
+        "@acme/mcps/bench-044",
+        "@acme/rules/bench-004",
+        "@acme/rules/bench-010",
+        "@acme/rules/bench-016",
+        "@acme/rules/bench-022",
+        "@acme/rules/bench-028",
+        "@acme/rules/bench-034",
+        "@acme/rules/bench-040",
+        "@acme/rules/bench-046",
+        "@acme/skills/bench-001",
+        "@acme/skills/bench-007",
+        "@acme/skills/bench-013",
+        "@acme/skills/bench-019",
+        "@acme/skills/bench-025",
+        "@acme/skills/bench-031",
+        "@acme/skills/bench-037",
+        "@acme/skills/bench-043",
+        "@acme/subagents/bench-003",
+        "@acme/subagents/bench-009",
+        "@acme/subagents/bench-015",
+        "@acme/subagents/bench-021",
+        "@acme/subagents/bench-027",
+        "@acme/subagents/bench-033",
+        "@acme/subagents/bench-039",
+        "@acme/subagents/bench-045"
+      ]
+    }
+  },
+  "show/skills/local/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "completed",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "install/skills/direct/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 26,
+      "added": [
+        "@acme/skills/bench-051"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/skills/bench-051"
+      ]
+    }
+  },
+  "install/skills/moderate/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 26,
+      "added": [
+        "@acme/skills/bench-051"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/skills/bench-051"
+      ]
+    }
+  },
+  "install/skills/direct/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 51,
+      "added": [
+        "@acme/skills/bench-051"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/skills/bench-051"
+      ]
+    }
+  },
+  "install/skills/moderate/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 51,
+      "added": [
+        "@acme/skills/bench-051"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/skills/bench-051"
+      ]
+    }
+  },
+  "update/targeted/direct/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 25,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/skills/bench-001"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/skills/bench-001",
+          "version": "1.1.0",
+          "archive": "sha512-q17QiVu/jtI63mPNvM6CX0InkmAgcgovDgaGcFW9QiwGSK+SZa1I61Vn4mLFdcyMT7gwFk+RxQyGtyU7obXmJA==",
+          "tree": "sha256-tree-v2:08a26730c63c9313cba776bdc4fd1f222af08de6556174dea3c337ef427c012a"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted/moderate/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 25,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/skills/bench-001"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/skills/bench-001",
+          "version": "1.1.0",
+          "archive": "sha512-q17QiVu/jtI63mPNvM6CX0InkmAgcgovDgaGcFW9QiwGSK+SZa1I61Vn4mLFdcyMT7gwFk+RxQyGtyU7obXmJA==",
+          "tree": "sha256-tree-v2:08a26730c63c9313cba776bdc4fd1f222af08de6556174dea3c337ef427c012a"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted/direct/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/skills/bench-001"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/skills/bench-001",
+          "version": "1.1.0",
+          "archive": "sha512-q17QiVu/jtI63mPNvM6CX0InkmAgcgovDgaGcFW9QiwGSK+SZa1I61Vn4mLFdcyMT7gwFk+RxQyGtyU7obXmJA==",
+          "tree": "sha256-tree-v2:08a26730c63c9313cba776bdc4fd1f222af08de6556174dea3c337ef427c012a"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted/moderate/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/skills/bench-001"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/skills/bench-001",
+          "version": "1.1.0",
+          "archive": "sha512-q17QiVu/jtI63mPNvM6CX0InkmAgcgovDgaGcFW9QiwGSK+SZa1I61Vn4mLFdcyMT7gwFk+RxQyGtyU7obXmJA==",
+          "tree": "sha256-tree-v2:08a26730c63c9313cba776bdc4fd1f222af08de6556174dea3c337ef427c012a"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "show/subagents/local/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "completed",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "install/subagents/direct/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 26,
+      "added": [
+        "@acme/subagents/bench-053"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/subagents/bench-053"
+      ]
+    }
+  },
+  "install/subagents/moderate/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 26,
+      "added": [
+        "@acme/subagents/bench-053"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/subagents/bench-053"
+      ]
+    }
+  },
+  "install/subagents/direct/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 51,
+      "added": [
+        "@acme/subagents/bench-053"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/subagents/bench-053"
+      ]
+    }
+  },
+  "install/subagents/moderate/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 51,
+      "added": [
+        "@acme/subagents/bench-053"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/subagents/bench-053"
+      ]
+    }
+  },
+  "update/targeted-subagents/direct/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 25,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/subagents/bench-003"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/subagents/bench-003",
+          "version": "1.1.0",
+          "archive": "sha512-rR03ZqAiVBnPdhDaVgHU8FDYDQo9c1OW/DM2SUL+STQgBIt38IrLRPNrOhPGCB2N+w7lEu2oxqPWbrel+ySGRA==",
+          "tree": "sha256-tree-v2:c99e319e90b71fc4876695d88e58e23b589d428e46fe4f417077d6573e10a310"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-subagents/moderate/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 25,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/subagents/bench-003"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/subagents/bench-003",
+          "version": "1.1.0",
+          "archive": "sha512-rR03ZqAiVBnPdhDaVgHU8FDYDQo9c1OW/DM2SUL+STQgBIt38IrLRPNrOhPGCB2N+w7lEu2oxqPWbrel+ySGRA==",
+          "tree": "sha256-tree-v2:c99e319e90b71fc4876695d88e58e23b589d428e46fe4f417077d6573e10a310"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-subagents/direct/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/subagents/bench-003"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/subagents/bench-003",
+          "version": "1.1.0",
+          "archive": "sha512-rR03ZqAiVBnPdhDaVgHU8FDYDQo9c1OW/DM2SUL+STQgBIt38IrLRPNrOhPGCB2N+w7lEu2oxqPWbrel+ySGRA==",
+          "tree": "sha256-tree-v2:c99e319e90b71fc4876695d88e58e23b589d428e46fe4f417077d6573e10a310"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-subagents/moderate/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/subagents/bench-003"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/subagents/bench-003",
+          "version": "1.1.0",
+          "archive": "sha512-rR03ZqAiVBnPdhDaVgHU8FDYDQo9c1OW/DM2SUL+STQgBIt38IrLRPNrOhPGCB2N+w7lEu2oxqPWbrel+ySGRA==",
+          "tree": "sha256-tree-v2:c99e319e90b71fc4876695d88e58e23b589d428e46fe4f417077d6573e10a310"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "show/rules/local/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "completed",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "install/rules/direct/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 26,
+      "added": [
+        "@acme/rules/bench-054"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/rules/bench-054"
+      ]
+    }
+  },
+  "install/rules/moderate/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 26,
+      "added": [
+        "@acme/rules/bench-054"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/rules/bench-054"
+      ]
+    }
+  },
+  "install/rules/direct/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 51,
+      "added": [
+        "@acme/rules/bench-054"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/rules/bench-054"
+      ]
+    }
+  },
+  "install/rules/moderate/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 51,
+      "added": [
+        "@acme/rules/bench-054"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/rules/bench-054"
+      ]
+    }
+  },
+  "update/targeted-rules/direct/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 25,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/rules/bench-004"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/rules/bench-004",
+          "version": "1.1.0",
+          "archive": "sha512-Fnpq+z1FrnR1VVqQhQ/7WtEGY4Y7+8tGkOnd+3k7I9TAuW+1ZElz+LTYLuMRVWJoQxab03Mq2RG8e74IfoWSZw==",
+          "tree": "sha256-tree-v2:1dea49e0b7846cddfe3d51fe71b81899eed940917847ad2c71051eb898b3ee26"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-rules/moderate/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 25,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/rules/bench-004"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/rules/bench-004",
+          "version": "1.1.0",
+          "archive": "sha512-Fnpq+z1FrnR1VVqQhQ/7WtEGY4Y7+8tGkOnd+3k7I9TAuW+1ZElz+LTYLuMRVWJoQxab03Mq2RG8e74IfoWSZw==",
+          "tree": "sha256-tree-v2:1dea49e0b7846cddfe3d51fe71b81899eed940917847ad2c71051eb898b3ee26"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-rules/direct/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/rules/bench-004"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/rules/bench-004",
+          "version": "1.1.0",
+          "archive": "sha512-Fnpq+z1FrnR1VVqQhQ/7WtEGY4Y7+8tGkOnd+3k7I9TAuW+1ZElz+LTYLuMRVWJoQxab03Mq2RG8e74IfoWSZw==",
+          "tree": "sha256-tree-v2:1dea49e0b7846cddfe3d51fe71b81899eed940917847ad2c71051eb898b3ee26"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-rules/moderate/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/rules/bench-004"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/rules/bench-004",
+          "version": "1.1.0",
+          "archive": "sha512-Fnpq+z1FrnR1VVqQhQ/7WtEGY4Y7+8tGkOnd+3k7I9TAuW+1ZElz+LTYLuMRVWJoQxab03Mq2RG8e74IfoWSZw==",
+          "tree": "sha256-tree-v2:1dea49e0b7846cddfe3d51fe71b81899eed940917847ad2c71051eb898b3ee26"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "show/hooks/local/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "completed",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "install/hooks/direct/25": {
+    "verified": 5,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 26,
+      "added": [
+        "@acme/hooks/bench-055"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/hooks/bench-055"
+      ]
+    }
+  },
+  "install/hooks/moderate/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 26,
+      "added": [
+        "@acme/hooks/bench-055"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/hooks/bench-055"
+      ]
+    }
+  },
+  "install/hooks/direct/50": {
+    "verified": 5,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 51,
+      "added": [
+        "@acme/hooks/bench-055"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/hooks/bench-055"
+      ]
+    }
+  },
+  "install/hooks/moderate/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 51,
+      "added": [
+        "@acme/hooks/bench-055"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/hooks/bench-055"
+      ]
+    }
+  },
+  "update/targeted-hooks/direct/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 25,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/hooks/bench-005"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/hooks/bench-005",
+          "version": "1.1.0",
+          "archive": "sha512-s0LYnLj50aacTOBkoWltFGf8RUS4KbtdYdilE/ym8DY9dI0f2yg1T04gkhKTd4E5wPg6HM5oYXuDXs5szPSr4w==",
+          "tree": "sha256-tree-v2:95d2f0e315cf049cc6f2f5c488752f735fed66cf24cdf8080c60a4449f940f4c"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-hooks/moderate/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 25,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/hooks/bench-005"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/hooks/bench-005",
+          "version": "1.1.0",
+          "archive": "sha512-s0LYnLj50aacTOBkoWltFGf8RUS4KbtdYdilE/ym8DY9dI0f2yg1T04gkhKTd4E5wPg6HM5oYXuDXs5szPSr4w==",
+          "tree": "sha256-tree-v2:95d2f0e315cf049cc6f2f5c488752f735fed66cf24cdf8080c60a4449f940f4c"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-hooks/direct/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/hooks/bench-005"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/hooks/bench-005",
+          "version": "1.1.0",
+          "archive": "sha512-s0LYnLj50aacTOBkoWltFGf8RUS4KbtdYdilE/ym8DY9dI0f2yg1T04gkhKTd4E5wPg6HM5oYXuDXs5szPSr4w==",
+          "tree": "sha256-tree-v2:95d2f0e315cf049cc6f2f5c488752f735fed66cf24cdf8080c60a4449f940f4c"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-hooks/moderate/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/hooks/bench-005"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/hooks/bench-005",
+          "version": "1.1.0",
+          "archive": "sha512-s0LYnLj50aacTOBkoWltFGf8RUS4KbtdYdilE/ym8DY9dI0f2yg1T04gkhKTd4E5wPg6HM5oYXuDXs5szPSr4w==",
+          "tree": "sha256-tree-v2:95d2f0e315cf049cc6f2f5c488752f735fed66cf24cdf8080c60a4449f940f4c"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "show/mcps/local/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "completed",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "install/mcps/direct/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 26,
+      "added": [
+        "@acme/mcps/bench-052"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/mcps/bench-052"
+      ]
+    }
+  },
+  "install/mcps/moderate/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 26,
+      "added": [
+        "@acme/mcps/bench-052"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/mcps/bench-052"
+      ]
+    }
+  },
+  "install/mcps/direct/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 51,
+      "added": [
+        "@acme/mcps/bench-052"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/mcps/bench-052"
+      ]
+    }
+  },
+  "install/mcps/moderate/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 51,
+      "added": [
+        "@acme/mcps/bench-052"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/mcps/bench-052"
+      ]
+    }
+  },
+  "update/targeted-mcps/direct/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 25,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/mcps/bench-002"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/mcps/bench-002",
+          "version": "1.1.0",
+          "archive": "sha512-Y9FnVoNcLv9iRzoifqc+90jRWNi21HN2xiS5Z3aDtU7ybIcHIisE5Sx3ZVOsxUQexXNH1QvtsJaYllJUvkVsZw==",
+          "tree": "sha256-tree-v2:7c887422edf1a16968bbf71e96ebde2a38e3263c36748a036cc5b3bea80c2613"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-mcps/moderate/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 25,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/mcps/bench-002"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/mcps/bench-002",
+          "version": "1.1.0",
+          "archive": "sha512-Y9FnVoNcLv9iRzoifqc+90jRWNi21HN2xiS5Z3aDtU7ybIcHIisE5Sx3ZVOsxUQexXNH1QvtsJaYllJUvkVsZw==",
+          "tree": "sha256-tree-v2:7c887422edf1a16968bbf71e96ebde2a38e3263c36748a036cc5b3bea80c2613"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-mcps/direct/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/mcps/bench-002"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/mcps/bench-002",
+          "version": "1.1.0",
+          "archive": "sha512-Y9FnVoNcLv9iRzoifqc+90jRWNi21HN2xiS5Z3aDtU7ybIcHIisE5Sx3ZVOsxUQexXNH1QvtsJaYllJUvkVsZw==",
+          "tree": "sha256-tree-v2:7c887422edf1a16968bbf71e96ebde2a38e3263c36748a036cc5b3bea80c2613"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-mcps/moderate/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/mcps/bench-002"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/mcps/bench-002",
+          "version": "1.1.0",
+          "archive": "sha512-Y9FnVoNcLv9iRzoifqc+90jRWNi21HN2xiS5Z3aDtU7ybIcHIisE5Sx3ZVOsxUQexXNH1QvtsJaYllJUvkVsZw==",
+          "tree": "sha256-tree-v2:7c887422edf1a16968bbf71e96ebde2a38e3263c36748a036cc5b3bea80c2613"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "show/knowledge/local/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "completed",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "install/knowledge/direct/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 26,
+      "added": [
+        "@acme/knowledge/bench-056"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/knowledge/bench-056"
+      ]
+    }
+  },
+  "install/knowledge/moderate/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 26,
+      "added": [
+        "@acme/knowledge/bench-056"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/knowledge/bench-056"
+      ]
+    }
+  },
+  "install/knowledge/direct/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 51,
+      "added": [
+        "@acme/knowledge/bench-056"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/knowledge/bench-056"
+      ]
+    }
+  },
+  "install/knowledge/moderate/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 51,
+      "added": [
+        "@acme/knowledge/bench-056"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": [
+        "@acme/knowledge/bench-056"
+      ]
+    }
+  },
+  "update/targeted-knowledge/direct/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 25,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/knowledge/bench-006"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/knowledge/bench-006",
+          "version": "1.1.0",
+          "archive": "sha512-/D55Op/utJGWkyqF+AKVSZ+cu2CjuaV9aRA/Z/rPJpMP+KowgUmMOndayLxKwfLMF1nCAPMwCsW1Jos+GKJTBw==",
+          "tree": "sha256-tree-v2:ceeff80be70be9d3f905b022663d0bb30b313a045c9a341ddb492e0c12da42bb"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-knowledge/moderate/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 25,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/knowledge/bench-006"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/knowledge/bench-006",
+          "version": "1.1.0",
+          "archive": "sha512-/D55Op/utJGWkyqF+AKVSZ+cu2CjuaV9aRA/Z/rPJpMP+KowgUmMOndayLxKwfLMF1nCAPMwCsW1Jos+GKJTBw==",
+          "tree": "sha256-tree-v2:ceeff80be70be9d3f905b022663d0bb30b313a045c9a341ddb492e0c12da42bb"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-knowledge/direct/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/knowledge/bench-006"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/knowledge/bench-006",
+          "version": "1.1.0",
+          "archive": "sha512-/D55Op/utJGWkyqF+AKVSZ+cu2CjuaV9aRA/Z/rPJpMP+KowgUmMOndayLxKwfLMF1nCAPMwCsW1Jos+GKJTBw==",
+          "tree": "sha256-tree-v2:ceeff80be70be9d3f905b022663d0bb30b313a045c9a341ddb492e0c12da42bb"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-knowledge/moderate/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/knowledge/bench-006"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/knowledge/bench-006",
+          "version": "1.1.0",
+          "archive": "sha512-/D55Op/utJGWkyqF+AKVSZ+cu2CjuaV9aRA/Z/rPJpMP+KowgUmMOndayLxKwfLMF1nCAPMwCsW1Jos+GKJTBw==",
+          "tree": "sha256-tree-v2:ceeff80be70be9d3f905b022663d0bb30b313a045c9a341ddb492e0c12da42bb"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "show/packs/local/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "completed",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "install/packs/direct/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 26,
+      "added": [
+        "@acme/packs/bench-057"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "install/packs/moderate/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 26,
+      "added": [
+        "@acme/packs/bench-057"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "install/packs/direct/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 51,
+      "added": [
+        "@acme/packs/bench-057"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "install/packs/moderate/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 51,
+      "added": [
+        "@acme/packs/bench-057"
+      ],
+      "removed": [],
+      "advanced": [],
+      "changedPackages": [],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-packs/direct/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 25,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/packs/bench-080"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/packs/bench-080",
+          "version": "1.0.1",
+          "archive": "sha512-pzWmoKLnoFVxM0CSNOv23WjDnWqULLOuBusjJ6UFcwmS0lhX3nzASopT4uYn+MZ8FW1IpIC7dcWxE8UWONnEpQ==",
+          "tree": "sha256-tree-v2:7132eed5cfba024632d868e51354c90414c4d6d0535a014e5cb627dd9c19c28a"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-packs/moderate/25": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 25,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/packs/bench-080"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/packs/bench-080",
+          "version": "1.0.1",
+          "archive": "sha512-pzWmoKLnoFVxM0CSNOv23WjDnWqULLOuBusjJ6UFcwmS0lhX3nzASopT4uYn+MZ8FW1IpIC7dcWxE8UWONnEpQ==",
+          "tree": "sha256-tree-v2:7132eed5cfba024632d868e51354c90414c4d6d0535a014e5cb627dd9c19c28a"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-packs/direct/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/packs/bench-080"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/packs/bench-080",
+          "version": "1.0.1",
+          "archive": "sha512-pzWmoKLnoFVxM0CSNOv23WjDnWqULLOuBusjJ6UFcwmS0lhX3nzASopT4uYn+MZ8FW1IpIC7dcWxE8UWONnEpQ==",
+          "tree": "sha256-tree-v2:7132eed5cfba024632d868e51354c90414c4d6d0535a014e5cb627dd9c19c28a"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  },
+  "update/targeted-packs/moderate/50": {
+    "verified": 3,
+    "outcome": {
+      "outcome": "applied",
+      "packageCount": 50,
+      "added": [],
+      "removed": [],
+      "advanced": [
+        "@acme/packs/bench-080"
+      ],
+      "changedPackages": [
+        {
+          "fqn": "@acme/packs/bench-080",
+          "version": "1.0.1",
+          "archive": "sha512-pzWmoKLnoFVxM0CSNOv23WjDnWqULLOuBusjJ6UFcwmS0lhX3nzASopT4uYn+MZ8FW1IpIC7dcWxE8UWONnEpQ==",
+          "tree": "sha256-tree-v2:7132eed5cfba024632d868e51354c90414c4d6d0535a014e5cb627dd9c19c28a"
+        }
+      ],
+      "restored": 0,
+      "danglingSkillLinks": [],
+      "projectionChanges": []
+    }
+  }
+}

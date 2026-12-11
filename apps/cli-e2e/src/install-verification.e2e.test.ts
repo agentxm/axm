@@ -10,7 +10,7 @@ import {
   repoRoot,
   resolveHostBinaryPath,
   resolveInstallMode,
-} from "./distribution-targets.js";
+} from "@agentxm/test-support/distribution-targets";
 import { getOutput } from "./test-helpers.js";
 
 /**
@@ -29,7 +29,7 @@ export const executionBinding = {
     "Runs the installer scripts on the selected shell against a controlled layout or, when explicitly selected, the production distribution with latest and exact version selection. Checks checksum-specific rejection, custom destination placement, executable PATH and absolute-path guidance, and a working installed product. Profile and prior-binary preservation remain observations beyond the installation owner's current meaning.",
 } as const;
 
-const installMode = resolveInstallMode();
+const installMode = resolveInstallMode(process.env);
 const expectedVersion = process.env["AXM_EXPECTED_VERSION"];
 const productionDistribution = process.env["AXM_INSTALL_DISTRIBUTION"] === "production";
 if (productionDistribution && !expectedVersion) {

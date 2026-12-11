@@ -19,7 +19,7 @@ export async function availablePort(host: string) {
 /** An explicitly supplied Toxiproxy control server remains owned by the caller. */
 export async function startQualityController() {
   const external = process.env["AXM_REGISTRY_NETWORK_API"];
-  if (external) return { api: external, close: async () => {} };
+  if (external) return { api: external, close: () => Promise.resolve() };
   const port = await availablePort("127.0.0.1");
   const api = "http://127.0.0.1:" + port;
   const processHandle = spawn("toxiproxy-server", ["-host", "127.0.0.1", "-port", String(port)], {

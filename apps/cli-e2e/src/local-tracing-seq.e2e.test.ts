@@ -10,7 +10,7 @@ import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 import { startDeviceAuthServer } from "@agentxm/test-support/auth-server";
 import { defineExecutionBinding } from "@agentxm/specification-metadata";
-import { resolveHostBinaryPath } from "./distribution-targets.js";
+import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
 import {
   evidenceDirectory,
   command,

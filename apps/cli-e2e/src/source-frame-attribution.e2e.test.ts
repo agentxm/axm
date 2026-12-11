@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { createTempDir } from "@agentxm/client-e2e-utils";
 import { describe, expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
-import { resolveHostBinaryPath } from "./distribution-targets.js";
+import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
 
 const outputSchema = Schema.Struct({ diagnosticId: Schema.String });
 const recordSchema = Schema.Struct({

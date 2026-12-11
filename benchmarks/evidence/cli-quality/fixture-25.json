@@ -1,0 +1,265 @@
+{
+  "size": 25,
+  "agents": [
+    "claude-code"
+  ],
+  "source": "loopback HTTP Registry",
+  "archiveBodyDelayMs": 0,
+  "declarationCount": 20,
+  "uniqueResolvedCount": 25,
+  "uniquePackMemberCount": 5,
+  "packMembers": {
+    "@acme/packs/bench-080": [
+      "@acme/skills/bench-007",
+      "@acme/skills/bench-013",
+      "@acme/rules/bench-010"
+    ],
+    "@acme/packs/bench-081": [
+      "@acme/skills/bench-007",
+      "@acme/skills/bench-019",
+      "@acme/knowledge/bench-012"
+    ],
+    "@acme/packs/bench-057": [],
+    "@acme/packs/bench-083": [
+      "@acme/skills/bench-051",
+      "@acme/rules/bench-054",
+      "@acme/knowledge/bench-056",
+      "@acme/subagents/bench-053"
+    ],
+    "@acme/packs/bench-084": [
+      "@acme/skills/bench-007",
+      "@acme/skills/bench-013",
+      "@acme/skills/bench-019",
+      "@acme/skills/bench-051"
+    ]
+  },
+  "direct": [
+    "@acme/skills/bench-001",
+    "@acme/mcps/bench-002",
+    "@acme/subagents/bench-003",
+    "@acme/rules/bench-004",
+    "@acme/hooks/bench-005",
+    "@acme/knowledge/bench-006",
+    "@acme/mcps/bench-008",
+    "@acme/subagents/bench-009",
+    "@acme/hooks/bench-011",
+    "@acme/mcps/bench-014",
+    "@acme/subagents/bench-015",
+    "@acme/rules/bench-016",
+    "@acme/hooks/bench-017",
+    "@acme/knowledge/bench-018",
+    "@acme/mcps/bench-020",
+    "@acme/subagents/bench-021",
+    "@acme/rules/bench-022",
+    "@acme/hooks/bench-023",
+    "@acme/packs/bench-080",
+    "@acme/packs/bench-081"
+  ],
+  "installed": [
+    "@acme/skills/bench-001",
+    "@acme/mcps/bench-002",
+    "@acme/subagents/bench-003",
+    "@acme/rules/bench-004",
+    "@acme/hooks/bench-005",
+    "@acme/knowledge/bench-006",
+    "@acme/skills/bench-007",
+    "@acme/mcps/bench-008",
+    "@acme/subagents/bench-009",
+    "@acme/rules/bench-010",
+    "@acme/hooks/bench-011",
+    "@acme/knowledge/bench-012",
+    "@acme/skills/bench-013",
+    "@acme/mcps/bench-014",
+    "@acme/subagents/bench-015",
+    "@acme/rules/bench-016",
+    "@acme/hooks/bench-017",
+    "@acme/knowledge/bench-018",
+    "@acme/skills/bench-019",
+    "@acme/mcps/bench-020",
+    "@acme/subagents/bench-021",
+    "@acme/rules/bench-022",
+    "@acme/hooks/bench-023",
+    "@acme/packs/bench-080",
+    "@acme/packs/bench-081"
+  ],
+  "packages": [
+    {
+      "fqn": "@acme/skills/bench-001",
+      "archiveBytes": 3156,
+      "sha256": "64631a06418f3b39d2e8f491affd989a202a2c21fb7ad7ffcd876fea126647c0"
+    },
+    {
+      "fqn": "@acme/mcps/bench-002",
+      "archiveBytes": 317,
+      "sha256": "dbeacc92d0ef3ba2c8a0a311aba8d8f33928d08d642c0e965f9d473dd91cffc5"
+    },
+    {
+      "fqn": "@acme/subagents/bench-003",
+      "archiveBytes": 1522,
+      "sha256": "a79094c4322345c7e78a98ae4eed5ea9a41b2e8487ad16d56e2719235d9c9bad"
+    },
+    {
+      "fqn": "@acme/rules/bench-004",
+      "archiveBytes": 1141,
+      "sha256": "d4d8fe7d37e96e114d214e06183438d65a937849ed0308661bb35a4b8767c639"
+    },
+    {
+      "fqn": "@acme/hooks/bench-005",
+      "archiveBytes": 454,
+      "sha256": "7933bc7782fef8182c55fb26acbd5efa6cdfd2064f7b726efc9f5a6d1687f712"
+    },
+    {
+      "fqn": "@acme/knowledge/bench-006",
+      "archiveBytes": 3800,
+      "sha256": "524d5f6d91471819144e2bfbbfc3b6832f6eb04ee30eb03f3414f75b12c7afd2"
+    },
+    {
+      "fqn": "@acme/skills/bench-007",
+      "archiveBytes": 3157,
+      "sha256": "8d0a5046c24cbc7f79cb13c390debd76dbe6e7cd23a89f71a1061caa9e78414f"
+    },
+    {
+      "fqn": "@acme/mcps/bench-008",
+      "archiveBytes": 317,
+      "sha256": "717ca5c602daad9b965f4b9c596f657506c46455a835438746e4ef36c435e0f3"
+    },
+    {
+      "fqn": "@acme/subagents/bench-009",
+      "archiveBytes": 1522,
+      "sha256": "3a71c55ef7a3628b365d22ae2835e21c08aaee08566a2b67bad381ef9f7cbc13"
+    },
+    {
+      "fqn": "@acme/rules/bench-010",
+      "archiveBytes": 1138,
+      "sha256": "41895da22af6e7d025dfe3e4c4d805296a8b407d584e0a6c5b4dede9ac747724"
+    },
+    {
+      "fqn": "@acme/hooks/bench-011",
+      "archiveBytes": 453,
+      "sha256": "7f77517fe0824b6ddc5cd665d1a3e50ce06bbe96c53304da6ca08242d7a6429f"
+    },
+    {
+      "fqn": "@acme/knowledge/bench-012",
+      "archiveBytes": 3799,
+      "sha256": "696ba15e65bf7ccc14accb636ed29d812331ef0ee174f4ce4c6439afd6f06ee2"
+    },
+    {
+      "fqn": "@acme/skills/bench-013",
+      "archiveBytes": 3157,
+      "sha256": "4620bf8155d4ea0ab3d33f9f27d36718c6d6f17655918910ee3dcc9db2625a2b"
+    },
+    {
+      "fqn": "@acme/mcps/bench-014",
+      "archiveBytes": 317,
+      "sha256": "6dbc5e9c6ea19eca274dabc89ea4a7ae7912ba2902f1b2657bc9cfb468251477"
+    },
+    {
+      "fqn": "@acme/subagents/bench-015",
+      "archiveBytes": 1523,
+      "sha256": "59f8156059e27ae4afe6143b4875bedf6e9383bd9c76c409f0f9bb5c58dcddbd"
+    },
+    {
+      "fqn": "@acme/rules/bench-016",
+      "archiveBytes": 1140,
+      "sha256": "a36f08f5700f30ef64c03f04bfe8669ce38fb4dde2e42efa46e6a60c8cd908b6"
+    },
+    {
+      "fqn": "@acme/hooks/bench-017",
+      "archiveBytes": 454,
+      "sha256": "67d4fcd328bd69581c2b95f12b7941bf2a8a481a8b3b917e57797f6afd01a997"
+    },
+    {
+      "fqn": "@acme/knowledge/bench-018",
+      "archiveBytes": 3800,
+      "sha256": "770f05aef17ba02bd03ccc4da7364e150593d2e776fbbba5027852a393c201c1"
+    },
+    {
+      "fqn": "@acme/skills/bench-019",
+      "archiveBytes": 3157,
+      "sha256": "5859844842827fdf00a4f78376cdf8ddd1e8454c8e4cd0513c6c603896817c7d"
+    },
+    {
+      "fqn": "@acme/mcps/bench-020",
+      "archiveBytes": 315,
+      "sha256": "b4941bcff3779d7ce0268d0a82ce7f69104c0533faa83dc0747ba470d215561d"
+    },
+    {
+      "fqn": "@acme/subagents/bench-021",
+      "archiveBytes": 1522,
+      "sha256": "969d76246fe36ef9681e9b6d688e9cc7f9756930c6c4b039c82d1551b20a0d41"
+    },
+    {
+      "fqn": "@acme/rules/bench-022",
+      "archiveBytes": 1140,
+      "sha256": "f08c6b9778a2f30b84ccc20c6f9a78340e1d6abc4692245c2edf6ca72d0ea046"
+    },
+    {
+      "fqn": "@acme/hooks/bench-023",
+      "archiveBytes": 455,
+      "sha256": "c2eb416c7e891c01b251e593c5bacb280543cd8c6549ccda1d502b98504716db"
+    },
+    {
+      "fqn": "@acme/packs/bench-080",
+      "archiveBytes": 258,
+      "sha256": "9064f4f5ee4448d8adcdbe1bc78fc8d5923d4475441461f02c8086eea1814f46"
+    },
+    {
+      "fqn": "@acme/packs/bench-081",
+      "archiveBytes": 262,
+      "sha256": "43cb0d704cc2ce739aad685f17d724d1c5c759a76cc102eda92d65cc6b1e057b"
+    },
+    {
+      "fqn": "@acme/skills/bench-051",
+      "archiveBytes": 3157,
+      "sha256": "c496391597b41e5ed580c286c38d5e3dacf225f3f06d6cf30c632a38812ca3df"
+    },
+    {
+      "fqn": "@acme/mcps/bench-052",
+      "archiveBytes": 318,
+      "sha256": "b883bc72e422b40e46f583f2b9ee491ac3d2d430eace9a5f0478f6ccf5b5012c"
+    },
+    {
+      "fqn": "@acme/subagents/bench-053",
+      "archiveBytes": 1524,
+      "sha256": "73e4afe8b8cc6912739f78ec76d1ac8649da5e5faa99f05fa9d189ef00cba359"
+    },
+    {
+      "fqn": "@acme/rules/bench-054",
+      "archiveBytes": 1141,
+      "sha256": "525617a4657a147858ae74efe1777a8eef3df7a1b7c5055957714a4803839b98"
+    },
+    {
+      "fqn": "@acme/hooks/bench-055",
+      "archiveBytes": 454,
+      "sha256": "03d705514184cc076d48ebba1139db4039c1bffb0a60e63abaac588b60a25fe3"
+    },
+    {
+      "fqn": "@acme/knowledge/bench-056",
+      "archiveBytes": 3802,
+      "sha256": "676bfd833705e26be2b615f4ee7bb82a94fbebf24b9cb674f2f83c742511c94e"
+    },
+    {
+      "fqn": "@acme/packs/bench-057",
+      "archiveBytes": 223,
+      "sha256": "564ece4892e8bdcbac31165f5c28745198dc6155fced3179fcb5101b2355f7e1"
+    },
+    {
+      "fqn": "@acme/packs/bench-083",
+      "archiveBytes": 276,
+      "sha256": "9117c1e555793b47987052df2f620aaa07b4c765cfbfb9b4270892515b76d18b"
+    },
+    {
+      "fqn": "@acme/packs/bench-084",
+      "archiveBytes": 261,
+      "sha256": "74719c6447b8afe828d0f1519b48b1b8fdc90fab5968dd85ced85ad16a1cdb0f"
+    },
+    {
+      "fqn": "@acme/skills/bench-082",
+      "archiveBytes": 3157,
+      "sha256": "e6739286d1f8e66d07124d622df89dfea5e93a83f8071c7d35a1a3759492d2d9"
+    }
+  ],
+  "accepted": "1.0.0",
+  "advanced": "1.1.0",
+  "packMetadataVersion": "1.0.1"
+}

@@ -1,0 +1,35 @@
+{
+  "owner": "axm-registry-2f67ebac68686e647c0a",
+  "api": "http://127.0.0.1:51285",
+  "active": true,
+  "profile": "typical",
+  "registryOrigin": "http://[::1]:51326",
+  "proxy": {
+    "name": "axm-registry-2f67ebac68686e647c0a",
+    "listen": "[::1]:51326",
+    "upstream": "[::1]:51320",
+    "enabled": true,
+    "toxics": [
+      {
+        "name": "axm-latency-upstream",
+        "type": "latency",
+        "stream": "upstream",
+        "toxicity": 1,
+        "attributes": {
+          "latency": 50,
+          "jitter": 0
+        }
+      },
+      {
+        "name": "axm-latency-downstream",
+        "type": "latency",
+        "stream": "downstream",
+        "toxicity": 1,
+        "attributes": {
+          "latency": 50,
+          "jitter": 0
+        }
+      }
+    ]
+  }
+}

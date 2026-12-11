@@ -53,8 +53,8 @@ const resolveHostBinaryName = (): string => {
  * just produced, and `cli-e2e:binary-smoke-artifact` tests an externally
  * identified artifact named by `AXM_BINARY_PATH`.
  */
-const resolveBinarySubject = (): "artifact" | "compiled" => {
-  const declaredSubject = process.env["AXM_BINARY_SOURCE"];
+const resolveBinarySubject = (env: NodeJS.ProcessEnv): "artifact" | "compiled" => {
+  const declaredSubject = env["AXM_BINARY_SOURCE"];
 
   if (declaredSubject === undefined || declaredSubject.length === 0) {
     return "compiled";
@@ -79,12 +79,12 @@ const resolveBinarySubject = (): "artifact" | "compiled" => {
  * is ignored, because that target is cached and an ambient environment variable
  * is not part of its cache key.
  */
-export const resolveBinaryPath = (): string => {
-  if (resolveBinarySubject() === "compiled") {
+export const resolveBinaryPath = (env: NodeJS.ProcessEnv): string => {
+  if (resolveBinarySubject(env) === "compiled") {
     return resolveHostBinaryPath();
   }
 
-  const identifiedArtifact = process.env["AXM_BINARY_PATH"];
+  const identifiedArtifact = env["AXM_BINARY_PATH"];
 
   if (identifiedArtifact === undefined || identifiedArtifact.length === 0) {
     throw new Error(
@@ -99,8 +99,8 @@ export const resolveBinaryPath = (): string => {
 export const resolveHostBinaryPath = (): string =>
   path.join(hostBinaryDir, resolveHostBinaryName());
 
-export const resolveInstallMode = (): InstallTestMode => {
-  const explicitMode = process.env["AXM_INSTALL_TEST_MODE"];
+export const resolveInstallMode = (env: NodeJS.ProcessEnv): InstallTestMode => {
+  const explicitMode = env["AXM_INSTALL_TEST_MODE"];
 
   if (explicitMode === "bash" || explicitMode === "powershell" || explicitMode === "cmd") {
     return explicitMode;

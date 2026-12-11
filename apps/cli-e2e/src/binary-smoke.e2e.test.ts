@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { createBinaryRunner, createTempDir } from "@agentxm/client-e2e-utils";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { resolveBinaryPath } from "./distribution-targets.js";
+import { resolveBinaryPath } from "@agentxm/test-support/distribution-targets";
 import { getOutput } from "./test-helpers.js";
 
 /**
@@ -22,7 +22,7 @@ export const executionBinding = {
     "Executes the compiled platform binary, proving startup and native Skill lifecycle on the selected filesystem, including case aliases, canonical-byte preservation, user-owned directory routing, remaining consumers, and the zero-agent shared policy.",
 } as const;
 
-const binaryPath = resolveBinaryPath();
+const binaryPath = resolveBinaryPath(process.env);
 
 const runBinary = createBinaryRunner(binaryPath);
 
@@ -54,7 +54,7 @@ describe("binary subject identity", () => {
     });
     vi.stubEnv("AXM_BINARY_SOURCE", "artifact");
     vi.stubEnv("AXM_BINARY_PATH", "/qualified/artifact");
-    expect(resolveBinaryPath()).toBe("/qualified/artifact");
+    expect(resolveBinaryPath(process.env)).toBe("/qualified/artifact");
   });
 
   it("rejects an absent artifact identity", () => {
@@ -63,7 +63,7 @@ describe("binary subject identity", () => {
     });
     vi.stubEnv("AXM_BINARY_SOURCE", "artifact");
     vi.stubEnv("AXM_BINARY_PATH", undefined);
-    expect(resolveBinaryPath).toThrow("requires an identified artifact");
+    expect(() => resolveBinaryPath(process.env)).toThrow("requires an identified artifact");
   });
 });
 

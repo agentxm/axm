@@ -1,0 +1,2237 @@
+{
+  "harnessRevision": "6fcf751123d0a3ef0757ec5685e171f2d1d3041a",
+  "binarySha256": "5df42dae5c7b0e63c68c12b91c31d24697adabdf26822e52c750428461acaa74",
+  "cases": {
+    "install/hooks/moderate/50": {
+      "trace": {
+        "processMillis": 1256.9598339999975,
+        "instructionWalks": {
+          "aggregateGroupsLost": false,
+          "count": 0,
+          "directoryListings": 0,
+          "summedWalkMillis": 0
+        },
+        "rootMillis": 1159.3705,
+        "startupMillis": 56.258916,
+        "outsideRootAfterStartupMillis": 41.33041799999751,
+        "millisByCategory": {
+          "registry": 727.6937999999999,
+          "git": 0,
+          "acquisition": 4.970800000000054,
+          "validation": 3.869899999999916,
+          "apply": 120.25949999999989,
+          "preparation": 187.67819999999998,
+          "otherInsideRoot": 114.89830000000026
+        },
+        "overlappingProviderAndOtherPhase": 311.054,
+        "traceId": "e7bc8c370266ac50ff27383cd74dab85",
+        "retained": 121,
+        "spanIdsSha256": "99a821ec3fb3ceb68b64ba48c1e46771b0c4fa716e074961096e941d874008e8",
+        "dropped": 0,
+        "droppedAggregates": 0,
+        "summaryOverflow": 0,
+        "unrecognizedSpans": 229
+      },
+      "registry": {
+        "requests": 7,
+        "uniqueKeys": 3,
+        "repeatedKeys": 4,
+        "retryAttempts": 0,
+        "archiveBodies": 0,
+        "archiveBytes": 0,
+        "peakActiveArchiveBodies": 0,
+        "byStatus": {
+          "200": 7
+        }
+      },
+      "requests": [
+        {
+          "startMs": 0.0,
+          "serverMs": 0.46,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "cc6f33f4b8c06cec3a46267c6c13e424ca8f9fe4b5c9a6f2bfb98e2a38ce8a0c",
+          "status": 200,
+          "purpose": "select",
+          "items": 1
+        },
+        {
+          "startMs": 115.77,
+          "serverMs": 0.31,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "813e16b8d0baf92b1876737230776707f4e940f703f2157eb7ebb1b7c00b0ac4",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 299.81,
+          "serverMs": 0.38,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "813e16b8d0baf92b1876737230776707f4e940f703f2157eb7ebb1b7c00b0ac4",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 492.2,
+          "serverMs": 0.36,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "813e16b8d0baf92b1876737230776707f4e940f703f2157eb7ebb1b7c00b0ac4",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 597.12,
+          "serverMs": 0.75,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "b7712b3a54754168dd20a1094e7f54a3b8c265b1098111fc27bf4e1552cc51eb",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 8
+        },
+        {
+          "startMs": 708.9,
+          "serverMs": 1.19,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "813e16b8d0baf92b1876737230776707f4e940f703f2157eb7ebb1b7c00b0ac4",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 822.67,
+          "serverMs": 1.87,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "b7712b3a54754168dd20a1094e7f54a3b8c265b1098111fc27bf4e1552cc51eb",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 8
+        }
+      ]
+    },
+    "sync/restore-cold/direct/50": {
+      "trace": {
+        "processMillis": 2405.0501669999976,
+        "instructionWalks": {
+          "aggregateGroupsLost": true,
+          "count": 7,
+          "directoryListings": 19,
+          "summedWalkMillis": 2.234
+        },
+        "rootMillis": 2303.0963,
+        "startupMillis": 57.277042,
+        "outsideRootAfterStartupMillis": 44.67682499999744,
+        "millisByCategory": {
+          "registry": 78.3475000000002,
+          "git": 0,
+          "acquisition": 54.895599999999945,
+          "validation": 37.23140000000001,
+          "apply": 1578.0763,
+          "preparation": 434.1309999999998,
+          "otherInsideRoot": 120.41450000000023
+        },
+        "overlappingProviderAndOtherPhase": 73.08020000000022,
+        "traceId": "cb93abbf56157ae3a97eeae6e4f92a24",
+        "retained": 1743,
+        "spanIdsSha256": "77453983bc2e31ed47f496624839e464262443326e0c032c74f899428548fb95",
+        "dropped": 0,
+        "droppedAggregates": 0,
+        "summaryOverflow": 891,
+        "unrecognizedSpans": 4083
+      },
+      "registry": {
+        "requests": 110,
+        "uniqueKeys": 92,
+        "repeatedKeys": 18,
+        "retryAttempts": 0,
+        "archiveBodies": 50,
+        "archiveBytes": 83651,
+        "peakActiveArchiveBodies": 1,
+        "byStatus": {
+          "200": 110
+        }
+      },
+      "requests": [
+        {
+          "startMs": 0.0,
+          "serverMs": 0.5,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "5e4ab87bb403c384496ece9cbd9d3d3553070a006c5c9a983f2ff05c24f2443b",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 1.63,
+          "serverMs": 0.19,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "9e4b40bc241f54310f628d132e2e9f65e272f78416a1a61afb576578727c31bb",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 2.59,
+          "serverMs": 0.3,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "5f928cf3138f6e4bec037a4b690aadb569e8b011c799f26d404ce16df3c71660",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 9.16,
+          "serverMs": 0.23,
+          "route": "GET /v1/extensions/%40acme/subagents/bench-003/1.0.0/archive",
+          "requestKeySha256": "89c41e979e5bc00ed7c681b2203ce5e95e97d45e75d381793c016e84fab2c4f3",
+          "status": 200
+        },
+        {
+          "startMs": 9.62,
+          "serverMs": 0.12,
+          "route": "GET /v1/extensions/%40acme/subagents/bench-009/1.0.0/archive",
+          "requestKeySha256": "397db8dfa417c6c3bfbdbd1dc7c3aafde65f6bcb4e6d3e4c5979286fe1e8c516",
+          "status": 200
+        },
+        {
+          "startMs": 9.77,
+          "serverMs": 0.08,
+          "route": "GET /v1/extensions/%40acme/subagents/bench-015/1.0.0/archive",
+          "requestKeySha256": "6ef602df7ec87c5fd73d754ac4766d45a3a2ee86ae153d0232abaabef2167ecb",
+          "status": 200
+        },
+        {
+          "startMs": 26.42,
+          "serverMs": 0.35,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "ba987af3c68d8a1b1ddb5eca0c9d75aa1a6ceff0d84efe9dfe9dc948d3e91740",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 37.37,
+          "serverMs": 0.31,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "03c66b42768f218d9834cf12a77ef011525a427abe4f9e8f59106b75fa640afd",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 37.7,
+          "serverMs": 0.11,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "f0b0dcbe3beeca5339995c7b6979e5ed4868c82c6458761d34904c5dbd2755f3",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 39.23,
+          "serverMs": 0.14,
+          "route": "GET /v1/extensions/%40acme/subagents/bench-021/1.0.0/archive",
+          "requestKeySha256": "0e0f5cd6865b41807f983620aefc5eedae7d8d4dd24e45d60da9116480a00410",
+          "status": 200
+        },
+        {
+          "startMs": 48.94,
+          "serverMs": 0.17,
+          "route": "GET /v1/extensions/%40acme/subagents/bench-027/1.0.0/archive",
+          "requestKeySha256": "38323cc3c753210c4203a9434a8065dbcbd649d1763ef0f6f3b1f05671d29e2e",
+          "status": 200
+        },
+        {
+          "startMs": 49.17,
+          "serverMs": 0.09,
+          "route": "GET /v1/extensions/%40acme/subagents/bench-033/1.0.0/archive",
+          "requestKeySha256": "e42423717bf5d169e70072c147a1f467a939cc8dcf6de0274e496a4e9ff35037",
+          "status": 200
+        },
+        {
+          "startMs": 62.6,
+          "serverMs": 0.31,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "7fd0f987ad37c5b11a5e555ebbb5b1335b648ea479df46a29b97b4cb8a54dbde",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 67.03,
+          "serverMs": 0.19,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "2b0582091d58b094cb1d47516e5c35415f6d9768ac01cd122bd0287296a826a6",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 68.75,
+          "serverMs": 0.14,
+          "route": "GET /v1/extensions/%40acme/subagents/bench-039/1.0.0/archive",
+          "requestKeySha256": "37d928bc8390ebb0f0f5099800395ca7d59d4e37a6f1ce6a97b5957b0050c0fb",
+          "status": 200
+        },
+        {
+          "startMs": 72.46,
+          "serverMs": 0.13,
+          "route": "GET /v1/extensions/%40acme/subagents/bench-045/1.0.0/archive",
+          "requestKeySha256": "9719b798882bd7e86d19a62943441478b4f4e03fd51cc5900f4f00dad95c30cf",
+          "status": 200
+        },
+        {
+          "startMs": 95.87,
+          "serverMs": 0.41,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "7138ee691f2513915152a465be853b778f17d9b1c4c85cee9a18daed4f79dc70",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 97.51,
+          "serverMs": 0.14,
+          "route": "GET /v1/extensions/%40acme/hooks/bench-005/1.0.0/archive",
+          "requestKeySha256": "2c66dc0a49a413c7a6d0229190ba492d58ed630fc6ac09ea2de661f767affa92",
+          "status": 200
+        },
+        {
+          "startMs": 105.44,
+          "serverMs": 0.33,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "d1a11aba0c241ae74d426d66fc5a3f03ae902bd3b1aef1280b985d971db3268e",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 106.85,
+          "serverMs": 0.12,
+          "route": "GET /v1/extensions/%40acme/hooks/bench-011/1.0.0/archive",
+          "requestKeySha256": "64cdd88b8151b9abff3ae01c36d28893aac2f36ef0a0c016919f63fc2935f04a",
+          "status": 200
+        },
+        {
+          "startMs": 111.66,
+          "serverMs": 0.29,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "21da66d6f114ed0642c13409e2956b5914bd8d1c9ebc1b89a2ca86632f860735",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 113.07,
+          "serverMs": 0.12,
+          "route": "GET /v1/extensions/%40acme/hooks/bench-017/1.0.0/archive",
+          "requestKeySha256": "7a84fd5083241b50d6e5b637323087648d0aa7a3ac4dacf6df56c0ed94a1e7ce",
+          "status": 200
+        },
+        {
+          "startMs": 117.65,
+          "serverMs": 0.27,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "96eeb075bafd7c105ed6bc3f1e0f37034156fb85a23963c2b4510e6d3b16a739",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 118.91,
+          "serverMs": 0.12,
+          "route": "GET /v1/extensions/%40acme/hooks/bench-023/1.0.0/archive",
+          "requestKeySha256": "8db7c66a0f1b057f4ee9ad461ec1071fa09ec048dbb8965c27d8b1469affd95b",
+          "status": 200
+        },
+        {
+          "startMs": 123.41,
+          "serverMs": 0.22,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "1b9b04a760b7156fedeeb4672059e88734bd6bf8b45ff446fc69be1da0832ad7",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 124.6,
+          "serverMs": 0.1,
+          "route": "GET /v1/extensions/%40acme/hooks/bench-029/1.0.0/archive",
+          "requestKeySha256": "11585f80b260377f52d51711c764a7e772bbbaf9cbd9c30961e3980f6983aea7",
+          "status": 200
+        },
+        {
+          "startMs": 128.91,
+          "serverMs": 0.25,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "b1075133e8dac3984d9aed87e8b9a03ce6066cee96da9516da1846324ddf5ea0",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 130.1,
+          "serverMs": 0.11,
+          "route": "GET /v1/extensions/%40acme/hooks/bench-035/1.0.0/archive",
+          "requestKeySha256": "7ad24a42d529c70d3147ab4268425466d21aa7892608314be6b8feb16e2eab6e",
+          "status": 200
+        },
+        {
+          "startMs": 133.99,
+          "serverMs": 0.22,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "e3eac66a6f4e033c1a5ac2850e10c7e4bbcc33ec497f85554968717cec2f662e",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 135.25,
+          "serverMs": 0.12,
+          "route": "GET /v1/extensions/%40acme/hooks/bench-041/1.0.0/archive",
+          "requestKeySha256": "ac5458ea33e0b886a6f780478d91684098999b495c43ab47d4250dff33e32072",
+          "status": 200
+        },
+        {
+          "startMs": 139.19,
+          "serverMs": 0.22,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "284a895a0830d30c156cb09239306b0bc6813b53e55f5e9dae3b533dbd5b284d",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 140.28,
+          "serverMs": 0.1,
+          "route": "GET /v1/extensions/%40acme/hooks/bench-047/1.0.0/archive",
+          "requestKeySha256": "a9b4079e7cd2e47822de791257d25a3d2f57d5bb7a6842344cc4ec91d39690a3",
+          "status": 200
+        },
+        {
+          "startMs": 156.98,
+          "serverMs": 0.35,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "609a645ddee45d88d9be7e895f1180631f16a259081394e3921a9f5e10c21221",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 158.61,
+          "serverMs": 0.14,
+          "route": "GET /v1/extensions/%40acme/rules/bench-004/1.0.0/archive",
+          "requestKeySha256": "a6e4135b27de074aa0ca95572ba4b0ff024cc6c006da1ac6cfadec8b7aa5f931",
+          "status": 200
+        },
+        {
+          "startMs": 162.7,
+          "serverMs": 0.24,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "8fed8f220c0107b54fe064d3eada4009de4693ba6ba944b5054e1235ffcfe9e6",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 163.96,
+          "serverMs": 0.13,
+          "route": "GET /v1/extensions/%40acme/rules/bench-016/1.0.0/archive",
+          "requestKeySha256": "ebff09070cb2d50b100f853ffe8882474358c6e3e3097d864edfd18d7ad1220b",
+          "status": 200
+        },
+        {
+          "startMs": 167.34,
+          "serverMs": 0.29,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "9d1ede7ac4fd21960da1d05592ac776ca17a6c9934efafc6d9f5645af4687cfa",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 168.69,
+          "serverMs": 0.13,
+          "route": "GET /v1/extensions/%40acme/rules/bench-022/1.0.0/archive",
+          "requestKeySha256": "35cfc559c63f9f0f43220eefd1dc0c3f48ff0f0b4b5b3b163339a73ecbe798e0",
+          "status": 200
+        },
+        {
+          "startMs": 177.72,
+          "serverMs": 0.35,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "8f3aa36f0c6bb4fe5f6c774f730f42b4232303be49deaafb74c0f9f590fac172",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 179.38,
+          "serverMs": 0.13,
+          "route": "GET /v1/extensions/%40acme/rules/bench-028/1.0.0/archive",
+          "requestKeySha256": "149d872235fa722c86dd36e821a751cebdf0419421d7af8740a8ec76dac9d4e8",
+          "status": 200
+        },
+        {
+          "startMs": 183.77,
+          "serverMs": 0.27,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "18d414cf3d7313f103961fcf73234348ac50c0c847c705c5b0fa5db4caaf4823",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 185.07,
+          "serverMs": 0.11,
+          "route": "GET /v1/extensions/%40acme/rules/bench-034/1.0.0/archive",
+          "requestKeySha256": "ed69d3da83615adbc36e15c9675567348b7083ee14ba20ff5892baed210d4cd7",
+          "status": 200
+        },
+        {
+          "startMs": 188.06,
+          "serverMs": 0.18,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "876fd9c61f25b85aa3b2f956a302e185b4c88b9267bd544a725960264852d318",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 189.13,
+          "serverMs": 0.1,
+          "route": "GET /v1/extensions/%40acme/rules/bench-040/1.0.0/archive",
+          "requestKeySha256": "15f7649c9124d46a1922205b992eafc2130619f375aa7a5057970fb6a2512537",
+          "status": 200
+        },
+        {
+          "startMs": 191.92,
+          "serverMs": 0.24,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "5425a0c6600c0f49c404f9b44eeba1d67e8db19da5dc01d7a6c108562f6e9cac",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 192.99,
+          "serverMs": 0.12,
+          "route": "GET /v1/extensions/%40acme/rules/bench-046/1.0.0/archive",
+          "requestKeySha256": "d2e7962632aff8323570d01a575f2170294ce94628a0364906f910f86ec9b66d",
+          "status": 200
+        },
+        {
+          "startMs": 195.87,
+          "serverMs": 0.21,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "6df57389a2392a8d2965720e91c57dff1ce7fa86a19afd7c6a5439d51498bd51",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 196.9,
+          "serverMs": 0.12,
+          "route": "GET /v1/extensions/%40acme/rules/bench-010/1.0.0/archive",
+          "requestKeySha256": "1d15b3c92e1086b8103fafdb21bb57f92f29c11bf0eda810739cdba8c0501a08",
+          "status": 200
+        },
+        {
+          "startMs": 207.29,
+          "serverMs": 0.35,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "816fcde5c5fc36e2b29e647799e87d8ec2a2ace4910ac2832e21b6f719fc3444",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 208.6,
+          "serverMs": 0.13,
+          "route": "GET /v1/extensions/%40acme/knowledge/bench-006/1.0.0/archive",
+          "requestKeySha256": "fa9f0c3bcda27dc56bffcef870ae3cb72895fb1dbf322ef109d6a990677da660",
+          "status": 200
+        },
+        {
+          "startMs": 214.11,
+          "serverMs": 0.27,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "2de5e2938ab6433c5ddd676c5cf19969316913597522f4a42b2dc5d55bbc38b6",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 215.46,
+          "serverMs": 0.2,
+          "route": "GET /v1/extensions/%40acme/knowledge/bench-018/1.0.0/archive",
+          "requestKeySha256": "4bec3bb58979d6e39925b651a4227cf3f9c34aaf715a064556a51473c61ee8f5",
+          "status": 200
+        },
+        {
+          "startMs": 219.03,
+          "serverMs": 0.31,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "388d98419427e37c300792ddaf6c16cfb85df87f1d2af2d682b0f4ba7b755311",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 220.13,
+          "serverMs": 0.11,
+          "route": "GET /v1/extensions/%40acme/knowledge/bench-024/1.0.0/archive",
+          "requestKeySha256": "54b7d5b96acb88d31247fd6409a89870a5104015736d45969ee65de53a186919",
+          "status": 200
+        },
+        {
+          "startMs": 223.34,
+          "serverMs": 0.2,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "5f2969d4e5874e08e183b808841b7b4bc7995d79fd58026da94c0b882d89930c",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 224.31,
+          "serverMs": 0.1,
+          "route": "GET /v1/extensions/%40acme/knowledge/bench-030/1.0.0/archive",
+          "requestKeySha256": "2bf2b7cf4aa5012c12cb098f51cbedbdf1e6fc713dfa797227a28909b6a67ad8",
+          "status": 200
+        },
+        {
+          "startMs": 228.14,
+          "serverMs": 0.22,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "527f1c4b1b8626cb4b7c825ee96031ccb92bcc137817e4f5d2c5ffa5dce8d4ed",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 229.07,
+          "serverMs": 0.11,
+          "route": "GET /v1/extensions/%40acme/knowledge/bench-036/1.0.0/archive",
+          "requestKeySha256": "5b3db9926fc8a01ec96a907942c7e61be959ea6d16bc91f9bcc7890b204815d6",
+          "status": 200
+        },
+        {
+          "startMs": 232.94,
+          "serverMs": 0.2,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "1008cc940359137a5ebf0f95a7dc6465c8053351c7ab48b4c583c7d6035b24ea",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 233.8,
+          "serverMs": 0.1,
+          "route": "GET /v1/extensions/%40acme/knowledge/bench-042/1.0.0/archive",
+          "requestKeySha256": "69d3bb2298eb132291bdf3573aea5220a040ed771f98d493b83ec8969c07a8f7",
+          "status": 200
+        },
+        {
+          "startMs": 236.96,
+          "serverMs": 0.23,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "e51e8aa76b7c49e664a102798fe8620c4f1b0c78a9f14a652db52302432a5416",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 237.97,
+          "serverMs": 0.11,
+          "route": "GET /v1/extensions/%40acme/knowledge/bench-048/1.0.0/archive",
+          "requestKeySha256": "0effde7ad43f211e67d9a26ae3f52162813db675b19977e4c58194d9e7994547",
+          "status": 200
+        },
+        {
+          "startMs": 241.55,
+          "serverMs": 0.2,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "b27a8a2cc8fbfbfb585f144311e055a54106bd6a7ac26c75aa24fd079fbcd005",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 242.56,
+          "serverMs": 0.09,
+          "route": "GET /v1/extensions/%40acme/knowledge/bench-012/1.0.0/archive",
+          "requestKeySha256": "71eb98891a3bf737f28fbf3faa5586ba910bc09b289816c3e5f20beee31b4b8d",
+          "status": 200
+        },
+        {
+          "startMs": 314.51,
+          "serverMs": 0.34,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "7138ee691f2513915152a465be853b778f17d9b1c4c85cee9a18daed4f79dc70",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 320.34,
+          "serverMs": 0.25,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "d1a11aba0c241ae74d426d66fc5a3f03ae902bd3b1aef1280b985d971db3268e",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 325.3,
+          "serverMs": 0.25,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "21da66d6f114ed0642c13409e2956b5914bd8d1c9ebc1b89a2ca86632f860735",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 329.92,
+          "serverMs": 0.21,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "96eeb075bafd7c105ed6bc3f1e0f37034156fb85a23963c2b4510e6d3b16a739",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 334.35,
+          "serverMs": 0.18,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "1b9b04a760b7156fedeeb4672059e88734bd6bf8b45ff446fc69be1da0832ad7",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 338.36,
+          "serverMs": 0.15,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "b1075133e8dac3984d9aed87e8b9a03ce6066cee96da9516da1846324ddf5ea0",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 342.29,
+          "serverMs": 0.16,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "e3eac66a6f4e033c1a5ac2850e10c7e4bbcc33ec497f85554968717cec2f662e",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 346.28,
+          "serverMs": 0.19,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "284a895a0830d30c156cb09239306b0bc6813b53e55f5e9dae3b533dbd5b284d",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 355.87,
+          "serverMs": 0.26,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "7138ee691f2513915152a465be853b778f17d9b1c4c85cee9a18daed4f79dc70",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 359.97,
+          "serverMs": 0.17,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "d1a11aba0c241ae74d426d66fc5a3f03ae902bd3b1aef1280b985d971db3268e",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 363.69,
+          "serverMs": 0.25,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "21da66d6f114ed0642c13409e2956b5914bd8d1c9ebc1b89a2ca86632f860735",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 368.78,
+          "serverMs": 0.28,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "96eeb075bafd7c105ed6bc3f1e0f37034156fb85a23963c2b4510e6d3b16a739",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 372.55,
+          "serverMs": 0.18,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "1b9b04a760b7156fedeeb4672059e88734bd6bf8b45ff446fc69be1da0832ad7",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 377.12,
+          "serverMs": 0.19,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "b1075133e8dac3984d9aed87e8b9a03ce6066cee96da9516da1846324ddf5ea0",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 381.11,
+          "serverMs": 0.18,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "e3eac66a6f4e033c1a5ac2850e10c7e4bbcc33ec497f85554968717cec2f662e",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 384.47,
+          "serverMs": 0.16,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "284a895a0830d30c156cb09239306b0bc6813b53e55f5e9dae3b533dbd5b284d",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 392.62,
+          "serverMs": 0.26,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "3b92e292e47d570bd751a01c42d495546a36c9fa593e20cbec674a2506c3eca8",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 393.8,
+          "serverMs": 0.11,
+          "route": "GET /v1/extensions/%40acme/mcps/bench-002/1.0.0/archive",
+          "requestKeySha256": "6b57ebfb4c4113881a01238cbadfd00d18c3bceb58c22672620d0261d26e2d01",
+          "status": 200
+        },
+        {
+          "startMs": 397.76,
+          "serverMs": 0.25,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "7396d77de5d2acc2ae92c2f7a6ad5fe619801b499b8e788b5b04d6da2c1214c5",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 398.78,
+          "serverMs": 0.11,
+          "route": "GET /v1/extensions/%40acme/mcps/bench-008/1.0.0/archive",
+          "requestKeySha256": "2580d71a7cacd4d84f9a98cfc7e0f1cbc93ea311eefdf091a3934b7dacd87e58",
+          "status": 200
+        },
+        {
+          "startMs": 402.08,
+          "serverMs": 0.29,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "94749907ec8168dd921a0c2c37dbdeb5f4c7e73d4f4dedf6c53d57884ac9b029",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 403.45,
+          "serverMs": 0.14,
+          "route": "GET /v1/extensions/%40acme/mcps/bench-014/1.0.0/archive",
+          "requestKeySha256": "954b489d5dbef58df47ff7397142b1cf8dab4b3b91e26329056d4b55e58bb662",
+          "status": 200
+        },
+        {
+          "startMs": 407.29,
+          "serverMs": 0.26,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "660c6c1f3b2e4c1e9232c156fefe9c95869fdb75c206b91abe8b08f15a8ddc92",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 408.41,
+          "serverMs": 0.12,
+          "route": "GET /v1/extensions/%40acme/mcps/bench-020/1.0.0/archive",
+          "requestKeySha256": "751eb8eba4f730ed3f3c56480964afe3ad2b76006831c23f31255ddbe302653c",
+          "status": 200
+        },
+        {
+          "startMs": 412.22,
+          "serverMs": 0.22,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "bf3fa0239964b7f372f39df67e1e32609fe8417f3dede49b69d4aeaa678f7b83",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 413.25,
+          "serverMs": 0.1,
+          "route": "GET /v1/extensions/%40acme/mcps/bench-026/1.0.0/archive",
+          "requestKeySha256": "339744cb8b0f8c5fff4063bef17da1a080d167cec3331d56352e552a7985bbe6",
+          "status": 200
+        },
+        {
+          "startMs": 416.53,
+          "serverMs": 0.19,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "bfdeb16accbfffa2c03ab6b1cd67cc11098cf6a2aa1dfa826b9b763bc29ae6d4",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 417.64,
+          "serverMs": 0.12,
+          "route": "GET /v1/extensions/%40acme/mcps/bench-032/1.0.0/archive",
+          "requestKeySha256": "ea77e47a268886aecc9246f05c6578ef23a54f32ce8711e1ecaefeb0f8019ba6",
+          "status": 200
+        },
+        {
+          "startMs": 420.9,
+          "serverMs": 0.22,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "1c6e5d6173d336f0e6ba7c1fad158d795efde56fd40008149bf4d9a35ff84731",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 422.02,
+          "serverMs": 0.1,
+          "route": "GET /v1/extensions/%40acme/mcps/bench-038/1.0.0/archive",
+          "requestKeySha256": "20d442dac8a19891fe0de28d1c8a49d153ea33ad208548a169dbb54943dfff74",
+          "status": 200
+        },
+        {
+          "startMs": 425.03,
+          "serverMs": 0.19,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "911c3bab9c4d6929f060beb36138bf9d34f34cd720946e6fa08c709365791fe5",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 426.84,
+          "serverMs": 0.11,
+          "route": "GET /v1/extensions/%40acme/mcps/bench-044/1.0.0/archive",
+          "requestKeySha256": "c144892e6c21a780f1affcbdf90a35a7d6063dcbdfd841baf9735a5844cc9457",
+          "status": 200
+        },
+        {
+          "startMs": 468.27,
+          "serverMs": 0.6,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "bd116c0621ec83105ab7adfd3553e21b05e9003e429ef464dd2c726e5ed30f93",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 7
+        },
+        {
+          "startMs": 470.39,
+          "serverMs": 1.73,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "b50315f09dd92f1415999f8a16c00d303fbe81849b81f2c0fd449359b6779b67",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 43
+        },
+        {
+          "startMs": 479.84,
+          "serverMs": 0.17,
+          "route": "GET /v1/extensions/%40acme/packs/bench-080/1.0.0/archive",
+          "requestKeySha256": "7a2891e3b149caa6da154e5fc170afe60daff5bb99119e03bc60a8395acded34",
+          "status": 200
+        },
+        {
+          "startMs": 480.04,
+          "serverMs": 0.1,
+          "route": "GET /v1/extensions/%40acme/skills/bench-007/1.0.0/archive",
+          "requestKeySha256": "f5be9464c7f838b76a88e1c81411a2658b40d8056fa6bd98270653d593f1ca7d",
+          "status": 200
+        },
+        {
+          "startMs": 480.21,
+          "serverMs": 0.08,
+          "route": "GET /v1/extensions/%40acme/skills/bench-013/1.0.0/archive",
+          "requestKeySha256": "49961e7a709c3bf786ce6606f049880dc20081f0f9259984ca033a97451b0935",
+          "status": 200
+        },
+        {
+          "startMs": 485.07,
+          "serverMs": 0.17,
+          "route": "GET /v1/extensions/%40acme/packs/bench-081/1.0.0/archive",
+          "requestKeySha256": "6809c44f81fa73bbc253d3aba7af90f7c03d35c25792c220d1dd283111fb0e0e",
+          "status": 200
+        },
+        {
+          "startMs": 486.58,
+          "serverMs": 0.13,
+          "route": "GET /v1/extensions/%40acme/skills/bench-019/1.0.0/archive",
+          "requestKeySha256": "38efa5f116e2d38f71ba39a354443033ccf1fa2f228cf61c715c2ba5f3ca989d",
+          "status": 200
+        },
+        {
+          "startMs": 515.79,
+          "serverMs": 0.18,
+          "route": "GET /v1/extensions/%40acme/skills/bench-001/1.0.0/archive",
+          "requestKeySha256": "26dea9920f1f3cd345199d84859169b11aed863f08a90c1f932adb1a94ed4503",
+          "status": 200
+        },
+        {
+          "startMs": 516.73,
+          "serverMs": 0.1,
+          "route": "GET /v1/extensions/%40acme/skills/bench-025/1.0.0/archive",
+          "requestKeySha256": "290aa13afebada8beeb6fde9132818462d29af51baa4a185075e7e6f167166a9",
+          "status": 200
+        },
+        {
+          "startMs": 518.1,
+          "serverMs": 0.1,
+          "route": "GET /v1/extensions/%40acme/skills/bench-031/1.0.0/archive",
+          "requestKeySha256": "b5a155ad7e9eca9105230e541bc2ed4c7aedb36a3f05a5a78e6e64c0378f391f",
+          "status": 200
+        },
+        {
+          "startMs": 520.64,
+          "serverMs": 0.11,
+          "route": "GET /v1/extensions/%40acme/skills/bench-037/1.0.0/archive",
+          "requestKeySha256": "2241209861093b932839d71741be6deb51a1621283baaef80d5ff064d47f0596",
+          "status": 200
+        },
+        {
+          "startMs": 521.46,
+          "serverMs": 0.08,
+          "route": "GET /v1/extensions/%40acme/skills/bench-043/1.0.0/archive",
+          "requestKeySha256": "71d4f841be8ffbef7a0adeda9dc914779aab72d3d16a5f409947d4a536057fb4",
+          "status": 200
+        },
+        {
+          "startMs": 538.61,
+          "serverMs": 0.55,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "bd116c0621ec83105ab7adfd3553e21b05e9003e429ef464dd2c726e5ed30f93",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 7
+        },
+        {
+          "startMs": 540.5,
+          "serverMs": 1.28,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "b50315f09dd92f1415999f8a16c00d303fbe81849b81f2c0fd449359b6779b67",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 43
+        }
+      ]
+    },
+    "sync/restore-warm/direct/50": {
+      "trace": {
+        "processMillis": 2355.9184999999998,
+        "instructionWalks": {
+          "aggregateGroupsLost": false,
+          "count": 7,
+          "directoryListings": 19,
+          "summedWalkMillis": 2.253
+        },
+        "rootMillis": 2254.366,
+        "startupMillis": 56.8835,
+        "outsideRootAfterStartupMillis": 44.668999999999784,
+        "millisByCategory": {
+          "registry": 44.05459999999984,
+          "git": 0,
+          "acquisition": 54.54249999999996,
+          "validation": 36.86009999999999,
+          "apply": 1575.8279,
+          "preparation": 423.4038000000001,
+          "otherInsideRoot": 119.6771
+        },
+        "overlappingProviderAndOtherPhase": 38.9306999999999,
+        "traceId": "30daebec4096a2f22741b88a793acd65",
+        "retained": 1481,
+        "spanIdsSha256": "fe33fe769cfe1dde473b72f95533bbcd3a3ebb818dcb0d1a99da83a5fda4a80b",
+        "dropped": 0,
+        "droppedAggregates": 0,
+        "summaryOverflow": 0,
+        "unrecognizedSpans": 4083
+      },
+      "registry": {
+        "requests": 60,
+        "uniqueKeys": 42,
+        "repeatedKeys": 18,
+        "retryAttempts": 0,
+        "archiveBodies": 0,
+        "archiveBytes": 0,
+        "peakActiveArchiveBodies": 0,
+        "byStatus": {
+          "200": 60
+        }
+      },
+      "requests": [
+        {
+          "startMs": 0.0,
+          "serverMs": 0.45,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "5e4ab87bb403c384496ece9cbd9d3d3553070a006c5c9a983f2ff05c24f2443b",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 0.76,
+          "serverMs": 0.21,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "9e4b40bc241f54310f628d132e2e9f65e272f78416a1a61afb576578727c31bb",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 2.28,
+          "serverMs": 0.19,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "5f928cf3138f6e4bec037a4b690aadb569e8b011c799f26d404ce16df3c71660",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 23.56,
+          "serverMs": 0.38,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "ba987af3c68d8a1b1ddb5eca0c9d75aa1a6ceff0d84efe9dfe9dc948d3e91740",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 34.37,
+          "serverMs": 0.3,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "03c66b42768f218d9834cf12a77ef011525a427abe4f9e8f59106b75fa640afd",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 34.95,
+          "serverMs": 0.15,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "f0b0dcbe3beeca5339995c7b6979e5ed4868c82c6458761d34904c5dbd2755f3",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 58.19,
+          "serverMs": 0.28,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "7fd0f987ad37c5b11a5e555ebbb5b1335b648ea479df46a29b97b4cb8a54dbde",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 58.48,
+          "serverMs": 0.1,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "2b0582091d58b094cb1d47516e5c35415f6d9768ac01cd122bd0287296a826a6",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 87.38,
+          "serverMs": 0.42,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "7138ee691f2513915152a465be853b778f17d9b1c4c85cee9a18daed4f79dc70",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 93.84,
+          "serverMs": 0.28,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "d1a11aba0c241ae74d426d66fc5a3f03ae902bd3b1aef1280b985d971db3268e",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 99.01,
+          "serverMs": 0.23,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "21da66d6f114ed0642c13409e2956b5914bd8d1c9ebc1b89a2ca86632f860735",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 103.36,
+          "serverMs": 0.26,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "96eeb075bafd7c105ed6bc3f1e0f37034156fb85a23963c2b4510e6d3b16a739",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 107.68,
+          "serverMs": 0.19,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "1b9b04a760b7156fedeeb4672059e88734bd6bf8b45ff446fc69be1da0832ad7",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 111.9,
+          "serverMs": 0.16,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "b1075133e8dac3984d9aed87e8b9a03ce6066cee96da9516da1846324ddf5ea0",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 119.07,
+          "serverMs": 0.22,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "e3eac66a6f4e033c1a5ac2850e10c7e4bbcc33ec497f85554968717cec2f662e",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 123.21,
+          "serverMs": 0.19,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "284a895a0830d30c156cb09239306b0bc6813b53e55f5e9dae3b533dbd5b284d",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 141.13,
+          "serverMs": 0.36,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "609a645ddee45d88d9be7e895f1180631f16a259081394e3921a9f5e10c21221",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 145.5,
+          "serverMs": 0.2,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "8fed8f220c0107b54fe064d3eada4009de4693ba6ba944b5054e1235ffcfe9e6",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 149.41,
+          "serverMs": 0.16,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "9d1ede7ac4fd21960da1d05592ac776ca17a6c9934efafc6d9f5645af4687cfa",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 152.78,
+          "serverMs": 0.15,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "8f3aa36f0c6bb4fe5f6c774f730f42b4232303be49deaafb74c0f9f590fac172",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 155.74,
+          "serverMs": 0.13,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "18d414cf3d7313f103961fcf73234348ac50c0c847c705c5b0fa5db4caaf4823",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 158.5,
+          "serverMs": 0.15,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "876fd9c61f25b85aa3b2f956a302e185b4c88b9267bd544a725960264852d318",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 161.73,
+          "serverMs": 0.18,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "5425a0c6600c0f49c404f9b44eeba1d67e8db19da5dc01d7a6c108562f6e9cac",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 170.14,
+          "serverMs": 0.32,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "6df57389a2392a8d2965720e91c57dff1ce7fa86a19afd7c6a5439d51498bd51",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 180.64,
+          "serverMs": 0.36,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "816fcde5c5fc36e2b29e647799e87d8ec2a2ace4910ac2832e21b6f719fc3444",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 186.59,
+          "serverMs": 0.26,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "2de5e2938ab6433c5ddd676c5cf19969316913597522f4a42b2dc5d55bbc38b6",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 191.0,
+          "serverMs": 0.26,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "388d98419427e37c300792ddaf6c16cfb85df87f1d2af2d682b0f4ba7b755311",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 195.14,
+          "serverMs": 0.22,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "5f2969d4e5874e08e183b808841b7b4bc7995d79fd58026da94c0b882d89930c",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 199.01,
+          "serverMs": 0.26,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "527f1c4b1b8626cb4b7c825ee96031ccb92bcc137817e4f5d2c5ffa5dce8d4ed",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 202.85,
+          "serverMs": 0.2,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "1008cc940359137a5ebf0f95a7dc6465c8053351c7ab48b4c583c7d6035b24ea",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 206.36,
+          "serverMs": 0.22,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "e51e8aa76b7c49e664a102798fe8620c4f1b0c78a9f14a652db52302432a5416",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 210.06,
+          "serverMs": 0.18,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "b27a8a2cc8fbfbfb585f144311e055a54106bd6a7ac26c75aa24fd079fbcd005",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 283.94,
+          "serverMs": 0.33,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "7138ee691f2513915152a465be853b778f17d9b1c4c85cee9a18daed4f79dc70",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 289.39,
+          "serverMs": 0.25,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "d1a11aba0c241ae74d426d66fc5a3f03ae902bd3b1aef1280b985d971db3268e",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 294.35,
+          "serverMs": 0.27,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "21da66d6f114ed0642c13409e2956b5914bd8d1c9ebc1b89a2ca86632f860735",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 298.97,
+          "serverMs": 0.27,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "96eeb075bafd7c105ed6bc3f1e0f37034156fb85a23963c2b4510e6d3b16a739",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 304.46,
+          "serverMs": 0.24,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "1b9b04a760b7156fedeeb4672059e88734bd6bf8b45ff446fc69be1da0832ad7",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 308.92,
+          "serverMs": 0.17,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "b1075133e8dac3984d9aed87e8b9a03ce6066cee96da9516da1846324ddf5ea0",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 313.22,
+          "serverMs": 0.18,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "e3eac66a6f4e033c1a5ac2850e10c7e4bbcc33ec497f85554968717cec2f662e",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 317.35,
+          "serverMs": 0.17,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "284a895a0830d30c156cb09239306b0bc6813b53e55f5e9dae3b533dbd5b284d",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 320.78,
+          "serverMs": 0.22,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "7138ee691f2513915152a465be853b778f17d9b1c4c85cee9a18daed4f79dc70",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 329.54,
+          "serverMs": 0.26,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "d1a11aba0c241ae74d426d66fc5a3f03ae902bd3b1aef1280b985d971db3268e",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 333.46,
+          "serverMs": 0.22,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "21da66d6f114ed0642c13409e2956b5914bd8d1c9ebc1b89a2ca86632f860735",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 337.51,
+          "serverMs": 0.21,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "96eeb075bafd7c105ed6bc3f1e0f37034156fb85a23963c2b4510e6d3b16a739",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 341.02,
+          "serverMs": 0.18,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "1b9b04a760b7156fedeeb4672059e88734bd6bf8b45ff446fc69be1da0832ad7",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 344.45,
+          "serverMs": 0.15,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "b1075133e8dac3984d9aed87e8b9a03ce6066cee96da9516da1846324ddf5ea0",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 347.89,
+          "serverMs": 0.13,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "e3eac66a6f4e033c1a5ac2850e10c7e4bbcc33ec497f85554968717cec2f662e",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 351.33,
+          "serverMs": 0.16,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "284a895a0830d30c156cb09239306b0bc6813b53e55f5e9dae3b533dbd5b284d",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 358.1,
+          "serverMs": 0.24,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "3b92e292e47d570bd751a01c42d495546a36c9fa593e20cbec674a2506c3eca8",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 362.53,
+          "serverMs": 0.22,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "7396d77de5d2acc2ae92c2f7a6ad5fe619801b499b8e788b5b04d6da2c1214c5",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 366.76,
+          "serverMs": 0.19,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "94749907ec8168dd921a0c2c37dbdeb5f4c7e73d4f4dedf6c53d57884ac9b029",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 370.5,
+          "serverMs": 0.17,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "660c6c1f3b2e4c1e9232c156fefe9c95869fdb75c206b91abe8b08f15a8ddc92",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 373.76,
+          "serverMs": 0.16,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "bf3fa0239964b7f372f39df67e1e32609fe8417f3dede49b69d4aeaa678f7b83",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 381.89,
+          "serverMs": 0.23,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "bfdeb16accbfffa2c03ab6b1cd67cc11098cf6a2aa1dfa826b9b763bc29ae6d4",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 385.72,
+          "serverMs": 0.15,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "1c6e5d6173d336f0e6ba7c1fad158d795efde56fd40008149bf4d9a35ff84731",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 389.1,
+          "serverMs": 0.14,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "911c3bab9c4d6929f060beb36138bf9d34f34cd720946e6fa08c709365791fe5",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 429.11,
+          "serverMs": 0.65,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "bd116c0621ec83105ab7adfd3553e21b05e9003e429ef464dd2c726e5ed30f93",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 7
+        },
+        {
+          "startMs": 431.16,
+          "serverMs": 1.6,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "b50315f09dd92f1415999f8a16c00d303fbe81849b81f2c0fd449359b6779b67",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 43
+        },
+        {
+          "startMs": 489.42,
+          "serverMs": 0.51,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "bd116c0621ec83105ab7adfd3553e21b05e9003e429ef464dd2c726e5ed30f93",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 7
+        },
+        {
+          "startMs": 491.31,
+          "serverMs": 1.23,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "b50315f09dd92f1415999f8a16c00d303fbe81849b81f2c0fd449359b6779b67",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 43
+        }
+      ]
+    },
+    "update/current/moderate/50": {
+      "trace": {
+        "processMillis": 2385.4460839999992,
+        "instructionWalks": {
+          "aggregateGroupsLost": false,
+          "count": 2,
+          "directoryListings": 8,
+          "summedWalkMillis": 1.299
+        },
+        "rootMillis": 2288.1398,
+        "startupMillis": 56.796792,
+        "outsideRootAfterStartupMillis": 40.50949199999932,
+        "millisByCategory": {
+          "registry": 1278.3349,
+          "git": 0,
+          "acquisition": 0,
+          "validation": 154.60300000000007,
+          "apply": 388.26289999999995,
+          "preparation": 413.1518999999999,
+          "otherInsideRoot": 53.78709999999994
+        },
+        "overlappingProviderAndOtherPhase": 1064.9584000000002,
+        "traceId": "40cd2e4ff8d11dd7a001f4bc7922249c",
+        "retained": 355,
+        "spanIdsSha256": "955203cb25f0bf8d1c7fe69ac0bf800fc16366745a47b9ee2bd00af7b4a22970",
+        "dropped": 0,
+        "droppedAggregates": 0,
+        "summaryOverflow": 0,
+        "unrecognizedSpans": 549
+      },
+      "registry": {
+        "requests": 18,
+        "uniqueKeys": 17,
+        "repeatedKeys": 1,
+        "retryAttempts": 0,
+        "archiveBodies": 0,
+        "archiveBytes": 0,
+        "peakActiveArchiveBodies": 0,
+        "byStatus": {
+          "200": 18
+        }
+      },
+      "requests": [
+        {
+          "startMs": 0.0,
+          "serverMs": 0.5,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "5f9ee1268cce85b9c89fff8d20e51b7117ba81c79ed267dcaee506adcd428204",
+          "status": 200,
+          "purpose": "select",
+          "items": 2
+        },
+        {
+          "startMs": 110.57,
+          "serverMs": 0.53,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "65fde93775e7ee301a2ba6c91817b5233a23f38e0228ddbda09fffc773f09cfa",
+          "status": 200,
+          "purpose": "select",
+          "items": 5
+        },
+        {
+          "startMs": 228.99,
+          "serverMs": 1.73,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "cf3d3c4363004d0c7ec19f72f55d10628a7c319ef105e9726f1f5a4444399e4b",
+          "status": 200,
+          "purpose": "select",
+          "items": 5
+        },
+        {
+          "startMs": 350.84,
+          "serverMs": 2.7,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "bfc6218e4616271720dde187722974f7a7cc9f810f7c61ce1f7e03ef318a5183",
+          "status": 200,
+          "purpose": "select",
+          "items": 8
+        },
+        {
+          "startMs": 467.83,
+          "serverMs": 1.64,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "3b92e292e47d570bd751a01c42d495546a36c9fa593e20cbec674a2506c3eca8",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 473.68,
+          "serverMs": 0.71,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "7396d77de5d2acc2ae92c2f7a6ad5fe619801b499b8e788b5b04d6da2c1214c5",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 474.48,
+          "serverMs": 0.38,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "94749907ec8168dd921a0c2c37dbdeb5f4c7e73d4f4dedf6c53d57884ac9b029",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 475.99,
+          "serverMs": 0.44,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "660c6c1f3b2e4c1e9232c156fefe9c95869fdb75c206b91abe8b08f15a8ddc92",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 599.91,
+          "serverMs": 0.47,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "bfdeb16accbfffa2c03ab6b1cd67cc11098cf6a2aa1dfa826b9b763bc29ae6d4",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 600.43,
+          "serverMs": 0.19,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "bf3fa0239964b7f372f39df67e1e32609fe8417f3dede49b69d4aeaa678f7b83",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 609.13,
+          "serverMs": 0.31,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "911c3bab9c4d6929f060beb36138bf9d34f34cd720946e6fa08c709365791fe5",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 609.48,
+          "serverMs": 0.4,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "1c6e5d6173d336f0e6ba7c1fad158d795efde56fd40008149bf4d9a35ff84731",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 738.08,
+          "serverMs": 0.85,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "521c18acf88b9ed80e280efde8b41912d6a7ba8d611938d0c67a177d24d04a37",
+          "status": 200,
+          "purpose": "select",
+          "items": 8
+        },
+        {
+          "startMs": 850.79,
+          "serverMs": 1.89,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "7011d44fc402d4ecc57df2bc9f97fd23f9456272f8abc28c676b9e6a1ad4f4f6",
+          "status": 200,
+          "purpose": "select",
+          "items": 7
+        },
+        {
+          "startMs": 973.62,
+          "serverMs": 1.74,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "83defb40c6f78b350c974bdcd9a41b8264f341c03b00fa2512dfb4082de3200f",
+          "status": 200,
+          "purpose": "select",
+          "items": 8
+        },
+        {
+          "startMs": 1099.07,
+          "serverMs": 1.9,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "fc221ff026473f23ca2033c2c468afe11325bd0d164e7c046c6d0fc33678e299",
+          "status": 200,
+          "purpose": "select",
+          "items": 7
+        },
+        {
+          "startMs": 1285.37,
+          "serverMs": 0.51,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "63e40dbb0c1f4e54f008721b9bc2b5219339de4d3c4eaec3abc285991a832c0a",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 8
+        },
+        {
+          "startMs": 1390.12,
+          "serverMs": 0.62,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "63e40dbb0c1f4e54f008721b9bc2b5219339de4d3c4eaec3abc285991a832c0a",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 8
+        }
+      ]
+    },
+    "update/targeted-hooks/direct/25": {
+      "trace": {
+        "processMillis": 378.83970899999986,
+        "instructionWalks": {
+          "aggregateGroupsLost": false,
+          "count": 0,
+          "directoryListings": 0,
+          "summedWalkMillis": 0
+        },
+        "rootMillis": 281.556,
+        "startupMillis": 55.968959,
+        "outsideRootAfterStartupMillis": 41.314749999999876,
+        "millisByCategory": {
+          "registry": 4.126700000000007,
+          "git": 0,
+          "acquisition": 2.7694000000000045,
+          "validation": 1.2591999999999928,
+          "apply": 110.98819999999998,
+          "preparation": 87.26099999999998,
+          "otherInsideRoot": 75.15150000000003
+        },
+        "overlappingProviderAndOtherPhase": 2.9971000000000103,
+        "traceId": "98ce2b89ebc22a411701d21f0a521e0f",
+        "retained": 90,
+        "spanIdsSha256": "14208eb9295c93caefed3ef47df607fe6cb927c834c06cb702d220a0eb948435",
+        "dropped": 0,
+        "droppedAggregates": 0,
+        "summaryOverflow": 0,
+        "unrecognizedSpans": 214
+      },
+      "registry": {
+        "requests": 5,
+        "uniqueKeys": 2,
+        "repeatedKeys": 3,
+        "retryAttempts": 0,
+        "archiveBodies": 0,
+        "archiveBytes": 0,
+        "peakActiveArchiveBodies": 0,
+        "byStatus": {
+          "200": 5
+        }
+      },
+      "requests": [
+        {
+          "startMs": 0.0,
+          "serverMs": 0.41,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "8b30065689af6248c6ed10bffbcb13636ae910d8e7e2addbd526b7a1525a74f9",
+          "status": 200,
+          "purpose": "select",
+          "items": 1
+        },
+        {
+          "startMs": 14.42,
+          "serverMs": 0.3,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "314b939453f2d674319c5c34e26356410f28f48c24829587d82520285f8bd9e2",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 60.0,
+          "serverMs": 0.36,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "314b939453f2d674319c5c34e26356410f28f48c24829587d82520285f8bd9e2",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 64.82,
+          "serverMs": 0.25,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "314b939453f2d674319c5c34e26356410f28f48c24829587d82520285f8bd9e2",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 69.4,
+          "serverMs": 0.22,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "314b939453f2d674319c5c34e26356410f28f48c24829587d82520285f8bd9e2",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        }
+      ]
+    },
+    "update/targeted-hooks/direct/50": {
+      "trace": {
+        "processMillis": 436.50508300000365,
+        "instructionWalks": {
+          "aggregateGroupsLost": false,
+          "count": 0,
+          "directoryListings": 0,
+          "summedWalkMillis": 0
+        },
+        "rootMillis": 344.7282,
+        "startupMillis": 56.857166,
+        "outsideRootAfterStartupMillis": 34.91971700000364,
+        "millisByCategory": {
+          "registry": 3.8976000000000255,
+          "git": 0,
+          "acquisition": 2.734800000000007,
+          "validation": 1.2935999999999979,
+          "apply": 140.3221,
+          "preparation": 117.77599999999998,
+          "otherInsideRoot": 78.7041
+        },
+        "overlappingProviderAndOtherPhase": 2.8373000000000133,
+        "traceId": "c2182fd66e1ea298fda478974061ad60",
+        "retained": 90,
+        "spanIdsSha256": "89da3a7e6483fd447ff9faf5b3abedf8470fae5a186d2dfe2d29c3bf99fbe35d",
+        "dropped": 0,
+        "droppedAggregates": 0,
+        "summaryOverflow": 0,
+        "unrecognizedSpans": 222
+      },
+      "registry": {
+        "requests": 5,
+        "uniqueKeys": 2,
+        "repeatedKeys": 3,
+        "retryAttempts": 0,
+        "archiveBodies": 0,
+        "archiveBytes": 0,
+        "peakActiveArchiveBodies": 0,
+        "byStatus": {
+          "200": 5
+        }
+      },
+      "requests": [
+        {
+          "startMs": 0.0,
+          "serverMs": 0.37,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "8b30065689af6248c6ed10bffbcb13636ae910d8e7e2addbd526b7a1525a74f9",
+          "status": 200,
+          "purpose": "select",
+          "items": 1
+        },
+        {
+          "startMs": 7.83,
+          "serverMs": 0.34,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "314b939453f2d674319c5c34e26356410f28f48c24829587d82520285f8bd9e2",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 71.53,
+          "serverMs": 0.34,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "314b939453f2d674319c5c34e26356410f28f48c24829587d82520285f8bd9e2",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 76.16,
+          "serverMs": 0.23,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "314b939453f2d674319c5c34e26356410f28f48c24829587d82520285f8bd9e2",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 80.69,
+          "serverMs": 0.22,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "314b939453f2d674319c5c34e26356410f28f48c24829587d82520285f8bd9e2",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        }
+      ]
+    },
+    "install/hooks/direct/25": {
+      "trace": {
+        "processMillis": 412.479875,
+        "instructionWalks": {
+          "aggregateGroupsLost": false,
+          "count": 0,
+          "directoryListings": 0,
+          "summedWalkMillis": 0
+        },
+        "rootMillis": 309.8376,
+        "startupMillis": 56.936791,
+        "outsideRootAfterStartupMillis": 45.705483999999984,
+        "millisByCategory": {
+          "registry": 5.235399999999984,
+          "git": 0,
+          "acquisition": 2.9199000000000126,
+          "validation": 2.3500999999999976,
+          "apply": 115.5866,
+          "preparation": 105.62229999999998,
+          "otherInsideRoot": 78.12330000000003
+        },
+        "overlappingProviderAndOtherPhase": 2.7539000000000016,
+        "traceId": "e81f94ac832a9ece3e21ef1c555df3e2",
+        "retained": 113,
+        "spanIdsSha256": "952c949c35df504b0290455e1a43b33327565983ba4f87c5eaa2dd37662ba387",
+        "dropped": 0,
+        "droppedAggregates": 0,
+        "summaryOverflow": 0,
+        "unrecognizedSpans": 221
+      },
+      "registry": {
+        "requests": 7,
+        "uniqueKeys": 3,
+        "repeatedKeys": 4,
+        "retryAttempts": 0,
+        "archiveBodies": 0,
+        "archiveBytes": 0,
+        "peakActiveArchiveBodies": 0,
+        "byStatus": {
+          "200": 7
+        }
+      },
+      "requests": [
+        {
+          "startMs": 0.0,
+          "serverMs": 0.43,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "cc6f33f4b8c06cec3a46267c6c13e424ca8f9fe4b5c9a6f2bfb98e2a38ce8a0c",
+          "status": 200,
+          "purpose": "select",
+          "items": 1
+        },
+        {
+          "startMs": 5.52,
+          "serverMs": 0.27,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "813e16b8d0baf92b1876737230776707f4e940f703f2157eb7ebb1b7c00b0ac4",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 68.05,
+          "serverMs": 0.36,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "813e16b8d0baf92b1876737230776707f4e940f703f2157eb7ebb1b7c00b0ac4",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 102.55,
+          "serverMs": 0.35,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "813e16b8d0baf92b1876737230776707f4e940f703f2157eb7ebb1b7c00b0ac4",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 104.4,
+          "serverMs": 0.29,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "1afc4297415d172f68c421d8f503e8a538f966ca9fcff2b75ad28d45d7ff134a",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 4
+        },
+        {
+          "startMs": 109.27,
+          "serverMs": 0.26,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "813e16b8d0baf92b1876737230776707f4e940f703f2157eb7ebb1b7c00b0ac4",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 110.67,
+          "serverMs": 0.31,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "1afc4297415d172f68c421d8f503e8a538f966ca9fcff2b75ad28d45d7ff134a",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 4
+        }
+      ]
+    },
+    "install/hooks/direct/50": {
+      "trace": {
+        "processMillis": 498.80883300000005,
+        "instructionWalks": {
+          "aggregateGroupsLost": false,
+          "count": 0,
+          "directoryListings": 0,
+          "summedWalkMillis": 0
+        },
+        "rootMillis": 409.291,
+        "startupMillis": 56.766417,
+        "outsideRootAfterStartupMillis": 32.751416000000056,
+        "millisByCategory": {
+          "registry": 5.731900000000017,
+          "git": 0,
+          "acquisition": 2.8429999999999893,
+          "validation": 4.06310000000002,
+          "apply": 124.8571,
+          "preparation": 188.5332,
+          "otherInsideRoot": 83.26269999999998
+        },
+        "overlappingProviderAndOtherPhase": 2.948900000000002,
+        "traceId": "7839c266cac31c0b8571b02cb13f9cd4",
+        "retained": 121,
+        "spanIdsSha256": "4ec7512433d1f2629eba592a2e2c7e929a635d19675529844167b15e0b60c059",
+        "dropped": 0,
+        "droppedAggregates": 0,
+        "summaryOverflow": 0,
+        "unrecognizedSpans": 229
+      },
+      "registry": {
+        "requests": 7,
+        "uniqueKeys": 3,
+        "repeatedKeys": 4,
+        "retryAttempts": 0,
+        "archiveBodies": 0,
+        "archiveBytes": 0,
+        "peakActiveArchiveBodies": 0,
+        "byStatus": {
+          "200": 7
+        }
+      },
+      "requests": [
+        {
+          "startMs": 0.0,
+          "serverMs": 0.49,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "cc6f33f4b8c06cec3a46267c6c13e424ca8f9fe4b5c9a6f2bfb98e2a38ce8a0c",
+          "status": 200,
+          "purpose": "select",
+          "items": 1
+        },
+        {
+          "startMs": 6.17,
+          "serverMs": 0.29,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "813e16b8d0baf92b1876737230776707f4e940f703f2157eb7ebb1b7c00b0ac4",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 94.1,
+          "serverMs": 0.38,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "813e16b8d0baf92b1876737230776707f4e940f703f2157eb7ebb1b7c00b0ac4",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 184.93,
+          "serverMs": 0.38,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "813e16b8d0baf92b1876737230776707f4e940f703f2157eb7ebb1b7c00b0ac4",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 186.84,
+          "serverMs": 0.48,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "b7712b3a54754168dd20a1094e7f54a3b8c265b1098111fc27bf4e1552cc51eb",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 8
+        },
+        {
+          "startMs": 192.01,
+          "serverMs": 0.24,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "813e16b8d0baf92b1876737230776707f4e940f703f2157eb7ebb1b7c00b0ac4",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 1
+        },
+        {
+          "startMs": 193.49,
+          "serverMs": 0.42,
+          "route": "POST /v1/resolutions",
+          "requestKeySha256": "b7712b3a54754168dd20a1094e7f54a3b8c265b1098111fc27bf4e1552cc51eb",
+          "status": 200,
+          "purpose": "authorize-exact",
+          "items": 8
+        }
+      ]
+    }
+  }
+}

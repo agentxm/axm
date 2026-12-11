@@ -7,7 +7,7 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
-import { resolveHostBinaryPath } from "./distribution-targets.js";
+import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
 
 export const specification = defineSpecification({
   requirement: "cli/help/git-hook-workflows",

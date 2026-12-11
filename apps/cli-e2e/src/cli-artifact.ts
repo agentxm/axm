@@ -10,7 +10,7 @@
 
 import { fileURLToPath } from "node:url";
 
-import { resolveHostBinaryPath } from "./distribution-targets.js";
+import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
 
 export interface CliArtifact {
   /** `binary` runs the path directly; `bun-script` runs it under Bun. */

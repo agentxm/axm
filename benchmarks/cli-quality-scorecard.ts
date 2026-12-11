@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { runUnderPty } from "@agentxm/test-support/pty";
-import { resolveBinaryPath } from "../apps/cli-e2e/src/distribution-targets.js";
+import { resolveBinaryPath } from "@agentxm/test-support/distribution-targets";
 import { controlNetwork } from "../scripts/registry-network/control.js";
 import {
   qualityCases,
@@ -29,7 +29,7 @@ import { archiveCache, copy, emptySample, resetForTrial } from "./mixed-workspac
 import { runMixedCli, gitRevision, jsonFile } from "./mixed-workspace-process.js";
 
 const sha = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
-const binary = fs.realpathSync(resolveBinaryPath());
+const binary = fs.realpathSync(resolveBinaryPath(process.env));
 const outputRoot = path.resolve(process.env["AXM_SCORECARD_OUTPUT"] ?? "test-results/cli-quality");
 fs.mkdirSync(outputRoot, { recursive: true });
 const output = fs.mkdtempSync(path.join(outputRoot, "run-"));

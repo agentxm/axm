@@ -1,0 +1,86 @@
+{
+  "observations": {
+    "scope": "network-control",
+    "proxyProfile": "baseline",
+    "wallMs": 9480.181541,
+    "timedMs": 4137.569415999999,
+    "rows": [
+      {
+        "key": "update/current/moderate/50",
+        "n": 3,
+        "medianMs": 942.332042,
+        "minMs": 933.9067080000004,
+        "maxMs": 943.7295830000003,
+        "outcome": "valid"
+      },
+      {
+        "key": "install/hooks/moderate/50",
+        "n": 3,
+        "medianMs": 440.047540999999,
+        "minMs": 434.1858750000001,
+        "maxMs": 443.3676669999995,
+        "outcome": "valid"
+      }
+    ]
+  },
+  "samples": [
+    {
+      "key": "install/hooks/moderate/50",
+      "round": 1,
+      "ms": 434.1858750000001,
+      "status": "valid",
+      "initialState": "e16cacc77e1c62e7c86e40b54255ddb691fd654fe20cae18e796865b15283ef9"
+    },
+    {
+      "key": "update/current/moderate/50",
+      "round": 1,
+      "ms": 942.332042,
+      "status": "valid",
+      "initialState": "e16cacc77e1c62e7c86e40b54255ddb691fd654fe20cae18e796865b15283ef9"
+    },
+    {
+      "key": "install/hooks/moderate/50",
+      "round": 2,
+      "ms": 443.3676669999995,
+      "status": "valid",
+      "initialState": "e16cacc77e1c62e7c86e40b54255ddb691fd654fe20cae18e796865b15283ef9"
+    },
+    {
+      "key": "update/current/moderate/50",
+      "round": 2,
+      "ms": 933.9067080000004,
+      "status": "valid",
+      "initialState": "e16cacc77e1c62e7c86e40b54255ddb691fd654fe20cae18e796865b15283ef9"
+    },
+    {
+      "key": "install/hooks/moderate/50",
+      "round": 3,
+      "ms": 440.047540999999,
+      "status": "valid",
+      "initialState": "e16cacc77e1c62e7c86e40b54255ddb691fd654fe20cae18e796865b15283ef9"
+    },
+    {
+      "key": "update/current/moderate/50",
+      "round": 3,
+      "ms": 943.7295830000003,
+      "status": "valid",
+      "initialState": "e16cacc77e1c62e7c86e40b54255ddb691fd654fe20cae18e796865b15283ef9"
+    }
+  ],
+  "proxy": {
+    "owner": "axm-registry-da37f44765bd25fe4d60",
+    "api": "http://127.0.0.1:51748",
+    "active": true,
+    "profile": "baseline",
+    "registryOrigin": "http://[::1]:51751",
+    "proxy": {
+      "name": "axm-registry-da37f44765bd25fe4d60",
+      "listen": "[::1]:51751",
+      "upstream": "[::1]:51747",
+      "enabled": true,
+      "toxics": []
+    }
+  },
+  "binarySha256": "5df42dae5c7b0e63c68c12b91c31d24697adabdf26822e52c750428461acaa74",
+  "harnessRevision": "6fcf751123d0a3ef0757ec5685e171f2d1d3041a"
+}

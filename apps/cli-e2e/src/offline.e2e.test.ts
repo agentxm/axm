@@ -3,7 +3,7 @@ import * as path from "node:path";
 import { startHttpRegistry } from "@agentxm/client-e2e-utils/http-registry";
 import { publishSkill } from "./test-support/registry-workspace.js";
 import { createBinaryRunner } from "@agentxm/client-e2e-utils";
-import { resolveHostBinaryPath } from "./distribution-targets.js";
+import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
 import { expect, it } from "@effect/vitest";
 import { defineExecutionBinding } from "@agentxm/specification-metadata";
 import {

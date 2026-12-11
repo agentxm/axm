@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { defineExecutionBinding } from "@agentxm/specification-metadata";
 import { createBinaryRunner } from "@agentxm/client-e2e-utils";
-import { resolveHostBinaryPath } from "./distribution-targets.js";
+import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
 import { startHttpRegistry } from "@agentxm/client-e2e-utils/http-registry";
 import { makeEnvironmentProcessFixture } from "./test-support/environment-process-fixture.js";
 import { publishExtension } from "./test-support/registry-workspace.js";

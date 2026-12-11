@@ -25,6 +25,10 @@
       "types": "./src/key-steps.ts",
       "default": "./src/key-steps.ts"
     },
+    "./distribution-targets": {
+      "types": "./src/distribution-targets.ts",
+      "default": "./src/distribution-targets.ts"
+    },
     "./pty": {
       "types": "./src/pty.ts",
       "default": "./src/pty.ts"

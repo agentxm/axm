@@ -10,7 +10,7 @@ import * as Schema from "effect/Schema";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { createBinaryRunner } from "@agentxm/client-e2e-utils";
 import { prepareInventoryFixture } from "@agentxm/test-support/inventory-fixture";
-import { resolveHostBinaryPath } from "./distribution-targets.js";
+import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
 
 export const specification = defineSpecification({
   requirement: "cli/list/ordinary-inventory-latency",

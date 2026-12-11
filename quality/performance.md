@@ -82,6 +82,8 @@ Seq receiver running. For a matched untraced network control, select moderate
 cases and set `AXM_SCORECARD_NETWORK_CONTROL=1`. It runs the identical workload
 through the baseline proxy. Both diagnostic modes write unscored observations.
 
+The [compiled findings report](../benchmarks/evidence/cli-quality/README.md) records the first full scorecard and matched network controls.
+
 The source campaign remains available for historical revision comparisons and
 the compiled network campaign for controlled network experiments.
 [Mixed campaign](../benchmarks/evidence/mixed-workspace/README.md),

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import * as Schema from "effect/Schema";
 import { createBinaryRunner, createTempDir } from "@agentxm/client-e2e-utils";
 import { describe, expect, it } from "vitest";
-import { resolveBinaryPath } from "./distribution-targets.js";
+import { resolveBinaryPath } from "@agentxm/test-support/distribution-targets";
 
 // Every failing invocation owns a fresh diagnostic UUID, independently of tracing.
 // Retain the complete output and label while normalizing only that identity.
@@ -58,7 +58,7 @@ describe("compiled local tracing", () => {
       if (address === null || typeof address === "string")
         throw new Error("Missing local collector");
       const endpoint = `http://127.0.0.1:${address.port}/v1/traces`;
-      const run = createBinaryRunner(resolveBinaryPath());
+      const run = createBinaryRunner(resolveBinaryPath(process.env));
       const environment = {
         AXM_USER_HOME: root.path,
         AXM_TELEMETRY: "0",

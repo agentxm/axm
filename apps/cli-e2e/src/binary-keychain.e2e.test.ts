@@ -3,7 +3,7 @@ import * as path from "node:path";
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "@effect/vitest";
 import { createBinaryRunner, createTempDir, runCommand } from "@agentxm/client-e2e-utils";
-import { resolveBinaryPath } from "./distribution-targets.js";
+import { resolveBinaryPath } from "@agentxm/test-support/distribution-targets";
 import { startDeviceAuthServer } from "@agentxm/test-support/auth-server";
 
 export const executionBinding = {
@@ -72,14 +72,18 @@ describe.skipIf(process.platform !== "darwin")("compiled macOS credential storag
             server.close.pipe(Effect.orDie),
           );
           const signature = yield* Effect.tryPromise(() =>
-            runCommand("/usr/bin/codesign", ["--verify", "--strict", resolveBinaryPath()], {
-              timeout: 15_000,
-            }),
+            runCommand(
+              "/usr/bin/codesign",
+              ["--verify", "--strict", resolveBinaryPath(process.env)],
+              {
+                timeout: 15_000,
+              },
+            ),
           );
           expect(signature.exitCode, signature.stderr).toBe(0);
           const isolatedBinary = path.join(temp.path, "axm-native-smoke");
           yield* Effect.sync(() => {
-            fs.copyFileSync(resolveBinaryPath(), isolatedBinary);
+            fs.copyFileSync(resolveBinaryPath(process.env), isolatedBinary);
             fs.chmodSync(isolatedBinary, 0o755);
           });
           const run = createBinaryRunner(isolatedBinary);

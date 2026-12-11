@@ -214,7 +214,7 @@ export type ConfiguredUpdateFailure =
   | WorkspaceSettingsReadFailure;
 
 interface PlannedUpdate {
-  readonly plans: ReadonlyArray<Plan<InstallStepRequirements>>;
+  readonly steps: ReadonlyArray<PlannedJobStep<InstallStepRequirements>>;
   readonly holdbacks: ReadonlyArray<ReleaseAgeRecord>;
   readonly bypasses: ReadonlyArray<ReleaseAgeBypassRecord>;
 }
@@ -387,7 +387,7 @@ const plannedUpdate = (
   plan: Plan<InstallStepRequirements>,
   resolution?: Pick<PlannedUpdate, "holdbacks" | "bypasses">,
 ): PlannedUpdate => ({
-  plans: [plan],
+  steps: flattenPlanSteps(plan),
   holdbacks: [...(resolution?.holdbacks ?? []), ...(plan.releaseAge?.holdbacks ?? [])],
   bypasses: [...(resolution?.bypasses ?? []), ...(plan.releaseAge?.bypasses ?? [])],
 });
@@ -395,17 +395,6 @@ const plannedUpdate = (
 /** The source provenance an install artifact of `ref` reports, derived from the ref alone. */
 const artifactSourceOf = (ref: ExtensionRef) =>
   ref.type === "skill" ? gitHostedSkillArtifactSource(ref) : undefined;
-
-/** The one-step plan an entry found already current becomes. */
-const settledInstallPlan = (
-  name: string,
-  step: PlannedJobStep<InstallStepRequirements>,
-): Plan<InstallStepRequirements> => ({
-  _tag: "Plan",
-  name: `Keep ${name}`,
-  description: Option.none(),
-  jobs: [{ concurrency: 1, steps: [step] }],
-});
 
 type ConfiguredUpdateResolution<TIntent> =
   | {
@@ -514,40 +503,34 @@ const acceptedFromDeclaredGitSource = (accepted: GitSourceRef, declared: GitSour
   (Option.isNone(declared.subPath) ||
     Option.getOrUndefined(accepted.subPath) === declared.subPath.value);
 
-/**
- * Append warnings to every step a plan will run, so the unit that advances
- * says what held it below the newest release.
- */
+/** Only the selected release contributes warnings, including on a current step. */
 const withStepWarnings = (
-  plan: Plan<InstallStepRequirements>,
+  update: PlannedUpdate,
   warnings: ReadonlyArray<string>,
-): Plan<InstallStepRequirements> => {
-  if (warnings.length === 0) return plan;
+): PlannedUpdate => {
+  if (warnings.length === 0) return update;
   const joined = warnings.join("; ");
   return {
-    ...plan,
-    jobs: plan.jobs.map((job) => ({
-      ...job,
-      steps: job.steps.map((step): PlannedJobStep<InstallStepRequirements> => {
-        if (step.readiness === "error") return step;
-        const execution = mapStepResult(step, (result): JobStepResult =>
-          result.result === "error"
-            ? result
-            : {
-                ...result,
-                warnings: [...(result.warnings ?? []), ...warnings],
-                message: result.message.length === 0 ? joined : `${result.message}; ${joined}`,
-              },
-        );
-        return step.readiness === "warn"
-          ? { ...step, ...execution }
+    ...update,
+    steps: update.steps.map((step) => {
+      if (step.readiness === "error") return step;
+      const execution = mapStepResult(step, (result): JobStepResult =>
+        result.result === "error"
+          ? result
           : {
-              ...step,
-              ...execution,
-              message: step.message === undefined ? joined : `${step.message}; ${joined}`,
-            };
-      }),
-    })),
+              ...result,
+              warnings: [...(result.warnings ?? []), ...warnings],
+              message: result.message.length === 0 ? joined : `${result.message}; ${joined}`,
+            },
+      );
+      return step.readiness === "warn"
+        ? { ...step, ...execution }
+        : {
+            ...step,
+            ...execution,
+            message: step.message === undefined ? joined : `${step.message}; ${joined}`,
+          };
+    }),
   };
 };
 
@@ -876,7 +859,7 @@ const collectResolvedPlan = <TIntent, RResolution, RPlan extends WorkspaceUpdate
     );
   const planned = (resolved: Extract<ConfiguredUpdateResolution<TIntent>, { kind: "selected" }>) =>
     buildPlan(resolved.intent).pipe(
-      Effect.map((plan) => plannedUpdate(withStepWarnings(plan, resolved.warnings), resolved)),
+      Effect.map((plan) => withStepWarnings(plannedUpdate(plan, resolved), resolved.warnings)),
     );
   const settledOrPlanned = (
     resolved: Extract<ConfiguredUpdateResolution<TIntent>, { kind: "selected" }>,
@@ -896,20 +879,20 @@ const collectResolvedPlan = <TIntent, RResolution, RPlan extends WorkspaceUpdate
         entries: [entry.value],
         plan: blockOnFailure(planned(resolved), resolved),
         keep: () =>
-          plannedUpdate(
-            withStepWarnings(
-              settledInstallPlan(
-                name,
+          withStepWarnings(
+            {
+              steps: [
                 buildSettledInstallStep({
                   ref,
                   settled: entry.value,
                   ...(message === undefined ? {} : { message }),
                   ...(source === undefined ? {} : { source }),
                 }),
-              ),
-              resolved.warnings,
-            ),
-            resolved,
+              ],
+              holdbacks: resolved.holdbacks,
+              bypasses: resolved.bypasses,
+            },
+            resolved.warnings,
           ),
       } satisfies CurrentUpdate;
     });
@@ -918,7 +901,7 @@ const collectResolvedPlan = <TIntent, RResolution, RPlan extends WorkspaceUpdate
       Effect.flatMap((resolved): Effect.Effect<UpdateCandidate, ConfiguredUpdateFailure, RPlan> =>
         resolved.kind === "policy_held"
           ? Effect.succeed<PlannedUpdate>({
-              plans: [],
+              steps: [],
               holdbacks: resolved.holdbacks,
               bypasses: [],
             })
@@ -1434,7 +1417,10 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
       },
       candidates: [
         {
-          plans: [...plannedCollections.flatMap((collection) => collection.plans), ...blockPlans],
+          steps: [
+            ...plannedCollections.flatMap((collection) => collection.steps),
+            ...blockPlans.flatMap(flattenPlanSteps),
+          ],
           // A Pack held without a step still contributes its resolution evidence.
           holdbacks: resolvedHoldbacks,
           bypasses: resolvedBypasses,
@@ -1680,11 +1666,9 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
     const alreadyPlanned = candidates.some((candidate) =>
       "entries" in candidate
         ? candidate.entries.some((member) => member.type === node.type && member.name === node.name)
-        : candidate.plans.some((plan) =>
-            flattenPlanSteps(plan).some((step) =>
-              proposedPackageRefs(step).some(
-                (ref) => ref.type === node.type && ref.name === binding.entry.identity.name,
-              ),
+        : candidate.steps.some((step) =>
+            proposedPackageRefs(step).some(
+              (ref) => ref.type === node.type && ref.name === binding.entry.identity.name,
             ),
           ),
     );
@@ -1709,14 +1693,7 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
           standalone: true,
           toStepFailure: conversionForMembers.toStepFailure,
         }).pipe(
-          Effect.map((step) =>
-            plannedUpdate({
-              _tag: "Plan",
-              name: `Update ${node.name}`,
-              description: Option.none(),
-              jobs: [{ concurrency: 1, steps: [step] }],
-            }),
-          ),
+          Effect.map((step): PlannedUpdate => ({ steps: [step], holdbacks: [], bypasses: [] })),
         );
         // A derived member declares nothing of its own, so its install step
         // would find it satisfied without re-declaring any intent.
@@ -1725,17 +1702,17 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
         const source = artifactSourceOf(resolved.ref);
         return {
           entries: [entry.value],
-          keep: () =>
-            plannedUpdate(
-              settledInstallPlan(
-                node.name,
-                buildSettledInstallStep({
-                  ref: resolved.ref,
-                  settled: entry.value,
-                  ...(source === undefined ? {} : { source }),
-                }),
-              ),
-            ),
+          keep: () => ({
+            steps: [
+              buildSettledInstallStep({
+                ref: resolved.ref,
+                settled: entry.value,
+                ...(source === undefined ? {} : { source }),
+              }),
+            ],
+            holdbacks: [],
+            bypasses: [],
+          }),
           plan,
         } satisfies CurrentUpdate;
       }).pipe(
@@ -1767,46 +1744,43 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
   // candidate once, preserving its original position. Only the resulting
   // steps, never the reason for enrollment, decide which writes are atomic.
   const plannedPackages = new Set<string>();
-  const pending = new Map<number, CurrentUpdate>();
   const include = (planned: PlannedUpdate) => {
-    for (const step of planned.plans.flatMap(flattenPlanSteps)) {
+    for (const step of planned.steps) {
       for (const key of retainedPackageKeysForStep(step)) plannedPackages.add(key);
       for (const key of namedPackageKeys(step)) plannedPackages.add(key);
     }
   };
-  for (const [index, candidate] of candidates.entries()) {
-    if ("entries" in candidate) pending.set(index, candidate);
-    else include(candidate);
+  for (const candidate of candidates) {
+    if ("steps" in candidate) include(candidate);
   }
   // Pack eligibility already checks this. A standalone current contributor
   // must still report a malformed instruction region through its planner.
-  const contributor = (candidate: CurrentUpdate) =>
-    !candidate.groupPackages &&
+  const contributor = (candidate: UpdateCandidate) =>
+    "entries" in candidate &&
+    candidate.groupPackages === undefined &&
     candidate.entries.some(({ type }) => type === "rule" || type === "knowledge");
-  const requirePlanner = [...pending.values()].some(contributor) && !(yield* instructionsReady);
-  let previous: number;
+  const requirePlanner = candidates.some(contributor) && !(yield* instructionsReady);
+  let size: number;
   do {
-    previous = pending.size;
-    for (const [index, candidate] of pending) {
+    size = plannedPackages.size;
+    for (const [index, candidate] of candidates.entries()) {
+      if ("steps" in candidate) continue;
       const keys = candidate.groupPackages ?? candidate.entries.map((entry) => entry.packageKey);
       if (
         !(requirePlanner && contributor(candidate)) &&
         !keys.some((key) => plannedPackages.has(key))
       )
         continue;
-      pending.delete(index);
       const planned = yield* candidate.plan;
       candidates[index] = planned;
       include(planned);
     }
-  } while (pending.size < previous);
+  } while (plannedPackages.size > size);
 
   const collections = candidates.map((candidate) =>
     "entries" in candidate ? candidate.keep() : candidate,
   );
-  const finalSteps = collections.flatMap((collection) =>
-    collection.plans.flatMap(flattenPlanSteps),
-  );
+  const finalSteps = collections.flatMap((collection) => collection.steps);
   const holdbacks = normalizeReleaseAgeRecords(
     collections.flatMap((collection) => collection.holdbacks),
   );
@@ -1847,7 +1821,7 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
       args.type,
       releaseAge,
     ),
-    settled: [...pending.values()].flatMap((candidate) => candidate.entries),
+    settled: candidates.flatMap((candidate) => ("entries" in candidate ? candidate.entries : [])),
   } satisfies WorkspaceUpdatePlanResult;
 });
 

@@ -162,7 +162,6 @@ const runNx = (nxArguments: readonly string[]): void => {
   }
 };
 
-const owners = [...new Set([...batches.values()].map((batch) => batch.owner))].sort();
 if (hasSelection) {
   for (const [key, batch] of [...batches].sort(([left], [right]) => left.localeCompare(right))) {
     runNx(["run", key, `--args=${batch.files.join(" ")}`, ...commonArguments]);
@@ -188,12 +187,5 @@ if (hasSelection) {
   }
 }
 
-// The budget binds the complete fast suite; a selected subset always fits.
-if (!hasSelection) {
-  const budget = checkSpecificationBudget(repoRoot, owners);
-  if (budget.kind === "over-budget") {
-    console.error(budget.message);
-    process.exit(1);
-  }
-  console.log(budget.message);
-}
+// Filtered feedback runs retain the selected target's ordinary verdict.
+if (!hasSelection) console.log(checkSpecificationBudget(repoRoot, batches));

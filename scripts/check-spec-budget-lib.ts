@@ -1,75 +1,44 @@
-/**
- * Fast specification suite performance budget.
- *
- * This existing binding sums reported Vitest file times for every specification
- * in the selected owners' JUnit output, including native evidence. It is not
- * elapsed developer feedback time; cached output retains an earlier run's
- * measurements. Revising the binding is a deliberate decision recorded in
- * `docs/architecture/decisions/colocated-specifications.md`, never a
- * drive-by edit.
- */
-
+/** Report the accumulated Vitest specification-file work of a complete test:spec run. */
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { readEvidenceRuns } from "@agentxm/test-reporting/specification-evidence";
 
-/** Maximum sum of reported specification-file seconds under the existing binding. */
-const SPECIFICATION_SUITE_BUDGET_SECONDS = 360;
+const budgetSeconds = 360;
 
-export type BudgetResult =
-  | { readonly kind: "within-budget"; readonly message: string }
-  | { readonly kind: "over-budget"; readonly message: string }
-  | { readonly kind: "no-evidence"; readonly message: string };
-
-const TESTSUITE_PATTERN = /<testsuite\b[^>]*\bname="([^"]*)"[^>]*\btime="([0-9.]+)"/g;
-
-/** Total reported seconds of every `<testsuite>` whose name is a specification file. */
-const readSpecificationSeconds = (junitXml: string): number => {
-  let total = 0;
-  for (const match of junitXml.matchAll(TESTSUITE_PATTERN)) {
-    const [, name, time] = match;
-    if (name === undefined || !name.endsWith(".spec.ts")) continue;
-    const seconds = Number(time);
-    if (Number.isFinite(seconds)) {
-      total += seconds;
-    }
-  }
-  return total;
-};
-
-/**
- * Sums specification time across the JUnit output of every owner suite. A
- * suite without output is missing evidence, never a free pass.
- */
 export const checkSpecificationBudget = (
   repoRoot: string,
-  suites: readonly string[],
-): BudgetResult => {
-  const missing: string[] = [];
+  batches: ReadonlyMap<string, { readonly files: readonly string[] }>,
+) => {
+  const { runs } = readEvidenceRuns(repoRoot);
   let seconds = 0;
-  for (const suite of suites) {
-    const junitPath = path.join(repoRoot, "test-results", suite, "junit.xml");
-    if (!fs.existsSync(junitPath)) {
-      missing.push(junitPath);
-      continue;
+  for (const [task, batch] of batches) {
+    const run = runs.find((r) => r.task && r.task.project + ":" + r.task.target === task);
+    if (!run) throw new Error("Missing specification suite receipt for " + task);
+    const report = path.join(repoRoot, "test-results", run.suite, "junit.xml");
+    if (!fs.existsSync(report)) throw new Error("Missing specification times at " + report);
+    const missing = new Set(batch.files);
+    // Vitest names suites relative to its configured root (the scripts project
+    // runs at scripts/). Account for every selected file exactly once.
+    const xml = fs.readFileSync(report, "utf8");
+    for (const match of xml.matchAll(
+      /<testsuite\b[^>]*\bname="([^"]+\.spec\.ts)"[^>]*\btime="([0-9.]+)"/g,
+    )) {
+      const [, name, time] = match;
+      const files = batch.files.filter((file) => file === name || file.endsWith("/" + name));
+      const file = files[0];
+      if (files.length !== 1 || !file || !missing.delete(file) || !Number.isFinite(Number(time)))
+        throw new Error(
+          "Unexpected or duplicate specification timing for " + name + " in " + report,
+        );
+      seconds += Number(time);
     }
-    seconds += readSpecificationSeconds(fs.readFileSync(junitPath, "utf8"));
+    if (missing.size)
+      throw new Error(
+        "Missing specification times in " + report + " for " + [...missing].join(", "),
+      );
   }
-  if (suites.length === 0 || missing.length > 0) {
-    return {
-      kind: "no-evidence",
-      message: `No specification suite evidence for ${
-        suites.length === 0 ? "any owner project" : missing.join(", ")
-      }; run the suite first.`,
-    };
-  }
-  if (seconds > SPECIFICATION_SUITE_BUDGET_SECONDS) {
-    return {
-      kind: "over-budget",
-      message: `Specification suite reported ${seconds.toFixed(1)}s across ${suites.length} owner(s), over its ${SPECIFICATION_SUITE_BUDGET_SECONDS}s budget. Speed the suite up or revise the recorded budget decision.`,
-    };
-  }
-  return {
-    kind: "within-budget",
-    message: `Specification suite within budget: ${seconds.toFixed(1)}s of ${SPECIFICATION_SUITE_BUDGET_SECONDS}s across ${suites.length} owner(s).`,
-  };
+  if (!batches.size) throw new Error("No specification suites selected for the full budget.");
+  const summary = `Specification files reported ${seconds.toFixed(1)}s across ${batches.size} suites (budget ${budgetSeconds}s).`;
+  if (seconds > budgetSeconds) throw new Error(summary);
+  return summary;
 };

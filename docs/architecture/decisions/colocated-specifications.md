@@ -112,9 +112,15 @@ specifications outside their owner's source root.
   `specification` with a unique identity, a `.test.ts` never does,
   `.e2e.test.ts` lives only in `role:e2e` projects, neither lives in
   `__generated__/`, and symbolic links may not hide them.
-- The fast-suite budget caps specification file time, summed across every
-  owner's JUnit output, at 360 seconds; raising it is a deliberate revision of
-  this record.
+- The unfiltered `test:spec` workflow caps aggregate specification-file work at
+  360 reported seconds across its selected owner targets. Each discovered
+  specification contributes one Vitest file duration, including scripts and
+  the isolated inventory performance suite. The reporting receipt identifies
+  each target's JUnit directory. Missing files or reports leave the budget
+  unverified and fail the workflow. Cached outputs retain their original
+  durations. Measure launch to an actionable failure and a successful rerun
+  separately for developer feedback. Revising the ceiling requires a revision
+  of this decision.
 - The shared contract package is a dependency of every project that owns a
   specification; the contract package itself must not depend on any project
   that owns specifications, or the build graph cycles.

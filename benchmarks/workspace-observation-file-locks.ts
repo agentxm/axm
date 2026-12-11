@@ -2,6 +2,7 @@ import { claimedLookup } from "./workspace-observation-claim-grants.js";
 import type { NativePayloadWitness } from "./workspace-observation-derived-inputs.js";
 import type { FirstWorkContext } from "./workspace-observation-first-receipt.js";
 import type { FirstWorkRow } from "./workspace-observation-first-work.js";
+import { nativeRetirements } from "./workspace-observation-retirements.js";
 
 interface NativeEvent {
   readonly row: FirstWorkRow;
@@ -267,6 +268,7 @@ interface FilePublication {
   readonly operation: string;
   readonly targets: readonly string[];
   readonly fileWriteLock?: string | undefined;
+  readonly retirement?: string | undefined;
   readonly unit?: string | undefined;
   readonly closure?: string | undefined;
 }
@@ -306,7 +308,9 @@ export const journaledPublicationRoutes = (
   events: readonly NativeEvent[],
   writes: readonly FilePublication[],
   lockedLookups: ReadonlyMap<number, string> = new Map(),
+  payloads: readonly NativePayloadWitness[] = [],
 ) => {
+  const retirements = nativeRetirements(writes);
   const journals = new Map<
     string,
     { kind: "file" | "missing"; captured: number; verified?: number; sealed?: number }
@@ -416,8 +420,8 @@ export const journaledPublicationRoutes = (
   }
   // A locked patch selection and a journal action can each confirm the same
   // bytes. Require both native halves, their intervening exact file grant,
-  // and the publication these decisions permitted.
-  const versionChecks = new Map<number, FirstWorkRow>();
+  // and the publication or retirement these decisions permitted.
+  const versionChecks = new Map<number, { previous: FirstWorkRow; cause: string }>();
   const selections = new Map<string, readonly [NativeEvent, NativeEvent]>();
   for (const { leaf, pair, entry } of readableFileVersions(events)) {
     const { row, ordinal } = leaf,
@@ -457,8 +461,7 @@ export const journaledPublicationRoutes = (
       c.snapshotEntry !== entry ||
       c.entryKind !== "file" ||
       prior[1].ordinal >= acquisition.read ||
-      acquisition.admitted >= ordinal ||
-      !publishesFile(writes, c, entry)
+      acquisition.admitted >= ordinal
     )
       continue;
     const journal = journals.get(identity(c)),
@@ -473,6 +476,35 @@ export const journaledPublicationRoutes = (
       previousSeal !== undefined &&
       previousSeal < prior[0].ordinal;
     if (!captured && !rechecked) continue;
+    let cause = "confirmed-the-locked-patch-input-at-its-journal-claim-before-publication";
+    if (!publishesFile(writes, c, entry)) {
+      const retirement = c.retirement && retirements.get(c.retirement);
+      if (
+        !rechecked ||
+        !retirement ||
+        retirement.source !== entry ||
+        retirement.unit !== c.unit ||
+        retirement.closure !== c.closure ||
+        retirement.allocation !== c.mutationIndex ||
+        retirement.rename !== retirement.allocation + 1 ||
+        !pair.every(({ row: part }) => part.context.retirement === c.retirement) ||
+        !payloads.some(
+          (read) =>
+            read.retirement === c.retirement &&
+            read.sequence === retirement.rename &&
+            read.fileLock === c.fileLock &&
+            read.unit === c.unit &&
+            read.closure === c.closure &&
+            read.holder &&
+            !read.unexplained &&
+            read.target === entry &&
+            read.outcome === "present" &&
+            /^(?:promises\.)?readFile(?:Sync)?$/u.test(read.operation),
+        )
+      )
+        continue;
+      cause = "confirmed-the-locked-patch-input-at-its-journal-claim-before-quarantine";
+    }
     selections.delete(held);
     const matches = pair.every(({ row: next }, index) => {
       const before = prior[index]?.row;
@@ -486,14 +518,14 @@ export const journaledPublicationRoutes = (
       );
     });
     if (matches) {
-      versionChecks.set(pair[0].ordinal, prior[0].row);
-      versionChecks.set(pair[1].ordinal, prior[1].row);
+      versionChecks.set(pair[0].ordinal, { previous: prior[0].row, cause });
+      versionChecks.set(pair[1].ordinal, { previous: prior[1].row, cause });
     }
   }
   const used = new Set<string>();
   return (prior: FirstWorkRow, row: FirstWorkRow, ordinal: number) => {
-    if (versionChecks.get(ordinal) === prior)
-      return "confirmed-the-locked-patch-input-at-its-journal-claim-before-publication";
+    const version = versionChecks.get(ordinal);
+    if (version?.previous === prior) return version.cause;
     const a = prior.context,
       b = row.context,
       entry = a.snapshotEntry;

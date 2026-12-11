@@ -1051,6 +1051,7 @@ export const reconcileReads = (
         : {}),
       index,
       ordinal: event.ordinal,
+      retirement: event.spans.find((s) => s.name === "axm.publish.retire-native")?.spanId,
       admission: event.spans.find(
         (item) => item.name === "axm.candidate.admission" && item.candidate,
       )?.spanId,

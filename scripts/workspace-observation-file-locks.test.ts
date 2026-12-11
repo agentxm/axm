@@ -550,8 +550,17 @@ it.each(["capture", "recheck"] as const)(
       { ...lock, operation: "rename", targets: [target + ".tmp.x", target], fileWriteLock },
     ];
     const writes = [...publish("first"), ...publish(lock.fileLock)];
-    const inspect = (rows = events, mutations = writes) => {
-      const classify = journaledPublicationRoutes(rows, mutations, lockedReceiptLookups(rows));
+    const inspect = (
+      rows = events,
+      mutations: Parameters<typeof journaledPublicationRoutes>[1] = writes,
+      reads: Parameters<typeof journaledPublicationRoutes>[3] = [],
+    ) => {
+      const classify = journaledPublicationRoutes(
+        rows,
+        mutations,
+        lockedReceiptLookups(rows),
+        reads,
+      );
       return before.flatMap((item, i) => {
         const next = after[i];
         return next && classify(item.row, next.row, next.ordinal) ? [next.ordinal] : [];
@@ -581,5 +590,55 @@ it.each(["capture", "recheck"] as const)(
         events.map((e) => (e.ordinal === 22 ? { ...e, row: { ...e.row, result: "replaced" } } : e)),
       ),
     ).toEqual([]);
+
+    // The prior publication sealed the rollback copy. A distinct grant may now
+    // retire the file only after its held reread at the actual quarantine rename.
+    const retirement = "withdrawal";
+    const duringRetirement = events.map((e) =>
+      e.ordinal < 19
+        ? e
+        : exercise(e.ordinal, e.row.operation, target, { ...e.row.context, retirement }),
+    );
+    const temporary = "<workspace>/.axm-retired-A";
+    const allocated = { operation: "mkdtemp", retirement, targets: [temporary] };
+    const moved = { ...lock, operation: "rename", targets: [target, temporary + "/entry"] };
+    const mutations = [...publish("first"), allocated, moved];
+    const read = {
+      ...lock,
+      sequence: 3,
+      retirement,
+      target,
+      operation: "readFile",
+      outcome: "present",
+      unexplained: false,
+    };
+    expect(inspect(duringRetirement, mutations, [read])).toEqual(
+      stage === "recheck" ? [22, 23] : [],
+    );
+    if (stage === "capture") return;
+    expect(inspect(duringRetirement, mutations)).toEqual([]);
+    for (const changed of [
+      { sequence: 2 },
+      { retirement: "other" },
+      { fileLock: "other" },
+      { target: parent },
+      { holder: false },
+      { unit: "other" },
+      { closure: "other" },
+      { unexplained: true },
+      { operation: "readdir" },
+      { outcome: "missing" },
+    ])
+      expect(inspect(duringRetirement, mutations, [{ ...read, ...changed }])).toEqual([]);
+    for (const end of [
+      [moved],
+      [allocated],
+      [{ ...allocated, retirement: "other" }, moved],
+      [allocated, { ...moved, targets: [parent, temporary + "/entry"] }],
+      [allocated, { ...moved, targets: [target, temporary + "/neighbor"] }],
+      [allocated, { ...moved, closure: "other" }],
+      [allocated, { operation: "mkdir", targets: [parent] }, moved],
+    ])
+      expect(inspect(duringRetirement, [...publish("first"), ...end], [read])).toEqual([]);
   },
 );

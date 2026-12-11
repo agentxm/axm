@@ -116,6 +116,22 @@ describe("Pack and MCP shared source resolution", () => {
           }
 
           fs.rmSync(manifest);
+          // Whole-directory publication must not reset more restrictive permissions.
+          for (const path of [retained, support, companion]) {
+            const mode = fs.statSync(path).mode & 0o777;
+            const changed = mode ^ 0o040;
+            fs.chmodSync(path, changed);
+            expect(deriveOperationOutcome(yield* applyInstall(named)), path).toBe("failed");
+            expect(fs.statSync(path).mode & 0o777).toBe(changed);
+            expect(fs.existsSync(manifest)).toBe(false);
+            fs.chmodSync(path, mode);
+          }
+          const alias = nodePath.join(created.workspace.root, "personal.txt");
+          fs.linkSync(companion, alias);
+          expect(deriveOperationOutcome(yield* applyInstall(named))).toBe("failed");
+          expect(fs.statSync(companion).ino).toBe(fs.statSync(alias).ino);
+          expect(fs.existsSync(manifest)).toBe(false);
+          fs.unlinkSync(alias);
           fs.writeFileSync(companion, "Edited");
           expect(deriveOperationOutcome(yield* applyInstall(named))).toBe("failed");
           expect(fs.readFileSync(companion, "utf8")).toBe("Edited");

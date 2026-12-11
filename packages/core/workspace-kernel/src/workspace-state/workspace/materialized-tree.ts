@@ -180,11 +180,8 @@ const strictTreeDigest = (
           captured.facts.set(listingKey(relativeDirectory), listedFacts);
         }
         for (const entry of ordered) {
-          if (
-            retained !== undefined &&
-            retained.facts(listingKey(relativeDirectory), entry) === undefined
-          )
-            continue;
+          const survivor = retained?.facts(listingKey(relativeDirectory), entry);
+          if (retained !== undefined && survivor === undefined) continue;
           const relativePath =
             relativeDirectory.length === 0 ? entry : `${relativeDirectory}/${entry}`;
           const problem = materializedPathProblem(entry, relativePath, caseFoldedPaths);
@@ -196,6 +193,14 @@ const strictTreeDigest = (
             .pipe(
               Effect.mapError((cause) => treeError(root, `cannot inspect ${relativePath}`, cause)),
             );
+          // A copy must preserve permissions and cannot reproduce hardlinks.
+          // Omit unsafe matches so the surviving tree cannot have this digest.
+          if (
+            survivor !== undefined &&
+            (survivor.mode !== info.mode ||
+              (info.type !== "Directory" && !Option.contains(survivor.nlink, 1n)))
+          )
+            continue;
           if (info.type === "SymbolicLink") {
             const target = yield* fs
               .readLink(absolutePath)
@@ -208,14 +213,17 @@ const strictTreeDigest = (
               Effect.mapError((cause) => treeError(root, `unsafe symlink: ${relativePath}`, cause)),
             );
             if (captured !== undefined)
-              listedFacts.set(entry, Object.freeze({ kind: "link", target }));
+              listedFacts.set(
+                entry,
+                Object.freeze({ kind: "link", target, mode: info.mode, nlink: info.nlink }),
+              );
             files.push({ kind: "symlink", relativePath, target });
             continue;
           }
           if (captured !== undefined)
             listedFacts.set(
               entry,
-              Object.freeze({ kind: "entry", type: info.type, mode: info.mode }),
+              Object.freeze({ kind: "entry", type: info.type, mode: info.mode, nlink: info.nlink }),
             );
           if (info.type === "Directory") {
             files.push({ kind: "directory", relativePath });
@@ -350,9 +358,11 @@ const strictTreeDigest = (
   });
 
 /** What a strict walk observed of one listed entry, without following it. */
-type WalkedEntryFacts =
-  | { readonly kind: "link"; readonly target: string }
-  | ({ readonly kind: "entry" } & Pick<FileSystem.File.Info, "type" | "mode">);
+type WalkedEntryFacts = Pick<FileSystem.File.Info, "mode" | "nlink"> &
+  (
+    | { readonly kind: "link"; readonly target: string }
+    | { readonly kind: "entry"; readonly type: FileSystem.File.Info["type"] }
+  );
 
 /**
  * One strict walk of a tree as it observed it: each directory's names in
@@ -459,7 +469,7 @@ export const computeMaterializedTreeIntegrityReading = (
     };
   }).pipe((effect) => withWork("axm.hash.materialized-tree", effect));
 
-/** Restrict a previously verified source to the paths remaining in a partial copy. */
+/** Restrict a verified tree to paths safe to replace in a partial copy. */
 export const computeMaterializedTreeIntegrity = (
   root: string,
   retained?: CapturedTreeWalk,

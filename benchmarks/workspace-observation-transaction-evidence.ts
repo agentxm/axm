@@ -439,7 +439,7 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
       ...["unchanged", "replaced", "linked"].map((state) =>
         checks(
           kernel("settlement/publication-verification.test.ts"),
-          `post-publication verification selects the physical file then checks one current entry: ${state}`,
+          `post-publication verification resolves the parent then checks one current entry: ${state}`,
           ...all,
         ),
       ),

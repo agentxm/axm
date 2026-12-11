@@ -67,7 +67,6 @@ import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/
 import type { PackRef } from "@agentxm/extension-model/unstable/extensions/refs/pack";
 import type { ExtensionName, Handle } from "@agentxm/extension-model/unstable/extensions";
 import type { RegistrySource, Source } from "@agentxm/extension-model/unstable/sources/types";
-import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
 import { type VersionRange } from "@agentxm/extension-model/unstable/version-constraints";
 import {
   normalizeReleaseAgeRecords,
@@ -172,7 +171,7 @@ export const discoverPackRefs: (
   ResolveInstallRequirements
 > = Effect.fnUntraced(function* (request: PackSourceRequest) {
   if (request.source.type === "registry") {
-    return [(yield* discoverPackRef(request)).ref];
+    return [(yield* discoverRegistryPack({ ...request, source: request.source })).ref];
   }
   const sources = yield* SourceHostProviders;
   const refs = yield* sources
@@ -402,51 +401,11 @@ export const resolvePackSourceRequest: (
  * unsupported, every configured `file://` registry is consulted in turn, and
  * every probe is recorded so the operator can see what was tried.
  */
-const discoverPackRef: (
-  request: PackSourceRequest,
-) => Effect.Effect<
-  PackDiscovery,
-  OperationRefused | Config.ConfigError,
-  ResolveInstallRequirements
-> = Effect.fnUntraced(function* (request: PackSourceRequest) {
+const discoverRegistryPack = Effect.fnUntraced(function* (
+  request: PackSourceRequest & { readonly source: RegistrySource },
+) {
   const settings = yield* SettingsReader;
   const sources = yield* SourceHostProviders;
-  if (request.source.type !== "registry") {
-    const refs = yield* sources
-      .find(request.source, {
-        names: Option.toArray(request.packName),
-        type: "pack",
-        owner: request.owner,
-        versionRange: request.versionRange,
-      })
-      .pipe(
-        Effect.mapError((cause) =>
-          cause._tag === "ConfigError" ? cause : sourceResolutionRefused(cause),
-        ),
-      );
-    const packs = refs.filter((ref): ref is PackRef => ref.type === "pack");
-    if (packs.length === 0) {
-      return yield* installRefused({
-        category: "not_found",
-        detail: "No pack was found in the source",
-      });
-    }
-    if (packs.length > 1) {
-      return yield* installRefused({
-        category: "usage",
-        detail: `Pack source contains multiple packs: ${packs.map((ref) => ref.pack.name).join(", ")}`,
-        suggestions: [{ description: "Use a source locator that selects one pack package." }],
-      });
-    }
-    const [ref] = packs;
-    if (ref === undefined) {
-      return yield* installRefused({
-        category: "not_found",
-        detail: "No pack was found in the source",
-      });
-    }
-    return { ref, probes: [], sourceLabel: printSourceParams(request.source) };
-  }
   if (Option.isNone(request.owner) || Option.isNone(request.packName)) {
     return yield* installRefused({
       category: "validation",

@@ -20,7 +20,6 @@ import {
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import type * as Config from "effect/Config";
 import * as Option from "effect/Option";
@@ -277,25 +276,6 @@ const combineTypePlans = (
   return plans.reduce((result, plan) => withInstallReleaseAge(result, plan.releaseAge), combined);
 };
 
-/**
- * A refusal the person's own selection caused inside one type's route. The
- * locator offers a source to every installable type and lets the types that
- * find nothing there drop out; a selector that matched nothing, or a missing
- * selector when no prompt can open, is not "nothing here" and must surface.
- * It travels under this tag until the route boundary unwraps it.
- */
-class SelectionRefused extends Data.TaggedError("SelectionRefused")<{
-  readonly failure: InstallSelectionFailure;
-}> {}
-
-const selectFrom = <Ref extends ExtensionRef>(
-  refs: ReadonlyArray<Ref>,
-  selection: InstallSelectionRequest,
-): Effect.Effect<ReadonlyArray<Ref>, SelectionRefused, InstallSelectionInteraction> =>
-  selectInstallRefs(refs, selection).pipe(
-    Effect.mapError((failure) => new SelectionRefused({ failure })),
-  );
-
 const parseSourceInstallRequest = (
   type: SourceInstallType,
   source: string,
@@ -321,10 +301,7 @@ const parseSourceInstallRequest = (
  * route asks the shared selection policy; a locator that named nothing decides
  * across every type at once and hands each type its share.
  */
-type ChooseRefs = <Ref extends ExtensionRef>(
-  refs: ReadonlyArray<Ref>,
-  selection: InstallSelectionRequest,
-) => Effect.Effect<ReadonlyArray<Ref>, SelectionRefused, InstallSelectionInteraction>;
+type ChooseRefs = typeof selectInstallRefs;
 
 /**
  * One type's install opened as far as the source's contents: what it found,
@@ -643,7 +620,7 @@ const settleOpened = (
   choose: ChooseRefs,
 ): Effect.Effect<
   SettledTypeInstall,
-  InstallExtensionsFailure | SelectionRefused,
+  InstallExtensionsFailure,
   PrepareInstallRequirements | InstallSelectionInteraction | BundledAxmSkillAsset
 > => opened.settle(choose);
 
@@ -869,7 +846,7 @@ const settleLocatorInstall = (source: string, request: InstallExtensionsRequest)
         opened,
         (choice) =>
           choice.selection.selectors.length > 0
-            ? settleOpened(choice, selectFrom).pipe(Effect.map(Option.some))
+            ? settleOpened(choice, selectInstallRefs).pipe(Effect.map(Option.some))
             : choice.discovered.some(takes)
               ? settleOpened(choice, (refs) => Effect.succeed(refs.filter(takes))).pipe(
                   Effect.map(Option.some),
@@ -878,10 +855,7 @@ const settleLocatorInstall = (source: string, request: InstallExtensionsRequest)
         { concurrency: 1 },
       );
       return chosen.flatMap((choice) => (Option.isSome(choice) ? [choice.value] : []));
-    }).pipe(
-      Effect.catchTag("SelectionRefused", (refused) => Effect.fail(refused.failure)),
-      Effect.provideService(SourceHostProviders, locatorSources),
-    );
+    }).pipe(Effect.provideService(SourceHostProviders, locatorSources));
     if (settled.length === 0) return yield* nothingInstallable;
     return {
       kind: "locator",
@@ -981,9 +955,7 @@ const selectInstallExtensions: (
     if (type === "locator") return yield* settleLocatorInstall(source, request);
 
     const opened = yield* openTypeChoice(type, source, request);
-    const settled = yield* settleOpened(opened, selectFrom).pipe(
-      Effect.catchTag("SelectionRefused", (refused) => Effect.fail(refused.failure)),
-    );
+    const settled = yield* settleOpened(opened, selectInstallRefs);
     return { kind: "typed", source, settled } satisfies InstallExtensionsSelection;
   },
   withInstallSelectionInteraction,

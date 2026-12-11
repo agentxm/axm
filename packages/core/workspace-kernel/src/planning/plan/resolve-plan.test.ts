@@ -692,6 +692,71 @@ describe("previewOrApply", () => {
       }).pipe(Effect.provide(makeTestContext().layer)),
   );
 
+  it.effect("a grouped preflight observes only missing selected subjects", () =>
+    Effect.gen(function* () {
+      const owner = {
+        extensionType: "rule",
+        name: "review",
+        agentId: "claude-code",
+        outcome: "projected",
+        reasonCode: "planned-native-unit",
+        reason: "Owner preflight",
+      } as const;
+      const plan: Plan = {
+        _tag: "Plan",
+        name: "Group",
+        description: Option.none(),
+        jobs: [
+          {
+            concurrency: 1,
+            steps: [
+              {
+                label: "A shared package",
+                readiness: "ready",
+                subjects: [
+                  { type: "rule", name: "review" },
+                  { type: "mcp-server", name: "office" },
+                ],
+                agentOutcomes: [owner],
+                run: Effect.succeed({ result: "success", message: "applied" }),
+              },
+            ],
+          },
+        ],
+      };
+      const selected: Array<string> = [];
+      const candidate = yield* prepareExecutionCandidate(plan, {
+        configuredAgentOperations: [
+          { extensionType: "rule", name: "review", plannedState: "enabled" },
+          { extensionType: "mcp-server", name: "office", plannedState: "enabled" },
+        ],
+      }).pipe(
+        Effect.provideService(ConfiguredAgentOutcomesProvider, {
+          byExtensionType: {
+            rule: () => Effect.die("A proposed source must not be resolved again"),
+            "mcp-server": (request) => {
+              selected.push(...request.rows.map(({ name }) => name));
+              return Effect.fail(
+                new ConfiguredAgentOutcomesUnavailable({
+                  category: "conflict",
+                  detail: "Cannot observe the selected local connection",
+                }),
+              );
+            },
+          },
+        }),
+      );
+      expect(selected).toEqual(["office"]);
+      expect(candidate.plan.jobs[0]?.steps[0]).toMatchObject({
+        readiness: "error",
+        agentOutcomes: [
+          owner,
+          { name: "office", outcome: "blocked", reasonCode: "native-observation-unavailable" },
+        ],
+      });
+    }).pipe(Effect.provide(makeTestContext().layer)),
+  );
+
   it.effect("blocks a step whose current native observation is unavailable", () => {
     const context = makeTestContext();
     const plan: Plan = {

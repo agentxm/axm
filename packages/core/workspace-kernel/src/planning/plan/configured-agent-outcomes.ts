@@ -45,12 +45,7 @@ const withPlannedAgentOutcomes = <Requirements, Output>(
   jobs: plan.jobs.map((job) => ({
     ...job,
     steps: job.steps.map((step): PlannedJobStep<Requirements, Output> => {
-      const effective = step.agentOutcomes?.length
-        ? step.agentOutcomes
-        : step.artifact?.agentOutcomes?.length
-          ? step.artifact.agentOutcomes
-          : (outcomes.get(step) ?? []);
-      const agentOutcomes = effective.map((outcome): ConfiguredAgentOutcome =>
+      const agentOutcomes = (outcomes.get(step) ?? []).map((outcome): ConfiguredAgentOutcome =>
         step.readiness === "error" && outcome.outcome === "projected"
           ? {
               ...outcome,
@@ -82,39 +77,28 @@ const withExecutedAgentOutcomes = <Output>(
   ...plan,
   jobs: plan.jobs.map((job) => ({
     ...job,
-    steps: job.steps.map((step) => ({
-      ...step,
-      agentOutcomes: outcomes.filter((current) =>
+    steps: job.steps.map((step) => {
+      const agentOutcomes = outcomes.filter((current) =>
         step.agentOutcomes?.some(
           (planned) =>
             planned.extensionType === current.extensionType &&
             planned.name === current.name &&
             planned.agentId === current.agentId,
         ),
-      ),
-      ...(step.result.result === "success" && step.result.artifact !== undefined
-        ? {
-            result: {
-              ...step.result,
-              artifact: {
-                ...step.result.artifact,
-                agentOutcomes:
-                  step.result.artifact.agentOutcomes === undefined ||
-                  step.result.artifact.agentOutcomes.length === 0
-                    ? outcomes.filter((current) =>
-                        step.agentOutcomes?.some(
-                          (planned) =>
-                            planned.extensionType === current.extensionType &&
-                            planned.name === current.name &&
-                            planned.agentId === current.agentId,
-                        ),
-                      )
-                    : step.result.artifact.agentOutcomes,
-              },
-            },
-          }
-        : {}),
-    })),
+      );
+      const result = step.result;
+      if (
+        result.result !== "success" ||
+        result.artifact === undefined ||
+        result.artifact.agentOutcomes?.length
+      )
+        return { ...step, agentOutcomes };
+      return {
+        ...step,
+        agentOutcomes,
+        result: { ...result, artifact: { ...result.artifact, agentOutcomes } },
+      };
+    }),
   })),
 });
 
@@ -130,6 +114,7 @@ const outcomesFor = (
   operation: ConfiguredAgentOperation,
   plannedLocations: ReadonlyArray<NativeLocationOutcome>,
   plannedTargets: ReadonlySet<string>,
+  partial: boolean,
 ): Effect.Effect<ReadonlyArray<ConfiguredAgentOutcome>> => {
   const generic = configuredAgentLifecycleOutcomes({
     type: operation.extensionType,
@@ -167,8 +152,12 @@ const outcomesFor = (
           observed?.nativeLocations.filter((unit) =>
             unit.configuredConsumers.includes(planned.agentId),
           ) ?? [];
-        const nativePlan = plannedLocations.filter((unit) =>
-          unit.configuredConsumers.includes(planned.agentId),
+        // A sibling's preflight describes its own addresses. A missing
+        // subject can use only the units its native observer identified.
+        const nativePlan = plannedLocations.filter(
+          (unit) =>
+            unit.configuredConsumers.includes(planned.agentId) &&
+            (!partial || units.some((observed) => nativeUnitKey(observed) === nativeUnitKey(unit))),
         );
         const writtenUnitKeys = new Set(
           nativePlan
@@ -273,36 +262,51 @@ export const projectConfiguredAgentOutcomes = Effect.fnUntraced(function* <Requi
   const location = yield* WorkspaceLocation;
   const provider = yield* ConfiguredAgentOutcomesProvider;
   const path = yield* Path.Path;
-  const subjectsForStep = (step: PlannedJobStep<Requirements, Output>) =>
-    operations.filter(
-      (operation) =>
-        (originalSteps.length === 1 && originalSteps[0] === step) ||
-        step.subjects?.some(
-          ({ type, name }) => type === operation.extensionType && name === operation.name,
-        ) === true,
-    );
   const projectedOutcomes = new Map(
     yield* Effect.forEach(
       plan.jobs.flatMap((job) => job.steps),
       (step) =>
         Effect.gen(function* () {
-          // Owner plans have already preflighted their proposed sources and
-          // contributor graph. Current-state fallback must not re-resolve those
-          // sources before this plan has acquired and accepted them.
+          // Preflight belongs to the subject that supplied it. A grouped step
+          // may also include selected subjects without their own observations.
           const owned = step.agentOutcomes?.length
             ? step.agentOutcomes
-            : step.artifact?.agentOutcomes;
-          if (owned !== undefined && owned.length > 0) return [step, owned] as const;
+            : (step.artifact?.agentOutcomes ?? []);
+          const partial = owned.length > 0;
+          if (partial && (step.subjects?.length ?? 0) < 2) return [step, owned] as const;
+          const missing = operations.filter(({ extensionType, name }) => {
+            if (!partial && originalSteps.length === 1 && originalSteps[0] === step) return true;
+            return (
+              step.subjects?.some(
+                (subject) =>
+                  subject.type === extensionType &&
+                  subject.name === name &&
+                  subject.unavailable === undefined,
+              ) === true &&
+              !owned.some(
+                (outcome) => outcome.extensionType === extensionType && outcome.name === name,
+              )
+            );
+          });
+          if (!missing.length) return [step, owned] as const;
           const locations = step.artifact?.nativeLocations ?? [];
           const targets = new Set(
             (step.artifact?.targets ?? [])
               .filter((target) => target.change !== "unchanged")
               .map((target) => path.resolve(location.baseDir, target.path)),
           );
-          const outcomes = (yield* Effect.forEach(subjectsForStep(step), (operation) =>
-            outcomesFor(location.scope, provider, configuredAgents, operation, locations, targets),
-          )).flat();
-          return [step, outcomes] as const;
+          const projected = yield* Effect.forEach(missing, (operation) =>
+            outcomesFor(
+              location.scope,
+              provider,
+              configuredAgents,
+              operation,
+              locations,
+              targets,
+              partial,
+            ),
+          );
+          return [step, [...owned, ...projected.flat()]] as const;
         }),
     ),
   );

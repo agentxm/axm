@@ -1,8 +1,10 @@
 import { NativePlatformTest } from "../locations/testing.js";
 import * as nodeFs from "node:fs";
+import { Hash } from "node:crypto";
+import { getDefaultHighWaterMark } from "node:stream";
 import * as os from "node:os";
 import * as nodePath from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
 import { makeWorkspaceFileWriteLocks } from "./file-write-locks.js";
@@ -12,13 +14,16 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
+import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
+import { MaxOpsBeforeYield } from "effect/Scheduler";
 import * as Tracer from "effect/Tracer";
 
 import * as Data from "effect/Data";
 
 import { protectSelectedWorkspaceEntry, protectWorkspacePath } from "./context.js";
 import { moveWorkspaceDirectory } from "./directory-move.js";
+import { observePathState } from "./path-state.js";
 import { createWorkspaceDirectories } from "./runtime-directories.js";
 import {
   rollbackWorkspaceClosure,
@@ -103,6 +108,79 @@ describe("runWorkspaceTransaction", () => {
     nodeFs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  it.effect(
+    "concurrent closures read independently and share one digest for each selected version",
+    () =>
+      withContext(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const file = nodePath.join(canonicalPath, "content.txt");
+          const limit = getDefaultHighWaterMark(false);
+          const first = Buffer.alloc(Math.ceil(limit / 2), 65);
+          const edited = Buffer.alloc(first.length, 66);
+          const large = Buffer.alloc(limit + 1, 67);
+          nodeFs.writeFileSync(file, first);
+          const secondRead = yield* Deferred.make<void>();
+          let reads = 0;
+          const port = {
+            ...fs,
+            readFile: (name: string) =>
+              fs.readFile(name).pipe(
+                Effect.tap(() =>
+                  Effect.gen(function* () {
+                    const arrival = ++reads;
+                    if (arrival === 1) yield* Deferred.await(secondRead);
+                    if (arrival === 2) yield* Deferred.succeed(secondRead, undefined);
+                  }),
+                ),
+              ),
+          };
+          const hashes = yield* Effect.acquireRelease(
+            Effect.sync(() => vi.spyOn(Hash.prototype, "update")),
+            (spy) => Effect.sync(() => spy.mockRestore()),
+          );
+          const matches = (input: unknown, bytes: Buffer) =>
+            input instanceof Uint8Array && bytes.equals(input);
+          const count = (bytes: Buffer) =>
+            hashes.mock.calls.filter(([input]) => matches(input, bytes)).length;
+          const read = observePathState(port, path, file);
+          const parallel = Effect.all(
+            [withWorkspaceClosure("first")(read), withWorkspaceClosure("second")(read)],
+            { concurrency: 2 },
+          ).pipe(Effect.provideService(MaxOpsBeforeYield, 5));
+          yield* runWorkspaceTransaction({
+            workspaceDir,
+            transition: Effect.gen(function* () {
+              const [left, right] = yield* parallel;
+              expect(left).toEqual(right);
+              expect([reads, count(first)]).toEqual([2, 1]);
+              nodeFs.writeFileSync(file, edited);
+              const [changed, confirmed] = yield* parallel;
+              expect(changed).not.toEqual(left);
+              expect(confirmed).toEqual(changed);
+              expect([reads, count(edited)]).toEqual([4, 1]);
+              const other = observePathState({ ...port }, path, file);
+              yield* other;
+              yield* other;
+              expect(count(edited)).toBe(3);
+              nodeFs.writeFileSync(file, large);
+              yield* parallel;
+              expect([reads, count(large)]).toEqual([8, 2]);
+            }),
+            validate: () => Effect.void,
+          });
+          nodeFs.writeFileSync(file, edited);
+          yield* runWorkspaceTransaction({
+            workspaceDir,
+            transition: read,
+            validate: () => Effect.void,
+          });
+          expect([reads, count(edited)]).toEqual([9, 4]);
+        }).pipe(Effect.scoped),
+      ),
+  );
+
   it.effect.each(["empty directory", "dangling symlink"] as const)(
     "a directory move leaves an already occupied %s destination intact",
     (kind) =>
@@ -127,6 +205,98 @@ describe("runWorkspaceTransaction", () => {
           else expect(nodeFs.readlinkSync(destination)).toBe("./missing");
         }),
       ),
+  );
+
+  it.effect.each([
+    "same-length edit",
+    "replacement file",
+    "replacement directory",
+    "redirected link",
+  ] as const)("a directory move rejects a %s after taking its rollback snapshot", (change) =>
+    withContext(
+      Effect.gen(function* () {
+        const file = nodePath.join(canonicalPath, "content.txt");
+        const link = nodePath.join(canonicalPath, "relative");
+        const destination = nodePath.join(tempDir, "authored");
+        nodeFs.symlinkSync("content.txt", link);
+        yield* runWorkspaceTransaction({
+          workspaceDir,
+          targets: [canonicalPath, destination],
+          transition: Effect.gen(function* () {
+            switch (change) {
+              case "same-length edit":
+                nodeFs.writeFileSync(file, "edited\n");
+                break;
+              case "replacement file":
+                nodeFs.renameSync(file, nodePath.join(tempDir, "old-file"));
+                nodeFs.writeFileSync(file, "before\n");
+                break;
+              case "replacement directory": {
+                const original = nodePath.join(tempDir, "old-directory");
+                nodeFs.renameSync(canonicalPath, original);
+                nodeFs.mkdirSync(canonicalPath);
+                for (const name of nodeFs.readdirSync(original))
+                  nodeFs.renameSync(
+                    nodePath.join(original, name),
+                    nodePath.join(canonicalPath, name),
+                  );
+                break;
+              }
+              case "redirected link":
+                nodeFs.unlinkSync(link);
+                nodeFs.symlinkSync("other.txt", link);
+                break;
+            }
+            const refusal = yield* moveWorkspaceDirectory(canonicalPath, destination).pipe(
+              Effect.flip,
+            );
+            expect(refusal).toMatchObject({
+              _tag: "WorkspaceSnapshotError",
+              cause: "directory-move-preimage-changed",
+            });
+            expect(nodeFs.existsSync(destination)).toBe(false);
+            expect(nodeFs.readFileSync(file, "utf8")).toBe(
+              change === "same-length edit" ? "edited\n" : "before\n",
+            );
+            expect(nodeFs.readlinkSync(link)).toBe(
+              change === "redirected link" ? "other.txt" : "content.txt",
+            );
+          }),
+          validate: () => Effect.void,
+        });
+      }),
+    ),
+  );
+
+  it.effect("rollback preserves a moved directory whose bytes changed in place", () =>
+    withContext(
+      Effect.gen(function* () {
+        const destination = nodePath.join(tempDir, "authored");
+        const original = nodeFs.lstatSync(canonicalPath).ino;
+        const result = yield* runWorkspaceTransaction({
+          workspaceDir,
+          targets: [canonicalPath, destination],
+          transition: Effect.gen(function* () {
+            yield* moveWorkspaceDirectory(canonicalPath, destination);
+            nodeFs.writeFileSync(nodePath.join(destination, "content.txt"), "edited\n");
+            return yield* new StepFailure({ category: "test", detail: "rollback" });
+          }),
+          validate: () => Effect.void,
+        }).pipe(Effect.flip);
+        if (!(result instanceof WorkspaceRestorationIncomplete))
+          return expect.unreachable("Expected retained recovery evidence");
+        try {
+          expect(nodeFs.lstatSync(destination).ino).toBe(original);
+          expect(nodeFs.readFileSync(nodePath.join(destination, "content.txt"), "utf8")).toBe(
+            "edited\n",
+          );
+          expect(nodeFs.existsSync(canonicalPath)).toBe(false);
+        } finally {
+          if (result.snapshotDir)
+            nodeFs.rmSync(result.snapshotDir, { recursive: true, force: true });
+        }
+      }),
+    ),
   );
 
   it.effect.each(["closure", "transaction"] as const)(

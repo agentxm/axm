@@ -58,7 +58,7 @@ import type {
 import type { HeldWorkspaceTransition } from "./transition-lock.js";
 import { assertNativeMutationWithin, type NativeAuthorityRootWitness } from "../locations/index.js";
 import { makeBoundaryClaims } from "./boundary-claims.js";
-import { cleanupRetirements, recoveryEntries, makeRetirementFileDigests } from "./retirement.js";
+import { cleanupRetirements, recoveryEntries } from "./retirement.js";
 
 export interface FilesystemTransactionRuntime extends WorkspaceTransactionPaths {
   readonly boundaryClaimsDirectory: string | null | undefined;
@@ -294,7 +294,6 @@ export const runFilesystemTransaction = Effect.fnUntraced(function* <A, E, R>(
             workspaceDir,
             documentPaths: [path.resolve(scope.settingsPath), path.resolve(scope.lockPath)],
             documentBackups: new WeakMap(),
-            retirementDigests: makeRetirementFileDigests(),
             nativeRoot: scope.nativeRoot ?? path.dirname(workspaceDir),
             nativeRoots: scope.nativeRoots ?? [scope.nativeRoot ?? path.dirname(workspaceDir)],
             nativeRootWitnesses: yield* scope.nativeRootWitnesses,

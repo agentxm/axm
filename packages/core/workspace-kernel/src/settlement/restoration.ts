@@ -18,7 +18,6 @@ import { recordFootprint } from "./footprint-recorder.js";
 import { renameProtectedDirectory } from "./directory-move.js";
 import type { WorkspaceTransactionContext } from "./context.js";
 import type { DirectoryMove, Snapshot, TransactionLedger } from "./ledger.js";
-import { observeRetiredEntry } from "./retirement.js";
 import {
   equalPathStates,
   matchesRestorationSource,
@@ -227,7 +226,7 @@ const restoreSnapshot = Effect.fnUntraced(function* (
           cause: "retirement-store-replaced",
         });
       }
-      if (!equalPathStates(yield* observeRetiredEntry(fs, path, original), original.original)) {
+      if (!equalPathStates(yield* observePathState(fs, path, original.backup), original.original)) {
         return yield* new WorkspaceRestorationError({
           target: original.backup,
           step: "foreign-change",

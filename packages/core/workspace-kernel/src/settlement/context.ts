@@ -45,7 +45,6 @@ import {
   observeRollbackPreimage,
   replacePathState,
   type PathState,
-  type ObserveFileDigest,
   type ObservedRegularFile,
 } from "./path-state.js";
 import { isNotFound, isRelativeWithin, type FilePublication } from "@agentxm/host-primitives";
@@ -57,7 +56,6 @@ export interface WorkspaceTransactionContext {
   readonly path: Path.Path;
   readonly workspaceDir: string;
   readonly documentPaths: ReadonlyArray<string>;
-  readonly retirementDigests: ObserveFileDigest;
   /** A closure keeps its own copy; a previously confirmed private copy may supply the unchanged source. */
   readonly documentBackups: WeakMap<
     AdmittedFileContent,
@@ -223,7 +221,6 @@ export const protectTransition = (
   target: string,
   closure: string | undefined,
   options?: {
-    readonly digest?: ObserveFileDigest | undefined;
     readonly proposedEntry?: string | undefined;
     readonly expectedEntry?: Pick<ObservedNativeEntry, "address"> | undefined;
   },
@@ -233,7 +230,6 @@ export const protectTransition = (
 > =>
   Effect.gen(function* () {
     const { fs, path } = context;
-    const digest = options?.digest;
     const relative = path.relative(context.nativeRoot, target);
     const attributes = isRelativeWithin(path, relative)
       ? { "axm.native.workspace-entry": relative }
@@ -279,7 +275,7 @@ export const protectTransition = (
       (snapshot) => snapshot.closure === closure && snapshot.target === normalized,
     );
     const selectedDocument = context.documentPaths.includes(address.lexicalPath);
-    const readPreimage = observeRollbackPreimage(fs, path, normalized, selectedDocument, digest);
+    const readPreimage = observeRollbackPreimage(fs, path, normalized, selectedDocument);
     let rechecked: Option.Option<ProtectObservation> = Option.none();
     if (exact !== undefined) {
       const { state } = yield* readPreimage.pipe(

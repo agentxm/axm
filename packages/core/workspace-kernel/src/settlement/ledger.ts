@@ -11,8 +11,7 @@
  * read or transition it.
  */
 
-import type * as FileSystem from "effect/FileSystem";
-import type { ObserveFileDigest, PathState } from "./path-state.js";
+import type { PathState } from "./path-state.js";
 import type { WorkspaceRecoveryEntry } from "./errors.js";
 
 interface RetiredEntry {
@@ -20,7 +19,6 @@ interface RetiredEntry {
   readonly backup: string;
   readonly original: PathState;
   readonly storeIdentity: string;
-  readonly digests?: { readonly fs: FileSystem.FileSystem; readonly read: ObserveFileDigest };
 }
 
 /** One pre-mutation preimage of a protected path, keyed to its owning closure. */

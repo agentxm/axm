@@ -1,13 +1,16 @@
+import { getDefaultHighWaterMark } from "node:stream";
 import { isLexicallyWithin, type FilePublication } from "@agentxm/host-primitives";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Semaphore from "effect/Semaphore";
 import type * as Path from "effect/Path";
 import type { PlatformError } from "effect/PlatformError";
 import {
   admittedFileContent,
   digestUsingPublication,
   digestPublishedText,
+  makeTransactionObservationTable,
   nativeInode,
   nativeEntryIdentity,
   preimageDigest,
@@ -148,11 +151,43 @@ const unobservable = (root: string): EntryObservation => ({
   bytes: Option.none(),
 });
 
-export type ObserveFileDigest = (
-  file: string,
-  bytes: Uint8Array,
-  compute: Effect.Effect<string>,
-) => Effect.Effect<string>;
+/** Filesystem reads and native identities are always independent. Serialize only
+ * the in-memory byte comparison and digest so simultaneous readers can share it.
+ * All ports in a transaction share one native stream buffer of retention. */
+const fileDigests = makeTransactionObservationTable(() => {
+  const ports = new WeakMap<
+    FileSystem.FileSystem,
+    Map<string, { bytes: Uint8Array; digest: string }>
+  >();
+  let remaining = getDefaultHighWaterMark(false);
+  const serialize = Semaphore.makeUnsafe(1).withPermit;
+  return (
+    fs: FileSystem.FileSystem,
+    identity: string,
+    bytes: Uint8Array,
+    compute: Effect.Effect<string>,
+  ) =>
+    serialize(
+      Effect.gen(function* () {
+        let entries = ports.get(fs);
+        const previous = entries?.get(identity);
+        if (previous && Buffer.compare(previous.bytes, bytes) === 0) return previous.digest;
+        const digest = yield* compute;
+        const added = previous
+          ? bytes.byteLength - previous.bytes.byteLength
+          : bytes.byteLength + Buffer.byteLength(identity);
+        if (added <= remaining) {
+          if (!entries) {
+            entries = new Map();
+            ports.set(fs, entries);
+          }
+          entries.set(identity, { bytes: Uint8Array.from(bytes), digest });
+          remaining -= added;
+        }
+        return digest;
+      }),
+    );
+});
 
 export type ObservedRegularFile = (file: string, bytes: Uint8Array, digest: string) => void;
 
@@ -160,7 +195,6 @@ interface EntryReadOptions {
   readonly regularFile?: ObservedRegularFile | undefined;
   readonly selectedDocument?: boolean;
   readonly publication?: FilePublication;
-  readonly digest?: ObserveFileDigest | undefined;
 }
 
 const observeEntry = Effect.fnUntraced(
@@ -203,10 +237,11 @@ const observeEntry = Effect.fnUntraced(
           typeof intended === "string" ? Buffer.from(intended, "utf8") : intended,
         ) === 0;
       const compute =
-        verified && typeof intended === "string"
-          ? digestPublishedText(fs, target, intended)
-          : (captured?.sha256 ?? digestUsingPublication(fs, target, bytes, preimageDigest(bytes)));
-      const digest = yield* options?.digest?.(target, bytes, compute) ?? compute;
+        captured?.sha256 ?? digestUsingPublication(fs, target, bytes, preimageDigest(bytes));
+      const select = yield* fileDigests;
+      const digest = yield* verified && typeof intended === "string"
+        ? digestPublishedText(fs, target, intended)
+        : (select?.(fs, identity.value, bytes, compute) ?? compute);
       if (info.success.type === "File") options?.regularFile?.(target, bytes, digest);
       const root = `file:${identity.value}:${digest}`;
       return {
@@ -228,7 +263,6 @@ const observeEntry = Effect.fnUntraced(
         path,
         path.join(target, entry),
         options?.regularFile,
-        options?.digest,
       );
       for (const [name, value] of child) state.set(path.join(entry, name), value);
     }
@@ -243,11 +277,10 @@ export const observeRollbackPreimage = (
   path: Path.Path,
   file: string,
   selectedDocument: boolean,
-  digest?: ObserveFileDigest,
 ) =>
   Effect.gen(function* () {
     const confirmed = selectedDocument || (yield* wasReadUnderNativeWriteLock(fs, file));
-    return yield* observeEntry(fs, path, file, everyChild, { selectedDocument: confirmed, digest });
+    return yield* observeEntry(fs, path, file, everyChild, { selectedDocument: confirmed });
   });
 
 export const observePathState = (
@@ -255,9 +288,8 @@ export const observePathState = (
   path: Path.Path,
   target: string,
   regularFile?: ObservedRegularFile,
-  digest?: ObserveFileDigest,
 ): Effect.Effect<PathState> =>
-  observeEntry(fs, path, target, everyChild, { regularFile, digest }).pipe(
+  observeEntry(fs, path, target, everyChild, { regularFile }).pipe(
     Effect.map(({ state }) => state),
   );
 

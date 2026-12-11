@@ -1,5 +1,4 @@
 import { isNotFound } from "@agentxm/host-primitives";
-import { getDefaultHighWaterMark } from "node:stream";
 import { NativeEntryRemoval } from "../locations/index.js";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -32,12 +31,7 @@ import {
 } from "./errors.js";
 import { recordFootprint } from "./footprint-recorder.js";
 import type { Snapshot, TransactionLedger } from "./ledger.js";
-import {
-  equalPathStates,
-  observePathState,
-  observePathStateExcept,
-  type ObserveFileDigest,
-} from "./path-state.js";
+import { equalPathStates, observePathState, observePathStateExcept } from "./path-state.js";
 
 /** Whether an observed root value is an entry of the fresh address kind. */
 const sameEntryKind = (root: string | undefined, kind: NativeEntryAddress["kind"]): boolean => {
@@ -59,27 +53,6 @@ const settle = (
   protectedLedger: TransactionLedger,
 ): readonly [Exit.Exit<void, WorkspaceSnapshotError>, TransactionLedger] =>
   Exit.isSuccess(exit) ? [Exit.void, exit.value] : [Exit.failCause(exit.cause), protectedLedger];
-
-/** One transaction retains up to one native stream buffer of bytes for exact
- * comparison across independent reads of its retired files. */
-export const makeRetirementFileDigests = (): ObserveFileDigest => {
-  const retained = new Map<string, { readonly bytes: Uint8Array; readonly digest: string }>();
-  let remaining = getDefaultHighWaterMark(false);
-  return (file, bytes, compute) =>
-    Effect.gen(function* () {
-      const previous = retained.get(file);
-      if (previous !== undefined) {
-        return Buffer.compare(previous.bytes, bytes) === 0 ? previous.digest : yield* compute;
-      }
-      const digest = yield* compute;
-      const weight = bytes.byteLength + Buffer.byteLength(file);
-      if (weight <= remaining) {
-        retained.set(file, { bytes: Uint8Array.from(bytes), digest });
-        remaining -= weight;
-      }
-      return digest;
-    });
-};
 
 /** Select an optional removal once. A transaction authorizes this proposal and
  * independently verifies the same physical entry after taking its lease. Return
@@ -162,7 +135,6 @@ export const retireWorkspacePath = Effect.fn("axm.publish.retire-native")(functi
     return;
   }
   const context = current.value;
-  const digest = context.fs === fs ? context.retirementDigests : undefined;
   const retire = (ledger: TransactionLedger, observed: Option.Option<ProtectObservation>) =>
     Effect.gen(function* () {
       const selected = yield* assertNativeMutationWithinRoots(
@@ -237,7 +209,7 @@ export const retireWorkspacePath = Effect.fn("axm.publish.retire-native")(functi
       const { original, anchor } = yield* Effect.gen(function* () {
         const original = Option.isSome(reused)
           ? new Map(actual)
-          : yield* observePathState(fs, path, address.entryPath, undefined, digest);
+          : yield* observePathState(fs, path, address.entryPath);
         if (options?.emptyOnly === true && (address.kind !== "directory" || original.size !== 1))
           return yield* new WorkspaceSnapshotError({
             target,
@@ -304,7 +276,7 @@ export const retireWorkspacePath = Effect.fn("axm.publish.retire-native")(functi
           (preview !== undefined && !sameObservedNativeEntry(preview, fresh)) ||
           fresh.address.entryPath !== address.entryPath ||
           !equalPathStates(
-            yield* observePathState(fs, path, address.entryPath, undefined, digest).pipe(
+            yield* observePathState(fs, path, address.entryPath).pipe(
               Effect.withSpan("axm.publish.verify-before-quarantine"),
             ),
             original,
@@ -330,7 +302,6 @@ export const retireWorkspacePath = Effect.fn("axm.publish.retire-native")(functi
                     backup,
                     original,
                     storeIdentity,
-                    ...(digest === undefined ? {} : { digests: { fs, read: digest } }),
                   },
                 ],
               }
@@ -349,7 +320,6 @@ export const retireWorkspacePath = Effect.fn("axm.publish.retire-native")(functi
   const retired = yield* modifyTransactionLedger(context.ledger, (ledger) =>
     Effect.gen(function* () {
       const protection = yield* protectTransition(context, ledger, target, closure, {
-        digest,
         expectedEntry: preview,
         proposedEntry: selectedWorkspaceEntryPath(context, target, options?.selected),
       }).pipe(Effect.withSpan("axm.publish.snapshot"));
@@ -362,22 +332,6 @@ export const retireWorkspacePath = Effect.fn("axm.publish.retire-native")(functi
   yield* retired;
   yield* recordFootprint({ path: target, change: "removed" });
 }, Effect.uninterruptible);
-
-/** Rename preserves each relative spelling. Reopen every member, and use its
- * original SHA only if the actual bytes still match on the admitting port. */
-export const observeRetiredEntry = (
-  fs: FileSystem.FileSystem,
-  path: Path.Path,
-  entry: NonNullable<Snapshot["retirements"]>[number],
-) => {
-  const digests = entry.digests;
-  const read: ObserveFileDigest | undefined =
-    digests?.fs === fs
-      ? (file, bytes, compute) =>
-          digests.read(path.join(entry.target, path.relative(entry.backup, file)), bytes, compute)
-      : undefined;
-  return observePathState(fs, path, entry.backup, undefined, read);
-};
 
 /** Cleanup is part of settlement; a modified retained original is preserved. */
 export const cleanupRetirements = (
@@ -411,7 +365,7 @@ export const cleanupRetirements = (
             retained: [store],
           });
         }
-        const state = yield* observeRetiredEntry(fs, path, entry);
+        const state = yield* observePathState(fs, path, entry.backup);
         if (state.get("") !== "absent" && !equalPathStates(state, entry.original)) {
           return yield* new WorkspaceRestorationError({
             target: entry.backup,

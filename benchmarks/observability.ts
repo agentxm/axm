@@ -8,7 +8,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import {
   inspectLocalTrace,
-  TraceReceiptSchema,
+  readCompletedTraceReceipt,
   traceRetrievalPlan,
   decodeTraceRetrieval,
   type TraceReceipt,
@@ -1282,7 +1282,9 @@ export const runObservabilityBenchmark = (repoRoot: string) =>
             let trace: ObservationSample["trace"];
             if (traceEnabled) {
               const receiptInput = yield* readJson(receiptPath);
-              const receipt = yield* Schema.decodeUnknownEffect(TraceReceiptSchema)(receiptInput);
+              const receipt = yield* readCompletedTraceReceipt(receiptInput).pipe(
+                Effect.mapError((error) => fail("trace-producer-incomplete", error.message)),
+              );
               if (
                 receipt.commandRoute !== (scenario.command || "root") ||
                 receipt.mode !== mode ||
@@ -1301,19 +1303,6 @@ export const runObservabilityBenchmark = (repoRoot: string) =>
                 return yield* fail(
                   "trace-build-provenance",
                   "The completed receipt does not match the compiled binary's source manifest.",
-                );
-              if (
-                !receipt.producerComplete ||
-                receipt.timings === null ||
-                receipt.droppedSpanCount !== 0 ||
-                receipt.droppedAggregateEventCount !== 0 ||
-                receipt.unrecognizedSpanCount !== 0 ||
-                receipt.unrecognizedAttributeCount !== 0 ||
-                receipt.summaryOverflowCount !== 0
-              )
-                return yield* fail(
-                  "trace-producer-incomplete",
-                  "Producer accounting did not complete without loss, unknown data or overflow.",
                 );
               const shutdownUpperBound =
                 result.durationMs - receipt.timings.runtimeElapsedAtExecutionEndMillis;

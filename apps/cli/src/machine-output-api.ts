@@ -16,6 +16,8 @@ export {
 } from "./cli-runtime/local-trace-receipt.js";
 export {
   inspectLocalTrace,
+  readCompletedTraceReceipt,
+  readTraceTimeline,
   traceRetrievalPlan,
   decodeTraceRetrieval,
   traceRetrievalColumns,

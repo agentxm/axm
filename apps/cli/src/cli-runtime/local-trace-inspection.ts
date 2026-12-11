@@ -18,6 +18,7 @@ import {
   traceSpanIdsSha256,
   traceAggregateEventsSha256,
   type TraceAggregateAttributes,
+  type TraceReceipt,
 } from "./local-trace-receipt.js";
 
 const count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
@@ -132,6 +133,7 @@ const projectionRowSchema = Schema.Tuple([
   Schema.Unknown,
   Schema.Unknown,
   Schema.Unknown,
+  Schema.optionalKey(Schema.NullOr(Schema.Number)),
 ]);
 const projectionSchema = Schema.Struct({
   Columns: Schema.Array(Schema.String),
@@ -164,6 +166,7 @@ export const traceRetrievalPlan = Effect.fnUntraced(function* (receiptInput: unk
         `--id=${receipt.traceId}`,
         "--json",
         "--logs",
+        "--column=@Start",
         ...traceRetrievalColumns.map((column) => `--column=${column}`),
       ],
     } as const;
@@ -172,7 +175,7 @@ export const traceRetrievalPlan = Effect.fnUntraced(function* (receiptInput: unk
     "select @TraceId as traceId, @SpanId as spanId, @ParentId as parentSpanId, " +
     "Has(@Start) as isSpan, @Message as message, TotalMilliseconds(@Elapsed) as elapsedMs, " +
     traceRetrievalColumns.map((column, index) => `${column} as c${index}`).join(", ") +
-    ` from stream where @TraceId = '${receipt.traceId}' limit ${eventLimit}`;
+    `, @Start as startTicks from stream where @TraceId = '${receipt.traceId}' limit ${eventLimit}`;
   return {
     format: "rows",
     eventLimit,
@@ -219,7 +222,13 @@ export const decodeTraceRetrieval = Effect.fnUntraced(function* (
       code: "retrieval-incomplete",
       message: "The bounded Seq projection did not establish complete retrieval.",
     });
-  if (JSON.stringify(result.Columns) !== JSON.stringify(projectionColumns)) return yield* invalid();
+  // Earlier saved projections omit the optional start time.
+  const timed = result.Columns.at(-1) === "startTicks";
+  if (
+    JSON.stringify(result.Columns) !==
+    JSON.stringify(timed ? [...projectionColumns, "startTicks"] : projectionColumns)
+  )
+    return yield* invalid();
   const spans = new Map<string, ProjectedSpan>();
   const logs: ProjectedLog[] = [];
   for (const rowInput of result.Rows) {
@@ -235,6 +244,8 @@ export const decodeTraceRetrieval = Effect.fnUntraced(function* (
     const columns = Object.fromEntries(
       traceRetrievalColumns.map((column, index) => [column, projected[index]]),
     );
+    if (projected.length !== traceRetrievalColumns.length + Number(timed)) return yield* invalid();
+    if (timed) columns["@Start"] = projected.at(-1);
     if (!isSpan) {
       if (parentSpanId !== null || elapsedMs !== null) return yield* invalid();
       logs.push({ type: "log", spanId, message, columns });
@@ -426,15 +437,11 @@ const workFields = [
   "deniedItems",
 ] as const;
 
-/** Verify complete invocation evidence before optionally selecting a presentation subtree. */
-export const inspectLocalTrace = Effect.fnUntraced(function* (
+/** Status-only receipts cannot identify a delivery. Timing may inspect retained
+ * spans from a completed producer that also reported loss. */
+export const readCompletedTraceReceipt = Effect.fnUntraced(function* (
   receiptInput: unknown,
-  treeInput: unknown,
-  options: {
-    readonly expected?: unknown;
-    readonly spanId?: string;
-    readonly maxNodes?: number;
-  } = {},
+  allowProducerLoss = false,
 ) {
   const receipt = yield* Schema.decodeUnknownEffect(TraceReceiptDocumentSchema)(receiptInput).pipe(
     Effect.mapError(invalid),
@@ -461,17 +468,25 @@ export const inspectLocalTrace = Effect.fnUntraced(function* (
       code: "producer-incomplete",
       message: "The producer has not completed its accounting.",
     });
-  if (
+  const producerLoss =
     receipt.droppedSpanCount !== 0 ||
     receipt.droppedAggregateEventCount !== 0 ||
     receipt.unrecognizedSpanCount !== 0 ||
     receipt.unrecognizedAttributeCount !== 0 ||
-    receipt.summaryOverflowCount !== 0
-  )
+    receipt.summaryOverflowCount !== 0;
+  if (producerLoss && !allowProducerLoss)
     return yield* new TraceEvidenceFailure({
       code: "producer-loss",
       message: "The producer reported dropped, unrecognized, or unaccounted work.",
     });
+  return { ...receipt, timings: receipt.timings, producerLoss };
+});
+
+const readRetainedSpans = Effect.fnUntraced(function* (
+  receipt: TraceReceipt,
+  treeInput: unknown,
+  maxNodes = 100_000,
+) {
   const tree = yield* Schema.decodeUnknownEffect(treeSchema)(treeInput).pipe(
     Effect.mapError(invalid),
   );
@@ -485,7 +500,6 @@ export const inspectLocalTrace = Effect.fnUntraced(function* (
       code: "identity-mismatch",
       message: "Trace identity does not match the producer receipt.",
     });
-  const maxNodes = options.maxNodes ?? 100_000;
   if (!Number.isSafeInteger(maxNodes) || maxNodes < 1 || maxNodes > 100_000)
     return yield* invalid();
   const spans = new Map<string, Span>();
@@ -596,6 +610,13 @@ export const inspectLocalTrace = Effect.fnUntraced(function* (
       });
   }
 
+  return { spans, root, aggregates, logCount };
+});
+
+const readWorkSummaries = Effect.fnUntraced(function* (
+  receipt: TraceReceipt,
+  { spans, root, aggregates }: Effect.Success<ReturnType<typeof readRetainedSpans>>,
+) {
   const work: Array<TraceWorkSummary> = [];
   const groups = new Set<string>();
   const invalidSummary = () =>
@@ -711,6 +732,52 @@ export const inspectLocalTrace = Effect.fnUntraced(function* (
       message: "The received aggregate facts do not match the completed producer receipt.",
     });
 
+  return work;
+});
+
+/** Retained intervals can still explain elapsed time when aggregate work is unknown. */
+export const readTraceTimeline = Effect.fnUntraced(function* (
+  receiptInput: unknown,
+  tree: unknown,
+) {
+  const receipt = yield* readCompletedTraceReceipt(receiptInput, true);
+  const retained = yield* readRetainedSpans(receipt, tree);
+  const spans = [];
+  for (const span of retained.spans.values()) {
+    const ticks = span.resource["@Start"];
+    if (typeof ticks !== "number" || !Number.isFinite(ticks)) return yield* invalid();
+    const phase = span.attributes.get("axm.operation.phase");
+    spans.push({
+      id: span.id,
+      name: span.name,
+      startTicks: ticks,
+      elapsedMs: span.elapsedMs,
+      phase: typeof phase === "string" ? phase : null,
+    });
+  }
+  const summaries = receipt.producerLoss
+    ? { status: "producer-loss" as const, work: null }
+    : yield* readWorkSummaries(receipt, retained).pipe(
+        Effect.map((work) => ({ status: "verified" as const, work })),
+        Effect.catch((failure) => Effect.succeed({ status: failure.code, work: null })),
+      );
+  return { receipt, spans, summaries };
+});
+
+/** Verify complete invocation evidence before optionally selecting a presentation subtree. */
+export const inspectLocalTrace = Effect.fnUntraced(function* (
+  receiptInput: unknown,
+  treeInput: unknown,
+  options: {
+    readonly expected?: unknown;
+    readonly spanId?: string;
+    readonly maxNodes?: number;
+  } = {},
+) {
+  const receipt = yield* readCompletedTraceReceipt(receiptInput);
+  const retained = yield* readRetainedSpans(receipt, treeInput, options.maxNodes);
+  const { spans, root, aggregates, logCount } = retained;
+  const work = yield* readWorkSummaries(receipt, retained);
   if (options.expected !== undefined) {
     const observedRoutes = new Set(
       [...spans.values()].flatMap((span) => {

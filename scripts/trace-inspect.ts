@@ -5,6 +5,7 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   inspectLocalTrace,
+  readCompletedTraceReceipt,
   traceRetrievalPlan,
   decodeTraceRetrieval,
   TraceEvidenceFailure,
@@ -224,17 +225,7 @@ export const runTraceInspection = Effect.fnUntraced(function* (
   );
   // Producer evidence can already disqualify a capture. Preserve that diagnosis
   // even when no trace reached Seq; the inspector owns the failure classification.
-  if (
-    "captureState" in receipt ||
-    !receipt.producerComplete ||
-    receipt.timings === null ||
-    receipt.droppedSpanCount !== 0 ||
-    receipt.droppedAggregateEventCount !== 0 ||
-    receipt.unrecognizedSpanCount !== 0 ||
-    receipt.unrecognizedAttributeCount !== 0 ||
-    receipt.summaryOverflowCount !== 0
-  )
-    return yield* inspectLocalTrace(receipt, undefined);
+  yield* readCompletedTraceReceipt(receipt);
   const retrieval = yield* traceRetrievalPlan(receipt);
   const expected = values.expect === undefined ? undefined : yield* readJson(values.expect);
   const fs = yield* FileSystem.FileSystem;

@@ -4,6 +4,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import {
   inspectLocalTrace,
+  readTraceTimeline,
   traceRetrievalPlan,
   decodeTraceRetrieval,
 } from "../machine-output-api.js";
@@ -65,7 +66,7 @@ const span = (
   ...(parent === undefined ? {} : { parentSpanId: parent }),
   message: name,
   elapsedMs: 10,
-  columns: { "@Properties": properties, ...resources },
+  columns: { "@Start": 10_000, "@Properties": properties, ...resources },
   children,
 });
 const aggregate = (
@@ -264,6 +265,7 @@ describe("local trace evidence inspection", () => {
           "c6",
           "c7",
         ];
+        columns.push("startTicks");
         const rows = ids.map((id) => [
           traceId,
           id,
@@ -273,11 +275,13 @@ describe("local trace evidence inspection", () => {
           10,
           id === rootId ? { "axm.command.route": "list", private: "PRIVATE" } : {},
           ...Object.values(resources),
+          10000,
         ]);
         const decoded = yield* decodeTraceRetrieval(large, { Columns: columns, Rows: rows });
         const report = yield* inspectLocalTrace(large, decoded, {
           expected: { spans: [{ name: "axm.archive.extraction", count: spanCount - 1 }] },
         });
+        expect((yield* readTraceTimeline(large, decoded)).spans).toHaveLength(spanCount);
         expect(report.evidence.retainedSpanCount).toBe(spanCount);
         expect(report.evidence.expectations).toBe("verified");
         expect(JSON.stringify(report)).not.toContain("PRIVATE");
@@ -289,6 +293,9 @@ describe("local trace evidence inspection", () => {
         const missing = yield* decodeTraceRetrieval(large, {
           Columns: columns,
           Rows: rows.slice(0, -1),
+        });
+        expect(yield* Effect.flip(readTraceTimeline(large, missing))).toMatchObject({
+          code: "identity-mismatch",
         });
         expect(yield* Effect.flip(inspectLocalTrace(large, missing))).toMatchObject({
           code: "identity-mismatch",
@@ -564,9 +571,33 @@ describe("local trace evidence inspection", () => {
     }),
   );
 
+  it.effect(
+    "keeps verified intervals when work summaries are missing or the producer lost work",
+    () =>
+      Effect.gen(function* () {
+        const { receipt, tree, operation } = fixture();
+        expect((yield* readTraceTimeline(receipt, tree)).summaries.status).toBe("verified");
+        operation.children.pop();
+        for (const [source, status] of [
+          [receipt, "identity-mismatch"],
+          [{ ...receipt, summaryOverflowCount: 1 }, "producer-loss"],
+        ] as const) {
+          const timeline = yield* readTraceTimeline(source, tree);
+          expect(timeline.spans).toHaveLength(3);
+          expect(timeline.summaries).toEqual({ status, work: null });
+          expect(yield* Effect.flip(inspectLocalTrace(source, tree))).toMatchObject({
+            code: status,
+          });
+        }
+      }),
+  );
+
   it.effect("rejects receiver truncation, wrong trace identity, and a missing aggregate", () =>
     Effect.gen(function* () {
       const { tree, receipt, operation } = fixture();
+      expect(
+        yield* Effect.flip(readTraceTimeline(receipt, { ...tree, traceId: "f".repeat(32) })),
+      ).toMatchObject({ code: "identity-mismatch" });
       expect(
         yield* Effect.flip(inspectLocalTrace(receipt, { ...tree, complete: false })),
       ).toMatchObject({ code: "retrieval-incomplete" });
@@ -694,6 +725,9 @@ describe("local trace evidence inspection", () => {
     Effect.gen(function* () {
       const { tree, receipt, operation, logs, attest } = fixture();
       tree.root.children.push(operation);
+      expect(
+        yield* Effect.flip(readTraceTimeline({ ...receipt, summaryOverflowCount: 1 }, tree)),
+      ).toMatchObject({ code: "duplicate-span" });
       expect(yield* Effect.flip(inspectLocalTrace(receipt, tree))).toMatchObject({
         code: "duplicate-span",
       });

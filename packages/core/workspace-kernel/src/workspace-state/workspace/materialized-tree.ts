@@ -111,11 +111,6 @@ type MaterializedEntry =
   | { readonly kind: "directory"; readonly relativePath: string }
   | { readonly kind: "symlink"; readonly relativePath: string; readonly target: string };
 
-export interface MaterializedTreeIntegrityOptions {
-  /** Include one file or link in the digest. Directories are always traversed. */
-  readonly includeFile?: (relativePath: string) => boolean;
-}
-
 /** One walked entry with the payload bytes its package content frame carries. */
 interface PackageContentEntry {
   /** `directory`, `symlink`, or `file:<executable bits>`. */
@@ -134,7 +129,7 @@ interface PackageContentEntry {
  */
 const strictTreeDigest = (
   root: string,
-  options: MaterializedTreeIntegrityOptions,
+  retained: CapturedTreeWalk | undefined,
   retainPayloads: boolean,
   retainText?: ReadonlySet<string>,
   captureWalk?: boolean,
@@ -185,6 +180,11 @@ const strictTreeDigest = (
           captured.facts.set(listingKey(relativeDirectory), listedFacts);
         }
         for (const entry of ordered) {
+          if (
+            retained !== undefined &&
+            retained.facts(listingKey(relativeDirectory), entry) === undefined
+          )
+            continue;
           const relativePath =
             relativeDirectory.length === 0 ? entry : `${relativeDirectory}/${entry}`;
           const problem = materializedPathProblem(entry, relativePath, caseFoldedPaths);
@@ -209,8 +209,7 @@ const strictTreeDigest = (
             );
             if (captured !== undefined)
               listedFacts.set(entry, Object.freeze({ kind: "link", target }));
-            if (options.includeFile?.(relativePath) !== false)
-              files.push({ kind: "symlink", relativePath, target });
+            files.push({ kind: "symlink", relativePath, target });
             continue;
           }
           if (captured !== undefined)
@@ -222,14 +221,12 @@ const strictTreeDigest = (
             files.push({ kind: "directory", relativePath });
             yield* walk(absolutePath, relativePath);
           } else if (info.type === "File") {
-            if (options.includeFile?.(relativePath) !== false) {
-              files.push({
-                kind: "file",
-                relativePath,
-                absolutePath,
-                executable: info.mode & 0o111,
-              });
-            }
+            files.push({
+              kind: "file",
+              relativePath,
+              absolutePath,
+              executable: info.mode & 0o111,
+            });
           } else {
             return yield* treeError(root, `unsupported filesystem entry: ${relativePath}`);
           }
@@ -383,7 +380,7 @@ export const computeMaterializedTreeIntegrityWalking = (
   MaterializedTreeInvalid,
   FileSystem.FileSystem | Path.Path
 > =>
-  strictTreeDigest(root, {}, false, undefined, true, true).pipe(
+  strictTreeDigest(root, undefined, false, undefined, true, true).pipe(
     Effect.map(({ integrity, walk }) => ({ integrity, walk: Option.fromUndefinedOr(walk) })),
     (effect) => withWork("axm.hash.materialized-tree", effect),
   );
@@ -427,7 +424,7 @@ export const computeMaterializedTreeIntegrityReading = (
     const wholePackage = readPaths === "package-content";
     const walked = yield* strictTreeDigest(
       root,
-      {},
+      undefined,
       wholePackage,
       wholePackage ? undefined : new Set(readPaths),
       false,
@@ -462,11 +459,12 @@ export const computeMaterializedTreeIntegrityReading = (
     };
   }).pipe((effect) => withWork("axm.hash.materialized-tree", effect));
 
+/** Restrict a previously verified source to the paths remaining in a partial copy. */
 export const computeMaterializedTreeIntegrity = (
   root: string,
-  options: MaterializedTreeIntegrityOptions = {},
+  retained?: CapturedTreeWalk,
 ): Effect.Effect<TreeIntegrity, MaterializedTreeInvalid, FileSystem.FileSystem | Path.Path> =>
-  strictTreeDigest(root, options, false).pipe(
+  strictTreeDigest(root, retained, false).pipe(
     Effect.map(({ integrity }) => integrity),
     (effect) => withWork("axm.hash.materialized-tree", effect),
   );
@@ -534,8 +532,8 @@ export const computeMaterializedTreeDigests = (
   FileSystem.FileSystem | Path.Path
 > =>
   Effect.gen(function* () {
-    const walked = yield* strictTreeDigest(root, {}, true, undefined, false, true).pipe((effect) =>
-      withWork("axm.hash.materialized-tree", effect),
+    const walked = yield* strictTreeDigest(root, undefined, true, undefined, false, true).pipe(
+      (effect) => withWork("axm.hash.materialized-tree", effect),
     );
     return {
       treeIntegrity: walked.integrity,
@@ -564,8 +562,8 @@ export const computeMaterializedTreeDigestsMatching = (
   FileSystem.FileSystem | Path.Path
 > =>
   Effect.gen(function* () {
-    const walked = yield* strictTreeDigest(root, {}, frame, undefined, false, true).pipe((effect) =>
-      withWork("axm.hash.materialized-tree", effect),
+    const walked = yield* strictTreeDigest(root, undefined, frame, undefined, false, true).pipe(
+      (effect) => withWork("axm.hash.materialized-tree", effect),
     );
     return {
       treeIntegrity: walked.integrity,

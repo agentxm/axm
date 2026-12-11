@@ -71,6 +71,8 @@ describe("Pack and MCP shared source resolution", () => {
       }),
     );
 
+    fs.mkdirSync(nodePath.join(source, "support"));
+    fs.writeFileSync(nodePath.join(source, "support", "companion.txt"), "Accepted companion");
     return created.workspace
       .provide(
         Effect.gen(function* () {
@@ -86,6 +88,47 @@ describe("Pack and MCP shared source resolution", () => {
           expect(JSON.stringify(readSettings(created.workspace))).toContain(
             "fixtures/local-server",
           );
+
+          const named = installRequest({
+            type: "mcp-server",
+            subject: { kind: "source", source },
+            names: ["local-server"],
+          });
+          const retained = nodePath.join(
+            created.workspace.root,
+            "agent_extensions/_local/project/fixtures/local-server",
+          );
+          const manifest = nodePath.join(retained, "mcp.json");
+          const lock = created.workspace.readFile("axm.lock");
+          const settings = created.workspace.readFile("axm.json");
+          const support = nodePath.join(retained, "support");
+          const companion = nodePath.join(support, "companion.txt");
+          for (const missing of [manifest, companion, support, retained]) {
+            fs.rmSync(missing, { recursive: true });
+            const restored = yield* applyInstall(named);
+            expect(deriveOperationOutcome(restored), JSON.stringify(restored)).toBe("applied");
+            expect(fs.readFileSync(manifest)).toEqual(
+              fs.readFileSync(nodePath.join(source, "mcp.json")),
+            );
+            expect(fs.readFileSync(companion, "utf8")).toBe("Accepted companion");
+            expect(created.workspace.readFile("axm.lock")).toBe(lock);
+            expect(created.workspace.readFile("axm.json")).toBe(settings);
+          }
+
+          fs.rmSync(manifest);
+          fs.writeFileSync(companion, "Edited");
+          expect(deriveOperationOutcome(yield* applyInstall(named))).toBe("failed");
+          expect(fs.readFileSync(companion, "utf8")).toBe("Edited");
+          fs.writeFileSync(companion, "Accepted companion");
+          const personal = nodePath.join(retained, "personal.txt");
+          fs.writeFileSync(personal, "Personal");
+          const refused = yield* applyInstall(named);
+          expect(fs.existsSync(personal), JSON.stringify(refused)).toBe(true);
+          expect(deriveOperationOutcome(refused)).toBe("failed");
+          expect(fs.readFileSync(personal, "utf8")).toBe("Personal");
+          expect(fs.existsSync(manifest)).toBe(false);
+          expect(created.workspace.readFile("axm.lock")).toBe(lock);
+          expect(created.workspace.readFile("axm.json")).toBe(settings);
         }),
       )
       .pipe(Effect.provide(NodeServices.layer));

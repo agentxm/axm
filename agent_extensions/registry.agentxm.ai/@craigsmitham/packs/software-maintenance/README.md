@@ -1,15 +1,19 @@
 # Software maintenance
 
-Seven standalone skills for explicit maintenance: assess, stabilize, refresh, prune, simplify, modularize, and improve.
+A standing rule to minimize conceptual complexity and seven explicitly invoked skills for software maintenance.
 
 Keep software dependable, supportable, understandable, and economical to change
 by selecting worthwhile maintenance, preserving live obligations, and verifying
 the resulting benefit. The pack supports correction, adaptation, prevention,
 and improvement across code and its supporting machinery.
 
-Each skill is self-contained and individually installable. The pack supplies
-selection and sequencing guidance; it does not automatically run its members
-or require a repository-wide assessment before a bounded change.
+The [rule](https://github.com/craigsmitham/agent-extensions/tree/main/rules/minimize-conceptual-complexity)
+guides everyday changes through the workspace instructions. For a deeper
+review, ask “Where could we $simplify our configuration system?” Look for
+decisions that could disappear or move to one owner, together with an
+example that tests whether two policies really belong together.
+
+Each skill is self-contained and individually installable.
 
 ## Install
 
@@ -25,7 +29,7 @@ axm install @craigsmitham/skills/modularize
 
 ## Choose an outcome
 
-All seven identities are under `@craigsmitham/skills/`.
+All seven skill identities are under `@craigsmitham/skills/`.
 
 | Skill | Choose it when… | Desired outcome |
 | --- | --- | --- |
@@ -60,7 +64,7 @@ in an opportunity question does not authorize edits.
 | `What opportunities do we have to $modularize the billing area of our app?` | `$modularize billing so pricing changes remain independent of delivery details` |
 | `How could we $improve the importer's memory use?` | `$improve the importer's memory use without sacrificing required throughput` |
 
-Each member preserves explicit-only invocation. Codex receives
+Each skill requires explicit invocation. Codex receives
 `policy.allow_implicit_invocation: false` in `agents/openai.yaml`; the skill
 frontmatter also declares `disable-model-invocation: true` for hosts supporting
 that setting. Use the host's direct skill invocation control as appropriate.
@@ -125,7 +129,7 @@ The original pack drew organizational inspiration from
 That inspiration remains relevant to purposeful abandonment and improvement.
 The seven-skill composition and sequencing are this pack's design, not a
 framework attributed to Drucker or an empirically established optimal set.
-Each member's README explains its own sources and their limits.
+Each skill’s README explains its own sources and their limits.
 
 ## License
 

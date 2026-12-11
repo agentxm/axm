@@ -79,21 +79,30 @@ dependencies = [
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/packs/software-maintenance"
 source = { registry = "https://registry.agentxm.ai" }
-version = "0.2.3"
-archive = "sha512-iFPdJ4b8qKNLaX18gH6WbIpgMHcL/Ajth53r/lVJBPBFlgMYiYErLgWMRnzHEeQfuTyRo36aODlLUmCgJ8Ymug=="
+version = "0.3.0"
+archive = "sha512-offD4fdqrMmWpoDG4Ik+KCceoP8c1TveekyMG7bE98dcEj3Au12IAGu026gBqay2+rmmSQodtQOpKtYHWgkl6Q=="
 publisher = "hbnd_01ks5vvdf0fx08m9gcaq7y2wv7"
-tree = "sha256-tree-v2:41be191f88e2a3357a18c4d4190fc6bcb9447eecbc9587d69a587a183f71952b"
-manifest-version = "0.2.3"
-manifest-identity = "3aefde8783daddcb049d0f494066ce740e94e925592f273047fbff7958f82cbc"
+tree = "sha256-tree-v2:919c59838f0bd338c49cec8f89f378f8723bac531f9c92da0a35024f9907da6c"
+manifest-version = "0.3.0"
+manifest-identity = "23cea8fb363bb561f3b26dc6876f3b188689a686ef747d2cd23c67db408319fc"
 dependencies = [
+  { name = "@craigsmitham/rules/minimize-conceptual-complexity", range = "^0.1.0" },
   { name = "@craigsmitham/skills/assess", range = ">=0.1.0" },
   { name = "@craigsmitham/skills/improve", range = ">=0.2.0" },
   { name = "@craigsmitham/skills/modularize", range = ">=0.2.0" },
   { name = "@craigsmitham/skills/prune", range = ">=0.2.0" },
   { name = "@craigsmitham/skills/refresh", range = ">=0.1.0" },
-  { name = "@craigsmitham/skills/simplify", range = ">=0.1.0" },
+  { name = "@craigsmitham/skills/simplify", range = ">=0.2.0" },
   { name = "@craigsmitham/skills/stabilize", range = ">=0.1.0" },
 ]
+
+[[package]]
+id = "registry.agentxm.ai/@craigsmitham/rules/minimize-conceptual-complexity"
+source = { registry = "https://registry.agentxm.ai" }
+version = "0.1.0"
+archive = "sha512-7l0EDRwkgEYIk4iQFwI8r44LddP6Ag992FlmkRA6crsxrMo3IzkHmEaMGSMR0KgtEIQUNvHc5EfMQ3DTG8LBjg=="
+publisher = "hbnd_01ks5vvdf0fx08m9gcaq7y2wv7"
+tree = "sha256-tree-v2:fceffd0da6c621cdfed77d7247695da02b452283560a36aea9679c6d5050cc18"
 
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/rules/use-effect"
@@ -194,10 +203,10 @@ tree = "sha256-tree-v2:7d68aefb1aa6e5b616e0dcec194a770849c57c16e6519f2bfd1a07963
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/skills/simplify"
 source = { registry = "https://registry.agentxm.ai" }
-version = "0.1.1"
-archive = "sha512-djOx9T+ULMmXsKDslaUCeW0wgyBqKVThHXxy2i2sq9WZNS8NXw2i+dBNnbI6bLPN7SkToKSP7J119irSREGkOA=="
+version = "0.2.0"
+archive = "sha512-NcPDZifg41x3FKxA29hUgtzmv14lR2REenr0TYDtwLyi3JLXrDqtauogGgXI/NM1ejt+kRVum2Yn9loTsu9aIQ=="
 publisher = "hbnd_01ks5vvdf0fx08m9gcaq7y2wv7"
-tree = "sha256-tree-v2:9e7dd048426bb9d23da3c211cd15b5e5c9e35f51975fb5d7c71503fc63c183d6"
+tree = "sha256-tree-v2:26ddd2a17ea9acee94875aae0db4d81dc6806e8eaad7df16753858a0433a3644"
 
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/skills/stabilize"
@@ -234,6 +243,7 @@ stabilize = { package = "registry.agentxm.ai/@craigsmitham/skills/stabilize", na
 researcher = { package = "registry.agentxm.ai/@craigsmitham/subagents/researcher", name = "@craigsmitham/subagents/researcher" }
 
 [rules]
+minimize-conceptual-complexity = { package = "registry.agentxm.ai/@craigsmitham/rules/minimize-conceptual-complexity", name = "@craigsmitham/rules/minimize-conceptual-complexity" }
 use-effect = { package = "registry.agentxm.ai/@craigsmitham/rules/use-effect", name = "@craigsmitham/rules/use-effect" }
 
 [knowledge]
@@ -252,8 +262,8 @@ software-maintenance = { package = "registry.agentxm.ai/@craigsmitham/packs/soft
 contract = 1
 
 [projections.rules.units."AGENTS.md"]
-gen = "sha256:5512aa8ef8a5935055de04bdbbf9481d4959e60a0bbf0bb190c24e5954c8b909"
-output = "sha256:9ca58a0fbfae94c9f405fd74c7915d5565c016ae695d2c9a49331f2341e3f794"
+gen = "sha256:2476083f6b379686469d00e6aaa39c2cb9f7dfd0873b9c25853cf783ed32e8f4"
+output = "sha256:8d663d0afdc67ab562c0ec4d02688c4e617612826dbd72551d24976bf2aad120"
 
 [projections.knowledge]
 contract = 1

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+Adds the standing `minimize-conceptual-complexity` rule to workspace
+instructions and requires `simplify` 0.2.0 or later. All seven skills still
+require explicit invocation. Install individual skills to use them without
+the rule.
+
 ## 0.2.1
 
 Clarifies migration after verifying installation and upgrade behavior with

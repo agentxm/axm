@@ -1,0 +1,27 @@
+{
+  "$schema": "https://axm.sh/schemas/rule.schema.json",
+  "owner": "@craigsmitham",
+  "name": "minimize-conceptual-complexity",
+  "version": "0.1.0",
+  "description": "Guide software changes toward fewer concepts, clearer ownership and simpler designs while preserving required behavior and quality.",
+  "type": "rule",
+  "title": "Minimize conceptual complexity",
+  "keywords": [
+    "software design",
+    "maintainability",
+    "simplification",
+    "refactoring"
+  ],
+  "standalone": true,
+  "recommendedPacks": [
+    "@craigsmitham/packs/software-maintenance",
+    "@craigsmitham/packs/sdlc"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/craigsmitham/agent-extensions",
+    "directory": "rules/minimize-conceptual-complexity"
+  },
+  "homepage": "https://github.com/craigsmitham/agent-extensions",
+  "license": "MIT"
+}

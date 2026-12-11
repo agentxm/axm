@@ -1,8 +1,8 @@
 {
   "$schema": "https://axm.sh/schemas/pack.schema.json",
   "owner": "@craigsmitham",
-  "version": "0.2.3",
-  "description": "Seven standalone skills for explicit maintenance: assess, stabilize, refresh, prune, simplify, modularize, and improve.",
+  "version": "0.3.0",
+  "description": "A standing rule to minimize conceptual complexity and seven explicitly invoked skills for software maintenance.",
   "keywords": [
     "software maintenance",
     "codebase health",
@@ -29,8 +29,9 @@
     "@craigsmitham/skills/stabilize": ">=0.1.0",
     "@craigsmitham/skills/refresh": ">=0.1.0",
     "@craigsmitham/skills/prune": ">=0.2.0",
-    "@craigsmitham/skills/simplify": ">=0.1.0",
+    "@craigsmitham/skills/simplify": ">=0.2.0",
     "@craigsmitham/skills/modularize": ">=0.2.0",
-    "@craigsmitham/skills/improve": ">=0.2.0"
+    "@craigsmitham/skills/improve": ">=0.2.0",
+    "@craigsmitham/rules/minimize-conceptual-complexity": "^0.1.0"
   }
 }

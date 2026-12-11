@@ -3,8 +3,8 @@
   "owner": "@craigsmitham",
   "type": "skill",
   "name": "simplify",
-  "version": "0.1.1",
-  "description": "Simplify retained software capabilities through more direct implementation, suitable reuse, and appropriate consolidation.",
+  "version": "0.2.0",
+  "description": "Simplify a supported capability by reducing the concepts a contributor must understand and the decisions they must change in multiple places.",
   "keywords": [
     "simplification",
     "maintenance burden",

@@ -109,7 +109,7 @@ const recoveryStep = (args: {
       return buildInstallOperation(yield* PackManager, {
         toStepFailure: adapter.toStepFailure,
         force: true,
-        enclosingClosure: { projections: [ref.type], postconditions: [ref.type] },
+        enclosingClosure: "pack",
         ref,
       });
     }

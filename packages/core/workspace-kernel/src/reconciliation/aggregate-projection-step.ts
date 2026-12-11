@@ -1,9 +1,14 @@
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
-import type { JobStepArtifact, JobStepResult, PlannedJobStep } from "../operations/index.js";
+import type {
+  JobStepArtifact,
+  JobStepResult,
+  PlannedJobStep,
+  StepFailure,
+  ReadyJobStep,
+  WarnJobStep,
+} from "../operations/index.js";
 import {
   HookManager,
   KnowledgeManager,
@@ -36,7 +41,7 @@ import { kernelFailureToStepFailure } from "./failure-rendering.js";
 type ManagerObservedPlans = ObservedProjectionPlans<ExtensionManagerFailure, ManagerRequirements>;
 
 /** A shared aggregate unit's owner, and the options its plans are built with. */
-interface AggregateUnitOwner {
+export interface AggregateUnitOwner {
   readonly type: "rule" | "hook" | "knowledge";
   readonly manager: Pick<
     RuleManagerService,
@@ -117,29 +122,30 @@ export const aggregateOwners = Effect.fnUntraced(function* ({
   return owners;
 });
 
-export type ProjectionStep<R> = PlannedJobStep<R> & {
-  readonly aggregateOwners?: ReadonlyArray<AggregateUnitOwner>;
+/** A contributor has its own transaction when selected alone. In an atomic
+ * group the containing transition runs its materialization and owns the output. */
+export type ProjectionStep<R, O = never> = PlannedJobStep<R, O> & {
+  readonly contribution?: {
+    readonly owners: ReadonlyArray<AggregateUnitOwner>;
+    readonly run: Effect.Effect<JobStepResult<O>, StepFailure, R>;
+  };
 };
 
-export const JoinedProjection = Context.Reference<
-  | {
-      readonly owners: ReadonlyArray<AggregateUnitOwner>;
-      readonly publish: boolean;
-    }
-  | undefined
->("@agentxm/workspace-kernel/reconciliation/JoinedProjection", { defaultValue: () => undefined });
+/** Source-switch facts and release warnings travel with a component in either scope. */
+export const mapStepResult = <R, O>(
+  step: ProjectionStep<R, O> & (ReadyJobStep<R, O> | WarnJobStep<R, O>),
+  map: (result: JobStepResult<O>) => JobStepResult<O>,
+) => ({
+  run: Effect.map(step.run, map),
+  ...(step.contribution === undefined
+    ? {}
+    : {
+        contribution: { ...step.contribution, run: Effect.map(step.contribution.run, map) },
+      }),
+});
 
-/** Only Packs already joined by a write dependency can share publication.
- * Preserve their individual withdrawal, acquisition and validation, and give
- * the last contributing Pack all eligible additions from this transaction. */
-export const combinePackProjections = <R>(steps: ReadonlyArray<ProjectionStep<R>>) => {
-  const last = steps.reduce(
-    (previous, step, index) => (step.aggregateOwners === undefined ? previous : index),
-    -1,
-  );
-  if (last < 1) return steps;
-  const all = steps.flatMap((step) => step.aggregateOwners ?? []);
-  const combined = managers.flatMap(([type]) => {
+export const combinedOwners = (all: ReadonlyArray<AggregateUnitOwner>) =>
+  managers.flatMap(([type]) => {
     const matches = all.filter((owner) => owner.type === type);
     const first = matches[0];
     if (!first) return [];
@@ -151,17 +157,6 @@ export const combinePackProjections = <R>(steps: ReadonlyArray<ProjectionStep<R>
       { ...first, options: { ...first.options, nativeInsertionEligibleNames: new Set(names) } },
     ];
   });
-  return steps.map((step, index) =>
-    step.readiness === "error" || index > last
-      ? step
-      : {
-          ...step,
-          run: step.run.pipe(
-            Effect.provideService(JoinedProjection, { owners: combined, publish: index === last }),
-          ),
-        },
-  );
-};
 
 export const renderAggregateProjections = (owners: ReadonlyArray<AggregateUnitOwner>) =>
   owners.length === 0
@@ -195,7 +190,7 @@ export const installedProjection = Effect.fnUntraced(function* (
   return { ...observation, nativeLocations };
 });
 
-type ProjectionRequirements = Effect.Services<ReturnType<typeof renderAggregateProjections>>;
+export type ProjectionRequirements = Effect.Services<ReturnType<typeof finalizeProjections>>;
 
 const projectionArtifact = (
   scope: JobStepArtifact["scope"],
@@ -247,7 +242,7 @@ export const directInstallProjection = (
     }).pipe(Effect.mapError(kernelFailureToStepFailure)),
   };
   return {
-    member: { enclosingClosure: { projections: [args.type], postconditions: [] } },
+    member: { enclosingClosure: "selection" as const },
     steps: [step],
   };
 };
@@ -271,10 +266,8 @@ const aggregateArtifact = (
     ),
   );
 
-/** Keep changes by typed contributor until the enclosing unit has the final
- * observation. Rendering last does not make that Pack the owner of every edit. */
+/** Typed canonical changes determine which Pack gets credit for a shared write. */
 export type ProjectionResult = JobStepResult & {
-  readonly rendered?: ReadonlyArray<RenderedOwner>;
   readonly changedContributors?: ReadonlySet<ExtensionType>;
 };
 
@@ -298,7 +291,7 @@ export const changedContributors = (rows: ReadonlyArray<ChildOutcome>) =>
     ),
   );
 
-export const attributeProjections = (
+const attributeProjections = (
   rows: ReadonlyArray<ChildOutcome>,
   rendered: ReadonlyArray<RenderedOwner>,
 ) => {
@@ -367,34 +360,51 @@ export const attributeProjections = (
   });
 };
 
-/** Pack withdrawals and acquisitions run before this final step in their closure. */
-export const buildAggregateProjectionStep = (args: AggregateProjections) =>
+/** Publication is part of the owning transaction, before evidence and
+ * postconditions. Only the Pack has a distinct projection member to report. */
+const finalizeProjections = (
+  owners: ReadonlyArray<AggregateUnitOwner>,
+  children: ReadonlyArray<ChildOutcome>,
+) =>
   Effect.gen(function* () {
-    const planned = yield* aggregateOwners(args);
-    if (planned.length === 0) return Option.none<ProjectionStep<ProjectionRequirements>>();
-    return Option.some<ProjectionStep<ProjectionRequirements>>({
-      aggregateOwners: planned,
-      ...unit,
-      readiness: "ready",
-      run: Effect.gen(function* () {
-        const joined = yield* JoinedProjection;
-        const owners = joined === undefined ? planned : joined.publish ? joined.owners : [];
-        const warnings = yield* renderAggregateProjections(owners);
-        const location = yield* WorkspaceLocation;
-        const rendered = yield* Effect.forEach(owners, ({ type, manager }) =>
-          Effect.map(installedProjection(manager), (observation) => ({
-            type,
-            observation,
-          })),
-        );
-        return {
-          result: "success",
-          message: "Rendered shared aggregate units from the complete contributor set",
-          ...(warnings.length === 0 ? {} : { warnings }),
-          ...(joined === undefined
-            ? { artifact: aggregateArtifact(location.scope, rendered) }
-            : { rendered, disposition: "unchanged" as const }),
-        } satisfies ProjectionResult;
-      }).pipe(Effect.mapError(kernelFailureToStepFailure)),
-    });
-  });
+    const warnings = yield* renderAggregateProjections(owners);
+    const rendered = yield* Effect.forEach(owners, ({ type, manager }) =>
+      Effect.map(installedProjection(manager), (observation) => ({ type, observation })),
+    );
+    const location = yield* WorkspaceLocation;
+    const artifact = aggregateArtifact(location.scope, rendered);
+    return {
+      warnings,
+      nativeLocations: artifact.nativeLocations ?? [],
+      results: children.some(({ owners }) => owners.length > 0)
+        ? attributeProjections(children, rendered)
+        : [
+            ...children,
+            {
+              id: unit.key,
+              label: unit.label,
+              coverage: "ineligible" as const,
+              subjects: [],
+              owners: [],
+              result: { result: "success" as const, message: unit.label, artifact },
+            },
+          ],
+    };
+  }).pipe(Effect.mapError(kernelFailureToStepFailure));
+
+export interface ClosureProjections<R> {
+  readonly owners: ReadonlyArray<AggregateUnitOwner>;
+  readonly finalize: (
+    children: ReadonlyArray<ChildOutcome>,
+  ) => Effect.Effect<Effect.Success<ReturnType<typeof finalizeProjections>>, StepFailure, R>;
+}
+
+export const planProjections = (
+  owners: ReadonlyArray<AggregateUnitOwner>,
+): ClosureProjections<ProjectionRequirements> | undefined =>
+  owners.length === 0
+    ? undefined
+    : { owners, finalize: (children) => finalizeProjections(owners, children) };
+
+export const packProjections = (args: AggregateProjections) =>
+  Effect.map(aggregateOwners(args), planProjections);

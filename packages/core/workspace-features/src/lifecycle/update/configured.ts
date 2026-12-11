@@ -137,6 +137,7 @@ import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/exten
 
 import {
   groupRetainedPackageSteps,
+  mapStepResult,
   proposedPackageRefs,
   retainedPackageKeysForStep,
   buildPackMemberStep,
@@ -529,22 +530,20 @@ const withStepWarnings = (
       ...job,
       steps: job.steps.map((step): PlannedJobStep<InstallStepRequirements> => {
         if (step.readiness === "error") return step;
-        const run = step.run.pipe(
-          Effect.map((result): JobStepResult =>
-            result.result === "error"
-              ? result
-              : {
-                  ...result,
-                  warnings: [...(result.warnings ?? []), ...warnings],
-                  message: result.message.length === 0 ? joined : `${result.message}; ${joined}`,
-                },
-          ),
+        const execution = mapStepResult(step, (result): JobStepResult =>
+          result.result === "error"
+            ? result
+            : {
+                ...result,
+                warnings: [...(result.warnings ?? []), ...warnings],
+                message: result.message.length === 0 ? joined : `${result.message}; ${joined}`,
+              },
         );
         return step.readiness === "warn"
-          ? { ...step, run }
+          ? { ...step, ...execution }
           : {
               ...step,
-              run,
+              ...execution,
               message: step.message === undefined ? joined : `${step.message}; ${joined}`,
             };
       }),

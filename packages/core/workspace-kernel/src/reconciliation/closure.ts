@@ -1,9 +1,10 @@
 /** One domain-planned semantic closure, executed by the existing workspace transaction engine. */
 import {
-  attributeProjections,
+  type ProjectionRequirements,
   changedContributors,
-  combinePackProjections,
-  JoinedProjection,
+  combinedOwners,
+  planProjections,
+  type ClosureProjections,
   type ProjectionStep,
   type ProjectionResult,
   type ChildOutcome,
@@ -118,6 +119,7 @@ export interface ReconciliationClosureArgs<E, R> {
   readonly message: string;
   readonly artifact: JobStepArtifact;
   readonly children: ReadonlyArray<ReconciliationChild<R>>;
+  readonly projections?: ClosureProjections<R> | undefined;
   readonly documentRoundTrip?: DocumentRoundTripBatch;
   readonly acceptedResolutions?: AcceptedResolutionWriterService["withBatch"];
   readonly nativeReaderContext?: NativeRegionReaderContext;
@@ -148,9 +150,7 @@ export const buildReconciliationClosure = <E, R>(
   Effect.sync(() => {
     const transitions = args.children.flatMap(({ step }) => step.transitions ?? []);
     const subjects = args.children.flatMap(({ step }) => step.subjects ?? []);
-    const aggregateOwners = args.children.flatMap(({ step }) => step.aggregateOwners ?? []);
     const transitionEvidence = {
-      ...(aggregateOwners.length === 0 ? {} : { aggregateOwners }),
       ...(subjects.length === 0 ? {} : { subjects }),
       ...(transitions.length === 0 ? {} : { transitions }),
     };
@@ -207,168 +207,158 @@ export const buildReconciliationClosure = <E, R>(
           ? []
           : [step.sourceBinding.ref, ...(step.sourceBinding.members ?? [])]),
     );
-    const run = runWorkspaceTransaction({
-      ...(args.preTransition === undefined
-        ? {}
-        : { precondition: args.preTransition.pipe(Effect.mapError(args.toStepFailure)) }),
-      transition: withDocumentRoundTripBatch(
-        (args.acceptedResolutions ?? ((effect) => effect))(
-          Effect.gen(function* () {
-            const retained =
-              args.captureNativeRetention === undefined
-                ? []
-                : yield* args
-                    .captureNativeRetention(plannedNativeLocations)
-                    .pipe(Effect.mapError(args.toStepFailure));
-            const children: ReadonlyArray<ChildOutcome> = yield* Effect.forEach(
-              runnableChildren,
-              ({ step, coverage }) =>
-                step.run.pipe(
-                  Effect.flatMap((result) => failedStep(step.label, result)),
-                  Effect.map((result) => ({
-                    result,
-                    owners: step.aggregateOwners ?? [],
-                    subjects: step.subjects ?? [],
-                    coverage,
-                    id: step.key ?? step.label,
-                    label: step.label,
-                  })),
+    const execute = (projections?: ClosureProjections<R>) =>
+      runWorkspaceTransaction({
+        ...(args.preTransition === undefined
+          ? {}
+          : { precondition: args.preTransition.pipe(Effect.mapError(args.toStepFailure)) }),
+        transition: withDocumentRoundTripBatch(
+          (args.acceptedResolutions ?? ((effect) => effect))(
+            Effect.gen(function* () {
+              const retained =
+                args.captureNativeRetention === undefined
+                  ? []
+                  : yield* args
+                      .captureNativeRetention(plannedNativeLocations)
+                      .pipe(Effect.mapError(args.toStepFailure));
+              const children: ReadonlyArray<ChildOutcome> = yield* Effect.forEach(
+                runnableChildren,
+                ({ step, coverage }) =>
+                  step.run.pipe(
+                    Effect.flatMap((result) => failedStep(step.label, result)),
+                    Effect.map((result) => ({
+                      result,
+                      owners: step.contribution?.owners ?? [],
+                      subjects: step.subjects ?? [],
+                      coverage,
+                      id: step.key ?? step.label,
+                      label: step.label,
+                    })),
+                  ),
+                { concurrency: 1 },
+              );
+              const publication =
+                projections === undefined ? undefined : yield* projections.finalize(children);
+              const results = publication?.results ?? children;
+              const coverage = yield* aggregateClosureCoverage(results, args.artifact.scope);
+              const observedNativeLocations = combineNativeLocationOutcomes([
+                ...results.flatMap(({ result }) =>
+                  result.result === "success" ? (result.artifact?.nativeLocations ?? []) : [],
                 ),
-              { concurrency: 1 },
-            );
-            const rendered = children.flatMap(({ result }) => result.rendered ?? []);
-            const joined = aggregateOwners.length > 0 && (yield* JoinedProjection) !== undefined;
-            const results =
-              joined || rendered.length === 0 ? children : attributeProjections(children, rendered);
-            const coverage = yield* aggregateClosureCoverage(results, args.artifact.scope);
-            const observedNativeLocations = combineNativeLocationOutcomes([
-              ...results.flatMap(({ result }) =>
-                result.result === "success" ? (result.artifact?.nativeLocations ?? []) : [],
-              ),
-              ...(joined
-                ? []
-                : rendered.flatMap(({ observation }) => observation.nativeLocations ?? [])),
-            ]);
-            const nativeLocations =
-              args.nativeReaderContext === undefined
-                ? observedNativeLocations
-                : yield* refreshNativeRegionReaders(
-                    observedNativeLocations,
-                    args.nativeReaderContext,
-                  ).pipe(
-                    Effect.mapError(
-                      (cause) =>
-                        new StepFailure({
-                          category: "conflict",
-                          detail: `Final native reader observation failed at ${cause.target}: ${cause.reason}`,
-                        }),
-                    ),
-                  );
-            return {
-              results,
-              coverage,
-              nativeLocations,
-              retained,
-              projection: joined
-                ? { rendered, changedContributors: changedContributors(results) }
-                : {},
-            };
-          }),
-        ).pipe(
-          Effect.mapError((cause) =>
-            cause instanceof StepFailure
-              ? cause
-              : new StepFailure({
-                  category: "conflict",
-                  detail: `Could not commit retained package resolutions: ${cause._tag}`,
-                  cause,
-                }),
+                ...(publication?.nativeLocations ?? []),
+              ]);
+              const nativeLocations =
+                args.nativeReaderContext === undefined
+                  ? observedNativeLocations
+                  : yield* refreshNativeRegionReaders(
+                      observedNativeLocations,
+                      args.nativeReaderContext,
+                    ).pipe(
+                      Effect.mapError(
+                        (cause) =>
+                          new StepFailure({
+                            category: "conflict",
+                            detail: `Final native reader observation failed at ${cause.target}: ${cause.reason}`,
+                          }),
+                      ),
+                    );
+              return {
+                results,
+                coverage,
+                nativeLocations,
+                retained,
+                warnings: publication?.warnings ?? [],
+              };
+            }),
+          ).pipe(
+            Effect.mapError((cause) =>
+              cause instanceof StepFailure
+                ? cause
+                : new StepFailure({
+                    category: "conflict",
+                    detail: `Could not commit retained package resolutions: ${cause._tag}`,
+                    cause,
+                  }),
+            ),
           ),
+          args.documentRoundTrip,
         ),
-        args.documentRoundTrip,
-      ),
-      validate: (result) =>
-        Effect.gen(function* () {
-          yield* args.validate;
-          if (args.validateNativeOutputs !== undefined)
-            yield* args.validateNativeOutputs(
-              result.nativeLocations,
-              plannedNativeLocations,
-              result.retained,
-            );
-        }).pipe(Effect.mapError(args.toStepFailure)),
-    }).pipe(
-      Effect.mapError(args.toStepFailure),
-      Effect.map(({ results, coverage, nativeLocations, projection }) => {
-        const warnings = results.flatMap(({ result }) =>
-          result.result === "success" ? (result.warnings ?? []) : [],
-        );
-        // A closure changed nothing exactly when every child reported that
-        // it changed nothing; the closure never decides that on its own.
-        const allChildrenUnchanged =
-          results.length > 0 &&
-          results.every(
-            ({ result }) =>
-              result.result === "success" &&
-              (result.disposition === "unchanged" || result.artifact?.change === "unchanged"),
+        validate: (result) =>
+          Effect.gen(function* () {
+            yield* args.validate;
+            if (args.validateNativeOutputs !== undefined)
+              yield* args.validateNativeOutputs(
+                result.nativeLocations,
+                plannedNativeLocations,
+                result.retained,
+              );
+          }).pipe(Effect.mapError(args.toStepFailure)),
+      }).pipe(
+        Effect.mapError(args.toStepFailure),
+        Effect.map(({ results, coverage, nativeLocations, warnings: projectionWarnings }) => {
+          const warnings = results.flatMap(({ result }) =>
+            result.result === "success" ? (result.warnings ?? []) : [],
           );
-        const artifact = {
-          ...args.artifact,
-          ...(allChildrenUnchanged ? { change: "unchanged" as const } : {}),
-          nativeLocations,
-          members: results.flatMap(({ id, label, result }) =>
-            result.result === "success" && result.artifact !== undefined
-              ? [
-                  {
-                    id,
-                    label,
-                    changed:
-                      result.disposition !== "unchanged" && result.artifact.change !== "unchanged",
-                    artifact: result.artifact,
-                  },
-                ]
-              : [],
-          ),
-        };
-        return {
-          result: "success",
-          message: args.message,
-          ...projection,
-          ...(allChildrenUnchanged ? { disposition: "unchanged" as const } : {}),
-          artifact: !coverage.applicable ? artifact : { ...artifact, agents: coverage.agents },
-          ...(warnings.length === 0 ? {} : { warnings }),
-        } satisfies ProjectionResult;
-      }),
-    );
+          warnings.push(...projectionWarnings);
+          // A closure changed nothing exactly when every child reported that
+          // it changed nothing; the closure never decides that on its own.
+          const allChildrenUnchanged =
+            results.length > 0 &&
+            results.every(
+              ({ result }) =>
+                result.result === "success" &&
+                (result.disposition === "unchanged" || result.artifact?.change === "unchanged"),
+            );
+          const artifact = {
+            ...args.artifact,
+            ...(allChildrenUnchanged ? { change: "unchanged" as const } : {}),
+            nativeLocations,
+            members: results.flatMap(({ id, label, result }) =>
+              result.result === "success" && result.artifact !== undefined
+                ? [
+                    {
+                      id,
+                      label,
+                      changed:
+                        result.disposition !== "unchanged" &&
+                        result.artifact.change !== "unchanged",
+                      artifact: result.artifact,
+                    },
+                  ]
+                : [],
+            ),
+          };
+          return {
+            result: "success",
+            message: args.message,
+            ...(projections === undefined && args.projections !== undefined
+              ? { changedContributors: changedContributors(results) }
+              : {}),
+            ...(allChildrenUnchanged ? { disposition: "unchanged" as const } : {}),
+            artifact: !coverage.applicable ? artifact : { ...artifact, agents: coverage.agents },
+            ...(warnings.length === 0 ? {} : { warnings }),
+          } satisfies ProjectionResult;
+        }),
+      );
 
+    const step = {
+      label: args.label,
+      ...transitionEvidence,
+      materialPaths,
+      artifact: plannedArtifact,
+      ...(acquisitionRefs.length === 0 ? {} : { acquisitionRefs }),
+      ...(exposureRefs.length === 0 ? {} : { exposureRefs }),
+      ...(executionPreferences.length === 0 ? {} : { executionPreferences }),
+      run: execute(args.projections),
+      ...(args.projections === undefined
+        ? {}
+        : {
+            contribution: { owners: args.projections.owners, run: execute() },
+          }),
+    };
     return readinessWarnings.length === 0
-      ? ({
-          readiness: "ready",
-          label: args.label,
-          ...transitionEvidence,
-          materialPaths,
-          artifact: plannedArtifact,
-          ...(acquisitionRefs.length === 0 ? {} : { acquisitionRefs }),
-          ...(exposureRefs.length === 0 ? {} : { exposureRefs }),
-          ...(executionPreferences.length === 0 ? {} : { executionPreferences }),
-          run,
-        } satisfies PlannedJobStep<
-          R | WorkspaceOperations | WorkspaceTransactionScope | FileSystem.FileSystem | Path.Path
-        >)
-      : ({
-          readiness: "warn",
-          label: args.label,
-          ...transitionEvidence,
-          materialPaths,
-          warnMessage: readinessWarnings.join("; "),
-          artifact: plannedArtifact,
-          ...(acquisitionRefs.length === 0 ? {} : { acquisitionRefs }),
-          ...(exposureRefs.length === 0 ? {} : { exposureRefs }),
-          ...(executionPreferences.length === 0 ? {} : { executionPreferences }),
-          run,
-        } satisfies PlannedJobStep<
-          R | WorkspaceOperations | WorkspaceTransactionScope | FileSystem.FileSystem | Path.Path
-        >);
+      ? { ...step, readiness: "ready" as const }
+      : { ...step, readiness: "warn" as const, warnMessage: readinessWarnings.join("; ") };
   });
 
 /** Both acquired and already present proposed components create dependencies.
@@ -415,7 +405,7 @@ export const dependentStepGroups = <T>(
 
 /** Retained bytes and all selected consumers in one job settle together. */
 export const groupRetainedPackageSteps = <R>(args: {
-  readonly steps: ReadonlyArray<PlannedJobStep<R>>;
+  readonly steps: ReadonlyArray<ProjectionStep<R>>;
   readonly artifact: JobStepArtifact;
   readonly message: string;
   readonly acceptedResolutions: AcceptedResolutionWriterService["withBatch"];
@@ -435,12 +425,27 @@ export const groupRetainedPackageSteps = <R>(args: {
     return yield* Effect.forEach(groups, ({ steps }) => {
       const first = steps[0];
       if (first === undefined || steps.length === 1) return Effect.succeed(steps);
-      return buildReconciliationClosure({
+      // A known late refusal has no complete proposal. Preserve the earlier
+      // members' own integrity checks and error order in the same rollback group.
+      const refused = steps.some((step) =>
+        step.subjects?.some((subject) => subject.unavailable === "planning-error"),
+      );
+      const owners = refused
+        ? []
+        : combinedOwners(steps.flatMap((step) => step.contribution?.owners ?? []));
+      return buildReconciliationClosure<never, R | ProjectionRequirements>({
+        projections: planProjections(owners),
         label: steps.map((step) => step.label).join(", "),
         message: args.message,
         artifact: { ...args.artifact, path: first.artifact?.path ?? args.artifact.path },
-        children: combinePackProjections(steps).map((step) => ({
-          step,
+        children: steps.map((step) => ({
+          step:
+            owners.length > 0 &&
+            step.contribution !== undefined &&
+            (step.contribution.owners.length > 0 ||
+              step.subjects?.some((subject) => owners.some(({ type }) => type === subject.type)))
+              ? { ...step, run: step.contribution.run }
+              : step,
           coverage: "eligible" as const,
         })),
         acceptedResolutions: args.acceptedResolutions,

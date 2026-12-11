@@ -11,7 +11,7 @@ import {
   StepFailureConversion,
   registrySourceArtifact,
   registrySourcePath,
-  buildAggregateProjectionStep,
+  packProjections,
   installProjectionOptions,
   prepareInstructionProjection,
   prepareHookProjection,
@@ -1155,7 +1155,7 @@ export const planPackInstall: (
                 ),
             ),
           })).exposures;
-    const projectionStep = yield* buildAggregateProjectionStep({
+    const projections = yield* packProjections({
       nativeProjections: { hook: hook.options, rule: rule.options, knowledge: knowledge.options },
       types: new Set([...selectedTypes, ...withdrawnTypes]),
     });
@@ -1208,15 +1208,12 @@ export const planPackInstall: (
       // resolution it owns; then advance the Pack and its members, and render
       // aggregate units once from the final graph. Pack uninstall follows the
       // same order.
+      projections,
       children: [
         ...uninstallSteps.map((step) => ({ step, coverage: "ineligible" as const })),
         ...installSteps.map((step, index) => ({
           step,
           coverage: packInstallCoverage(refs[index]),
-        })),
-        ...Option.toArray(projectionStep).map((step) => ({
-          step,
-          coverage: "ineligible" as const,
         })),
       ],
       // The plan was built against one workspace authority; if that authority

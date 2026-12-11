@@ -120,9 +120,7 @@ export const buildPackMemberStep: (
     ...(args.nativeInsertionEligible === undefined
       ? {}
       : { nativeInsertionEligible: args.nativeInsertionEligible }),
-    ...(args.standalone === true
-      ? {}
-      : { enclosingClosure: { projections: [ref.type], postconditions: [ref.type] } }),
+    ...(args.standalone === true ? {} : { enclosingClosure: "pack" as const }),
     ...(args.force === undefined ? {} : { force: args.force }),
   } as const;
   // Shared aggregate observations belong after every contributor is materialized.

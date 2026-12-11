@@ -55,7 +55,6 @@ import {
   withPublishedPackageReads,
 } from "../../workspace-state/index.js";
 import { declareMaterialization, recordMaterialization } from "./declaration.js";
-import { JoinedProjection } from "../aggregate-projection-step.js";
 import { observeSatisfiedInstall } from "./satisfied-install.js";
 import type { SettledInstall } from "./settled-installs.js";
 import { LockfileReader } from "../../workspace-state/index.js";
@@ -389,11 +388,8 @@ export interface InstallOperationArgs<
   readonly declaration?: { readonly name: string; readonly versionRange: Option.Option<string> };
   /** When true, re-materialize unconditionally (repair path for forced reinstalls). */
   readonly force?: boolean;
-  /** Work owned by the enclosing semantic closure, with explicit type coverage. */
-  readonly enclosingClosure?: {
-    readonly projections: ReadonlyArray<ExtensionRef["type"]>;
-    readonly postconditions: ReadonlyArray<ExtensionRef["type"]>;
-  };
+  /** A Pack validates its graph. A direct selection still checks member presence. */
+  readonly enclosingClosure?: "pack" | "selection";
   /**
    * Optional presenter metadata computed after the transition settled. The
    * recipe has already classified `change` from the observed footprint; the
@@ -472,6 +468,7 @@ const runInstallOperation = Effect.fnUntraced(
   function* <TRef extends ExtensionRef, TMaterialization, F, R>(
     manager: InstallMaterialization<TRef, TMaterialization, CallerStepFailure<F>, R>,
     args: InstallOperationArgs<TRef, TMaterialization, F, R>,
+    projection: MaterializationProjection<CallerStepFailure<F>, R>,
   ): Effect.fn.Return<JobStepResult, CallerStepFailure<F> | StepFailure, R | RecipeRequirements> {
     const target = targetFromRef(args.ref);
     // The write-free preflight shares one document view; it ends before the
@@ -621,16 +618,10 @@ const runInstallOperation = Effect.fnUntraced(
                     yield* manager.materializeDeactivate({ target });
                   }
                   yield* cleanupSupersededCanonical;
-                  // Desired state and canonical content are committed; render every
-                  // shared aggregate unit once from the complete contributor set.
-                  const projectionWarnings =
-                    args.enclosingClosure?.projections.includes(target.type) !== true &&
-                    !(yield* JoinedProjection)?.owners.some((owner) => owner.type === target.type)
-                      ? yield* applyManagerProjectionPlans(
-                          manager,
-                          installProjectionOptions(priorGraph, priorAuthority, [args.ref]),
-                        )
-                      : NO_PROJECTION_WARNINGS;
+                  const projectionWarnings = yield* applyManagerProjectionPlans(
+                    projection,
+                    installProjectionOptions(priorGraph, priorAuthority, [args.ref]),
+                  );
                   return { materialization, projectionWarnings };
                 }).pipe((settle) =>
                   manager.observedProjectionPlans === undefined ? settle : observePublished(settle),
@@ -639,7 +630,7 @@ const runInstallOperation = Effect.fnUntraced(
             ),
             validate: () =>
               Effect.gen(function* () {
-                if (args.enclosingClosure?.postconditions.includes(target.type) !== true) {
+                if (args.enclosingClosure !== "pack") {
                   const installed = yield* manager.isInstalled({ target });
                   if (!installed) {
                     return yield* new LifecyclePostconditionViolated({
@@ -745,13 +736,21 @@ export const buildInstallOperation = <
           target: target.name,
           ref: args.ref,
         };
+  const materialize = runInstallOperation(manager, args, {});
+  const execution =
+    args.enclosingClosure === undefined && manager.observedProjectionPlans !== undefined
+      ? {
+          run: runInstallOperation(manager, args, manager),
+          contribution: { owners: [], run: materialize },
+        }
+      : { run: materialize };
   const base = {
     key: toStepKey(target),
     subjects: [target],
     label: toLabelWithCompanions(target, companionPkgs),
     materialPaths: sourceMaterialPaths(args.ref),
     ...(args.plannedArtifact === undefined ? {} : { artifact: args.plannedArtifact }),
-    run: runInstallOperation(manager, args),
+    ...execution,
     ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
     ...(registryBinding === undefined ? {} : { registryBinding }),
     ...(sourceBinding === undefined ? {} : { sourceBinding }),
@@ -1155,8 +1154,6 @@ export interface UninstallOperationArgs<
   readonly artifact?: JobStepArtifact;
   readonly target: TTarget;
   readonly nativeCleanup?: "selected" | "retain";
-  /** Aggregate projections owned by the enclosing removal closure. */
-  readonly enclosingClosure?: { readonly projections: ReadonlyArray<ExtensionRef["type"]> };
   /**
    * Declares that the target's canonical package could not be read. Uninstall
    * then removes the target's configuration and accepted resolution only, and
@@ -1325,11 +1322,7 @@ const runUninstallOperation = Effect.fnUntraced(
             manager.isConfigured === undefined
               ? Option.isSome(configuredSource)
               : yield* manager.isConfigured({ target: args.target });
-          if (
-            priorAuthority !== undefined &&
-            manager.observedProjectionPlans !== undefined &&
-            args.enclosingClosure?.projections.includes(args.target.type) !== true
-          ) {
+          if (priorAuthority !== undefined && manager.observedProjectionPlans !== undefined) {
             const desired = yield* DesiredStateReader;
             const base = yield* desired.evaluate();
             const proposed = yield* desired.propose(
@@ -1416,12 +1409,10 @@ const runUninstallOperation = Effect.fnUntraced(
         }),
       );
       const applyProjections = () =>
-        args.enclosingClosure?.projections.includes(args.target.type) !== true
-          ? applyManagerProjectionPlans(
-              manager,
-              priorAuthority === undefined ? undefined : { priorAuthority },
-            )
-          : Effect.succeed(NO_PROJECTION_WARNINGS);
+        applyManagerProjectionPlans(
+          manager,
+          priorAuthority === undefined ? undefined : { priorAuthority },
+        );
 
       if (args.retirement !== undefined) {
         // Nothing about the package can be verified, so only the registration

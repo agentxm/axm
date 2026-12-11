@@ -1,8 +1,5 @@
 /** Shared acquisition, trust, projection-readiness, and retained-package settlement. */
 import * as Effect from "effect/Effect";
-import type * as FileSystem from "effect/FileSystem";
-import type * as Path from "effect/Path";
-import type { WorkspaceTransactionScope } from "@agentxm/workspace-kernel/settlement";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
@@ -15,7 +12,6 @@ import {
 import { instructionReadinessDetail } from "@agentxm/workspace-kernel/projection";
 import { instructionReadiness } from "./instruction-readiness.js";
 import {
-  type WorkspaceOperations,
   acceptedLockedCanonicalPath,
   acceptedLockedResolutionRef,
   DesiredStateReader,
@@ -218,9 +214,7 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
     const acceptedWriter = yield* AcceptedResolutionWriter;
     const conversion = yield* StepFailureConversion;
     const location = yield* WorkspaceLocation;
-    const grouped: Plan<
-      R | FileSystem.FileSystem | Path.Path | WorkspaceOperations | WorkspaceTransactionScope
-    > = {
+    return {
       ...gated,
       jobs: yield* Effect.forEach(gated.jobs, (job) =>
         groupRetainedPackageSteps({
@@ -232,5 +226,4 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
         }).pipe(Effect.map((steps) => ({ ...job, steps }))),
       ),
     };
-    return grouped;
   });

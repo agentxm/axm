@@ -37,7 +37,7 @@ import {
 } from "@agentxm/workspace-kernel/operations";
 import type { PrepareInstallRequirements } from "./install/vocabulary.js";
 import { acceptedRefFor, type ReconstructedAcceptedRef } from "./publisher-binding.js";
-import { sourceResolutionRefused } from "@agentxm/workspace-kernel/reconciliation";
+import { mapStepResult, sourceResolutionRefused } from "@agentxm/workspace-kernel/reconciliation";
 import {
   computeDistributionTreeIntegrity,
   resolveFileSelection,
@@ -371,19 +371,17 @@ const attachEvidence = <R, O>(
 ): PlannedJobStep<R, O> => {
   const artifact = switchArtifact(step.artifact, fallbackArtifact, evidence);
   const warning = `Source authority changes from ${evidence.before.family} to ${evidence.after.family}`;
-  const run = step.run.pipe(
-    Effect.map((result) =>
-      result.result === "error"
-        ? result
-        : {
-            ...result,
-            artifact: switchArtifact(result.artifact, fallbackArtifact, evidence),
-          },
-    ),
+  const execution = mapStepResult(step, (result) =>
+    result.result === "error"
+      ? result
+      : {
+          ...result,
+          artifact: switchArtifact(result.artifact, fallbackArtifact, evidence),
+        },
   );
   return step.readiness === "warn"
-    ? { ...step, artifact, warnMessage: `${step.warnMessage}; ${warning}`, run }
-    : { ...step, readiness: "warn", artifact, warnMessage: warning, run };
+    ? { ...step, artifact, warnMessage: `${step.warnMessage}; ${warning}`, ...execution }
+    : { ...step, readiness: "warn", artifact, warnMessage: warning, ...execution };
 };
 
 const blockedStep = <R, O>(

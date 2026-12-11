@@ -8,6 +8,9 @@ import {
   type StepFailureConversionService,
 } from "@agentxm/workspace-kernel/reconciliation";
 import {
+  type ExtensionManagerFailure,
+  type ManagerRequirements,
+  type UninstallMaterialization,
   HookManager,
   KnowledgeManager,
   McpServerManager,
@@ -64,63 +67,6 @@ const withdrawalArtifact = (
       : {}),
 });
 
-interface ReportedWithdrawal {
-  readonly buildArtifact?: (args: {
-    readonly settlement: { readonly canonical: string };
-  }) => Effect.Effect<JobStepArtifact>;
-}
-
-/** The uninstall step for one member type, through the manager that owns it. */
-const withdrawalStep = Effect.fnUntraced(function* (
-  target: PackMemberTarget,
-  toStepFailure: StepFailureConversionService["toStepFailure"],
-  reported: ReportedWithdrawal,
-): Effect.fn.Return<PlannedJobStep<InstallStepRequirements>, never, PackMemberManagers> {
-  switch (target.type) {
-    case "skill":
-      return buildUninstallOperation(yield* SkillManager, exclusiveMemberRetentionPolicy, {
-        toStepFailure,
-        target,
-        ...reported,
-      });
-    case "subagent":
-      return buildUninstallOperation(yield* SubagentManager, exclusiveMemberRetentionPolicy, {
-        toStepFailure,
-        target,
-        ...reported,
-      });
-    case "mcp-server":
-      return buildUninstallOperation(yield* McpServerManager, exclusiveMemberRetentionPolicy, {
-        nativeCleanup: "retain",
-        toStepFailure,
-        target,
-        ...reported,
-      });
-    case "rule":
-      return buildUninstallOperation(yield* RuleManager, exclusiveMemberRetentionPolicy, {
-        toStepFailure,
-        target,
-        enclosingClosure: { projections: [target.type] },
-        ...reported,
-      });
-    case "hook":
-      return buildUninstallOperation(yield* HookManager, exclusiveMemberRetentionPolicy, {
-        nativeCleanup: "retain",
-        toStepFailure,
-        target,
-        enclosingClosure: { projections: [target.type] },
-        ...reported,
-      });
-    case "knowledge":
-      return buildUninstallOperation(yield* KnowledgeManager, exclusiveMemberRetentionPolicy, {
-        toStepFailure,
-        target,
-        enclosingClosure: { projections: [target.type] },
-        ...reported,
-      });
-  }
-});
-
 /**
  * Withdraw a Pack member no other desired route reaches, as one child of its
  * Pack's closure. Uninstalling the Pack and moving it to a manifest that no
@@ -137,16 +83,42 @@ export const exclusiveMemberWithdrawal = Effect.fnUntraced(function* (
   toStepFailure: StepFailureConversionService["toStepFailure"],
   report?: MemberWithdrawalReport,
 ): Effect.fn.Return<PlannedJobStep<InstallStepRequirements>, never, PackMemberManagers> {
-  const reported: ReportedWithdrawal =
-    report === undefined
-      ? {}
-      : {
-          buildArtifact: ({
-            settlement,
-          }: {
-            readonly settlement: { readonly canonical: string };
-          }) => Effect.succeed(withdrawalArtifact(report, settlement.canonical)),
-        };
-  const step = yield* withdrawalStep(target, toStepFailure, reported);
-  return { ...step, key: toStepKey(target) };
+  // The Pack owns the projection capability. Its members can withdraw only
+  // their own content. Losing a route does not authorize native cleanup.
+  const withdraw = <T extends PackMemberTarget, Facts>(
+    member: T,
+    {
+      observedProjectionPlans: _plans,
+      ...content
+    }: UninstallMaterialization<T, Facts, ExtensionManagerFailure, ManagerRequirements>,
+  ) => ({
+    ...buildUninstallOperation(content, exclusiveMemberRetentionPolicy, {
+      target: member,
+      toStepFailure,
+      ...(member.type === "mcp-server" || member.type === "hook"
+        ? { nativeCleanup: "retain" as const }
+        : {}),
+      ...(report === undefined
+        ? {}
+        : {
+            buildArtifact: ({ settlement }) =>
+              Effect.succeed(withdrawalArtifact(report, settlement.canonical)),
+          }),
+    }),
+    key: toStepKey(member),
+  });
+  switch (target.type) {
+    case "skill":
+      return withdraw(target, yield* SkillManager);
+    case "subagent":
+      return withdraw(target, yield* SubagentManager);
+    case "mcp-server":
+      return withdraw(target, yield* McpServerManager);
+    case "rule":
+      return withdraw(target, yield* RuleManager);
+    case "hook":
+      return withdraw(target, yield* HookManager);
+    case "knowledge":
+      return withdraw(target, yield* KnowledgeManager);
+  }
 });

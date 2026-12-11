@@ -19,7 +19,7 @@ import {
   proposeDesiredState,
   StepFailureConversion,
   makeWorkspaceRetentionPolicy,
-  buildAggregateProjectionStep,
+  packProjections,
   type InstallStepRequirements,
 } from "@agentxm/workspace-kernel/reconciliation";
 /**
@@ -589,7 +589,7 @@ export const planPackUninstall: (
               }),
             ),
           );
-    const projectionStep = yield* buildAggregateProjectionStep({
+    const projections = yield* packProjections({
       types: new Set(orderedTargets.map((target) => target.type)),
       nativeProjections: {
         hook: { priorAuthority: priorNativeAuthority },
@@ -625,13 +625,10 @@ export const planPackUninstall: (
         references: artifacts.flatMap((artifact) => artifact.references ?? []),
         managedRegions: artifacts.flatMap((artifact) => artifact.managedRegions ?? []),
       },
+      projections,
       children: [
         ...Option.toArray(cleanup).map((step) => ({ step, coverage: "ineligible" as const })),
         ...steps.map((step) => ({ step, coverage: "ineligible" as const })),
-        ...Option.toArray(projectionStep).map((step) => ({
-          step,
-          coverage: "ineligible" as const,
-        })),
       ],
       preTransition: Effect.gen(function* () {
         const currentProposal = yield* proposeDesiredState(withdrawals).pipe(

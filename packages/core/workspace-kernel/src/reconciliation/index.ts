@@ -32,7 +32,8 @@ export {
   type ResolveInstallRequirements,
 } from "./install-vocabulary.js";
 export {
-  buildAggregateProjectionStep,
+  packProjections,
+  mapStepResult,
   directInstallProjection,
   prepareHookProjection,
 } from "./aggregate-projection-step.js";

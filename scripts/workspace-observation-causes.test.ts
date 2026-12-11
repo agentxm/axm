@@ -833,20 +833,28 @@ it("requires an empty private allocation and its observed writes before quota an
     ...(held ? { unit: "selected", closure: "selected" } : {}),
   });
   const empty = listing(root, "empty", "axm.archive.external-extract");
-  const measured = listing(root + "/src", "written", "AcquiredPackage.measureRetainedScratch");
+  const quota = "AcquiredPackage.measureRetainedScratch";
+  const measured = listing(root + "/src", "written", quota);
   const copied = listing(measured.target, "written", "SkillManager.materializeInstall", true);
-  const rows = reconcileReads([empty, measured, copied]);
-  expect(rows.map((r) => r.unexplained)).toEqual([false, false, false]);
-  expect(reconcileReads([empty, measured, measured]).at(-1)?.unexplained).toBe(true);
-  expect(reconcileReads([empty, measured, copied, copied]).at(-1)?.unexplained).toBe(true);
-  expect(reconcileReads([measured])[0]?.unexplained).toBe(true);
+  const measuredRoot = { ...measured, target: root };
+  const context = { owner: quota, nativeStatus: "success", holder: false };
+  const stats = [
+    { operation: "stat", sources: [root], context },
+    { operation: "lstat", sources: [measured.target], context },
+  ];
+  const classify = (reads: Parameters<typeof reconcileReads>[0], work = stats) =>
+    reconcileReads(reads, [], work).at(-1)?.unexplained;
+  const preparation = [empty, measuredRoot, measured];
+  expect(classify(preparation)).toBe(false);
+  expect(classify([...preparation, copied])).toBe(false);
+  expect(classify([...preparation, measured])).toBe(true);
+  expect(classify([...preparation, copied, copied])).toBe(true);
+  expect(classify([measuredRoot, measured])).toBe(true);
   expect(
-    reconcileReads([empty, { ...measured, target: "<selected-tree>/other/src" }]).at(-1)
-      ?.unexplained,
+    classify([empty, measuredRoot, { ...measured, target: "<selected-tree>/other/src" }]),
   ).toBe(true);
-  expect(
-    reconcileReads([empty, { ...measured, outcome: "failure" as const }]).at(-1)?.unexplained,
-  ).toBe(true);
+  expect(classify([empty, measuredRoot, { ...measured, outcome: "failure" as const }])).toBe(true);
+  for (const witness of stats) expect(classify(preparation, [witness])).toBe(true);
 });
 
 it.each(["readFile", "promises.readdir"])(

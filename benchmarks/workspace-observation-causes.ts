@@ -938,14 +938,44 @@ export const reconcileReads = (
   };
   const emptyExtractions = new Set<string>();
   const measuredDirectories = new Set<string>();
-  const preparedArchiveDirectory = (event: NativeRead) => {
+  const quota = "AcquiredPackage.measureRetainedScratch";
+  const quotaOperands = new Map<string, string>();
+  for (const row of work) {
+    const [target] = row.sources;
+    if (
+      target &&
+      row.sources.length === 1 &&
+      row.context.owner === quota &&
+      row.context.nativeStatus === "success" &&
+      ["stat", "lstat"].includes(row.operation)
+    )
+      quotaOperands.set(target, row.operation);
+  }
+  const quotaRoots = new Set<string>();
+  const preparedDirectory = (event: NativeRead) => {
+    if (event.outcome !== "present" || !event.operation.toLowerCase().endsWith("readdir"))
+      return undefined;
     const receipt = event.extractedDirectory;
     if (
-      !receipt ||
-      event.outcome !== "present" ||
-      !event.operation.toLowerCase().endsWith("readdir") ||
-      !(event.target === receipt.root || event.target.startsWith(receipt.root + "/"))
+      quotaOperands.get(event.target) === "stat" &&
+      ((event.treeRoot && event.treeOperand) ||
+        (receipt?.state === "written" &&
+          receipt.root === event.target &&
+          emptyExtractions.has(receipt.root)))
     )
+      quotaRoots.add(event.target);
+    if (
+      event.spans.some((span) => span.name === quota) &&
+      quotaOperands.has(event.target) &&
+      [...quotaRoots].some((root) => event.target === root || event.target.startsWith(root + "/"))
+    ) {
+      measuredDirectories.add(event.target);
+      return {
+        cause: "measured the selected scratch directory for retained acquisition quota",
+        identity: ["retained scratch quota"],
+      };
+    }
+    if (!receipt || !(event.target === receipt.root || event.target.startsWith(receipt.root + "/")))
       return undefined;
     if (
       receipt.state === "empty" &&
@@ -959,13 +989,6 @@ export const reconcileReads = (
       };
     }
     if (receipt.state !== "written" || !emptyExtractions.has(receipt.root)) return undefined;
-    if (event.spans.some((s) => s.name === "AcquiredPackage.measureRetainedScratch")) {
-      measuredDirectories.add(event.target);
-      return {
-        cause: "measured the successfully extracted members for retained acquisition quota",
-        identity: ["Registry retained scratch quota"],
-      };
-    }
     if (
       event.scope?.active &&
       !event.holder &&
@@ -1070,7 +1093,7 @@ export const reconcileReads = (
       postGrantSpelling(event, index, events) ??
       restoredBackupComparison(event, index, events, mutations) ??
       temporaryReads.get(event) ??
-      preparedArchiveDirectory(event) ??
+      preparedDirectory(event) ??
       placement ??
       configuredReaderReadback(event, index, events) ??
       hookReviewAuthority(event, index, events) ??

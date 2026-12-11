@@ -627,6 +627,8 @@ type RecordedSpan = {
   readonly workspaceEntry?: string | undefined;
 };
 type NativeRead = {
+  listedSkillEntry?: string;
+  spellingGrant?: { entry: string; read: number; published: number; observed: number };
   rollbackInode?: string;
   rollbackBackup?: {
     snapshot: string;
@@ -923,6 +925,25 @@ const record = (operation: string, target: unknown, flags: unknown) => {
             : typeof error === "object" && "code" in error && error.code === "ENOENT"
               ? "missing"
               : "failure";
+        if (primitive === "readdir" && error == null && Array.isArray(value) && event.holder) {
+          const publication = spans.find(
+            (s) => s.name === "axm.publish.skill-artifact" && s.directory === name,
+          );
+          const leaf =
+            publication?.candidate &&
+            value.find(
+              (item: unknown) =>
+                typeof item === "string" && privateId(item) === publication.candidate,
+            );
+          const entry =
+            typeof leaf === "string" ? materialName(path.join(absolute, leaf)) : undefined;
+          if (entry) {
+            event.listedSkillEntry = entry;
+            const claim = spans.find((s) => s.name === "axm.native.claim");
+            const granted = claim && claimGrants.grant(claim.spanId);
+            if (granted) event.spellingGrant = { ...granted, observed: firstWork.markBoundary() };
+          }
+        }
         if (
           external !== undefined &&
           primitive === "readdir" &&

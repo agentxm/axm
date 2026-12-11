@@ -48,6 +48,15 @@ export const nativeRead = Schema.Struct({
   sequence: Schema.optional(Schema.Int),
   ordinal: Schema.optional(Schema.Int),
   answer: Schema.optional(Schema.String),
+  listedSkillEntry: Schema.optional(Schema.String),
+  spellingGrant: Schema.optional(
+    Schema.Struct({
+      entry: Schema.String,
+      read: Schema.Int,
+      published: Schema.Int,
+      observed: Schema.Int,
+    }),
+  ),
   rollbackInode: Schema.optional(Schema.String),
   rollbackBackup: Schema.optional(
     Schema.Struct({
@@ -594,6 +603,57 @@ const configuredReaderReadback = (
   return { cause: verify, identity: [verify, id, readback.target, event.mutation] };
 };
 
+/** The shared claim table published this exact child after selection and before its parent was listed again. */
+const postGrantSpelling = (event: NativeRead, index: number, events: readonly NativeRead[]) => {
+  const { spellingGrant: grant, listedSkillEntry: leaf } = event;
+  if (
+    !grant ||
+    !leaf ||
+    !event.holder ||
+    !event.unit ||
+    !event.closure ||
+    event.outcome !== "present" ||
+    grant.entry !== leaf ||
+    leaf.slice(0, leaf.lastIndexOf("/")) !== event.target ||
+    !(grant.read < grant.published && grant.published < grant.observed) ||
+    !event.operation.toLowerCase().endsWith("readdir") ||
+    !event.spans.some((s) => s.name === "axm.native.admit-claim") ||
+    !event.spans.some((s) => s.name === "axm.native.claim" && s.claimHeld)
+  )
+    return undefined;
+  const writer = event.spans.find(
+    (s) => s.name === "axm.publish.skill-artifact" && s.directory === event.target,
+  );
+  if (
+    !writer?.candidate ||
+    !events
+      .slice(0, index)
+      .some(
+        (prior) =>
+          prior.target === event.target &&
+          prior.listedSkillEntry === leaf &&
+          prior.holder &&
+          prior.outcome === "present" &&
+          prior.operation === event.operation &&
+          prior.mutation === event.mutation &&
+          prior.unit === event.unit &&
+          prior.closure === event.closure &&
+          !prior.spans.some((s) => s.name === "axm.native.claim") &&
+          prior.spans.some(
+            (s) =>
+              s.name === writer.name &&
+              s.spanId === writer.spanId &&
+              s.candidate === writer.candidate,
+          ),
+      )
+  )
+    return undefined;
+  return {
+    cause: "confirmed the selected link spelling after its native claim was granted",
+    identity: ["granted link spelling", grant.entry, grant.published],
+  };
+};
+
 /** A rename returns a directory to its original inode. Its journal copy is a different tree.
  * Join a live identity check and a later equal read from the actual copied relative operand. */
 const restoredBackupComparison = (
@@ -1035,6 +1095,7 @@ export const reconcileReads = (
             identity: ["created directory journal", directory.spanId],
           }
         : undefined) ??
+      postGrantSpelling(event, index, events) ??
       restoredBackupComparison(event, index, events, mutations) ??
       temporaryReads.get(event) ??
       preparedArchiveDirectory(event) ??

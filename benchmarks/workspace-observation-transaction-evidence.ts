@@ -539,6 +539,15 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
           ...all,
         ),
       ),
+      ...["live names", "stale names"].map((mode) =>
+        checks(
+          kernel("settlement/transaction.test.ts"),
+          "selected link publication after a case-only rename uses " +
+            mode +
+            " at its native grant",
+          ...all,
+        ),
+      ),
       ...["same-byte child replacement", "corrupted backup"].map((change) =>
         checks(
           kernel("settlement/transaction.test.ts"),

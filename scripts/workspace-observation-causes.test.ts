@@ -921,3 +921,50 @@ it.each(["readFile", "promises.readdir"])(
     );
   },
 );
+
+it("requires the same selected child and a newly published native grant before confirming its spelling", () => {
+  const dir = "<workspace>/native";
+  const leaf = dir + "/selected";
+  const writer = {
+    name: "axm.publish.skill-artifact",
+    spanId: "writer",
+    candidate: "candidate",
+    directory: dir,
+  };
+  const selection = {
+    target: dir,
+    operation: "promises.readdir",
+    holder: true,
+    unit: "u",
+    closure: "c",
+    outcome: "present" as const,
+    listedSkillEntry: leaf,
+    mutation: 0,
+    spans: [writer],
+  };
+  const after = {
+    ...selection,
+    spans: [
+      { name: "axm.native.admit-claim", spanId: "admit" },
+      { name: "axm.native.claim", spanId: "native", claimHeld: true },
+      writer,
+    ],
+  };
+  const grant = { entry: leaf, read: 16, published: 19, observed: 21 };
+  const granted = { ...after, spellingGrant: grant };
+  expect(reconcileReads([selection, granted]).at(-1)?.unexplained).toBe(false);
+  for (const read of [
+    after,
+    { ...granted, listedSkillEntry: dir + "/neighbor" },
+    { ...granted, spellingGrant: { ...grant, entry: dir + "/neighbor" } },
+    { ...granted, spellingGrant: { ...grant, read: grant.published } },
+    { ...granted, spellingGrant: { ...grant, observed: grant.published } },
+    { ...granted, spans: [writer] },
+  ])
+    expect(reconcileReads([selection, read]).at(-1)?.unexplained).toBe(true);
+  expect(
+    reconcileReads([{ ...selection, listedSkillEntry: dir + "/neighbor" }, granted]).at(-1)
+      ?.unexplained,
+  ).toBe(true);
+  expect(reconcileReads([selection, granted, granted]).at(-1)?.unexplained).toBe(true);
+});

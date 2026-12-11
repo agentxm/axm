@@ -1,5 +1,3 @@
-import { createSymlink } from "../workspace-state/workspace/create-symlink.js";
-import { resolveObservedNativeEntry } from "../locations/native-address.js";
 import { NativePlatformTest } from "../locations/testing.js";
 import * as nodeFs from "node:fs";
 import { Hash } from "node:crypto";
@@ -109,102 +107,6 @@ describe("runWorkspaceTransaction", () => {
   afterEach(() => {
     nodeFs.rmSync(tempDir, { recursive: true, force: true });
   });
-
-  it.effect.each(["live names", "stale names"] as const)(
-    "selected link publication after a case-only rename uses %s at its native grant",
-    (mode) =>
-      withContext(
-        Effect.gen(function* () {
-          const host = yield* FileSystem.FileSystem;
-          const parent = nodePath.join(nodeFs.realpathSync(tempDir), "native");
-          const link = nodePath.join(parent, "selected"),
-            changed = nodePath.join(parent, "Selected");
-          const payload = nodePath.join(parent, "new");
-          yield* host.makeDirectory(parent);
-          yield* host.writeFileString(payload, "new");
-          yield* host.symlink("old", link);
-          const before = nodeFs.lstatSync(link).ino;
-          const names = yield* host.readDirectory(parent);
-          let armed = false,
-            admitted = false,
-            challenged = false,
-            postGrantListings = 0,
-            removed = false;
-          const lexical = (file: string) =>
-            challenged && !removed && file === link ? changed : file;
-          const port = FileSystem.make({
-            ...host,
-            lstat: (file) => host.lstat(lexical(file)),
-            stat: (file) => host.stat(lexical(file)),
-            readLink: (file) => host.readLink(lexical(file)),
-            remove: (file, options) =>
-              host.remove(lexical(file), options).pipe(
-                Effect.tap(() =>
-                  Effect.sync(() => {
-                    if (file === link) removed = true;
-                  }),
-                ),
-              ),
-            readDirectory: (dir, options) =>
-              host.readDirectory(dir, options).pipe(
-                Effect.map((actual) => {
-                  if (!(dir === parent && admitted)) return actual;
-                  postGrantListings++;
-                  return mode === "stale names" ? names : actual;
-                }),
-              ),
-          });
-          const tracer = Tracer.make({
-            span(options) {
-              const span = new Tracer.NativeSpan(options),
-                end = span.end.bind(span);
-              if (armed && !challenged && options.name === "axm.native.admit-claim") {
-                nodeFs.renameSync(link, link + "-moving");
-                nodeFs.renameSync(link + "-moving", changed);
-                expect(nodeFs.lstatSync(changed).ino).toBe(before);
-                expect(nodeFs.readlinkSync(changed)).toBe("old");
-                admitted = true;
-                challenged = true;
-                span.end = (now, exit) => {
-                  admitted = false;
-                  end(now, exit);
-                };
-              }
-              return span;
-            },
-          });
-          const result = yield* runWorkspaceTransaction({
-            workspaceDir,
-            targets: [],
-            transition: Effect.gen(function* () {
-              const selection = yield* resolveObservedNativeEntry(link);
-              armed = true;
-              return yield* createSymlink({ target: payload, link: selection });
-            }),
-            validate: () => Effect.void,
-          }).pipe(
-            Effect.provideService(FileSystem.FileSystem, port),
-            Effect.withTracer(tracer),
-            Effect.result,
-          );
-          expect(challenged).toBe(true);
-          expect(postGrantListings).toBe(1);
-          if (mode === "live names") {
-            expect(result).toMatchObject({
-              _tag: "Failure",
-              failure: { cause: "native-alias-changed" },
-            });
-            expect(removed).toBe(false);
-            expect(nodeFs.lstatSync(changed).ino).toBe(before);
-            expect(nodeFs.readlinkSync(changed)).toBe("old");
-          } else {
-            expect(result).toMatchObject({ _tag: "Success", success: "replaced" });
-            expect(removed).toBe(true);
-            expect(nodeFs.readlinkSync(link)).toBe("new");
-          }
-        }),
-      ),
-  );
 
   it.effect(
     "concurrent closures read independently and share one digest for each selected version",

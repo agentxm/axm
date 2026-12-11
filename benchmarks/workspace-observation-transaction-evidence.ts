@@ -541,7 +541,7 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
       ),
       ...["live names", "stale names"].map((mode) =>
         checks(
-          kernel("settlement/transaction.test.ts"),
+          kernel("workspace-state/workspace/create-symlink.test.ts"),
           "selected link publication after a case-only rename uses " +
             mode +
             " at its native grant",

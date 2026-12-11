@@ -1,6 +1,10 @@
 import { runWorkspaceTransaction } from "../../settlement/testing.js";
 
-import { assertNativeMutationWithinRoots, type NativeEntryRemoval } from "../../locations/index.js";
+import {
+  assertNativeMutationWithinRoots,
+  resolveObservedNativeEntry,
+  type NativeEntryRemoval,
+} from "../../locations/index.js";
 import { NativePlatformTest } from "../../locations/testing.js";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -11,10 +15,12 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as Tracer from "effect/Tracer";
 import * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
 import { afterEach, beforeEach } from "vitest";
 
+import { WorkspaceTransactionScopeLive } from "../../settlement/live.js";
 import { WorkspaceTransactionScopeTest } from "../../settlement/testing.js";
 import { createSymlink } from "./create-symlink.js";
 
@@ -32,6 +38,109 @@ describe("createSymlink", () => {
   afterEach(() => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
+
+  it.effect.each(["live names", "stale names"] as const)(
+    "selected link publication after a case-only rename uses %s at its native grant",
+    (mode) =>
+      withNodeContext(
+        Effect.gen(function* () {
+          const host = yield* FileSystem.FileSystem;
+          const parent = path.join(tmpDir, "native");
+          const link = path.join(parent, "selected"),
+            changed = path.join(parent, "Selected");
+          const payload = path.join(parent, "new");
+          yield* host.makeDirectory(parent);
+          yield* host.writeFileString(payload, "new");
+          yield* host.symlink("old", link);
+          const before = fs.lstatSync(link).ino;
+          const names = yield* host.readDirectory(parent);
+          let armed = false,
+            admitted = false,
+            challenged = false,
+            postGrantListings = 0,
+            removed = false;
+          const lexical = (file: string) =>
+            challenged && !removed && file === link ? changed : file;
+          const port = FileSystem.make({
+            ...host,
+            lstat: (file) => host.lstat(lexical(file)),
+            stat: (file) => host.stat(lexical(file)),
+            readLink: (file) => host.readLink(lexical(file)),
+            remove: (file, options) =>
+              host.remove(lexical(file), options).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    if (file === link) removed = true;
+                  }),
+                ),
+              ),
+            readDirectory: (dir, options) =>
+              host.readDirectory(dir, options).pipe(
+                Effect.map((actual) => {
+                  if (!(dir === parent && admitted)) return actual;
+                  postGrantListings++;
+                  return mode === "stale names" ? names : actual;
+                }),
+              ),
+          });
+          const tracer = Tracer.make({
+            span(options) {
+              const span = new Tracer.NativeSpan(options),
+                end = span.end.bind(span);
+              if (armed && !challenged && options.name === "axm.native.admit-claim") {
+                fs.renameSync(link, link + "-moving");
+                fs.renameSync(link + "-moving", changed);
+                expect(fs.lstatSync(changed).ino).toBe(before);
+                expect(fs.readlinkSync(changed)).toBe("old");
+                admitted = true;
+                challenged = true;
+                span.end = (now, exit) => {
+                  admitted = false;
+                  end(now, exit);
+                };
+              }
+              return span;
+            },
+          });
+          const result = yield* runWorkspaceTransaction({
+            claimDefaultTargets: false,
+            targets: [],
+            transition: Effect.gen(function* () {
+              const selection = yield* resolveObservedNativeEntry(link);
+              armed = true;
+              return yield* createSymlink({ target: payload, link: selection });
+            }),
+            validate: () => Effect.void,
+          }).pipe(
+            Effect.provide(
+              WorkspaceTransactionScopeLive({
+                workspaceDir: path.join(tmpDir, ".axm"),
+                settingsPath: path.join(tmpDir, "axm.json"),
+                lockPath: path.join(tmpDir, "axm.lock"),
+              }),
+            ),
+            Effect.provideService(FileSystem.FileSystem, port),
+            Effect.withTracer(tracer),
+            Effect.result,
+          );
+          expect(challenged).toBe(true);
+          expect(postGrantListings).toBe(1);
+          if (mode === "live names") {
+            expect(result).toMatchObject({
+              _tag: "Failure",
+              failure: { cause: "native-alias-changed" },
+            });
+            expect(removed).toBe(false);
+            expect(fs.lstatSync(changed).ino).toBe(before);
+            expect(fs.readlinkSync(changed)).toBe("old");
+          } else {
+            expect(result).toMatchObject({ _tag: "Success", success: "replaced" });
+            expect(removed).toBe(true);
+            expect(fs.readlinkSync(link)).toBe("new");
+          }
+        }),
+      ),
+  );
 
   it.effect("creates a new relative symlink", () =>
     withNodeContext(

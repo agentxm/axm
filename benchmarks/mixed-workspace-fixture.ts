@@ -186,6 +186,9 @@ export const startMixedWorkspaceFixture = async (
       sha256: createHash("sha256").update(archive).digest("hex"),
     };
   });
+  const memberIdentities = Object.fromEntries(
+    Object.entries(packMembers).map(([fqn, entries]) => [fqn, entries.map((item) => item.fqn)]),
+  );
   const registry = await startLifecycleRegistry(source.root, archiveBodyDelayMs);
   let previous: MixedRelease = "current";
   return {
@@ -198,6 +201,7 @@ export const startMixedWorkspaceFixture = async (
       declarationCount: direct.length,
       uniqueResolvedCount: installed.length,
       uniquePackMemberCount: transitive.length,
+      packMembers: memberIdentities,
       direct: direct.map((item) => item.fqn),
       installed: installed.map((item) => item.fqn),
       packages,
@@ -254,9 +258,7 @@ export const startMixedWorkspaceFixture = async (
     removedMember: exclusive.fqn,
     addedMember: added.fqn,
     changedByRelease,
-    packMembers: Object.fromEntries(
-      Object.entries(packMembers).map(([fqn, entries]) => [fqn, entries.map((item) => item.fqn)]),
-    ),
+    packMembers: memberIdentities,
     actionTarget: EffectRecord.map(actionTargets, (item) => item.fqn),
     installTargets: {
       ...EffectRecord.map(additions, (item) => item.fqn),

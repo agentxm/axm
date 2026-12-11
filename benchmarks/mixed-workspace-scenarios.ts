@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { getStaticTOMLValue, parseTOML } from "toml-eslint-parser";
 import * as Schema from "effect/Schema";
+import { mixedNativeProjections } from "./mixed-workspace-native.js";
 import type { MixedRelease, startMixedWorkspaceFixture } from "./mixed-workspace-fixture.js";
 
 export type MixedFixture = Awaited<ReturnType<typeof startMixedWorkspaceFixture>>;
@@ -101,7 +102,12 @@ const document = Schema.Record(Schema.String, Schema.Unknown);
 const object = Schema.decodeUnknownSync(document);
 const hash = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
-export function workspaceState(f: MixedFixture, workspace: string) {
+export function workspaceState(
+  f: MixedFixture,
+  workspace: string,
+  capture: "initial" | "outcome" = "initial",
+) {
+  const inspectPayloads = capture === "outcome";
   const raw = fs.readFileSync(path.join(workspace, "axm.lock"), "utf8");
   const settingsText = fs.readFileSync(path.join(workspace, "axm.json"), "utf8");
   const lock = getStaticTOMLValue(parseTOML(raw));
@@ -115,12 +121,14 @@ export function workspaceState(f: MixedFixture, workspace: string) {
       }),
     ),
   )(lock["package"]);
+  const canonical = new Map<string, string>();
   const packages = Object.fromEntries(
     rows.map(({ id, version, archive, tree }) => {
       const index = id.indexOf("/@acme/");
       if (index < 0) throw new Error("Unexpected package ID " + id);
       const fqn = id.slice(index + 1);
       const directory = path.join(workspace, "agent_extensions", id);
+      canonical.set(fqn, directory);
       const materialized = fs.existsSync(directory);
       let dependencies: Record<string, string> | undefined;
       if (materialized) {
@@ -171,23 +179,14 @@ export function workspaceState(f: MixedFixture, workspace: string) {
       ),
     ),
   );
-  const native = (fqn: string) => {
-    const [, kind, name] = fqn.split("/");
-    if (!kind || !name) throw new Error(fqn);
-    if (kind === "skills") return fs.existsSync(path.join(workspace, ".claude", "skills", name));
-    if (kind === "subagents")
-      return fs.existsSync(path.join(workspace, ".claude", "agents", name + ".md"));
-    const file =
-      kind === "mcps" ? ".mcp.json" : kind === "hooks" ? ".claude/settings.json" : "AGENTS.md";
-    if (!fs.existsSync(path.join(workspace, file))) return false;
-    return fs.readFileSync(path.join(workspace, file), "utf8").includes(name);
+  return {
+    packages,
+    direct,
+    ...mixedNativeProjections(workspace, f.manifest.packages, packages, canonical, inspectPayloads),
+    capture,
+    settingsHash: hash(settingsText),
+    lockHash: hash(raw),
   };
-  const nativeActive = Object.fromEntries(
-    f.manifest.packages
-      .filter((p) => !p.fqn.includes("/packs/"))
-      .map(({ fqn }) => [fqn, native(fqn)]),
-  );
-  return { packages, direct, nativeActive, settingsHash: hash(settingsText), lockHash: hash(raw) };
 }
 
 type State = ReturnType<typeof workspaceState>;
@@ -215,6 +214,10 @@ export function verifyOutcome(
   stdout: string,
 ) {
   const { id, subject } = scenario;
+  if (after.capture !== "outcome")
+    throw new Error(
+      "Postconditions require inspecting the agent-visible payloads after the process exits",
+    );
   const wire =
     id === "startup"
       ? undefined
@@ -295,45 +298,45 @@ export function verifyOutcome(
       if (Object.keys(next).some((member) => next[member] !== prior[member]))
         throw new Error(id + " changed member range " + pack);
     }
-    equals(
-      Object.keys(after.nativeActive).filter(
-        (k) => before.nativeActive[k] !== after.nativeActive[k],
-      ),
-      [],
-      id + " native activation changes",
-    );
   }
   for (const [fqn, enabled] of Object.entries(after.direct)) {
     if (enabled !== !(operation === "disable" && fqn === subject))
       throw new Error(id + " wrong activation in settings for " + fqn);
   }
-  if (subject && (operation === "disable" || operation === "enable" || operation === "uninstall")) {
-    const active = operation === "enable";
-    if (subject === f.pack) {
-      if (!after.nativeActive[f.sharedMember] || after.nativeActive[f.removedMember] !== active)
-        throw new Error(id + " wrong shared/exclusive Pack projections");
-    } else if (after.nativeActive[subject] !== active)
-      throw new Error(id + " wrong native projection for " + subject);
+  // Pack-only members, direct packages, and untouched neighbors must all retain
+  // their own expected outputs after each operation, including a complete restore.
+  equals(after.partialProjections, [], id + " incomplete or stale native projections");
+  const expectedActive = expectedIds.filter(
+    (fqn) => !fqn.includes("/packs/") && !(operation === "disable" && fqn === subject),
+  );
+  equals(
+    Object.keys(after.nativeActive).filter((fqn) => after.nativeActive[fqn]),
+    expectedActive,
+    id + " native projections",
+  );
+  if (id === "sync/repair" || id === "sync/preview" || id === "sync/settled") {
+    const damaged = id === "sync/repair" ? [f.actionTarget.skills] : [];
+    equals(before.partialProjections, damaged, id + " starting partial projections");
+    equals(
+      Object.keys(before.nativeActive).filter((fqn) => before.nativeActive[fqn]),
+      difference(expectedActive, damaged),
+      id + " starting native projections",
+    );
   }
-  if (
-    operation === "install" &&
-    subject &&
-    !subject.includes("/packs/") &&
-    !after.nativeActive[subject]
-  )
-    throw new Error(id + " missing installed projection " + subject);
-  for (const fqn of additions.filter((x) => x.includes("/skills/")))
-    if (!after.nativeActive[fqn]) throw new Error(id + " missing added Skill projection " + fqn);
-  if (
-    scenario.release === "membership" &&
-    (!after.nativeActive[f.sharedMember] || after.nativeActive[f.removedMember])
-  )
-    throw new Error(id + " membership failed to preserve shared or remove exclusive projection");
-  if (
-    id === "sync/repair" &&
-    (before.nativeActive[f.actionTarget.skills] || !after.nativeActive[f.actionTarget.skills])
-  )
-    throw new Error("Missing projection was not repaired");
+  if (scenario.start === "warm-restore" || scenario.start === "cold-restore") {
+    if (
+      Object.values(before.packages).some((pkg) => pkg.materialized) ||
+      Object.values(before.nativeActive).some(Boolean) ||
+      before.partialProjections.length ||
+      before.danglingSkillLinks.length
+    )
+      throw new Error(id + " requires an unmaterialized starting workspace");
+  }
+  if (id === "sync/preview" || id === "sync/settled") {
+    const counts = object(wire?.result["counts"]);
+    if (wire?.outcome !== "no-op" || counts["planned"] !== 0 || counts["committed"] !== 0)
+      throw new Error(id + " expected a settled no-op with no planned or committed units");
+  }
   if (id === "update/current" && wire?.outcome !== "no-op")
     throw new Error("Expected an already-current update");
   if (
@@ -341,6 +344,7 @@ export function verifyOutcome(
     id === "list" ||
     operation === "show" ||
     id === "sync/preview" ||
+    id === "sync/settled" ||
     id === "update/current"
   ) {
     if (before.settingsHash !== after.settingsHash || before.lockHash !== after.lockHash)
@@ -356,8 +360,38 @@ export function verifyOutcome(
       id + " reported membership",
     );
   }
-  if (operation === "show" && subject && !stdout.includes(subject))
-    throw new Error(id + " did not describe subject");
+  if (operation === "show" && subject) {
+    const shown = Schema.decodeUnknownSync(
+      Schema.Array(
+        Schema.Struct({
+          id: Schema.String,
+          identity: Schema.Struct({ fqn: Schema.String }),
+        }),
+      ),
+    )(wire?.result["items"]);
+    const requests = Schema.decodeUnknownSync(
+      Schema.Array(
+        Schema.Struct({
+          input: Schema.String,
+          resolution: Schema.String,
+          subjectRefs: Schema.Array(Schema.String),
+        }),
+      ),
+    )(wire?.result["requests"]);
+    if (
+      !shown.some(
+        (item) =>
+          item.identity.fqn === subject &&
+          requests.some(
+            (request) =>
+              request.input === subject &&
+              request.resolution === "resolved" &&
+              request.subjectRefs.includes(item.id),
+          ),
+      )
+    )
+      throw new Error(id + " did not return the requested item");
+  }
   const newPackages = difference(Object.keys(after.packages), Object.keys(before.packages));
   const removedPackages = difference(Object.keys(before.packages), Object.keys(after.packages));
   const restored = Object.entries(after.packages).filter(
@@ -371,6 +405,7 @@ export function verifyOutcome(
     advanced: changedVersions,
     changedPackages,
     restored,
+    danglingSkillLinks: after.danglingSkillLinks,
     projectionChanges: Object.keys(after.nativeActive)
       .filter((k) => after.nativeActive[k] !== before.nativeActive[k])
       .sort(),

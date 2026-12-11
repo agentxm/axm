@@ -263,7 +263,7 @@ async function main() {
                   "\n" +
                   child.stderr.slice(-1500),
               );
-            const after = workspaceState(f, sample.workspace);
+            const after = workspaceState(f, sample.workspace, "outcome");
             const outcome = verifyOutcome(f, s, before, after, child.stdout);
             for (const pkg of outcome.changedPackages) {
               const identity = pkg.fqn + "@" + pkg.version;

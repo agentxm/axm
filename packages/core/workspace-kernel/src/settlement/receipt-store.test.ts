@@ -21,6 +21,7 @@ import {
 import { makeWorkspaceFileWriteLocks } from "./file-write-locks.js";
 import { makeReceiptStoreMutation } from "./receipt-store.js";
 import { retireWorkspacePath } from "./retirement.js";
+import { selectedWorkspaceNativeRoots } from "./scope.js";
 
 it.effect.each([
   "existing",
@@ -584,5 +585,68 @@ it.effect.each(["same entry", "other port", "other entry"] as const)(
       );
       expect(yield* host.exists(target)).toBe(false);
       expect(yield* host.readFileString(other)).toBe("keep");
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+);
+
+it.effect.each(["owned", "independent roots", "new workspace marker"] as const)(
+  "the active journal protects a receipt for its own root selection: %s",
+  (mode) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+      const runtime = path.join(root, ".axm");
+      const target = path.join(runtime, "projection-containers.json");
+      const marker = path.join(runtime, "axm.json");
+      yield* fs.makeDirectory(runtime);
+      let directSelections = 0;
+      const run = Effect.gen(function* () {
+        const writer = makeReceiptStoreMutation({
+          fs,
+          path,
+          removal: yield* NativeEntryRemoval,
+          locks: (yield* makeWorkspaceFileWriteLocks).service,
+          workspaceRoots: {
+            ownerRoot: root,
+            roots: [root],
+            witnesses: Effect.gen(function* () {
+              const roots = yield* selectedWorkspaceNativeRoots(runtime, [root], fs, path);
+              if (!roots) return yield* Effect.die("Expected the fixture's active root selection");
+              if (mode === "new workspace marker") yield* fs.writeFileString(marker, "foreign");
+              return mode === "independent roots" ? [...roots] : roots;
+            }),
+          },
+          authorize: (file) =>
+            Effect.gen(function* () {
+              directSelections++;
+              if (mode === "independent roots") return yield* Effect.fail("narrower writer policy");
+              return yield* admitNativeMutationWithin(root, file);
+            }),
+          mapFailure: (_, cause) => cause,
+        });
+        return yield* runWorkspaceTransaction({
+          claimDefaultTargets: false,
+          transition: writer.withLock(
+            target,
+            writer.write(target, "new receipt", { text: Option.none() }),
+          ),
+          validate: () => Effect.void,
+        });
+      });
+      const result = yield* run.pipe(
+        Effect.provide(
+          WorkspaceTransactionScopeTest({
+            workspaceDir: runtime,
+            settingsPath: path.join(root, "axm.json"),
+            lockPath: path.join(root, "axm.lock"),
+          }),
+        ),
+        Effect.result,
+      );
+      expect(result._tag).toBe(mode === "owned" ? "Success" : "Failure");
+      expect(directSelections).toBe(mode === "independent roots" ? 1 : 0);
+      if (mode === "owned") expect(yield* fs.readFileString(target)).toBe("new receipt");
+      else expect(yield* fs.exists(target)).toBe(false);
+      if (mode === "new workspace marker") expect(yield* fs.readFileString(marker)).toBe("foreign");
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
 );

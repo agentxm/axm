@@ -8,13 +8,14 @@ import {
   NativeEntryRemoval,
   matchesRecordedDirectory,
   type ObservedNativeEntry,
+  type NativeAuthorityRootWitness,
   type ContainerReceiptMutation,
 } from "../locations/index.js";
-import { protectSelectedWorkspaceEntry } from "./context.js";
+import { protectSelectedWorkspaceEntry, protectWithWorkspaceRoots } from "./context.js";
 import type { WorkspaceFileWriteLocksService } from "./file-write-locks.js";
 import { recordCreatedDirectory, recordFilePublication } from "./footprint-recorder.js";
 import { retireWorkspacePath } from "./retirement.js";
-import { createdWorkspaceDirectories } from "./scope.js";
+import { createdWorkspaceDirectories, selectedWorkspaceNativeRoots } from "./scope.js";
 
 export const makeReceiptStoreMutation = <E>(args: {
   readonly fs: FileSystem.FileSystem;
@@ -24,6 +25,16 @@ export const makeReceiptStoreMutation = <E>(args: {
   readonly authorize: (
     target: string,
   ) => Effect.Effect<ObservedNativeEntry, unknown, FileSystem.FileSystem | Path.Path>;
+  /** Original native roots used by this authorizer, when the transaction can own the same selection. */
+  readonly workspaceRoots?: {
+    readonly ownerRoot: string;
+    readonly roots: ReadonlyArray<string>;
+    readonly witnesses?: Effect.Effect<
+      ReadonlyArray<NativeAuthorityRootWitness> | undefined,
+      unknown,
+      FileSystem.FileSystem | Path.Path
+    >;
+  };
   readonly mapFailure: (target: string, cause: unknown) => E;
 }): ContainerReceiptMutation<E, never> => {
   const { fs, path } = args;
@@ -37,6 +48,18 @@ export const makeReceiptStoreMutation = <E>(args: {
       Effect.provideService(NativeEntryRemoval, args.removal),
       Effect.mapError((cause) => args.mapFailure(target, cause)),
     );
+  const protectInOwner = (target: string) =>
+    Effect.gen(function* () {
+      const roots = args.workspaceRoots;
+      if (!roots) return false;
+      const selected = yield* (
+        roots.witnesses ?? selectedWorkspaceNativeRoots(path.dirname(target), roots.roots, fs, path)
+      );
+      return (
+        selected !== undefined &&
+        (yield* protectWithWorkspaceRoots(target, fs, path, roots.ownerRoot, selected))
+      );
+    });
   return {
     inheritedDirectories: createdWorkspaceDirectories,
     recordCreatedDirectory: (identity) =>
@@ -67,13 +90,15 @@ export const makeReceiptStoreMutation = <E>(args: {
       settle(
         target,
         Effect.gen(function* () {
-          const { address } = yield* args.authorize(target);
-          // Even a matching locked read can be deleted or replaced before protection.
           const heldEqual = Option.contains(prior.text, contents);
+          // A potentially unchanged publication observes existence between selection and protection.
+          const protectedByOwner = !heldEqual && (yield* protectInOwner(target));
+          const selected = protectedByOwner ? undefined : yield* args.authorize(target);
           const existed = heldEqual ? yield* fs.exists(target) : Option.isSome(prior.text);
           // The store owner has already created and identified each missing ancestor.
           // If a different writer removes the parent, the atomic write must fail.
-          yield* protectSelectedWorkspaceEntry(target, { fs, path, address });
+          if (selected)
+            yield* protectSelectedWorkspaceEntry(target, { fs, path, address: selected.address });
           yield* writeFileAtomic(fs, {
             targetPath: target,
             content: contents,

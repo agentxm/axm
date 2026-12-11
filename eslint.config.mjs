@@ -1432,7 +1432,7 @@ export default [
     [
       "apps/cli/src/runtime.ts",
       "packages/core/workspace-kernel/src/locations/{index,live,native-authority-roots}.ts",
-      "packages/core/workspace-kernel/src/settlement/{index,scope,live}.ts",
+      "packages/core/workspace-kernel/src/settlement/{index,scope,live,receipt-store}.ts",
       "packages/core/workspace-kernel/src/projection/native-insertion-receipts.ts",
     ],
   ),

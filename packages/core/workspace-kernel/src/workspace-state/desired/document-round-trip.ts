@@ -183,6 +183,7 @@ export const prepareDocumentRoundTrip = <E>(args: {
       removal,
       locks,
       mapFailure,
+      workspaceRoots: { ownerRoot: proof.ownerRoot, roots: [proof.nativeRoot] },
       authorize: (target) =>
         admitNativeMutationWithin(proof.nativeRoot, target, "entry", proof.ownerRoot),
     });

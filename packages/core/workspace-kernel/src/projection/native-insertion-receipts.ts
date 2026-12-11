@@ -188,6 +188,7 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
     removal,
     locks,
     authorize,
+    workspaceRoots: { ownerRoot, roots, witnesses },
     mapFailure: (target, cause) =>
       cause instanceof NativeWriteRefused ? cause : new NativeWriteRefused({ path: target, cause }),
   });

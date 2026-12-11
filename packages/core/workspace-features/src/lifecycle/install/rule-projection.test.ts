@@ -77,12 +77,13 @@ it.effect.each(["direct Rule", "Pack"] as const)(
       }
       const before = workspace.snapshot();
       const prior = lock();
-      const run = () =>
-        direct
-          ? install("@acme/rules/style")
-          : applyUpdate(configuredUpdateRequest({})).pipe(Effect.map(expectResolved));
+      const run = Effect.gen(function* () {
+        return direct
+          ? yield* install("@acme/rules/style")
+          : expectResolved(yield* applyUpdate(configuredUpdateRequest({})));
+      });
       armed = true;
-      const failed = yield* run();
+      const failed = yield* run;
       expect(writes).toEqual([true]);
       expect(deriveOperationOutcome(failed)).toBe(direct ? "failed" : "partial");
       if (direct) {
@@ -115,7 +116,7 @@ it.effect.each(["direct Rule", "Pack"] as const)(
       // A duplicate render can be invisible in both final bytes and file writes.
       const renders: Array<Array<string>> = [];
       const manager = yield* RuleManager;
-      const retry = yield* run().pipe(
+      const retry = yield* run.pipe(
         Effect.provideService(RuleManager, {
           ...manager,
           observedProjectionPlans: (options, use) =>

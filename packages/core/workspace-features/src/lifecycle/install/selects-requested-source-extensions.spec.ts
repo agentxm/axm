@@ -28,6 +28,7 @@ import {
   writeLocalRulePackage,
   writeLocalSkillPackage,
   writeLocalSubagentPackage,
+  writeMinimalPackage,
 } from "../../testing/local-packages.js";
 
 import {
@@ -374,6 +375,29 @@ describe("Select extensions from a supplied source", () => {
       expect(failure).toMatchObject({ category: row.category, detail: row.detail });
       expect(world.workspace.snapshot()).toEqual(workspaceBefore);
       expectUnrelatedPreserved(world, unrelated, before);
+    }),
+  );
+
+  it.effect("a retained Rule's folder cannot hide another Rule with that name", () =>
+    Effect.gen(function* () {
+      const world = makeInstallWorld();
+      cleanups.push(world.cleanup);
+      const source = nodePath.join(world.workspace.root, "vendor");
+      writeMinimalPackage(nodePath.join(source, "style"), "rule", { name: "review" });
+      writeMinimalPackage(nodePath.join(source, "other"), "rule", { name: "style" });
+
+      for (const name of ["review", "style"]) {
+        const resolution = yield* world.workspace
+          .provide(
+            applyInstall(
+              installRequest({ type: "rule", subject: { kind: "source", source }, names: [name] }),
+            ),
+          )
+          .pipe(Effect.provide(NodeServices.layer));
+        expect(deriveOperationOutcome(resolution)).toBe("applied");
+        expect(resolution.units.map((unit) => unit.id)).toEqual([`rule:${name}`]);
+      }
+      expect(declared(world, "rules")).toEqual(["review", "style"]);
     }),
   );
 

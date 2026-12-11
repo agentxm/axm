@@ -20,7 +20,7 @@ import {
   extensionTypeSentenceLabels,
   extensionTypeToPlural,
 } from "@agentxm/extension-model/unstable/extensions";
-import { expandGlobs } from "@agentxm/extension-model/unstable/extensions/name-patterns";
+import { matchesPattern } from "@agentxm/extension-model/unstable/extensions/name-patterns";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import {
   extensionRefName,
@@ -114,6 +114,28 @@ export interface InstallSelectionRequest {
   readonly nonInteractive: boolean;
 }
 
+/** Patterns match declared names. Only external Skill paths and native MCP identities
+ * provide additional exact selectors, including when considering a retained package. */
+export const matchesInstallSelector = (ref: ExtensionRef, selector: string): boolean => {
+  if (matchesPattern(selector, extensionRefName(ref))) return true;
+  if (ref.type === "skill") {
+    if (ref.refType === "local") return selector === ref.sourceRelativePath;
+    if (ref.refType === "git-hosted" || ref.refType === "http") return selector === ref.sourcePath;
+  }
+  if (
+    ref.type === "mcp-server" &&
+    (ref.refType === "local" || ref.refType === "git-hosted") &&
+    ref.nativeComponent !== undefined
+  ) {
+    const name = ref.nativeComponent.name;
+    return (
+      selector === name ||
+      selector === `${ref.distribution?.packageRoot ?? ref.sourcePath ?? "."}#${name}`
+    );
+  }
+  return false;
+};
+
 export const selectInstallRefs = <Ref extends ExtensionRef>(
   refs: ReadonlyArray<Ref>,
   request: InstallSelectionRequest,
@@ -125,27 +147,9 @@ export const selectInstallRefs = <Ref extends ExtensionRef>(
     const noun = extensionTypeSentenceLabels[request.type];
     const plural = extensionTypePluralSentenceLabels[extensionTypeToPlural[request.type]];
     if (request.selectors.length > 0) {
-      const selectedNames = expandGlobs(request.selectors, available);
-      const selected = refs.filter((candidate) => {
-        const ref: ExtensionRef = candidate;
-        return (
-          selectedNames.includes(extensionRefName(ref)) ||
-          (ref.type === "mcp-server" &&
-            (ref.refType === "local" || ref.refType === "git-hosted") &&
-            ref.nativeComponent !== undefined &&
-            (request.selectors.includes(ref.nativeComponent.name) ||
-              request.selectors.includes(
-                `${ref.distribution?.packageRoot ?? ref.sourcePath ?? "."}#${ref.nativeComponent.name}`,
-              ))) ||
-          (ref.type === "skill" &&
-            (((ref.refType === "git-hosted" || ref.refType === "http") &&
-              ref.sourcePath !== undefined &&
-              request.selectors.includes(ref.sourcePath)) ||
-              (ref.refType === "local" &&
-                ref.sourceRelativePath !== undefined &&
-                request.selectors.includes(ref.sourceRelativePath))))
-        );
-      });
+      const selected = refs.filter((ref) =>
+        request.selectors.some((selector) => matchesInstallSelector(ref, selector)),
+      );
       if (selected.length === 0) {
         return yield* installRefused({
           category: "not_found",

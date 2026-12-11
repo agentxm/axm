@@ -1,7 +1,3 @@
-import {
-  extensionRefName,
-  type ExtensionRef,
-} from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 /**
  * Discovering retained source components from accepted package authority.
  *
@@ -15,7 +11,8 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 
-import { expandGlobs } from "@agentxm/extension-model/unstable/extensions/name-patterns";
+import { isGlobPattern } from "@agentxm/extension-model/unstable/extensions/name-patterns";
+import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import {
   toExtensionTypePlural,
   type ExtensionType,
@@ -37,6 +34,7 @@ import {
 } from "@agentxm/workspace-kernel/sources";
 import { installRefused } from "@agentxm/workspace-kernel/operations";
 import { sourceResolutionRefused } from "@agentxm/workspace-kernel/reconciliation";
+import { matchesInstallSelector } from "./selection.js";
 
 /** Discover additional components of retained Git packages at their accepted commits. */
 const findRetainedGitComponents = (source: GitSource, type: ExtensionType) =>
@@ -300,30 +298,11 @@ export const findRetainedSourceComponents = (source: Source, type: ExtensionType
 export const retainedSelectionSatisfied = (
   refs: ReadonlyArray<ExtensionRef>,
   names: ReadonlyArray<string>,
-): boolean => {
-  const available = refs.flatMap((ref) => [
-    ref.name,
-    extensionRefName(ref),
-    ...("sourcePath" in ref && ref.sourcePath !== undefined ? [ref.sourcePath] : []),
-    ...("sourceRelativePath" in ref && ref.sourceRelativePath !== undefined
-      ? [ref.sourceRelativePath]
-      : []),
-    ...("distribution" in ref && ref.distribution !== undefined
-      ? [ref.distribution.componentPath]
-      : []),
-    ...("nativeComponent" in ref && ref.nativeComponent !== undefined
-      ? [
-          ref.nativeComponent.name,
-          `${"sourcePath" in ref ? ref.sourcePath : "."}#${ref.nativeComponent.name}`,
-        ]
-      : []),
-  ]);
-  return (
-    refs.length > 0 &&
-    names.length > 0 &&
-    names.every((name) => !name.includes("*") && expandGlobs([name], available).length > 0)
+): boolean =>
+  names.length > 0 &&
+  names.every(
+    (name) => !isGlobPattern(name) && refs.some((ref) => matchesInstallSelector(ref, name)),
   );
-};
 
 export const mergeRetainedSourceRefs = (
   retained: ReadonlyArray<ExtensionRef>,

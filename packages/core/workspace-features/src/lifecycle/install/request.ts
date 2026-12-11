@@ -19,6 +19,7 @@ import {
 } from "@agentxm/extension-model/unstable/extensions";
 import {
   extensionRefName,
+  isExtensionRefOfType,
   type ExtensionRef,
 } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
@@ -131,10 +132,7 @@ const resolveRegistryInstallRefs = <T extends InstallableExtensionType>(
           ),
           Effect.flatMap((entry) => {
             const ref = entry.ref;
-            const matches = (
-              value: ExtensionRef,
-            ): value is Extract<ExtensionRef, { readonly type: T }> => value.type === type;
-            return matches(ref)
+            return isExtensionRefOfType(type)(ref)
               ? Effect.succeed({ ...entry, ref })
               : Effect.fail(
                   installRefused({
@@ -321,7 +319,7 @@ export const openInstallCandidates = <T extends InstallableExtensionType>(
   selectionRange: Option.Option<string> = request.versionRange,
 ) =>
   Effect.gen(function* () {
-    const matches = (ref: ExtensionRef): ref is InstallRef<T> => ref.type === type;
+    const matches = isExtensionRefOfType(type);
     const repeated = (yield* acceptedInstallRequestRefs({ ...request, type })).filter(matches);
     const accepted = repeated.length > 0;
     const resolve = (names: ReadonlyArray<string>) =>

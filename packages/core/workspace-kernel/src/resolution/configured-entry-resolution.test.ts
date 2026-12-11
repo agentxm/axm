@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Layer from "effect/Layer";
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import { RegistryClientFactory } from "@agentxm/registry-client";
 import {
@@ -52,24 +53,18 @@ it.effect(
         },
       ]);
       const policy = yield* makeConfiguredReleaseAgePolicy();
+      const select = (entry: (typeof entries)[number]) =>
+        prepareConfiguredRegistryEntry(entry.name, entry.source, entry.type, policy).pipe(
+          Effect.flatten,
+        );
       for (const entry of [alias, skill, implicit, fromFile]) {
-        const result = yield* prepareConfiguredRegistryEntry(
-          entry.name,
-          entry.source,
-          entry.type,
-          policy,
-        ).pipe(Effect.flatten);
+        const result = yield* select(entry);
         expect(Option.getOrThrow(result).target).toBe(
           entry === alias ? "@ace/shared" : "@ace/" + entry.name,
         );
       }
       for (const entry of [wrongName, wrongKind]) {
-        const failure = yield* prepareConfiguredRegistryEntry(
-          entry.name,
-          entry.source,
-          entry.type,
-          policy,
-        ).pipe(Effect.flip);
+        const failure = yield* select(entry).pipe(Effect.flip);
         expect(failure).toMatchObject({
           _tag: "ExtensionResolutionFailed",
           category: "validation",
@@ -77,24 +72,23 @@ it.effect(
       }
     }).pipe(
       Effect.scoped,
-      Effect.provideService(ReleaseAgePosture, "enforce"),
       Effect.provide(
-        SourceHostProvidersTest({
-          resolveNamedRegistry: (_source, { owner, name }) =>
-            Effect.succeed({ kind: "not_found", target: owner + "/" + name }),
-        }),
+        Layer.mergeAll(
+          Layer.succeed(ReleaseAgePosture, "enforce"),
+          SourceHostProvidersTest({
+            resolveNamedRegistry: (_source, { owner, name }) =>
+              Effect.succeed({ kind: "not_found", target: owner + "/" + name }),
+          }),
+          WorkspaceReadTest({ baseDir: "/fixture" }),
+          WorkspaceCatalogTest({
+            sources: [
+              { type: "registry", name: "agentxm", location: testRegistryEndpoint },
+              { type: "registry", name: "disk", location: file },
+            ],
+          }),
+          RegistryClientFactoryTest(OfflineHttpClient),
+        ).pipe(Layer.provideMerge(NodeServices.layer)),
       ),
-      Effect.provide(WorkspaceReadTest({ baseDir: "/fixture" })),
-      Effect.provide(
-        WorkspaceCatalogTest({
-          sources: [
-            { type: "registry", name: "agentxm", location: testRegistryEndpoint },
-            { type: "registry", name: "disk", location: file },
-          ],
-        }),
-      ),
-      Effect.provide(RegistryClientFactoryTest(OfflineHttpClient)),
-      Effect.provide(NodeServices.layer),
     );
   },
 );

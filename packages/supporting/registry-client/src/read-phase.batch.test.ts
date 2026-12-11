@@ -295,7 +295,10 @@ it.effect.each(["scalar", "batch"] as const)(
             yield* factory.invalidateReadPhase;
             expect(stopped).toBe(true);
             expect(Exit.hasInterrupts(yield* Fiber.await(active))).toBe(true);
-            expect(yield* read.pipe(Effect.flip)).toMatchObject({ category: "conflict" });
+            const closed = yield* Effect.result(read);
+            expect(Result.getFailure(closed)).toEqual(
+              Option.some(expect.objectContaining({ category: "conflict" })),
+            );
             yield* factory.observeReadySelections(
               identities.map((identity) => ({ endpoint: testRegistryEndpoint, identity })),
             );

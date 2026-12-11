@@ -1,6 +1,8 @@
 import { expect, it } from "@effect/vitest";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
 import { runWorkspaceTransaction, WorkspaceTransactionScopeTest } from "./testing.js";
@@ -19,9 +21,90 @@ import {
   updateContainerReceipts,
 } from "../locations/index.js";
 import { makeWorkspaceFileWriteLocks } from "./file-write-locks.js";
+import { WorkspaceRestorationIncomplete } from "./errors.js";
 import { makeReceiptStoreMutation } from "./receipt-store.js";
 import { retireWorkspacePath } from "./retirement.js";
 import { selectedWorkspaceNativeRoots } from "./scope.js";
+
+it.effect.each(["unchanged", "replaced"] as const)(
+  "a receipt patch checks its already-journaled store after selecting the original bytes: %s",
+  (state) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+      const workspaceDir = path.join(root, ".axm");
+      const file = path.join(workspaceDir, "projection-containers.json");
+      const replacement = path.join(root, "competing-store.json");
+      const original = '{"version":1,"entries":[],"createdDirectories":[]} ';
+      const foreign = original.trimEnd() + "\n";
+      yield* fs.makeDirectory(workspaceDir);
+      yield* fs.writeFileString(file, original);
+      yield* fs.writeFileString(replacement, foreign);
+      const identity = yield* captureContainerIdentity({ nativeRoot: root, target: workspaceDir });
+      const writer = makeReceiptStoreMutation({
+        fs,
+        path,
+        removal: yield* NativeEntryRemoval,
+        locks: (yield* makeWorkspaceFileWriteLocks).service,
+        workspaceRoots: { ownerRoot: root, roots: [root] },
+        authorize: (target) => admitNativeMutationWithin(root, target),
+        mapFailure: (_, cause) => cause,
+      });
+      const result = yield* runWorkspaceTransaction({
+        claimDefaultTargets: false,
+        targets: [file],
+        transition: updateContainerReceipts(
+          workspaceDir,
+          recordingReceipt({ unit: "install", kind: "created-directory", identity }),
+          {
+            ...writer,
+            write: (target, contents, prior) =>
+              Effect.gen(function* () {
+                expect(target).toBe(file);
+                expect(prior.text).toEqual(Option.some(original));
+                if (state === "replaced") yield* fs.rename(replacement, target);
+                yield* writer.write(target, contents, prior);
+              }),
+          },
+        ),
+        validate: () => Effect.void,
+      }).pipe(
+        Effect.provide(
+          WorkspaceTransactionScopeTest({
+            workspaceDir,
+            settingsPath: path.join(root, "axm.json"),
+            lockPath: path.join(root, "axm.lock"),
+          }).pipe(Layer.provideMerge(NativeReadableFileVersionsTest)),
+        ),
+        Effect.result,
+      );
+      if (state === "replaced") {
+        if (
+          result._tag !== "Failure" ||
+          !(result.failure instanceof WorkspaceRestorationIncomplete)
+        )
+          return expect.fail("Expected the transaction to preserve the competing receipt store");
+        const { snapshotDir, transitionCause, restorationCause } = result.failure;
+        if (snapshotDir !== undefined)
+          yield* Effect.addFinalizer(() =>
+            fs.remove(snapshotDir, { recursive: true }).pipe(Effect.orDie),
+          );
+        expect(Option.getOrUndefined(Cause.findErrorOption(transitionCause))).toMatchObject({
+          target: file,
+          step: "inspect-target",
+          cause: "foreign-change",
+        });
+        expect(restorationCause).toMatchObject({ target: file, step: "foreign-change" });
+        expect(yield* fs.readFileString(file)).toBe(foreign);
+      } else {
+        expect(result._tag).toBe("Success");
+        expect(
+          (yield* readContainerReceipts(workspaceDir)).entries.map((entry) => entry.unit),
+        ).toEqual(["install"]);
+      }
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+);
 
 it.effect.each([
   "existing",

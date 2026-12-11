@@ -2,9 +2,9 @@
 import * as fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import * as path from "node:path";
-import * as os from "node:os";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import { getStaticTOMLValue, parseTOML } from "toml-eslint-parser";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { makeFileRegistry } from "@agentxm/registry-client/testing";
 import { resolveAxmCacheRootPure } from "@agentxm/host-primitives";
@@ -126,13 +126,13 @@ export interface ObservabilityScenario {
   >;
 }
 
-/** The refusal fixture has one native entry even though shared and Codex policy both select it. */
-const observeAdoptionNativePreparation = (fixture: WorkspaceTemplate, acquiredRelative: string) =>
+/** Shared and Codex policy select the same native Skill entry. */
+const observeAdoptionNativePreparation = (fixture: WorkspaceTemplate, expectedSource: string) =>
   Effect.try(() => {
     const configuration = Schema.decodeUnknownSync(
       Schema.fromJsonString(Schema.Struct({ agents: Schema.Array(Schema.String) })),
     )(fs.readFileSync(path.join(fixture.workspace, "axm.json"), "utf8"));
-    const source = path.join(fixture.workspace, acquiredRelative, "src");
+    const source = expectedSource;
     const sourceReferent = fs.realpathSync(source);
     const projections = fs
       .readdirSync(fixture.workspace, { withFileTypes: true })
@@ -169,7 +169,7 @@ const observeAdoptionNativePreparation = (fixture: WorkspaceTemplate, acquiredRe
       projection.referent !== sourceReferent
     )
       throw fixtureFailure(
-        "Enabled adoption requires Codex and exactly one native bench-001 symlink to its acquired source.",
+        "Enabled adoption requires Codex and exactly one native bench-001 symlink to the expected source.",
       );
     return { configuredAgents: configuration.agents, source, sourceReferent, projections };
   });
@@ -227,7 +227,9 @@ const verifyAdoptionFailureDiagnostic: NonNullable<ObservabilityScenario["verify
     const expectedMessage =
       "Preserved unowned skill artifact at " +
       path.join(fixture.workspace, ".agents", "skills", "bench-001") +
-      ". No accepted source link or copy receipt proves ownership. " +
+      " (resolved target: " +
+      fs.realpathSync(path.join(fixture.workspace, "foreign-skill")) +
+      "). No accepted source link or copy receipt proves ownership. " +
       "Preserve the target content, then have its owner move this entry outside agent skill discovery directories without deleting its target. " +
       "Review every other link to that target before retrying installation. " +
       "--replace-unrecorded does not authorize replacing this unowned artifact.";
@@ -1010,23 +1012,26 @@ export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
             archiveBodyDelayMillis: 100,
           },
         });
-      for (const enabled of [false, true]) {
-        const template = enabled
-          ? yield* configure("adoption-native-refusal", "codex")
-          : configured;
+      const enabledAdoption = yield* configure("adoption-enabled", "codex");
+      for (const variant of ["disabled", "enabled", "enabled-native-refusal"] as const) {
+        const enabled = variant !== "disabled";
+        const refusal = variant === "enabled-native-refusal";
+        const template = enabled ? enabledAdoption : configured;
         let acquiredRelative = "";
         let acquiredDigest = "";
+        let acquiredInode = 0n;
+        let acquiredDevice = 0n;
         let settingsDigest = "";
         let lockDigest = "";
         let nativePreparation:
           Effect.Success<ReturnType<typeof observeAdoptionNativePreparation>> | undefined;
         scenarios.push({
-          id: "installed/adopt-" + (enabled ? "enabled-native-refusal" : "disabled"),
+          id: "installed/adopt-" + variant,
           command: "adopt",
           args: ["adopt", "@acme/skills/bench-001"],
           template,
           registry,
-          ...(enabled ? { expectedExitCode: 10 } : {}),
+          ...(refusal ? { expectedExitCode: 10 } : {}),
           condition: {
             source: "registry",
             extensions: 1,
@@ -1049,14 +1054,27 @@ export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
                   "Adoption fixture requires one independently acquired package.",
                 );
               acquiredRelative = path.join("agent_extensions", path.dirname(manifest));
-              if (enabled)
+              if (enabled) {
+                const acquiredSource = path.join(fixture.workspace, acquiredRelative, "src");
                 nativePreparation = yield* observeAdoptionNativePreparation(
                   fixture,
-                  acquiredRelative,
+                  acquiredSource,
                 );
-              acquiredDigest = snapshotDigest(
-                snapshotTree(path.join(fixture.workspace, acquiredRelative), []),
-              );
+                if (refusal) {
+                  const foreign = path.join(fixture.workspace, "foreign-skill");
+                  const native = path.join(fixture.workspace, ".agents", "skills", "bench-001");
+                  fs.mkdirSync(foreign);
+                  fs.writeFileSync(path.join(foreign, "sentinel"), "Independently owned Skill.\n");
+                  fs.unlinkSync(native);
+                  fs.symlinkSync(path.relative(path.dirname(native), foreign), native);
+                  nativePreparation = yield* observeAdoptionNativePreparation(fixture, foreign);
+                }
+              }
+              const acquiredDirectory = path.join(fixture.workspace, acquiredRelative);
+              const acquired = fs.lstatSync(acquiredDirectory, { bigint: true });
+              acquiredInode = acquired.ino;
+              acquiredDevice = acquired.dev;
+              acquiredDigest = snapshotDigest(snapshotTree(acquiredDirectory, []));
               settingsDigest = digest(fs.readFileSync(path.join(fixture.workspace, "axm.json")));
               lockDigest = digest(fs.readFileSync(path.join(fixture.workspace, "axm.lock")));
             }),
@@ -1093,18 +1111,8 @@ export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
                     failure: Schema.optional(
                       Schema.Struct({ code: Schema.String, message: Schema.String }),
                     ),
-                    recovery: Schema.optional(
-                      Schema.Struct({
-                        snapshotDir: Schema.String,
-                        entries: Schema.Array(
-                          Schema.Struct({
-                            originalPath: Schema.String,
-                            recoveryPath: Schema.String,
-                            kind: Schema.Literal("snapshot"),
-                          }),
-                        ),
-                      }),
-                    ),
+                    atomicity: Schema.Struct({ applied: Schema.Literal("closure-atomic") }),
+                    recovery: Schema.optional(Schema.Unknown),
                   }),
                 }),
               )(raw);
@@ -1112,120 +1120,90 @@ export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
               const authored = path.join(fixture.workspace, "skills", "bench-001");
               const require = (condition: boolean, message: string) =>
                 condition ? Effect.void : Effect.fail(fixtureFailure(message));
-              yield* require(snapshotDigest(snapshotTree(authored, [])) ===
-                acquiredDigest, "Adoption did not preserve the independently recorded package bytes.");
-              if (enabled) {
-                yield* require(!document.ok &&
-                  document.outcome === "failed" &&
-                  document.result.failure?.code === "internal" &&
-                  document.result.failure.message.startsWith(
-                    "Preserved unowned skill artifact at ",
-                  ), "Enabled native adoption no longer matches the recorded baseline refusal; investigate before comparing.");
-                yield* require(!fs.existsSync(
-                  original,
-                ), "Recorded failed adoption must retain the moved bytes at the authored location.");
-                yield* require(digest(fs.readFileSync(path.join(fixture.workspace, "axm.json"))) ===
-                  settingsDigest &&
-                  digest(fs.readFileSync(path.join(fixture.workspace, "axm.lock"))) ===
-                    lockDigest, "Refused adoption did not restore settings and lockfile.");
-                const nativeTarget = path.join(fixture.workspace, ".agents", "skills", "bench-001");
-                yield* require(fs.lstatSync(nativeTarget).isSymbolicLink() &&
-                  fs.readlinkSync(nativeTarget) ===
-                    nativePreparation?.projections[0]
-                      ?.target, "Refused adoption did not preserve its independently recorded native link.");
-                const recovery = document.result.recovery;
-                if (
-                  recovery === undefined ||
-                  path.dirname(recovery.snapshotDir) !== fs.realpathSync(os.tmpdir()) ||
-                  !/^axm-rollback-[a-zA-Z0-9]{6}$/.test(path.basename(recovery.snapshotDir)) ||
-                  !fs.lstatSync(recovery.snapshotDir).isDirectory() ||
-                  recovery.entries.length !== 3
-                )
-                  return yield* fixtureFailure(
-                    "Failed adoption must identify its exact retained recovery directory and three snapshot entries.",
-                  );
-                yield* require(JSON.stringify(fs.readdirSync(recovery.snapshotDir).sort()) ===
-                  JSON.stringify([
-                    "0.snap",
-                    "1.snap",
-                    "2.snap",
-                  ]), "Recovery directory contains extra or missing snapshot artifacts.");
-                const expectedOriginals = [
-                  path.join(fixture.workspace, "axm.json"),
-                  path.join(fixture.workspace, "axm.lock"),
-                  original,
-                ];
-                let projected = projectComparisonField(
-                  raw,
-                  ["result", "recovery", "snapshotDir"],
-                  recovery.snapshotDir,
-                  "<verified-adoption-recovery>",
-                );
-                for (const [index, entry] of recovery.entries.entries()) {
-                  yield* require(entry.originalPath === expectedOriginals[index] &&
-                    entry.recoveryPath ===
-                      path.join(
-                        recovery.snapshotDir,
-                        index + ".snap",
-                      ), "Recovery entry does not match the original protected fixture resource.");
-                  yield* require(index === 2
-                    ? fs.lstatSync(entry.recoveryPath).isDirectory()
-                    : fs
-                        .lstatSync(entry.recoveryPath)
-                        .isFile(), "Recovery snapshot type differs from its protected resource.");
-                  yield* require(index === 2
-                    ? snapshotDigest(snapshotTree(entry.recoveryPath, [])) === acquiredDigest
-                    : digest(fs.readFileSync(entry.recoveryPath)) ===
-                        (index === 0
-                          ? settingsDigest
-                          : lockDigest), "Retained recovery snapshot differs from independently recorded pre-operation bytes.");
-                  projected = projectComparisonField(
-                    projected,
-                    ["result", "recovery", "entries", String(index), "recoveryPath"],
-                    entry.recoveryPath,
-                    "<verified-adoption-recovery>/" + index + ".snap",
-                  );
-                }
-                const diagnostic = yield* verifyAdoptionFailureDiagnostic({
-                  ...observation,
-                  stdout: JSON.stringify(projected),
+              const native = path.join(fixture.workspace, ".agents", "skills", "bench-001");
+              const settingsFile = path.join(fixture.workspace, "axm.json");
+              const lockFile = path.join(fixture.workspace, "axm.lock");
+              if (refusal) {
+                const originalStatus = fs.lstatSync(original, {
+                  bigint: true,
+                  throwIfNoEntry: false,
                 });
-                if (diagnostic.stdoutComparison === undefined)
-                  return yield* fixtureFailure("Adoption diagnostic comparison is missing.");
+                const nativeStatus = fs.lstatSync(native, { throwIfNoEntry: false });
+                const competingLink =
+                  nativeStatus?.isSymbolicLink() === true &&
+                  fs.readlinkSync(native) === nativePreparation?.projections[0]?.target &&
+                  fs.realpathSync(native) === nativePreparation?.sourceReferent;
+                const state = {
+                  refusedForeignEntry:
+                    !document.ok &&
+                    document.outcome === "failed" &&
+                    document.result.failure?.code === "internal",
+                  noRecoveryRequired: document.result.recovery === undefined,
+                  authoredDestinationAbsent: !fs.existsSync(authored),
+                  acquiredDirectoryRestored:
+                    originalStatus?.isDirectory() === true &&
+                    originalStatus.dev === acquiredDevice &&
+                    originalStatus.ino === acquiredInode,
+                  acquiredBytesRestored:
+                    originalStatus?.isDirectory() === true &&
+                    snapshotDigest(snapshotTree(original, [])) === acquiredDigest,
+                  settingsRestored: digest(fs.readFileSync(settingsFile)) === settingsDigest,
+                  resolutionRestored: digest(fs.readFileSync(lockFile)) === lockDigest,
+                  competingLinkPreserved: competingLink,
+                  competingBytesPreserved:
+                    competingLink &&
+                    fs.readFileSync(path.join(native, "sentinel"), "utf8") ===
+                      "Independently owned Skill.\n",
+                };
+                yield* require(Object.values(state).every(Boolean), "Refused adoption state: " +
+                  JSON.stringify(state));
+                const diagnostic = yield* verifyAdoptionFailureDiagnostic(observation);
                 return {
                   ...diagnostic,
                   assertions: [
-                    "Preparation independently verified Codex's single shared native symlink and exact acquired-source target before adoption.",
-                    "Known enabled-native baseline failure retains moved authored bytes, restores settings/lock, and keeps independently verified original recovery snapshots.",
-                    "The original acquired path remains absent; this records existing partial restoration and does not establish successful or atomic adoption.",
+                    "Adoption refused a foreign native link, preserved its target, restored both directories and retained the original settings and lockfile bytes.",
                     ...diagnostic.assertions,
                   ],
-                  stdoutComparison: diagnostic.stdoutComparison,
-                  fileComparisons: diagnostic.fileComparisons ?? [],
-                  retainedArtifacts: [{ name: "adoption-recovery", source: recovery.snapshotDir }],
                 };
               }
-              const settings = yield* Schema.decodeUnknownEffect(
+              yield* Schema.decodeUnknownEffect(
                 Schema.fromJsonString(
                   Schema.Struct({
                     skills: Schema.Struct({
-                      "bench-001": Schema.Struct({
-                        source: Schema.Literal("workspace"),
-                        enabled: Schema.Literal(false),
-                      }),
+                      "bench-001": enabled
+                        ? Schema.Literal("workspace")
+                        : Schema.Struct({
+                            source: Schema.Literal("workspace"),
+                            enabled: Schema.Literal(false),
+                          }),
                     }),
                   }),
                 ),
-              )(fs.readFileSync(path.join(fixture.workspace, "axm.json"), "utf8"));
-              yield* require(settings.skills["bench-001"].enabled === false &&
-                document.ok &&
+              )(fs.readFileSync(settingsFile, "utf8"));
+              const lock = getStaticTOMLValue(parseTOML(fs.readFileSync(lockFile, "utf8")));
+              yield* require(document.ok &&
                 document.outcome === "applied" &&
-                !fs.existsSync(
-                  original,
-                ), "Disabled acquired adoption did not move the package and preserve its declared activation.");
+                !fs.existsSync(original) &&
+                fs.lstatSync(authored).isDirectory() &&
+                snapshotDigest(snapshotTree(authored, [])) === acquiredDigest &&
+                JSON.stringify(lock) ===
+                  JSON.stringify({
+                    version: 1,
+                  }), "Adoption must preserve package bytes and activation and retire the fixture's single external resolution.");
+              if (enabled)
+                yield* require(fs.lstatSync(native).isSymbolicLink() &&
+                  fs.readlinkSync(native) ===
+                    path.relative(path.dirname(native), path.join(authored, "src")) &&
+                  fs.realpathSync(native) ===
+                    fs.realpathSync(
+                      path.join(authored, "src"),
+                    ), "An enabled Skill must point at its new authored source.");
               return {
                 assertions: [
-                  "Disabled acquired package moved into workspace authorship with identical independently recorded bytes and retained disabled activation.",
+                  "Adoption moved the acquired package byte-for-byte, retired its external resolution, and preserved its declared activation.",
+                  ...(enabled
+                    ? ["The shared native link resolves to the new authored source."]
+                    : []),
                 ],
               };
             }),

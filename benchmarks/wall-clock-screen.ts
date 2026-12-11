@@ -85,6 +85,7 @@ const extra = [
   "typed/skills/handoff",
   "typed/hooks/configure",
   "installed/adopt-disabled",
+  "installed/adopt-enabled",
   "installed/adopt-enabled-native-refusal",
   "local/agents-add",
   "local/setup",

@@ -101,6 +101,7 @@ export const makeObservabilityCoverage = (
 export const observabilityRiskScenarios = [
   "group/version-output",
   "maintenance/already-current",
+  "installed/adopt-enabled",
   "installed/adopt-enabled-native-refusal",
   "registry/1/sync-noop/warm/baseline",
   "registry/1/sync-restore/warm/baseline",

@@ -248,6 +248,15 @@ The ordinary process also records its original native metadata probes, parser ca
 
 Run `pnpm exec nx run axm:check:workspace-routes` to materialize source-process receipts with their native reader and filesystem-port identities. The route report and the complete compiled report are the inputs to `AXM_WORKSPACE_EVIDENCE_FINAL=1 pnpm exec nx run axm:check:workspace-evidence`. [Source campaign](../../workspace-observation-routes.ts) and [evidence reconciliation](../../workspace-observation-evidence.ts).
 
+The [historical report](https://github.com/agentxm/axm/blob/b634b79688ab377ee00f0a12be3f5e89e7603c97/benchmarks/evidence/workspace-observations/baseline.md#full-source-checkpoint-after-the-adoption-fix)
+records the 12,178 deferred metadata probes and the separate directory, payload and hash verdicts.
+To reproduce the original links from explanations to named fixtures, run the commands in
+[this revision's reproduction guide](https://github.com/agentxm/axm/blob/b634b79688ab377ee00f0a12be3f5e89e7603c97/benchmarks/evidence/workspace-observations/architecture.md#normal-dispatch-and-reproducible-measurements)
+in a clean checkout of `b634b79688ab377ee00f0a12be3f5e89e7603c97`.
+The current campaign measures repeated material work, compares the independent readers and checks
+the direct reader and transaction evidence against the source digest. Adverse writer cases run with
+their owning suites. A historical explanation can retain its original fixture name there.
+
 Run `AXM_WORKSPACE_OPERATION_COVERAGE=$(git rev-parse HEAD) pnpm run verify:pr` on the committed revision. The SHA selects distinct Nx test receipts for that revision, including suites whose inputs otherwise match an older revision. Vitest records native V8 function entries while the CLI and feature suites execute. The test reporter binds each map to its run's source revision, runtime inputs and test outcomes. The operation report matches the actual function entry to the implementation selected by the TypeScript compiler, including aliases, deferred Effect bodies and the concrete implementations behind service methods. For the three separately configured refusal constructors, named direct tests call the exported functions and check their resulting diagnostics. A route allocation alone cannot satisfy this check. [Function participation](../../workspace-observation-participation.ts) and [test receipts](../../../tools/test-reporting/src/specification-evidence-reporter.ts).
 
 The evidence check reads the workspace feature and extension kind packages’ source exports through the TypeScript compiler. It enumerates Effect-returning functions, nested operation objects and Effect service methods, then joins each to its implementation location, CLI routes and measured owner. Removed allocations, uncovered additions and incomplete owner or route evidence fail terminal verification. The same evidence report carries the SHA, source digest, exact named cases and captured artifact hashes. [Exported operation inventory](../../workspace-observation-api.ts) and [case receipts](../../workspace-observation-direct.ts).

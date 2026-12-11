@@ -115,47 +115,19 @@ const knowledgePasses = () => {
   };
 };
 
-/** Each staging or verification read below checks a changed external authority in its own negative fixture. */
-const kernel = "packages/core/workspace-kernel/src/";
-const regionBaseTest = {
-  source: kernel + "projection/native-managed-region.test.ts",
-  name: "renders from the changed region base after a read-only preview and exclusive admission",
-};
-const beforeWrite = {
-  "axm.projection.preview-region-base": regionBaseTest,
-  "axm.projection.read-region-base": regionBaseTest,
-  "axm.publish.confirm-insertion-base": {
-    source: kernel + "projection/native-insertion-receipts.test.ts",
-    name: "refuses a capture whose baseline disagrees with disk or whose leaf dangles",
-  },
-  "axm.publish.verify-before-quarantine": {
-    source: kernel + "settlement/retirement.test.ts",
-    name: "refuses a same-kind edit before the rename",
-  },
-  "axm.publish.read-locked-mcp-config": {
-    source: kernel + "agent-adapters/mcps/sync-prepared-inputs.test.ts",
-    name: "a foreign edit before the locked read is rendered again and preserved",
-  },
-};
-const afterWrite = {
-  "axm.publish.confirm-insertion-result": {
-    source: kernel + "projection/native-insertion-receipts.test.ts",
-    name: "refuses a record after a shared prior alias is retargeted after the write",
-  },
-  "axm.publish.record-native-postimage": {
-    source: kernel + "projection/native-publication-interference.test.ts",
-    name: "retains a foreign native entry changed after an in-place write and before recording",
-  },
-  "axm.publish.verify-complete-region": {
-    source: kernel + "projection/native-managed-region.test.ts",
-    name: "preserves a competing managed-region edit after the insertion receipt",
-  },
-  "axm.projection.read-mcp-consumer-config": {
-    source: kernel + "agent-adapters/mcps/sync-prepared-inputs.test.ts",
-    name: "consumer readback refuses a config changed after its native writer releases the lock",
-  },
-};
-export const nativePublicationTests = new Map(Object.entries({ ...beforeWrite, ...afterWrite }));
+const beforeNativeWrite = new Set([
+  "axm.projection.preview-region-base",
+  "axm.projection.read-region-base",
+  "axm.publish.confirm-insertion-base",
+  "axm.publish.verify-before-quarantine",
+  "axm.publish.read-locked-mcp-config",
+]);
+const afterNativeWrite = new Set([
+  "axm.publish.confirm-insertion-result",
+  "axm.publish.record-native-postimage",
+  "axm.publish.verify-complete-region",
+  "axm.projection.read-mcp-consumer-config",
+]);
 const nativeAuthority = (
   event: NativeRead,
   knowledge: ReturnType<typeof knowledgePasses>,
@@ -238,7 +210,7 @@ const nativeAuthority = (
         identity: ["stage selected package", source, event.mutation],
       };
   }
-  const claim = names.find((name) => nativePublicationTests.has(name));
+  const claim = names.find((name) => beforeNativeWrite.has(name) || afterNativeWrite.has(name));
   if (
     claim &&
     event.holder &&
@@ -247,7 +219,7 @@ const nativeAuthority = (
       (claim === "axm.publish.record-native-postimage" && names.includes("Setup.handle")))
   ) {
     const changed = (event.mutation ?? 0) > 0 || replaced > 0;
-    if (Object.hasOwn(beforeWrite, claim) || changed)
+    if (beforeNativeWrite.has(claim) || changed)
       return {
         cause: claim,
         identity: ["native publication authority", claim, owner, event.mutation],

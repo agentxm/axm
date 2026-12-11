@@ -4,6 +4,9 @@ import * as os from "node:os";
 import * as nodePath from "node:path";
 import { pathToFileURL } from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { vi } from "vitest";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -155,5 +158,61 @@ it.effect("a failed Git clone releases its scratch once and never removes a late
     );
     expect(removals).toBe(1);
     expect(yield* live.readFileString(replacement)).toBe("later occupant");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  "a new transport must acquire its own Git objects even when the commit is already pinned",
+  () =>
+    Effect.gen(function* () {
+      const { url } = yield* repository;
+      const provider = createGitSourceHostProvider();
+      const source: GitSource = {
+        type: "git",
+        url,
+        ref: Option.some("main"),
+        subPath: Option.some("skills/alpha"),
+      };
+      yield* withSharedGitDiscoveryCheckouts(
+        Effect.gen(function* () {
+          const [ref] = yield* provider.find(source, {
+            type: "skill",
+            names: ["alpha"],
+            owner: Option.none(),
+            versionRange: Option.none(),
+          });
+          if (ref?.refType !== "git-hosted") return yield* Effect.die("Missing approved Git skill");
+          const material = yield* provider.fetch(source, ref);
+          expect(fs.existsSync(material.directory)).toBe(true);
+          vi.stubEnv("GIT_ALLOW_PROTOCOL", "https");
+          expect(yield* provider.fetch(source, ref).pipe(Effect.flip)).toMatchObject({
+            _tag: "GitOperationFailed",
+          });
+        }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs()))),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("the invocation releases a pinned directory on success, failure, and interruption", () =>
+  Effect.gen(function* () {
+    const { url } = yield* repository;
+    for (const end of ["success", "failure", "interruption"] as const) {
+      const ready = yield* Deferred.make<string>();
+      const body = Effect.scoped(
+        Effect.gen(function* () {
+          const select = yield* makeGitCheckoutSelection;
+          const checkout = yield* select(url.href, Option.some("main"));
+          yield* Deferred.succeed(ready, checkout.directory);
+          if (end === "failure") return yield* Effect.fail("fixture failure");
+          if (end === "interruption") return yield* Effect.never;
+        }),
+      );
+      const fiber = yield* Effect.forkChild(body);
+      const directory = yield* Deferred.await(ready);
+      if (end === "interruption") yield* Fiber.interrupt(fiber);
+      const exit = yield* Fiber.await(fiber);
+      expect(exit._tag).toBe(end === "success" ? "Success" : "Failure");
+      expect(fs.existsSync(directory)).toBe(false);
+    }
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

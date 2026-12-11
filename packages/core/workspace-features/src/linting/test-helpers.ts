@@ -47,6 +47,7 @@ const UnusedRegistryClients = Layer.succeed(RegistryClientFactory, {
   authorityContext: () => Effect.die("Unexpected Registry authority lookup"),
   withReadPhase: (effect) => effect,
   invalidateReadPhase: Effect.void,
+  observeReadySelections: () => Effect.void,
   resumeReadPhase: Effect.void,
   forEndpoint: () => Effect.die("Local lint requested Registry content"),
   lifecycle: () => Effect.die("Local lint requested Registry lifecycle"),

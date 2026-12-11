@@ -228,9 +228,7 @@ describe("accepted Pack member restoration", () => {
       const sources = yield* SourceHostProviders;
       recording.reset();
       const outcome = yield* Effect.result(run(sources));
-      const fetches = recording
-        .calls({ method: "makeTempDirectory" })
-        .filter((call) => path.basename(call.path).startsWith("axm-source-commit-")).length;
+      const fetches = recording.calls({ method: "makeTempDirectory" }).length;
       return { outcome, fetches };
     }).pipe(
       Effect.provide(

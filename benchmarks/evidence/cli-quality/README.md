@@ -1,5 +1,7 @@
 # Compiled CLI performance review, 2026-12-11
 
+The [source resolution follow-up](source-resolution.md) measures cross-kind Registry batching and reuse of an approved Git checkout through apply against a fresh baseline at `1a649a014`.
+
 The compiled Darwin ARM64 CLI passed 67 of 69 median ceilings and 27 of 28 growth comparisons. All 211 timed invocations produced the expected outcome. All-current update on the moderate Registry took 2.335 s against 2.00 s. Warm locked restore took 2.077 s against 2.00 s. Direct Hook install grew by 100.314 ms against 100 ms, while both absolute times were under half a second. The full command exited 1 for those three misses.
 
 ## What was measured

@@ -24,6 +24,7 @@ import {
   makeOperationRequestBudget,
   isRelativeWithin,
 } from "@agentxm/host-primitives";
+import { withSharedGitDiscoveryCheckouts } from "@agentxm/workspace-kernel/sources";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -185,6 +186,7 @@ export const withLiveOperation = <A, E, R>(
             );
           }),
         ),
+        withSharedGitDiscoveryCheckouts,
         Effect.provideService(OperationRequestBudget, requestBudget),
         Effect.provideService(OperationExtractionBudget, extractionBudget),
         Effect.provideService(OperationBufferedArchiveBudget, bufferedArchiveBudget),

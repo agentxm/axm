@@ -347,6 +347,7 @@ export const makeMemoryWorld = (options: MemoryWorldOptions = {}) => {
         return effect;
       }),
     invalidateReadPhase: Effect.void,
+    observeReadySelections: () => Effect.void,
     resumeReadPhase: Effect.void,
     authorityContext: () =>
       Effect.succeed(new RegistryAuthorityContext({ id: "memory-authority", generation: 0 })),

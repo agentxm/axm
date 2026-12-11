@@ -67,6 +67,7 @@ import {
   resolveConfiguredMcpServer,
   resolveConfiguredPack,
   prepareConfiguredRegistryEntry,
+  observeDeclaredRegistrySelections,
   resolveConfiguredRule,
   resolveConfiguredSkill,
   resolveConfiguredSubagent,
@@ -127,6 +128,7 @@ import {
 import {
   SourceHostProviders,
   WorkspaceCatalog,
+  atAdvertisedGitRevision,
   listRemoteRefs,
   withSharedGitDiscoveryCheckouts,
 } from "@agentxm/workspace-kernel/sources";
@@ -279,7 +281,7 @@ interface WorkspaceUpdateCollectionRequest extends WorkspaceUpdateNameSelection 
    * the sweep reacquires accepted content.
    */
   readonly settled: SettledInstalls;
-  readonly retainedNames?: ReadonlySet<string>;
+  readonly entries: ReadonlyArray<readonly [string, { readonly source?: string | undefined }]>;
   readonly releaseAgeEvaluation: ConfiguredReleaseAgePolicy;
   /**
    * Whether the invoking surface can prompt while a planned advance runs.
@@ -315,7 +317,6 @@ type WorkspaceUpdateCollectorContext =
  */
 interface WorkspaceUpdateNameSelection {
   readonly names: ReadonlySet<string> | undefined;
-  readonly excludedNames?: ReadonlySet<string>;
 }
 
 /** Every type a configured sweep advances entry by entry; Packs advance as groups. */
@@ -332,16 +333,6 @@ interface WorkspaceUpdateCollector {
     WorkspaceUpdateCollectorContext
   >;
 }
-
-const selectedEntries = <TEntry>(
-  entries: ReadonlyArray<readonly [string, TEntry]>,
-  selection: WorkspaceUpdateNameSelection,
-): ReadonlyArray<readonly [string, TEntry]> => {
-  const { names } = selection;
-  return entries.filter(
-    ([name]) => (names === undefined || names.has(name)) && !selection.excludedNames?.has(name),
-  );
-};
 
 const hasConfiguredSource = <TEntry extends { readonly source?: string | undefined }>(
   entry: readonly [string, TEntry],
@@ -490,6 +481,7 @@ type ConfiguredUpdateResolution<TIntent> =
 type CollectedPackResolution =
   | {
       readonly kind: "planned";
+      readonly failedPack?: string;
       readonly collection: ResolvedPlanCollection;
     }
   | {
@@ -685,6 +677,11 @@ const prepareUpdateIntent = <TIntent, R>(
       ? Option.some(decodeVersionRangeSync(acceptedRegistry.value.version))
       : args.effective?.range;
     const declaredSource = yield* classifyConfiguredSource(args.name, args.source, args.type);
+    let fallback: Effect.Effect<
+      Effect.Success<ReturnType<typeof args.fallback>>,
+      ConfiguredUpdateFailure,
+      R | Scope.Scope
+    > = Effect.suspend(() => args.fallback(declaredSource));
     if (!args.reinstall && declaredSource.type === "git") {
       const gitSource = declaredSource;
       const selector = Option.getOrUndefined(gitSource.ref);
@@ -701,6 +698,8 @@ const prepareUpdateIntent = <TIntent, R>(
           // This exact commit already supplied the selected package that local preflight verified.
           return selectAccepted(settled, Option.none());
         }
+        if (assessment.kind === "branch")
+          fallback = yield* atAdvertisedGitRevision(gitSource, assessment.commit, fallback);
         if (assessment.kind === "tag" || assessment.kind === "commit") {
           const accepted = yield* acceptedResolutionRef({ type: args.type, name: args.name });
           if (
@@ -785,7 +784,7 @@ const prepareUpdateIntent = <TIntent, R>(
                 }),
         } as const;
       }
-      const resolved = yield* args.fallback(declaredSource);
+      const resolved = yield* fallback;
       const intent = args.makeIntent(resolved.ref, resolved.versionRange);
       if (intent === undefined) {
         return yield* installRefused({
@@ -1131,14 +1130,9 @@ const collectEntryPlans =
   ) =>
   (selection: WorkspaceUpdateCollectionRequest, graph: DesiredStateGraph) =>
     Effect.gen(function* () {
-      const settings = yield* SettingsReader;
       const location = yield* WorkspaceLocation;
       const conversion = yield* StepFailureConversion;
-      const configured = yield* settings.entries(type);
-      const entries = selectedEntries(
-        acquisitionConfiguredEntries(configured, selection.retainedNames),
-        selection,
-      ).filter(hasConfiguredSource);
+      const entries = selection.entries.filter(hasConfiguredSource);
       const resolved = yield* Effect.forEach(
         entries,
         ([name, entry]) =>
@@ -1178,15 +1172,10 @@ const collectMcpServerPlans = (
   graph: DesiredStateGraph,
 ) =>
   Effect.gen(function* () {
-    const settings = yield* SettingsReader;
     const location = yield* WorkspaceLocation;
     const conversion = yield* StepFailureConversion;
-    const configured = yield* settings.entries("mcp-server");
     const seenSourceClosures = new Set<string>();
-    const entries = selectedEntries(
-      acquisitionConfiguredEntries(configured, selection.retainedNames),
-      selection,
-    ).flatMap((entry): ReadonlyArray<typeof entry> => {
+    const entries = selection.entries.flatMap((entry): ReadonlyArray<typeof entry> => {
       const [name, configuredEntry] = entry;
       const desired = graph.nodes.find((node) => node.type === "mcp-server" && node.name === name);
       if (
@@ -1209,13 +1198,13 @@ const collectMcpServerPlans = (
 
     const resolved = yield* Effect.forEach(
       entries,
-      ([name, entry]) =>
-        entry.source === undefined
+      ([name, { source }]) =>
+        source === undefined
           ? Effect.succeed(collectedWorkspaceSourcePlan(inlineMcpNotApplicablePlan(name)))
-          : isWorkspaceSourceLocator(entry.source)
+          : isWorkspaceSourceLocator(source)
             ? Effect.succeed(
                 collectedWorkspaceSourcePlan(
-                  workspaceSourceUnchangedPlan("mcp-server", name, entry.source, location.scope),
+                  workspaceSourceUnchangedPlan("mcp-server", name, source, location.scope),
                 ),
               )
             : withinEffectiveConstraint(graph, "mcp-server", name, (effective) =>
@@ -1223,7 +1212,7 @@ const collectMcpServerPlans = (
                   resolveMcpServerIntent(
                     graph,
                     name,
-                    entry.source,
+                    source,
                     selection.releaseAgeEvaluation,
                     effective,
                     selection.nonInteractive,
@@ -1285,14 +1274,9 @@ const collectPackPlans = <R>(
   instructionsReady: Effect.Effect<boolean, never, R>,
 ) =>
   Effect.gen(function* () {
-    const settings = yield* SettingsReader;
     const location = yield* WorkspaceLocation;
     const conversion = yield* StepFailureConversion;
-    const configured = yield* settings.entries("pack");
-    const entries = selectedEntries(
-      acquisitionConfiguredEntries(configured, selection.retainedNames),
-      selection,
-    ).filter(hasConfiguredSource);
+    const entries = selection.entries.filter(hasConfiguredSource);
 
     const requestBudget = yield* Effect.serviceOption(OperationRequestBudget);
     const prepared = yield* Effect.forEach(
@@ -1344,6 +1328,7 @@ const collectPackPlans = <R>(
                       ? Effect.fail(error)
                       : Effect.succeed({
                           kind: "planned",
+                          failedPack: name,
                           collection: toCollectedWorkspaceUpdatePlans({
                             plans: [workspacePlanningErrorPlan("pack", name, error, conversion)],
                           }),
@@ -1582,6 +1567,16 @@ const collectPackPlans = <R>(
     const plannedCollections = resolved.flatMap((item) =>
       item.kind === "planned" ? [item.collection] : [],
     );
+    const failedNames = new Set(
+      resolved.flatMap((item) =>
+        item.kind === "planned" && item.failedPack !== undefined ? [item.failedPack] : [],
+      ),
+    );
+    const unavailablePacks = new Set(
+      acceptedGraph.packMembership
+        .filter((pack) => failedNames.has(pack.settingsName))
+        .map((pack) => pack.pack),
+    );
     const blockedMembers = [...graph.nodes, ...acceptedGraph.nodes].flatMap((node) =>
       node.type === "pack"
         ? []
@@ -1592,6 +1587,7 @@ const collectPackPlans = <R>(
           : [],
     );
     return {
+      unavailablePacks,
       blockedMembers,
       /** The update groups whose Packs were all planned settled. */
       settled: settledGroups,
@@ -1778,26 +1774,30 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
       )
       .map((binding) => binding.packageKey),
   );
-  const selectionFor = (type: WorkspaceUpdatableType): WorkspaceUpdateCollectionRequest => {
-    const retainedNames = new Set(
-      accepted
-        .filter((binding) => binding.type === type && selectedPackages.has(binding.packageKey))
-        .flatMap(namesForBinding),
-    );
-    const names = matchesRequestedType(args.type, type)
-      ? requestedNames === undefined
-        ? undefined
-        : new Set([...requestedNames, ...retainedNames])
-      : retainedNames;
-    return {
-      names,
-      retainedNames,
-      releaseAgeEvaluation,
-      nonInteractive: args.nonInteractive,
-      reinstall: args.reinstall === true,
-      settled,
-    };
-  };
+  const settings = yield* SettingsReader;
+  const selectionFor = (type: WorkspaceUpdatableType) =>
+    Effect.gen(function* () {
+      const retainedNames = new Set(
+        accepted
+          .filter((binding) => binding.type === type && selectedPackages.has(binding.packageKey))
+          .flatMap(namesForBinding),
+      );
+      const names = matchesRequestedType(args.type, type)
+        ? requestedNames === undefined
+          ? undefined
+          : new Set([...requestedNames, ...retainedNames])
+        : retainedNames;
+      return {
+        names,
+        entries: acquisitionConfiguredEntries(yield* settings.entries(type), retainedNames).filter(
+          ([name]) => names === undefined || names.has(name),
+        ),
+        releaseAgeEvaluation,
+        nonInteractive: args.nonInteractive,
+        reinstall: args.reinstall === true,
+        settled,
+      } satisfies WorkspaceUpdateCollectionRequest;
+    });
   const selectedType = (type: WorkspaceUpdatableType) =>
     matchesRequestedType(args.type, type) ||
     accepted.some((binding) => binding.type === type && selectedPackages.has(binding.packageKey));
@@ -1815,19 +1815,32 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
       Effect.map(Option.exists(Option.isNone)),
     ),
   );
+  const selections = new Map(
+    yield* Effect.forEach(installableExtensionTypes.filter(selectedType), (type) =>
+      selectionFor(type).pipe(Effect.map((selection) => [type, selection] as const)),
+    ),
+  );
+  const declarations = [...selections].flatMap(([type, selection]) =>
+    selection.entries
+      .filter(hasConfiguredSource)
+      .map(([name, entry]) => ({ type, name, source: entry.source })),
+  );
+  yield* observeDeclaredRegistrySelections(declarations);
+  const packSelection = selections.get("pack");
   // Pack advances resolve first: their proposed manifests are part of the one
   // graph every configured entry advances within.
-  const packs = selectedType("pack")
-    ? yield* observeUnit(
-        collectorUnit("pack"),
-        collectPackPlans(selectionFor("pack"), instructionsReady),
-      )
-    : undefined;
+  const packs =
+    packSelection !== undefined
+      ? yield* observeUnit(
+          collectorUnit("pack"),
+          collectPackPlans(packSelection, instructionsReady),
+        )
+      : undefined;
   const graph = packs?.graph ?? (yield* readProposedGraph([]));
   const entryCollections = new Map<WorkspaceUpdatableType, CollectedWorkspaceUpdatePlans>();
   for (const { type, collect } of makeWorkspaceUpdateCollectors()) {
-    if (!selectedType(type)) continue;
-    const selection = selectionFor(type);
+    const selection = selections.get(type);
+    if (selection === undefined) continue;
     const blockedNames = new Set(
       (packs?.blockedMembers ?? [])
         .filter(
@@ -1839,7 +1852,10 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
     );
     const collected = yield* observeUnit(
       collectorUnit(type),
-      collect({ ...selection, excludedNames: blockedNames }, graph),
+      collect(
+        { ...selection, entries: selection.entries.filter(([name]) => !blockedNames.has(name)) },
+        graph,
+      ),
     );
     entryCollections.set(
       type,
@@ -1883,7 +1899,6 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
     knowledge: resolveConfiguredKnowledge,
     "mcp-server": resolveConfiguredMcpServer,
   };
-  const settings = yield* SettingsReader;
   const conversionForMembers = yield* StepFailureConversion;
   for (const node of graph.nodes) {
     if (node.type === "pack" || node.source === undefined) continue;
@@ -1899,6 +1914,18 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
     if (binding === undefined || !selectedPackages.has(binding.packageKey)) continue;
     const configured = (yield* settings.entries(node.type))[node.name];
     if (configured !== undefined && configured.kind !== "configuration") continue;
+    // An old lock row identifies installed bytes. Only a visible origin can
+    // authorize asking the Registry about a derived member in this update.
+    if (packs && packs.unavailablePacks.size > 0) {
+      const enabled = node.origins.filter((origin) => origin.enabled);
+      if (
+        enabled.length > 0 &&
+        enabled.every(
+          (origin) => origin.type === "pack" && packs.unavailablePacks.has(origin.pack.fqn),
+        )
+      )
+        continue;
+    }
     // A Pack planned settled names its members only in its marker.
     const alreadyPlanned = fragments.some(
       ({ step }) =>

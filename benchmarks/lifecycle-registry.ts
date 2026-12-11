@@ -232,7 +232,7 @@ export const startLifecycleRegistry = async (
               purpose: body.purpose,
               ...(body.purpose === "select" ? { selectionPolicyVersion: "1" } : {}),
               observedAt,
-              results,
+              results: results.reverse(),
             }),
             "application/json",
           );

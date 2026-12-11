@@ -206,7 +206,7 @@ export const makeLiveRegistryReadPhase = (
           request.key.policy,
         ]),
       delay: Effect.yieldNow,
-      collectWhile: (entries) => entries.size < 100,
+      collectWhile: (entries) => entries.size < MAX_RESOLUTION_ITEMS,
       runAll: (entries) =>
         Effect.gen(function* () {
           yield* Effect.annotateCurrentSpan("axm.batch.count", entries.length);

@@ -15,7 +15,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
-import type { RegistryClientFactory } from "@agentxm/registry-client";
+import { RegistryClientFactory } from "@agentxm/registry-client";
 
 import {
   extensionTypeSentenceLabels,
@@ -192,6 +192,41 @@ const prepareConfiguredRegistryRef = (
       ),
     ),
   );
+
+/**
+ * Observe the independent, explicitly declared Registry identities together.
+ * A Pack's exclusive members only become demands after its manifest is selected.
+ * The Registry read phase owns authority, request size and observation lifetime.
+ */
+export const observeDeclaredRegistrySelections = (
+  entries: ReadonlyArray<{
+    readonly type: ExtensionType;
+    readonly name: string;
+    readonly source: string;
+  }>,
+) =>
+  Effect.gen(function* () {
+    const demands = yield* Effect.forEach(entries, ({ type, name, source }) =>
+      Effect.gen(function* () {
+        const pattern = parseSourceQualifiedRegistrySourcePatternParts(source);
+        if (
+          pattern?.name === undefined ||
+          pattern.type !== toExtensionTypePlural(type) ||
+          (type !== "mcp-server" && name !== pattern.name)
+        )
+          return undefined;
+        const resolved = yield* classifyConfiguredSource(name, source, type);
+        if (resolved.type !== "registry" || resolved.location.transport === "file")
+          return undefined;
+        return {
+          endpoint: resolved.location,
+          identity: { type, name: pattern.name, owner: pattern.owner },
+        };
+      }).pipe(Effect.option, Effect.map(Option.getOrUndefined)),
+    );
+    const ready = demands.filter((demand) => demand !== undefined);
+    if (ready.length > 1) yield* (yield* RegistryClientFactory).observeReadySelections(ready);
+  });
 
 /**
  * Finish workspace I/O before starting sibling Registry selections.

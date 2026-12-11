@@ -25,6 +25,7 @@ export function scenarios(f: MixedFixture): readonly Scenario[] {
   const result: Scenario[] = [
     { id: "startup", args: ["--version"], paired: true },
     { id: "list", args: ["list"], paired: true },
+    { id: "update/preview", args: ["update", "--preview"] },
     { id: "update/current", args: ["update", approve], paired: true },
     {
       id: "update/targeted",
@@ -337,6 +338,8 @@ export function verifyOutcome(
     if (wire?.outcome !== "no-op" || counts["planned"] !== 0 || counts["committed"] !== 0)
       throw new Error(id + " expected a settled no-op with no planned or committed units");
   }
+  if (id === "update/preview" && wire?.outcome !== "previewed")
+    throw new Error("Expected an update preview");
   if (id === "update/current" && wire?.outcome !== "no-op")
     throw new Error("Expected an already-current update");
   if (
@@ -345,6 +348,7 @@ export function verifyOutcome(
     operation === "show" ||
     id === "sync/preview" ||
     id === "sync/settled" ||
+    id === "update/preview" ||
     id === "update/current"
   ) {
     if (before.settingsHash !== after.settingsHash || before.lockHash !== after.lockHash)

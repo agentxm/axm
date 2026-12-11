@@ -33,14 +33,15 @@ import * as Scope from "effect/Scope";
 import * as Fiber from "effect/Fiber";
 import { makeLiveRegistryReadPhase, type RegistryReadPhaseService } from "./read-phase.js";
 import type * as HttpClient from "effect/http/HttpClient";
-import { fromFileLocation } from "@agentxm/host-primitives";
+import * as Option from "effect/Option";
+import { fromFileLocation, OperationRequestBudget } from "@agentxm/host-primitives";
 import {
   isHttpRegistryEndpoint,
   type HttpRegistryEndpoint,
   type RegistryEndpoint,
 } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 
-import type { RegistryClient } from "./client.js";
+import type { GetExtensionIndexArgs, RegistryClient } from "./client.js";
 import { makeUserArchiveCache } from "./archive-cache.js";
 import { createLocalRegistryClient, type LocalRegistryClientOptions } from "./local-client.js";
 import { createRemoteRegistryClient } from "./remote-client.js";
@@ -76,6 +77,13 @@ export interface RegistryClientFactoryService {
     effect: Effect.Effect<A, E, R>,
     mode?: "observed" | "live",
   ) => Effect.Effect<A, E, R>;
+  /** Admit already declared identities to the active metadata phase under the default client policy. */
+  readonly observeReadySelections: (
+    demands: ReadonlyArray<{
+      readonly endpoint: RegistryEndpoint;
+      readonly identity: GetExtensionIndexArgs;
+    }>,
+  ) => Effect.Effect<void>;
   /** End the current phase before mutation; later queries must open a fresh phase. */
   readonly invalidateReadPhase: Effect.Effect<void>;
   /** Begin the next metadata generation after a workspace prerequisite finishes. */
@@ -325,6 +333,27 @@ export const makeRegistryClientFactory = Effect.fn("RegistryClientFactory.make")
     return {
       authorityContext,
       withReadPhase,
+      observeReadySelections: (demands) =>
+        Effect.gen(function* () {
+          const phase = yield* currentPhase;
+          if (phase === undefined || !(yield* phase.isOpen)) return;
+          const groups = new Map<
+            string,
+            { endpoint: RegistryEndpoint; identities: GetExtensionIndexArgs[] }
+          >();
+          for (const { endpoint, identity } of demands) {
+            const group = groups.get(endpoint.href);
+            if (group === undefined)
+              groups.set(endpoint.href, { endpoint, identities: [identity] });
+            else group.identities.push(identity);
+          }
+          const budget = yield* Effect.serviceOption(OperationRequestBudget);
+          yield* Effect.forEach(
+            groups.values(),
+            ({ endpoint, identities }) => phase.getMany(endpoint, identities).pipe(Effect.ignore),
+            { concurrency: Option.isSome(budget) ? budget.value.capacity : 1, discard: true },
+          );
+        }),
       resumeReadPhase: Effect.flatMap(owner, (active) => active?.resume ?? Effect.void),
       invalidateReadPhase: Effect.flatMap(
         currentPhase,

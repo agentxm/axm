@@ -11,6 +11,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
+import { ResolutionMetadataRequestSchema } from "@agentxm/registry-protocol/unstable/registry/resolution-metadata";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -250,3 +252,71 @@ describe("file Registry publication preview inside a read phase", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
+
+it.effect(
+  "collects 101 mixed selections in bounded requests and matches reversed results by key",
+  () => {
+    const sizes: number[] = [];
+    const identities = Array.from({ length: 101 }, (_, i) => ({
+      owner: decodeHandleSync("@acme"),
+      type: i % 2 ? ("hook" as const) : ("skill" as const),
+      name: decodeExtensionNameSync("item-" + String(i)),
+    }));
+    const endpoint = decodeRegistryEndpointSync("https://registry.example.test");
+    const client = HttpClient.make((request) =>
+      Effect.sync(() => {
+        if (request.body._tag !== "Uint8Array") throw new Error("Expected a Registry request body");
+        const body = Schema.decodeUnknownSync(
+          Schema.fromJsonString(ResolutionMetadataRequestSchema),
+        )(new TextDecoder().decode(request.body.body));
+        sizes.push(body.items.length);
+        const observedAt = "2026-12-01T00:00:00Z";
+        const results = body.items
+          .map(({ key, identity }) => ({
+            key,
+            outcome: "metadata",
+            page: {
+              publisherBindingId: "hbnd_" + identity.name,
+              visibility: "public",
+              archival: null,
+              deprecation: null,
+              revision: "1",
+              observedAt,
+              validUntil: "2026-12-01T00:00:30Z",
+              versions: [{ version: "1.0.0", published: observedAt, integrity: "sha512-1" }],
+              continuation: null,
+            },
+          }))
+          .reverse();
+        return HttpClientResponse.fromWeb(
+          request,
+          new Response(
+            JSON.stringify({
+              schemaVersion: 2,
+              purpose: "select",
+              selectionPolicyVersion: "1",
+              observedAt,
+              results,
+            }),
+          ),
+        );
+      }),
+    );
+    return Effect.gen(function* () {
+      const factory = yield* RegistryClientFactory;
+      const reader = yield* factory.forEndpoint(endpoint);
+      yield* factory.withReadPhase(
+        Effect.gen(function* () {
+          yield* factory.observeReadySelections(
+            identities.map((identity) => ({ endpoint, identity })),
+          );
+          for (const identity of identities) {
+            const index = yield* reader.getExtensionIndex(identity);
+            expect(Option.getOrThrow(index).publisherBindingId).toBe("hbnd_" + identity.name);
+          }
+        }),
+      );
+      expect(sizes).toEqual([100, 1]);
+    }).pipe(Effect.provide(factoryLayer(client)));
+  },
+);

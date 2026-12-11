@@ -113,6 +113,7 @@ describe("Lint normalization preview", () => {
         authorityContext: () => Effect.die("Unexpected Registry authority lookup"),
         withReadPhase: <A, E, R>(effect: Effect.Effect<A, E, R>) => effect,
         invalidateReadPhase: Effect.void,
+        observeReadySelections: () => Effect.void,
         resumeReadPhase: Effect.void,
         forEndpoint: () => Effect.die("Lint normalization accessed a registry"),
         lifecycle: () => Effect.die("Lint normalization managed a registry"),

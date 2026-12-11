@@ -502,6 +502,15 @@
         "cwd": "."
       }
     },
+    "bench:source-resolution": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["cli:compile-host"],
+      "options": {
+        "command": "bun --conditions=axm-source benchmarks/source-resolution.ts",
+        "cwd": "."
+      }
+    },
     "bench:quality": {
       "executor": "nx:run-commands",
       "cache": false,

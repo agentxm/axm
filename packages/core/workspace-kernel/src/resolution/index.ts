@@ -54,6 +54,7 @@ export {
   resolveConfiguredPack,
   prepareConfiguredPack,
   prepareConfiguredRegistryEntry,
+  observeDeclaredRegistrySelections,
   resolveConfiguredRule,
   resolveConfiguredSkill,
   resolveConfiguredSubagent,

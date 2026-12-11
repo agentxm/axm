@@ -19,6 +19,7 @@ export const registryFactoryForClient = (
   authorityContext: () => Effect.die("Unexpected Registry authority lookup"),
   withReadPhase: (effect) => effect,
   invalidateReadPhase: Effect.void,
+  observeReadySelections: () => Effect.void,
   resumeReadPhase: Effect.void,
   forEndpoint: (endpoint) =>
     Effect.sync(() => {

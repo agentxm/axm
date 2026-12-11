@@ -20,6 +20,7 @@ it("binds the timing ceilings and width delta to the standing performance table"
     limit.directChange,
     limit.moderateChange,
     limit.preview,
+    limit.preview,
     limit.current,
     limit.warmRestore,
     limit.coldRestore,
@@ -29,7 +30,7 @@ it("binds the timing ceilings and width delta to the standing performance table"
 
 it("reports missing rows, invalid outcomes, absolute and independent growth misses", () => {
   const cases = qualityCases();
-  expect(new Set(cases.map((c) => c.key)).size).toBe(69);
+  expect(new Set(cases.map((c) => c.key)).size).toBe(70);
   const samples: QualitySample[] = cases.flatMap((c) =>
     [1, 2, 3].map((round) => ({
       key: c.key,

@@ -15,7 +15,8 @@ row, which ends when the first prompt accepts input.
 | Reach a usable prompt        | Local interactive operation, such as the first agent picker in setup, with a terminal attached                  | **0.50 s**                                                                   |
 | Inspect installed extensions | Local `list` and single-item `show`, scored separately                                                          | **0.50 s** each                                                              |
 | Change one named extension   | Warm single install and targeted update, scored separately for each of the seven kinds                          | **0.90 s** direct, **1.50 s** with moderate Registry latency                 |
-| Check a settled workspace    | Local `sync --preview` and whole-workspace `update` with all extensions current under moderate Registry latency | **1.00 s** for preview, **2.00 s** for update                                |
+| Preview local sync           | Local `sync --preview` on a settled workspace                                                                   | **1.00 s**                                                                   |
+| Check for updates            | Whole-workspace `update --preview` and `update` with all extensions current under moderate Registry latency     | **1.00 s** for preview, **1.80 s** for apply                                 |
 | Restore a locked workspace   | Direct loopback, starting with settings and lock only                                                           | **2.00 s** with a warm archive cache, **2.25 s** with an empty archive cache |
 
 **Healthy-neighbor limit.** For each warm single install and targeted update, adding

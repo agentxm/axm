@@ -25,6 +25,7 @@ export {
 // Provider implementations
 export {
   createGitSourceHostProvider,
+  atAdvertisedGitRevision,
   pinGitLocatorSelection,
   withSharedGitDiscoveryCheckouts,
 } from "./providers/git.js";

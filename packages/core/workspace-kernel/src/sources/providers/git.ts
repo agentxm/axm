@@ -15,14 +15,16 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Scope from "effect/Scope";
+import * as Schema from "effect/Schema";
+import { GitObjectIdSchema } from "@agentxm/extension-model/unstable/sources/types";
 
-import { SourceNetworkFailure, SourceNotResolvable, type SourceError } from "../errors.js";
 import {
-  readCheckoutRevision,
-  requireGitExecution,
-  shallowClone,
-  shallowFetchCommit,
-} from "../git/operations.js";
+  GitOperationFailed,
+  SourceNetworkFailure,
+  SourceNotResolvable,
+  type SourceError,
+} from "../errors.js";
+import { readCheckoutRevision, requireGitExecution, shallowClone } from "../git/operations.js";
 import { freezeWorkspaceValue } from "../../workspace-state/index.js";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import {
@@ -43,11 +45,15 @@ interface GitCheckout {
   readonly directory: string;
   readonly metadata: CheckoutMetadata;
   readonly discoverAll: (
-    subPath: Option.Option<string>,
+    source: GitSource,
   ) => Effect.Effect<ReadonlyArray<ExtensionRef>, SourceError>;
 }
 
-const cloneForDiscovery = (url: string, ref: Option.Option<string>) =>
+const cloneForDiscovery = (
+  url: string,
+  ref: Option.Option<string>,
+  remember: (commit: string, checkout: GitCheckout) => void,
+) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -66,10 +72,13 @@ const cloneForDiscovery = (url: string, ref: Option.Option<string>) =>
         (directory) => fs.remove(directory, { recursive: true }).pipe(Effect.ignore),
       );
       yield* shallowClone(url, directory, Option.getOrUndefined(ref));
-      const metadata = checkoutMetadata(directory);
+      const readMetadata = checkoutMetadata(directory);
+      const metadata: CheckoutMetadata = (packageDirectory) =>
+        readMetadata(packageDirectory).pipe(
+          Effect.tap(({ gitCommitSha }) => Effect.sync(() => remember(gitCommitSha, acquired))),
+        );
       const discoveries = coalesceSuccessful<ReadonlyArray<ExtensionRef>>();
-      const discoverAll = (subPath: Option.Option<string>) => {
-        const source: GitSource = { type: "git", url: new URL(url), ref, subPath };
+      const discoverAll = (source: GitSource) => {
         const read = discoverConventionRefs(
           source,
           directory,
@@ -80,9 +89,14 @@ const cloneForDiscovery = (url: string, ref: Option.Option<string>) =>
           Effect.provideService(FileSystem.FileSystem, fs),
           Effect.provideService(Path.Path, path),
         );
-        return discoveries(JSON.stringify(Option.getOrNull(subPath)), read, read);
+        return discoveries(
+          JSON.stringify([Option.getOrNull(source.ref), Option.getOrNull(source.subPath)]),
+          read,
+          read,
+        );
       };
-      return { directory, metadata, discoverAll } satisfies GitCheckout;
+      const acquired: GitCheckout = { directory, metadata, discoverAll };
+      return acquired;
     });
     return yield* checkout.pipe(
       Effect.provideService(Scope.Scope, lifetime),
@@ -95,7 +109,13 @@ export const makeGitCheckoutSelection = Effect.gen(function* () {
   const scope = yield* Scope.Scope;
   let ports = new WeakMap<
     FileSystem.FileSystem,
-    WeakMap<Path.Path, ReturnType<typeof sharedAcquisitions<GitCheckout>>>
+    WeakMap<
+      Path.Path,
+      {
+        readonly acquire: ReturnType<typeof sharedAcquisitions<GitCheckout>>;
+        readonly commits: Map<string, GitCheckout>;
+      }
+    >
   >();
   let active = true;
   yield* Effect.addFinalizer(() =>
@@ -118,10 +138,6 @@ export const makeGitCheckoutSelection = Effect.gen(function* () {
       yield* requireGitExecution("clone");
       const fs = checkoutPorts?.fileSystem ?? (yield* FileSystem.FileSystem);
       const path = checkoutPorts?.path ?? (yield* Path.Path);
-      const acquire = cloneForDiscovery(url, ref).pipe(
-        Effect.provideService(FileSystem.FileSystem, fs),
-        Effect.provideService(Path.Path, path),
-      );
       let paths = ports.get(fs);
       if (paths === undefined) {
         paths = new WeakMap();
@@ -129,12 +145,21 @@ export const makeGitCheckoutSelection = Effect.gen(function* () {
       }
       let shared = paths.get(path);
       if (shared === undefined) {
-        shared = sharedAcquisitions<GitCheckout>(scope);
+        shared = { acquire: sharedAcquisitions<GitCheckout>(scope), commits: new Map() };
         paths.set(path, shared);
       }
-      return yield* shared(
-        JSON.stringify([url, Option.getOrNull(ref), yield* selectedGitTransportFingerprint]),
-        acquire,
+      const { acquire, commits } = shared;
+      const transport = yield* selectedGitTransportFingerprint;
+      const key = (revision: string | null) => JSON.stringify([url, transport, revision]);
+      const requested = key(Option.getOrNull(ref));
+      const pinned = commits.get(requested);
+      if (pinned !== undefined) return pinned;
+      return yield* acquire(
+        requested,
+        cloneForDiscovery(url, ref, (commit, checkout) => commits.set(key(commit), checkout)).pipe(
+          Effect.provideService(FileSystem.FileSystem, fs),
+          Effect.provideService(Path.Path, path),
+        ),
       );
     });
 });
@@ -176,9 +201,34 @@ export const withBoundGitCheckouts =
       ),
     );
 
+/** Consume the advertised commit without resolving the moving selector again.
+ * Discovery still describes the declared source, including its branch and package path. */
+export const atAdvertisedGitRevision = <A, E, R>(
+  source: GitSource,
+  commit: string,
+  read: Effect.Effect<A, E, R>,
+): Effect.Effect<Effect.Effect<A, E, R | Scope.Scope>> =>
+  Effect.gen(function* () {
+    const transport = yield* selectedGitTransportFingerprint;
+    return Effect.provideServiceEffect(
+      read,
+      GitDiscoveryCheckouts,
+      selectedCheckout.pipe(
+        Effect.map(
+          (select) => (url, ref, ports) =>
+            url === source.url.href && Option.getOrNull(ref) === Option.getOrNull(source.ref)
+              ? Effect.flatMap(selectedGitTransportFingerprint, (current) =>
+                  select(url, current === transport ? Option.some(commit) : ref, ports),
+                )
+              : select(url, ref, ports),
+        ),
+      ),
+    );
+  });
+
 /** Keep one pinned checkout while the locator passes its selected components to planning. */
 export const pinGitLocatorSelection = (providers: SourceHostProvidersService) =>
-  Effect.map(makeGitCheckoutSelection, (select): SourceHostProvidersService => ({
+  Effect.map(inheritOrMakeSelection, (select): SourceHostProvidersService => ({
     ...providers,
     find: (source, options, accepted) => {
       if (source.type !== "git" || accepted !== undefined)
@@ -208,8 +258,15 @@ export const pinGitLocatorSelection = (providers: SourceHostProvidersService) =>
     },
   }));
 
-export const withSharedGitDiscoveryCheckouts = <A, E, R>(body: Effect.Effect<A, E, R>) =>
-  Effect.provideServiceEffect(body, GitDiscoveryCheckouts, makeGitCheckoutSelection);
+const inheritOrMakeSelection = Effect.flatMap(
+  Effect.serviceOption(GitDiscoveryCheckouts),
+  Option.match({ onSome: Effect.succeed, onNone: () => makeGitCheckoutSelection }),
+);
+
+export const withSharedGitDiscoveryCheckouts = <A, E, R>(
+  body: Effect.Effect<A, E, R>,
+): Effect.Effect<A, E, R | Scope.Scope> =>
+  Effect.provideServiceEffect(body, GitDiscoveryCheckouts, inheritOrMakeSelection);
 
 /**
  * Source host provider for generic git URLs.
@@ -235,7 +292,7 @@ export const createGitSourceHostProvider = (): SourceHostProvider<
     Effect.gen(function* () {
       const checkout = yield* acquireGitDiscoveryCheckout(source.url.href, source.ref);
       if (options.type === "*" && options.names.length === 0 && Option.isNone(options.owner))
-        return yield* checkout.discoverAll(source.subPath);
+        return yield* checkout.discoverAll(source);
       return yield* discoverConventionRefs(source, checkout.directory, options, {
         checkoutMetadata: checkout.metadata,
       });
@@ -250,25 +307,17 @@ export const createGitSourceHostProvider = (): SourceHostProvider<
       );
     }
     return Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       yield* requireGitExecution("fetch-commit");
-      const fetchCommit = Effect.gen(function* () {
-        const directory = yield* Effect.acquireRelease(
-          fs.makeTempDirectory({ prefix: "axm-source-commit-" }).pipe(
-            Effect.mapError(
-              (cause) =>
-                new SourceNetworkFailure({
-                  detail: `Temporary directory for ${source.url.href} at ${ref.gitCommitSha} could not be created`,
-                  cause,
-                }),
-            ),
-          ),
-          (created) => fs.remove(created, { recursive: true }).pipe(Effect.ignore),
-        );
-        yield* shallowFetchCommit(source.url.href, directory, ref.gitCommitSha);
-        return directory;
-      });
+      if (!Schema.is(GitObjectIdSchema)(ref.gitCommitSha))
+        return yield* new GitOperationFailed({
+          operation: "fetch-commit",
+          detail: "The accepted Git commit is not an object ID.",
+        });
+      const fetchCommit = acquireGitDiscoveryCheckout(
+        source.url.href,
+        Option.some(ref.gitCommitSha),
+      ).pipe(Effect.map(({ directory }) => directory));
       const shared = yield* Effect.serviceOption(AcceptedSourceAcquisitions);
       // The commit is content-addressed; its tree is checked per package below.
       const tempDir = Option.isSome(shared)

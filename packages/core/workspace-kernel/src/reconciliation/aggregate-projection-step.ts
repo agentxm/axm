@@ -10,6 +10,7 @@ import {
   RuleManager,
   type ExtensionManagerFailure,
   type ManagerRequirements,
+  type MaterializationObservation,
   type NativeProjectionOptions,
   type RuleManagerService,
   type HookManagerService,
@@ -217,6 +218,121 @@ export const directInstallProjection = (
   };
 };
 
+interface RenderedOwner {
+  readonly type: AggregateUnitOwner["type"];
+  readonly observation: MaterializationObservation;
+}
+
+const unit = { key: "projection:aggregate-units", label: "instruction files" };
+
+const aggregateArtifact = (
+  scope: JobStepArtifact["scope"],
+  rendered: ReadonlyArray<RenderedOwner>,
+) =>
+  projectionArtifact(
+    scope,
+    rendered.flatMap(({ observation }) => observation.targets)[0]?.path,
+    combineNativeLocationOutcomes(
+      rendered.flatMap(({ observation }) => observation.nativeLocations ?? []),
+    ),
+  );
+
+/** Keep changes by typed contributor until the enclosing unit has the final
+ * observation. Rendering last does not make that Pack the owner of every edit. */
+export type ProjectionResult = JobStepResult & {
+  readonly rendered?: ReadonlyArray<RenderedOwner>;
+  readonly changedContributors?: ReadonlySet<ExtensionType>;
+};
+
+export interface ChildOutcome {
+  readonly result: ProjectionResult;
+  readonly coverage: "eligible" | "ineligible";
+  readonly id: string;
+  readonly label: string;
+  readonly subjects: NonNullable<PlannedJobStep<never>["subjects"]>;
+  readonly owners: ReadonlyArray<AggregateUnitOwner>;
+}
+
+export const changedContributors = (rows: ReadonlyArray<ChildOutcome>) =>
+  new Set(
+    rows.flatMap(({ subjects, result }) =>
+      result.result === "success" &&
+      result.disposition !== "unchanged" &&
+      result.artifact?.change !== "unchanged"
+        ? subjects.map(({ type }) => type)
+        : [],
+    ),
+  );
+
+export const attributeProjections = (
+  rows: ReadonlyArray<ChildOutcome>,
+  rendered: ReadonlyArray<RenderedOwner>,
+) => {
+  const contributors = rows.map(
+    (row) => row.result.changedContributors ?? changedContributors([row]),
+  );
+  const changed = new Set(contributors.flatMap((types) => [...types]));
+  // If canonical content was already present and only the physical output
+  // needed repair, the first affected owner used to perform that repair.
+  const first = (type: ExtensionType) =>
+    rows.findIndex((row) => row.owners.some((o) => o.type === type));
+  return rows.map((row, index) => {
+    const { result, owners, subjects } = row;
+    if (result.result !== "success" || result.artifact === undefined) return row;
+    const relevant = rendered.filter(({ type }) =>
+      owners.length > 0
+        ? owners.some((o) => o.type === type)
+        : subjects.some((s) => s.type === type),
+    );
+    if (relevant.length === 0) return row;
+    const owned = relevant.map(({ type, observation }) => {
+      if (contributors[index]?.has(type) || (!changed.has(type) && first(type) === index))
+        return { type, observation };
+      const nativeLocations = observation.nativeLocations?.map((location) =>
+        ["created", "updated", "removed"].includes(location.state)
+          ? { ...location, state: "unchanged" as const }
+          : location,
+      );
+      return {
+        type,
+        observation: {
+          ...observation,
+          ...(nativeLocations === undefined ? {} : { nativeLocations }),
+        },
+      };
+    });
+    const artifact = aggregateArtifact(result.artifact.scope, owned);
+    const changedHere = artifact.change !== "unchanged";
+    const nativeLocations = combineNativeLocationOutcomes([
+      ...(result.artifact.nativeLocations ?? []),
+      ...(artifact.nativeLocations ?? []),
+    ]);
+    const { disposition, ...rest } = result;
+    return {
+      ...row,
+      result: {
+        ...rest,
+        ...(changedHere || disposition === undefined ? {} : { disposition }),
+        artifact: {
+          ...result.artifact,
+          nativeLocations,
+          ...(changedHere && result.artifact.change === "unchanged"
+            ? { change: "updated" as const }
+            : {}),
+          ...(owners.length === 0
+            ? {}
+            : {
+                members: [
+                  ...(result.artifact.members ?? []),
+                  { id: unit.key, label: unit.label, changed: changedHere, artifact },
+                ],
+              }),
+        },
+      },
+    };
+  });
+};
+
 /** Pack withdrawals and acquisitions run before this final step in their closure. */
 export const buildAggregateProjectionStep = (args: AggregateProjections) =>
   Effect.gen(function* () {
@@ -224,31 +340,27 @@ export const buildAggregateProjectionStep = (args: AggregateProjections) =>
     if (planned.length === 0) return Option.none<ProjectionStep<InstallStepRequirements>>();
     return Option.some<ProjectionStep<InstallStepRequirements>>({
       aggregateOwners: planned,
-      key: "projection:aggregate-units",
-      label: "instruction files",
+      ...unit,
       readiness: "ready",
       run: Effect.gen(function* () {
         const joined = yield* JoinedProjection;
         const owners = joined === undefined ? planned : joined.publish ? joined.owners : [];
         const warnings = yield* renderAggregateProjections(owners);
         const location = yield* WorkspaceLocation;
-        const observations = yield* Effect.forEach(
-          owners,
-          (owner) => owner.manager.aggregateProjectionObservation,
-        );
-        const targets = observations.flatMap((observation) => observation.targets);
-        const nativeLocations = combineNativeLocationOutcomes(
-          observations.flatMap((observation) => observation.nativeLocations ?? []),
+        const rendered = yield* Effect.forEach(owners, ({ type, manager }) =>
+          Effect.map(manager.aggregateProjectionObservation, (observation) => ({
+            type,
+            observation,
+          })),
         );
         return {
           result: "success",
-          message:
-            owners.length === 0
-              ? "Shared output is finalized by the enclosing update"
-              : "Rendered shared aggregate units from the complete contributor set",
+          message: "Rendered shared aggregate units from the complete contributor set",
           ...(warnings.length === 0 ? {} : { warnings }),
-          artifact: projectionArtifact(location.scope, targets[0]?.path, nativeLocations),
-        } satisfies JobStepResult;
+          ...(joined === undefined
+            ? { artifact: aggregateArtifact(location.scope, rendered) }
+            : { rendered, disposition: "unchanged" as const }),
+        } satisfies ProjectionResult;
       }).pipe(Effect.mapError(kernelFailureToStepFailure)),
     });
   });

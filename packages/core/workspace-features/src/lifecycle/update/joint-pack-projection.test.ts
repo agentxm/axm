@@ -14,15 +14,16 @@ import {
 import { applyUpdate, configuredUpdateRequest, expectResolved } from "./test-helpers.js";
 
 it.effect.each([
-  { both: false, coupled: true, direct: false },
-  { both: true, coupled: true, direct: false },
-  { both: false, coupled: false, direct: false },
-  { both: true, coupled: false, direct: false },
-  { both: false, coupled: true, direct: true },
-  { both: true, coupled: true, direct: true },
+  { both: false, coupled: true, direct: false, reverse: false },
+  { both: false, coupled: true, direct: false, reverse: true },
+  { both: true, coupled: true, direct: false, reverse: false },
+  { both: false, coupled: false, direct: false, reverse: false },
+  { both: true, coupled: false, direct: false, reverse: false },
+  { both: false, coupled: true, direct: true, reverse: false },
+  { both: true, coupled: true, direct: true, reverse: false },
 ])(
-  "update both Packs, changed Toolkit policy $both, shared Skill $coupled, direct Rule $direct, writes one complete region per changing transaction",
-  ({ both, coupled, direct }) => {
+  "update both Packs, changed Toolkit policy $both, shared Skill $coupled, direct Rule $direct, reversed $reverse, writes one complete region per changing transaction",
+  ({ both, coupled, direct, reverse }) => {
     const { workspace, registry, cleanup } = makeInstallWorld({
       settings: { agents: ["claude-code"], instructionFiles: { fileName: "AGENTS.md" } },
     });
@@ -69,7 +70,9 @@ it.effect.each([
             );
             expect(deriveOperationOutcome(policy)).toBe("applied");
           }
-          for (const source of ["@acme/packs/toolkit", "@acme/packs/reviewing"]) {
+          const packs = ["@acme/packs/toolkit", "@acme/packs/reviewing"];
+          if (reverse) packs.reverse();
+          for (const source of packs) {
             expect(deriveOperationOutcome(yield* installPack(source))).toBe("applied");
           }
           if (both)
@@ -131,17 +134,29 @@ it.effect.each([
 
           expect(evidence.units, JSON.stringify(evidence)).toEqual(
             coupled
-              ? [
-                  [
-                    (direct ? "rules/policy, " : "") + "@acme/packs/toolkit, @acme/packs/reviewing",
-                    "committed",
-                  ],
-                ]
+              ? [[(direct ? "rules/policy, " : "") + packs.join(", "), "committed"]]
               : [
                   ["@acme/packs/toolkit", both ? "committed" : "unchanged"],
                   ["@acme/packs/reviewing", "committed"],
                 ],
           );
+          if (coupled && !direct) {
+            const members = update.units[0]?.artifact?.members ?? [];
+            expect(members.map((member) => member.id)).toEqual(packs);
+            for (const member of members) {
+              const changed = both || member.id === "@acme/packs/reviewing";
+              expect(member.changed, member.id).toBe(changed);
+              const projection = member.artifact.members?.at(-1);
+              expect(projection).toMatchObject({
+                id: "projection:aggregate-units",
+                changed,
+                artifact: { path: "AGENTS.md", change: changed ? "updated" : "unchanged" },
+              });
+              expect(
+                projection?.artifact.nativeLocations?.map((location) => location.state),
+              ).toEqual([changed ? "updated" : "unchanged"]);
+            }
+          }
           expect(final).toContain("Guidance for policy");
           expect(final).toContain("Guidance for other");
           const count = !coupled && both ? 2 : 1;

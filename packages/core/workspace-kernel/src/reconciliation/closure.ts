@@ -1,5 +1,13 @@
 /** One domain-planned semantic closure, executed by the existing workspace transaction engine. */
-import { combinePackProjections, type ProjectionStep } from "./aggregate-projection-step.js";
+import {
+  attributeProjections,
+  changedContributors,
+  combinePackProjections,
+  JoinedProjection,
+  type ProjectionStep,
+  type ProjectionResult,
+  type ChildOutcome,
+} from "./aggregate-projection-step.js";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
 import * as Effect from "effect/Effect";
@@ -212,13 +220,15 @@ export const buildReconciliationClosure = <E, R>(
                 : yield* args
                     .captureNativeRetention(plannedNativeLocations)
                     .pipe(Effect.mapError(args.toStepFailure));
-            const results = yield* Effect.forEach(
+            const children: ReadonlyArray<ChildOutcome> = yield* Effect.forEach(
               runnableChildren,
               ({ step, coverage }) =>
                 step.run.pipe(
                   Effect.flatMap((result) => failedStep(step.label, result)),
                   Effect.map((result) => ({
                     result,
+                    owners: step.aggregateOwners ?? [],
+                    subjects: step.subjects ?? [],
                     coverage,
                     id: step.key ?? step.label,
                     label: step.label,
@@ -226,12 +236,19 @@ export const buildReconciliationClosure = <E, R>(
                 ),
               { concurrency: 1 },
             );
+            const rendered = children.flatMap(({ result }) => result.rendered ?? []);
+            const joined = aggregateOwners.length > 0 && (yield* JoinedProjection) !== undefined;
+            const results =
+              joined || rendered.length === 0 ? children : attributeProjections(children, rendered);
             const coverage = yield* aggregateClosureCoverage(results, args.artifact.scope);
-            const observedNativeLocations = combineNativeLocationOutcomes(
-              results.flatMap(({ result }) =>
+            const observedNativeLocations = combineNativeLocationOutcomes([
+              ...results.flatMap(({ result }) =>
                 result.result === "success" ? (result.artifact?.nativeLocations ?? []) : [],
               ),
-            );
+              ...(joined
+                ? []
+                : rendered.flatMap(({ observation }) => observation.nativeLocations ?? [])),
+            ]);
             const nativeLocations =
               args.nativeReaderContext === undefined
                 ? observedNativeLocations
@@ -247,7 +264,15 @@ export const buildReconciliationClosure = <E, R>(
                         }),
                     ),
                   );
-            return { results, coverage, nativeLocations, retained };
+            return {
+              results,
+              coverage,
+              nativeLocations,
+              retained,
+              projection: joined
+                ? { rendered, changedContributors: changedContributors(results) }
+                : {},
+            };
           }),
         ).pipe(
           Effect.mapError((cause) =>
@@ -274,7 +299,7 @@ export const buildReconciliationClosure = <E, R>(
         }).pipe(Effect.mapError(args.toStepFailure)),
     }).pipe(
       Effect.mapError(args.toStepFailure),
-      Effect.map(({ results, coverage, nativeLocations }) => {
+      Effect.map(({ results, coverage, nativeLocations, projection }) => {
         const warnings = results.flatMap(({ result }) =>
           result.result === "success" ? (result.warnings ?? []) : [],
         );
@@ -308,10 +333,11 @@ export const buildReconciliationClosure = <E, R>(
         return {
           result: "success",
           message: args.message,
+          ...projection,
           ...(allChildrenUnchanged ? { disposition: "unchanged" as const } : {}),
           artifact: !coverage.applicable ? artifact : { ...artifact, agents: coverage.agents },
           ...(warnings.length === 0 ? {} : { warnings }),
-        } satisfies JobStepResult;
+        } satisfies ProjectionResult;
       }),
     );
 

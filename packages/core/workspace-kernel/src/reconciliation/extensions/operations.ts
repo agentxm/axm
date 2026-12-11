@@ -37,6 +37,7 @@ import {
   SettingsWriter,
   AcceptedResolutionWriter,
   DesiredStateReader,
+  type DesiredStateGraph,
   WorkspaceLocation,
   type WorkspaceStateReadFailure,
   type WorkspaceStateMutationFailure,
@@ -123,6 +124,21 @@ export const extensionRefRegistryLifecycle = (ref: ExtensionRef) => {
     ...(ref.deprecation === undefined ? {} : { deprecation: ref.deprecation }),
   };
 };
+
+/** Only a new contributor can authorize insertion. An unknown prior
+ * route cannot. Each owner's names belong to that owner's output. */
+export const installProjectionOptions = (
+  prior: DesiredStateGraph,
+  priorAuthority: NativeProjectionOptions["priorAuthority"],
+  additions: ReadonlyArray<ExtensionRef>,
+): NativeProjectionOptions => ({
+  ...(priorAuthority === undefined ? {} : {priorAuthority}),
+  nativeInsertionEligibleNames: new Set(additions.flatMap(ref => {
+    const target = targetFromRef(ref);
+    return (target.type === "rule" || target.type === "knowledge" || target.type === "hook") &&
+      desiredReachability(prior,target).decision === "not-reached" ? [target.name] : [];
+  })),
+});
 
 /**
  * Produce a display label from an ExtensionTarget.
@@ -597,17 +613,7 @@ const runInstallOperation = Effect.fnUntraced(
                   // shared aggregate unit once from the complete contributor set.
                   const projectionWarnings =
                     args.enclosingClosure?.projections.includes(target.type) !== true
-                      ? yield* applyManagerProjectionPlans(manager, {
-                          ...(priorAuthority === undefined ? {} : { priorAuthority }),
-                          nativeInsertionEligibleNames: new Set(
-                            (target.type === "hook" ||
-                              target.type === "rule" ||
-                              target.type === "knowledge") &&
-                              desiredReachability(priorGraph, target).decision === "not-reached"
-                              ? [target.name]
-                              : [],
-                          ),
-                        })
+                      ? yield* applyManagerProjectionPlans(manager, installProjectionOptions(priorGraph,priorAuthority,[args.ref]))
                       : NO_PROJECTION_WARNINGS;
                   return { materialization, projectionWarnings };
                 }).pipe((settle) =>

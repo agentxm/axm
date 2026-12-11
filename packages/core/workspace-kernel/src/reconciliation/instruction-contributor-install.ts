@@ -9,6 +9,7 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import { extensionRefName, type ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import { formatFqn } from "@agentxm/extension-model/unstable/extensions/fqn";
 import type { KnowledgeExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/knowledge";
 import type { RuleExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/rule";
@@ -16,7 +17,6 @@ import {
   DesiredStateReader,
   SettingsReader,
   WorkspaceLocation,
-  desiredReachability,
   type DesiredStateGraph,
 } from "../workspace-state/index.js";
 import type {
@@ -47,6 +47,7 @@ import {
 import {
   buildInstallOperation,
   forecastInstallChange,
+  installProjectionOptions,
   type InstallArtifactPresentation,
   type InstallChange,
 } from "./extensions/operations.js";
@@ -70,20 +71,32 @@ type InstructionContributorManager<
     ) => Effect.Effect<A, ExtensionManagerFailure | E, ManagerRequirements | R>;
   };
 
+/** Resolve exposure from the very observations the manager prepared. A
+ * direct request distinguishes a preparation error from an exposure error. */
+export const prepareInstructionProjection = <TRef extends RuleExtensionRef | KnowledgeExtensionRef>(
+  manager: Pick<InstructionContributorManager<TRef,unknown>, "observedPrepareProjection">,
+  refs: ReadonlyArray<TRef>,
+  options: NativeProjectionOptions,
+  graph: DesiredStateGraph,
+  proposedRefs: ReadonlyArray<ExtensionRef>,
+) => manager.observedPrepareProjection(refs, options, observed =>
+  Effect.gen(function* () {
+    const observations = yield* observeObservedInstructionSurfacePlans(observed);
+    const exposure = yield* Effect.result(projectionExposureRefs({ observations, graph, proposedRefs }));
+    return {observations, exposure};
+  }),
+);
+
 /** One instruction-region contributor kind's install request and its wording. */
 interface InstructionContributorInstall<
   TRef extends RuleExtensionRef | KnowledgeExtensionRef,
   TFacts,
 > {
   readonly intent: {
-    readonly projectionRefs?: ReadonlyArray<TRef>;
-    readonly desiredGraph?: DesiredStateGraph;
-    readonly deferProjections?: boolean;
     readonly refs: ReadonlyArray<ResolvedInstallRef<TRef>>;
   };
   readonly type: "rule" | "knowledge";
   readonly manager: InstructionContributorManager<TRef, TFacts>;
-  readonly nameOf: (ref: TRef) => string;
   readonly wording: {
     readonly priorDesiredState: string;
     readonly prepareConflict: string;
@@ -121,7 +134,7 @@ export const planInstructionContributorInstall = <
   InstallStepRequirements | RuleManager | KnowledgeManager
 > =>
   Effect.gen(function* () {
-    const { intent, manager, nameOf, wording } = args;
+    const { intent, manager, wording } = args;
     const location = yield* WorkspaceLocation;
     const path = yield* Path.Path;
     const priorGraph = yield* (yield* DesiredStateReader).graph().pipe(
@@ -142,26 +155,11 @@ export const planInstructionContributorInstall = <
         }),
       ),
     );
-    const nativeProjection = {
-      ...(intent.desiredGraph === undefined ? {} : { desiredGraph: intent.desiredGraph }),
-      priorAuthority,
-      nativeInsertionEligibleNames: new Set(
-        intent.refs
-          .filter(
-            ({ ref }) =>
-              desiredReachability(priorGraph, { type: args.type, name: nameOf(ref) }).decision ===
-              "not-reached",
-          )
-          .map(({ ref }) => nameOf(ref)),
-      ),
-    };
-    const prepared = yield* manager
-      .observedPrepareProjection(
-        intent.projectionRefs ?? intent.refs.map(({ ref }) => ref),
-        nativeProjection,
-        observeObservedInstructionSurfacePlans,
-      )
-      .pipe(
+    const refs = intent.refs.map(({ref}) => ref);
+    const nativeProjection = installProjectionOptions(priorGraph, priorAuthority, refs);
+    const {observations: prepared, exposure} = yield* prepareInstructionProjection(
+      manager, refs, nativeProjection, priorGraph, refs,
+    ).pipe(
         Effect.mapError((cause) =>
           installRefused({
             category: "conflict",
@@ -170,11 +168,7 @@ export const planInstructionContributorInstall = <
           }),
         ),
       );
-    const exposureRefs = yield* projectionExposureRefs({
-      observations: prepared,
-      graph: intent.desiredGraph ?? priorGraph,
-      proposedRefs: intent.projectionRefs ?? intent.refs.map(({ ref }) => ref),
-    }).pipe(
+    const exposureRefs = yield* Effect.fromResult(exposure).pipe(
       Effect.mapError((cause) =>
         installRefused({
           category: "conflict",
@@ -186,7 +180,7 @@ export const planInstructionContributorInstall = <
     // One contributor renders the shared region itself; several contributors
     // in one operation defer it so the region is rendered once, from the
     // complete contributor set.
-    const deferProjections = intent.deferProjections === true || intent.refs.length > 1;
+    const multiple = intent.refs.length > 1;
     const configuredAgents = yield* (yield* SettingsReader).configuredAgents.pipe(
       Effect.mapError((cause) =>
         installRefused({
@@ -198,7 +192,7 @@ export const planInstructionContributorInstall = <
     );
     const memberSteps = yield* Effect.forEach(intent.refs, ({ ref, versionRange }) =>
       Effect.gen(function* () {
-        const name = nameOf(ref);
+        const name = extensionRefName(ref);
         const installedBefore = yield* manager
           .isInstalled({
             target: { type: args.type, name },
@@ -236,7 +230,7 @@ export const planInstructionContributorInstall = <
           ref,
           projectionExposureRefs: exposureRefs,
           declaration: { name, versionRange },
-          ...(deferProjections
+          ...(multiple
             ? { enclosingClosure: { projections: [ref.type], postconditions: [] } }
             : {}),
           ...(args.memberMessage === undefined ? {} : { message: args.memberMessage(name) }),
@@ -248,7 +242,7 @@ export const planInstructionContributorInstall = <
       }),
     );
     const projectionSteps: ReadonlyArray<PlannedJobStep<InstallStepRequirements>> =
-      deferProjections && intent.deferProjections !== true
+      multiple
         ? [
             {
               key: args.projectionStep.key,

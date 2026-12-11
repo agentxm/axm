@@ -9,7 +9,6 @@
  */
 
 import * as Effect from "effect/Effect";
-import type { DesiredStateGraph } from "@agentxm/workspace-kernel/workspace-state";
 
 import { KnowledgeManager, type RuleManager } from "@agentxm/workspace-kernel/materialization";
 import {
@@ -23,12 +22,6 @@ import type { KnowledgeExtensionRef } from "@agentxm/extension-model/unstable/ex
 
 /** Knowledge bundles the request selected. */
 export interface KnowledgeInstallIntent {
-  /** All Knowledge sources selected by the enclosing configured install for native preflight. */
-  readonly projectionRefs?: ReadonlyArray<KnowledgeExtensionRef>;
-  /** The enclosing install has resolved this complete proposed contributor graph. */
-  readonly desiredGraph?: DesiredStateGraph;
-  /** The enclosing semantic closure owns the trailing aggregate projection. */
-  readonly deferProjections?: boolean;
   readonly refs: ReadonlyArray<ResolvedInstallRef<KnowledgeExtensionRef>>;
 }
 
@@ -45,7 +38,6 @@ export const planKnowledgeInstall: (
     intent,
     type: "knowledge",
     manager,
-    nameOf: (ref) => ref.knowledge.name,
     wording: {
       priorDesiredState: "Cannot establish prior knowledge desired state",
       prepareConflict: "Native locations cannot realize the proposed knowledge content",

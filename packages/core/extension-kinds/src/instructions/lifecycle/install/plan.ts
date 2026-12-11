@@ -9,7 +9,6 @@
  */
 
 import * as Effect from "effect/Effect";
-import type { DesiredStateGraph } from "@agentxm/workspace-kernel/workspace-state";
 
 import { RuleManager, type KnowledgeManager } from "@agentxm/workspace-kernel/materialization";
 import {
@@ -24,12 +23,6 @@ import type { RuleExtensionRef } from "@agentxm/extension-model/unstable/extensi
 
 /** Rules the request selected. */
 export interface RuleInstallIntent {
-  /** All Rule sources selected by the enclosing configured install for native preflight. */
-  readonly projectionRefs?: ReadonlyArray<RuleExtensionRef>;
-  /** The enclosing install has resolved this complete proposed contributor graph. */
-  readonly desiredGraph?: DesiredStateGraph;
-  /** The enclosing semantic closure owns the trailing aggregate projection. */
-  readonly deferProjections?: boolean;
   readonly refs: ReadonlyArray<ResolvedInstallRef<RuleExtensionRef>>;
 }
 
@@ -46,7 +39,6 @@ export const planRuleInstall: (
     intent,
     type: "rule",
     manager,
-    nameOf: (ref) => ref.rule.name,
     wording: {
       priorDesiredState: "Cannot establish prior rule desired state",
       prepareConflict: "Native locations cannot realize the proposed rule content",

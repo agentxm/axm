@@ -12,6 +12,8 @@ import {
   registrySourceArtifact,
   registrySourcePath,
   buildAggregateProjectionStep,
+  installProjectionOptions,
+  prepareInstructionProjection,
   projectionExposureRefs,
   sourceResolutionFailureDetail,
   sourceResolutionRefused,
@@ -891,18 +893,7 @@ export const planPackInstall: (
             .pipe(Effect.mapError(projectionRefusal));
     const ruleRefs = refs.filter((ref) => ref.type === "rule");
     const knowledgeRefs = refs.filter((ref) => ref.type === "knowledge");
-    const ruleProjection = {
-      priorAuthority: priorNativeAuthority,
-      nativeInsertionEligibleNames: new Set(
-        ruleRefs
-          .filter(
-            (ref) =>
-              desiredReachability(graph, { type: "rule", name: ref.rule.name }).decision ===
-              "not-reached",
-          )
-          .map((ref) => ref.rule.name),
-      ),
-    };
+    const ruleProjection = installProjectionOptions(graph, priorNativeAuthority, ruleRefs);
     const knowledgeProjection = {
       priorAuthority: priorNativeAuthority,
       nativeInsertionEligibleNames: new Set(
@@ -915,41 +906,20 @@ export const planPackInstall: (
           .map((ref) => ref.knowledge.name),
       ),
     };
-    const ruleProjectionRefs = (intent.projectionRefs ?? refs)
-      .filter((ref) => ref.type === "rule")
-      .filter(
-        (ref) =>
-          proposedGraph.nodes.find((node) => node.type === "rule" && node.name === ref.rule.name)
-            ?.enabled !== false,
+    const proposedRefs = intent.projectionRefs ?? refs;
+    const contributors = proposedRefs.filter(ref =>
+      proposedGraph.nodes.find(node => node.type === ref.type && node.name === targetFromRef(ref).name)?.enabled !== false,
+    );
+    const ruleProjectionRefs = contributors.filter(ref => ref.type === "rule");
+    const ruleExposures = ruleRefs.length === 0 ? [] :
+      yield* prepareInstructionProjection(ruleManager, ruleProjectionRefs, {
+        ...ruleProjection,
+        desiredGraph: proposedGraph,
+        ...scannedManifests(path,memberManifests,"rule",ruleProjectionRefs.map(ref => ref.rule.name)),
+      }, proposedGraph, proposedRefs).pipe(
+        Effect.flatMap(({exposure}) => Effect.fromResult(exposure)),
+        Effect.mapError(projectionRefusal),
       );
-    const ruleExposures =
-      ruleRefs.length === 0
-        ? []
-        : yield* ruleManager
-            .observedPrepareProjection(
-              ruleProjectionRefs,
-              {
-                ...ruleProjection,
-                desiredGraph: proposedGraph,
-                ...scannedManifests(
-                  path,
-                  memberManifests,
-                  "rule",
-                  ruleProjectionRefs.map((ref) => ref.rule.name),
-                ),
-              },
-              (observed) =>
-                observeObservedInstructionSurfacePlans(observed).pipe(
-                  Effect.flatMap((observations) =>
-                    projectionExposureRefs({
-                      observations,
-                      graph: proposedGraph,
-                      proposedRefs: intent.projectionRefs ?? refs,
-                    }),
-                  ),
-                ),
-            )
-            .pipe(Effect.mapError(projectionRefusal));
     const knowledgeProjectionRefs = (intent.projectionRefs ?? refs)
       .filter((ref) => ref.type === "knowledge")
       .filter(

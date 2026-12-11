@@ -404,7 +404,12 @@ export const reconcileNativeManagedRegion = (args: NativeManagedRegionArgs) =>
           beforeRaw: before,
           eligible: !withdrawing && !present && args.eligible,
         });
-        const createdDirectories = yield* prepareNativeFileWrite(authority, physical, before);
+        const createdDirectories = yield* prepareNativeFileWrite(
+          authority,
+          physical,
+          before,
+          target,
+        );
         yield* writeFilePreservingIdentity(fs, {
           targetPath: physical,
           content: next,

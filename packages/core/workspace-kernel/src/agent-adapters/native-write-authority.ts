@@ -22,6 +22,7 @@ import {
   type ContainerIdentity,
   type ContainerIdentityContext,
   type NativeContainerAdmission,
+  type NativeEntryAddress,
   type ContainerReceipt,
 } from "../locations/index.js";
 
@@ -109,12 +110,17 @@ export const prepareNativeFileWrite = (
   authority: NativeWriteAuthorityService,
   target: string,
   before: Option.Option<string>,
+  entry?: NativeEntryAddress,
 ) =>
   authority
     .protect(target, { parents: "journaled" })
     .pipe(
       Effect.andThen(() =>
-        authority.createParentDirectories(target, Option.isSome(before) ? "file" : "absent"),
+        authority.createParentDirectories(
+          target,
+          Option.isSome(before) ? "file" : "absent",
+          Option.isSome(before) ? { text: before.value, entry } : undefined,
+        ),
       ),
     );
 
@@ -125,6 +131,7 @@ export interface NativeWriteAuthorityService {
   readonly createParentDirectories: (
     target: string,
     expectedFile?: "absent" | "file",
+    selected?: { readonly text: string; readonly entry?: NativeEntryAddress | undefined },
   ) => Effect.Effect<
     ReadonlyArray<ContainerIdentity>,
     NativeWriteRefused,

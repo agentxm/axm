@@ -14,6 +14,8 @@ import {
 import {
   NativeEntryRemoval,
   applyDigestedStructuralInverse,
+  readNativeTextUnderWriteLock,
+  sameObservedNativeEntry,
   admitAndCaptureContainerIdentity,
   assertNativeMutationWithinRoots,
   prepareNativeAuthorityRoots,
@@ -165,6 +167,7 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
   const createParentDirectories: NativeWriteAuthorityService["createParentDirectories"] = (
     target,
     expectedFile,
+    selected,
   ) =>
     finish(
       target,
@@ -173,7 +176,11 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
         if (
           expectedFile !== undefined &&
           (admission.address.kind !== expectedFile ||
-            admission.address.entryPath !== path.resolve(target))
+            admission.address.entryPath !== path.resolve(target) ||
+            (selected?.entry !== undefined &&
+              !sameObservedNativeEntry({ address: selected.entry }, admission)) ||
+            (selected !== undefined &&
+              (yield* readNativeTextUnderWriteLock(fs, target)) !== selected.text))
         )
           return yield* new NativeWriteRefused({
             path: target,

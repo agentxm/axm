@@ -177,50 +177,79 @@ describe("native region withdrawal receipts", () => {
       }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 
-  it.effect("a native edit during receipt selection survives managed-region withdrawal", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
-      const target = path.join(root, "AGENTS.md");
-      const store = path.join(root, ".axm", "projection-containers.json");
-      const foreign = "# Independent instruction edit\n";
-      yield* fs.writeFileString(target, "# Original instructions\n");
-      let armed = false, changed = false;
-      const port: FileSystem.FileSystem = {
-        ...fs,
-        readFileString: (file, encoding) =>
-          fs.readFileString(file, encoding).pipe(Effect.tap(() => Effect.gen(function* () {
-            if (armed && !changed && file === store) {
-              changed = true;
-              yield* fs.writeFileString(target, foreign);
-            }
-          }))),
-      };
-      const authority = NativeWriteAuthorityLive.pipe(
-        Layer.provide(Layer.merge(WorkspaceReadTest({baseDir:root}), WorkspaceFileWriteLocksLive)),
-      );
-      const run = Effect.gen(function* () {
-        yield* reconcileNativeManagedRegion(regionArgs(root, "rules", "rule body"));
-        yield* reconcileNativeManagedRegion(regionArgs(root, "knowledge", "knowledge body"));
-        const before = yield* fs.readFileString(store);
-        armed = true;
-        const result = yield* runWorkspaceTransaction({
-          claimDefaultTargets:false,
-          transition:reconcileNativeManagedRegion(regionArgs(root,"rules","")),
-          validate:()=>Effect.void,
-        }).pipe(Effect.result);
-        expect(changed).toBe(true);
-        expect(result._tag).toBe("Failure");
-        expect(yield* fs.readFileString(target)).toBe(foreign);
-        expect(yield* fs.readFileString(store)).toBe(before);
-      });
-      yield* run.pipe(
-        Effect.provide(authority),
-        Effect.provide(WorkspaceTransactionScopeTest({workspaceDir:path.join(root,".axm"),settingsPath:path.join(root,"axm.json"),lockPath:path.join(root,"axm.lock")})),
-        Effect.provideService(FileSystem.FileSystem,port),
-      );
-    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  it.effect.each([
+    { when: 1, change: "edit" },
+    { when: 2, change: "edit" },
+    { when: 1, change: "replacement" },
+    { when: 2, change: "replacement" },
+  ] as const)(
+    "preserves a native $change during receipt read $when of managed-region withdrawal",
+    ({ when, change }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const target = path.join(root, "AGENTS.md");
+        const store = path.join(root, ".axm", "projection-containers.json");
+        const foreign = "# Independent instruction edit\n";
+        yield* fs.writeFileString(target, "# Original instructions\n");
+        let armed = false;
+        let changed = false;
+        let selected = 0;
+        let competingText = foreign;
+        let competingInode: Option.Option<bigint> = Option.none();
+        const port: FileSystem.FileSystem = {
+          ...fs,
+          readFileString: (file, encoding) =>
+            fs.readFileString(file, encoding).pipe(
+              Effect.tap(() =>
+                Effect.gen(function* () {
+                  if (armed && file === store && ++selected === when) {
+                    changed = true;
+                    if (change === "replacement") {
+                      competingText = yield* fs.readFileString(target);
+                      yield* fs.rename(target, path.join(root, "original-instructions"));
+                    }
+                    yield* fs.writeFileString(target, competingText);
+                    competingInode = (yield* fs.stat(target)).ino;
+                  }
+                }),
+              ),
+            ),
+        };
+        const authority = NativeWriteAuthorityLive.pipe(
+          Layer.provide(
+            Layer.merge(WorkspaceReadTest({ baseDir: root }), WorkspaceFileWriteLocksLive),
+          ),
+        );
+        const run = Effect.gen(function* () {
+          yield* reconcileNativeManagedRegion(regionArgs(root, "rules", "rule body"));
+          yield* reconcileNativeManagedRegion(regionArgs(root, "knowledge", "knowledge body"));
+          const before = yield* fs.readFileString(store);
+          armed = true;
+          const result = yield* runWorkspaceTransaction({
+            claimDefaultTargets: false,
+            transition: reconcileNativeManagedRegion(regionArgs(root, "rules", "")),
+            validate: () => Effect.void,
+          }).pipe(Effect.result);
+          expect(changed).toBe(true);
+          expect(yield* fs.readFileString(target)).toBe(competingText);
+          expect((yield* fs.stat(target)).ino).toEqual(competingInode);
+          expect(result._tag).toBe("Failure");
+          expect(yield* fs.readFileString(store)).toBe(before);
+        });
+        yield* run.pipe(
+          Effect.provide([
+            authority,
+            WorkspaceTransactionScopeTest({
+              workspaceDir: path.join(root, ".axm"),
+              settingsPath: path.join(root, "axm.json"),
+              lockPath: path.join(root, "axm.lock"),
+            }),
+          ]),
+          Effect.provideService(FileSystem.FileSystem, port),
+        );
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 
   it.effect("keeps another region's receipts when one region withdraws", () =>

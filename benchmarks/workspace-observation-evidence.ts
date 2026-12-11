@@ -382,7 +382,13 @@ const program = Effect.gen(function* () {
           )
           .flatMap((r) => r.ordinals ?? [])
           .filter((at) => at < firstRead).length;
-      if (!Number.isFinite(firstRead) || calls("realpath") !== 1 || calls("lstat") !== 0)
+      const pathHandles = calls("open(O_PATH)");
+      if (
+        !Number.isFinite(firstRead) ||
+        calls("realpath") + pathHandles !== 1 ||
+        calls("stat(O_PATH)") !== pathHandles ||
+        calls("lstat") !== 0
+      )
         issues.push(
           o.scenario +
             " must enter its first read scope with one canonical execution-directory selection and zero repeated no-follow root lookups.",

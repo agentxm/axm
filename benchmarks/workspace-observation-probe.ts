@@ -762,6 +762,40 @@ const selectedTreeEntry = (absolute: string) => {
 let directories = 0;
 let workspaceListings = 0;
 
+// O_PATH carries identity but cannot read bytes. Observe the adapter's own fstat, without
+// issuing another one, and use it once against the same fiber's next named stat.
+const isPathOnly = (flags: unknown) =>
+  process.platform === "linux" && typeof flags === "number" && (flags & 0o10000000) !== 0;
+const openedIdentity = new WeakMap<object, { readonly path: string; readonly answer: string }>();
+const observePathHandles =
+  (open: typeof fs.promises.open): typeof fs.promises.open =>
+  async (target, flags, mode) => {
+    const fiber = Fiber.getCurrent();
+    const handle = await open(target, flags, mode);
+    if (!fiber || !isPathOnly(flags) || typeof target !== "string") return handle;
+    let observation: { readonly path: string; readonly answer: string } | undefined;
+    const stat = handle.stat.bind(handle);
+    Object.defineProperty(handle, "stat", {
+      value: async (...args: Parameters<typeof stat>) => {
+        const owner = Fiber.getCurrent();
+        const info = await stat(...args);
+        if (owner === fiber) {
+          observation = { path: path.resolve(target), answer: metadataAnswer(info, undefined) };
+          openedIdentity.set(fiber, observation);
+        }
+        return info;
+      },
+    });
+    const close = handle.close.bind(handle);
+    Object.defineProperty(handle, "close", {
+      value: () => {
+        if (observation && openedIdentity.get(fiber) === observation) openedIdentity.delete(fiber);
+        return close();
+      },
+    });
+    return handle;
+  };
+
 const record = (operation: string, target: unknown, flags: unknown) => {
   const absolute =
     target instanceof URL && target.protocol === "file:"
@@ -779,12 +813,7 @@ const record = (operation: string, target: unknown, flags: unknown) => {
       ? "<home>/" + path.relative(home, absolute)
       : (external ?? "<external>");
   const primitive = operation.replace(/^promises\./u, "").replace(/Sync$/u, "");
-  // Linux O_PATH handles support identity checks but cannot read file contents.
-  const pathOnly =
-    primitive === "open" &&
-    process.platform === "linux" &&
-    typeof flags === "number" &&
-    (flags & 0o10000000) !== 0;
+  const pathOnly = primitive === "open" && isPathOnly(flags);
   const readableOpen =
     primitive === "open" &&
     !pathOnly &&
@@ -1059,7 +1088,11 @@ const recording = <Port extends (...args: never[]) => unknown>(
           ? fileURLToPath(targetPath)
           : targetPath;
       const primitive = operation.replace(/^promises\./u, "").replace(/Sync$/u, "");
-      const metadata = metadataOperations.has(primitive);
+      const pathOnly = primitive === "open" && isPathOnly(args[1]);
+      const fiber = operation === "promises.stat" ? Fiber.getCurrent() : undefined;
+      const previous = fiber && openedIdentity.get(fiber);
+      if (fiber && previous) openedIdentity.delete(fiber);
+      const metadata = pathOnly || metadataOperations.has(primitive);
       // The runtime scratch directory is a stable lock operand. Its children
       // and payloads remain outside the public workspace material screen.
       const operandName = metadata ? directoryName : materialName;
@@ -1244,12 +1277,25 @@ const recording = <Port extends (...args: never[]) => unknown>(
           )
             observedAncestors.add(snapshot);
         }
+        let nativeOperation = pathOnly ? operation + "(O_PATH)" : operation;
+        const answer = metadata
+          ? metadataAnswer(pathOnly && error == null ? "path-handle" : value, error)
+          : "";
+        if (previous && error == null && previous.path === absolute && previous.answer === answer) {
+          const counts = operands.get(name);
+          if (counts && counts[operation]) {
+            counts[operation]--;
+            if (counts[operation] === 0) delete counts[operation];
+            nativeOperation = operation + "(O_PATH)";
+            counts[nativeOperation] = (counts[nativeOperation] ?? 0) + 1;
+          }
+        }
         if (metadata)
           firstWork.metadata(
-            operation,
+            nativeOperation,
             name,
             JSON.stringify([option, firstWork.identity(String(filePath))]),
-            metadataAnswer(value, error),
+            answer,
             {
               ...started,
               entryKind,
@@ -1335,6 +1381,7 @@ for (const name of [
     value: recording("promises." + name, fs.promises[name]),
   });
 }
+Object.defineProperty(fs.promises, "open", { value: observePathHandles(fs.promises.open) });
 for (const name of [
   "readdir",
   "readdirSync",

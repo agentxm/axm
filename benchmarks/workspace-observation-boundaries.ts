@@ -36,7 +36,7 @@ export const invocationDirectoryBudget = (calls: Counts, roots: number): Counts 
     realpath: roots - pathHandles,
     "promises.realpath": roots - pathHandles,
     "promises.open(O_PATH)": roots,
-    "promises.stat": pathHandles,
+    "promises.stat(O_PATH)": pathHandles,
     stat: 1,
   };
 };

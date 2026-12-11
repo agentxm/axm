@@ -569,6 +569,8 @@ export const makeFirstWorkRecorder = (
 };
 
 export const metadataOperations = new Set([
+  "open(O_PATH)",
+  "stat(O_PATH)",
   "access",
   "exists",
   "lstat",

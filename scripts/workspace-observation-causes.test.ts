@@ -111,14 +111,15 @@ it("checks each Registry input port and the nested user workspace independently 
 
 it("charges Linux path-only handles to the invocation directory spelling budget", () => {
   const pathHandle = { "promises.open(O_PATH)": 1 };
-  const calls = { ...pathHandle, "promises.stat": 1, stat: 1 };
+  const calls = { ...pathHandle, "promises.stat(O_PATH)": 1, stat: 1 };
   const violations = (operands: Record<string, Record<string, number>>) =>
     nativeBoundary("cache status", false, "result", [], operands)?.violations;
   expect(violations({ "<workspace>/": calls })).toEqual([]);
   for (const extra of [
     { "promises.open": 1 },
     { "promises.open(O_PATH)": 2 },
-    { "promises.stat": 2 },
+    { "promises.stat": 1 },
+    { "promises.stat(O_PATH)": 2 },
     { "promises.realpath": 1 },
   ])
     expect(violations({ "<workspace>/": { ...calls, ...extra } })).toHaveLength(1);

@@ -788,9 +788,11 @@ const record = (operation: string, target: unknown, flags: unknown) => {
   const readableOpen =
     primitive === "open" &&
     !pathOnly &&
-    (typeof flags === "string"
-      ? flags.startsWith("r") || flags.includes("+")
-      : typeof flags === "number" && (flags & 3) !== fs.constants.O_WRONLY);
+    (flags === undefined ||
+      typeof flags === "function" ||
+      (typeof flags === "string"
+        ? flags.startsWith("r") || flags.includes("+")
+        : typeof flags === "number" && (flags & 3) !== fs.constants.O_WRONLY));
   const isDocument =
     [
       "<workspace>/axm.json",
@@ -801,7 +803,7 @@ const record = (operation: string, target: unknown, flags: unknown) => {
     (primitive === "readFile" || readableOpen);
   const isSentinel =
     absolute === sentinel && ["readdir", "readdirSync", "promises.readdir"].includes(operation);
-  if (primitive !== "open" || readableOpen) secondConsumerWork(primitive);
+  if (primitive !== "open" || readableOpen || pathOnly) secondConsumerWork(primitive);
   const selectedInput =
     (project || external !== undefined || name.startsWith("<home>/.axm/workspace/")) &&
     !/(?:^|\/)(?:\.git|\.axm\/(?:tmp|cache|diagnostics))(?:\/|$)/u.test(name);

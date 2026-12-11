@@ -1,3 +1,4 @@
+import { invocationDirectoryBudget } from "./workspace-observation-boundaries.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as Effect from "effect/Effect";
@@ -564,6 +565,8 @@ export const controlScenarios = (
           const descendants = Object.keys(actual.operands).filter(
             (name) => name.startsWith("<workspace>/") && name !== "<workspace>/",
           );
+          const rootCalls = actual.operands["<workspace>/"] ?? {};
+          const rootBudget = invocationDirectoryBudget(rootCalls, 1);
           if (
             JSON.stringify(actual.visits) !== JSON.stringify(expectedVisits) ||
             reads(actual, "axm.json") ||
@@ -576,9 +579,8 @@ export const controlScenarios = (
                 ))) ||
             (id === "wrong-scope" &&
               (descendants.length ||
-                Object.keys(actual.operands["<workspace>/"] ?? {}).some(
-                  (method) =>
-                    !["realpath", "promises.realpath", "stat", "promises.stat"].includes(method),
+                Object.entries(rootCalls).some(
+                  ([method, count]) => count > (rootBudget[method] ?? 0),
                 )))
           )
             throw fixtureFailure(

@@ -29,6 +29,18 @@ const registry = new Set([
 ]);
 type Counts = Readonly<Record<string, number>>;
 
+/** Native work for selecting the invocation directory, including Linux handle identity checks. */
+export const invocationDirectoryBudget = (calls: Counts, roots: number): Counts => {
+  const pathHandles = Math.min(roots, calls["promises.open(O_PATH)"] ?? 0);
+  return {
+    realpath: roots - pathHandles,
+    "promises.realpath": roots - pathHandles,
+    "promises.open(O_PATH)": roots,
+    "promises.stat": pathHandles,
+    stat: 1,
+  };
+};
+
 /** Check real workspace operands, including the user workspace nested beneath the host credentials directory. */
 export const nativeBoundary = (
   route: string,
@@ -50,15 +62,8 @@ export const nativeBoundary = (
   if (!passive && !["help", "schema"].includes(route)) {
     // Application dispatch selects the supplied invocation directory. Registry selection also canonicalizes that directory.
     const roots = remote ? 2 : 1;
-    // Linux spells the selected directory through a path-only handle and confirms
-    // its identity with stat. Both native observations remain in the receipt.
-    const pathHandles = Math.min(roots, operands["<workspace>/"]?.["promises.open(O_PATH)"] ?? 0);
     allowed["<workspace>/"] = {
-      realpath: roots - pathHandles,
-      "promises.realpath": roots - pathHandles,
-      "promises.open(O_PATH)": roots,
-      "promises.stat": pathHandles,
-      stat: 1,
+      ...invocationDirectoryBudget(operands["<workspace>/"] ?? {}, roots),
       ...(route === "upgrade" ? { access: 4 } : {}),
     };
   }

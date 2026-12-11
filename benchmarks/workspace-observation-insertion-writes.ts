@@ -1,3 +1,4 @@
+import { readableFileVersions } from "./workspace-observation-file-locks.js";
 import type { FirstWorkRow } from "./workspace-observation-first-work.js";
 import type { NativePayloadWitness } from "./workspace-observation-derived-inputs.js";
 
@@ -414,37 +415,9 @@ export const receiptVersionsAcrossDocumentPublication = (
   const store = "<workspace>/.axm/projection-containers.json";
   const previous = new Map<string, readonly NativeEvent[]>();
   const confirmed = new Map<number, number>();
-  for (const [index, stat] of events.entries()) {
-    const leaf = events[index - 1],
-      access = events[index + 1],
-      c = stat.row.context;
-    const at = c.mutationIndex;
-    if (
-      leaf?.row.operation !== "lstat" ||
-      stat.row.operation !== "promises.stat" ||
-      access?.row.operation !== "promises.access" ||
-      stat.row.input !== store ||
-      !c.unit ||
-      !c.closure ||
-      c.port === undefined ||
-      at === undefined ||
-      c.versionProbe === undefined ||
-      access.row.context.versionProbe !== c.versionProbe ||
-      ![leaf, stat, access].every(
-        ({ row }) =>
-          row.kind === "metadata" &&
-          row.input === store &&
-          row.context.nativeStatus === "success" &&
-          row.context.holder &&
-          row.context.port === c.port &&
-          row.context.unit === c.unit &&
-          row.context.closure === c.closure &&
-          row.context.mutationIndex === at &&
-          row.context.fileLock === c.fileLock,
-      )
-    )
-      continue;
-    const pair = [stat, access];
+  for (const { leaf, entry, at, pair } of readableFileVersions(events)) {
+    if (entry !== store) continue;
+    const c = pair[0].row.context;
     const boundary = (index: number) => JSON.stringify([c.port, c.unit, c.closure, index]);
     if (lockedLookups.has(leaf.ordinal) && c.fileLock) {
       const prior = previous.get(boundary(at - 2));

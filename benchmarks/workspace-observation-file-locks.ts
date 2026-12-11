@@ -8,6 +8,45 @@ interface NativeEvent {
   readonly ordinal: number;
 }
 
+/** The no-follow lookup, file stamp and readability decision must address the
+ * same physical operand, port and write position. */
+export function* readableFileVersions(events: readonly NativeEvent[]) {
+  for (const [index, leaf] of events.entries()) {
+    if (leaf.row.operation !== "lstat") continue;
+    const stat = events[index + 1],
+      access = events[index + 2];
+    if (stat?.row.operation !== "promises.stat" || access?.row.operation !== "promises.access")
+      continue;
+    const c = stat.row.context,
+      entry = leaf.row.input,
+      at = c.mutationIndex;
+    if (
+      c.port === undefined ||
+      !c.unit ||
+      !c.closure ||
+      at === undefined ||
+      !c.versionProbe ||
+      access.row.context.versionProbe !== c.versionProbe ||
+      ![leaf, stat, access].every(
+        ({ row }) =>
+          row.kind === "metadata" &&
+          row.input === entry &&
+          row.sources.length === 1 &&
+          row.sources[0] === entry &&
+          row.context.holder &&
+          row.context.nativeStatus === "success" &&
+          row.context.port === c.port &&
+          row.context.unit === c.unit &&
+          row.context.closure === c.closure &&
+          row.context.mutationIndex === at &&
+          row.context.fileLock === c.fileLock,
+      )
+    )
+      continue;
+    yield { leaf, entry, at, pair: [stat, access] as const };
+  }
+}
+
 const witnessedFileGrant = (c: FirstWorkContext, target: string) => {
   if (
     !c.claimOperation ||
@@ -266,11 +305,19 @@ const publishesFile = (writes: readonly FilePublication[], c: FirstWorkContext, 
 export const journaledPublicationRoutes = (
   events: readonly NativeEvent[],
   writes: readonly FilePublication[],
+  lockedLookups: ReadonlyMap<number, string> = new Map(),
 ) => {
   const journals = new Map<
     string,
     { kind: "file" | "missing"; captured: number; verified?: number; sealed?: number }
   >();
+  const firstSeal = new Map<string, number>();
+  const acquisitions = new Map<
+    string,
+    { entry: string; read: number; admitted: number; transaction: number }
+  >();
+  const subject = (c: FirstWorkContext, entry: string) =>
+    JSON.stringify([c.unit, c.closure, c.port, entry]);
   const identity = (c: FirstWorkContext) =>
     JSON.stringify([
       c.snapshot,
@@ -284,11 +331,9 @@ export const journaledPublicationRoutes = (
     ]);
   for (const { ordinal, row } of events) {
     const c = row.context,
-      entry = c.snapshotEntry;
+      entry = c.snapshotEntry ?? c.fileClaimTarget;
     if (
       !entry ||
-      !c.snapshot ||
-      !c.snapshotClaim ||
       !c.holder ||
       !c.fileLock ||
       !c.unit ||
@@ -302,6 +347,25 @@ export const journaledPublicationRoutes = (
       continue;
     const key = identity(c);
     const kind = c.entryKind;
+    const grant = witnessedFileGrant(c, entry);
+    if (
+      grant &&
+      c.transaction !== undefined &&
+      (!c.snapshot || c.snapshotClaim === c.claimOperation) &&
+      row.operation === "lstat" &&
+      c.claimRelation === "entry" &&
+      grant.held < ordinal &&
+      (!c.snapshot || kind === "file"
+        ? c.nativeStatus === "success"
+        : kind === "missing" && c.nativeStatus === "ENOENT")
+    )
+      acquisitions.set(key, {
+        entry,
+        read: grant.read,
+        admitted: ordinal,
+        transaction: c.transaction,
+      });
+    if (!c.snapshot || !c.snapshotClaim) continue;
     if (
       row.operation === "lstat" &&
       (kind === "file" || kind === "missing") &&
@@ -338,9 +402,98 @@ export const journaledPublicationRoutes = (
       )
         journal.sealed = ordinal;
     }
+    const journal = journals.get(key),
+      acquisition = acquisitions.get(key);
+    if (
+      journal?.sealed === ordinal &&
+      acquisition &&
+      acquisition.admitted < journal.captured &&
+      publishesFile(writes, c, entry)
+    ) {
+      const name = JSON.stringify([subject(c, entry), acquisition.transaction]);
+      if (!firstSeal.has(name)) firstSeal.set(name, ordinal);
+    }
+  }
+  // A locked patch selection and a journal action can each confirm the same
+  // bytes. Require both native halves, their intervening exact file grant,
+  // and the publication these decisions permitted.
+  const versionChecks = new Map<number, FirstWorkRow>();
+  const selections = new Map<string, readonly [NativeEvent, NativeEvent]>();
+  for (const { leaf, pair, entry } of readableFileVersions(events)) {
+    const { row, ordinal } = leaf,
+      c = row.context;
+    if (
+      !c.fileLock ||
+      !pair.every(
+        ({ row: part }) =>
+          part.count === 1 &&
+          part.context.contentGuard === "before" &&
+          part.context.version !== undefined &&
+          (part.context.byteReads ?? 0) > 0 &&
+          part.context.versionSourcePort === c.port &&
+          part.context.snapshotStage === c.snapshotStage &&
+          identity(part.context) === identity(c),
+      )
+    )
+      continue;
+    const name = subject(c, entry);
+    const held = JSON.stringify([name, c.fileLock, c.mutationIndex]);
+    if (lockedLookups.has(ordinal) && !c.snapshot) {
+      selections.set(held, pair);
+      continue;
+    }
+    const prior = selections.get(held),
+      selectionGrant = prior && acquisitions.get(identity(prior[0].row.context)),
+      acquisition = acquisitions.get(identity(c));
+    if (
+      !prior ||
+      !acquisition ||
+      !selectionGrant ||
+      selectionGrant.entry !== entry ||
+      selectionGrant.admitted >= prior[0].ordinal ||
+      selectionGrant.transaction !== acquisition.transaction ||
+      !c.snapshot ||
+      !c.snapshotClaim ||
+      c.snapshotEntry !== entry ||
+      c.entryKind !== "file" ||
+      prior[1].ordinal >= acquisition.read ||
+      acquisition.admitted >= ordinal ||
+      !publishesFile(writes, c, entry)
+    )
+      continue;
+    const journal = journals.get(identity(c)),
+      previousSeal = firstSeal.get(JSON.stringify([name, acquisition.transaction]));
+    const captured =
+      c.snapshotStage === "capture" &&
+      journal?.captured === ordinal &&
+      journal.sealed !== undefined &&
+      journal.sealed > pair[1].ordinal;
+    const rechecked =
+      c.snapshotStage === "recheck" &&
+      previousSeal !== undefined &&
+      previousSeal < prior[0].ordinal;
+    if (!captured && !rechecked) continue;
+    selections.delete(held);
+    const matches = pair.every(({ row: next }, index) => {
+      const before = prior[index]?.row;
+      return (
+        before &&
+        before.context.versionProbe !== next.context.versionProbe &&
+        before.context.version === next.context.version &&
+        before.context.byteReads === next.context.byteReads &&
+        before.result === next.result &&
+        before.options === next.options
+      );
+    });
+    if (matches) {
+      versionChecks.set(pair[0].ordinal, prior[0].row);
+      versionChecks.set(pair[1].ordinal, prior[1].row);
+    }
   }
   const used = new Set<string>();
   return (prior: FirstWorkRow, row: FirstWorkRow, ordinal: number) => {
+    if (versionChecks.get(ordinal) === prior)
+      return "confirmed-the-locked-patch-input-at-its-journal-claim-before-publication";
     const a = prior.context,
       b = row.context,
       entry = a.snapshotEntry;

@@ -459,3 +459,127 @@ it.each(["file", "missing"] as const)(
     expect(prove([capture, substituted, copied])).toBe(0);
   },
 );
+
+it.each(["capture", "recheck"] as const)(
+  "joins a locked patch to its independently witnessed journal %s and publication",
+  (stage) => {
+    const initial = {
+      ...lock,
+      fileLock: "first",
+      snapshot: "first",
+      snapshotClaim: "initial-claim",
+      snapshotEntry: target,
+    };
+    const live = { ...lock, mutationIndex: 2, nativeStatus: "success" };
+    const journal = {
+      ...live,
+      snapshot: "now",
+      snapshotClaim: "journal-claim",
+      snapshotEntry: target,
+    };
+    const acquire = (
+      ordinal: number,
+      c: FirstWorkContext,
+      claim: string,
+      kind: "file" | "missing",
+    ) =>
+      exercise(ordinal, "lstat", target, {
+        ...c,
+        claimOperation: claim,
+        claimStage: "admit",
+        claimAcquired: true,
+        transaction: 1,
+        claimHold: { entry: target, read: ordinal - 1 },
+        claimRelation: "entry",
+        fileClaimTarget: target,
+        entryKind: kind,
+        nativeStatus: kind === "file" ? "success" : "ENOENT",
+      });
+    const missing = {
+      ...initial,
+      entryKind: "missing" as const,
+      capturedKind: "missing" as const,
+      nativeStatus: "ENOENT",
+    };
+    const sealed = [
+      acquire(2, initial, "initial-claim", "missing"),
+      exercise(3, "lstat", target, { ...missing, snapshotStage: "capture" }),
+      exercise(4, "lstat", target, { ...missing, snapshotStage: "verify", observedAncestor: true }),
+    ];
+    const version = (at: number, c: FirstWorkContext) =>
+      ["promises.stat", "promises.access"].map((op, i) =>
+        exercise(at + i, op, target, {
+          ...c,
+          contentGuard: "before",
+          versionProbe: "v" + at,
+          versionSourcePort: 1,
+          version: 1,
+          byteReads: 1,
+        }),
+      );
+    const before = version(13, live);
+    const action = {
+      ...journal,
+      snapshotStage: stage,
+      entryKind: "file" as const,
+      capturedKind: stage === "capture" ? ("file" as const) : undefined,
+    };
+    const after = version(22, action);
+    const finished = [
+      exercise(25, "lstat", target, { ...action, snapshotStage: "verify", observedAncestor: true }),
+      exercise(28, "promises.stat", target, {
+        ...journal,
+        snapshotStage: "copied",
+        savedFileAt: 27,
+        savedEntry: target,
+        copiedEntry: target,
+      }),
+    ];
+    const events = [
+      ...(stage === "recheck" ? sealed : []),
+      acquire(10, live, "file-claim", "file"),
+      exercise(12, "lstat", target, { ...live, owner: "axm.native.file-lock" }),
+      ...before,
+      acquire(19, journal, "journal-claim", "file"),
+      exercise(21, "lstat", target, action),
+      ...after,
+      ...(stage === "capture" ? finished : []),
+    ];
+    const publish = (fileWriteLock: string) => [
+      { ...lock, operation: "writeFile", targets: [target + ".tmp.x"] },
+      { ...lock, operation: "rename", targets: [target + ".tmp.x", target], fileWriteLock },
+    ];
+    const writes = [...publish("first"), ...publish(lock.fileLock)];
+    const inspect = (rows = events, mutations = writes) => {
+      const classify = journaledPublicationRoutes(rows, mutations, lockedReceiptLookups(rows));
+      return before.flatMap((item, i) => {
+        const next = after[i];
+        return next && classify(item.row, next.row, next.ordinal) ? [next.ordinal] : [];
+      });
+    };
+    expect(inspect()).toEqual([22, 23]);
+    for (const omitted of events)
+      expect(inspect(events.filter((item) => item !== omitted))).toEqual([]);
+    expect(inspect(events, [...publish("first"), ...publish("other lock")])).toEqual([]);
+    for (const override of [
+      { port: 2 },
+      { snapshotEntry: target + "-neighbor" },
+      { claimAcquired: false },
+      { claimHold: { entry: target + "-neighbor", read: 18 } },
+      { claimHold: { entry: target, read: 13 } },
+      { transaction: 2 },
+    ])
+      expect(
+        inspect(
+          events.map((e) =>
+            e.ordinal === 19 ? exercise(19, "lstat", target, { ...e.row.context, ...override }) : e,
+          ),
+        ),
+      ).toEqual([]);
+    expect(
+      inspect(
+        events.map((e) => (e.ordinal === 22 ? { ...e, row: { ...e.row, result: "replaced" } } : e)),
+      ),
+    ).toEqual([]);
+  },
+);

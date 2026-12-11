@@ -941,7 +941,7 @@ export const reconcileFirstWork = (
   const checkedPublishedDocument = documentPublicationReadbacks(events, payloads, mutations);
   const checkedDocumentReceipt = documentReceiptSelections(events, payloadByOrdinal, mutations);
   const lockedReceipts = lockedReceiptLookups(events);
-  const publicationRoute = journaledPublicationRoutes(events, mutations);
+  const publicationRoute = journaledPublicationRoutes(events, mutations, lockedReceipts);
   const checkedReceiptStore = receiptVersionsAcrossDocumentPublication(
     events,
     mutations,

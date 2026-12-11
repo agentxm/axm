@@ -14,29 +14,34 @@ import {
 import { applyUpdate, configuredUpdateRequest, expectResolved } from "./test-helpers.js";
 
 it.effect.each([
-  { both: false, coupled: true, direct: false, reverse: false },
-  { both: false, coupled: true, direct: false, reverse: true },
-  { both: true, coupled: true, direct: false, reverse: false },
-  { both: false, coupled: false, direct: false, reverse: false },
-  { both: true, coupled: false, direct: false, reverse: false },
-  { both: false, coupled: true, direct: true, reverse: false },
-  { both: true, coupled: true, direct: true, reverse: false },
+  { policy: "keep", coupled: true, direct: false, reverse: false },
+  { policy: "keep", coupled: true, direct: false, reverse: true },
+  { policy: "advance", coupled: true, direct: false, reverse: false },
+  { policy: "add", coupled: true, direct: false, reverse: true },
+  { policy: "keep", coupled: false, direct: false, reverse: false },
+  { policy: "advance", coupled: false, direct: false, reverse: false },
+  { policy: "keep", coupled: true, direct: true, reverse: false },
+  { policy: "advance", coupled: true, direct: true, reverse: false },
 ])(
-  "update both Packs, changed Toolkit policy $both, shared Skill $coupled, direct Rule $direct, reversed $reverse, writes one complete region per changing transaction",
-  ({ both, coupled, direct, reverse }) => {
+  "update both Packs, Toolkit policy $policy, shared Skill $coupled, direct Rule $direct, reversed $reverse, writes one complete region per changing transaction",
+  ({ policy, coupled, direct, reverse }) => {
     const { workspace, registry, cleanup } = makeInstallWorld({
       settings: { agents: ["claude-code"], instructionFiles: { fileName: "AGENTS.md" } },
     });
     const accepted = [{ version: "1.0.0", body: "Initial." }];
     const shared = { "@acme/skills/review": "^1.0.0" };
+    const creating = policy === "add";
+    const both = policy !== "keep";
     const partner = coupled ? shared : { "@acme/skills/audit": "^1.0.0" };
     if (!coupled) registry.writeSkill("audit", accepted);
     const reviewing = { version: "1.0.0", dependencies: partner };
     registry.writeSkill("review", accepted);
     registry.writeRule("policy", accepted);
-    registry.writePack("toolkit", [
-      { version: "1.0.0", dependencies: { ...shared, "@acme/rules/policy": "^1.0.0" } },
-    ]);
+    const toolkit = {
+      version: "1.0.0",
+      dependencies: creating ? shared : { ...shared, "@acme/rules/policy": "^1.0.0" },
+    };
+    registry.writePack("toolkit", [toolkit]);
     registry.writePack("reviewing", [reviewing]);
     const installPack = (source: string) =>
       applyInstallAcceptingExecutionChanges(
@@ -50,10 +55,10 @@ it.effect.each([
     const recorder = injectWriteFaults((op) => {
       if (
         armed &&
-        op.kind === "writeFileString" &&
+        (op.kind === "writeFileString" || op.kind === "writeFile" || op.kind === "rename") &&
         op.path === path.join(workspace.root, "AGENTS.md")
       ) {
-        writes.push(workspace.readFile("AGENTS.md"));
+        writes.push(workspace.exists("AGENTS.md") ? workspace.readFile("AGENTS.md") : "");
         return failFirst && writes.length === 1;
       }
       return false;
@@ -62,18 +67,34 @@ it.effect.each([
       .provide(
         Effect.gen(function* () {
           if (direct) {
-            const policy = yield* applyInstallAcceptingExecutionChanges(
+            const installed = yield* applyInstallAcceptingExecutionChanges(
               installRequest({
                 type: "rule",
                 subject: { kind: "source", source: "@acme/rules/policy" },
               }),
             );
-            expect(deriveOperationOutcome(policy)).toBe("applied");
+            expect(deriveOperationOutcome(installed)).toBe("applied");
+            expect(installed.units[0]?.artifact?.nativeLocations).toContainEqual(
+              expect.objectContaining({
+                address: expect.objectContaining({ kind: "region" }),
+                state: "created",
+                configuredConsumers: ["claude-code"],
+              }),
+            );
           }
           const packs = ["@acme/packs/toolkit", "@acme/packs/reviewing"];
           if (reverse) packs.reverse();
           for (const source of packs) {
-            expect(deriveOperationOutcome(yield* installPack(source))).toBe("applied");
+            const installed = yield* installPack(source);
+            expect(deriveOperationOutcome(installed)).toBe("applied");
+            if (!creating && !direct && source.endsWith("/toolkit"))
+              expect(installed.units[0]?.artifact?.nativeLocations).toContainEqual(
+                expect.objectContaining({
+                  address: expect.objectContaining({ kind: "region" }),
+                  state: "created",
+                  configuredConsumers: ["claude-code"],
+                }),
+              );
           }
           if (both)
             registry.writeRule("policy", [...accepted, { version: "1.1.0", body: "Advanced." }]);
@@ -81,7 +102,7 @@ it.effect.each([
             registry.writeRule("extra", accepted);
             const dependencies = { ...shared, "@acme/rules/policy": "^1.0.0" };
             registry.writePack("toolkit", [
-              { version: "1.0.0", dependencies },
+              toolkit,
               {
                 version: "1.1.0",
                 dependencies: { ...dependencies, "@acme/rules/extra": "^1.0.0" },
@@ -147,6 +168,14 @@ it.effect.each([
               const changed = both || member.id === "@acme/packs/reviewing";
               expect(member.changed, member.id).toBe(changed);
               const projection = member.artifact.members?.at(-1);
+              expect(projection?.artifact.nativeLocations?.[0]?.configuredConsumers).toEqual([
+                "claude-code",
+              ]);
+              expect(
+                projection?.artifact.nativeLocations?.[0]?.aliases.map((alias) =>
+                  path.basename(alias),
+                ),
+              ).toEqual(["AGENTS.md", "CLAUDE.md"]);
               expect(projection).toMatchObject({
                 id: "projection:aggregate-units",
                 changed,
@@ -154,7 +183,7 @@ it.effect.each([
               });
               expect(
                 projection?.artifact.nativeLocations?.map((location) => location.state),
-              ).toEqual([changed ? "updated" : "unchanged"]);
+              ).toEqual([creating ? "created" : changed ? "updated" : "unchanged"]);
             }
           }
           expect(final).toContain("Guidance for policy");
@@ -163,10 +192,19 @@ it.effect.each([
           expect(writes).toHaveLength(count + Number(failFirst));
           if (addToBoth) expect(final).toContain("Guidance for extra");
           expect(renders).toEqual(
-            addToBoth ? [["extra", "other"]] : count === 1 ? [["other"]] : [[], ["other"]],
+            creating
+              ? [["other", "policy", "extra"]]
+              : addToBoth
+                ? [["extra", "other"]]
+                : count === 1
+                  ? [["other"]]
+                  : [[], ["other"]],
           );
           expect(final).toContain("Guidance for policy: " + (both ? "Advanced." : "Initial."));
-          expect(writes[0]).toContain("Initial.");
+          if (creating) {
+            expect(writes[0]).toBe("");
+            expect(workspace.readFile("CLAUDE.md")).toEqual(final);
+          } else expect(writes[0]).toContain("Initial.");
         }),
       )
       .pipe(

@@ -17,16 +17,21 @@ import {
 } from "../materialization/index.js";
 import {
   applyObservedInstructionSurfacePlans,
+  ProjectionIoFailed,
+  refreshNativeRegionReaders,
   observeObservedPlans,
   combineObservedProjectionPlans,
   type ObservedProjectionPlans,
 } from "../projection/index.js";
 import type { HookExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/hook";
 import { projectionExposureRefs } from "./projection-exposure.js";
-import { WorkspaceLocation, type DesiredStateGraph } from "../workspace-state/index.js";
+import {
+  SettingsReader,
+  WorkspaceLocation,
+  type DesiredStateGraph,
+} from "../workspace-state/index.js";
 import { combineNativeLocationOutcomes } from "../locations/index.js";
 import { kernelFailureToStepFailure } from "./failure-rendering.js";
-import type { InstallStepRequirements } from "./install-vocabulary.js";
 
 type ManagerObservedPlans = ObservedProjectionPlans<ExtensionManagerFailure, ManagerRequirements>;
 
@@ -163,6 +168,35 @@ export const renderAggregateProjections = (owners: ReadonlyArray<AggregateUnitOw
     ? Effect.succeed([])
     : withAggregateObservedPlans(owners, applyObservedInstructionSurfacePlans);
 
+/** Region publication can create or withdraw instruction aliases. Observe
+ * their final readers without changing the recorded mutation or rendering again. */
+export const installedProjection = Effect.fnUntraced(function* (
+  manager: AggregateUnitOwner["manager"],
+) {
+  const observation = yield* manager.aggregateProjectionObservation;
+  const regions = observation.nativeLocations;
+  if (
+    !regions?.some(
+      ({ address, state }) =>
+        address.kind === "region" && ["created", "updated", "removed"].includes(state),
+    )
+  )
+    return observation;
+  const location = yield* WorkspaceLocation;
+  const nativeLocations = yield* refreshNativeRegionReaders(regions, {
+    workspaceRoot: location.baseDir,
+    nativeDirectoryInputs: location.nativeDirectoryInputs,
+    configuredAgentIds: yield* (yield* SettingsReader).configuredAgents,
+  }).pipe(
+    Effect.mapError(
+      (cause) => new ProjectionIoFailed({ path: cause.target, step: "inspect", cause }),
+    ),
+  );
+  return { ...observation, nativeLocations };
+});
+
+type ProjectionRequirements = Effect.Services<ReturnType<typeof renderAggregateProjections>>;
+
 const projectionArtifact = (
   scope: JobStepArtifact["scope"],
   path: string | undefined,
@@ -191,7 +225,7 @@ export const directInstallProjection = (
   },
 ) => {
   if (args.refs.length < 2) return { member: {}, steps: [] };
-  const step: PlannedJobStep<InstallStepRequirements> = {
+  const step: PlannedJobStep<ProjectionRequirements> = {
     key: args.key,
     ...(args.type === "hook" ? {} : { requiresInstructionReadiness: true }),
     label: args.label,
@@ -201,7 +235,7 @@ export const directInstallProjection = (
       yield* renderAggregateProjections([args]);
       const result = { result: "success", message: args.message } as const;
       if (args.type === "hook") return result;
-      const observation = yield* args.manager.aggregateProjectionObservation;
+      const observation = yield* installedProjection(args.manager);
       return {
         ...result,
         artifact: projectionArtifact(
@@ -337,8 +371,8 @@ export const attributeProjections = (
 export const buildAggregateProjectionStep = (args: AggregateProjections) =>
   Effect.gen(function* () {
     const planned = yield* aggregateOwners(args);
-    if (planned.length === 0) return Option.none<ProjectionStep<InstallStepRequirements>>();
-    return Option.some<ProjectionStep<InstallStepRequirements>>({
+    if (planned.length === 0) return Option.none<ProjectionStep<ProjectionRequirements>>();
+    return Option.some<ProjectionStep<ProjectionRequirements>>({
       aggregateOwners: planned,
       ...unit,
       readiness: "ready",
@@ -348,7 +382,7 @@ export const buildAggregateProjectionStep = (args: AggregateProjections) =>
         const warnings = yield* renderAggregateProjections(owners);
         const location = yield* WorkspaceLocation;
         const rendered = yield* Effect.forEach(owners, ({ type, manager }) =>
-          Effect.map(manager.aggregateProjectionObservation, (observation) => ({
+          Effect.map(installedProjection(manager), (observation) => ({
             type,
             observation,
           })),

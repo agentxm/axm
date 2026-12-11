@@ -53,7 +53,7 @@ import {
 } from "./extensions/operations.js";
 import { kernelFailureToStepFailure } from "./failure-rendering.js";
 import type { InstallStepRequirements, ResolvedInstallRef } from "./install-vocabulary.js";
-import { directInstallProjection } from "./aggregate-projection-step.js";
+import { directInstallProjection, installedProjection } from "./aggregate-projection-step.js";
 import { projectionExposureRefs } from "./projection-exposure.js";
 
 type ManagerObservedPlans = ObservedProjectionPlans<ExtensionManagerFailure, ManagerRequirements>;
@@ -246,7 +246,7 @@ export const planInstructionContributorInstall = <
           ...projection.member,
           ...(args.memberMessage === undefined ? {} : { message: args.memberMessage(name) }),
           buildArtifact: ({ change }) =>
-            Effect.map(manager.aggregateProjectionObservation, (observation) =>
+            Effect.map(installedProjection(manager), (observation) =>
               args.buildArtifact({ ref, change, observation, scope: location.scope }),
             ),
         });

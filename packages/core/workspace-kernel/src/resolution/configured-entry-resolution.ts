@@ -193,6 +193,29 @@ const prepareConfiguredRegistryRef = (
     ),
   );
 
+const configuredRegistryDeclaration = (name: string, source: string, expectedType: ExtensionType) =>
+  Effect.gen(function* () {
+    const parsedPattern = parseSourceQualifiedRegistrySourcePatternParts(source);
+    const pluralType = parsedPattern?.type;
+    if (pluralType !== undefined && pluralType !== toExtensionTypePlural(expectedType)) {
+      return yield* new ExtensionResolutionFailed({
+        category: "validation",
+        detail: `Configured ${expectedType} "${name}" uses a ${pluralType} Registry source`,
+      });
+    }
+    if (
+      expectedType !== "mcp-server" &&
+      parsedPattern?.name !== undefined &&
+      parsedPattern.name !== name
+    ) {
+      return yield* new ExtensionResolutionFailed({
+        category: "validation",
+        detail: `Configured ${expectedType} "${name}" points to Registry extension "${parsedPattern.name}"`,
+      });
+    }
+    return parsedPattern;
+  });
+
 /**
  * Observe the independent, explicitly declared Registry identities together.
  * A Pack's exclusive members only become demands after its manifest is selected.
@@ -208,13 +231,8 @@ export const observeDeclaredRegistrySelections = (
   Effect.gen(function* () {
     const demands = yield* Effect.forEach(entries, ({ type, name, source }) =>
       Effect.gen(function* () {
-        const pattern = parseSourceQualifiedRegistrySourcePatternParts(source);
-        if (
-          pattern?.name === undefined ||
-          pattern.type !== toExtensionTypePlural(type) ||
-          (type !== "mcp-server" && name !== pattern.name)
-        )
-          return undefined;
+        const pattern = yield* configuredRegistryDeclaration(name, source, type);
+        if (pattern?.name === undefined) return undefined;
         const resolved = yield* classifyConfiguredSource(name, source, type);
         if (resolved.type !== "registry" || resolved.location.transport === "file")
           return undefined;
@@ -269,25 +287,7 @@ export const prepareConfiguredRegistryEntry = (
       classifiedSource ?? (yield* classifyConfiguredSource(name, source, expectedType));
     if (resolvedSource.type !== "registry") return Effect.succeed(Option.none());
 
-    const parsedPattern = parseSourceQualifiedRegistrySourcePatternParts(source);
-    const pluralType = parsedPattern?.type;
-    const expectedPlural = toExtensionTypePlural(expectedType);
-    if (pluralType !== undefined && pluralType !== expectedPlural) {
-      return yield* new ExtensionResolutionFailed({
-        category: "validation",
-        detail: `Configured ${expectedType} "${name}" uses a ${pluralType} Registry source`,
-      });
-    }
-    if (
-      expectedType !== "mcp-server" &&
-      parsedPattern?.name !== undefined &&
-      parsedPattern.name !== name
-    ) {
-      return yield* new ExtensionResolutionFailed({
-        category: "validation",
-        detail: `Configured ${expectedType} "${name}" points to Registry extension "${parsedPattern.name}"`,
-      });
-    }
+    const parsedPattern = yield* configuredRegistryDeclaration(name, source, expectedType);
     const owner = parsedPattern?.owner ?? Option.getOrUndefined(resolvedSource.owner);
     if (owner === undefined) {
       return yield* new ExtensionResolutionFailed({
@@ -296,7 +296,7 @@ export const prepareConfiguredRegistryEntry = (
       });
     }
     const versionRange = Option.fromUndefinedOr(parsedPattern?.versionRange);
-    const registryName = expectedType === "mcp-server" ? (parsedPattern?.name ?? name) : name;
+    const registryName = parsedPattern?.name ?? name;
     const acceptedRef = yield* acceptedResolutionRef({
       type: expectedType,
       name,
@@ -438,17 +438,10 @@ const prepareConfiguredEntry = <TType extends ExtensionType>(
       const providers = yield* SourceHostProviders;
 
       const parsedPattern = parseSourceQualifiedRegistrySourcePatternParts(source);
-      const expectedPlural = toExtensionTypePlural(expectedType);
       const requestedOwner =
-        parsedPattern?.type === expectedPlural
+        parsedPattern?.type === toExtensionTypePlural(expectedType)
           ? Option.some(parsedPattern.owner)
-          : resolvedSource.type === "registry"
-            ? resolvedSource.owner
-            : Option.none();
-      const versionRange =
-        resolvedSource.type === "registry" && parsedPattern?.type === expectedPlural
-          ? Option.fromUndefinedOr(parsedPattern.versionRange)
-          : Option.none<VersionRange>();
+          : Option.none();
       // A configured path names the selected member; accepted distribution
       // context identifies the source root whose declarations still govern it.
       const accepted =
@@ -525,7 +518,7 @@ const prepareConfiguredEntry = <TType extends ExtensionType>(
           names: selectedNames,
           type: expectedType,
           owner: requestedOwner,
-          versionRange,
+          versionRange: Option.none(),
         })
         .pipe(
           Effect.map((entries) => entries.filter(refConstructor.isRef)),
@@ -583,7 +576,7 @@ const prepareConfiguredEntry = <TType extends ExtensionType>(
 
       return {
         ref,
-        versionRange: ref.refType === "registry" ? versionRange : Option.none(),
+        versionRange: Option.none<VersionRange>(),
       };
     });
   });

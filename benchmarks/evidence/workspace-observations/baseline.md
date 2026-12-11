@@ -232,6 +232,18 @@ The fresh strategy removed ten native calls per package. It also removed the mem
 
 Counts include native calls below the allocated extraction root. CPU, wall time and RSS cover the entire CLI child. These single samples do not establish an elapsed-time or memory advantage. To reproduce the fresh counts, run the existing `axm:check:workspace-routes` target with `AXM_WORKSPACE_ROUTE_SCENARIOS=registry/1/install/cold/baseline,registry/50/sync-restore/cold/baseline` and sum `<selected-tree>/` operands in each native receipt. Experimental source digests on base `ceca1a843` were `506b1ed0dc78c13c470ab92d2751359a08e5e64b3b2f20e81c16de6ab1ce70fd` for retained membership and `6dc2ce0d20e271de6697d912dc133e0ca939054b39575ae2f3956fc7da6a236a` for fresh membership. [Native recorder](../../workspace-observation-probe.ts)
 
+### Binding a Registry name
+
+We compared the source reader at `67ba76ff8` with one that returned only the
+selected Registry name and consulted settings only for an unqualified name.
+Both versions produced the expected outcomes and identical native metadata
+counts on six source CLI fixtures. Cold single-Skill install took 522 calls,
+installed Skill install 116, Subagent install 1,614, Pack install 1,419, targeted
+update 53 and selected reinstall 54. A direct reader test confirmed that the
+trial could answer an explicit name without opening a document. The ordinary
+CLI paths already share their settings reads. These results support retaining
+the current binding contract for this integration. [Settings reader](../../../packages/core/workspace-kernel/src/workspace-state/workspace/settings-reader.ts).
+
 ## Workspace marker checks at mutation admission
 
 A selected mutation's physical route may gain an independent workspace after preparation. Each admission checks the relevant ancestors for `axm.json` and `.axm`. We compared the native directory-version implementation at `3581faced` with two simpler fresh implementations on the same cold install and restore fixtures. The two-target version checks both marker paths directly. The listing version reads the directory and checks a child path to establish search permission, since directory names alone do not grant permission to traverse it. A named marker still requires its current link or file outcome.

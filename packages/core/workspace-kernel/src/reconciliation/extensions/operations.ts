@@ -55,6 +55,7 @@ import {
   withPublishedPackageReads,
 } from "../../workspace-state/index.js";
 import { declareMaterialization, recordMaterialization } from "./declaration.js";
+import { JoinedProjection } from "../aggregate-projection-step.js";
 import { observeSatisfiedInstall } from "./satisfied-install.js";
 import type { SettledInstall } from "./settled-installs.js";
 import { LockfileReader } from "../../workspace-state/index.js";
@@ -609,14 +610,22 @@ const runInstallOperation = Effect.fnUntraced(
                   const resulting = graph.nodes.find(
                     (node) => node.type === target.type && node.name === target.name,
                   );
-                  if (resulting?.enabled === false && manager.materializeDeactivate !== undefined) {
+                  // Rules and Knowledge deactivate through the same aggregate writer.
+                  // Hook withdrawal still needs its explicit native declaration.
+                  if (
+                    resulting?.enabled === false &&
+                    target.type !== "rule" &&
+                    target.type !== "knowledge" &&
+                    manager.materializeDeactivate !== undefined
+                  ) {
                     yield* manager.materializeDeactivate({ target });
                   }
                   yield* cleanupSupersededCanonical;
                   // Desired state and canonical content are committed; render every
                   // shared aggregate unit once from the complete contributor set.
                   const projectionWarnings =
-                    args.enclosingClosure?.projections.includes(target.type) !== true
+                    args.enclosingClosure?.projections.includes(target.type) !== true &&
+                    !(yield* JoinedProjection)?.owners.some((owner) => owner.type === target.type)
                       ? yield* applyManagerProjectionPlans(
                           manager,
                           installProjectionOptions(priorGraph, priorAuthority, [args.ref]),

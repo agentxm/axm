@@ -1,4 +1,5 @@
 /** One domain-planned semantic closure, executed by the existing workspace transaction engine. */
+import { combinePackProjections, type ProjectionStep } from "./aggregate-projection-step.js";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
 import * as Effect from "effect/Effect";
@@ -46,7 +47,7 @@ const failedStep = (
     : Effect.succeed(result);
 
 export interface ReconciliationChild<R> {
-  readonly step: PlannedJobStep<R>;
+  readonly step: ProjectionStep<R>;
   readonly coverage: "eligible" | "ineligible";
 }
 
@@ -139,7 +140,9 @@ export const buildReconciliationClosure = <E, R>(
   Effect.sync(() => {
     const transitions = args.children.flatMap(({ step }) => step.transitions ?? []);
     const subjects = args.children.flatMap(({ step }) => step.subjects ?? []);
+    const aggregateOwners = args.children.flatMap(({ step }) => step.aggregateOwners ?? []);
     const transitionEvidence = {
+      ...(aggregateOwners.length === 0 ? {} : { aggregateOwners }),
       ...(subjects.length === 0 ? {} : { subjects }),
       ...(transitions.length === 0 ? {} : { transitions }),
     };
@@ -410,7 +413,10 @@ export const groupRetainedPackageSteps = <R>(args: {
         label: steps.map((step) => step.label).join(", "),
         message: args.message,
         artifact: { ...args.artifact, path: first.artifact?.path ?? args.artifact.path },
-        children: steps.map((step) => ({ step, coverage: "eligible" as const })),
+        children: combinePackProjections(steps).map((step) => ({
+          step,
+          coverage: "eligible" as const,
+        })),
         acceptedResolutions: args.acceptedResolutions,
         validate: Effect.void,
         toStepFailure: args.toStepFailure,

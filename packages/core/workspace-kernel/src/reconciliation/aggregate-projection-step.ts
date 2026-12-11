@@ -1,3 +1,4 @@
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions";
@@ -30,6 +31,7 @@ type ManagerObservedPlans = ObservedProjectionPlans<ExtensionManagerFailure, Man
 
 /** A shared aggregate unit's owner, and the options its plans are built with. */
 interface AggregateUnitOwner {
+  readonly type: "rule" | "hook" | "knowledge";
   readonly manager: Pick<
     RuleManagerService,
     "observedProjectionPlans" | "aggregateProjectionObservation"
@@ -90,20 +92,70 @@ interface AggregateProjections {
   >;
 }
 
+const managers = [
+  ["rule", RuleManager],
+  ["hook", HookManager],
+  ["knowledge", KnowledgeManager],
+] as const;
+
 /** A withdrawal can affect an owner even when it has no remaining contributors. */
 export const aggregateOwners = Effect.fnUntraced(function* ({
   types,
   nativeProjections,
 }: AggregateProjections) {
   const owners: AggregateUnitOwner[] = [];
-  if (types.has("rule"))
-    owners.push({ manager: yield* RuleManager, options: nativeProjections?.rule });
-  if (types.has("hook"))
-    owners.push({ manager: yield* HookManager, options: nativeProjections?.hook });
-  if (types.has("knowledge"))
-    owners.push({ manager: yield* KnowledgeManager, options: nativeProjections?.knowledge });
+  for (const [type, manager] of managers) {
+    if (types.has(type))
+      owners.push({ type, manager: yield* manager, options: nativeProjections?.[type] });
+  }
   return owners;
 });
+
+export type ProjectionStep<R> = PlannedJobStep<R> & {
+  readonly aggregateOwners?: ReadonlyArray<AggregateUnitOwner>;
+};
+
+export const JoinedProjection = Context.Reference<
+  | {
+      readonly owners: ReadonlyArray<AggregateUnitOwner>;
+      readonly publish: boolean;
+    }
+  | undefined
+>("@agentxm/workspace-kernel/reconciliation/JoinedProjection", { defaultValue: () => undefined });
+
+/** Only Packs already joined by a write dependency can share publication.
+ * Preserve their individual withdrawal, acquisition and validation, and give
+ * the last contributing Pack all eligible additions from this transaction. */
+export const combinePackProjections = <R>(steps: ReadonlyArray<ProjectionStep<R>>) => {
+  const last = steps.reduce(
+    (previous, step, index) => (step.aggregateOwners === undefined ? previous : index),
+    -1,
+  );
+  if (last < 1) return steps;
+  const all = steps.flatMap((step) => step.aggregateOwners ?? []);
+  const combined = managers.flatMap(([type]) => {
+    const matches = all.filter((owner) => owner.type === type);
+    const first = matches[0];
+    if (!first) return [];
+    if (matches.length === 1) return [first];
+    const names = matches.flatMap(({ options }) => [
+      ...(options?.nativeInsertionEligibleNames ?? []),
+    ]);
+    return [
+      { ...first, options: { ...first.options, nativeInsertionEligibleNames: new Set(names) } },
+    ];
+  });
+  return steps.map((step, index) =>
+    step.readiness === "error" || index > last
+      ? step
+      : {
+          ...step,
+          run: step.run.pipe(
+            Effect.provideService(JoinedProjection, { owners: combined, publish: index === last }),
+          ),
+        },
+  );
+};
 
 export const renderAggregateProjections = (owners: ReadonlyArray<AggregateUnitOwner>) =>
   owners.length === 0
@@ -129,7 +181,6 @@ const projectionArtifact = (
  * members keep the visible trailing step. Hooks report through their members. */
 export const directInstallProjection = (
   args: AggregateUnitOwner & {
-    readonly type: "rule" | "knowledge" | "hook";
     readonly refs: ReadonlyArray<ExtensionRef>;
     readonly exposureRefs: ReadonlyArray<ExtensionRef>;
     readonly scope: JobStepArtifact["scope"];
@@ -169,13 +220,16 @@ export const directInstallProjection = (
 /** Pack withdrawals and acquisitions run before this final step in their closure. */
 export const buildAggregateProjectionStep = (args: AggregateProjections) =>
   Effect.gen(function* () {
-    const owners = yield* aggregateOwners(args);
-    if (owners.length === 0) return Option.none<PlannedJobStep<InstallStepRequirements>>();
-    return Option.some<PlannedJobStep<InstallStepRequirements>>({
+    const planned = yield* aggregateOwners(args);
+    if (planned.length === 0) return Option.none<ProjectionStep<InstallStepRequirements>>();
+    return Option.some<ProjectionStep<InstallStepRequirements>>({
+      aggregateOwners: planned,
       key: "projection:aggregate-units",
       label: "instruction files",
       readiness: "ready",
       run: Effect.gen(function* () {
+        const joined = yield* JoinedProjection;
+        const owners = joined === undefined ? planned : joined.publish ? joined.owners : [];
         const warnings = yield* renderAggregateProjections(owners);
         const location = yield* WorkspaceLocation;
         const observations = yield* Effect.forEach(
@@ -188,7 +242,10 @@ export const buildAggregateProjectionStep = (args: AggregateProjections) =>
         );
         return {
           result: "success",
-          message: "Rendered shared aggregate units from the complete contributor set",
+          message:
+            owners.length === 0
+              ? "Shared output is finalized by the enclosing update"
+              : "Rendered shared aggregate units from the complete contributor set",
           ...(warnings.length === 0 ? {} : { warnings }),
           artifact: projectionArtifact(location.scope, targets[0]?.path, nativeLocations),
         } satisfies JobStepResult;

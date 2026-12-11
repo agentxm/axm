@@ -11,8 +11,9 @@ it when the callers also agree on meaning, lifetime, and failure behavior.
 
 **Example.** A feature needing two workspace readers can ask both for their answers. The
 executor owns read lifetime, the readers own what observations prove, and the transaction
-owns write admission and rollback. If a feature author also has to choose a freshness mode
-or remember cache cleanup, revisit the boundary. [Workspace execution](../docs/architecture/workspace/execution.md).
+owns write admission and rollback. When a feature has to carry another owner's cached decision through an unrelated layer,
+choose a freshness mode, or remember cleanup, try removing the handoff. Let both callers
+ask the owner directly and check that it still decides once per valid lifetime. [Workspace execution](../docs/architecture/workspace/execution.md).
 
 For a design review, walk one ordinary feature change through the proposed interfaces.
 Identify the decisions the author must make and the modules that must change together.

@@ -23,6 +23,12 @@ row, which ends when the first prompt accepts input.
 from the 50-extension median for the same command, kind, target bytes, and network
 profile. Both the absolute ceiling and the growth limit must pass.
 
+A fresh filesystem metadata read is a reasonable choice when it simplifies ownership or
+invalidation and the operation meets its time and work budgets. To justify a cache, name
+the affected workflow and compare the simpler implementation on the same fixture. Keep
+accepted work bounds, including the [instruction discovery specification](../packages/core/workspace-kernel/src/projection/instructions/discovery-cost-follows-directory-count.spec.ts),
+when both designs meet the elapsed-time target.
+
 ## Reference workload and run rules
 
 - Use 50 resolved extensions across Skills, MCP servers, Subagents, Rules, Hooks,

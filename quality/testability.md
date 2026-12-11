@@ -12,9 +12,15 @@ when the claim concerns process startup, exit status, terminal output, or packag
 
 **Example.** Exercise combinations of shared Pack membership at the resolution boundary.
 Keep a real workspace case that proves the surviving member still resolves through its
-native link. A refactor that renames a helper should preserve both tests.
+native link. Standing evidence should detect a broken membership rule or link and survive a helper
+rename, a test-title edit, or an equivalent file move. Where a runner must join evidence
+from multiple boundaries, use the existing requirement identity and the observed outcome.
 
 Assess feedback time from starting the owning target to seeing an actionable result,
 including setup. When a suite feels slow, measure that loop on a named host. Move repeated
 cases to a cheaper boundary where it gives the same evidence, retaining the case that
 needs the real boundary. [Repository task interface](../docs/guides/repository-task-interface.md).
+
+Test counts and summed test-file durations do not measure time to an actionable failure.
+The [colocation decision](../docs/architecture/decisions/colocated-specifications.md)
+owns the separate suite budget. Revisit that decision if the budget's purpose changes.

@@ -62,7 +62,6 @@ import { syncInlineMcpServerToAgents, type NativeWriteAuthority } from "../agent
 import type { ManagerRequirements } from "../materialization/index.js";
 import type { MaterializationStep, RecipeRequirements } from "./extensions/operations.js";
 import {
-  type Job,
   StepFailure,
   type JobStepArtifact,
   type JobStepArtifactTarget,
@@ -84,7 +83,6 @@ import {
   acceptedLockedResolutionRef,
   formatDesiredIdentity,
   AcceptedResolutionWriter,
-  retainedPackageKeyForRef,
   DesiredStateReader,
   ConfiguredAgentOutcomesProvider,
   WorkspaceRecords,
@@ -96,7 +94,7 @@ import {
   type McpServerEntry,
   type WorkspaceSettingsReadFailure,
 } from "../workspace-state/index.js";
-import { buildReconciliationClosure } from "./closure.js";
+import { buildReconciliationClosure, dependentStepGroups, retainedPackageKeysForStep } from "./closure.js";
 import {
   captureNativeOutputRetention,
   captureRequiredNativeOutputs,
@@ -340,6 +338,7 @@ export const buildInlineMcpServerSyncOperation = ({
   readonly adapter: StepFailureConversionService;
 }): PlannedJobStep<SyncStepRequirements> => ({
   key: `mcp-server:inline:${name}`,
+  subjects:[{type:"mcp-server",name}],
   label: `mcp-server ${name}`,
   readiness: "ready",
   artifact: {
@@ -1185,7 +1184,6 @@ export const makeSyncPlan = <R>({
   instructionStep,
   retirementStep,
   releaseAge,
-  serialMaterialization = false,
   name = SYNC_PLAN_NAME,
   description = SYNC_PLAN_DESCRIPTION,
 }: {
@@ -1199,7 +1197,6 @@ export const makeSyncPlan = <R>({
   readonly instructionStep: Option.Option<PlannedJobStep<R>>;
   readonly retirementStep?: PlannedJobStep<R>;
   readonly releaseAge: ReleaseAgeOperationEvidence;
-  readonly serialMaterialization?: boolean;
   readonly name?: string;
   readonly description?: string;
 }) =>
@@ -1208,71 +1205,14 @@ export const makeSyncPlan = <R>({
     const settings = yield* SettingsReader;
     const acceptedWriter = yield* AcceptedResolutionWriter;
     const configuredAgentIds = yield* settings.configuredAgents;
-    const ruleSteps = materializeSteps.filter((step) => step.key?.startsWith("rule:") === true);
-    const nonRuleSteps = materializeSteps.filter((step) => step.key?.startsWith("rule:") !== true);
-    const jobs: Array<Job<R>> = [];
-    if (nonRuleSteps.length > 0) {
-      jobs.push({ concurrency: serialMaterialization ? 1 : "unbounded", steps: nonRuleSteps });
-    }
-    if (Option.isSome(knowledgeStep)) {
-      jobs.push({ concurrency: 1, steps: [knowledgeStep.value] });
-    }
-    if (ruleSteps.length > 0) {
-      jobs.push({ concurrency: 16, steps: ruleSteps });
-    }
-    // Aggregate hook units render after canonical hook materialization.
-    if (Option.isSome(hooksStep)) {
-      jobs.push({ concurrency: 1, steps: [hooksStep.value] });
-    }
-    if (Option.isSome(cleanupStep)) {
-      jobs.push({ concurrency: 1, steps: [cleanupStep.value] });
-    }
-    if (Option.isSome(instructionStep)) {
-      jobs.push({ concurrency: 1, steps: [instructionStep.value] });
-    }
-    if (retirementStep !== undefined) jobs.push({ concurrency: 1, steps: [retirementStep] });
-    // Storage files alone do not couple unrelated domain transitions. Dependency
-    // routes and shared native units do: failure in either restores the component.
-    const ordered = jobs.flatMap((job) => job.steps);
-    const components: Array<{ keys: Set<string>; steps: Array<MaterializationStep<R>> }> = [];
     const nativePath = (value: string) => value.split("#", 1)[0] ?? value;
-    const aggregateKeys = (step: PlannedJobStep<R>): ReadonlyArray<string> => {
-      const key = step.key ?? "";
-      if (
-        key.startsWith("knowledge:") ||
-        key.startsWith("rule:") ||
-        key.startsWith("hook:") ||
-        key === "instruction:reconcile"
-      )
-        return ["native:instruction-contributors"];
-      return [];
-    };
-    for (const step of ordered) {
-      const refs =
-        step.readiness === "error"
-          ? []
-          : [
-              ...(step.acquisitionRefs ?? []),
-              ...(step.sourceBinding === undefined
-                ? []
-                : [step.sourceBinding.ref, ...(step.sourceBinding.members ?? [])]),
-            ];
-      const keys = new Set([
-        ...aggregateKeys(step),
-        ...refs.flatMap((ref) =>
-          ref.refType === "workspace" ? [] : [`retained:${retainedPackageKeyForRef(ref)}`],
-        ),
-      ]);
-      const key = step.key ?? "";
-      for (const node of graph.nodes) {
-        if (
-          key !== `${node.type}:${node.name}` &&
-          !(
-            node.type === "pack" &&
-            key === `${SYNC_RECOVERY_IDS.packManifestDivergence}:${node.name}`
-          )
-        )
-          continue;
+    const member = (step: MaterializationStep<R>) => {
+      const keys = new Set(retainedPackageKeysForStep(step).map(key => `retained:${key}`));
+      for (const {type,name} of step.subjects ?? []) {
+        if (type === "rule" || type === "knowledge" || type === "hook")
+          keys.add("native:instruction-contributors");
+        const node = graph.nodes.find(node => node.type === type && node.name === name);
+        if (node === undefined) continue;
         keys.add(`subject:${node.type}:${node.name}`);
         if (node.type === "mcp-server" && isSourcedDesiredExtension(node)) {
           for (const sourceKey of Option.toArray(desiredMcpSourceKey(node.identity)))
@@ -1304,28 +1244,29 @@ export const makeSyncPlan = <R>({
         if (!file.endsWith(SETTINGS_FILENAME) && !file.endsWith(LOCKFILE_NAME))
           keys.add(`path:${file}`);
       }
-      const touching = components.filter((component) =>
-        [...keys].some((key) => component.keys.has(key)),
-      );
-      const component = {
-        keys: new Set([...keys, ...touching.flatMap((item) => [...item.keys])]),
-        steps: [...touching.flatMap((item) => item.steps), step],
-      };
-      for (const item of touching) components.splice(components.indexOf(item), 1);
-      components.push(component);
-    }
-    // Fully blocked components have no transition to couple. Keep each named
-    // refusal visible instead of collapsing every prevented subject into one row.
-    // Joining a later aggregate step must not move its earlier materialization
-    // behind cleanup, whose final readback observes the settled workspace.
-    components.sort(
-      (left, right) =>
-        Math.min(...left.steps.map((step) => ordered.indexOf(step))) -
-        Math.min(...right.steps.map((step) => ordered.indexOf(step))),
-    );
+      return {step,keys};
+    };
+    const aggregate = (step: PlannedJobStep<R>) => {
+      const item = member(step);
+      item.keys.add("native:instruction-contributors");
+      return item;
+    };
+    const isRule = (step: PlannedJobStep<R>) => step.subjects?.some(({type}) => type === "rule");
+    // Storage documents alone do not couple writes. Materialize before
+    // rendering the corresponding shared outputs and running cleanup.
+    const components = dependentStepGroups([
+      ...materializeSteps.filter(step => !isRule(step)).map(member),
+      ...Option.toArray(knowledgeStep).map(aggregate),
+      ...materializeSteps.filter(isRule).map(member),
+      ...Option.toArray(hooksStep).map(aggregate),
+      ...Option.toArray(cleanupStep).map(member),
+      ...Option.toArray(instructionStep).map(aggregate),
+      ...(retirementStep === undefined ? [] : [member(retirementStep)]),
+    ]);
+    // Keep the named refusals of a fully blocked group individually visible.
     const reportedComponents = components.flatMap((component) =>
       component.steps.every((step) => step.readiness === "error")
-        ? component.steps.map((step) => ({ keys: component.keys, steps: [step] }))
+        ? component.steps.map((step) => ({ ...component, steps: [step] }))
         : [component],
     );
     const closures = yield* Effect.forEach(reportedComponents, ({ keys, steps }) => {
@@ -1390,8 +1331,6 @@ export const makeSyncPlan = <R>({
           ),
         });
       if (single !== undefined) return Effect.succeed(single);
-      // Preserve the topological order even when this step joins earlier components.
-      steps.sort((left, right) => ordered.indexOf(left) - ordered.indexOf(right));
       const artifacts = steps.flatMap((step) =>
         step.artifact === undefined ? [] : [step.artifact],
       );

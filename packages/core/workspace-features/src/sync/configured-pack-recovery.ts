@@ -138,11 +138,13 @@ type RecoveryStep = PlannedJobStep<SyncStepRequirements | McpConnectionInstallRe
 
 /** A recovery closure refused before any write, naming why. */
 const blockedRecoveryStep = (args: {
-  readonly key: string;
+  readonly key:string;
+  readonly name:string;
   readonly label: string;
   readonly reason: string;
 }): RecoveryStep => ({
   key: args.key,
+  subjects:[{type:"pack",name:args.name}],
   readiness: "error",
   label: args.label,
   errorMessage: args.reason,
@@ -262,7 +264,7 @@ export const collectConfiguredPackRecovery = (args: {
           const packHoldbacks = packReleaseAge?.holdbacks ?? [];
           const packBypasses = packReleaseAge?.bypasses ?? [];
           const blocked = (reason: string) => ({
-            steps: [blockedRecoveryStep({ key, label, reason })],
+            steps: [blockedRecoveryStep({ key, label, reason, name })],
             holdbacks: packHoldbacks,
             bypasses: packBypasses,
             refs: [],
@@ -406,6 +408,7 @@ export const collectConfiguredPackRecovery = (args: {
                 })),
                 acquisitionRefs: [packRef, ...acquisitionRefs.filter((ref) => ref !== undefined)],
                 key,
+                subjects:[{type:"pack" as const,name}],
               },
             ],
             ...held,

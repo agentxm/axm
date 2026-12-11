@@ -175,6 +175,7 @@ export {
   type DesiredStateProblem,
 } from "./workspace/desired-state-graph.js";
 // The explicit input view an evaluation derives from, and the pure evaluation.
+export { desiredNodeKey } from "./workspace/desired-configured-identity.js";
 export { evaluateDesiredState } from "./workspace/desired-state-evaluation.js";
 // Evidence-bearing queries over one evaluation.
 export {

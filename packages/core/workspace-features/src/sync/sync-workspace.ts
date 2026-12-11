@@ -560,7 +560,6 @@ const prepareSyncWorkspace = (
             instructionStep,
             ...(Option.isSome(retirementStep) ? { retirementStep: retirementStep.value } : {}),
             releaseAge: collected.releaseAge,
-            serialMaterialization: collected.serialMaterialization,
             name: planName,
             description: planDescription,
           });

@@ -353,6 +353,29 @@ export const proposedPackageRefs = <R>(step: PlannedJobStep<R>) =>
 export const retainedPackageKeysForStep = <R>(step: PlannedJobStep<R>) =>
   proposedPackageRefs(step).flatMap(ref => ref.refType === "workspace" ? [] : [retainedPackageKeyForRef(ref)]);
 
+/** A newly encountered dependency can bridge disjoint components. Order
+ * the resulting units by their first member and preserve command order
+ * within every transition, independent of the order edges were found. */
+export const dependentStepGroups = <T>(
+  input: ReadonlyArray<{readonly keys: Set<string>; readonly step:T}>,
+) => {
+  const groups: Array<{ keys: Set<string>; members: Array<{ index: number; step:T }> }> = [];
+  for (const [index,{keys,step}] of input.entries()) {
+    const overlaps = groups.filter(group => [...keys].some(key => group.keys.has(key)));
+    const members = overlaps.flatMap(group => group.members);
+    members.push({index,step});
+    for (const group of overlaps) {
+      for (const key of group.keys) keys.add(key);
+      groups.splice(groups.indexOf(group),1);
+    }
+    groups.push({keys,members});
+  }
+  return groups.map(({keys,members}) => {
+    const ordered = members.sort((a,b) => a.index - b.index);
+    return {keys, first:ordered[0]?.index ?? 0, steps: ordered.map(({step}) => step)};
+  }).sort((left,right) => left.first-right.first);
+};
+
 /** Retained bytes and all selected consumers in one job settle together. */
 export const groupRetainedPackageSteps = <R>(args: {
   readonly steps: ReadonlyArray<PlannedJobStep<R>>;
@@ -363,35 +386,18 @@ export const groupRetainedPackageSteps = <R>(args: {
   readonly additionalKeys?: (step: PlannedJobStep<R>) => ReadonlyArray<string>;
 }) =>
   Effect.gen(function* () {
-    const groups: Array<{
-      keys: Set<string>;
-      children: Array<{ index: number; step: PlannedJobStep<R> }>;
-    }> = [];
-    for (const [index, step] of args.steps.entries()) {
-      const keys = new Set([
-        ...retainedPackageKeysForStep(step),
-        ...(args.additionalKeys?.(step) ?? []),
-      ]);
-      const overlapping = groups.filter((group) => [...keys].some((key) => group.keys.has(key)));
-      const group = { keys, children: [{ index, step }] };
-      for (const prior of overlapping) {
-        for (const key of prior.keys) group.keys.add(key);
-        group.children.push(...prior.children);
-        groups.splice(groups.indexOf(prior), 1);
-      }
-      group.children.sort((left, right) => left.index - right.index);
-      groups.push(group);
-    }
-    groups.sort((left, right) => (left.children[0]?.index ?? 0) - (right.children[0]?.index ?? 0));
-    return yield* Effect.forEach(groups, (group) => {
-      const first = group.children[0]?.step;
-      if (first === undefined) return Effect.succeed([]);
-      if (group.children.length === 1) return Effect.succeed([first]);
+    const groups = dependentStepGroups(args.steps.map(step => ({
+      step,
+      keys: new Set([...retainedPackageKeysForStep(step), ...(args.additionalKeys?.(step) ?? [])]),
+    })));
+    return yield* Effect.forEach(groups, ({steps}) => {
+      const first = steps[0];
+      if (first === undefined || steps.length === 1) return Effect.succeed(steps);
       return buildReconciliationClosure({
-        label: group.children.map(({ step }) => step.label).join(", "),
+        label: steps.map(step => step.label).join(", "),
         message: args.message,
         artifact: { ...args.artifact, path: first.artifact?.path ?? args.artifact.path },
-        children: group.children.map(({ step }) => ({ step, coverage: "eligible" as const })),
+        children: steps.map(step => ({ step, coverage: "eligible" as const })),
         acceptedResolutions: args.acceptedResolutions,
         validate: Effect.void,
         toStepFailure: args.toStepFailure,

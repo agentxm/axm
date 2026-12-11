@@ -1,4 +1,4 @@
-import { realpath } from "node:fs/promises";
+import { realpath, rename, symlink } from "node:fs/promises";
 import * as PlatformError from "effect/PlatformError";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
@@ -117,41 +117,35 @@ describe("container receipt store updates", () => {
             parent = path.join(root, "parent");
           const target = path.join(parent, "child");
           yield* fs.makeDirectory(parent, { recursive: true });
+          yield* fs.writeFileString(path.join(parent, "existing"), "preserve");
           const expected = yield* captureContainerIdentity({ nativeRoot: root, target: parent });
-          let inspectedChild = false,
-            redirected = false;
-          const port = FileSystem.make({
-            ...fs,
-            lstat: (name) =>
-              Effect.suspend(() => {
-                if (name === target) inspectedChild = true;
-                return fs.lstat(name).pipe(
-                  Effect.tap(() =>
-                    Effect.gen(function* () {
-                      if (!inspectedChild || redirected || name !== parent) return;
-                      redirected = true;
-                      yield* fs.rename(enclosing, moved);
-                      yield* fs.symlink(moved, enclosing);
-                    }),
-                  ),
-                );
-              }),
-          });
+          let redirected = false;
           const canonical = Object.assign(
             (name: string) =>
               Effect.tryPromise({
-                try: () => realpath(name),
+                try: async () => {
+                  // The exclusive mkdir selects a child name under this physical parent.
+                  const physical = await realpath(name);
+                  if (!redirected && name === parent && physical === parent) {
+                    redirected = true;
+                    await rename(enclosing, moved);
+                    await symlink(moved, enclosing);
+                  }
+                  return physical;
+                },
                 catch: (cause) =>
                   new NativeLocationError({ target: name, reason: "unreadable", cause }),
               }),
-            { fileSystem: port, spellsAncestors: true as const },
+            { fileSystem: fs, spellsAncestors: true as const },
           );
           const admitted = yield* admitDirectoryCreation(target, root, root, expected).pipe(
-            Effect.provideService(FileSystem.FileSystem, port),
             Effect.provideService(CanonicalNativePath, canonical),
             Effect.result,
           );
           expect(redirected).toBe(true);
+          expect(yield* fs.readLink(enclosing)).toBe(moved);
+          expect(yield* fs.realPath(parent)).toBe(path.join(moved, "workspace", "parent"));
+          expect(yield* fs.readFileString(path.join(parent, "existing"))).toBe("preserve");
           expect(admitted).toMatchObject({ _tag: "Failure", failure: { reason: "escape" } });
           expect(String(Option.getOrUndefined((yield* fs.stat(root)).ino))).toBe(
             expected.root.identity.inode,

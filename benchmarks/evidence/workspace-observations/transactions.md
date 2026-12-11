@@ -298,6 +298,19 @@ Three source fixtures at `8c07536bf` use the same product code as `fcad9fb83`. A
 
 The third fixture replaced the native link with a link to an independently owned directory before starting the CLI process. Adoption exited 10. The foreign link and its target bytes, original settings and lockfile survived. The authored destination remained, and the acquired directory and its contents were missing from the original location. AXM reported incomplete rollback and retained recovery evidence. This scenario fails its restoration checks. Its verification requires the original acquired directory identity and bytes, the absence of the authored destination, and preservation of the competing entry and both documents. The fixture changes only benchmark inputs and assertions. Reproduce the three cases through `axm:check:workspace-routes` with `AXM_WORKSPACE_ROUTE_SCENARIOS=installed/adopt-disabled,installed/adopt-enabled,installed/adopt-enabled-native-refusal`. [Source fixture and independent filesystem checks](../../observability-fixtures.ts).
 
+At `254217f19fed70378431a0a529f15450daea0c63`, all three source CLI adoption
+fixtures matched their expected outcomes. The enabled and disabled cases
+exited 0. With the competing link already present, adoption exited 10 and
+reported a completed rollback. The original device, inode and content digest
+matched, the authored destination was absent, and both documents, the foreign
+link and its target contents survived. Feature code asks the transaction to
+move the directory. The transaction records the move and reverses it before
+restoring the other preimages. Forced failures after the move exercise rollback
+both within one closure and across the transaction. The source-input digest
+was `34b7246dd578ec5309384d3ebc1bb836957ff8ad2103f720b414e8d2ad7b2ded`.
+[CLI fixture](../../observability-fixtures.ts) and
+[transaction checks](../../../packages/core/workspace-kernel/src/settlement/transaction.test.ts).
+
 ### A selected Skill link and the writer’s own root
 
 The combined campaign recorded five listings of `.agents/skills` in healthy
@@ -318,6 +331,21 @@ The writer needs its own admission even when the caller already selected an
 owned link and no parent needs creation. These outcomes do not establish that
 admission needs the directory's names a second time. The independent work
 counts retain that distinction. [Physical root and replacement controls](../../../packages/core/extension-kinds/src/skills/materialization.test.ts).
+
+### Direct children of the workspace root
+
+An experiment on `254217f19` let a fresh root identity also admit a prospective
+child directly beneath that root when it was the owner, native root and
+selected parent. The source CLI produced the expected outcome on both versions
+of five fixtures. In campaign order, native metadata calls for warm list, cold
+single-Skill install, cold single-Skill restore, Subagent install and Rule
+creation changed from 57, 526, 549, 1,614 and 522 to 57, 525, 547, 1,613 and 520. The unresolved repeat counts stayed at 0, 96, 72, 231 and 154. Thirty-four
+directory and receipt tests passed. Six fewer lookups across these five cases
+did not justify maintaining a separate admission path. The implementation keeps
+one path for exclusive directory creation. The trial's source-input digest
+was `e0a13f4afb598946b5dc5cc68b80623f4c59585eaf08c5336f2a7ca59d70c4bb`.
+[Directory admission](../../../packages/core/workspace-kernel/src/locations/container-receipts.ts)
+and [workspace route campaign](../../workspace-observation-routes.ts).
 
 ### Receipt retirement before quarantine
 

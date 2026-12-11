@@ -18,6 +18,7 @@ import {
   requireCleanProjections,
   verifyOutcome,
   workspaceState,
+  workspaceUpdates,
   type Scenario,
 } from "./mixed-workspace-scenarios.js";
 import { compareGit } from "./source-resolution-git.js";
@@ -113,15 +114,7 @@ async function registry(size: 25 | 50, api: string) {
     await setup(["update", "--accept-execution-changes"]);
     copy(sample.workspace, path.join(seed, "workspace"));
     copy(sample.home, path.join(seed, "home"));
-    const scenarios: readonly Scenario[] = [
-      { id: "update/current", args: ["update", "--accept-execution-changes"] },
-      { id: "update/preview", args: ["update", "--preview"] },
-      {
-        id: "update/membership",
-        args: ["update", "--accept-execution-changes"],
-        release: "membership",
-      },
-    ];
+    const scenarios: readonly Scenario[] = Object.values(workspaceUpdates);
     for (const s of scenarios) {
       let expected: string | undefined;
       const pairs = size === 50 && !s.release ? 5 : 0;
@@ -141,13 +134,8 @@ async function registry(size: 25 | 50, api: string) {
           const after = workspaceState(f, sample.workspace, "outcome");
           const outcome = verifyOutcome(f, s, before, after, child.stdout);
           requireCleanProjections(outcome.danglingSkillLinks);
-          if (
-            !s.release &&
-            (after.lockHash !== before.lockHash || after.settingsHash !== before.settingsHash)
-          )
-            throw new Error("Current operation changed durable state");
           const wire = readDocument(child.stdout);
-          if (wire.mode !== (s.id === "update/preview" ? "preview" : "apply"))
+          if (wire.mode !== (s.args.includes("--preview") ? "preview" : "apply"))
             throw new Error("Unexpected mode");
           const decision = {
             outcome,
@@ -170,7 +158,8 @@ async function registry(size: 25 | 50, api: string) {
             diagnostic,
             ms: child.ms,
             signature,
-            outcome,
+            argv: child.argv,
+            ...decision,
           });
           if (diagnostic) {
             const schedule = resolutionSchedule(f.registry.timeline());
@@ -189,7 +178,7 @@ async function registry(size: 25 | 50, api: string) {
       }
     }
     if (size === 25) {
-      const scenario: Scenario = { id: "update/current", args: ["update", "--preview"] };
+      const scenario = workspaceUpdates.current;
       for (const fault of ["unavailable-pack", "publisher-conflict"] as const) {
         await resetForTrial(sample, seed, registryRoot, f, size, scenario, setup);
         const subject = fault === "unavailable-pack" ? f.pack : f.actionTarget.skills;
@@ -215,14 +204,16 @@ async function registry(size: 25 | 50, api: string) {
           const lock = fs.readFileSync(path.join(sample.workspace, "axm.lock"));
           f.registry.reset(true);
           const child = await Effect.runPromise(
-            runMixedCli({ binary: binaries.candidate }, sample, [
-              "update",
-              "--accept-execution-changes",
-            ]),
+            runMixedCli({ binary: binaries.candidate }, sample, scenario.args),
           );
           const schedule = resolutionSchedule(f.registry.timeline());
           const document = readDocument(child.stdout);
-          jsonFile(path.join(output, fault + ".json"), { schedule, document });
+          jsonFile(path.join(output, fault + ".json"), {
+            scenario: scenario.id,
+            argv: child.argv,
+            schedule,
+            document,
+          });
           if (
             document.outcome !== (fault === "publisher-conflict" ? "blocked" : "failed") ||
             document.result.counts["committed"] !== 0 ||
@@ -256,12 +247,17 @@ jsonFile(path.join(output, "host.json"), {
   arch: os.arch(),
   binaries: Object.fromEntries(forward.map((arm) => [arm, digest(fs.readFileSync(binaries[arm]))])),
 });
-const controller = await startQualityController();
 try {
   const suite = process.env["AXM_RESOLUTION_SUITE"];
-  if (suite !== "git") for (const size of [25, 50] as const) await registry(size, controller.api);
+  if (suite !== "git") {
+    const controller = await startQualityController();
+    try {
+      for (const size of [25, 50] as const) await registry(size, controller.api);
+    } finally {
+      await controller.close();
+    }
+  }
   if (suite !== "registry") await compareGit(path.join(scratch, "git"), output, binaries);
 } finally {
-  await controller.close();
   fs.rmSync(scratch, { recursive: true, force: true });
 }

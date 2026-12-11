@@ -55,7 +55,7 @@ export const runMixedCli = Effect.fnUntraced(function* (
   }
   return yield* Effect.promise(
     (signal) =>
-      new Promise<{ ms: number; stdout: string; stderr: string; code: number }>(
+      new Promise<{ argv: string[]; ms: number; stdout: string; stderr: string; code: number }>(
         (resolve, reject) => {
           const start = performance.now();
           const child = spawn("binary" in subject ? subject.binary : process.execPath, argv, {
@@ -80,6 +80,7 @@ export const runMixedCli = Effect.fnUntraced(function* (
               return;
             }
             resolve({
+              argv,
               ms: duration,
               code: code ?? -1,
               stdout: Buffer.concat(stdout).toString("utf8"),

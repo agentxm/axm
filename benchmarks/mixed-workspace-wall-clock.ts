@@ -232,6 +232,7 @@ async function main() {
               sha: revision.sha,
               round,
               ms: child.ms,
+              argv: child.argv,
               outcome,
               initialStateSha256,
             };

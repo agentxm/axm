@@ -21,12 +21,22 @@ export interface Scenario {
   readonly paired?: boolean;
 }
 
+export const workspaceUpdates = {
+  current: { id: "update/current", args: ["update", approve], paired: true },
+  preview: { id: "update/preview", args: ["update", "--preview"] },
+  membership: {
+    id: "update/workspace-membership",
+    args: ["update", approve],
+    release: "membership",
+    paired: true,
+  },
+} satisfies Record<string, Scenario>;
+
 export function scenarios(f: MixedFixture): readonly Scenario[] {
   const result: Scenario[] = [
     { id: "startup", args: ["--version"], paired: true },
     { id: "list", args: ["list"], paired: true },
-    { id: "update/preview", args: ["update", "--preview"] },
-    { id: "update/current", args: ["update", approve], paired: true },
+    ...Object.values(workspaceUpdates),
     {
       id: "update/targeted",
       args: ["update", f.actionTarget.skills, approve],

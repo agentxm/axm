@@ -58,6 +58,14 @@ export interface PendingClosureRestoration {
   readonly recovery: ReadonlyArray<WorkspaceRecoveryEntry>;
 }
 
+/** A closure must return this same directory to its acquired name on rollback. */
+export interface DirectoryMove {
+  readonly closure: string | undefined;
+  readonly source: string;
+  readonly destination: string;
+  readonly identity: string;
+}
+
 export interface TransactionLedger {
   /** Uniquely prefixed OS-temporary directory holding rollback snapshots. */
   readonly snapshotDir: string | undefined;
@@ -68,6 +76,7 @@ export interface TransactionLedger {
   /** Lexical inputs already resolved during this operation, for alias freshness. */
   readonly resolvedEntries: ReadonlyMap<string, string>;
   readonly snapshots: ReadonlyArray<Snapshot>;
+  readonly directoryMoves: ReadonlyArray<DirectoryMove>;
   /** Closure rollbacks that failed; the transaction fails typed at its end. */
   readonly pendingRestorations: ReadonlyArray<PendingClosureRestoration>;
 }
@@ -78,6 +87,7 @@ export const emptyLedger: TransactionLedger = {
   protectedTargets: new Map(),
   resolvedEntries: new Map(),
   snapshots: [],
+  directoryMoves: [],
   pendingRestorations: [],
 };
 
@@ -101,12 +111,11 @@ export const withSnapshot = (
   const protectedTargets = new Map(ledger.protectedTargets);
   protectedTargets.set(key, protectedForClosure);
   return {
+    ...ledger,
     snapshotDir: store.snapshotDir,
     snapshotSequence: store.snapshotSequence,
     protectedTargets,
-    resolvedEntries: ledger.resolvedEntries,
     snapshots: [...ledger.snapshots, snapshot],
-    pendingRestorations: ledger.pendingRestorations,
   };
 };
 
@@ -127,6 +136,7 @@ export const withoutClosure = (ledger: TransactionLedger, closureId: string): Tr
     ...ledger,
     protectedTargets,
     snapshots: ledger.snapshots.filter((snapshot) => snapshot.closure !== closureId),
+    directoryMoves: ledger.directoryMoves.filter((move) => move.closure !== closureId),
   };
 };
 

@@ -35,6 +35,7 @@ export {
   protectWithWorkspaceRoots,
   protectWorkspacePath,
 } from "./context.js";
+export { moveWorkspaceDirectory } from "./directory-move.js";
 export { makeReceiptStoreMutation } from "./receipt-store.js";
 export { retireCopiedDirectory } from "./retire-copied-directory.js";
 export { retireWorkspacePath, retireWorkspacePathIfPresent } from "./retirement.js";

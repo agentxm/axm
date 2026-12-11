@@ -92,7 +92,7 @@ import {
   type WorkspaceSettingsReadFailure,
   type WorkspaceStateReadFailure,
 } from "@agentxm/workspace-kernel/workspace-state";
-import { protectCreatedAncestors } from "@agentxm/workspace-kernel/settlement";
+import { moveWorkspaceDirectory } from "@agentxm/workspace-kernel/settlement";
 
 import { authoredDeclaration, authoredPackageSelection } from "../authored-declaration.js";
 import { authoredNativeArtifact, preflightAuthoredNativeProjection } from "../native-projection.js";
@@ -491,11 +491,7 @@ const prepareAdoptExtension: (
               });
             }),
           ).pipe(Effect.asVoid),
-          scaffold: Effect.gen(function* () {
-            yield* protectCreatedAncestors(fs, path, path.dirname(targetDir));
-            yield* fs.makeDirectory(path.dirname(targetDir), { recursive: true });
-            yield* fs.rename(sourceDir, targetDir);
-          }).pipe(
+          scaffold: moveWorkspaceDirectory(sourceDir, targetDir).pipe(
             Effect.mapError((cause) =>
               authoringRefused({
                 category: "internal",

@@ -132,7 +132,12 @@ export const rollbackWorkspaceClosure = (closureId: string): Effect.Effect<void>
               const { fs, path } = context;
               const owned = closureSnapshots(ledger, closureId);
               if (owned.length === 0) return withoutClosure(ledger, closureId);
-              return yield* restoreAll(fs, path, owned, context.isTransitionCompromised).pipe(
+              return yield* restoreAll(
+                context,
+                ledger,
+                owned,
+                ledger.directoryMoves.filter((move) => move.closure === closureId),
+              ).pipe(
                 Effect.andThen(verifySnapshots(fs, path, owned)),
                 Effect.andThen(cleanupRetirements(fs, path, owned)),
                 Effect.matchEffect({
@@ -320,7 +325,6 @@ export const runFilesystemTransaction = Effect.fnUntraced(function* <A, E, R>(
             held === undefined ? Effect.never : held.compromised,
             claims.compromised,
           ).pipe(Effect.interruptible);
-          const transitionCompromised = isCompromised;
           const business = Effect.gen(function* () {
             // The transaction's own declared targets belong to the
             // operation closure: no semantic closure is active yet.
@@ -382,7 +386,7 @@ export const runFilesystemTransaction = Effect.fnUntraced(function* <A, E, R>(
                     .pipe(
                       Effect.andThen(SynchronizedRef.get(ledger)),
                       Effect.flatMap((state) =>
-                        restoreAll(fs, path, state.snapshots, transitionCompromised).pipe(
+                        restoreAll(context, state, state.snapshots, state.directoryMoves).pipe(
                           Effect.andThen(verifySnapshots(fs, path, state.snapshots)),
                           Effect.andThen(cleanupRetirements(fs, path, state.snapshots)),
                         ),

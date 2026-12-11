@@ -139,6 +139,51 @@ describe("Adopting a workspace package", () => {
     }).pipe(Effect.provide(authoringWorkspaceLayer(created)));
   });
 
+  it.effect(
+    "keeps the acquired Skill and both documents when an existing native link refuses adoption",
+    () => {
+      const created = workspace();
+      return Effect.gen(function* () {
+        const acquired = writeAuthoringPackage(created.root, authoringTypeFor("skill"), "review", {
+          parent: `${ACQUIRED}/skills`,
+        });
+        created.writeSettings({
+          owner: "@acme",
+          agents: ["claude-code"],
+          sources: [SPEC_REGISTRY_SOURCE],
+          skills: { review: "@acme/skills/review" },
+        });
+        yield* seedAcceptedRegistryResolution({
+          type: "skill",
+          owner: "@acme",
+          name: "review",
+          version: "1.2.3",
+        });
+        const native = nodePath.join(created.root, ".claude", "skills", "review");
+        nodeFs.mkdirSync(nodePath.dirname(native), { recursive: true });
+        nodeFs.mkdirSync(nodePath.join(created.root, "foreign"));
+        nodeFs.symlinkSync("../../foreign", native);
+        const original = nodeFs.lstatSync(acquired).ino;
+        const contents = created.snapshot(`${ACQUIRED}/skills/review`);
+        const settings = created.read("axm.json");
+        const lock = created.lockfileText();
+        const candidate = yield* AdoptExtension.prepare({
+          fqn: "@acme/skills/review",
+          nonInteractive: true,
+        });
+        const result = yield* AdoptExtension.previewOrApply(candidate, applyExecution);
+        expect(result.units.some((unit) => unit.state === "committed")).toBe(false);
+        expect(nodeFs.lstatSync(acquired).ino).toBe(original);
+        expect(created.snapshot(`${ACQUIRED}/skills/review`)).toEqual(contents);
+        expect(nodeFs.readlinkSync(native)).toBe("../../foreign");
+        expect(created.exists("skills/review")).toBe(false);
+        expect(created.read("axm.json")).toBe(settings);
+        expect(created.lockfileText()).toBe(lock);
+      }).pipe(Effect.provide(authoringWorkspaceLayer(created)));
+    },
+    TIMEOUT,
+  );
+
   const outcomeOf = (
     created: AuthoringWorkspace,
     mode: Mode,

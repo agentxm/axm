@@ -18,6 +18,7 @@ import * as Tracer from "effect/Tracer";
 import * as Data from "effect/Data";
 
 import { protectSelectedWorkspaceEntry, protectWorkspacePath } from "./context.js";
+import { moveWorkspaceDirectory } from "./directory-move.js";
 import { createWorkspaceDirectories } from "./runtime-directories.js";
 import {
   rollbackWorkspaceClosure,
@@ -101,6 +102,90 @@ describe("runWorkspaceTransaction", () => {
   afterEach(() => {
     nodeFs.rmSync(tempDir, { recursive: true, force: true });
   });
+
+  it.effect.each(["empty directory", "dangling symlink"] as const)(
+    "a directory move leaves an already occupied %s destination intact",
+    (kind) =>
+      withContext(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const destination = nodePath.join(tempDir, "occupied");
+          if (kind === "empty directory") yield* fs.makeDirectory(destination);
+          else yield* fs.symlink("./missing", destination);
+          const target = nodeFs.lstatSync(destination);
+          const source = nodeFs.lstatSync(canonicalPath);
+          const failure = yield* runWorkspaceTransaction({
+            workspaceDir,
+            targets: [canonicalPath, destination],
+            transition: moveWorkspaceDirectory(canonicalPath, destination),
+            validate: () => Effect.void,
+          }).pipe(Effect.flip);
+          expect(failure._tag).toBe("WorkspaceSnapshotError");
+          expect(nodeFs.lstatSync(canonicalPath).ino).toBe(source.ino);
+          expect(nodeFs.lstatSync(destination).ino).toBe(target.ino);
+          if (kind === "empty directory") expect(nodeFs.readdirSync(destination)).toEqual([]);
+          else expect(nodeFs.readlinkSync(destination)).toBe("./missing");
+        }),
+      ),
+  );
+
+  it.effect.each(["closure", "transaction"] as const)(
+    "a later %s failure returns the original moved directory and restores both documents",
+    (boundary) =>
+      withContext(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const destination = nodePath.join(tempDir, "skills", "demo");
+          const lock = nodePath.join(tempDir, "axm.lock");
+          const originalSettings = nodeFs.readFileSync(settingsPath);
+          nodeFs.writeFileSync(lock, "original lock\n");
+          const payload = nodePath.join(canonicalPath, "content.txt");
+          nodeFs.symlinkSync("./content.txt", nodePath.join(canonicalPath, "relative"));
+          nodeFs.symlinkSync("../missing", nodePath.join(canonicalPath, "dangling"));
+          const original = nodeFs.lstatSync(canonicalPath).ino;
+          const originalFile = nodeFs.lstatSync(payload).ino;
+          const failure = new StepFailure({ category: "validation", detail: "later-failure" });
+          const apply = Effect.gen(function* () {
+            for (const target of [canonicalPath, destination, settingsPath, lock])
+              yield* protectWorkspacePath(target);
+            yield* moveWorkspaceDirectory(canonicalPath, destination);
+            expect(nodeFs.lstatSync(destination).ino).toBe(original);
+            expect(nodeFs.existsSync(canonicalPath)).toBe(false);
+            for (const target of [settingsPath, lock]) {
+              yield* fs.writeFileString(target, "changed");
+              yield* recordFootprint({ path: target, change: "modified" });
+            }
+            return yield* failure;
+          });
+          if (boundary === "closure") {
+            yield* runWorkspaceTransaction({
+              workspaceDir,
+              transition: withWorkspaceClosure("adopt")(apply).pipe(
+                Effect.catchTag("StepFailure", () => rollbackWorkspaceClosure("adopt")),
+              ),
+              validate: () => Effect.void,
+            });
+          } else {
+            const error = yield* runWorkspaceTransaction({
+              workspaceDir,
+              transition: apply,
+              validate: () => Effect.void,
+            }).pipe(Effect.flip);
+            expect(error).toBe(failure);
+          }
+          expect(nodeFs.lstatSync(canonicalPath).ino).toBe(original);
+          expect(nodeFs.lstatSync(payload).ino).toBe(originalFile);
+          expect(nodeFs.readFileSync(payload, "utf8")).toBe("before\n");
+          expect(nodeFs.readlinkSync(nodePath.join(canonicalPath, "relative"))).toBe(
+            "./content.txt",
+          );
+          expect(nodeFs.readlinkSync(nodePath.join(canonicalPath, "dangling"))).toBe("../missing");
+          expect(nodeFs.existsSync(nodePath.dirname(destination))).toBe(false);
+          expect(nodeFs.readFileSync(settingsPath)).toEqual(originalSettings);
+          expect(nodeFs.readFileSync(lock, "utf8")).toBe("original lock\n");
+        }),
+      ),
+  );
 
   it.effect(
     "a queued workspace file claim uses its original bounded selection and refuses a retarget before entering the writer",

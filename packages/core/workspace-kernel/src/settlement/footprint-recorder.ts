@@ -40,7 +40,7 @@ export class FootprintRecorder extends ServiceMap.Service<
   { readonly ref: Ref.Ref<ReadonlyArray<FootprintObservation>> }
 >()("@agentxm/workspace-kernel/settlement/FootprintRecorder") {}
 
-const appendFootprint = (observation: FootprintObservation) =>
+export const appendFootprint = (observation: FootprintObservation) =>
   Effect.gen(function* () {
     const recorder = yield* Effect.serviceOption(FootprintRecorder);
     if (Option.isSome(recorder))

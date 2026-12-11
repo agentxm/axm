@@ -15,7 +15,9 @@ import type { PlatformError } from "effect/PlatformError";
 
 import { WorkspaceRestorationError } from "./errors.js";
 import { recordFootprint } from "./footprint-recorder.js";
-import type { Snapshot } from "./ledger.js";
+import { renameProtectedDirectory } from "./directory-move.js";
+import type { WorkspaceTransactionContext } from "./context.js";
+import type { DirectoryMove, Snapshot, TransactionLedger } from "./ledger.js";
 import { observeRetiredEntry } from "./retirement.js";
 import {
   equalPathStates,
@@ -297,16 +299,59 @@ const restoreSnapshot = Effect.fnUntraced(function* (
 
 /** Restore snapshots in reverse order, stopping once lock ownership is lost. */
 export const restoreAll = Effect.fnUntraced(function* (
-  fs: FileSystem.FileSystem,
-  path: Path.Path,
+  context: WorkspaceTransactionContext,
+  ledger: TransactionLedger,
   snapshots: ReadonlyArray<Snapshot>,
-  transitionCompromised: () => boolean,
+  moves: ReadonlyArray<DirectoryMove>,
 ): Effect.fn.Return<void, PlatformError | WorkspaceRestorationError> {
+  const { fs, path, isTransitionCompromised: transitionCompromised } = context;
   const failures: Array<{
     readonly target: string;
     readonly cause: PlatformError | WorkspaceRestorationError;
   }> = [];
-  for (const snapshot of [...snapshots].reverse()) {
+  let remaining = snapshots;
+  // Move originals home first. If that fails, retain both boundaries instead
+  // of letting a snapshot discard the original directory or recreate a copy.
+  for (const move of [...moves].reverse()) {
+    const reversed = yield* renameProtectedDirectory(
+      context,
+      ledger.resolvedEntries,
+      remaining,
+      move.closure,
+      move.destination,
+      move.source,
+      move.identity,
+    ).pipe(Effect.result);
+    if (reversed._tag === "Success") {
+      remaining = reversed.success.snapshots;
+    } else {
+      const ends = [move.source, move.destination].map((entry) =>
+        ledger.resolvedEntries.get(path.resolve(entry)),
+      );
+      remaining = remaining.filter((snapshot) => {
+        if (
+          snapshot.closure !== move.closure ||
+          !ends.some(
+            (entry) =>
+              entry !== undefined &&
+              (isRelativeWithin(path, path.relative(snapshot.target, entry)) ||
+                isRelativeWithin(path, path.relative(entry, snapshot.target))),
+          )
+        )
+          return true;
+        failures.push({
+          target: snapshot.target,
+          cause: new WorkspaceRestorationError({
+            target: snapshot.target,
+            step: "foreign-change",
+            cause: reversed.failure,
+          }),
+        });
+        return false;
+      });
+    }
+  }
+  for (const snapshot of [...remaining].reverse()) {
     // Keep restoring independent boundaries after one divergence. A lost
     // workspace hold stops every subsequent write instead.
     const restored = yield* (

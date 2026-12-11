@@ -878,7 +878,6 @@ export const assessFirstWork = (rows: readonly FirstWorkRow[]) => {
     entry.row.kind === "hash" &&
     entry.receipts.every((row) => row.count === 1 && Boolean(row.context.treeAuthority)) &&
     new Set(entry.receipts.map((row) => row.context.treeAuthority)).size === entry.count;
-  const distinctTreeHashes = groups.filter(distinctTrees).length;
   const separateGitProcesses = (entry: (typeof groups)[number]) => {
     const [a, b] = entry.receipts;
     return entry.count === 2 && a !== undefined && b !== undefined && gitGuards(a, b);
@@ -902,7 +901,7 @@ export const assessFirstWork = (rows: readonly FirstWorkRow[]) => {
       count,
       owners: [...owners],
     }));
-  return { totals, fileVersionFences, nativeClaimFences, distinctTreeHashes, repeats };
+  return { totals, fileVersionFences, nativeClaimFences, repeats };
 };
 
 interface MutationWitness {

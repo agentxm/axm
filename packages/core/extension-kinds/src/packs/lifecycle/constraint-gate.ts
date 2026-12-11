@@ -201,6 +201,7 @@ export const configuredPackConstraintBlockPlan = (args: {
       ? [
           {
             key: "pack:constraint-gate",
+            requiresInstructionReadiness: true as const,
             readiness: "error" as const,
             label: "configured Pack constraint gate",
             errorMessage: `${reason}: ${deciding}`,

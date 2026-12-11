@@ -177,7 +177,7 @@ describe("Instruction readiness of planned and settled steps", () => {
         name: string,
         fields: { readonly settled?: true },
       ): Plan["jobs"][number]["steps"][number] => ({
-        key: `rule:${name}`,
+        key: `unit:${name}`,
         subjects: [{type: "rule", name}],
         readiness: "ready",
         label: name,
@@ -198,8 +198,8 @@ describe("Instruction readiness of planned and settled steps", () => {
       expect(
         plan.jobs.flatMap((job) => job.steps.map((step) => [step.key, step.readiness])),
       ).toEqual([
-        ["rule:style", "ready"],
-        ["rule:naming", "error"],
+        ["unit:style", "ready"],
+        ["unit:naming", "error"],
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );

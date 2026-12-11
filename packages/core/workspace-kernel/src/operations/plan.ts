@@ -344,6 +344,8 @@ export interface AcceptedContentObservation {
 }
 
 interface PlannedStepCommon {
+  /** An instruction projection or constraint gate with no component of its own. */
+  readonly requiresInstructionReadiness?: true;
   /** Workspace identities acted on by this step. A shared output has no subject of its own. */
   readonly subjects?: ReadonlyArray<{
     readonly type: ExtensionType;

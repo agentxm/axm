@@ -120,6 +120,7 @@ export const directInstallProjection = (args: AggregateUnitOwner & {
   if (args.refs.length < 2) return { member: {}, steps: [] };
   const step: PlannedJobStep<InstallStepRequirements> = {
     key: args.key,
+    ...(args.type==="hook" ? {} : {requiresInstructionReadiness: true}),
     label: args.label,
     readiness: "ready",
     exposureRefs: args.exposureRefs,

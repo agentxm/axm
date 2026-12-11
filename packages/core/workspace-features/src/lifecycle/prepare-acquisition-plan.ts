@@ -182,20 +182,13 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
     const shared = freezeWorkspaceValue(reconstructed);
     const trusted = yield* withPublisherTrust(plan, shared);
     const sourceAware = yield* withSourceSwitches(trusted, shared);
-    // A settled step writes nothing, so a gate that concerns writers of the
-    // shared instruction surface skips it by its marker.
-    const touchesInstructionSurface = (step: PlannedJobStep<R>) => {
-      if (step.settled !== undefined) return false;
-      const key = step.key ?? "";
-      return [
-        "rule:",
-        "knowledge:",
-        "pack:",
-        "projection:aggregate-units",
-        "projection:rule",
-        "projection:knowledge",
-      ].some((prefix) => key.startsWith(prefix));
-    };
+    // Standalone components have their own unit IDs. An unkeyed Pack
+    // closure prepares its members together. A held selector writes nothing.
+    const touchesInstructionSurface = (step: PlannedJobStep<R>) =>
+      step.settled === undefined && (step.requiresInstructionReadiness === true ||
+        (step.key !== undefined && step.subjects?.some(({type}) =>
+          type==="rule" || type==="knowledge" || type==="pack",
+        )===true));
     const hasSharedWriter = sourceAware.jobs.some((job) =>
       job.steps.some(touchesInstructionSurface),
     );

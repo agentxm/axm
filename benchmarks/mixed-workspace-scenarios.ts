@@ -411,3 +411,8 @@ export function verifyOutcome(
       .sort(),
   };
 }
+
+/** The quality gate rejects any dangling native Skill, including a stale, exclusively owned member. */
+export function requireCleanProjections(links: readonly string[]) {
+  if (links.length) throw new Error("Dangling projections: " + links.join(", "));
+}

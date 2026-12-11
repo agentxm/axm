@@ -5,8 +5,8 @@ import * as path from "node:path";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as Effect from "effect/Effect";
-import { resolveAxmCacheRootPure } from "@agentxm/host-primitives";
-import { startMixedWorkspaceFixture, type MixedRelease } from "./mixed-workspace-fixture.js";
+import { archiveCache, copy, emptySample, resetForTrial } from "./mixed-workspace-reset.js";
+import { startMixedWorkspaceFixture } from "./mixed-workspace-fixture.js";
 import { gitRevision, jsonFile, median, runSource } from "./mixed-workspace-process.js";
 import {
   scenarios,
@@ -69,14 +69,6 @@ const host = {
 };
 jsonFile(path.join(output, "host.json"), host);
 console.log("Mixed workspace campaign directory", output);
-function copy(from: string, to: string) {
-  fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true });
-}
-function emptySample() {
-  fs.rmSync(path.dirname(sample.workspace), { recursive: true, force: true });
-  fs.mkdirSync(sample.workspace, { recursive: true });
-  fs.mkdirSync(sample.home, { recursive: true });
-}
 const prepare = Effect.fnUntraced(function* (args: readonly string[]) {
   const result = yield* runSource(candidate, sample, args, transpiler);
   if (result.code !== 0)
@@ -89,56 +81,6 @@ const prepare = Effect.fnUntraced(function* (args: readonly string[]) {
         result.stderr.slice(-1500),
     );
 });
-const archiveCache = () =>
-  path.join(
-    resolveAxmCacheRootPure(path.join, process.platform, sample.home, { axmUserHome: sample.home }),
-    "archives",
-  );
-
-/** Seed exact bytes in AXM's content-addressed archive directory; the timed CLI still checks them. */
-function warmArchives(f: MixedFixture, size: number, release: MixedRelease) {
-  const folder = archiveCache();
-  fs.mkdirSync(folder, { recursive: true });
-  for (const { fqn } of f.manifest.packages) {
-    const source = path.join(registryRoot, "registry-" + size, "extensions", fqn);
-    const versions = f.changedByRelease[release].includes(fqn)
-      ? [f.manifest.accepted, f.releaseVersion(release)]
-      : [f.manifest.accepted];
-    for (const version of versions) {
-      const file = path.join(source, version + ".zip");
-      const bytes = fs.readFileSync(file);
-      const target = path.join(
-        folder,
-        createHash("sha512").update(bytes).digest("base64url") + ".zip",
-      );
-      if (!fs.existsSync(target)) fs.writeFileSync(target, bytes);
-    }
-  }
-}
-
-async function resetForTrial(f: MixedFixture, size: number, s: Scenario) {
-  emptySample();
-  const seed = path.join(templates, String(size));
-  copy(path.join(seed, "workspace"), sample.workspace);
-  copy(path.join(seed, "home"), sample.home);
-  f.selectRelease("current");
-  if (s.start === "disabled" && s.subject) await Effect.runPromise(prepare(["disable", s.subject]));
-  if (s.start === "missing-projection")
-    fs.unlinkSync(
-      path.join(sample.workspace, ".claude/skills", path.basename(f.actionTarget.skills)),
-    );
-  f.selectRelease(s.release ?? "current");
-  if (s.start === "warm-restore" || s.start === "cold-restore") {
-    // Keep only the declarations and accepted lock in a fresh workspace. This also removes
-    // native settings, symlinks and ownership receipts, as in a new repository clone.
-    for (const name of fs.readdirSync(sample.workspace))
-      if (name !== "axm.json" && name !== "axm.lock")
-        fs.rmSync(path.join(sample.workspace, name), { force: true, recursive: true });
-  }
-  if (s.start === "cold-restore") fs.rmSync(archiveCache(), { force: true, recursive: true });
-  else warmArchives(f, size, s.release ?? "current");
-}
-
 async function main() {
   const datasets = new Map<number, MixedFixture>();
   type Outcome = ReturnType<typeof verifyOutcome>;
@@ -165,7 +107,7 @@ async function main() {
           throw new Error("Payload changed with workspace size: " + p.fqn);
         payloads.set(p.fqn + "@" + f.manifest.accepted, p.sha256);
       }
-      emptySample();
+      emptySample(sample);
       f.writeSettings(sample.workspace);
       await Effect.runPromise(prepare(["sync", "--accept-execution-changes"]));
       await Effect.runPromise(prepare(["update", "--accept-execution-changes"]));
@@ -216,15 +158,23 @@ async function main() {
           const dir = path.join(output, mode, String(size), s.id, revision.label, String(round));
           fs.mkdirSync(dir, { recursive: true });
           try {
-            await resetForTrial(f, size, s);
+            await resetForTrial(
+              sample,
+              path.join(templates, String(size)),
+              registryRoot,
+              f,
+              size,
+              s,
+              (args) => Effect.runPromise(prepare(args)),
+            );
             const before = workspaceState(f, sample.workspace);
             const initialStateSha256 = createHash("sha256")
               .update(
                 JSON.stringify({
                   before,
-                  archiveFiles: fs.existsSync(archiveCache())
+                  archiveFiles: fs.existsSync(archiveCache(sample))
                     ? fs
-                        .readdirSync(archiveCache())
+                        .readdirSync(archiveCache(sample))
                         .filter((n) => n.endsWith(".zip"))
                         .sort()
                     : [],

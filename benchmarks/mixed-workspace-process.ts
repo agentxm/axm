@@ -12,15 +12,17 @@ export interface Workspace {
   readonly home: string;
 }
 
-export const runSource = Effect.fnUntraced(function* (
-  checkout: string,
+export const runMixedCli = Effect.fnUntraced(function* (
+  subject: { binary: string } | { checkout: string; transpilerCache: string },
   fixture: Workspace,
   args: readonly string[],
-  transpilerCache: string,
   trace?: { readonly receipt: string; readonly revision: string },
   options?: { readonly json?: boolean; readonly environment?: Readonly<Record<string, string>> },
 ) {
-  const argv = ["--conditions=axm-source", path.join(checkout, "apps/cli/src/main.ts"), ...args];
+  const argv =
+    "binary" in subject
+      ? [...args]
+      : ["--conditions=axm-source", path.join(subject.checkout, "apps/cli/src/main.ts"), ...args];
   if (options !== undefined || args.length !== 1 || args[0] !== "--version") {
     if (options?.json !== false) argv.push("--json");
     argv.push("--non-interactive");
@@ -37,7 +39,9 @@ export const runSource = Effect.fnUntraced(function* (
     CI: "1",
     AXM_NO_UPDATE_CHECK: "1",
     AXM_TELEMETRY: "0",
-    BUN_RUNTIME_TRANSPILER_CACHE_PATH: transpilerCache,
+    ...("checkout" in subject
+      ? { BUN_RUNTIME_TRANSPILER_CACHE_PATH: subject.transpilerCache }
+      : {}),
     ...options?.environment,
   };
   if (trace) {
@@ -54,7 +58,7 @@ export const runSource = Effect.fnUntraced(function* (
       new Promise<{ ms: number; stdout: string; stderr: string; code: number }>(
         (resolve, reject) => {
           const start = performance.now();
-          const child = spawn(process.execPath, argv, {
+          const child = spawn("binary" in subject ? subject.binary : process.execPath, argv, {
             cwd: fixture.workspace,
             env,
             stdio: ["ignore", "pipe", "pipe"],
@@ -72,7 +76,7 @@ export const runSource = Effect.fnUntraced(function* (
           });
           child.once("close", (code) => {
             if (duration === undefined) {
-              reject(new Error("Source process exited without a clock observation"));
+              reject(new Error("CLI process exited without a clock observation"));
               return;
             }
             resolve({
@@ -86,6 +90,15 @@ export const runSource = Effect.fnUntraced(function* (
       ),
   );
 });
+
+export const runSource = (
+  checkout: string,
+  fixture: Workspace,
+  args: readonly string[],
+  transpilerCache: string,
+  trace?: { readonly receipt: string; readonly revision: string },
+  options?: { readonly json?: boolean; readonly environment?: Readonly<Record<string, string>> },
+) => runMixedCli({ checkout, transpilerCache }, fixture, args, trace, options);
 
 export const jsonFile = (file: string, value: unknown) =>
   fs.writeFileSync(file, JSON.stringify(value, null, 2) + "\n");

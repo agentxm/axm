@@ -210,7 +210,7 @@ export const startMixedWorkspaceFixture = async (
       packMetadataVersion: metadataVersion,
     },
     releaseVersion,
-    writeSettings(workspace: string) {
+    writeSettings(workspace: string, origin = registry.url) {
       fs.mkdirSync(workspace, { recursive: true });
       const groups = Object.fromEntries(
         [...leafKinds, "packs"].map((kind) => [
@@ -231,7 +231,7 @@ export const startMixedWorkspaceFixture = async (
             instructionFiles: { fileName: "AGENTS.md", gitignoreAliases: false },
             defaultRegistry: "test",
             minimumReleaseAge: "0s",
-            sources: [{ name: "test", type: "registry", location: registry.url }],
+            sources: [{ name: "test", type: "registry", location: origin }],
             ...groups,
           },
           null,

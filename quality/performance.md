@@ -70,9 +70,17 @@ The 50-extension source campaign at `da3ad1dcd` on an M4 Pro measured 0.51 s for
 The fixture used a historical 25 ms delay on archive bodies. A matched empty-cache restore
 took 2.13 s with zero added delay and 3.24 s with the historical delay (three runs per setting).
 
-The existing mixed-workspace campaign measures fresh source processes. The compiled
-network campaign exercises a Skills fixture. Verification of the five workflow targets
-still needs compiled mixed-workspace measurements on the reference host, including
-the moderate Registry profile and a terminal trial for prompt readiness.
+Run `mise exec -- pnpm run bench:quality` for the compiled scorecard. Set
+`AXM_SCORECARD_CASES=install/skills/direct` for the paired widths or append
+`/50` for one case. Each run writes its host record, fixture manifests,
+individual durations, medians, ranges, independent growth verdicts, and outcome
+evidence under `test-results/cli-quality/`. A missed ceiling produces a failing
+exit status. Selected runs are partial. Close results within 25 ms of either
+ceiling receive two additional trials at both widths. For a separate diagnostic
+run, select a noninteractive case and set `AXM_SCORECARD_TRACE=1` with the local
+Seq receiver running.
+
+The source campaign remains available for historical revision comparisons and
+the compiled network campaign for controlled network experiments.
 [Mixed campaign](../benchmarks/evidence/mixed-workspace/README.md),
 [compiled network campaign](../devops/tools/toxiproxy.md#repeat-the-operation-matrix).

@@ -34,14 +34,24 @@ const command =
 let output = "";
 const decoder = new TextDecoder();
 
+let firstInputMs: number | undefined;
 const terminal = new Bun.Terminal({
   cols: request.columns,
   rows: request.rows,
   data: (_terminal, bytes) => {
     output += decoder.decode(bytes, { stream: true });
+    if (
+      request.firstInput &&
+      firstInputMs === undefined &&
+      visibleText(output).includes(request.firstInput.awaiting)
+    ) {
+      firstInputMs = monotonicMs() - started;
+      _terminal.write(request.firstInput.send);
+    }
   },
 });
 
+const started = monotonicMs();
 const subject = Bun.spawn({
   cmd: command,
   terminal,
@@ -126,6 +136,7 @@ if (timedOut) subject.kill("SIGKILL");
 await Bun.sleep(100);
 
 const result: PtyDriverResult = {
+  ...(firstInputMs === undefined ? {} : { firstInputMs }),
   exitCode: exitCode ?? null,
   signal: subject.signalCode,
   timedOut,

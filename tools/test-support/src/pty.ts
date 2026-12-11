@@ -64,6 +64,7 @@ export type PtyAction = typeof PtyActionSchema.Type;
 export type PtyActionOutcome = typeof PtyActionOutcomeSchema.Type;
 
 export interface PtyRunOptions {
+  readonly firstInput?: { awaiting: string; send: string };
   readonly columns?: number;
   readonly rows?: number;
   readonly cwd?: string;
@@ -76,6 +77,7 @@ export interface PtyRunOptions {
 }
 
 export interface PtyRunResult {
+  readonly firstInputMs?: number | undefined;
   /** Null when the subject had to be killed for overrunning its budget. */
   readonly exitCode: number | null;
   readonly signal: string | number | null;
@@ -93,6 +95,7 @@ export interface PtyRunResult {
 
 /** The wire contract between this module and the Bun driver. */
 const PtyDriverRequestSchema = Schema.Struct({
+  firstInput: Schema.optional(Schema.Struct({ awaiting: Schema.String, send: Schema.String })),
   subject: Schema.Struct({
     runtime: Schema.Literals(["binary", "bun-script"] as const),
     path: Schema.String,
@@ -108,6 +111,7 @@ const PtyDriverRequestSchema = Schema.Struct({
 });
 
 const PtyDriverResultSchema = Schema.Struct({
+  firstInputMs: Schema.optional(Schema.Number),
   exitCode: Schema.NullOr(Schema.Number),
   signal: Schema.NullOr(Schema.Union([Schema.String, Schema.Int])),
   timedOut: Schema.Boolean,
@@ -208,6 +212,7 @@ export const runUnderPty = async (
 
   const driverResult = await runDriver({
     subject,
+    ...(options.firstInput ? { firstInput: options.firstInput } : {}),
     args,
     columns: options.columns ?? 100,
     rows: options.rows ?? 30,

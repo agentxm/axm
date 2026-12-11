@@ -55,6 +55,7 @@
     "trace:run": "pnpm exec nx run axm:trace:run",
     "trace:inspect": "bun --conditions=axm-source scripts/trace-inspect.ts",
     "seq:verify": "pnpm exec nx run axm:seq:verify",
+    "bench:quality": "pnpm exec nx run axm:bench:quality",
     "bench:registry-network": "pnpm exec nx run axm:bench:registry-network",
     "registry:network": "pnpm exec nx run axm:registry:network",
     "registry:network:serve": "pnpm exec nx run axm:registry:network:serve"

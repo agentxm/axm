@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { expect, it } from "vitest";
 import { startMixedWorkspaceFixture } from "../benchmarks/mixed-workspace-fixture.js";
 import {
+  requireCleanProjections,
   verifyOutcome,
   workspaceState,
   type Scenario,
@@ -95,6 +96,9 @@ it("rejects an omitted shared Skill, a false settled report and an echoed Show r
       "incomplete or stale native projections",
     );
     fs.rmSync(path.join(source, "src"), { recursive: true });
+    expect(() =>
+      requireCleanProjections(workspaceState(fixture, workspace, "outcome").danglingSkillLinks),
+    ).toThrow("Dangling projections");
     expect(workspaceState(fixture, workspace, "outcome").danglingSkillLinks).toEqual([
       path.join(".claude/skills", name),
     ]);

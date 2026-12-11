@@ -421,11 +421,6 @@ export {
 } from "./desired/document-round-trip.js";
 
 export {
-  observeHookConfigurationHash,
-  hookReceiptFilename,
-  readHookEvidence,
-} from "./observed/hooks/evidence.js";
-export {
   WorkspaceOperations,
   WorkspaceReads,
   makePreparationResource,

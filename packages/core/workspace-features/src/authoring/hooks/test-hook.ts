@@ -1,3 +1,4 @@
+import { observeHookConfigurationHash, hookReceiptFilename, hookReceiptDirectory } from "@agentxm/extension-kinds/hooks";
 import {
   HookFixtureResultSchema,
   type HookTestResult,
@@ -32,8 +33,6 @@ import {
   computePackageContentHash,
   WorkspaceLocation,
   withLiveWorkspaceObservations,
-  observeHookConfigurationHash,
-  hookReceiptFilename,
 } from "@agentxm/workspace-kernel/workspace-state";
 import { authoringRefused } from "../errors.js";
 
@@ -292,7 +291,7 @@ const executeFixtures = Effect.fnUntraced(function* (request: HookTestRequest) {
       "Hook execution changed package content; no current-content receipt was written",
     );
   const completedAt = yield* Clock.currentTimeMillis;
-  const directory = path.join(location.runtimeDir, "hook-tests");
+  const directory = hookReceiptDirectory(path, location.runtimeDir);
   const receiptPath = path.join(directory, hookReceiptFilename(root));
   const result: HookTestResult = {
     kind: "fixture-execution",

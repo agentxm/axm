@@ -1,3 +1,4 @@
+import { readHookEvidence } from "@agentxm/extension-kinds/hooks";
 import { vi } from "vitest";
 import { FileSystemRecorder } from "@agentxm/test-support";
 import { recordingAuthoringWorkspaceLayer } from "../test-support/recording-authoring-workspace.js";
@@ -9,7 +10,6 @@ import * as Fiber from "effect/Fiber";
 import * as ConfigProvider from "effect/ConfigProvider";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import {
-  readHookEvidence,
   workspaceQuery,
   WorkspaceLocation,
   computePackageContentHash,

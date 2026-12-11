@@ -1,6 +1,6 @@
 /** Historical hook execution evidence is local state, separate from accepted package resolution. */
 import { createHash } from "node:crypto";
-import { makeSelectedSourceHash } from "../../workspace/rendered-files.js";
+import { makeSelectedSourceHash } from "@agentxm/workspace-kernel/workspace-state";
 import { arch, platform } from "node:os";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -13,7 +13,10 @@ import {
   HookEvidenceStatusSchema,
   HookTestResultSchema,
   type HookTestResult,
-} from "../../../operations/index.js";
+} from "@agentxm/workspace-kernel/operations";
+
+export const hookReceiptDirectory = (path: Path.Path, runtimeDir: string): string =>
+  path.join(runtimeDir, "hook-tests");
 
 const configurationHash = makeSelectedSourceHash();
 const proposedConfigurationHash = makeSelectedSourceHash();
@@ -43,7 +46,7 @@ const captureReceipt = (runtimeDir: string, packageRoot: string) =>
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const name = yield* receiptLocationHash(packageRoot, packageRoot);
-      const file = path.join(runtimeDir, "hook-tests", name + ".json");
+      const file = path.join(hookReceiptDirectory(path, runtimeDir), name + ".json");
       if (!(yield* fs.exists(file))) return "absent" as const;
       const raw = yield* fs.readFileString(file);
       const decoded = Schema.decodeUnknownResult(Schema.fromJsonString(HookTestResultSchema))(raw);

@@ -1,3 +1,4 @@
+import { observeHookConfigurationHash, readHookEvidence } from "./fixture-evidence.js";
 import { readPackageForPlanning } from "@agentxm/workspace-kernel/sources";
 import { makeWorkspaceObservation } from "@agentxm/workspace-kernel/operations";
 import { resolveHookImplementation } from "@agentxm/extension-model/unstable/hooks/resolution";
@@ -36,8 +37,6 @@ import * as Result from "effect/Result";
 import {
   observePackageContentHash,
   observeWorkspaceExtensionManifest,
-  observeHookConfigurationHash,
-  readHookEvidence,
   computeMaterializedTreeIntegrity,
   computeMaterializedTreeDigests,
   DesiredStateReader,

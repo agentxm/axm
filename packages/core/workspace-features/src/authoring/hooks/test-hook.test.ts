@@ -1,3 +1,6 @@
+import { createHash, Hash } from "node:crypto";
+import { vi } from "vitest";
+import { hookReceiptFilename, observeHookConfigurationHash } from "@agentxm/extension-kinds/hooks";
 import * as nodeFs from "node:fs";
 import * as nodePath from "node:path";
 import { afterEach, describe, expect, it } from "@effect/vitest";
@@ -8,8 +11,9 @@ import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing"
 import {
   computePackageContentHash,
   workspaceQuery,
+  verifyWorkspaceRead,
+  withLiveWorkspaceObservations,
   WorkspaceLocation,
-  hookReceiptFilename,
 } from "@agentxm/workspace-kernel/workspace-state";
 import {
   authoringWorkspaceLayer,
@@ -74,6 +78,81 @@ describe("hook fixture execution receipts", () => {
     );
     return { workspace, root };
   };
+
+  it.effect(
+    "equivalent Hook configuration hashes one byte stream and an edited value hashes a new stream",
+    () =>
+      Effect.gen(function* () {
+        const state = authoringWorkspaceLayer(arrange({}).workspace);
+        const original = { mode: "check", target: "src" };
+        const other = { target: "src", mode: "check" };
+        const expected = createHash("sha256")
+          .update('[["mode","check"],["target","src"]]')
+          .digest("hex");
+        const source = (values: typeof original) =>
+          JSON.stringify(Object.entries(values).sort(([a], [b]) => a.localeCompare(b)));
+        const spy = yield* Effect.acquireRelease(
+          Effect.sync(() => vi.spyOn(Hash.prototype, "update")),
+          (p) => Effect.sync(() => p.mockRestore()),
+        );
+        const framed = (values: typeof original) =>
+          spy.mock.calls.filter(([bytes]) => bytes === source(values)).length;
+        yield* workspaceQuery(
+          Effect.gen(function* () {
+            expect(
+              yield* Effect.all(
+                [observeHookConfigurationHash(original), observeHookConfigurationHash(other)],
+                { concurrency: 2 },
+              ),
+            ).toEqual([expected, expected]);
+            expect(framed(original)).toBe(1);
+            other.mode = "apply";
+            expect(yield* observeHookConfigurationHash(other)).not.toBe(expected);
+            expect(framed(other)).toBe(1);
+          }),
+        ).pipe(Effect.provide(state));
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "Hook review keeps the current and proposed values for each package until its input changes",
+    () =>
+      Effect.gen(function* () {
+        const { workspace, root: bundle } = arrange({});
+        const state = authoringWorkspaceLayer(workspace);
+        const stored = { message: "stored hook" };
+        const proposed = { message: "proposed hook" };
+        const spy = yield* Effect.acquireRelease(
+          Effect.sync(() => vi.spyOn(Hash.prototype, "update")),
+          (s) => Effect.sync(() => s.mockRestore()),
+        );
+        const count = (s: string) =>
+          spy.mock.calls.filter(([part]) => part === JSON.stringify([["message", s]])).length;
+        yield* Effect.gen(function* () {
+          const read = () => observeHookConfigurationHash(proposed, bundle, "proposed");
+          const first = yield* workspaceQuery(read());
+          // A proposal persisted unchanged has the same digest. Each independently
+          // selected value continues to belong to its proposed or configured reader.
+          expect(yield* verifyWorkspaceRead(observeHookConfigurationHash(proposed, bundle))).toBe(
+            first,
+          );
+          expect(count(proposed.message)).toBe(1);
+          const actual = yield* verifyWorkspaceRead(observeHookConfigurationHash(stored, bundle));
+          expect(actual).not.toBe(first);
+          expect(yield* withLiveWorkspaceObservations(read())).toBe(first);
+          expect(count(proposed.message)).toBe(1);
+          expect(count(stored.message)).toBe(1);
+          proposed.message = "updated proposal";
+          expect(yield* verifyWorkspaceRead(read())).not.toBe(first);
+          expect(count(proposed.message)).toBe(1);
+          // Neither reader selects the original proposal now. A fresh phase
+          // that selects it again must calculate it again.
+          proposed.message = "proposed hook";
+          expect(yield* verifyWorkspaceRead(read())).toBe(first);
+          expect(count(proposed.message)).toBe(2);
+        }).pipe(Effect.provide(state));
+      }).pipe(Effect.scoped),
+  );
 
   it.live("records the package's own content hash for a manifest with a byte-order mark", () => {
     const arranged = arrange({

@@ -196,7 +196,7 @@ const protectAndObserve = (
   target: string,
   closure: string | undefined,
   proposedEntry?: string,
-  expectedEntry?: ObservedNativeEntry,
+  expectedEntry?: Pick<ObservedNativeEntry, "address">,
 ) =>
   modifyTransactionLedger(context.ledger, (ledger) =>
     protectTransition(context, ledger, target, closure, { proposedEntry, expectedEntry }).pipe(
@@ -737,15 +737,15 @@ export const selectedWorkspaceEntryPath = (
     ? selected.address.entryPath
     : undefined;
 
-/** Reuse a mutation preparer's physical proposal for claim selection only. The real
- * holder always checks the current route and root authority after admission. */
+/** The transaction reopens the route under its claim and compares any supplied
+ * preimage. A false result leaves that check with the direct writer. */
 export const protectSelectedWorkspaceEntry = Effect.fnUntraced(function* (
   target: string,
   selected: SelectedWorkspaceEntry | undefined,
-  expectedEntry?: ObservedNativeEntry,
+  expectedEntry?: Pick<ObservedNativeEntry, "address">,
 ) {
   const current = yield* CurrentWorkspaceTransaction;
-  if (Option.isNone(current)) return;
+  if (Option.isNone(current)) return false;
   const context = current.value;
   const proposed = selectedWorkspaceEntryPath(context, target, selected);
   if (selected && expectedEntry && proposed === undefined)
@@ -761,6 +761,7 @@ export const protectSelectedWorkspaceEntry = Effect.fnUntraced(function* (
     proposed,
     expectedEntry,
   );
+  return true;
 });
 
 const currentFileGrant = ServiceMap.Reference<

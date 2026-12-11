@@ -1,6 +1,6 @@
 import { runWorkspaceTransaction } from "../../settlement/testing.js";
 
-import type { NativeEntryRemoval } from "../../locations/index.js";
+import { assertNativeMutationWithinRoots, type NativeEntryRemoval } from "../../locations/index.js";
 import { NativePlatformTest } from "../../locations/testing.js";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -158,6 +158,54 @@ describe("createSymlink", () => {
         expect(resolved).toBe(newTarget);
       }),
     ),
+  );
+
+  it.effect.each(["direct write", "transactional write", "unchanged link"] as const)(
+    "preserves a replacement symlink with the same literal on a %s",
+    (operation) =>
+      withNodeContext(
+        Effect.gen(function* () {
+          const original = path.join(tmpDir, "original");
+          const desired = path.join(tmpDir, "desired");
+          const link = path.join(tmpDir, "link");
+          fs.mkdirSync(original);
+          fs.mkdirSync(desired);
+          fs.symlinkSync("original", link);
+          const selected = yield* assertNativeMutationWithinRoots([tmpDir], link, "entry", tmpDir);
+          fs.renameSync(link, link + "-selected");
+          fs.symlinkSync("original", link);
+          const replacement = fs.lstatSync(link, { bigint: true });
+          expect(replacement.ino).not.toBe(fs.lstatSync(link + "-selected", { bigint: true }).ino);
+
+          const publish = createSymlink({
+            target: operation === "unchanged link" ? original : desired,
+            link: selected,
+          });
+          const write =
+            operation === "direct write"
+              ? publish
+              : runWorkspaceTransaction({
+                  claimDefaultTargets: false,
+                  transition: publish,
+                  validate: () => Effect.void,
+                }).pipe(
+                  Effect.provide(
+                    WorkspaceTransactionScopeTest({
+                      workspaceDir: path.join(tmpDir, ".axm"),
+                      settingsPath: path.join(tmpDir, "axm.json"),
+                      lockPath: path.join(tmpDir, "axm.lock"),
+                    }),
+                  ),
+                );
+          const result = yield* Effect.result(write);
+          expect(result).toMatchObject({
+            _tag: "Failure",
+            failure: { cause: "selected-entry-replaced" },
+          });
+          expect(fs.readlinkSync(link)).toBe("original");
+          expect(fs.lstatSync(link, { bigint: true }).ino).toBe(replacement.ino);
+        }),
+      ),
   );
 
   it.effect("replaces existing directory with symlink", () =>

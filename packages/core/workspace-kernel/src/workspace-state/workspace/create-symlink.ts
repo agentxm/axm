@@ -39,41 +39,47 @@ export const createSymlink = (opts: {
         (cause) => new SymlinkCreationError({ path: opts.target, step: "resolve-target", cause }),
       ),
     );
-    const link = typeof opts.link === "string" ? opts.link : opts.link.address.lexicalPath;
-    const current = yield* resolveObservedNativeEntry(link).pipe(
+    const selection = opts.link;
+    const link = typeof selection === "string" ? selection : selection.address.lexicalPath;
+    const inspect = resolveObservedNativeEntry(link).pipe(
       Effect.mapError(
         (cause) => new SymlinkCreationError({ path: link, step: "resolve-target", cause }),
       ),
+      Effect.filterOrFail(
+        (current) => typeof selection === "string" || sameObservedNativeEntry(selection, current),
+        () =>
+          new SymlinkCreationError({
+            path: link,
+            step: "resolve-target",
+            cause: "selected-entry-replaced",
+          }),
+      ),
     );
-    if (typeof opts.link !== "string" && !sameObservedNativeEntry(opts.link, current))
-      return yield* new SymlinkCreationError({
-        path: link,
-        step: "resolve-target",
-        cause: "selected-entry-replaced",
-      });
+    const proposal =
+      typeof selection !== "string" && (yield* matchesRootPort(selection))
+        ? { fs, path: p, address: selection.address }
+        : undefined;
+    const current = proposal ?? (yield* inspect);
     const linkAddress = current.address;
     const resolvedLink = linkAddress.entryPath;
 
-    // Self-reference detection: skip if both resolve to the same location
-    if (resolvedTarget === resolvedLink) {
-      return "skipped" as const;
+    const existingResult =
+      resolvedTarget === resolvedLink
+        ? "skipped"
+        : yield* decideFromAddress(p, resolvedLink, linkAddress, resolvedTarget);
+    if (existingResult === "skipped" || existingResult === "no-op") {
+      if (proposal) yield* inspect;
+      return existingResult;
     }
 
-    // Compute relative path from resolved parent dirs
     const resolvedLinkParent = p.dirname(resolvedLink);
     const relTarget = p.relative(resolvedLinkParent, resolvedTarget);
-
-    const existingResult = yield* decideFromAddress(p, resolvedLink, linkAddress, resolvedTarget);
-    if (existingResult === "no-op") return "no-op" as const;
     const linkParent = p.dirname(link);
     yield* protectCreatedAncestors(fs, p, linkParent);
-    // Only a bounded publisher can nominate this claim. A plain path or a
-    // different filesystem uses the transaction's own authorization first.
-    const proposal =
-      typeof opts.link !== "string" && (yield* matchesRootPort(opts.link))
-        ? { fs, path: p, address: opts.link.address }
-        : undefined;
-    yield* protectSelectedWorkspaceEntry(link, proposal, current);
+    // A matching transaction compares the selected entry after it acquires the
+    // claim. A direct publisher must perform that same check before its write.
+    const protectedEntry = yield* protectSelectedWorkspaceEntry(link, proposal, current);
+    if (proposal && !protectedEntry) yield* inspect;
 
     // Native mutations can finish after interruption. Record their postimage
     // before allowing interruption to start rollback.

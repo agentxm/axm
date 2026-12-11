@@ -424,3 +424,26 @@ the full campaign above, native metadata calls in the two healthy adoptions
 changed from 323 to 354 (disabled) and 423 to 450 (enabled). The corresponding
 refusal changed from 352 to 417 and completed rollback. The all-operation count
 still comes from the 350-case recording above. [Rollback and directory evidence](transactions.md#healthy-adoption-and-competing-ownership).
+
+### Full source checkpoint after the adoption fix
+
+All 350 source CLI scenarios matched their expected outcomes on clean revision
+`17dc4c28bbc9a2ceee219cdab41865fec26a19ac`. The source digest was
+`9f6801ebc51a396d12c65fbd838a6b7abbf559b6de18569bb4d365ef8336c551`
+before and after the run. It covered 158 command nodes and 240 registered
+modes. A second consumer made 7,367 equivalent requests across 26 reader
+methods in 260 scenarios. Every answer matched, with zero additional observed
+filesystem, parser, hash or provider work.
+
+The independent recorder counted 80,395 first-consumer operations. Of those,
+12,184 repeats in 177 scenarios still need removal or a demonstrated reason
+to recur. They comprise 12,178 metadata operations and six hashes. The six
+hashes came from the forward directory move in the three adoption fixtures.
+The separate directory and payload read ledger had 6,316 observations on
+repeatedly read targets, with six open explanations. Two are Skill directory
+listings in healthy adoption and four are reads during the refusal and
+rollback. Both healthy adoptions and the refusal satisfied their filesystem
+and process assertions. The final gate still requires same-revision compiled
+CLI and direct feature receipts as well as reconciliation of these repeats.
+[Ordinary entry points](../../workspace-observation-routes.ts) and
+[work-count verification](../../workspace-observation-evidence.ts).

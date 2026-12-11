@@ -14,6 +14,10 @@ AGENTS.md, CLAUDE.md, and SKILL.md instructions stay brief and scoped.
   types, and colocated tests; dependencies cross only declared public package
   entries. Package placement, exports, and dependency direction satisfy the
   repository's architecture checks.
+- Design each CLI operation assuming other processes leave the files it reads
+  or writes unchanged for the duration of that operation. See the
+  [workspace mutation boundary](docs/architecture/workspace/execution.md#mutation-boundary)
+  for preview, apply, and rollback.
 - Use the `testing` skill when choosing, writing, reviewing, removing, or
   optimizing tests. For a pruning review, pair it with the installed SDLC guide
   `axm knowledge concepts get '@craigsmitham/knowledge/sdlc#testing/pruning-a-test-suite'`.

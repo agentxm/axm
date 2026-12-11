@@ -191,6 +191,13 @@ provenance; this boundary adds no release signature or attestation verifier.
 
 ## Mutation boundary
 
+During one CLI operation, AXM assumes other processes leave the filesystem
+entries it reads or writes unchanged, including directory entries and symlinks.
+A preview and a later apply are separate operations. Files can change between
+them, so apply validates the selected inputs and destinations under the lock.
+AXM's own writes can also invalidate earlier observations. If a later step
+fails, the transaction owns rollback of the changes made by that closure.
+
 Application takes one atomic process lock for the selected AXM workspace
 scope. AXM refreshes the lock while its owner runs and a later mutation
 reclaims it after abrupt process death.
@@ -227,9 +234,9 @@ environment-selected home paths cannot substitute for account identity.
 Coordination excludes separate accounts, hosts, or containers
 without that shared namespace, and does not detect historical claims by
 sequential, otherwise undiscoverable owners. Existing bounded workspace-root
-authority checks still apply. Editors, agents, and other filesystem writers do
-not participate, so preimage validation and foreign-change-preserving
-restoration remain necessary.
+authority checks still apply. These locks coordinate AXM processes. If AXM
+observes a conflict with another writer, the validation and restoration rules
+below govern the outcome.
 
 Under the lock, AXM revalidates every material authoritative input and target
 preimage used by the plan. A stale plan performs no writes, and `--force` cannot

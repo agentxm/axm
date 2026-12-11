@@ -177,6 +177,52 @@ describe("native region withdrawal receipts", () => {
       }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 
+  it.effect("a native edit during receipt selection survives managed-region withdrawal", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+      const target = path.join(root, "AGENTS.md");
+      const store = path.join(root, ".axm", "projection-containers.json");
+      const foreign = "# Independent instruction edit\n";
+      yield* fs.writeFileString(target, "# Original instructions\n");
+      let armed = false, changed = false;
+      const port: FileSystem.FileSystem = {
+        ...fs,
+        readFileString: (file, encoding) =>
+          fs.readFileString(file, encoding).pipe(Effect.tap(() => Effect.gen(function* () {
+            if (armed && !changed && file === store) {
+              changed = true;
+              yield* fs.writeFileString(target, foreign);
+            }
+          }))),
+      };
+      const authority = NativeWriteAuthorityLive.pipe(
+        Layer.provide(Layer.merge(WorkspaceReadTest({baseDir:root}), WorkspaceFileWriteLocksLive)),
+      );
+      const run = Effect.gen(function* () {
+        yield* reconcileNativeManagedRegion(regionArgs(root, "rules", "rule body"));
+        yield* reconcileNativeManagedRegion(regionArgs(root, "knowledge", "knowledge body"));
+        const before = yield* fs.readFileString(store);
+        armed = true;
+        const result = yield* runWorkspaceTransaction({
+          claimDefaultTargets:false,
+          transition:reconcileNativeManagedRegion(regionArgs(root,"rules","")),
+          validate:()=>Effect.void,
+        }).pipe(Effect.result);
+        expect(changed).toBe(true);
+        expect(result._tag).toBe("Failure");
+        expect(yield* fs.readFileString(target)).toBe(foreign);
+        expect(yield* fs.readFileString(store)).toBe(before);
+      });
+      yield* run.pipe(
+        Effect.provide(authority),
+        Effect.provide(WorkspaceTransactionScopeTest({workspaceDir:path.join(root,".axm"),settingsPath:path.join(root,"axm.json"),lockPath:path.join(root,"axm.lock")})),
+        Effect.provideService(FileSystem.FileSystem,port),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
   it.effect("keeps another region's receipts when one region withdraws", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

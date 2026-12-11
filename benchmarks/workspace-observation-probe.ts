@@ -262,6 +262,7 @@ const firstContext = (): FirstWorkContext | undefined => {
     validation = false,
     rollback = false;
   let snapshot: string | undefined, snapshotEntry: string | undefined;
+  let restoration: string | undefined;
   let snapshotStage: FirstWorkContext["snapshotStage"];
   let journalEntry: string | undefined;
   let skillDestination: string | undefined;
@@ -314,6 +315,8 @@ const firstContext = (): FirstWorkContext | undefined => {
       rollback = true;
       snapshotStage ??= "capture";
     }
+    if (span.name === "axm.rollback.restore" || span.name === "axm.rollback.verify")
+      restoration ??= span.spanId;
     if (span.name === "axm.publish.confirm-rollback-copy") snapshotStage ??= "copied";
     if (span.name === "axm.publish.recheck-existing-claim") snapshotStage ??= "recheck";
     if (span.name === "axm.publish.capture-ancestor-route") snapshotStage ??= "ancestors";
@@ -559,6 +562,7 @@ const firstContext = (): FirstWorkContext | undefined => {
     acceptedWriter: documentUse && acceptedWriter?.spanId,
     snapshot,
     snapshotEntry,
+    restoration,
     snapshotStage,
     copiedEntry:
       snapshotStage === "copied" && snapshot ? savedSnapshots.get(snapshot)?.entry : undefined,
@@ -623,6 +627,15 @@ type RecordedSpan = {
   readonly workspaceEntry?: string | undefined;
 };
 type NativeRead = {
+  rollbackInode?: string;
+  rollbackBackup?: {
+    snapshot: string;
+    root: string;
+    operand: string;
+    inode: string;
+    answer: string;
+    donor: string;
+  };
   extractedDirectory?: { readonly root: string; readonly state: "empty" | "written" };
   listedPublishedSkill?: string;
   readonly treeOperand?: string;
@@ -643,6 +656,32 @@ type NativeRead = {
   readonly spans: ReadonlyArray<RecordedSpan>;
   readonly scope: ReturnType<typeof currentScope>;
   readonly stack: ReadonlyArray<string>;
+};
+// A completed journal copy binds its private backup to its admitted workspace root.
+const copiedTrees = new Map<string, { snapshot: string; root: string }>();
+const rollbackStatuses = new Map<string, string>();
+const comparedReads = new Map<string, NativeRead>();
+const rollbackKey = (span: string, operand: string) => JSON.stringify([span, operand]);
+const copyMember = (absolute: string) => {
+  if (!absolute.includes(".snap") || !copiedTrees.size) return undefined;
+  let root = absolute;
+  while (root !== path.dirname(root)) {
+    const copy = copiedTrees.get(root);
+    if (copy) return { ...copy, operand: path.join(copy.root, path.relative(root, absolute)) };
+    root = path.dirname(root);
+  }
+  return undefined;
+};
+const rollbackAnswer = (operation: string, value: unknown) => {
+  if (operation === "readFile" && (typeof value === "string" || value instanceof Uint8Array))
+    return firstWork.identity(value);
+  if (
+    operation === "readdir" &&
+    Array.isArray(value) &&
+    value.every((name) => typeof name === "string")
+  )
+    return firstWork.identity(JSON.stringify([...value].sort()));
+  return undefined;
 };
 const documentReads: NativeRead[] = [];
 const workspaceReads: NativeRead[] = [];
@@ -938,6 +977,24 @@ const record = (operation: string, target: unknown, flags: unknown) => {
           )
             event.listedPublishedSkill = published;
         }
+        const rollback = spans.find(
+          (s) =>
+            s.name === "axm.publish.snapshot" ||
+            s.name === "axm.rollback.restore" ||
+            s.name === "axm.rollback.verify",
+        );
+        if (rollback && event.holder && error == null) {
+          const key = rollbackKey(rollback.spanId, absolute);
+          const inode = rollbackStatuses.get(key);
+          const answer = rollbackAnswer(primitive, value);
+          rollbackStatuses.delete(key);
+          if (inode && answer) {
+            event.rollbackInode = inode;
+            event.answer = answer;
+            if (rollback.name === "axm.rollback.verify")
+              comparedReads.set(rollbackKey(rollback.spanId, name), event);
+          }
+        }
         if (corpus && (typeof value === "string" || value instanceof Uint8Array))
           event.answer = hash("sha256", value, "hex");
         return event.ordinal;
@@ -984,12 +1041,13 @@ const recording = <Port extends (...args: never[]) => unknown>(
           : undefined;
       const claimTable =
         primitive === "readFile" && typeof filePath === "string" && claimGrants.isTable(filePath);
+      const backup = !name && typeof filePath === "string" ? copyMember(filePath) : undefined;
       const at =
-        (name !== undefined || claimTable) &&
+        (name !== undefined || claimTable || backup) &&
         (metadata || primitive === "readFile" || primitive === "readdir")
           ? firstContext()
           : undefined;
-      if (!at || (name === undefined && !(claimTable && at.claimStage === "acquire")))
+      if (!at || (name === undefined && !backup && !(claimTable && at.claimStage === "acquire")))
         return Reflect.apply(target, receiver, args);
       const argument = args[1];
       const option =
@@ -1056,6 +1114,39 @@ const recording = <Port extends (...args: never[]) => unknown>(
           )
             heldClaims.add(at.claimOperation);
           return;
+        }
+        const pass = at.restoration ?? (at.snapshotStage === "capture" ? at.snapshot : undefined);
+        if (at.holder && pass && absolute && error == null) {
+          const key = rollbackKey(pass, absolute);
+          if (primitive === "lstat" && value && typeof value === "object") {
+            const fields = ["dev", "ino", "birthtimeMs", "mode"].map((field) =>
+              Reflect.get(value, field),
+            );
+            if (
+              fields.every((field) => typeof field === "bigint" || typeof field === "number") &&
+              String(fields[1]) !== "0"
+            )
+              rollbackStatuses.set(key, firstWork.identity(fields.map(String).join("/")));
+          } else if (backup) {
+            const live = comparedReads.get(rollbackKey(pass, backup.operand));
+            const inode = rollbackStatuses.get(key);
+            const answer = rollbackAnswer(primitive, value);
+            if (
+              live &&
+              inode &&
+              answer &&
+              live.operation.replace(/^promises\./u, "").replace(/Sync$/u, "") === primitive
+            ) {
+              live.rollbackBackup = {
+                ...backup,
+                inode,
+                answer,
+                donor: firstWork.identity(absolute),
+              };
+              comparedReads.delete(rollbackKey(pass, backup.operand));
+              rollbackStatuses.delete(key);
+            }
+          }
         }
         if (name === undefined) return;
         const ordinal = onRead?.(value, error);
@@ -1613,6 +1704,8 @@ fs.cp = new Proxy(fs.cp, {
           destination?.kind === sourceEntry.kind &&
           backupEntry(source)?.version === sourceEntry.version
         ) {
+          if (destination.kind === "directory" && entry === materialName(source))
+            copiedTrees.set(path.resolve(to), { snapshot, root: entry });
           rollbackDonors.set(path.resolve(to), { entry, version: destination.version });
           savedSnapshots.set(snapshot, {
             entry,

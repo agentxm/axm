@@ -830,3 +830,94 @@ it("requires an empty private allocation and its observed writes before quota an
     reconcileReads([empty, { ...measured, outcome: "failure" as const }]).at(-1)?.unexplained,
   ).toBe(true);
 });
+
+it.each(["readFile", "promises.readdir"])(
+  "requires the restored inode, real inverse rename and independent backup operand for %s",
+  (operation) => {
+    const root = "<workspace>/acquired",
+      authored = "<workspace>/authored",
+      target = root + "/part";
+    const pass = (name: string) => [{ name, spanId: name }];
+    const ordinary = {
+      operation,
+      target,
+      holder: true,
+      outcome: "present" as const,
+      answer: "material",
+      rollbackInode: "original",
+      mutation: 2,
+    };
+    const capture = {
+      ...ordinary,
+      sequence: 0,
+      unit: "unit",
+      closure: "unit",
+      spans: pass("axm.publish.snapshot"),
+    };
+    const restore = { ...ordinary, sequence: 2, spans: pass("axm.rollback.restore") };
+    const backup = {
+      snapshot: "axm.publish.snapshot",
+      root,
+      operand: target,
+      inode: "separate",
+      answer: "material",
+      donor: "private-copy-and-relative-name",
+    };
+    const verify = {
+      ...ordinary,
+      sequence: 2,
+      spans: pass("axm.rollback.verify"),
+      rollbackBackup: backup,
+    };
+    const forward = {
+      operation: "rename",
+      targets: [root, authored],
+      unit: "unit",
+      closure: "unit",
+    };
+    const inverse = { operation: "rename", targets: [authored, root] };
+    const writes = [forward, inverse];
+    const proven = (
+      reads: Parameters<typeof reconcileReads>[0],
+      mutations: Parameters<typeof reconcileReads>[1] = writes,
+    ) => {
+      const row = reconcileReads(reads, mutations).at(-1);
+      return (
+        row?.cause === "compared restored entry with its independent journal copy" &&
+        !row.unexplained
+      );
+    };
+    expect(proven([capture, restore, verify])).toBe(true);
+    expect(proven([capture, restore, verify, verify])).toBe(false);
+    for (const alteration of [
+      { root: root + "-neighbor" },
+      { snapshot: "other" },
+      { operand: target + "-neighbor" },
+      { inode: "original" },
+      { answer: "different" },
+      { donor: "" },
+    ])
+      expect(
+        proven([capture, restore, { ...verify, rollbackBackup: { ...backup, ...alteration } }]),
+      ).toBe(false);
+    expect(
+      reconcileReads([capture, restore, { ...verify, rollbackBackup: undefined }], writes).at(-1)
+        ?.unexplained,
+    ).toBe(true);
+    expect(proven([capture, { ...restore, rollbackInode: "replaced" }, verify])).toBe(false);
+    expect(proven([capture, { ...restore, holder: false }, verify])).toBe(false);
+    expect(proven([capture, { ...restore, mutation: 1 }, verify])).toBe(false);
+    expect(proven([restore, verify])).toBe(false);
+    expect(proven([capture, verify])).toBe(false);
+    expect(proven([capture, restore, verify], [forward])).toBe(false);
+    expect(
+      proven(
+        [capture, restore, verify],
+        [forward, { ...inverse, targets: [authored + "-neighbor", root] }],
+      ),
+    ).toBe(false);
+    expect(proven([capture, restore, verify], [{ ...forward, closure: "other" }, inverse])).toBe(
+      false,
+    );
+  },
+);

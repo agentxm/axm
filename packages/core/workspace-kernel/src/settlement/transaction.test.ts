@@ -299,6 +299,81 @@ describe("runWorkspaceTransaction", () => {
     ),
   );
 
+  it.effect.each(["same-byte child replacement", "corrupted backup"] as const)(
+    "rollback independently detects a %s after returning the directory by rename",
+    (change) =>
+      withContext(
+        Effect.gen(function* () {
+          const host = yield* FileSystem.FileSystem;
+          const source = nodeFs.realpathSync(canonicalPath);
+          const authored = nodePath.join(nodeFs.realpathSync(tempDir), "authored");
+          const file = nodePath.join(source, "content.txt");
+          const rootId = nodeFs.lstatSync(source).ino,
+            childId = nodeFs.lstatSync(file).ino;
+          let donor: string | undefined,
+            challenged = false;
+          const port = FileSystem.make({
+            ...host,
+            copy: (from, to, options) =>
+              host.copy(from, to, options).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    if (from === source && to.endsWith(".snap"))
+                      donor = nodePath.join(to, "content.txt");
+                  }),
+                ),
+              ),
+            rename: (from, to) =>
+              host.rename(from, to).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    if (from !== authored || to !== source) return;
+                    if (!donor) throw new Error("Expected the completed original directory copy");
+                    challenged = true;
+                    if (change === "same-byte child replacement") {
+                      const replacement = nodePath.join(tempDir, "replacement");
+                      nodeFs.writeFileSync(replacement, nodeFs.readFileSync(file));
+                      nodeFs.renameSync(replacement, file);
+                    } else nodeFs.writeFileSync(donor, "edited\n");
+                  }),
+                ),
+              ),
+          });
+          const failure = yield* runWorkspaceTransaction({
+            workspaceDir,
+            targets: [source, authored],
+            transition: moveWorkspaceDirectory(source, authored).pipe(
+              Effect.andThen(Effect.fail("refused")),
+            ),
+            validate: () => Effect.void,
+          }).pipe(Effect.provideService(FileSystem.FileSystem, port), Effect.flip);
+          if (!(failure instanceof WorkspaceRestorationIncomplete))
+            return expect.unreachable(
+              "The failed directory recovery must retain its independent backup",
+            );
+          try {
+            expect(challenged).toBe(true);
+            expect(failure.restorationCause).toMatchObject({
+              step: change === "corrupted backup" ? "verify" : "foreign-change",
+            });
+            expect(failure.retained).toContain(
+              nodePath.relative(nodeFs.realpathSync(tempDir), source),
+            );
+            expect(nodeFs.lstatSync(source).ino).toBe(rootId);
+            expect(nodeFs.lstatSync(file).ino === childId).toBe(change === "corrupted backup");
+            expect(nodeFs.readFileSync(file, "utf8")).toBe("before\n");
+            expect(donor && nodeFs.readFileSync(donor, "utf8")).toBe(
+              change === "corrupted backup" ? "edited\n" : "before\n",
+            );
+            expect(nodeFs.existsSync(authored)).toBe(false);
+          } finally {
+            if (failure.snapshotDir)
+              nodeFs.rmSync(failure.snapshotDir, { recursive: true, force: true });
+          }
+        }),
+      ),
+  );
+
   it.effect.each(["closure", "transaction"] as const)(
     "a later %s failure returns the original moved directory and restores both documents",
     (boundary) =>

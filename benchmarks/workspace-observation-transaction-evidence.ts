@@ -539,6 +539,13 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
           ...all,
         ),
       ),
+      ...["same-byte child replacement", "corrupted backup"].map((change) =>
+        checks(
+          kernel("settlement/transaction.test.ts"),
+          "rollback independently detects a " + change + " after returning the directory by rename",
+          ...all,
+        ),
+      ),
       checks(
         kernel("settlement/transaction.test.ts"),
         "recording a nested publication reads its ancestors without opening an unrelated sibling",

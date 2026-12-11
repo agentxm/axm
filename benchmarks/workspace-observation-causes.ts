@@ -48,6 +48,17 @@ export const nativeRead = Schema.Struct({
   sequence: Schema.optional(Schema.Int),
   ordinal: Schema.optional(Schema.Int),
   answer: Schema.optional(Schema.String),
+  rollbackInode: Schema.optional(Schema.String),
+  rollbackBackup: Schema.optional(
+    Schema.Struct({
+      snapshot: Schema.String,
+      root: Schema.String,
+      operand: Schema.String,
+      inode: Schema.String,
+      answer: Schema.String,
+      donor: Schema.String,
+    }),
+  ),
   completedHookChildren: Schema.optional(Schema.Int),
   verifiedFileLock: Schema.optional(Schema.Boolean),
 });
@@ -583,6 +594,82 @@ const configuredReaderReadback = (
   return { cause: verify, identity: [verify, id, readback.target, event.mutation] };
 };
 
+/** A rename returns a directory to its original inode. Its journal copy is a different tree.
+ * Join a live identity check and a later equal read from the actual copied relative operand. */
+const restoredBackupComparison = (
+  event: NativeRead,
+  index: number,
+  events: readonly NativeRead[],
+  writes: readonly NativeMutation[],
+) => {
+  const backup = event.rollbackBackup;
+  if (
+    !backup ||
+    !backup.donor ||
+    !event.rollbackInode ||
+    !backup.inode ||
+    event.rollbackInode === backup.inode ||
+    !event.holder ||
+    event.outcome !== "present" ||
+    !event.answer ||
+    event.answer !== backup.answer ||
+    backup.operand !== event.target ||
+    !(event.target === backup.root || event.target.startsWith(backup.root + "/")) ||
+    !event.spans.some((s) => s.name === "axm.rollback.verify")
+  )
+    return undefined;
+  const sameRead = (prior: NativeRead) =>
+    prior.holder &&
+    prior.outcome === "present" &&
+    prior.target === event.target &&
+    prior.operation === event.operation &&
+    prior.rollbackInode === event.rollbackInode &&
+    prior.answer === event.answer;
+  const before = events.slice(0, index);
+  const capture = before.find(
+    (prior) =>
+      sameRead(prior) &&
+      prior.unit &&
+      prior.closure &&
+      prior.spans.some((s) => s.name === "axm.publish.snapshot" && s.spanId === backup.snapshot),
+  );
+  const restored = before
+    .reverse()
+    .find((prior) => sameRead(prior) && prior.spans.some((s) => s.name === "axm.rollback.restore"));
+  if (
+    !capture ||
+    !restored ||
+    capture.sequence === undefined ||
+    restored.sequence === undefined ||
+    event.sequence === undefined ||
+    event.mutation === undefined ||
+    restored.sequence > event.sequence ||
+    restored.mutation !== event.mutation
+  )
+    return undefined;
+  const renames = writes
+    .slice(capture.sequence, restored.sequence)
+    .filter((change) => change.operation === "rename" && change.targets.includes(backup.root));
+  const [forward, reverse] = renames;
+  if (
+    renames.length !== 2 ||
+    !forward ||
+    !reverse ||
+    forward.unit !== capture.unit ||
+    forward.closure !== capture.closure ||
+    forward.targets[0] !== backup.root ||
+    !forward.targets[1] ||
+    forward.targets[1] === backup.root ||
+    reverse.targets[0] !== forward.targets[1] ||
+    reverse.targets[1] !== backup.root
+  )
+    return undefined;
+  return {
+    cause: "compared restored entry with its independent journal copy",
+    identity: ["restored journal copy", backup.snapshot, backup.donor],
+  };
+};
+
 export const reconcileReads = (
   events: ReadonlyArray<NativeRead>,
   mutations: ReadonlyArray<NativeMutation> = [],
@@ -948,6 +1035,7 @@ export const reconcileReads = (
             identity: ["created directory journal", directory.spanId],
           }
         : undefined) ??
+      restoredBackupComparison(event, index, events, mutations) ??
       temporaryReads.get(event) ??
       preparedArchiveDirectory(event) ??
       placement ??

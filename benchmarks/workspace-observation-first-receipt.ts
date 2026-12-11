@@ -56,6 +56,7 @@ export const FirstWorkContext = Schema.Struct({
   claimOperation: Schema.optional(Schema.String),
   claimSubject: Schema.optional(Schema.String),
   snapshot: Schema.optional(Schema.String),
+  restoration: Schema.optional(Schema.String),
   snapshotEntry: Schema.optional(Schema.String),
   snapshotClaim: Schema.optional(Schema.String),
   snapshotStage: Schema.optional(

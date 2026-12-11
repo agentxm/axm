@@ -474,3 +474,9 @@ existing write boundary. To reproduce the counts, run `axm:check:workspace-route
 with `AXM_WORKSPACE_ROUTE_SCENARIOS` set to the four fixture IDs above, then
 sum `operands` for paths beginning with `<workspace>/` in each `filesystem.json`.
 [Native recorder](../../workspace-observation-probe.ts).
+
+### Comparing a returned directory with its journal copy
+
+The refused enabled adoption at base `83b17e756` returned its acquired directory by inverse rename. Of 60 observed workspace reads, two later directory listings and two file reads compared the restored tree with its independent journal copy. For each operand the source campaign observed the original inode and answer at capture and after the inverse rename. During final verification it observed the same answer at the matching relative path under the completed backup copy, on a different inode. All four reads are explained. Withholding the backup observations from that same receipt leaves four unexplained reads. Reproduce with `AXM_WORKSPACE_ROUTE_SCENARIOS=installed/adopt-enabled-native-refusal` and the `axm:check:workspace-routes` target.
+
+The transaction controls replace a child with a same-byte file or change only the backup immediately after the inverse rename. The first reports a foreign change. The second reports failed verification. Both retain the original directory and recovery evidence. This distinguishes the original inode check from the separate comparison against backup bytes. [Transaction controls](../../../packages/core/workspace-kernel/src/settlement/transaction.test.ts) and [receipt controls](../../../scripts/workspace-observation-causes.test.ts).

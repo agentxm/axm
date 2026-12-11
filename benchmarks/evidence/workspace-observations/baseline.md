@@ -399,5 +399,16 @@ when replaying these same 350 native recordings. All 80,383 underlying
 operations were retained. The only changes were two checks before retirement
 in MCP creation and two in Hook removal. **12,208 first-work repeats remain
 unexplained**, including 12,205 metadata operations and three hashes. The
-three unexplained directory reads and the failed adoption outcome remain
-open. [Receipt retirement controls](transactions.md#receipt-retirement-before-quarantine).
+three unexplained directory reads and the failed adoption outcome were also
+open at that revision. [Receipt retirement controls](transactions.md#receipt-retirement-before-quarantine).
+
+The subsequent source run at `67ba76ff8` exercised the three adoption paths and
+a warm single-Skill restore. All four matched their expected outcomes. The
+foreign-link refusal restored the acquired directory's original inode and bytes.
+Healthy enabled adoption went from four listings of the Skill directory before
+publication to three, and performed one fresh listing after publication. The
+transaction's reversible move also added preimage verification. Compared with
+the full campaign above, native metadata calls in the two healthy adoptions
+changed from 323 to 354 (disabled) and 423 to 450 (enabled). The corresponding
+refusal changed from 352 to 417 and completed rollback. The all-operation count
+still comes from the 350-case recording above. [Rollback and directory evidence](transactions.md#healthy-adoption-and-competing-ownership).

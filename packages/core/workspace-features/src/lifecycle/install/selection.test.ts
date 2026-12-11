@@ -28,6 +28,7 @@ import {
   InstallSelectionUnavailable,
   OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
+import { HttpArtifactSnapshotSchema } from "@agentxm/extension-model/unstable/sources/http-artifact";
 import { selectAcrossSourceTypes, selectInstallRefs } from "./selection.js";
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 
@@ -186,7 +187,7 @@ describe("install source selection", () => {
     }),
   );
 
-  it.effect("selects exact Git and local paths independently of duplicate display names", () =>
+  it.effect("selects exact external Skill paths independently of duplicate display names", () =>
     Effect.gen(function* () {
       const base = skill("review", Option.none());
       const git = {
@@ -210,12 +211,32 @@ describe("install source selection", () => {
         sourceRelativePath: "local/review",
       } satisfies SkillExtensionRef;
       const other = { ...local, sourceRelativePath: "other/review" };
-      const selected = yield* selectInstallRefs([git, other, local], {
+      const url = new URL("https://downloads.example/skills.zip");
+      const archive = {
+        ...localRef("review"),
         type: "skill",
-        selectors: ["git/review", "local/review"],
+        skill: base.skill,
+        refType: "http",
+        source: { type: "http", url, kind: "archive" },
+        sourcePath: "archive/review",
+        portable: true,
+        snapshot: Schema.decodeUnknownSync(HttpArtifactSnapshotSchema)({
+          format: "zip",
+          url: url.href,
+          digest: `sha256:${"a".repeat(64)}`,
+        }),
+      } satisfies SkillExtensionRef;
+      const release = {
+        ...registryRef("review"),
+        type: "skill",
+        skill: base.skill,
+      } satisfies SkillExtensionRef;
+      const selected = yield* selectInstallRefs([git, other, release, archive, local], {
+        type: "skill",
+        selectors: ["git/review", "local/review", "archive/review"],
         ...unattended,
       }).pipe(neverPrompts("Exact paths must not prompt"));
-      expect(selected).toEqual([git, local]);
+      expect(selected).toEqual([git, archive, local]);
     }),
   );
 

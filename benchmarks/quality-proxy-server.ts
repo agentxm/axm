@@ -1,3 +1,6 @@
+import * as Effect from "effect/Effect";
+import * as HttpClient from "effect/http/HttpClient";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
@@ -33,10 +36,20 @@ export async function startQualityController() {
   };
   try {
     for (let i = 0; i < 100 && processHandle.exitCode === null; i++) {
-      const response = await fetch(api + "/version", { signal: AbortSignal.timeout(200) }).catch(
-        () => undefined,
+      const ready = await Effect.runPromise(
+        Effect.gen(function* () {
+          const http = yield* HttpClient.HttpClient;
+          const response = yield* http.get(api + "/version");
+          yield* response.text;
+          return response.status === 200;
+        }).pipe(
+          Effect.scoped,
+          Effect.timeout("200 millis"),
+          Effect.catch(() => Effect.succeed(false)),
+          Effect.provide(FetchHttpClient.layer),
+        ),
       );
-      if (response?.ok) return { api, close };
+      if (ready) return { api, close };
       await delay(50);
     }
     throw new Error("Timed out starting the pinned Toxiproxy server");

@@ -101,7 +101,11 @@ await Effect.runPromise(
             const file = path.join(dir, "walks.json");
             const result = yield* runObservedProcess({
               executable: path.join(source.root, "apps/cli/src/main.ts"),
-              prefix: [process.execPath, "--conditions=axm-source", ...(profile ? ["--preload", probe] : [])],
+              prefix: [
+                process.execPath,
+                "--conditions=axm-source",
+                ...(profile ? ["--preload", probe] : []),
+              ],
               args: [...args, "--json", "--quiet", "--non-interactive"],
               cwd: workspace,
               measureRss: false,
@@ -168,7 +172,12 @@ await Effect.runPromise(
                 source.name === "candidate" &&
                 (result.walks.unlocked !== entry.walks[0] || result.walks.locked !== entry.walks[1])
               )
-                throw new Error("Unexpected instruction walks for " + entry.name + ": " + JSON.stringify(result.walks));
+                throw new Error(
+                  "Unexpected instruction walks for " +
+                    entry.name +
+                    ": " +
+                    JSON.stringify(result.walks),
+                );
               measured.push({
                 width,
                 source: source.name,

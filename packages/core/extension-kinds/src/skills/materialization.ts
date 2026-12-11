@@ -491,6 +491,7 @@ export const ensureSkillAgentArtifact = (args: SkillAgentArtifactArgs) =>
     };
     const recordDirectories = yield* prepareNativeParentDirectories(authority, {
       ...parentTarget,
+      ...(destination.address.kind === "absent" ? {} : { occupied: destination.address }),
       eligible: args.nativeInsertionEligible,
     });
     yield* createSymlink({ target: source, link: destination }).pipe(

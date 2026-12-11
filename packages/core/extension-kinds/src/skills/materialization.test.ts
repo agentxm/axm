@@ -429,18 +429,21 @@ describe("Skill native materialization", () => {
       ),
   );
 
-  it.effect(
-    "a direct Skill writer refuses a workspace marker introduced while reading the selected canonical source",
-    () =>
+  it.effect.each(["absent", "occupied"] as const)(
+    "a direct writer refuses a marker introduced while selecting the source of an %s Skill",
+    (entry) =>
       Effect.gen(function* () {
         const { fs, path, source, target, args } = yield* fixture;
         yield* fs.makeDirectory(args.targetDir, { recursive: true });
-        const marker = path.join(path.dirname(args.targetDir), "axm.json");
+        const previous = path.join(args.baseDir, "previous-source");
+        if (entry === "occupied") yield* fs.symlink(previous, target);
+        const marker = path.join(args.targetDir, "axm.json");
         const { readNativeEntry } = yield* skillPlacementSource(source, 2, args.nativeRoots);
         if (!readNativeEntry) return yield* Effect.die("Expected native source reader");
         let replacements = 0;
         const result = yield* ensureSkillAgentArtifact({
           ...args,
+          previousCanonicalSkillSrcPaths: [previous],
           readNativeEntry: (file) =>
             readNativeEntry(file).pipe(
               Effect.tap(() =>
@@ -457,7 +460,7 @@ describe("Skill native materialization", () => {
             NativeWriteAuthorityLive.pipe(
               Layer.provide(
                 Layer.merge(
-                  WorkspaceReadTest({ baseDir: args.baseDir }),
+                  WorkspaceReadTest({ baseDir: yield* fs.realPath(args.baseDir) }),
                   WorkspaceFileWriteLocksLive,
                 ),
               ),
@@ -476,7 +479,8 @@ describe("Skill native materialization", () => {
             },
           },
         });
-        expect(yield* fs.exists(target)).toBe(false);
+        if (entry === "occupied") expect(yield* fs.readLink(target)).toBe(previous);
+        else expect(yield* fs.exists(target)).toBe(false);
         expect(yield* fs.readFileString(marker)).toBe("{}");
       }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );

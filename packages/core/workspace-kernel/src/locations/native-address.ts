@@ -5,7 +5,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
-import { readNativeDirectoryNames } from "./directory-listings.js";
 import { hasForeignMarkerOnRoute } from "./workspace-markers.js";
 import {
   nativeEntryIdentity,
@@ -469,11 +468,13 @@ const observeEntry = (
         : Option.none<string>();
     let canonicalEntry = entryPath;
     if (Option.isSome(link)) {
-      const entries = yield* readNativeDirectoryNames(parent).pipe(
-        Effect.mapError(
-          (cause) => new NativeLocationError({ target, reason: "unreadable", cause }),
-        ),
-      );
+      const entries = yield* fs
+        .readDirectory(parent)
+        .pipe(
+          Effect.mapError(
+            (cause) => new NativeLocationError({ target, reason: "unreadable", cause }),
+          ),
+        );
       const basename = path.basename(lexicalPath);
       if (!entries.includes(basename)) {
         // readLink already proved the supplied spelling exists. Consult the
@@ -835,6 +836,7 @@ const assertPhysicalBoundary = (
     readonly physicalOwnerRoot: string;
     readonly target: string;
     readonly boundary: string;
+    readonly directory?: string;
     readonly observeDirectory?:
       ((directory: string, referent: NativeReferentObservation) => void) | undefined;
   },
@@ -848,7 +850,7 @@ const assertPhysicalBoundary = (
       return yield* new NativeLocationError({ target: args.target, reason: "hardlink" });
     const foreign = yield* hasForeignMarkerOnRoute(
       args.physicalRoot,
-      path.dirname(args.boundary),
+      args.directory ?? path.dirname(args.boundary),
       args.physicalOwnerRoot,
       args.observeDirectory,
     ).pipe(
@@ -865,17 +867,17 @@ export const assertResolvedNativeMutationWithin = (args: {
   readonly physicalRoot: string;
   readonly physicalOwnerRoot: string;
   readonly target: string;
-  readonly mutation: "entry" | "content";
+  readonly mutation: "entry" | "content" | "children";
   readonly address: NativeEntryAddress;
   readonly observeDirectory?: (directory: string, referent: NativeReferentObservation) => void;
 }) =>
   Effect.gen(function* () {
     const { target, mutation, address } = args;
-    const boundary = mutation === "content" ? address.referentPath : address.entryPath;
+    const boundary = mutation === "entry" ? address.entryPath : address.referentPath;
     if (boundary === undefined)
       return yield* new NativeLocationError({ target, reason: "dangling-leaf" });
     yield* assertPhysicalBoundary(
-      { ...args, boundary },
+      { ...args, boundary, ...(mutation === "children" ? { directory: boundary } : {}) },
       mutation === "content" ? address : undefined,
     );
     return address;

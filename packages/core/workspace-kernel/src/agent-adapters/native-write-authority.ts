@@ -79,6 +79,8 @@ export interface NativeWriteRecord {
 
 /** @public A native publication selects the artifact whose parent directories may become owned. */
 export interface NativeDirectoryPreparation {
+  /** The caller has already selected an occupied entry at this physical spelling. */
+  readonly occupied?: NativeEntryAddress;
   readonly path: string;
   readonly unit: string | ((physicalPath: string) => string);
   readonly aliases?: ReadonlyArray<string>;

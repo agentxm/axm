@@ -1,4 +1,4 @@
-import { isRelativeWithin } from "@agentxm/host-primitives";
+import { isLexicallyWithin, isRelativeWithin } from "@agentxm/host-primitives";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -68,7 +68,7 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
     selectedWorkspaceNativeRoots(location.runtimeDir, roots, fs, path),
   );
   const ownerRoot = path.dirname(location.runtimeDir);
-  const authorize = (target: string, mutation: "entry" | "content" = "entry") =>
+  const authorize = (target: string, mutation: "entry" | "content" | "children" = "entry") =>
     Effect.flatMap(witnesses, (initial) =>
       assertNativeMutationWithinRoots(roots, target, mutation, ownerRoot, initial),
     );
@@ -682,6 +682,19 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
     finish(
       args.path,
       Effect.gen(function* () {
+        const parent = path.dirname(args.path);
+        const onlyRoot = roots.length === 1 ? roots[0] : undefined;
+        if (
+          args.occupied?.entryPath === args.path &&
+          args.occupied.kind !== "absent" &&
+          onlyRoot !== undefined &&
+          isLexicallyWithin(path, onlyRoot, parent)
+        ) {
+          // Only the writer's current directory and authority can discharge parent preparation.
+          // With several possible native roots the child still selects its own narrowest root.
+          const { address } = yield* authorize(parent, "children");
+          if (address.kind === "directory" && address.referentPath === parent) return Effect.void;
+        }
         const admission = yield* authorize(args.path);
         const { address } = admission;
         const target = {

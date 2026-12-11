@@ -294,7 +294,7 @@ const verifyRoot = (
 export const assertNativeMutationWithinRoots = (
   roots: ReadonlyArray<string>,
   target: string,
-  mutation: "entry" | "content" = "entry",
+  mutation: "entry" | "content" | "children" = "entry",
   ownerRoot: string,
   witnesses?: ReadonlyArray<NativeAuthorityRootWitness>,
   observedRoots?:
@@ -343,7 +343,7 @@ export const assertNativeMutationWithinRoots = (
         : [],
     );
     const { address } = observedTarget;
-    const boundary = mutation === "content" ? address.referentPath : address.entryPath;
+    const boundary = mutation === "entry" ? address.entryPath : address.referentPath;
     if (boundary === undefined)
       return yield* new NativeLocationError({ target, reason: "dangling-leaf" });
     const candidates: Array<{
@@ -424,7 +424,7 @@ export const assertNativeMutationWithinRoots = (
       const runtimeMarker = path.join(ancestor, ".axm");
       const conflict = yield* hasForeignWorkspaceMarker(ancestor, {
         allowRuntimeDirectory: isLexicallyWithin(path, runtimeMarker, physicalOwner),
-        publishingParent: path.dirname(boundary),
+        publishingParent: mutation === "children" ? boundary : path.dirname(boundary),
       });
       if (conflict) return yield* new NativeLocationError({ target, reason: "workspace-conflict" });
       if (isLexicallyWithin(path, ancestor, physicalOwner)) break;

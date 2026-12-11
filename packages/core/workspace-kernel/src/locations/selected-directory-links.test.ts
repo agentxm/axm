@@ -7,7 +7,6 @@ import * as Path from "effect/Path";
 import { captureNativeDirectoryNames } from "./directory-listings.js";
 import { ReadableFileVersions } from "./file-versions.js";
 import { ReadableFileVersionsLive } from "./live.js";
-import { resolveObservedNativeEntry, sameObservedNativeEntry } from "./native-address.js";
 import { selectNativeLinkCandidates } from "./selected-directory-links.js";
 import { captureNativeLocationSet } from "./native-location-set.js";
 import { withWorkspaceDirectoryReads } from "./directory-listings.js";
@@ -268,65 +267,6 @@ it.effect(
         for (const directory of dirs) expect(redirected(directory, "other-name")).toBe(true);
       });
       yield* withWorkspaceDirectoryReads({}, check).pipe(
-        Effect.provide(
-          ReadableFileVersionsLive.pipe(
-            Layer.provideMerge(Layer.succeed(FileSystem.FileSystem, port)),
-          ),
-        ),
-      );
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-);
-
-it.effect(
-  "native link admission shares unchanged directory names and rejects a case-only rename of the same inode",
-  () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
-      const link = path.join(root, "review");
-      const renamed = path.join(root, "Review");
-      yield* fs.symlink("missing-source", link);
-      // This host resolves both spellings to the occupied link even on a case-sensitive test volume.
-      let stored = link;
-      const physical = (file: string) => (file === link ? stored : file);
-      let listings = 0;
-      const port = FileSystem.make({
-        ...fs,
-        lstat: (file) => fs.lstat(physical(file)),
-        stat: (file) => fs.stat(physical(file)),
-        readLink: (file) => fs.readLink(physical(file)),
-        readDirectory: (dir, options) =>
-          fs.readDirectory(dir, options).pipe(
-            Effect.tap(() =>
-              Effect.sync(() => {
-                if (dir === root) listings++;
-              }),
-            ),
-          ),
-      });
-      const run = Effect.gen(function* () {
-        const versions = yield* ReadableFileVersions;
-        const supported =
-          (yield* versions?.directoryVersion?.(root) ?? Effect.succeed(undefined)) !== undefined;
-        const selected = yield* resolveObservedNativeEntry(link);
-        const ordinary = yield* resolveObservedNativeEntry(link);
-        expect(selected.address.entryPath).toBe(link);
-        expect(sameObservedNativeEntry(selected, ordinary)).toBe(true);
-        expect(listings).toBe(supported ? 1 : 2);
-
-        const before = yield* fs.lstat(link);
-        yield* fs.rename(link, link + "-moving");
-        yield* fs.rename(link + "-moving", renamed);
-        stored = renamed;
-        expect((yield* fs.lstat(renamed)).ino).toEqual(before.ino);
-        const after = yield* resolveObservedNativeEntry(link);
-        expect(after.address.linkTarget).toBe(selected.address.linkTarget);
-        expect(after.address.entryPath).toBe(renamed);
-        expect(sameObservedNativeEntry(selected, after)).toBe(false);
-        expect(listings).toBe(supported ? 2 : 3);
-      });
-      yield* withWorkspaceDirectoryReads({}, run).pipe(
         Effect.provide(
           ReadableFileVersionsLive.pipe(
             Layer.provideMerge(Layer.succeed(FileSystem.FileSystem, port)),

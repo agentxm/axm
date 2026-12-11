@@ -758,7 +758,6 @@ export const SubagentManagerLive = Layer.effect(
         const beforeAcquisition = validations;
         const materialized = yield* acquireCanonicalForRef({
           ref,
-          type: "subagent",
           nativeInsertionEligible,
           baseDir,
           canonicalPath,

@@ -238,7 +238,6 @@ export const McpServerManagerLive = Layer.effect(
           Effect.gen(function* () {
             const materialized = yield* acquireCanonicalForRef({
               ref,
-              type: "mcp-server",
               baseDir,
               canonicalPath,
               accepted: Option.fromUndefinedOr(restore),
@@ -313,7 +312,6 @@ export const McpServerManagerLive = Layer.effect(
       );
       const packageContent = yield* acquireCanonicalForRef({
         ref: registryRef,
-        type: "mcp-server",
         baseDir,
         canonicalPath,
         accepted: lockedEntry,

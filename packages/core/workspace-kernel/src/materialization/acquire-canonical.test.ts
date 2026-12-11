@@ -82,7 +82,6 @@ describe("canonical acquisition dispatch", () => {
           let backupProbes = 0;
           const acquire = acquireCanonicalForRef({
             ref,
-            type: "hook",
             baseDir: root,
             canonicalPath,
             accepted: Option.none(),
@@ -137,7 +136,6 @@ describe("canonical acquisition dispatch", () => {
         fs.writeFileSync(path.join(source, "hook.sh"), "accepted content");
         const args = {
           ref: refFor(source),
-          type: "hook",
           baseDir: root,
           canonicalPath,
           force: false,
@@ -256,7 +254,6 @@ describe("canonical acquisition recovery", () => {
           let backupProbes = 0;
           const acquire = acquireCanonicalForRef({
             ref,
-            type: "subagent",
             baseDir: workspaceRoot,
             canonicalPath,
             accepted:
@@ -390,7 +387,6 @@ describe("canonical acquisition recovery", () => {
 
         const failure = yield* acquireCanonicalForRef({
           ref,
-          type: "subagent",
           baseDir: workspaceRoot,
           canonicalPath: unsafePath,
           accepted: Option.none(),

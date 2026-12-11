@@ -111,7 +111,6 @@ const materializeFromDisk = (
         ).pipe(Effect.andThen(validate(root, observedText))),
       publicationReadback: { bytes: [bodyEntry] },
       ref,
-      type: "skill",
       baseDir,
       canonicalPath,
       accepted: reuse.accepted,
@@ -161,7 +160,6 @@ const materializeRegistry = (
       // before returning, and every fetch runs it on the staged bytes.
       const acquired = yield* acquireCanonicalForRef({
         ref,
-        type: "skill",
         baseDir,
         canonicalPath,
         accepted: reuse.accepted,

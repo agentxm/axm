@@ -287,7 +287,6 @@ export const KnowledgeManagerLive = Layer.effect(
         // Reuse is judged against canonicalPath; acquired bytes go to stagedPath.
         const acquired = yield* acquireCanonicalForRef({
           ref,
-          type: "knowledge",
           baseDir,
           canonicalPath,
           accepted: yield* lockfile.entry("knowledge", ref.knowledge.name),

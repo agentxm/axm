@@ -232,7 +232,6 @@ export const PackManagerLive = Layer.effect(
       });
       const materialized = yield* acquireCanonicalForRef({
         ref,
-        type: "pack",
         baseDir,
         canonicalPath: packDir,
         accepted,

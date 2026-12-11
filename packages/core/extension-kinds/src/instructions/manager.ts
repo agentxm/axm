@@ -244,7 +244,6 @@ export const RuleManagerLive = Layer.effect(
         }
         const acquired = yield* acquireCanonicalForRef({
           ref,
-          type: "rule",
           baseDir,
           canonicalPath,
           publicationReadback: { textDigests: [`src/${RULE_BODY_FILENAME}`] },

@@ -10,7 +10,6 @@ import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import type * as Config from "effect/Config";
 import type { RegistryClientFactory, RegistryClientFailure } from "@agentxm/registry-client";
-import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions";
 import {
   type ExtensionRef,
   extensionRefName,
@@ -53,7 +52,6 @@ type AcquirableExtensionRef = Exclude<ExtensionRef, { readonly refType: "workspa
 
 export interface AcquireCanonicalArgs<E = never> {
   readonly ref: AcquirableExtensionRef;
-  readonly type: ExtensionType;
   readonly baseDir: string;
   readonly canonicalPath: string;
   readonly accepted: Option.Option<LockEntry>;
@@ -98,9 +96,6 @@ export interface AcquiredCanonical {
   readonly reused: boolean;
   readonly publishedFiles?: ReadonlyMap<string, Uint8Array>;
 }
-
-const integrityMismatchDetail = (type: ExtensionType, name: string, version: string) =>
-  `Integrity mismatch for ${type}:${name}@${version}`;
 
 export const acquireCanonicalForRef = <E = never>(
   args: AcquireCanonicalArgs<E>,
@@ -248,14 +243,14 @@ export const acquireCanonicalForRef = <E = never>(
         destinationPath: args.stage?.destinationPath ?? args.canonicalPath,
         sourceLocation: ref.source.location,
         owner: ref.owner,
-        type: args.type,
+        type: ref.type,
         name: ref.name,
         version: ref.version,
         integrity: ref.integrity,
         publisherBindingId: ref.publisherBindingId,
         lifecycleWarnings: extensionRefLifecycleWarnings(ref),
         messages: {
-          integrityMismatchDetail: integrityMismatchDetail(args.type, ref.name, ref.version),
+          integrityMismatchDetail: `Integrity mismatch for ${ref.type}:${ref.name}@${ref.version}`,
         },
         ...(args.validate === undefined ? {} : { validate: args.validate }),
         ...(args.validationFiles === undefined ? {} : { validationFiles: args.validationFiles }),

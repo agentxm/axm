@@ -479,7 +479,6 @@ export const HookManagerLive = Layer.effect(
         }
         const acquired = yield* acquireCanonicalForRef({
           ref,
-          type: "hook",
           baseDir,
           canonicalPath,
           accepted: yield* lockfile.entry("hook", ref.hook.name),

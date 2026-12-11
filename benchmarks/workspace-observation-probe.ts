@@ -778,6 +778,19 @@ const record = (operation: string, target: unknown, flags: unknown) => {
     : user
       ? "<home>/" + path.relative(home, absolute)
       : (external ?? "<external>");
+  const primitive = operation.replace(/^promises\./u, "").replace(/Sync$/u, "");
+  // Linux O_PATH handles support identity checks but cannot read file contents.
+  const pathOnly =
+    primitive === "open" &&
+    process.platform === "linux" &&
+    typeof flags === "number" &&
+    (flags & 0o10000000) !== 0;
+  const readableOpen =
+    primitive === "open" &&
+    !pathOnly &&
+    (typeof flags === "string"
+      ? flags.startsWith("r") || flags.includes("+")
+      : typeof flags === "number" && (flags & 3) !== fs.constants.O_WRONLY);
   const isDocument =
     [
       "<workspace>/axm.json",
@@ -785,24 +798,15 @@ const record = (operation: string, target: unknown, flags: unknown) => {
       "<home>/.axm/workspace/axm.json",
       "<home>/.axm/workspace/axm.lock",
     ].includes(name) &&
-    ["readFile", "promises.readFile", "readFileSync", "open", "promises.open", "openSync"].includes(
-      operation,
-    );
+    (primitive === "readFile" || readableOpen);
   const isSentinel =
     absolute === sentinel && ["readdir", "readdirSync", "promises.readdir"].includes(operation);
-  const primitive = operation.replace(/^promises\./u, "").replace(/Sync$/u, "");
-  const readableOpen =
-    primitive === "open" &&
-    (typeof flags === "string"
-      ? flags.startsWith("r")
-      : typeof flags === "number" && (flags & 3) !== fs.constants.O_WRONLY);
   if (primitive !== "open" || readableOpen) secondConsumerWork(primitive);
   const selectedInput =
     (project || external !== undefined || name.startsWith("<home>/.axm/workspace/")) &&
     !/(?:^|\/)(?:\.git|\.axm\/(?:tmp|cache|diagnostics))(?:\/|$)/u.test(name);
   const payload =
     selectedInput && (primitive === "readFile" || primitive === "readdir" || readableOpen);
-  if (isDocument && primitive === "open" && !readableOpen) return;
   let onRead: ((value: unknown, error?: unknown) => number) | undefined;
   if (isDocument || isSentinel || payload) {
     if (primitive === "readdir") observedDirectories.add(absolute);
@@ -1029,7 +1033,8 @@ const record = (operation: string, target: unknown, flags: unknown) => {
     if (payload && !isDocument && !isSentinel) workspaceReads.push(event);
   }
   const entry = operands.get(name) ?? {};
-  entry[operation] = (entry[operation] ?? 0) + 1;
+  const nativeOperation = pathOnly ? operation + "(O_PATH)" : operation;
+  entry[nativeOperation] = (entry[nativeOperation] ?? 0) + 1;
   operands.set(name, entry);
   if (operation === "readdir" || operation === "readdirSync" || operation === "promises.readdir") {
     directories++;

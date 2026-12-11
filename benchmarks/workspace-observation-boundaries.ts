@@ -50,9 +50,14 @@ export const nativeBoundary = (
   if (!passive && !["help", "schema"].includes(route)) {
     // Application dispatch selects the supplied invocation directory. Registry selection also canonicalizes that directory.
     const roots = remote ? 2 : 1;
+    // Linux spells the selected directory through a path-only handle and confirms
+    // its identity with stat. Both native observations remain in the receipt.
+    const pathHandles = Math.min(roots, operands["<workspace>/"]?.["promises.open(O_PATH)"] ?? 0);
     allowed["<workspace>/"] = {
-      realpath: roots,
-      "promises.realpath": roots,
+      realpath: roots - pathHandles,
+      "promises.realpath": roots - pathHandles,
+      "promises.open(O_PATH)": roots,
+      "promises.stat": pathHandles,
       stat: 1,
       ...(route === "upgrade" ? { access: 4 } : {}),
     };

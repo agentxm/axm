@@ -12,7 +12,7 @@ const limits = {
   growth: 100,
 } as const;
 export const qualityLimits = limits;
-export type Profile = "local" | "direct" | "moderate";
+type Profile = "local" | "direct" | "moderate";
 export interface QualityCase {
   key: string;
   scenario: string;

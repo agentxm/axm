@@ -54,6 +54,7 @@ it("filters agent detection independently and applies discovered membership thro
       ]);
       expect(result.exitCode, result.stdout + result.stderr).toBe(0);
       const plan = JSON.parse(result.stdout).result;
+      expect(plan.riskConditions ?? []).not.toContainEqual(expect.objectContaining({ policy: "accept-warnings" }));
       expect(plan.counts.warnings).toBe(0);
       expect(plan.units).toContainEqual(
         expect.objectContaining({ label: "Remove cursor", state: "ready" }),

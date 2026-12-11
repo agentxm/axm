@@ -1,3 +1,13 @@
+## 0.53.4 (2026-12-11)
+
+### 🩹 Fixes
+
+- Reduce repeated filesystem reads during workspace operations and verify path identity before replacing existing files. ([781d7ddc4](https://github.com/agentxm/axm/commit/781d7ddc4))
+
+### ❤️ Thank You
+
+- AgentXM CI @ci
+
 ## 0.53.3 (2026-12-10)
 
 ### 🩹 Fixes

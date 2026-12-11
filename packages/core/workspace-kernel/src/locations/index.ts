@@ -50,6 +50,7 @@ export {
   nativeUnitReference,
   NativeLocationOutcomeSchema,
   combineNativeLocationOutcomes,
+  isNativeMutation,
   nativeUnitKey,
   type OwnershipUnitAddress,
   type NativeLocationOutcome,

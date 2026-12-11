@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import {
   combineNativeLocationOutcomes,
+  isNativeMutation,
   nativeUnitKey,
   type NativeLocationOutcome,
 } from "../locations/index.js";
@@ -122,9 +123,7 @@ export const captureRequiredNativeOutputs = (
         units.push(...instructions.nativeLocations);
       }
     }
-    const mutations = (options?.planned ?? []).filter(
-      (unit) => unit.state === "created" || unit.state === "updated" || unit.state === "removed",
-    );
+    const mutations = (options?.planned ?? []).filter(isNativeMutation);
     const changedKeys = new Set(mutations.map(nativeUnitKey));
     // An intentional alias retirement changes a route to a retained region,
     // not the region's bytes. Exclude only explicitly planned entry routes.

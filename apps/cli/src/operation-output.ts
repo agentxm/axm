@@ -84,6 +84,7 @@ import { DeprecationViewSchema } from "@agentxm/extension-model/unstable/extensi
 import { ArchivalViewSchema } from "@agentxm/extension-model/unstable/extensions/archival";
 import {
   createNativeLocationTable,
+  isNativeMutation,
   NativeLocationRecordSchema,
   NativeReaderDeclarationSchema,
   NativeLocationReferenceSchema,
@@ -867,12 +868,7 @@ export const toPlanResolutionResult = (
       configuredConsumers: new Set(
         nativeLocations.flatMap((location) => location.configuredConsumers),
       ).size,
-      changed: nativeLocations.filter(
-        (location) =>
-          location.state === "created" ||
-          location.state === "updated" ||
-          location.state === "removed",
-      ).length,
+      changed: nativeLocations.filter(isNativeMutation).length,
       retained: nativeLocations.filter((location) => location.state === "retained").length,
       blocked: nativeLocations.filter((location) => location.state === "blocked").length,
       unverified: nativeLocations.filter((location) => location.state === "unverified").length,

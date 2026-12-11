@@ -114,6 +114,7 @@ import { type WorkspaceSyncCleanupFailure, syncRefused } from "./errors.js";
 import type { StepFailureConversionService } from "./step-failure-conversion.js";
 import {
   combineNativeLocationOutcomes,
+  isNativeMutation,
   resolveNativeEntry,
   type NativeLocationOutcome,
 } from "../locations/index.js";
@@ -947,11 +948,7 @@ export const collectInstructionStep = Effect.fn("Sync.collectInstructionStep")(f
     ...(args.precedingNativeLocations ?? []),
   ];
   const sourceWrites = sourceLocations
-    .filter(
-      (unit) =>
-        unit.address.kind === "region" &&
-        (unit.state === "created" || unit.state === "updated" || unit.state === "removed"),
-    )
+    .filter((unit) => unit.address.kind === "region" && isNativeMutation(unit))
     .flatMap((unit) => [unit.address.path, ...unit.aliases]);
   const withdrawnSources = sourceLocations.flatMap((unit) =>
     unit.address.kind === "region" && unit.state === "removed"

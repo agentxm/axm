@@ -27,6 +27,7 @@ import {
 } from "../../workspace-state/index.js";
 import { configuredAgentLifecycleOutcomes } from "../../agent-adapters/index.js";
 import {
+  isNativeMutation,
   nativeUnitKey,
   nativeUnitReference,
   combineNativeLocationOutcomes,
@@ -159,14 +160,7 @@ const outcomesFor = (
             unit.configuredConsumers.includes(planned.agentId) &&
             (!partial || units.some((observed) => nativeUnitKey(observed) === nativeUnitKey(unit))),
         );
-        const writtenUnitKeys = new Set(
-          nativePlan
-            .filter(
-              (unit) =>
-                unit.state === "created" || unit.state === "updated" || unit.state === "removed",
-            )
-            .map(nativeUnitKey),
-        );
+        const writtenUnitKeys = new Set(nativePlan.filter(isNativeMutation).map(nativeUnitKey));
         const writesUnit = (unit: NativeLocationOutcome) =>
           writtenUnitKeys.has(nativeUnitKey(unit)) ||
           (nativePlan.length === 0 &&

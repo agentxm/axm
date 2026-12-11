@@ -35,7 +35,7 @@ import {
   WorkspaceLocation,
   type DesiredStateGraph,
 } from "../workspace-state/index.js";
-import { combineNativeLocationOutcomes } from "../locations/index.js";
+import { combineNativeLocationOutcomes, isNativeMutation } from "../locations/index.js";
 import { kernelFailureToStepFailure } from "./failure-rendering.js";
 
 type ManagerObservedPlans = ObservedProjectionPlans<ExtensionManagerFailure, ManagerRequirements>;
@@ -171,10 +171,7 @@ export const installedProjection = Effect.fnUntraced(function* (
   const observation = yield* manager.aggregateProjectionObservation;
   const regions = observation.nativeLocations;
   if (
-    !regions?.some(
-      ({ address, state }) =>
-        address.kind === "region" && ["created", "updated", "removed"].includes(state),
-    )
+    !regions?.some((location) => location.address.kind === "region" && isNativeMutation(location))
   )
     return observation;
   const location = yield* WorkspaceLocation;
@@ -199,11 +196,7 @@ const projectionArtifact = (
 ): JobStepArtifact => ({
   path: path ?? "instruction files",
   scope,
-  change: nativeLocations?.some((location) =>
-    ["created", "updated", "removed"].includes(location.state),
-  )
-    ? "updated"
-    : "unchanged",
+  change: nativeLocations?.some(isNativeMutation) ? "updated" : "unchanged",
   ...(nativeLocations === undefined ? {} : { nativeLocations }),
 });
 
@@ -316,9 +309,7 @@ const attributeProjections = (
       if (contributors[index]?.has(type) || (!changed.has(type) && first(type) === index))
         return { type, observation };
       const nativeLocations = observation.nativeLocations?.map((location) =>
-        ["created", "updated", "removed"].includes(location.state)
-          ? { ...location, state: "unchanged" as const }
-          : location,
+        isNativeMutation(location) ? { ...location, state: "unchanged" as const } : location,
       );
       return {
         type,

@@ -77,6 +77,9 @@ export const NativeLocationOutcomeSchema = Schema.Struct({
 });
 export type NativeLocationOutcome = typeof NativeLocationOutcomeSchema.Type;
 
+export const isNativeMutation = ({ state }: NativeLocationOutcome) =>
+  state === "created" || state === "updated" || state === "removed";
+
 /** Operation-local identity; consumers and aliases do not multiply one physical unit. */
 export const nativeUnitKey = (unit: Pick<NativeLocationOutcome, "scope" | "address">): string =>
   JSON.stringify([

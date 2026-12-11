@@ -63,7 +63,7 @@ describe("toPlanResolutionResult", () => {
     ],
   } satisfies NativeLocationOutcome;
 
-  it("counts shared physical files, owned units, and configured consumers independently", () => {
+  it.each(["created", "updated", "removed"] as const)("counts shared %s units once", (state) => {
     const artifact = (locations: ReadonlyArray<NativeLocationOutcome>): JobStepArtifact => ({
       path: "native.json",
       scope: "project",
@@ -74,11 +74,12 @@ describe("toPlanResolutionResult", () => {
       toPlanResolutionResult(
         resolution({
           units: [
-            unit("first", "committed", { artifact: artifact([nativeLocation]) }),
+            unit("first", "committed", { artifact: artifact([{ ...nativeLocation, state }]) }),
             unit("second", "committed", {
               artifact: artifact([
                 {
                   ...nativeLocation,
+                  state,
                   aliases: ["/workspace/.cursor/mcp.json"],
                   configuredConsumers: ["cursor"],
                 },

@@ -1,5 +1,9 @@
 /** Native facts follow the settlement of the unit that observed them. */
-import { combineNativeLocationOutcomes, type NativeLocationOutcome } from "../locations/index.js";
+import {
+  combineNativeLocationOutcomes,
+  isNativeMutation,
+  type NativeLocationOutcome,
+} from "../locations/index.js";
 import type { OperationResolution, ResolvedUnit } from "./operation-resolution.js";
 
 export const settledUnitNativeLocations = (
@@ -13,15 +17,7 @@ export const settledUnitNativeLocations = (
     )
       return location;
     if (unit.state === "unchanged")
-      return {
-        ...location,
-        state:
-          location.state === "created" ||
-          location.state === "updated" ||
-          location.state === "removed"
-            ? "unchanged"
-            : location.state,
-      };
+      return isNativeMutation(location) ? { ...location, state: "unchanged" } : location;
     return {
       ...location,
       state: unit.state === "blocked" ? "blocked" : "unverified",

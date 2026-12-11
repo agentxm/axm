@@ -1111,7 +1111,7 @@ export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
                     failure: Schema.optional(
                       Schema.Struct({ code: Schema.String, message: Schema.String }),
                     ),
-                    atomicity: Schema.Struct({ applied: Schema.Literal("closure-atomic") }),
+                    atomicity: Schema.Struct({ applied: Schema.String }),
                     recovery: Schema.optional(Schema.Unknown),
                   }),
                 }),
@@ -1138,6 +1138,7 @@ export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
                     !document.ok &&
                     document.outcome === "failed" &&
                     document.result.failure?.code === "internal",
+                  closureAtomic: document.result.atomicity.applied === "closure-atomic",
                   noRecoveryRequired: document.result.recovery === undefined,
                   authoredDestinationAbsent: !fs.existsSync(authored),
                   acquiredDirectoryRestored:
@@ -1183,6 +1184,7 @@ export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
               const lock = getStaticTOMLValue(parseTOML(fs.readFileSync(lockFile, "utf8")));
               yield* require(document.ok &&
                 document.outcome === "applied" &&
+                document.result.atomicity.applied === "closure-atomic" &&
                 !fs.existsSync(original) &&
                 fs.lstatSync(authored).isDirectory() &&
                 snapshotDigest(snapshotTree(authored, [])) === acquiredDigest &&

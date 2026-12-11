@@ -393,3 +393,11 @@ comparisons on identical observations, changing 12,180 to 12,130. Relative to
 that replay, the current 350-case run adds 77 in the separate refusal and
 five in local setup. These figures measure recorded operations and have no
 direct conversion to process latency.
+
+The decoder at `65f96e21c` subsequently explained four more comparisons
+when replaying these same 350 native recordings. All 80,383 underlying
+operations were retained. The only changes were two checks before retirement
+in MCP creation and two in Hook removal. **12,208 first-work repeats remain
+unexplained**, including 12,205 metadata operations and three hashes. The
+three unexplained directory reads and the failed adoption outcome remain
+open. [Receipt retirement controls](transactions.md#receipt-retirement-before-quarantine).

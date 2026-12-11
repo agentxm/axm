@@ -347,7 +347,12 @@ cases cleaned their quarantines. The observations establish the existing
 early-refusal behavior. The published settlement contract establishes
 preservation of divergent state and rollback identity. It does not specify
 whether to refuse a transient change that reverted before publication.
-The original four native comparisons remain uncredited in the automated
-retirement ledger. [Journal re-protection](../../../packages/core/workspace-kernel/src/settlement/context.ts),
+Replaying the unchanged native recordings with decoder `65f96e21c` connects
+both the stat and readability check to the already sealed journal, the same
+held file read, and the actual allocation and rename. The two recorded
+retirements account for four observations. Withholding or substituting any
+one of the 41 tested elements per trace removed credit for the affected
+comparison. [Retirement evidence decoder](../../workspace-observation-file-locks.ts)
+and [witness controls](../../../scripts/workspace-observation-file-locks.test.ts). [Journal re-protection](../../../packages/core/workspace-kernel/src/settlement/context.ts),
 [retirement and final live read](../../../packages/core/workspace-kernel/src/settlement/retirement.ts),
 [physical settlement contract](../../../packages/core/workspace-kernel/src/settlement/settlement-protects-physical-boundaries-once.spec.ts).

@@ -138,7 +138,11 @@ export const buildReconciliationClosure = <E, R>(
 > =>
   Effect.sync(() => {
     const transitions = args.children.flatMap(({ step }) => step.transitions ?? []);
-    const transitionEvidence = transitions.length === 0 ? {} : { transitions };
+    const subjects = args.children.flatMap(({ step }) => step.subjects ?? []);
+    const transitionEvidence = {
+      ...(subjects.length === 0 ? {} : { subjects }),
+      ...(transitions.length === 0 ? {} : { transitions }),
+    };
     const plannedNativeLocations = combineNativeLocationOutcomes([
       ...(args.artifact.nativeLocations ?? []),
       ...args.children.flatMap(({ step }) => step.artifact?.nativeLocations ?? []),

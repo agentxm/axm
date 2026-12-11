@@ -815,6 +815,7 @@ export const planMcpServerInstall: (
         steps: [
           {
             key: `mcp-server:${intent.localName}`,
+            subjects: [{ type: "mcp-server", name: intent.localName }],
             label: intent.localName,
             ...(lifecycleWarnings.length === 0
               ? { readiness: "ready" as const }

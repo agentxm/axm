@@ -310,13 +310,14 @@ it.effect.each([
           expect(others).toEqual([]);
           expect({
             label: step?.label,
+            subjects: step?.subjects,
             settled: step?.settled,
             acquisitionRefs: step?.acquisitionRefs ?? [],
             exposureRefs: step?.exposureRefs ?? [],
           }).toEqual({
             label: PACK,
+            subjects: [{ type: "pack", name: "toolkit" }],
             settled: {
-              subject: { type: "pack", name: "toolkit" },
               members: [
                 { type: "skill", name: "review" },
                 { type: "rule", name: "policy" },

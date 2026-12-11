@@ -17,6 +17,7 @@ export const inlineMcpNotApplicablePlan = (name: string): Plan<InstallStepRequir
       steps: [
         {
           key: `not-applicable:mcp-server:${name}`,
+          subjects: [{ type: "mcp-server", name, unavailable: "not-applicable" }],
           readiness: "ready",
           label: toTypedLabel("mcp-server", name),
           run: Effect.succeed({

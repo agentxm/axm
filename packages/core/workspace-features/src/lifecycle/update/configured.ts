@@ -216,7 +216,6 @@ export type ConfiguredUpdateFailure =
   | WorkspaceSettingsReadFailure;
 
 interface StepFragment {
-  readonly key: string;
   readonly step: PlannedJobStep<InstallStepRequirements>;
 }
 
@@ -373,6 +372,7 @@ const workspaceSourceUnchangedPlan = (
       steps: [
         {
           key: `${type}:${name}`,
+          subjects: [{ type, name }],
           readiness: "ready",
           label: toTypedLabel(type, name),
           run: Effect.succeed({
@@ -406,6 +406,7 @@ const workspacePlanningErrorPlan = (
       steps: [
         {
           key: `${type}:${name}:planning-error`,
+          subjects: [{ type, name, unavailable: "planning-error" }],
           readiness: "ready",
           label: toTypedLabel(type, name),
           run: Effect.fail(conversion.toStepFailure(error)),
@@ -431,7 +432,7 @@ const toCollectedWorkspaceUpdatePlans = ({
   bypasses,
   settled,
   fragments: plans.flatMap((plan) =>
-    flattenPlanSteps(plan).map((step) => ({ key: step.key ?? step.label, step })),
+    flattenPlanSteps(plan).map((step) => ({ step })),
   ),
 });
 
@@ -495,7 +496,10 @@ const matchesRequestedType = (
     onSome: (value) => value === candidate,
   });
 
-const selectorHeldPlan = (label: string, message: string): Plan<InstallStepRequirements> => ({
+const selectorHeldPlan = (
+  subject: { readonly type: InstallableExtensionType; readonly name: string },
+  message: string,
+): Plan<InstallStepRequirements> => ({
   _tag: "Plan",
   name: "Hold Git selector",
   description: Option.some(message),
@@ -505,7 +509,8 @@ const selectorHeldPlan = (label: string, message: string): Plan<InstallStepRequi
       steps: [
         {
           readiness: "ready",
-          label,
+          subjects: [subject],
+          label: subject.type === "mcp-server" ? subject.name : toTypedLabel(subject.type, subject.name),
           run: Effect.succeed({
             result: "success",
             disposition: "unchanged",
@@ -986,7 +991,7 @@ const collectResolvedPlan = <TIntent, RResolution, RPlan extends WorkspaceUpdate
     intent: TIntent,
   ) => Effect.Effect<Plan<InstallStepRequirements>, ConfiguredUpdateFailure, RPlan>,
   onError: (error: ConfiguredUpdateFailure) => Plan<InstallStepRequirements>,
-  heldLabel: string,
+  subject: { readonly type: InstallableExtensionType; readonly name: string },
   settlement?: EntrySettlement,
 ) => {
   // One entry that cannot be planned is a blocked unit, not a failed sweep:
@@ -1063,7 +1068,7 @@ const collectResolvedPlan = <TIntent, RResolution, RPlan extends WorkspaceUpdate
             })
           : resolved.kind === "selector_held"
             ? Effect.succeed<ResolvedPlanCollection>({
-                plans: [selectorHeldPlan(heldLabel, resolved.message)],
+                plans: [selectorHeldPlan(subject, resolved.message)],
                 holdbacks: [],
                 bypasses: [],
               })
@@ -1136,7 +1141,7 @@ const collectEntryPlans =
                   resolveUpdateIntentFor(type, kind, name, entry.source, selection, effective),
                   kind.plan,
                   (error) => workspacePlanningErrorPlan(type, name, error, conversion),
-                  toTypedLabel(type, name),
+                  { type, name },
                   {
                     settled: selection.settled,
                     ...(kind.unchangedMessage === undefined
@@ -1209,7 +1214,7 @@ const collectMcpServerPlans = (
                   ),
                   (intent) => planMcpServerInstall(intent),
                   (error) => workspacePlanningErrorPlan("mcp-server", name, error, conversion),
-                  name,
+                  { type: "mcp-server", name },
                 ),
               ),
       { concurrency: 16 },
@@ -1240,6 +1245,7 @@ const rejectedPackCandidatePlan = (
       steps: [
         {
           key: `pack:${advance.name}:planning-error`,
+          subjects: [{ type: "pack", name: advance.name, unavailable: "planning-error" }],
           readiness: "error",
           label: toTypedLabel("pack", advance.name),
           errorMessage: `Rejected candidate ${advance.identity}@${advance.intent.packToInstall.version} during preparation: ${error instanceof PackDependencyMissing ? `Dependency ${error.dependencyTarget} was not found` : error instanceof PackDependencyUnsatisfied ? `Dependency ${error.dependencyTarget} has no visible version satisfying ${error.constraint}` : conversion.toStepFailure(error).detail}. This group's accepted state is unchanged; inspect the named dependency and preview the targeted update after correcting its source or constraint.`,
@@ -1304,7 +1310,7 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
                           kind: "planned",
                           collection: toCollectedWorkspaceUpdatePlans({
                             plans: [
-                              selectorHeldPlan(toTypedLabel("pack", name), resolution.message),
+                              selectorHeldPlan({type:"pack", name}, resolution.message),
                             ],
                           }),
                         } satisfies CollectedPackResolution)
@@ -1375,12 +1381,11 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
     const blockedIdentities = new Set(blockedGroups.flatMap((group) => group.packIdentities));
     const blockPlans = blockedGroups.map((group) => {
       const prevented = selected
-        .filter((advance) => group.packIdentities.includes(advance.identity))
-        .map((advance) => advance.identity);
+        .filter((advance) => group.packIdentities.includes(advance.identity));
       return configuredPackConstraintBlockPlan({
         operation: "update",
         problems: group.problems,
-        ...(prevented.length === 0 ? {} : { blockedPackLabels: prevented }),
+        blockedPacks: prevented,
       });
     });
 
@@ -1726,26 +1731,21 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
   const settled: SettledInstalls = args.reinstall === true ? new Map() : args.settled;
   const accepted = retainedPackageBindings(yield* (yield* LockfileReader).lockfile);
   const priorGraph = yield* (yield* DesiredStateReader).graph();
-  const namesForBinding = (binding: (typeof accepted)[number]): ReadonlyArray<string> => {
+  const components = accepted.flatMap((binding) => {
     const nodes = priorGraph.nodes.filter(
       (node) =>
         node.type === binding.type && Option.getOrUndefined(acceptedRowKey(node)) === binding.key,
     );
-    return nodes.length > 0 ? nodes.map((node) => node.name) : [binding.key];
-  };
+    const names = nodes.length > 0 ? nodes.map((node) => node.name) : [binding.key];
+    return names.map(name => ({type: binding.type, name, packageKey: binding.packageKey}));
+  });
   const requestedNames = args.names === undefined ? undefined : new Set(args.names);
   const selectedPackages = new Set(
-    accepted
-      .filter(
-        (binding) =>
-          matchesRequestedType(args.type, binding.type) &&
-          namesForBinding(binding).some(
-            (name) =>
-              (requestedNames === undefined || requestedNames.has(name)) &&
-              priorGraph.nodes.some(
-                (node) => node.type === binding.type && node.name === name && node.enabled,
-              ),
-          ),
+    components
+      .filter(({type, name}) =>
+          matchesRequestedType(args.type, type) &&
+          (requestedNames === undefined || requestedNames.has(name)) &&
+          priorGraph.nodes.some(node => node.type === type && node.name === name && node.enabled),
       )
       .map((binding) => binding.packageKey),
   );
@@ -1753,9 +1753,9 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
   const selectionFor = (type: WorkspaceUpdatableType) =>
     Effect.gen(function* () {
       const retainedNames = new Set(
-        accepted
+        components
           .filter((binding) => binding.type === type && selectedPackages.has(binding.packageKey))
-          .flatMap(namesForBinding),
+          .map(binding => binding.name),
       );
       const names = matchesRequestedType(args.type, type)
         ? requestedNames === undefined
@@ -1831,6 +1831,7 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
                 steps: [
                   {
                     key: `${type}:${name}:pack-preparation`,
+                    subjects: [{ type, name }],
                     readiness: "error",
                     label: toTypedLabel(type, name),
                     errorMessage: `Preserved ${type}:${name} because a Pack sharing it failed preparation; inspect the Pack candidate refusal.`,
@@ -1968,17 +1969,9 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
     step: PlannedJobStep<InstallStepRequirements>,
   ): ReadonlyArray<string> => {
     if (step.settled !== undefined) return [];
-    const fragment = fragments.find((fragment) => fragment.step === step);
-    if (fragment === undefined) return [];
-    return accepted.flatMap((binding) =>
-      namesForBinding(binding).some(
-        (name) =>
-          fragment.key === `${binding.type}:${name}` ||
-          fragment.key.startsWith(`${binding.type}:${name}:`) ||
-          step.label === toTypedLabel(binding.type, name),
-      )
-        ? [binding.packageKey]
-        : [],
+    return (step.subjects ?? []).flatMap(({type,name}) =>
+      components.filter(c => c.type === type && c.name === name)
+        .map(binding => binding.packageKey),
     );
   };
   // Every retained package a step settles with, as grouping keys it.

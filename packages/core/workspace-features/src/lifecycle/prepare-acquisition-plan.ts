@@ -209,6 +209,7 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
               touchesInstructionSurface(step)
                 ? {
                     ...(step.key === undefined ? {} : { key: step.key }),
+                    ...(step.subjects === undefined ? {} : { subjects: step.subjects }),
                     label: step.label,
                     readiness: "error" as const,
                     errorMessage: instructionReadinessDetail(readiness.value),

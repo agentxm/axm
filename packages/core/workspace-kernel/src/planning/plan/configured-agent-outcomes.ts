@@ -277,15 +277,9 @@ export const projectConfiguredAgentOutcomes = Effect.fnUntraced(function* <Requi
     operations.filter(
       (operation) =>
         (originalSteps.length === 1 && originalSteps[0] === step) ||
-        step.key === `${operation.extensionType}:${operation.name}` ||
-        (operation.extensionType === "pack" &&
-          step.key?.startsWith("pack:") === true &&
-          step.key.endsWith(`/${operation.name}`)) ||
-        (step.sourceBinding?.extensionType === operation.extensionType &&
-          step.sourceBinding.target === operation.name) ||
-        (step.settled?.subject?.type === operation.extensionType &&
-          step.settled.subject.name === operation.name) ||
-        (step.key === undefined && step.label === operation.name),
+        step.subjects?.some(
+          ({ type, name }) => type === operation.extensionType && name === operation.name,
+        ) === true,
     );
   const projectedOutcomes = new Map(
     yield* Effect.forEach(

@@ -24,7 +24,6 @@ import {
   collectCleanupStep,
   buildReconciliationClosure,
   StepFailureConversion,
-  nameFromLabel,
 } from "@agentxm/workspace-kernel/reconciliation";
 import {
   CodingAgentRepository,
@@ -371,9 +370,11 @@ const settleUninstallExtensions: <Execution>(
       Effect.gen(function* () {
         const steps = yield* Effect.forEach(job.steps, (step) =>
           Effect.gen(function* () {
-            const artifact = artifactByName.get(nameFromLabel(step.label ?? ""));
-            if (artifact === undefined || step.readiness === "error" || leafType === undefined)
-              return step;
+            if (step.readiness === "error" || leafType === undefined) return step;
+            const subject = step.subjects?.find(({ type }) => type === leafType);
+            if (subject === undefined) return step;
+            const artifact = artifactByName.get(subject.name);
+            if (artifact === undefined) return step;
             if ((artifact.targets?.length ?? 0) === 0 && (artifact.references?.length ?? 0) === 0) {
               // Nothing exists to withdraw: the planner's descriptive artifact
               // would name paths that are neither present nor changed, so the
@@ -394,7 +395,7 @@ const settleUninstallExtensions: <Execution>(
             }
             const retainedNativeOutputs = yield* captureRequiredNativeOutputs(
               proposal.after.nodes.flatMap((node) =>
-                node.enabled && node.type === leafType && node.name === nameFromLabel(step.label)
+                node.enabled && node.type === leafType && node.name === subject.name
                   ? [{ type: leafType, name: node.name }]
                   : [],
               ),
@@ -420,7 +421,7 @@ const settleUninstallExtensions: <Execution>(
                           authority,
                           inventory,
                         },
-                        subjects: [{ type: leafType, name: nameFromLabel(step.label) }],
+                        subjects: [{ type: leafType, name: subject.name }],
                         adapter: conversion,
                       }),
                     ),
@@ -506,6 +507,7 @@ const settleUninstallExtensions: <Execution>(
           return {
             readiness: "error" as const,
             label: step.label,
+            ...(step.subjects === undefined ? {} : { subjects: step.subjects }),
             errorMessage: conversion.toStepFailure(projectionExposure.projectionFailure).detail,
             ...(step.artifact === undefined ? {} : { artifact: step.artifact }),
           };

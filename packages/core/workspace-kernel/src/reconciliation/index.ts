@@ -9,7 +9,6 @@ export {
   forecastInstallChange,
   extensionRefRegistryLifecycle,
   targetFromRef,
-  nameFromLabel,
   toLabel,
   toTypedLabel,
   toStepKey,

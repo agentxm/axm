@@ -685,6 +685,7 @@ export const planPackInstall: (
             steps: [
               {
                 readiness: "error",
+                subjects: [{ type: "pack", name: intent.packToInstall.pack.name }],
                 label: packIdentity,
                 errorMessage: selection.blockers.map((fact) => fact.detail).join("; "),
                 blockingConditionIds: selection.blockers.map((fact) => fact.id),
@@ -715,7 +716,7 @@ export const planPackInstall: (
       return configuredPackConstraintBlockPlan({
         operation: "install",
         problems: selection.conflicts,
-        blockedPackLabels: [packIdentity],
+        blockedPacks: [{identity: packIdentity, name: intent.packToInstall.pack.name}],
       });
     }
     if (selection.kind === "accepted-incompatible") {
@@ -736,6 +737,7 @@ export const planPackInstall: (
             steps: [
               {
                 readiness: "error",
+                subjects: [{ type: "pack", name: intent.packToInstall.pack.name }],
                 label: packIdentity,
                 errorMessage: detail,
                 blockingConditionIds: [ACCEPTED_RESOLUTION_INCOMPATIBLE_BLOCKER_ID],
@@ -798,6 +800,7 @@ export const planPackInstall: (
             steps: [
               {
                 readiness: "error",
+                subjects: [{ type: "pack", name: intent.packToInstall.pack.name }],
                 label: packIdentity,
                 errorMessage: `Pack ${packIdentity} requires a release the minimum release age still holds back, and no complete usable accepted resolution can be preserved`,
                 blockingConditionIds: [HELD_PACK_RELEASE_BLOCKER_ID],
@@ -1307,6 +1310,7 @@ export const planPackInstall: (
           steps: [
             {
               ...graphStep,
+              subjects: [{ type: "pack", name: intent.packToInstall.pack.name }],
               acquisitionRefs: acquisitionRefs.filter((ref) => ref !== undefined),
               ...(acceptedContent.length === 0 ? {} : { acceptedContent }),
               exposureRefs: [

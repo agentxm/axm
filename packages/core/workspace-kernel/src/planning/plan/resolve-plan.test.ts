@@ -744,7 +744,8 @@ describe("previewOrApply", () => {
       const settledPack = (name: string, subject: boolean): PlannedJobStep => ({
         readiness: "ready",
         label: `@acme/packs/${name}`,
-        settled: { ...(subject ? { subject: { type: "pack", name } } : {}), members: [] },
+        ...(subject ? { subjects: [{ type: "pack", name }] } : {}),
+        settled: { members: [] },
         run: Effect.succeed({ result: "success", message: "unchanged" }),
       });
       const plan: Plan = {

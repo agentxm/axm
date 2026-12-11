@@ -143,21 +143,6 @@ export const toLabel = (target: ExtensionTarget): string =>
     : toTypedLabel(target.type, target.name);
 
 /**
- * The extension name inside a display label. A label states its extension's
- * type so one ledger reads in one form; anything that has to match a
- * configured entry, a prepared artifact, or an agent projection needs the name
- * the workspace keys by, and takes it from here rather than reading the label
- * as if it were one.
- */
-export const nameFromLabel = (label: string): string => {
-  const [name] = label
-    .replace(/^(?:Install|Reinstall|Skip|Update)\s+/u, "")
-    .split("/")
-    .slice(-1);
-  return name === undefined || name.length === 0 ? label : name;
-};
-
-/**
  * Produce a stable step identity key from an ExtensionTarget.
  *
  * This is internal plan identity, not display text.
@@ -740,6 +725,7 @@ export const buildInstallOperation = <
         };
   const base = {
     key: toStepKey(target),
+    subjects: [target],
     label: toLabelWithCompanions(target, companionPkgs),
     materialPaths: sourceMaterialPaths(args.ref),
     ...(args.plannedArtifact === undefined ? {} : { artifact: args.plannedArtifact }),
@@ -806,6 +792,7 @@ export const buildSettledInstallStep = (args: {
   };
   const base = {
     key: toStepKey(target),
+    subjects: [target],
     label: toLabelWithCompanions(target, companionPkgs),
     artifact,
     settled: { members: [] },
@@ -850,6 +837,7 @@ export const buildAuthoredExtensionStep = <
 
   return {
     key: toStepKey(target),
+    subjects: [target],
     label: args.label ?? toLabel(target),
     readiness: "ready",
     ...(args.plannedArtifact === undefined ? {} : { artifact: args.plannedArtifact }),
@@ -1107,6 +1095,7 @@ export const buildMaterializeOperation = <
 
   return {
     key: toStepKey(target),
+    subjects: [target],
     label: args.label ?? toLabelWithCompanions(target, companionPkgs),
     ...(lifecycleWarnings.length === 0
       ? { readiness: "ready" as const }
@@ -1615,6 +1604,7 @@ export const buildUninstallOperation = <
   args: UninstallOperationArgs<TTarget, TMaterialization, F, R>,
 ): PlannedJobStep<R | RecipeRequirements> => {
   return {
+    subjects: [args.target],
     label: toLabel(args.target),
     readiness: "ready",
     ...(args.artifact === undefined ? {} : { artifact: args.artifact }),

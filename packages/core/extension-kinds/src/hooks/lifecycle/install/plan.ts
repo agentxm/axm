@@ -320,6 +320,7 @@ export const planHookInstall: (
         if (blocked.length > 0) {
           return {
             ...(operation.key === undefined ? {} : { key: operation.key }),
+            subjects: [{ type: "hook", name: ref.hook.name }],
             label: operation.label,
             readiness: "error",
             errorMessage: blocked.map(({ agentId, reason }) => `${agentId}: ${reason}`).join("; "),

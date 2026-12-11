@@ -184,12 +184,8 @@ export const PACK_CONSTRAINT_CONFLICT_BLOCKER_ID = "pack-constraint-conflict";
 export const configuredPackConstraintBlockPlan = (args: {
   readonly operation: "install" | "update";
   readonly problems: ReadonlyArray<DesiredStateProblem>;
-  /**
-   * Display labels for the selected Packs the group prevented; omit for an
-   * unattributed gate. These are the ledger's own labels, so a blocked row
-   * reads in the same form as every other row beside it.
-   */
-  readonly blockedPackLabels?: ReadonlyArray<string>;
+  /** Omitted for an unattributed gate. */
+  readonly blockedPacks?: ReadonlyArray<{ readonly identity: string; readonly name: string }>;
 }): Plan<InstallStepRequirements> => {
   const deciding = desiredStateProblemsText(args.problems);
   const constraintConflict = args.problems.every(
@@ -198,8 +194,8 @@ export const configuredPackConstraintBlockPlan = (args: {
   const reason = constraintConflict
     ? "Configured Pack constraints are unsatisfiable"
     : "Configured Pack candidate was rejected before any write";
-  const blocked = args.blockedPackLabels ?? [];
-  const affected = blocked.length === 0 ? "" : `; prevented=${[...blocked].sort().join(", ")}`;
+  const blocked = [...(args.blockedPacks ?? [])].sort((a,b) => a.identity < b.identity ? -1 : a.identity > b.identity ? 1 : 0);
+  const affected = blocked.length === 0 ? "" : `; prevented=${blocked.map(pack => pack.identity).join(", ")}`;
   const steps =
     blocked.length === 0
       ? [
@@ -213,7 +209,8 @@ export const configuredPackConstraintBlockPlan = (args: {
               : {}),
           },
         ]
-      : [...blocked].sort().map((label) => ({
+      : blocked.map(({identity: label, name}) => ({
+          subjects: [{ type: "pack" as const, name }],
           key: `pack:${label}`,
           readiness: "error" as const,
           label,
@@ -267,6 +264,7 @@ export const configuredEntryConstraintBlockPlan = (args: {
       steps: [
         {
           key: `${args.type}:${args.name}`,
+          subjects: [{ type: args.type, name: args.name }],
           readiness: "error",
           label: toTypedLabel(args.type, args.name),
           errorMessage: `Configured constraints are unsatisfiable: ${desiredStateProblemsText([args.conflict])}`,

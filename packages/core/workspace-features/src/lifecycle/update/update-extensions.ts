@@ -125,7 +125,6 @@ import {
   type InstallStepRequirements,
   buildPackMemberStep,
   type PackMemberRef,
-  nameFromLabel,
   observeSettledInstalls,
   settledInstallsStillCurrent,
   type SettledInstall,
@@ -834,22 +833,12 @@ const configuredAgentOperations = (
   Option.match(type, {
     onNone: () => [],
     onSome: (extensionType) => {
-      const nonConverging = new Set(
-        plan.jobs.flatMap((job) =>
-          job.steps.flatMap((step) =>
-            step.key?.startsWith("not-applicable:") === true ||
-            step.key?.endsWith(":planning-error") === true
-              ? [nameFromLabel(step.label)]
-              : [],
-          ),
-        ),
-      );
-      return [
-        ...new Set(
-          names ?? plan.jobs.flatMap((job) => job.steps.map((step) => nameFromLabel(step.label))),
-        ),
-      ]
-        .filter((name) => !nonConverging.has(name))
+      const subjects = plan.jobs.flatMap((job) => job.steps.flatMap((step) =>
+        step.subjects?.filter(({type}) => type === extensionType) ?? [],
+      ));
+      const unavailable = new Set(subjects.filter(s => s.unavailable !== undefined).map(s => s.name));
+      return [...new Set(names ?? subjects.map(({name}) => name))]
+        .filter((name) => !unavailable.has(name))
         .map((name) => ({ extensionType, name, plannedState: "enabled" as const }));
     },
   });

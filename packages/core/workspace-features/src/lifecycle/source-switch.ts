@@ -392,6 +392,7 @@ const blockedStep = <R, O>(
   detail: string,
 ): PlannedJobStep<R, O> => ({
   ...(step.key === undefined ? {} : { key: step.key }),
+  ...(step.subjects === undefined ? {} : { subjects: step.subjects }),
   ...(step.dependsOn === undefined ? {} : { dependsOn: step.dependsOn }),
   ...(step.materialPaths === undefined ? {} : { materialPaths: step.materialPaths }),
   readiness: "error",

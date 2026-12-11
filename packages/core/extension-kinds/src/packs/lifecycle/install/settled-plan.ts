@@ -224,13 +224,13 @@ export const planSettledPack = <R>(args: {
     // The unit is the Pack's although its label does not name it as a key
     // would, so the agent outcomes of the Pack are projected onto it.
     const settled: NonNullable<PlannedJobStep["settled"]> = {
-      subject: { type: "pack", name: pack.pack.name },
       members: refs.flatMap((ref) =>
         ref.type === "pack" ? [] : [{ type: ref.type, name: extensionRefName(ref) }],
       ),
     };
     const base = {
       label: packIdentity,
+      subjects: [{ type: "pack" as const, name: pack.pack.name }],
       artifact,
       settled,
       // The transition this unit stands for refuses when workspace source

@@ -13,7 +13,7 @@ import { runObservedProcess } from "./observability-process.js";
 const checkout = fileURLToPath(new URL("../", import.meta.url));
 const baseline = process.env["AXM_OBSERVATION_BASELINE"];
 const output = path.join(checkout, "test-results", "workspace-observation-width");
-const probe = fileURLToPath(new URL("./workspace-observation-memory-probe.ts", import.meta.url));
+const probe = fileURLToPath(new URL("./workspace-observation-walk-probe.ts", import.meta.url));
 const revision = (root: string) => {
   const { revision, sourceDigest } = captureEvidenceInputs(root, {
     runtimeMode: "source",
@@ -23,13 +23,8 @@ const revision = (root: string) => {
     execFileSync("git", ["status", "--porcelain=v1"], { cwd: root, encoding: "utf8" }).length > 0;
   return { revision, modified, sourceDigest };
 };
-const resource = Schema.fromJsonString(
+const walkCounts = Schema.fromJsonString(
   Schema.Struct({
-    cpuMicros: Schema.Int,
-    peakRssKiB: Schema.Int,
-    peakRetainedBytes: Schema.Int,
-    finalRetainedBytes: Schema.Int,
-    samples: Schema.Int,
     listings: Schema.Int,
     walks: Schema.Struct({ locked: Schema.Int, unlocked: Schema.Int }),
   }),
@@ -103,10 +98,10 @@ await Effect.runPromise(
         ) =>
           Effect.gen(function* () {
             const dir = path.join(artifacts, String(width), source.name, id);
-            const file = path.join(dir, "resources.json");
+            const file = path.join(dir, "walks.json");
             const result = yield* runObservedProcess({
               executable: path.join(source.root, "apps/cli/src/main.ts"),
-              prefix: [process.execPath, "--conditions=axm-source", "--preload", probe],
+              prefix: [process.execPath, "--conditions=axm-source", ...(profile ? ["--preload", probe] : [])],
               args: [...args, "--json", "--quiet", "--non-interactive"],
               cwd: workspace,
               measureRss: false,
@@ -118,8 +113,7 @@ await Effect.runPromise(
                 AXM_NO_UPDATE_CHECK: "1",
                 AXM_TELEMETRY: "0",
                 XDG_CACHE_HOME: path.join(home, "cache"),
-                AXM_WIDE_PROFILE: profile ? "1" : "0",
-                AXM_WIDE_SAMPLE: file,
+                ...(profile ? { AXM_WIDE_SAMPLE: file } : {}),
                 BUN_RUNTIME_TRANSPILER_CACHE_PATH: path.join(scratch, "transpiler"),
                 GIT_CONFIG_NOSYSTEM: "1",
                 CI: "1",
@@ -134,8 +128,9 @@ await Effect.runPromise(
             )(result.stdout);
             return {
               outcome: wire.outcome,
-              durationMs: result.durationMs,
-              ...(yield* Schema.decodeUnknownEffect(resource)(fs.readFileSync(file, "utf8"))),
+              ...(profile
+                ? yield* Schema.decodeUnknownEffect(walkCounts)(fs.readFileSync(file, "utf8"))
+                : { durationMs: result.durationMs }),
             };
           });
         const first = sources[0];
@@ -168,25 +163,12 @@ await Effect.runPromise(
                 throw new Error(
                   "Wide workspace output or durable state disagrees for " + entry.name,
                 );
-              if (profile) {
-                if (
-                  result.samples < 1 ||
-                  result.peakRetainedBytes <= 0 ||
-                  result.finalRetainedBytes <= 0
-                )
-                  throw new Error("Missing live-heap samples.");
-                if (
-                  source.name === "candidate" &&
-                  (result.walks.unlocked !== entry.walks[0] ||
-                    result.walks.locked !== entry.walks[1])
-                )
-                  throw new Error(
-                    "Unexpected instruction walks for " +
-                      entry.name +
-                      ": " +
-                      JSON.stringify(result.walks),
-                  );
-              }
+              if (
+                "walks" in result &&
+                source.name === "candidate" &&
+                (result.walks.unlocked !== entry.walks[0] || result.walks.locked !== entry.walks[1])
+              )
+                throw new Error("Unexpected instruction walks for " + entry.name + ": " + JSON.stringify(result.walks));
               measured.push({
                 width,
                 source: source.name,

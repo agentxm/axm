@@ -1,35 +1,55 @@
 ---
 name: simplify
-description: Simplify retained software capabilities through more direct implementation, suitable reuse, and appropriate consolidation.
+description: Simplify a supported capability by reducing the concepts a contributor must understand and the decisions they must change in multiple places.
 disable-model-invocation: true
 ---
 
-Make a retained capability easier to understand, change, or operate. Preserve
-its supported uses, including differences that matter to callers.
+For an opportunity question, explain options and tradeoffs without editing.
+For a change request, implement and verify the worthwhile simplification.
+Stay within the requested scope. Mention a neighboring defect only when it
+affects the decision.
 
-For opportunity questions, explain the candidates and tradeoffs. For change
-requests, implement and verify the worthwhile simplification within scope.
-Recommend changes only for the burden the user asked to reduce. If a
-neighboring defect affects a candidate, state its effect on that candidate.
-Leave prioritizing and designing the separate repair to a request for that work.
+## Trace one change
 
-Trace a supported change through the current implementation. Follow the
-questions that fit, along with other opportunities that trace reveals.
+Pick a real change a contributor would make. Follow it through callers,
+state, side effects and recovery. Where must someone know the same fact
+twice or edit several places to change one policy? Look especially at
+flags that suppress another step, parallel paths, handoffs, duplicated
+state and recurring fixes.
 
-- Where does someone have to make the same decision twice? What happens when the answers disagree?
-- Which exceptions must a caller understand to use a supposedly simpler interface?
-- What could the existing platform do directly, and which guarantees would callers still need?
+## Challenge the design
 
-Check who owns each decision and why it changes. Two calculations that agree
-today may implement policies with independent owners. Conversely, when a
-supported override needs identical precedence edits in two paths, one
-implementation may spare the next maintainer a second edit and a failure mode.
+Given all supported cases today, how would you design this from scratch?
+Use that answer to find the smallest useful change to the existing system.
 
-Compare the alternative with keeping the current design. Account for the
-migration and any work shifted to callers, operators, or dependency owners.
-Verify any platform capability against the version in use.
+- Can a decision disappear? Change the representation so an invalid
+  combination cannot arise, or derive the answer from authoritative state.
+- Can the existing owner or platform do the work? Check the version in use
+  and which guarantees callers still need.
+- Can one owner replace several implementations? Find a case where their
+  answers should differ. Keep independent policies, trust checks, lifetimes
+  and failure boundaries separate where that case requires it.
+- Before adding an abstraction, try removing or narrowing one. What could
+  you delete if responsibility moved to its natural owner?
 
-After a change, exercise the affected callers and trace the same maintenance
-task again. Explain which work disappeared and what evidence supports that
-claim. Retire supporting machinery as its obligations end. Keep the existing
-design when the alternative offers no worthwhile saving.
+For example, if three writers must produce one index per transaction, try
+having the transaction publish it once. Test two independent transactions
+that write the same path. Each must still be able to commit or fail alone.
+
+Compare the best alternative with keeping the current design. Include
+migration, operations, dependency costs and work shifted to callers.
+Keep the current design if the saving does not justify the change.
+
+## Prove the saving
+
+Preserve supported behavior, safety, recovery and performance. Exercise the
+affected callers and a case that would catch an incorrect consolidation.
+Follow deletions through callers, tests, fixtures, diagnostics and docs.
+Remove machinery whose last obligation ended.
+
+Trace the same change again. Show what the next contributor can now
+ignore, which edits disappeared and what complexity remains necessary.
+For substantial changes, count the relevant decisions, owners, handoffs,
+modes or coordinated edits before and after. Explain material increases
+with a concrete requirement or counterexample. A smaller diff alone
+cannot establish a simpler design.

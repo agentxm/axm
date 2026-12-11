@@ -1,6 +1,6 @@
 # simplify
 
-Simplify retained software capabilities through more direct implementation, suitable reuse, and appropriate consolidation.
+Simplify a supported capability by reducing the concepts a contributor must understand and the decisions they must change in multiple places.
 
 Use this skill when useful capabilities require unnecessarily burdensome
 implementation. The self-contained [skill](src/SKILL.md) weighs alternatives
@@ -24,6 +24,18 @@ $simplify the importer using the capabilities of our adopted parser
 $simplify the configuration pipeline while preserving supported overrides
 $simplify this shared abstraction so independent policies can remain independent
 ```
+
+## What a useful result looks like
+
+Ask `$simplify index updates without changing rollback behavior`. Suppose
+three writers each decide whether to refresh an index. A simpler design
+might let the existing transaction publish it once. Expect a trace showing
+who now decides, which caller flags disappear and how to verify that two
+independent transactions can still succeed or fail separately.
+
+The [software maintenance pack](https://github.com/craigsmitham/agent-extensions/tree/main/packs/software-maintenance)
+also supplies a standing rule for everyday changes and six other skills.
+This skill works independently.
 
 ## Boundaries and evidence
 

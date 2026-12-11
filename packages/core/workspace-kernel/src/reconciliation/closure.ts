@@ -342,6 +342,17 @@ export const buildReconciliationClosure = <E, R>(
         >);
   });
 
+/** Both acquired and already present proposed components create dependencies.
+ * An error has no proposal. Its accepted subject can still couple a write. */
+export const proposedPackageRefs = <R>(step: PlannedJobStep<R>) =>
+  step.readiness === "error" ? [] : [
+    ...(step.acquisitionRefs ?? []),
+    ...(step.sourceBinding === undefined ? [] : [step.sourceBinding.ref, ...(step.sourceBinding.members ?? [])]),
+  ];
+
+export const retainedPackageKeysForStep = <R>(step: PlannedJobStep<R>) =>
+  proposedPackageRefs(step).flatMap(ref => ref.refType === "workspace" ? [] : [retainedPackageKeyForRef(ref)]);
+
 /** Retained bytes and all selected consumers in one job settle together. */
 export const groupRetainedPackageSteps = <R>(args: {
   readonly steps: ReadonlyArray<PlannedJobStep<R>>;
@@ -357,19 +368,8 @@ export const groupRetainedPackageSteps = <R>(args: {
       children: Array<{ index: number; step: PlannedJobStep<R> }>;
     }> = [];
     for (const [index, step] of args.steps.entries()) {
-      const refs =
-        step.readiness === "error"
-          ? []
-          : [
-              ...(step.acquisitionRefs ?? []),
-              ...(step.sourceBinding === undefined
-                ? []
-                : [step.sourceBinding.ref, ...(step.sourceBinding.members ?? [])]),
-            ];
       const keys = new Set([
-        ...refs.flatMap((ref) =>
-          ref.refType === "workspace" ? [] : [retainedPackageKeyForRef(ref)],
-        ),
+        ...retainedPackageKeysForStep(step),
         ...(args.additionalKeys?.(step) ?? []),
       ]);
       const overlapping = groups.filter((group) => [...keys].some((key) => group.keys.has(key)));

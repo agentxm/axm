@@ -795,7 +795,7 @@ export const buildSettledInstallStep = (args: {
     subjects: [target],
     label: toLabelWithCompanions(target, companionPkgs),
     artifact,
-    settled: { members: [] },
+    settled: true as const,
     run: Effect.succeed({
       result: "success",
       message: args.message ?? "Applied install operation",

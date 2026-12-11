@@ -95,6 +95,8 @@ export { prepareUninstallArtifact } from "./uninstall-artifact.js";
 export {
   buildReconciliationClosure,
   groupRetainedPackageSteps,
+  proposedPackageRefs,
+  retainedPackageKeysForStep,
   type ReconciliationChild,
 } from "./closure.js";
 

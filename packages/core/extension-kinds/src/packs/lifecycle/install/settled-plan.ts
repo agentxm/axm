@@ -21,7 +21,6 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import {
-  extensionRefName,
   type ExtensionRef,
 } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import { combineNativeLocationOutcomes } from "@agentxm/workspace-kernel/locations";
@@ -56,7 +55,7 @@ import { packInstallCoverage, type PackInstallIntent } from "./plan.js";
 
 /** A Pack planned settled and the entries the lock-time observation repeats for it. */
 export interface SettledPackPlan {
-  readonly plan: Plan<InstallStepRequirements>;
+  readonly keep: () => Plan<InstallStepRequirements>;
   /** The Pack's own entry first, then one per member, in selection order. */
   readonly entries: ReadonlyArray<SettledInstall>;
 }
@@ -161,6 +160,7 @@ export const planSettledPack = <R>(args: {
     const location = yield* WorkspaceLocation;
     const { refs } = selection;
     const graph = selection.authority.graph;
+    const keep = (): Plan<InstallStepRequirements> => {
     // Each member keeps the key, label and readiness of its own settled step
     // and reports the artifact its member step reports when it finds the
     // member satisfied: the acquired package, and for a member that projects
@@ -221,18 +221,11 @@ export const planSettledPack = <R>(args: {
     const warnings = children.flatMap(({ step }) =>
       step.readiness === "warn" ? [step.warnMessage] : [],
     );
-    // The unit is the Pack's although its label does not name it as a key
-    // would, so the agent outcomes of the Pack are projected onto it.
-    const settled: NonNullable<PlannedJobStep["settled"]> = {
-      members: refs.flatMap((ref) =>
-        ref.type === "pack" ? [] : [{ type: ref.type, name: extensionRefName(ref) }],
-      ),
-    };
     const base = {
       label: packIdentity,
       subjects: [{ type: "pack" as const, name: pack.pack.name }],
       artifact,
-      settled,
+      settled: true as const,
       // The transition this unit stands for refuses when workspace source
       // authority moved since the graph was selected; so does this unit.
       run: requireUnchangedWorkspaceAuthority(pack, selection.authority.fingerprint).pipe(
@@ -244,8 +237,7 @@ export const planSettledPack = <R>(args: {
       warnings.length === 0
         ? { ...base, readiness: "ready" }
         : { ...base, readiness: "warn", warnMessage: warnings.join("; ") };
-    return Option.some<SettledPackPlan>({
-      plan: {
+    return {
         _tag: "Plan",
         name: `Keep ${pack.pack.name}`,
         description: Option.none(),
@@ -255,7 +247,7 @@ export const planSettledPack = <R>(args: {
           holdbacks: normalizeReleaseAgeRecords(selection.holdbacks),
           bypasses: normalizeReleaseAgeRecords(selection.bypasses),
         },
-      },
-      entries: entries.value,
-    });
+      };
+    };
+    return Option.some<SettledPackPlan>({ entries: entries.value, keep });
   });

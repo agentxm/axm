@@ -175,9 +175,10 @@ describe("Instruction readiness of planned and settled steps", () => {
       fs.writeFileSync(alias, "Foreign instructions.\n");
       const ruleStep = (
         name: string,
-        fields: { readonly settled?: { readonly members: [] } },
+        fields: { readonly settled?: true },
       ): Plan["jobs"][number]["steps"][number] => ({
         key: `rule:${name}`,
+        subjects: [{type: "rule", name}],
         readiness: "ready",
         label: name,
         ...fields,
@@ -188,7 +189,7 @@ describe("Instruction readiness of planned and settled steps", () => {
         prepareWorkspaceRead(
           "documents",
           prepareAcquisitionPlan(
-            planOf([ruleStep("style", { settled: { members: [] } }), ruleStep("naming", {})]),
+            planOf([ruleStep("style", { settled: true }), ruleStep("naming", {})]),
             false,
           ),
         ),

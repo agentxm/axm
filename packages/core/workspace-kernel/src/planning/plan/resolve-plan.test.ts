@@ -745,7 +745,7 @@ describe("previewOrApply", () => {
         readiness: "ready",
         label: `@acme/packs/${name}`,
         ...(subject ? { subjects: [{ type: "pack", name }] } : {}),
-        settled: { members: [] },
+        settled: true,
         run: Effect.succeed({ result: "success", message: "unchanged" }),
       });
       const plan: Plan = {

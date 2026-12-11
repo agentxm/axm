@@ -343,22 +343,6 @@ export interface AcceptedContentObservation {
   readonly usable?: { readonly path: string; readonly contentKey: string };
 }
 
-/**
- * Marks a step whose outcome a planning observation already established as
- * current, and that validation under the workspace lock observes again: it
- * acquires, exposes and writes nothing, and its run only reports the
- * unchanged result. Gates that concern writers skip a step by this marker,
- * never by a forecast `change`.
- */
-interface SettledStepMarker {
-  /**
-   * Extensions the step settles besides the one it is for, so planning
-   * does not resolve and plan them a second time. Empty for a standalone
-   * extension; a settled Pack lists its members.
-   */
-  readonly members: ReadonlyArray<{ readonly type: ExtensionType; readonly name: string }>;
-}
-
 interface PlannedStepCommon {
   /** Workspace identities acted on by this step. A shared output has no subject of its own. */
   readonly subjects?: ReadonlyArray<{
@@ -384,8 +368,14 @@ interface PlannedStepCommon {
   /** Exact external sources this step makes agent-readable, including retained content. */
   readonly exposureRefs?: ReadonlyArray<ExtensionRef>;
   readonly executionPreferences?: ReadonlyArray<ExecutionPreferences>;
-  /** Present only on a step planning settled; see `SettledStepMarker`. */
-  readonly settled?: SettledStepMarker;
+/**
+ * Marks a step whose outcome a planning observation already established as
+ * current, and that validation under the workspace lock observes again: it
+ * acquires, exposes and writes nothing, and its run only reports the
+ * unchanged result. Gates that concern writers skip a step by this marker,
+ * never by a forecast `change`.
+ */
+  readonly settled?: true;
 }
 
 export interface ReadyJobStep<Requirements = never, Output = never> extends PlannedStepCommon {

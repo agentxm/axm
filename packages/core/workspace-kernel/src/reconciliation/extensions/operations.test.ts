@@ -311,7 +311,7 @@ describe("buildSettledInstallStep", () => {
         label: install.label,
         readiness: "warn",
         warnMessage: "@acme/skills/review@1.0.0 is yanked",
-        settled: { members: [] },
+        settled: true,
       });
       expect(step).not.toHaveProperty("sourceBinding");
       expect(step).not.toHaveProperty("registryBinding");

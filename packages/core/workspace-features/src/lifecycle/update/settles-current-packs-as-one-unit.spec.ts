@@ -72,7 +72,7 @@ export const specification = defineSpecification({
     },
     {
       limitation:
-        "No example reaches a current Pack whose update group is planned after all because an entry the workspace also declares that is one of its members is planned on its own: that entry and the Pack's member are judged by the same observation and the same settings, so both are current or neither is. A test reaches the path only by altering the observation, and shows the Pack then planned in the place and with the release-age records it has when no Pack is reported current; a refusal by the Pack planner on that path is not shown, and would leave the declared entry's own step in place rather than preserve it as blocked by the refused Pack.",
+        "No example reaches a current Pack whose update group is planned after all because an entry the workspace also declares that is one of its members is planned on its own: that entry and the Pack's member are judged by the same observation and the same settings, so both are current or neither is. The comparison in settled-pack-unit.test.ts changes the observation to force full planning and checks the order and release-age records. An induced planner refusal there rejects both shared Packs and leaves the declared entry's own step in place. Neither intervention demonstrates a naturally reachable late refusal.",
       retirementCondition:
         "A workspace state plans an entry the workspace declares that is a member of a current Pack while the Pack's member is current, and an example shows the Pack planned with it, or refused with that entry preserved.",
     },
@@ -312,17 +312,14 @@ it.effect.each([
             label: step?.label,
             subjects: step?.subjects,
             settled: step?.settled,
+            members: step?.artifact?.members?.map(member => member.id),
             acquisitionRefs: step?.acquisitionRefs ?? [],
             exposureRefs: step?.exposureRefs ?? [],
           }).toEqual({
             label: PACK,
             subjects: [{ type: "pack", name: "toolkit" }],
-            settled: {
-              members: [
-                { type: "skill", name: "review" },
-                { type: "rule", name: "policy" },
-              ],
-            },
+            settled: true,
+            members: ["pack:@acme/toolkit", "skill:review", "rule:policy"],
             acquisitionRefs: [],
             exposureRefs: [],
           });

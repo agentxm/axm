@@ -14,6 +14,8 @@ import * as Option from "effect/Option";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 
+import { RuleDefinitionInvalid } from "@agentxm/extension-kinds/instructions";
+import { RuleManager } from "@agentxm/workspace-kernel/materialization";
 import { previewPlanExecution, type ResolvedUnit } from "@agentxm/workspace-kernel/operations";
 import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
 import { observeSettledInstalls } from "@agentxm/workspace-kernel/reconciliation";
@@ -110,6 +112,9 @@ const swept = (settled: Parameters<typeof buildWorkspaceUpdatePlan>[0]["settled"
             steps: result.plan.jobs.flatMap((job) =>
               job.steps.map((step) => [step.label, step.settled !== undefined] as const),
             ),
+            errors: result.plan.jobs.flatMap(job => job.steps.flatMap(step =>
+              step.readiness === "error" ? [step.errorMessage] : [],
+            )),
             holdbacks: result.plan.releaseAge?.holdbacks,
             bypasses: result.plan.releaseAge?.bypasses,
           }
@@ -231,6 +236,42 @@ it.effect(
           );
           expect(replanned).toEqual(planned);
           expect(replanned.holdbacks).not.toEqual([]);
+
+          // Induce a late planner refusal. The initial observation and settings
+          // agree in a real sweep. Only the test changed the declaration above.
+          world.registry.writePack("reviewing", [{
+            version: "1.0.0", dependencies: { "@acme/skills/review": "^1.0.0" },
+          }]);
+          yield* applyInstallAcceptingExecutionChanges(
+            installRequest({ type: "pack", subject: {kind: "source", source: "@acme/packs/reviewing"} }),
+          );
+          const together = new Map(yield* observeSettledInstalls({ type: Option.none() }));
+          expect((yield* swept(together)).steps.filter(([, current]) => current)).toHaveLength(3);
+          together.set("skill:review", {
+            ...review,
+            declaration: { ...review.declaration, declaredInSettings: false },
+          });
+          const before = world.workspace.snapshot();
+          let preparations = 0;
+          const refused = yield* swept(together).pipe(
+            Effect.updateService(RuleManager, manager => ({
+              ...manager,
+              observedPrepareProjection: () => Effect.suspend(() => {
+                preparations++;
+                return Effect.fail(new RuleDefinitionInvalid({detail: "induced late refusal"}));
+              }),
+            })),
+          );
+          expect(preparations).toBe(1);
+          expect(refused.steps).toEqual([
+            ["skills/review", false],
+            ["packs/toolkit", false],
+            ["packs/reviewing", false],
+          ]);
+          expect(refused.errors).toEqual(["toolkit", "reviewing"].map(name =>
+            expect.stringMatching(new RegExp("Rejected candidate @acme/packs/" + name + "@1.0.0.*induced late refusal")),
+          ));
+          expect(world.workspace.snapshot()).toEqual(before);
         }),
       )
       .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(world.cleanup)));

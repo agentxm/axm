@@ -429,21 +429,38 @@ describe("Skill native materialization", () => {
       ),
   );
 
-  it.effect.each(["absent", "occupied"] as const)(
-    "a direct writer refuses a marker introduced while selecting the source of an %s Skill",
-    (entry) =>
+  for (const { name, markerLocation, occupied } of [
+    {
+      name: "a direct Skill writer refuses a workspace marker introduced while reading the selected canonical source",
+      markerLocation: "ancestor",
+      occupied: false,
+    },
+    {
+      name: "a direct writer refuses a marker introduced while selecting the source of an absent Skill",
+      markerLocation: "parent",
+      occupied: false,
+    },
+    {
+      name: "a direct writer refuses a marker introduced while selecting the source of an occupied Skill",
+      markerLocation: "parent",
+      occupied: true,
+    },
+  ] as const) {
+    it.effect(name, () =>
       Effect.gen(function* () {
         const { fs, path, source, target, args } = yield* fixture;
         yield* fs.makeDirectory(args.targetDir, { recursive: true });
         const previous = path.join(args.baseDir, "previous-source");
-        if (entry === "occupied") yield* fs.symlink(previous, target);
-        const marker = path.join(args.targetDir, "axm.json");
+        if (occupied) yield* fs.symlink(previous, target);
+        const markerDir =
+          markerLocation === "ancestor" ? path.dirname(args.targetDir) : args.targetDir;
+        const marker = path.join(markerDir, "axm.json");
         const { readNativeEntry } = yield* skillPlacementSource(source, 2, args.nativeRoots);
         if (!readNativeEntry) return yield* Effect.die("Expected native source reader");
         let replacements = 0;
         const result = yield* ensureSkillAgentArtifact({
           ...args,
-          previousCanonicalSkillSrcPaths: [previous],
+          ...(occupied && { previousCanonicalSkillSrcPaths: [previous] }),
           readNativeEntry: (file) =>
             readNativeEntry(file).pipe(
               Effect.tap(() =>
@@ -479,11 +496,12 @@ describe("Skill native materialization", () => {
             },
           },
         });
-        if (entry === "occupied") expect(yield* fs.readLink(target)).toBe(previous);
+        if (occupied) expect(yield* fs.readLink(target)).toBe(previous);
         else expect(yield* fs.exists(target)).toBe(false);
         expect(yield* fs.readFileString(marker)).toBe("{}");
       }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
-  );
+    );
+  }
 
   it.effect(
     "an existing Skill directory still requires the configured writer to grant the target",

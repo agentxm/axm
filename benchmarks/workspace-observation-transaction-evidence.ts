@@ -966,6 +966,13 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
         "a direct Skill writer refuses a workspace marker introduced while reading the selected canonical source",
         ...laterRead,
       ),
+      ...["absent", "occupied"].map((entry) =>
+        checks(
+          kind("skills/materialization.test.ts"),
+          `a direct writer refuses a marker introduced while selecting the source of an ${entry} Skill`,
+          ...laterRead,
+        ),
+      ),
       checks(
         kind("skills/materialization.test.ts"),
         "an existing Skill directory still requires the configured writer to grant the target",

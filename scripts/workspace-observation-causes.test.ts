@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  independentPort,
   nativeBoundary,
   selectedReadBudget,
 } from "../benchmarks/workspace-observation-boundaries.js";
@@ -125,6 +126,39 @@ it("charges Linux path-only handles to the invocation directory spelling budget"
     expect(violations({ "<workspace>/": { ...calls, ...extra } })).toHaveLength(1);
   expect(violations({ "<workspace>/": { "promises.stat": 1 } })).toHaveLength(1);
   expect(violations({ "<workspace>/axm.lock": pathHandle })).toHaveLength(1);
+});
+
+it("allows one bundled Skill referent stat per observed setup output link on a rerun", () => {
+  const source = "<workspace>/agent_extensions/registry.agentxm.ai/@agentxm/skills/axm/src";
+  const link = (agent: string, target = source) => ({
+    kind: "metadata" as const,
+    operation: "readlink",
+    input: `<workspace>/.${agent}/skills/axm`,
+    context: { holder: false, nativeStatus: "success", nativeLinkReferent: target },
+  });
+  const links = [link("agents"), link("claude")];
+  const accepted = (
+    calls: Record<string, number>,
+    rows = links,
+    target = source,
+    outcome = "no-op",
+  ) =>
+    independentPort(
+      { route: "setup", args: [], exitCode: 0, outcome },
+      { [target]: calls },
+      [{ target: "<workspace>/axm.json" }],
+      rows,
+    )?.work;
+  const stats = { "promises.stat": 2 };
+  expect(accepted(stats)).toBe(true);
+  expect(accepted({ "promises.stat": 3 })).toBe(false);
+  expect(accepted({ ...stats, readFile: 1 })).toBe(false);
+  expect(accepted(stats, [link("claude"), link("claude")])).toBe(false);
+  expect(accepted(stats, [link("agents"), link("claude", source + "/other")])).toBe(false);
+  expect(accepted(stats, [link("agents"), link("foreign")])).toBe(false);
+  expect(accepted(stats, links, source + "/other")).toBe(false);
+  expect(accepted(stats, [])).toBe(false);
+  expect(accepted(stats, links, source, "applied")).toBeUndefined();
 });
 
 it("accounts for one independently identified sync preflight guard and rejects a second guard on the same candidate", () => {

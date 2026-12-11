@@ -1,3 +1,4 @@
+import type { FirstWorkRow } from "./workspace-observation-first-work.js";
 import * as path from "node:path";
 
 const host = new Set([
@@ -489,12 +490,17 @@ const scopedView = {
 
 /** Some commands consume a narrower live authority than Settings, Locks, Desired or Records. */
 export const independentPort = (
-  route: string,
-  args: readonly string[],
-  exit: number,
+  operation: {
+    readonly route: string;
+    readonly args: readonly string[];
+    readonly exitCode: number;
+    readonly outcome?: string | undefined;
+  },
   operands: Readonly<Record<string, Counts>>,
   documents: readonly { readonly target: string; readonly outcome?: string | undefined }[],
+  rows: readonly Pick<FirstWorkRow, "kind" | "operation" | "input" | "context">[],
 ) => {
+  const { route, args, exitCode: exit, outcome } = operation;
   const file = (target: string) =>
     documents.filter((r) => r.target === "<workspace>/" + target).length;
   const projectFiles = Object.keys(operands).filter((p) => p.startsWith("<workspace>/"));
@@ -600,13 +606,35 @@ export const independentPort = (
         },
       ],
     };
-  if (route === "setup" && exit === 0 && file("axm.json") === 1 && file("axm.lock") === 0)
+  if (route === "setup" && exit === 0 && outcome === "no-op") {
+    const packages = "<workspace>/agent_extensions";
+    const source = packages + "/registry.agentxm.ai/@agentxm/skills/axm/src";
+    const sourceCalls = operands[source] ?? {};
+    const links = new Set(
+      rows
+        .filter(
+          (row) =>
+            row.kind === "metadata" &&
+            row.operation.replace(/^promises\.|Sync$/gu, "") === "readlink" &&
+            ["<workspace>/.agents/skills/axm", "<workspace>/.claude/skills/axm"].includes(
+              row.input,
+            ) &&
+            row.context.nativeStatus === "success" &&
+            row.context.nativeLinkReferent === source,
+        )
+        .map((row) => row.input),
+    );
     return {
       authority:
-        "Repeated setup acknowledges the existing selected settings and preserves membership.",
+        "Repeated setup reads selected settings and checks the bundled Skill's published links while preserving membership.",
       work:
         documents.length === 1 &&
-        !projectFiles.some((p) => p.startsWith("<workspace>/agent_extensions/")),
+        file("axm.json") === 1 &&
+        projectFiles.every(
+          (p) => p === source || (p !== packages && !p.startsWith(packages + "/")),
+        ) &&
+        Object.keys(sourceCalls).every((op) => op === "promises.stat") &&
+        (sourceCalls["promises.stat"] ?? 0) <= links.size,
       cases: [
         {
           source: feature("configuration/setup/rerun-preserves-existing-configuration.spec.ts"),
@@ -618,6 +646,7 @@ export const independentPort = (
         },
       ],
     };
+  }
   if (
     route === "setup" &&
     args.includes("--preview") &&

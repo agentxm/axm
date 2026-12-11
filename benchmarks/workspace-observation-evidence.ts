@@ -479,11 +479,10 @@ const program = Effect.gen(function* () {
           JSON.stringify(unrelated),
       );
     const alternate = independentPort(
-      o.route,
-      o.args,
-      o.exitCode,
+      o,
       probe.operands,
       probe.documentReads,
+      probe.firstWork ?? [],
     );
     if (alternate) ports.set(o.scenario, alternate);
     const physical = nativeBoundary(

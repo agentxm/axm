@@ -766,7 +766,6 @@ export const RuleManagerLive = Layer.effect(
         spanPrefix: "RuleManager",
         records,
         settings,
-        refName: (ref) => ref.rule.name,
         materializeInstall,
       }),
       materializeInstall,

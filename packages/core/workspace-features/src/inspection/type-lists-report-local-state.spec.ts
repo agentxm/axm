@@ -17,7 +17,7 @@ import { ConfiguredAgentOutcomesProviderLive } from "@agentxm/workspace-kernel/r
 import { StepFailureConversionTest } from "@agentxm/workspace-kernel/reconciliation/testing";
 import {
   makeConfiguredReleaseAgePolicy,
-  resolveConfiguredSubagent,
+  resolveConfiguredEntry,
 } from "@agentxm/workspace-kernel/resolution";
 import { writeLocalSubagentPackage } from "../testing/local-packages.js";
 
@@ -122,11 +122,12 @@ describe("Type-specific inventory", () => {
       .provide(
         Effect.gen(function* () {
           const manager = yield* SubagentManager;
-          const resolved = yield* resolveConfiguredSubagent(
-            "planner",
+          const resolved = yield* resolveConfiguredEntry({
+            type: "subagent",
+            name: "planner",
             source,
-            yield* makeConfiguredReleaseAgePolicy(),
-          );
+            releaseAgeEvaluation: yield* makeConfiguredReleaseAgePolicy(),
+          });
           const step = buildInstallOperation(manager, {
             ref: resolved.ref,
             declaration: {

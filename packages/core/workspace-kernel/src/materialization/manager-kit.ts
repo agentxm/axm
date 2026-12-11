@@ -6,7 +6,11 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
+import {
+  extensionRefName,
+  isExtensionRefOfType,
+  type ExtensionRef,
+} from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
@@ -43,11 +47,6 @@ import type { ManagerRequirements } from "./manager-contract.js";
 type RefFor<T extends InstallableExtensionType> = Extract<ExtensionRef, { readonly type: T }>;
 type TargetFor<T extends InstallableExtensionType> = Extract<ExtensionTarget, { readonly type: T }>;
 
-const isExtensionRefOfType =
-  <T extends InstallableExtensionType>(type: T) =>
-  (ref: ExtensionRef): ref is Extract<ExtensionRef, { readonly type: T }> =>
-    ref.type === type;
-
 export interface BaseManagerMembersArgs<
   T extends InstallableExtensionType,
   TFacts,
@@ -58,7 +57,6 @@ export interface BaseManagerMembersArgs<
   readonly location: WorkspaceLocationService;
   readonly records: WorkspaceRecordsService;
   readonly settings: SettingsReaderService;
-  readonly refName: (ref: RefFor<T>) => string;
   readonly materializeInstall: (args: {
     readonly ref: RefFor<T>;
     readonly force?: boolean;
@@ -115,7 +113,7 @@ export const makeBaseManagerMembers = <
   prepareSourceTransition: ({ ref }: { readonly ref: RefFor<T> }) =>
     prepareAcceptedCanonicalTransition({
       type: args.type,
-      name: args.refName(ref),
+      name: extensionRefName(ref),
       ref,
     }).pipe(Effect.withSpan(`${args.spanPrefix}.prepareSourceTransition`)),
   getConfiguredSource: ({ target }: { readonly target: ExtensionTarget }) =>

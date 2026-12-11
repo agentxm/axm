@@ -20,9 +20,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import type { VersionRange } from "@agentxm/extension-model/unstable/version-constraints";
-import type * as Scope from "effect/Scope";
-import type { RegistryClientFactory } from "@agentxm/registry-client";
-import { SourceHostProviders, WorkspaceCatalog } from "../sources/index.js";
+import { SourceHostProviders } from "../sources/index.js";
 import * as semver from "semver";
 import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
 import {
@@ -50,16 +48,10 @@ import {
 import {
   extensionRefLifecycleWarnings,
   makeConfiguredReleaseAgePolicy,
+  resolveConfiguredEntry,
   type ConfiguredReleaseAgePolicy,
   normalizeReleaseAgeRecords,
   ReleaseAgePosture,
-  resolveConfiguredHook,
-  resolveConfiguredPack,
-  resolveConfiguredKnowledge,
-  resolveConfiguredMcpServer,
-  resolveConfiguredRule,
-  resolveConfiguredSkill,
-  resolveConfiguredSubagent,
   type ResolvedConfiguredEntry,
 } from "../resolution/index.js";
 import {
@@ -254,16 +246,6 @@ export interface ConfiguredPackRecovery<
   readonly steps: ReadonlyArray<PlannedJobStep<R>>;
 }
 
-const configuredReleaseAge = (
-  resolved:
-    | ResolvedConfiguredEntry<ExtensionRef>
-    | {
-        readonly ref: ExtensionRef;
-        readonly versionRange: Option.Option<never>;
-      },
-): ResolvedConfiguredEntry<ExtensionRef>["releaseAge"] =>
-  "releaseAge" in resolved ? resolved.releaseAge : undefined;
-
 const registryVersion = (ref: SkillExtensionRef | SubagentExtensionRef): string | undefined =>
   ref.refType === "registry" ? ref.version : undefined;
 
@@ -447,31 +429,9 @@ const buildMcpServerSyncOperation = ({
   };
 };
 
-/** The resolved configured entry this feature derives for one desired node. */
-type ResolvedDesiredRef =
-  | ResolvedConfiguredEntry<ExtensionRef>
-  | {
-      readonly ref: ExtensionRef;
-      readonly versionRange: Option.Option<never>;
-    };
-
-/** Everything resolving one configured entry can fail with. */
-type ConfiguredEntryResolutionFailure = Effect.Error<ReturnType<typeof resolveConfiguredSkill>>;
-
-/** Everything resolving one configured entry reads. */
+/** Resolving desired entries also reads accepted records and the operation's release policy. */
 export type ConfiguredEntryResolutionRequirements =
-  | FileSystem.FileSystem
-  | RegistryClientFactory
-  | Path.Path
-  | ReleaseAgePosture
-  | Scope.Scope
-  | SourceHostProviders
-  | WorkspaceCatalog
-  | WorkspaceLocation
-  | WorkspaceRecords
-  | SettingsReader
-  | LockfileReader
-  | DesiredStateReader;
+  Effect.Services<ReturnType<typeof resolveConfiguredEntry>> | WorkspaceRecords | ReleaseAgePosture;
 
 /**
  * Resolve one desired node's configured entry, annotating the failure with
@@ -484,55 +444,33 @@ const resolveDesiredNodeRef = (
   node: DesiredExtensionNode & { readonly source: string },
   observation: CanonicalObservation,
   releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
-): Effect.Effect<ResolvedDesiredRef, OperationRefused, ConfiguredEntryResolutionRequirements> => {
-  const annotate = <A>(
-    effect: Effect.Effect<
-      A,
-      ConfiguredEntryResolutionFailure,
-      ConfiguredEntryResolutionRequirements
-    >,
-  ) =>
-    effect.pipe(
-      Effect.mapError((cause) => {
-        const rendered = kernelFailureToStepFailure(cause);
-        return syncRefused({
-          category: rendered.category,
-          detail: `${node.type} ${node.name}: ${rendered.detail}; ${canonicalObservationFactText(node, observation)}`,
-          ...(rendered.suggestions === undefined || rendered.suggestions.length === 0
-            ? {}
-            : { suggestions: rendered.suggestions }),
-          cause,
-        });
-      }),
-    );
-  // The node is selected within the graph's effective constraint, never
-  // within the range one declaring route happens to carry.
-  const range = Result.isSuccess(node.constraint)
-    ? node.constraint.success.range
-    : Option.none<VersionRange>();
-  switch (node.type) {
-    case "skill":
-      return annotate(resolveConfiguredSkill(node.name, node.source, releaseAgeEvaluation, range));
-    case "mcp-server":
-      return annotate(
-        resolveConfiguredMcpServer(node.name, node.source, releaseAgeEvaluation, range),
-      );
-    case "subagent":
-      return annotate(
-        resolveConfiguredSubagent(node.name, node.source, releaseAgeEvaluation, range),
-      );
-    case "rule":
-      return annotate(resolveConfiguredRule(node.name, node.source, releaseAgeEvaluation, range));
-    case "hook":
-      return annotate(resolveConfiguredHook(node.name, node.source, releaseAgeEvaluation, range));
-    case "knowledge":
-      return annotate(
-        resolveConfiguredKnowledge(node.name, node.source, releaseAgeEvaluation, range),
-      );
-    case "pack":
-      return annotate(resolveConfiguredPack(node.name, node.source, releaseAgeEvaluation, range));
-  }
-};
+): Effect.Effect<
+  ResolvedConfiguredEntry<ExtensionRef>,
+  OperationRefused,
+  ConfiguredEntryResolutionRequirements
+> =>
+  resolveConfiguredEntry({
+    type: node.type,
+    name: node.name,
+    source: node.source,
+    releaseAgeEvaluation,
+    // Select within the graph's effective constraint, not any single declaring route.
+    selectionRange: Result.isSuccess(node.constraint)
+      ? node.constraint.success.range
+      : Option.none<VersionRange>(),
+  }).pipe(
+    Effect.mapError((cause) => {
+      const rendered = kernelFailureToStepFailure(cause);
+      return syncRefused({
+        category: rendered.category,
+        detail: `${node.type} ${node.name}: ${rendered.detail}; ${canonicalObservationFactText(node, observation)}`,
+        ...(rendered.suggestions === undefined || rendered.suggestions.length === 0
+          ? {}
+          : { suggestions: rendered.suggestions }),
+        cause,
+      });
+    }),
+  );
 
 /**
  * Everything a collected materialize step may require at execution time: the
@@ -1057,7 +995,7 @@ export const collectMaterializeSteps = (
           const materialize =
             observation.status !== "usable" ||
             (node.enabled && !materializationObservation.current);
-          const releaseAge = configuredReleaseAge(resolved);
+          const releaseAge = "releaseAge" in resolved ? resolved.releaseAge : undefined;
           const previousVersion =
             accepted === undefined ? null : (lockEntryVersion(accepted) ?? null);
           const proposedVersion =

@@ -28,6 +28,12 @@ export type ExtensionRef =
   | KnowledgeExtensionRef
   | PackRef;
 
+/** @experimental */
+export const isExtensionRefOfType =
+  <T extends ExtensionRef["type"]>(type: T) =>
+  (ref: ExtensionRef): ref is Extract<ExtensionRef, { readonly type: T }> =>
+    ref.type === type;
+
 /**
  * Whether the source this ref was discovered in holds the package as a copy
  * it acquired from another publisher. Discovery decides this from where the

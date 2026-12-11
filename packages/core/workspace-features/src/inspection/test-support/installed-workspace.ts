@@ -45,8 +45,7 @@ import { withKindManagers } from "../../testing/workspace-world.js";
 import {
   makeConfiguredReleaseAgePolicy,
   ReleaseAgePosture,
-  resolveConfiguredPack,
-  resolveConfiguredSkill,
+  resolveConfiguredEntry,
 } from "@agentxm/workspace-kernel/resolution";
 import {
   AxmSkillCandidateGateLive,
@@ -183,7 +182,11 @@ export const installRegistrySkill = Effect.fn("InspectionFixture.installRegistry
   function* (args: { readonly name: string; readonly source: string }) {
     const manager = yield* SkillManager;
     const releaseAge = yield* makeConfiguredReleaseAgePolicy();
-    const resolved = yield* resolveConfiguredSkill(args.name, args.source, releaseAge);
+    const resolved = yield* resolveConfiguredEntry({
+      type: "skill",
+      ...args,
+      releaseAgeEvaluation: releaseAge,
+    });
     const step = buildInstallOperation(manager, {
       ref: resolved.ref,
       declaration: { name: args.name, versionRange: Option.map(resolved.versionRange, String) },
@@ -209,7 +212,11 @@ export const installRegistryPack = Effect.fn("InspectionFixture.installRegistryP
   function* (args: { readonly name: string; readonly source: string }) {
     const manager = yield* PackManager;
     const releaseAge = yield* makeConfiguredReleaseAgePolicy();
-    const resolved = yield* resolveConfiguredPack(args.name, args.source, releaseAge);
+    const resolved = yield* resolveConfiguredEntry({
+      type: "pack",
+      ...args,
+      releaseAgeEvaluation: releaseAge,
+    });
     const step = buildInstallOperation(manager, {
       ref: resolved.ref,
       declaration: { name: args.name, versionRange: Option.map(resolved.versionRange, String) },

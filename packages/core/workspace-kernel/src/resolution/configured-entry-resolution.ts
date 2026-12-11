@@ -23,7 +23,11 @@ import {
   toExtensionTypePlural,
   type ExtensionType,
 } from "@agentxm/extension-model/unstable/extensions";
-import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
+import {
+  extensionRefName,
+  isExtensionRefOfType,
+  type ExtensionRef,
+} from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { ReleaseAgeEvaluation } from "@agentxm/extension-model/unstable/extensions/release-age";
 import type { Source } from "@agentxm/extension-model/unstable/sources/types";
 import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
@@ -41,7 +45,7 @@ import {
 } from "../workspace-state/index.js";
 import type { AcceptedCanonicalRefError } from "../workspace-state/index.js";
 
-import type { ConfiguredRegistryResolution, ResolvedConfiguredEntry } from "./configured-entry.js";
+import type { ConfiguredRegistryResolution } from "./configured-entry.js";
 import { ExtensionResolutionFailed } from "./errors.js";
 import { parseMinimumReleaseAge, releaseAgeRecords } from "./release-age-policy.js";
 import { ReleaseAgePosture } from "./release-age-posture.js";
@@ -101,11 +105,6 @@ export const classifyConfiguredSource = (
     Effect.withSpan("axm.resolve.configured-source", { attributes: { "axm.work.count": 1 } }),
   );
 
-type ConfiguredRegistryRef = Extract<
-  ConfiguredRegistryResolution,
-  { readonly kind: "selected" | "exempted" }
->["ref"];
-
 const resolveConfiguredWorkspaceRef = (name: string, source: string, expectedType: ExtensionType) =>
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;
@@ -162,36 +161,6 @@ export const settleRegistryResolution = (resolution: ConfiguredRegistryResolutio
         : { releaseAge: { holdbacks, bypasses } }),
     };
   });
-
-const prepareConfiguredRegistryRef = (
-  name: string,
-  source: string,
-  expectedType: ExtensionType,
-  releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
-  selectionRange: Option.Option<VersionRange> | undefined,
-  classifiedSource: Source,
-) =>
-  prepareConfiguredRegistryEntry(
-    name,
-    source,
-    expectedType,
-    releaseAgeEvaluation,
-    selectionRange,
-    classifiedSource,
-  ).pipe(
-    Effect.map((resolve) =>
-      resolve.pipe(
-        Effect.flatMap(
-          Option.match({
-            onNone: () =>
-              Effect.succeed(Option.none<ResolvedConfiguredEntry<ConfiguredRegistryRef>>()),
-            onSome: (resolution) =>
-              settleRegistryResolution(resolution).pipe(Effect.map(Option.some)),
-          }),
-        ),
-      ),
-    ),
-  );
 
 const configuredRegistryDeclaration = (name: string, source: string, expectedType: ExtensionType) =>
   Effect.gen(function* () {
@@ -335,75 +304,34 @@ export const prepareConfiguredRegistryEntry = (
     });
   });
 
-type ConfiguredRefFor<TType extends ExtensionType> = Extract<
-  ExtensionRef,
-  { readonly type: TType }
->;
-
-interface ConfiguredRefConstructor<TType extends ExtensionType> {
-  readonly type: TType;
-  readonly isRef: (ref: ExtensionRef) => ref is ConfiguredRefFor<TType>;
-  readonly name: (ref: ConfiguredRefFor<TType>) => string;
+interface ConfiguredEntryRequest<T extends ExtensionType> {
+  readonly type: T;
+  readonly name: string;
+  readonly source: string;
+  readonly releaseAgeEvaluation: ConfiguredReleaseAgePolicy;
+  /** Select within the effective constraint but record the declaration's own range. */
+  readonly selectionRange?: Option.Option<VersionRange> | undefined;
+  readonly classifiedSource?: Source;
+  readonly verifiedHttpSkill?: SourceFindOptions["verifiedHttpSkill"];
 }
 
-const skillRefConstructor: ConfiguredRefConstructor<"skill"> = {
-  type: "skill",
-  isRef: (ref): ref is ConfiguredRefFor<"skill"> => ref.type === "skill",
-  name: (ref) => ref.skill.name,
-};
-
-const mcpServerRefConstructor: ConfiguredRefConstructor<"mcp-server"> = {
-  type: "mcp-server",
-  isRef: (ref): ref is ConfiguredRefFor<"mcp-server"> => ref.type === "mcp-server",
-  name: (ref) => ref.server.name,
-};
-
-const subagentRefConstructor: ConfiguredRefConstructor<"subagent"> = {
-  type: "subagent",
-  isRef: (ref): ref is ConfiguredRefFor<"subagent"> => ref.type === "subagent",
-  name: (ref) => ref.subagent.name,
-};
-
-const ruleRefConstructor: ConfiguredRefConstructor<"rule"> = {
-  type: "rule",
-  isRef: (ref): ref is ConfiguredRefFor<"rule"> => ref.type === "rule",
-  name: (ref) => ref.rule.name,
-};
-
-const hookRefConstructor: ConfiguredRefConstructor<"hook"> = {
-  type: "hook",
-  isRef: (ref): ref is ConfiguredRefFor<"hook"> => ref.type === "hook",
-  name: (ref) => ref.hook.name,
-};
-
-const knowledgeRefConstructor: ConfiguredRefConstructor<"knowledge"> = {
-  type: "knowledge",
-  isRef: (ref): ref is ConfiguredRefFor<"knowledge"> => ref.type === "knowledge",
-  name: (ref) => ref.knowledge.name,
-};
-
-const packRefConstructor: ConfiguredRefConstructor<"pack"> = {
-  type: "pack",
-  isRef: (ref): ref is ConfiguredRefFor<"pack"> => ref.type === "pack",
-  name: (ref) => ref.pack.name,
-};
-
-const prepareConfiguredEntry = <TType extends ExtensionType>(
-  name: string,
-  source: string,
-  releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
-  refConstructor: ConfiguredRefConstructor<TType>,
-  selectionRange?: Option.Option<VersionRange>,
-  classifiedSource?: Source,
-  verifiedHttpSkill?: SourceFindOptions["verifiedHttpSkill"],
-) =>
+/** Capture the workspace reads before a caller schedules source queries. */
+export const prepareConfiguredEntry = <T extends ExtensionType>({
+  type: expectedType,
+  name,
+  source,
+  releaseAgeEvaluation,
+  selectionRange,
+  classifiedSource,
+  verifiedHttpSkill,
+}: ConfiguredEntryRequest<T>) =>
   Effect.gen(function* () {
-    const expectedType = refConstructor.type;
+    const isExpected = isExtensionRefOfType(expectedType);
     const typeLabel = extensionTypeSentenceLabels[expectedType];
 
     if (isWorkspaceSourceLocator(source)) {
       const ref = yield* resolveConfiguredWorkspaceRef(name, source, expectedType);
-      if (!refConstructor.isRef(ref)) {
+      if (!isExpected(ref)) {
         return yield* new ExtensionResolutionFailed({
           category: "internal",
           detail: `Workspace ${typeLabel} resolution returned ${ref.type}`,
@@ -414,7 +342,7 @@ const prepareConfiguredEntry = <TType extends ExtensionType>(
 
     const resolvedSource =
       classifiedSource ?? (yield* classifyConfiguredSource(name, source, expectedType));
-    const resolveRegistry = yield* prepareConfiguredRegistryRef(
+    const resolveRegistry = yield* prepareConfiguredRegistryEntry(
       name,
       source,
       expectedType,
@@ -425,14 +353,15 @@ const prepareConfiguredEntry = <TType extends ExtensionType>(
     return Effect.gen(function* () {
       const registry = yield* resolveRegistry;
       if (Option.isSome(registry)) {
-        const ref = registry.value.ref;
-        if (!refConstructor.isRef(ref)) {
+        const resolved = yield* settleRegistryResolution(registry.value);
+        const ref = resolved.ref;
+        if (!isExpected(ref)) {
           return yield* new ExtensionResolutionFailed({
             category: "internal",
             detail: `Registry returned a non-${typeLabel}`,
           });
         }
-        return { ...registry.value, ref };
+        return { ...resolved, ref };
       }
 
       const providers = yield* SourceHostProviders;
@@ -521,7 +450,6 @@ const prepareConfiguredEntry = <TType extends ExtensionType>(
           versionRange: Option.none(),
         })
         .pipe(
-          Effect.map((entries) => entries.filter(refConstructor.isRef)),
           Effect.mapError((cause) =>
             cause._tag === "ConfigError"
               ? cause
@@ -542,16 +470,17 @@ const prepareConfiguredEntry = <TType extends ExtensionType>(
           ),
         );
 
-      const matches = refs.filter((candidate) => {
-        const entry: ExtensionRef = candidate;
-        return nativeComponent === undefined
-          ? refConstructor.name(candidate) === name
-          : entry.type === "mcp-server" &&
+      const matches = refs
+        .filter(isExpected)
+        .filter((entry: ExtensionRef) =>
+          nativeComponent === undefined
+            ? extensionRefName(entry) === name
+            : entry.type === "mcp-server" &&
               (entry.refType === "local" || entry.refType === "git-hosted") &&
               entry.nativeComponent?.name === nativeComponent.name &&
               entry.nativeComponent.configPath === nativeComponent.configPath &&
-              entry.nativeComponent.format === nativeComponent.format;
-      });
+              entry.nativeComponent.format === nativeComponent.format,
+        );
       if (matches.length > 1)
         return yield* new ExtensionResolutionFailed({
           category: "conflict",
@@ -581,150 +510,6 @@ const prepareConfiguredEntry = <TType extends ExtensionType>(
     });
   });
 
-const resolveConfiguredEntry = <TType extends ExtensionType>(
-  name: string,
-  source: string,
-  releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
-  refConstructor: ConfiguredRefConstructor<TType>,
-  selectionRange?: Option.Option<VersionRange>,
-  classifiedSource?: Source,
-  verifiedHttpSkill?: SourceFindOptions["verifiedHttpSkill"],
-) =>
-  prepareConfiguredEntry(
-    name,
-    source,
-    releaseAgeEvaluation,
-    refConstructor,
-    selectionRange,
-    classifiedSource,
-    verifiedHttpSkill,
-  ).pipe(Effect.flatten);
-
-export const prepareConfiguredPack = (
-  name: string,
-  source: string,
-  releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
-  classifiedSource?: Source,
-) =>
-  prepareConfiguredEntry(
-    name,
-    source,
-    releaseAgeEvaluation,
-    packRefConstructor,
-    undefined,
-    classifiedSource,
-  );
-
-export const resolveConfiguredSkill = (
-  name: string,
-  source: string,
-  releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
-  selectionRange?: Option.Option<VersionRange>,
-  classifiedSource?: Source,
-  verifiedHttpSkill?: SourceFindOptions["verifiedHttpSkill"],
-) =>
-  resolveConfiguredEntry(
-    name,
-    source,
-    releaseAgeEvaluation,
-    skillRefConstructor,
-    selectionRange,
-    classifiedSource,
-    verifiedHttpSkill,
-  );
-
-export const resolveConfiguredMcpServer = (
-  name: string,
-  source: string,
-  releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
-  selectionRange?: Option.Option<VersionRange>,
-  classifiedSource?: Source,
-) =>
-  resolveConfiguredEntry(
-    name,
-    source,
-    releaseAgeEvaluation,
-    mcpServerRefConstructor,
-    selectionRange,
-    classifiedSource,
-  );
-
-export const resolveConfiguredSubagent = (
-  name: string,
-  source: string,
-  releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
-  selectionRange?: Option.Option<VersionRange>,
-  classifiedSource?: Source,
-) =>
-  resolveConfiguredEntry(
-    name,
-    source,
-    releaseAgeEvaluation,
-    subagentRefConstructor,
-    selectionRange,
-    classifiedSource,
-  );
-
-export const resolveConfiguredRule = (
-  name: string,
-  source: string,
-  releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
-  selectionRange?: Option.Option<VersionRange>,
-  classifiedSource?: Source,
-) =>
-  resolveConfiguredEntry(
-    name,
-    source,
-    releaseAgeEvaluation,
-    ruleRefConstructor,
-    selectionRange,
-    classifiedSource,
-  );
-
-export const resolveConfiguredHook = (
-  name: string,
-  source: string,
-  releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
-  selectionRange?: Option.Option<VersionRange>,
-  classifiedSource?: Source,
-) =>
-  resolveConfiguredEntry(
-    name,
-    source,
-    releaseAgeEvaluation,
-    hookRefConstructor,
-    selectionRange,
-    classifiedSource,
-  );
-
-export const resolveConfiguredKnowledge = (
-  name: string,
-  source: string,
-  releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
-  selectionRange?: Option.Option<VersionRange>,
-  classifiedSource?: Source,
-) =>
-  resolveConfiguredEntry(
-    name,
-    source,
-    releaseAgeEvaluation,
-    knowledgeRefConstructor,
-    selectionRange,
-    classifiedSource,
-  );
-
-export const resolveConfiguredPack = (
-  name: string,
-  source: string,
-  releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
-  selectionRange?: Option.Option<VersionRange>,
-  classifiedSource?: Source,
-) =>
-  resolveConfiguredEntry(
-    name,
-    source,
-    releaseAgeEvaluation,
-    packRefConstructor,
-    selectionRange,
-    classifiedSource,
-  );
+export const resolveConfiguredEntry = <T extends ExtensionType>(
+  request: ConfiguredEntryRequest<T>,
+) => prepareConfiguredEntry(request).pipe(Effect.flatten);

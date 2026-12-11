@@ -110,7 +110,6 @@ it.effect(
           spanPrefix: "PlanningHookManager",
           settings: liveSettings,
           records: yield* WorkspaceRecords,
-          refName: (ref) => ref.hook.name,
           materializeInstall: () => Effect.die("Inspection never materializes"),
         });
         const sourceNames = (settings: typeof liveSettings) =>

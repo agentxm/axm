@@ -1305,7 +1305,6 @@ export const KnowledgeManagerLive = Layer.effect(
         spanPrefix: "KnowledgeManager",
         records,
         settings,
-        refName: (ref) => ref.knowledge.name,
         materializeInstall: acquireCanonical,
         // Retaining canonical Knowledge withdraws its discovery output.
         retained: ({ target }) => materializeDeactivate({ target }),

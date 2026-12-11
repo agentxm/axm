@@ -1714,7 +1714,6 @@ export const HookManagerLive = Layer.effect(
         spanPrefix: "HookManager",
         records,
         settings,
-        refName: (ref) => ref.hook.name,
         materializeInstall,
       }),
       materializeInstall,

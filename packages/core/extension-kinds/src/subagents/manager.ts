@@ -1206,7 +1206,6 @@ export const SubagentManagerLive = Layer.effect(
         spanPrefix: "SubagentManager",
         records,
         settings,
-        refName: (ref) => ref.subagent.name,
         materializeInstall,
       }),
       materializeInstall,

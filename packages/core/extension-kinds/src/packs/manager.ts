@@ -353,7 +353,6 @@ export const PackManagerLive = Layer.effect(
         spanPrefix: "PackManager",
         records,
         settings,
-        refName: (ref) => ref.pack.name,
         materializeInstall,
         // A Pack restores no content of its own; its members restore theirs.
         retained: () => Effect.succeed(noContent),

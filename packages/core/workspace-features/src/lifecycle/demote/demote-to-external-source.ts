@@ -66,13 +66,7 @@ import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-f
 import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
 import {
   makeConfiguredReleaseAgePolicy,
-  resolveConfiguredHook,
-  resolveConfiguredKnowledge,
-  resolveConfiguredMcpServer,
-  resolveConfiguredPack,
-  resolveConfiguredRule,
-  resolveConfiguredSkill,
-  resolveConfiguredSubagent,
+  resolveConfiguredEntry,
 } from "@agentxm/workspace-kernel/resolution";
 import {
   operationPresentation,
@@ -219,96 +213,38 @@ const replacementStep = Effect.fn("Demote.replacementStep")(function* (
   if (Result.isFailure(effective)) {
     return yield* constraintRefusal(subject, [effective.failure]);
   }
-  const selectionRange = effective.success.range;
+  const { ref, versionRange } = yield* resolveConfiguredEntry({
+    type,
+    name,
+    source,
+    releaseAgeEvaluation: evaluation,
+    // A replacement Pack contributes its own manifest in place of the authored one.
+    selectionRange: type === "pack" ? undefined : effective.success.range,
+  });
   // The one place source authority is deliberately overridden.
   const common = {
     toStepFailure: conversion.toStepFailure,
     sourceReplacements: [{ type, name }],
+    declaration: { name, versionRange },
   } as const;
-
-  switch (type) {
+  switch (ref.type) {
     case "skill":
-      return yield* Effect.gen(function* () {
-        const resolved = yield* resolveConfiguredSkill(name, source, evaluation, selectionRange);
-        return buildInstallOperation(yield* SkillManager, {
-          ...common,
-          ...resolved,
-          declaration: { name, versionRange: resolved.versionRange },
-        });
-      });
+      return buildInstallOperation(yield* SkillManager, { ...common, ref });
     case "mcp-server":
-      return yield* Effect.gen(function* () {
-        const resolved = yield* resolveConfiguredMcpServer(
-          name,
-          source,
-          evaluation,
-          selectionRange,
-        );
-        return buildInstallOperation(yield* McpServerManager, {
-          ...common,
-          ...resolved,
-          declaration: { name, versionRange: resolved.versionRange },
-        });
-      });
+      return buildInstallOperation(yield* McpServerManager, { ...common, ref });
     case "subagent":
-      return yield* Effect.gen(function* () {
-        const resolved = yield* resolveConfiguredSubagent(name, source, evaluation, selectionRange);
-        return buildInstallOperation(yield* SubagentManager, {
-          ...common,
-          ...resolved,
-          declaration: { name, versionRange: resolved.versionRange },
-        });
-      });
+      return buildInstallOperation(yield* SubagentManager, { ...common, ref });
     case "rule":
-      return yield* Effect.gen(function* () {
-        const resolved = yield* resolveConfiguredRule(name, source, evaluation, selectionRange);
-        return buildInstallOperation(yield* RuleManager, {
-          ...common,
-          ...resolved,
-          declaration: { name, versionRange: resolved.versionRange },
-        });
-      });
+      return buildInstallOperation(yield* RuleManager, { ...common, ref });
     case "hook":
-      return yield* Effect.gen(function* () {
-        const resolved = yield* resolveConfiguredHook(name, source, evaluation, selectionRange);
-        return buildInstallOperation(yield* HookManager, {
-          ...common,
-          ...resolved,
-          declaration: { name, versionRange: resolved.versionRange },
-        });
-      });
+      return buildInstallOperation(yield* HookManager, { ...common, ref });
     case "knowledge":
-      return yield* Effect.gen(function* () {
-        const resolved = yield* resolveConfiguredKnowledge(
-          name,
-          source,
-          evaluation,
-          selectionRange,
-        );
-        return buildInstallOperation(yield* KnowledgeManager, {
-          ...common,
-          ...resolved,
-          declaration: { name, versionRange: resolved.versionRange },
-        });
-      });
-    case "pack":
-      return yield* Effect.gen(function* () {
-        const resolved = yield* resolveConfiguredPack(name, source, evaluation);
-        // The external Pack's manifest replaces the authored one, so its
-        // members are gated within the graph that manifest proposes.
-        const conflicts = packMemberConflicts(
-          resolved.ref,
-          yield* readProposedGraph([resolved.ref]),
-        );
-        if (conflicts.length > 0) {
-          return yield* constraintRefusal(subject, conflicts);
-        }
-        return buildInstallOperation(yield* PackManager, {
-          ...common,
-          ...resolved,
-          declaration: { name, versionRange: resolved.versionRange },
-        });
-      });
+      return buildInstallOperation(yield* KnowledgeManager, { ...common, ref });
+    case "pack": {
+      const conflicts = packMemberConflicts(ref, yield* readProposedGraph([ref]));
+      if (conflicts.length > 0) return yield* constraintRefusal(subject, conflicts);
+      return buildInstallOperation(yield* PackManager, { ...common, ref });
+    }
   }
 });
 

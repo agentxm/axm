@@ -518,7 +518,6 @@ export const SkillManagerLive = Layer.effect(
         spanPrefix: "SkillManager",
         records,
         settings,
-        refName: (ref) => ref.skill.name,
         materializeInstall,
       }),
       materializeInstall,

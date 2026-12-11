@@ -21,7 +21,7 @@ import {
 import {
   acceptedConfiguredResolution,
   acceptedPackDependencyResolver,
-  prepareConfiguredPack,
+  prepareConfiguredEntry,
   type ConfiguredReleaseAgePolicy,
 } from "@agentxm/workspace-kernel/resolution";
 import type { PackInstallIntent } from "../lifecycle/install/plan.js";
@@ -87,11 +87,12 @@ export const prepareConfiguredPackIntent: (args: ConfiguredPackIntentArgs) => Ef
     });
   }
 
-  const resolve = yield* prepareConfiguredPack(
-    args.name,
-    args.source,
-    args.releaseAgeEvaluation,
-  ).pipe(Effect.mapError(configuredEntryResolutionRefused(args.name)));
+  const resolve = yield* prepareConfiguredEntry({
+    type: "pack",
+    name: args.name,
+    source: args.source,
+    releaseAgeEvaluation: args.releaseAgeEvaluation,
+  }).pipe(Effect.mapError(configuredEntryResolutionRefused(args.name)));
   return resolve.pipe(
     Effect.mapError(configuredEntryResolutionRefused(args.name)),
     Effect.map((resolved) => ({

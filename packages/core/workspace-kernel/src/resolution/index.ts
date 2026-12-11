@@ -45,19 +45,13 @@ export { type ResolvedConfiguredEntry } from "./configured-entry.js";
 export {
   makeConfiguredReleaseAgeEvaluation,
   makeConfiguredReleaseAgePolicy,
+  resolveConfiguredEntry,
   type ConfiguredReleaseAgePolicy,
   classifyConfiguredSource,
   settleRegistryResolution,
-  resolveConfiguredHook,
-  resolveConfiguredKnowledge,
-  resolveConfiguredMcpServer,
-  resolveConfiguredPack,
-  prepareConfiguredPack,
+  prepareConfiguredEntry,
   prepareConfiguredRegistryEntry,
   observeDeclaredRegistrySelections,
-  resolveConfiguredRule,
-  resolveConfiguredSkill,
-  resolveConfiguredSubagent,
 } from "./configured-entry-resolution.js";
 
 // Publisher binding trust classification.

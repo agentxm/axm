@@ -432,7 +432,6 @@ export const McpServerManagerLive = Layer.effect(
         spanPrefix: "McpServerManager",
         records,
         settings,
-        refName: (ref) => ref.server.name,
         materializeInstall,
       }),
       materializeInstall,

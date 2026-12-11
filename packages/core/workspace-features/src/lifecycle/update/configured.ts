@@ -41,7 +41,6 @@ import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import type { Source } from "@agentxm/extension-model/unstable/sources/types";
 import type { RegistryClientFactory } from "@agentxm/registry-client";
 import type * as Config from "effect/Config";
 import type * as FileSystem from "effect/FileSystem";
@@ -53,8 +52,10 @@ import {
   PackDependencyMissing,
   PackDependencyUnsatisfied,
   makeConfiguredReleaseAgePolicy,
+  resolveConfiguredEntry,
   classifyConfiguredSource,
   type ConfiguredReleaseAgePolicy,
+  type ResolvedConfiguredEntry,
   normalizeReleaseAgeRecords,
   ReleaseAgePosture,
   releaseAgeRecord,
@@ -62,15 +63,8 @@ import {
   acceptedConfiguredResolution,
   requireAcceptedRegistryContent,
   acceptedPackDependencyResolver,
-  resolveConfiguredHook,
-  resolveConfiguredKnowledge,
-  resolveConfiguredMcpServer,
-  resolveConfiguredPack,
   prepareConfiguredRegistryEntry,
   observeDeclaredRegistrySelections,
-  resolveConfiguredRule,
-  resolveConfiguredSkill,
-  resolveConfiguredSubagent,
 } from "@agentxm/workspace-kernel/resolution";
 import {
   type ReleaseAgeBypassRecord,
@@ -112,6 +106,7 @@ import {
 } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import {
   extensionRefName,
+  isExtensionRefOfType,
   type ExtensionRef,
 } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import { type WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
@@ -213,7 +208,7 @@ export const SettlesCurrentPacks = Context.Reference<boolean>(
  */
 export type ConfiguredUpdateFailure =
   | OperationRefused
-  | Effect.Error<ReturnType<typeof resolveConfiguredSkill>>
+  | Effect.Error<ReturnType<typeof resolveConfiguredEntry>>
   | WorkspaceStateReadFailure
   | WorkspaceSettingsReadFailure;
 
@@ -552,10 +547,10 @@ const withStepWarnings = (
   };
 };
 
-interface ConfiguredUpdateIntentArgs<TIntent, R> {
+interface ConfiguredUpdateIntentArgs<T extends InstallableExtensionType, TIntent> {
   readonly settled?: SettledInstall | undefined;
   readonly reinstall: boolean;
-  readonly type: InstallableExtensionType;
+  readonly type: T;
   readonly name: string;
   readonly source: string;
   readonly releaseAgeEvaluation: ConfiguredReleaseAgePolicy;
@@ -564,31 +559,20 @@ interface ConfiguredUpdateIntentArgs<TIntent, R> {
    * contributors that intersect to it; the declared range is what is recorded.
    */
   readonly effective?: DesiredEffectiveConstraint;
-  readonly fallback: (classifiedSource: Source) => Effect.Effect<
-    {
-      readonly ref: ExtensionRef;
-      readonly versionRange: Option.Option<VersionRange>;
-      readonly releaseAge?: {
-        readonly holdbacks: ReadonlyArray<ReleaseAgeRecord>;
-        readonly bypasses: ReadonlyArray<ReleaseAgeBypassRecord>;
-      };
-    },
-    ConfiguredUpdateFailure,
-    R
-  >;
   readonly makeIntent: (
-    ref: ExtensionRef,
+    ref: Extract<ExtensionRef, { readonly type: T }>,
     versionRange: Option.Option<VersionRange>,
-  ) => TIntent | undefined;
+    reinstall: boolean,
+  ) => TIntent;
 }
 
-const prepareUpdateIntent = <TIntent, R>(
-  args: ConfiguredUpdateIntentArgs<TIntent, R>,
+const prepareUpdateIntent = <T extends InstallableExtensionType, TIntent>(
+  args: ConfiguredUpdateIntentArgs<T, TIntent>,
 ): Effect.Effect<
   Effect.Effect<
     ConfiguredUpdateResolution<TIntent>,
     ConfiguredUpdateFailure,
-    R | WorkspaceUpdateCollectorContext
+    WorkspaceUpdateCollectorContext
   >,
   ConfiguredUpdateFailure,
   WorkspaceUpdateCollectorContext
@@ -601,24 +585,27 @@ const prepareUpdateIntent = <TIntent, R>(
           forceCanonical: true,
         })
       : Option.none();
-    const selectAccepted = (ref: ExtensionRef, versionRange: Option.Option<VersionRange>) => {
-      const intent = args.makeIntent(ref, versionRange);
-      if (intent === undefined)
+    const isExpected = isExtensionRefOfType(args.type);
+    const select = (
+      origin: "Accepted" | "Configured",
+      { ref, versionRange, releaseAge }: ResolvedConfiguredEntry<ExtensionRef>,
+    ) => {
+      if (!isExpected(ref))
         return installRefused({
           category: "internal",
-          detail: `Accepted ${args.type} resolution returned ${ref.type}`,
+          detail: `${origin} ${args.type} resolution returned ${ref.type}`,
         });
       return Effect.succeed({
         kind: "selected",
-        intent,
+        intent: args.makeIntent(ref, versionRange, args.reinstall),
         subject: { ref, versionRange },
-        holdbacks: [],
-        bypasses: [],
+        holdbacks: releaseAge?.holdbacks ?? [],
+        bypasses: releaseAge?.bypasses ?? [],
         warnings: [],
       } as const);
     };
     if (Option.isSome(accepted) && accepted.value.ref.refType !== "registry") {
-      return selectAccepted(accepted.value.ref, accepted.value.versionRange);
+      return select("Accepted", accepted.value);
     }
     const acceptedRegistry = Option.flatMap(accepted, ({ ref }) =>
       ref.refType === "registry" ? Option.some(ref) : Option.none(),
@@ -627,15 +614,27 @@ const prepareUpdateIntent = <TIntent, R>(
       ? Option.some(decodeVersionRangeSync(acceptedRegistry.value.version))
       : args.effective?.range;
     const declaredSource = yield* classifyConfiguredSource(args.name, args.source, args.type);
-    let fallback: Effect.Effect<
-      Effect.Success<ReturnType<typeof args.fallback>>,
-      ConfiguredUpdateFailure,
-      R | Scope.Scope
-    > = Effect.suspend(() => args.fallback(declaredSource));
+    const settled = args.settled?.acceptedRef;
+    let fallback = Effect.suspend(() =>
+      resolveConfiguredEntry({
+        type: args.type,
+        name: args.name,
+        source: args.source,
+        releaseAgeEvaluation: args.releaseAgeEvaluation,
+        selectionRange: args.effective?.range,
+        classifiedSource: declaredSource,
+        verifiedHttpSkill:
+          !args.reinstall &&
+          args.type === "skill" &&
+          settled?.refType === "http" &&
+          settled.type === "skill"
+            ? settled
+            : undefined,
+      }),
+    );
     if (!args.reinstall && declaredSource.type === "git") {
       const gitSource = declaredSource;
       const selector = Option.getOrUndefined(gitSource.ref);
-      const settled = args.settled?.acceptedRef;
       if (selector !== undefined || settled?.refType === "git-hosted") {
         const remote = yield* listRemoteRefs(gitSource.url.href);
         const assessment = assessGitSelector(selector, remote);
@@ -646,7 +645,7 @@ const prepareUpdateIntent = <TIntent, R>(
           acceptedFromDeclaredGitSource(settled.source, gitSource)
         ) {
           // This exact commit already supplied the selected package that local preflight verified.
-          return selectAccepted(settled, Option.none());
+          return select("Accepted", { ref: settled, versionRange: Option.none() });
         }
         if (assessment.kind === "branch")
           fallback = yield* atAdvertisedGitRevision(gitSource, assessment.commit, fallback);
@@ -711,17 +710,8 @@ const prepareUpdateIntent = <TIntent, R>(
         if (Option.isSome(acceptedRegistry)) {
           yield* requireAcceptedRegistryContent(acceptedRegistry.value, resolution.ref);
         }
-        const intent = args.makeIntent(resolution.ref, resolution.versionRange);
-        if (intent === undefined) {
-          return yield* installRefused({
-            category: "internal",
-            detail: `Configured ${args.type} resolution returned ${resolution.ref.type}`,
-          });
-        }
         return {
-          kind: "selected",
-          intent,
-          subject: { ref: resolution.ref, versionRange: resolution.versionRange },
+          ...(yield* select("Configured", resolution)),
           ...releaseAgeRecords(subject, resolution, resolution.ref.version),
           warnings:
             resolution.newestVisible === undefined
@@ -735,26 +725,13 @@ const prepareUpdateIntent = <TIntent, R>(
         } as const;
       }
       const resolved = yield* fallback;
-      const intent = args.makeIntent(resolved.ref, resolved.versionRange);
-      if (intent === undefined) {
-        return yield* installRefused({
-          category: "internal",
-          detail: `Configured ${args.type} resolution returned ${resolved.ref.type}`,
-        });
-      }
-      return {
-        kind: "selected",
-        intent,
-        subject: { ref: resolved.ref, versionRange: resolved.versionRange },
-        holdbacks: resolved.releaseAge?.holdbacks ?? [],
-        bypasses: resolved.releaseAge?.bypasses ?? [],
-        warnings: [],
-      } as const;
+      return yield* select("Configured", resolved);
     });
   });
 
-const resolveUpdateIntent = <TIntent, R>(args: ConfiguredUpdateIntentArgs<TIntent, R>) =>
-  prepareUpdateIntent(args).pipe(Effect.flatten);
+const resolveUpdateIntent = <T extends InstallableExtensionType, TIntent>(
+  args: ConfiguredUpdateIntentArgs<T, TIntent>,
+) => prepareUpdateIntent(args).pipe(Effect.flatten);
 
 /**
  * A path, Git or HTTP source names content, not a version. An entry from one
@@ -766,63 +743,15 @@ const resolveUpdateIntent = <TIntent, R>(args: ConfiguredUpdateIntentArgs<TInten
  */
 const reacquiresContent = (ref: ExtensionRef): boolean => ref.refType !== "registry";
 
-/**
- * What updating one configured entry of a kind needs: how its declared source
- * resolves when the Registry cannot select it, the install intent a resolved
- * ref becomes, and the install planner that intent feeds.
- */
-interface EntryUpdateKind<TIntent, RResolve, RPlan> {
-  readonly resolve: (
-    name: string,
-    source: string,
-    releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
-    selectionRange: Option.Option<VersionRange>,
-    classifiedSource?: Source,
-    verifiedHttpSkill?: Extract<ExtensionRef, { readonly refType: "http"; readonly type: "skill" }>,
-  ) => ReturnType<ConfiguredUpdateIntentArgs<TIntent, RResolve>["fallback"]>;
-  readonly makeIntent: (
-    ref: ExtensionRef,
-    versionRange: Option.Option<VersionRange>,
-    reinstall: boolean,
-  ) => TIntent | undefined;
+/** Each kind turns the selected ref into its own install intent and plan. */
+interface EntryUpdateKind<T extends InstallableExtensionType, TIntent, RPlan> {
+  readonly makeIntent: ConfiguredUpdateIntentArgs<T, TIntent>["makeIntent"];
   readonly plan: (
     intent: TIntent,
   ) => Effect.Effect<Plan<InstallStepRequirements>, ConfiguredUpdateFailure, RPlan>;
   /** The outcome message the kind's install step reports for an unchanged entry. */
   readonly unchangedMessage?: (name: string) => string;
 }
-
-const resolveUpdateIntentFor = <TIntent, RResolve, RPlan>(
-  type: InstallableExtensionType,
-  kind: EntryUpdateKind<TIntent, RResolve, RPlan>,
-  name: string,
-  source: string,
-  selection: WorkspaceUpdateCollectionRequest,
-  effective: DesiredEffectiveConstraint,
-) =>
-  resolveUpdateIntent({
-    type,
-    name,
-    source,
-    releaseAgeEvaluation: selection.releaseAgeEvaluation,
-    effective,
-    reinstall: selection.reinstall,
-    settled: selection.settled.get(`${type}:${name}`),
-    fallback: (classifiedSource) => {
-      const current = selection.settled.get(`${type}:${name}`)?.acceptedRef;
-      return kind.resolve(
-        name,
-        source,
-        selection.releaseAgeEvaluation,
-        effective.range,
-        classifiedSource,
-        !selection.reinstall && current?.refType === "http" && current.type === "skill"
-          ? current
-          : undefined,
-      );
-    },
-    makeIntent: (ref, versionRange) => kind.makeIntent(ref, versionRange, selection.reinstall),
-  });
 
 const resolveMcpServerIntent = (
   graph: DesiredStateGraph,
@@ -841,24 +770,14 @@ const resolveMcpServerIntent = (
       releaseAgeEvaluation,
       effective,
       reinstall,
-      fallback: (classifiedSource) =>
-        resolveConfiguredMcpServer(
-          name,
-          source,
-          releaseAgeEvaluation,
-          effective.range,
-          classifiedSource,
-        ),
       makeIntent: (ref, versionRange) =>
-        ref.type === "mcp-server"
-          ? ({
-              ref,
-              localName: decodeExtensionNameSync(name),
-              versionRange,
-              force: reinstall || reacquiresContent(ref),
-              nonInteractive,
-            } satisfies Omit<McpServerInstallIntent, "sourceKey">)
-          : undefined,
+        ({
+          ref,
+          localName: decodeExtensionNameSync(name),
+          versionRange,
+          force: reinstall || reacquiresContent(ref),
+          nonInteractive,
+        }) satisfies Omit<McpServerInstallIntent, "sourceKey">,
     });
     if (resolution.kind !== "selected") return resolution;
     const conversion = yield* StepFailureConversion;
@@ -898,23 +817,16 @@ const preparePackRef = (
       name,
       source,
       releaseAgeEvaluation,
-      // A Pack has no parent constraints; select within its declared range.
-      fallback: (classifiedSource) =>
-        resolveConfiguredPack(name, source, releaseAgeEvaluation, undefined, classifiedSource),
       makeIntent: (ref, versionRange) =>
-        ref.type === "pack"
-          ? ({
-              packToInstall: ref,
-              forceCanonical: reinstall,
-              ...(reinstall
-                ? { dependencyResolver: acceptedPackDependencyResolver(evaluation) }
-                : {}),
-              versionRange,
-              nonInteractive,
-              releaseAgeEvaluation: evaluation,
-              heldRelease: WORKSPACE_UPDATE_HELD_RELEASE_POLICY,
-            } satisfies PackInstallIntent)
-          : undefined,
+        ({
+          packToInstall: ref,
+          forceCanonical: reinstall,
+          ...(reinstall ? { dependencyResolver: acceptedPackDependencyResolver(evaluation) } : {}),
+          versionRange,
+          nonInteractive,
+          releaseAgeEvaluation: evaluation,
+          heldRelease: WORKSPACE_UPDATE_HELD_RELEASE_POLICY,
+        }) satisfies PackInstallIntent,
     });
   });
 
@@ -1042,9 +954,13 @@ const withinEffectiveConstraint = <E, R>(
  * resolved and planned within the effective constraint the graph intersects.
  */
 const collectEntryPlans =
-  <TIntent, RResolve, RPlan extends WorkspaceUpdateCollectorContext>(
-    type: Exclude<WorkspaceEntryUpdatableType, "mcp-server">,
-    kind: EntryUpdateKind<TIntent, RResolve, RPlan>,
+  <
+    T extends Exclude<WorkspaceEntryUpdatableType, "mcp-server">,
+    TIntent,
+    RPlan extends WorkspaceUpdateCollectorContext,
+  >(
+    type: T,
+    kind: EntryUpdateKind<T, TIntent, RPlan>,
   ) =>
   (selection: WorkspaceUpdateCollectionRequest, graph: DesiredStateGraph) =>
     Effect.gen(function* () {
@@ -1062,7 +978,16 @@ const collectEntryPlans =
               )
             : withinEffectiveConstraint(graph, type, name, (effective) =>
                 collectResolvedPlan(
-                  resolveUpdateIntentFor(type, kind, name, entry.source, selection, effective),
+                  resolveUpdateIntent({
+                    type,
+                    name,
+                    source: entry.source,
+                    releaseAgeEvaluation: selection.releaseAgeEvaluation,
+                    effective,
+                    reinstall: selection.reinstall,
+                    settled: selection.settled.get(`${type}:${name}`),
+                    makeIntent: kind.makeIntent,
+                  }),
                   kind.plan,
                   (error) => workspacePlanningErrorPlan(type, name, error, conversion),
                   { type, name },
@@ -1498,50 +1423,35 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
 const makeWorkspaceUpdateCollectors = (): ReadonlyArray<WorkspaceUpdateCollector> => {
   const collectorsByType = {
     skill: collectEntryPlans("skill", {
-      resolve: resolveConfiguredSkill,
       makeIntent: (ref, versionRange, reinstall) =>
-        ref.type === "skill"
-          ? ({
-              skillsToInstall: [{ ref, versionRange }],
-              force: reinstall || reacquiresContent(ref),
-            } satisfies SkillInstallIntent)
-          : undefined,
+        ({
+          skillsToInstall: [{ ref, versionRange }],
+          force: reinstall || reacquiresContent(ref),
+        }) satisfies SkillInstallIntent,
       plan: planSkillInstall,
     }),
     subagent: collectEntryPlans("subagent", {
-      resolve: resolveConfiguredSubagent,
       makeIntent: (ref, versionRange, reinstall) =>
-        ref.type === "subagent"
-          ? ({
-              subagentsToInstall: [{ ref, versionRange }],
-              force: reinstall || reacquiresContent(ref),
-            } satisfies SubagentInstallIntent)
-          : undefined,
+        ({
+          subagentsToInstall: [{ ref, versionRange }],
+          force: reinstall || reacquiresContent(ref),
+        }) satisfies SubagentInstallIntent,
       plan: planSubagentInstall,
     }),
     rule: collectEntryPlans("rule", {
-      resolve: resolveConfiguredRule,
       makeIntent: (ref, versionRange) =>
-        ref.type === "rule"
-          ? ({ refs: [{ ref, versionRange }] } satisfies RuleInstallIntent)
-          : undefined,
+        ({ refs: [{ ref, versionRange }] }) satisfies RuleInstallIntent,
       plan: planRuleInstall,
     }),
     hook: collectEntryPlans("hook", {
-      resolve: resolveConfiguredHook,
       makeIntent: (ref, versionRange) =>
-        ref.type === "hook"
-          ? ({ refs: [{ ref, versionRange }] } satisfies HookInstallIntent)
-          : undefined,
+        ({ refs: [{ ref, versionRange }] }) satisfies HookInstallIntent,
       plan: planHookInstall,
       unchangedMessage: (name) => `Installed ${name}`,
     }),
     knowledge: collectEntryPlans("knowledge", {
-      resolve: resolveConfiguredKnowledge,
       makeIntent: (ref, versionRange) =>
-        ref.type === "knowledge"
-          ? ({ refs: [{ ref, versionRange }] } satisfies KnowledgeInstallIntent)
-          : undefined,
+        ({ refs: [{ ref, versionRange }] }) satisfies KnowledgeInstallIntent,
       plan: planKnowledgeInstall,
       unchangedMessage: (name) => `Installed ${name}`,
     }),
@@ -1711,14 +1621,6 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
   const candidates = installableExtensionTypes.flatMap((type) =>
     (type === "pack" ? packs?.candidates : entryCollections.get(type)) ?? [],
   );
-  const derivedResolvers = {
-    skill: resolveConfiguredSkill,
-    subagent: resolveConfiguredSubagent,
-    rule: resolveConfiguredRule,
-    hook: resolveConfiguredHook,
-    knowledge: resolveConfiguredKnowledge,
-    "mcp-server": resolveConfiguredMcpServer,
-  };
   const conversionForMembers = yield* StepFailureConversion;
   for (const node of graph.nodes) {
     if (node.type === "pack" || node.source === undefined) continue;
@@ -1758,12 +1660,13 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
     const memberSource = node.source;
     const member = yield* withinEffectiveConstraint(graph, node.type, node.name, (effective) =>
       Effect.gen(function* () {
-        const resolved = yield* derivedResolvers[memberType](
-          node.name,
-          memberSource,
+        const resolved = yield* resolveConfiguredEntry({
+          type: memberType,
+          name: node.name,
+          source: memberSource,
           releaseAgeEvaluation,
-          effective.range,
-        );
+          selectionRange: effective.range,
+        });
         const plan = buildPackMemberStep({
           ref: resolved.ref,
           nonInteractive: args.nonInteractive,

@@ -31,17 +31,18 @@ it.effect("finds a newly owned Skill link after another writer replaces it at th
       const include = yield* selectNativeLinkCandidates(new Map([[native, listing]]), [next]);
       return include(native, "legacy");
     });
+    const workspace = {};
     yield* withWorkspaceDirectoryReads(
-      {},
+      workspace,
       Effect.gen(function* () {
         expect(yield* owned).toBe(false);
         expect(yield* owned).toBe(false);
-        yield* fs.remove(alias);
-        yield* fs.symlink(next, alias);
-        expect(yield* owned).toBe(true);
-        expect(yield* fs.readLink(alias)).toBe(next);
       }),
     );
+    yield* fs.remove(alias);
+    yield* fs.symlink(next, alias);
+    expect(yield* withWorkspaceDirectoryReads(workspace, owned)).toBe(true);
+    expect(yield* fs.readLink(alias)).toBe(next);
   }).pipe(
     Effect.scoped,
     Effect.provide(ReadableFileVersionsLive.pipe(Layer.provideMerge(NodeServices.layer))),
@@ -120,6 +121,9 @@ it.effect(
         // Replacing the link with the same name must invalidate its immediate spelling.
         yield* fs.remove(chain);
         yield* fs.symlink(legacy, chain);
+        // Exercise a changed native version even on filesystems that timestamp
+        // both mutations in the same clock tick.
+        yield* fs.utimes(native, new Date(0), new Date(0));
         expect((yield* select)(native, "indirect")).toBe(false);
         expect(calls.get(sibling) ?? 0).toBe(supported ? 3 : 5);
         // A witness tied to the source port says nothing about a staged filesystem.

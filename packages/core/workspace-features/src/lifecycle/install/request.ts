@@ -2,6 +2,7 @@
 
 import * as Effect from "effect/Effect";
 import { isGlobPattern } from "@agentxm/extension-model/unstable/extensions/name-patterns";
+import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 import { acceptedInstallRequestRefs } from "./accepted-request.js";
 import {
   findRetainedSourceComponents,
@@ -213,14 +214,6 @@ const MESSAGES: Record<
   },
 };
 
-const REGISTRY_ONLY_NAMES: Record<SourceInstallType, boolean> = {
-  hook: false,
-  rule: false,
-  knowledge: false,
-  skill: true,
-  subagent: true,
-};
-
 export const parseRegistryQualifiedInstallRequest = (
   type: "hook" | "rule" | "knowledge",
   source: string,
@@ -353,9 +346,11 @@ export const openInstallCandidates = <T extends InstallableExtensionType>(
     return {
       discovered,
       accepted,
+      // A prompt retires the discovery view. Ask for a query again so a
+      // release chosen interactively uses fresh metadata.
       resolveSelected: (selected: ReadonlyArray<InstallRef<T>>) =>
         registry && named === undefined
-          ? resolve(selected.map(extensionRefName))
+          ? workspaceQuery(resolve(selected.map(extensionRefName)))
           : Effect.succeed(named),
     };
   });
@@ -363,9 +358,14 @@ export const openInstallCandidates = <T extends InstallableExtensionType>(
 export const discoverSourceRefs = (type: SourceInstallType, request: ParsedInstallRequest) =>
   Effect.gen(function* () {
     const sources = yield* SourceHostProviders;
+    // Discovery accepts literal names. The picker expands patterns and
+    // matches external Skill and Subagent selectors against discovered refs.
+    const literalNames =
+      !request.names.some(isGlobPattern) &&
+      (request.source.type === "registry" || (type !== "skill" && type !== "subagent"));
     return yield* sources
       .find(request.source, {
-        names: REGISTRY_ONLY_NAMES[type] && request.source.type !== "registry" ? [] : request.names,
+        names: literalNames ? request.names : [],
         type,
         owner: request.owner,
         versionRange: selectsRegistryRelease(request) ? Option.none() : request.versionRange,

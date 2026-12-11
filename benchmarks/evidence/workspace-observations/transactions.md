@@ -397,3 +397,28 @@ comparison. [Retirement evidence decoder](../../workspace-observation-file-locks
 and [witness controls](../../../scripts/workspace-observation-file-locks.test.ts). [Journal re-protection](../../../packages/core/workspace-kernel/src/settlement/context.ts),
 [retirement and final live read](../../../packages/core/workspace-kernel/src/settlement/retirement.ts),
 [physical settlement contract](../../../packages/core/workspace-kernel/src/settlement/settlement-protects-physical-boundaries-once.spec.ts).
+
+## Hash work during publication and activation
+
+Four source CLI fixtures were replayed at `844b1066118f926850705dc01eedc832f6b08898` against the same scenarios captured at `eb50cd89522839ed7ac15affb3ce917a472b774c`. Across the four cases, the native recorder counted 69 then 66 SHA-256 finalizations and 13 SHA-512 finalizations on both revisions. To count repeats of a selected input, compare its stream and result fingerprints within each process. The recorder salts fingerprints separately for each process.
+
+| Fixture                                    | All hashes, before → after | Hashes of the selected input, before → after            | Result                                                                                                                                                                |
+| ------------------------------------------ | -------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Subagent update                            | 24 → 23                    | 2 → 1 on the locked native output                       | Exit 0. Apply omits the preview comparison that describes an edit. The rollback journal still hashes the file.                                                        |
+| Hook install with configuration            | 30 → 29                    | 2 → 1 on equivalent proposed and accepted configuration | Exit 0. Both readers use the digest of the same selected bytes.                                                                                                       |
+| Subagent enable after ownership withdrawal | 12 → 11                    | 3 → 2 on the canonical package tree                     | Exit 6. The foreign native output survives. Final verification reads the restored disabled declaration, so it can report the failed enable without another tree hash. |
+| Healthy Subagent enable                    | 16 → 16                    | Control                                                 | Exit 0 and an applied outcome on both revisions.                                                                                                                      |
+
+The four replays left zero unresolved hash comparisons and 647 unresolved metadata comparisons. A separate verification case kept a healthy installed package and native projection, then disabled only its declaration. Checking for an enabled target failed. With zero configured agents, the disabled declaration still failed the target-level postcondition. [Workspace fixture](../../../packages/core/workspace-features/src/lifecycle/install/verification-canonical-observations.test.ts), [zero-agent verification](../../../packages/core/workspace-kernel/src/planning/plan/resolve-plan.test.ts).
+
+A variant that gave proposed and configured Hook values one selection slot hashed the proposal twice after an intervening configured value. With independent selections of one fixed SHA-256 calculation, the proposal was hashed once while either reader retained it. Selecting it again after both readers moved on produced a second hash. [Selection and eviction checks](../../../packages/core/workspace-kernel/src/workspace-state/workspace/read-phase.test.ts).
+
+To reproduce the physical counts, run the route target on each revision. Each run writes `report.json` at its root and `filesystem.json` under each scenario. Run the two test targets on the later revision to verify the changed-input and zero-agent cases.
+
+```sh
+export NX_TUI=false NX_DEFAULT_OUTPUT_STYLE=static NX_TASKS_RUNNER_DYNAMIC_OUTPUT=false
+AXM_WORKSPACE_ROUTE_SCENARIOS=typed/subagents/update,typed/hooks/install-with-configuration,controls/subagent-withdrawn-ownership,typed/subagents/enable \
+  mise exec -- pnpm exec nx run axm:check:workspace-routes
+mise exec -- pnpm exec nx run workspace-kernel:test src/workspace-state/workspace/read-phase.test.ts src/planning/plan/resolve-plan.test.ts
+mise exec -- pnpm exec nx run workspace-features:test src/lifecycle/install/verification-canonical-observations.test.ts
+```

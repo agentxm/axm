@@ -89,6 +89,70 @@ const previousSourceCopy = Effect.gen(function* () {
 });
 
 describe("Skill native materialization", () => {
+  it.effect.each(["direct", "transaction"] as const)(
+    "preserves an owned Skill link outside the native writer's workspace on a %s write",
+    (mode) =>
+      Effect.gen(function* () {
+        const { fs, path, target, args } = yield* fixture;
+        const previous = path.join(args.baseDir, "previous", "review");
+        const otherWorkspace = path.join(args.baseDir, "other-workspace");
+        yield* fs.makeDirectory(otherWorkspace);
+        yield* fs.makeDirectory(previous, { recursive: true });
+        yield* fs.writeFileString(path.join(previous, "SKILL.md"), "Previous Skill\n");
+        yield* fs.makeDirectory(args.targetDir, { recursive: true });
+        const linkText = path.relative(args.targetDir, previous);
+        yield* fs.symlink(linkText, target);
+        const original = yield* fs.lstat(target);
+        expect(Option.isSome(original.ino)).toBe(true);
+        const write = ensureSkillAgentArtifact({
+          ...args,
+          previousCanonicalSkillSrcPaths: [previous],
+        });
+        const apply =
+          mode === "direct"
+            ? write
+            : runWorkspaceTransaction({
+                claimDefaultTargets: false,
+                transition: write,
+                validate: () => Effect.void,
+              }).pipe(
+                Effect.provide(
+                  WorkspaceTransactionScopeTest({
+                    workspaceDir: path.join(args.baseDir, ".axm"),
+                    settingsPath: path.join(args.baseDir, "axm.json"),
+                    lockPath: path.join(args.baseDir, "axm.lock"),
+                  }),
+                ),
+              );
+        const result = yield* apply.pipe(
+          Effect.provide(
+            NativeWriteAuthorityLive.pipe(
+              Layer.provide(
+                Layer.merge(
+                  WorkspaceReadTest({ baseDir: otherWorkspace }),
+                  WorkspaceFileWriteLocksLive,
+                ),
+              ),
+            ),
+          ),
+          Effect.result,
+        );
+        expect(result).toMatchObject({
+          _tag: "Failure",
+          failure: {
+            _tag: "SkillMaterializationFailed",
+            cause: {
+              _tag: "NativeWriteRefused",
+              cause: { _tag: "NativeLocationError", reason: "escape" },
+            },
+          },
+        });
+        expect((yield* fs.lstat(target)).ino).toEqual(original.ino);
+        expect(yield* fs.readLink(target)).toBe(linkText);
+        expect(yield* fs.readFileString(path.join(target, "SKILL.md"))).toBe("Previous Skill\n");
+      }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
   it.effect.each(["directory", "symlink"] as const)(
     "preserves a %s that appears after Skill placement selection",
     (kind) =>

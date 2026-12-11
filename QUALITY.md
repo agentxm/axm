@@ -31,7 +31,7 @@ and the compiled Linux p95 answer different questions.
 | Apply a targeted Pack membership change / update several kinds together             |   1.00 / 1.75 s |                   1.75 / 3.00 s |
 | Restore a locked workspace, archive cache warm / empty                              |   2.00 / 3.00 s |                   2.50 / 5.00 s |
 
-For scale, at AXM `da3ad1dcd` the 50-extension direct-loopback medians on an M4 Pro
+For scale, at AXM `da3ad1dcd` the 50-extension medians on an M4 Pro with the historical 25 ms archive delay
 were 0.51 s for list, 0.65–0.82 s for installing one item across the seven kinds,
 0.87 s for settled Sync preview, 1.19 s for an all-current update, and 2.20 / 3.25 s
 for warm / cold restore. The gaps make the proposed ceilings useful for prioritizing work.
@@ -49,13 +49,22 @@ For restore, start with settings and lock only. Warm means AXM's archive cache c
 exact package bytes. Cold means that cache is empty. In both cases the process is new, the
 source transpiler is primed, and the OS page cache is uncontrolled.
 
-**Network conditions.** Direct loopback uses the mixed fixture's 25 ms archive body delay
-and zero added metadata delay. For the proposed moderate column, keep that service and its
-payloads fixed and apply the existing `typical` proxy profile (50 ms in each direction,
-zero jitter, unlimited bandwidth) to Registry traffic. Pair it with the same proxy set to
-`baseline` to isolate the effect of network delay. Today the mixed source campaign and the
-compiled network campaign with Skills run separately. The moderate mixed column needs its
-first matched measurement before promotion to a regression gate.
+**Network conditions.** Use two profiles for the targets above.
+
+- For **direct loopback**, set `AXM_BENCH_ARCHIVE_DELAY_MS=0`. The CLI still makes real requests
+  to the local fixture. The historical mixed benchmark waited 25 ms after sending headers for
+  each archive GET. Metadata responses and warm-cache operations incurred none of that delay.
+  At `da3ad1dcd` on an M4 Pro, restoring 50 extensions with an empty cache took a median
+  2.13 s with zero added delay and 3.24 s with the 25 ms delay (three runs per setting).
+  Keep the latter setting for reproducing historical runs.
+- For **moderate Registry latency**, keep the fixture delay at zero and apply the existing
+  `typical` proxy profile to all Registry traffic (50 ms in each direction, zero jitter,
+  unlimited bandwidth). Compare with the same proxy set to `baseline` to isolate transport
+  delay. This is a repeatable workload assumption. A claim about typical user latency
+  needs measurements against live providers.
+
+The mixed source campaign and the compiled network campaign with Skills run separately today.
+The moderate mixed column needs its first matched measurement before promotion to a regression gate.
 [Mixed campaign](benchmarks/evidence/mixed-workspace/README.md),
 [Registry network profiles and campaign](devops/tools/toxiproxy.md#profiles-and-measurements).
 

@@ -17,8 +17,6 @@ import {
   acquiredRootDisplayPath,
   lockEntryVersion,
   DesiredStateReader,
-  desiredReachability,
-  type DesiredStateGraph,
   type HookLockEntry,
 } from "@agentxm/workspace-kernel/workspace-state";
 
@@ -32,7 +30,9 @@ import {
 import type { NativeLocationOutcome } from "@agentxm/workspace-kernel/locations";
 import {
   buildInstallOperation,
-  projectionExposureRefs,
+  prepareHookProjection,
+  installProjectionOptions,
+  directInstallProjection,
   forecastInstallChange,
   type InstallArtifactPresentation,
   kernelFailureToStepFailure,
@@ -45,7 +45,6 @@ import {
   operationPresentation,
   type JobStepArtifact,
   type JobStepArtifactTarget,
-  type JobStepResult,
   type Plan,
   type PlannedJobStep,
   type ArtifactChange,
@@ -54,20 +53,12 @@ import {
   type OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
 import {
-  applyInstructionSurfacePlans,
   captureAgentOutputAuthority,
-  observeObservedPlans,
 } from "@agentxm/workspace-kernel/projection";
 
 /** Hooks packages the request selected. */
 export interface HookInstallIntent {
-  /** All Hook sources selected by the enclosing configured install for native preflight. */
-  readonly projectionRefs?: ReadonlyArray<HookExtensionRef>;
   readonly configuration?: HookConfigurationValues;
-  /** The enclosing install has resolved this complete proposed contributor graph. */
-  readonly desiredGraph?: DesiredStateGraph;
-  /** The enclosing semantic closure owns the trailing aggregate projection. */
-  readonly deferProjections?: boolean;
   readonly refs: ReadonlyArray<ResolvedInstallRef<HookExtensionRef>>;
 }
 
@@ -146,48 +137,14 @@ export const planHookInstall: (
       }),
     ),
   );
-  const nativeInsertionEligibleNames = new Set(
-    intent.refs
-      .filter(
-        ({ ref }) =>
-          desiredReachability(priorGraph, { type: "hook", name: ref.hook.name }).decision ===
-          "not-reached",
-      )
-      .map(({ ref }) => ref.hook.name),
-  );
-  // Physical routes, whole-file grammar, and shared renderings must refuse
-  // before the install recipe publishes settings or accepted resolution.
-  // The exposure derivation consumes the preparation's eager observation; its
-  // own failure is settled after the preparation's refusal, as a conflict.
-  const { exposure, acceptedContent, writerRoutes, preparedManifests } = yield* hookManager
-    .observedPrepareProjection(
-      intent.projectionRefs ?? intent.refs.map(({ ref }) => ref),
-      {
-        priorAuthority,
-        nativeInsertionEligibleNames,
-        ...(hookConfigurations === undefined ? {} : { hookConfigurations }),
-        ...(intent.desiredGraph === undefined ? {} : { desiredGraph: intent.desiredGraph }),
-      },
-      ({ observed, acceptedContent, writerRoutes, preparedManifests }) =>
-        Effect.result(
-          observeObservedPlans(observed).pipe(
-            Effect.flatMap((observations) =>
-              projectionExposureRefs({
-                observations,
-                graph: intent.desiredGraph ?? priorGraph,
-                proposedRefs: intent.projectionRefs ?? intent.refs.map(({ ref }) => ref),
-              }),
-            ),
-          ),
-        ).pipe(
-          Effect.map((exposure) => ({
-            exposure,
-            acceptedContent,
-            writerRoutes,
-            preparedManifests,
-          })),
-        ),
-    )
+  const refs = intent.refs.map(({ref}) => ref);
+  const nativeProjection = installProjectionOptions(priorGraph, priorAuthority, refs);
+  const { exposure, acceptedContent, writerRoutes, preparedManifests } = yield* prepareHookProjection(
+    hookManager, refs, {
+      ...nativeProjection,
+      ...(hookConfigurations === undefined ? {} : {hookConfigurations}),
+    }, priorGraph, refs,
+  )
     .pipe(
       Effect.mapError((cause) =>
         installRefused({
@@ -206,7 +163,16 @@ export const planHookInstall: (
       }),
     ),
   );
-  const deferProjections = intent.deferProjections === true || intent.refs.length > 1;
+  const projection = directInstallProjection({
+    manager: hookManager,
+    options: nativeProjection,
+    type:"hook",
+    scope:location.scope,
+    refs,exposureRefs,
+    key:"projection:hook:units",
+    label:"hook projections",
+    message:"Rendered installed Hooks from the complete contributor set",
+  });
   const memberSteps = yield* Effect.forEach(
     intent.refs,
     ({ ref, versionRange }) =>
@@ -268,9 +234,7 @@ export const planHookInstall: (
           ...(intent.configuration === undefined
             ? {}
             : { hookConfiguration: intent.configuration }),
-          ...(deferProjections
-            ? { enclosingClosure: { projections: [ref.type], postconditions: [] } }
-            : {}),
+          ...projection.member,
           message: `Installed ${ref.hook.name}`,
           buildArtifact: ({ change }) =>
             Effect.gen(function* () {
@@ -342,27 +306,6 @@ export const planHookInstall: (
       ),
     { concurrency: 1 },
   );
-  const projectionSteps: ReadonlyArray<PlannedJobStep<InstallStepRequirements>> =
-    deferProjections && intent.deferProjections !== true
-      ? [
-          {
-            key: "projection:hook:units",
-            label: "hook projections",
-            readiness: "ready",
-            exposureRefs,
-            run: hookManager
-              .projectionPlans({ priorAuthority, nativeInsertionEligibleNames })
-              .pipe(Effect.flatMap(applyInstructionSurfacePlans))
-              .pipe(
-                Effect.mapError(kernelFailureToStepFailure),
-                Effect.as({
-                  result: "success",
-                  message: "Rendered installed Hooks from the complete contributor set",
-                } satisfies JobStepResult),
-              ),
-          },
-        ]
-      : [];
   return {
     _tag: "Plan",
     name: "Install hooks",
@@ -371,6 +314,6 @@ export const planHookInstall: (
       { imperative: "install", past: "Installed", gerund: "Installing" },
       "hook",
     ),
-    jobs: [{ concurrency: 1, steps: [...memberSteps, ...projectionSteps] }],
+    jobs: [{ concurrency: 1, steps: [...memberSteps, ...projection.steps] }],
   } satisfies Plan<InstallStepRequirements>;
 });

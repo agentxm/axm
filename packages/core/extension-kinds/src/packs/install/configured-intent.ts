@@ -32,7 +32,6 @@ interface ConfiguredPackIntentArgs {
   readonly releaseAgeEvaluation: ConfiguredReleaseAgePolicy;
   readonly nonInteractive: boolean;
   readonly forceCanonical?: boolean;
-  readonly deferProjections?: boolean;
 }
 
 /**
@@ -74,7 +73,6 @@ export const prepareConfiguredPackIntent: (args: ConfiguredPackIntentArgs) => Ef
     releaseAgeEvaluation: evaluation,
     heldRelease: INSTALL_HELD_RELEASE_POLICY,
     ...(args.forceCanonical === true ? { forceCanonical: true } : {}),
-    ...(args.deferProjections === true ? { deferProjections: true } : {}),
   };
 
   if (Option.isSome(accepted) && accepted.value.ref.type === "pack") {

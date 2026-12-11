@@ -32,13 +32,10 @@ import type {
 import {
   installRefused,
   operationPresentation,
-  type JobStepResult,
   type OperationRefused,
   type Plan,
-  type PlannedJobStep,
 } from "../operations/index.js";
 import {
-  applyObservedInstructionSurfacePlans,
   captureAgentOutputAuthority,
   observeObservedInstructionSurfacePlans,
   plannedInstructionContributorObservation,
@@ -53,6 +50,7 @@ import {
 } from "./extensions/operations.js";
 import { kernelFailureToStepFailure } from "./failure-rendering.js";
 import type { InstallStepRequirements, ResolvedInstallRef } from "./install-vocabulary.js";
+import { directInstallProjection } from "./aggregate-projection-step.js";
 import { projectionExposureRefs } from "./projection-exposure.js";
 
 type ManagerObservedPlans = ObservedProjectionPlans<ExtensionManagerFailure, ManagerRequirements>;
@@ -177,10 +175,9 @@ export const planInstructionContributorInstall = <
         }),
       ),
     );
-    // One contributor renders the shared region itself; several contributors
-    // in one operation defer it so the region is rendered once, from the
-    // complete contributor set.
-    const multiple = intent.refs.length > 1;
+    const projection = directInstallProjection({
+      ...args.projectionStep, type: args.type, refs, exposureRefs, manager, options:nativeProjection, scope:location.scope,
+    });
     const configuredAgents = yield* (yield* SettingsReader).configuredAgents.pipe(
       Effect.mapError((cause) =>
         installRefused({
@@ -230,9 +227,7 @@ export const planInstructionContributorInstall = <
           ref,
           projectionExposureRefs: exposureRefs,
           declaration: { name, versionRange },
-          ...(multiple
-            ? { enclosingClosure: { projections: [ref.type], postconditions: [] } }
-            : {}),
+          ...projection.member,
           ...(args.memberMessage === undefined ? {} : { message: args.memberMessage(name) }),
           buildArtifact: ({ change }) =>
             Effect.map(manager.aggregateProjectionObservation, (observation) =>
@@ -241,44 +236,6 @@ export const planInstructionContributorInstall = <
         });
       }),
     );
-    const projectionSteps: ReadonlyArray<PlannedJobStep<InstallStepRequirements>> =
-      multiple
-        ? [
-            {
-              key: args.projectionStep.key,
-              label: args.projectionStep.label,
-              readiness: "ready",
-              exposureRefs,
-              run: manager
-                .observedProjectionPlans(nativeProjection, applyObservedInstructionSurfacePlans)
-                .pipe(
-                  Effect.mapError(kernelFailureToStepFailure),
-                  Effect.flatMap(() =>
-                    manager.aggregateProjectionObservation.pipe(
-                      Effect.mapError(kernelFailureToStepFailure),
-                    ),
-                  ),
-                  Effect.map((observation): JobStepResult => ({
-                    result: "success",
-                    message: args.projectionStep.message,
-                    artifact: {
-                      path: observation.targets[0]?.path ?? "instruction files",
-                      scope: location.scope,
-                      change:
-                        observation.nativeLocations?.some((location) =>
-                          ["created", "updated", "removed"].includes(location.state),
-                        ) === true
-                          ? "updated"
-                          : "unchanged",
-                      ...(observation.nativeLocations === undefined
-                        ? {}
-                        : { nativeLocations: observation.nativeLocations }),
-                    },
-                  })),
-                ),
-            },
-          ]
-        : [];
     return {
       _tag: "Plan",
       name: args.plan.name,
@@ -287,6 +244,6 @@ export const planInstructionContributorInstall = <
         { imperative: "install", past: "Installed", gerund: "Installing" },
         args.type,
       ),
-      jobs: [{ concurrency: 1, steps: [...memberSteps, ...projectionSteps] }],
+      jobs: [{ concurrency: 1, steps: [...memberSteps, ...projection.steps] }],
     } satisfies Plan<InstallStepRequirements>;
   });

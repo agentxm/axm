@@ -51,7 +51,6 @@ import {
   observeObservedPlans,
   observeInstructionSurfacePlans,
   observeObservedInstructionSurfacePlans,
-  applyObservedInstructionSurfacePlans,
 } from "../projection/index.js";
 import type { JobStepArtifact, PlannedJobStep, OperationRefused } from "../operations/index.js";
 import { syncRefused } from "./errors.js";
@@ -65,7 +64,7 @@ import type { SyncStepRequirements } from "./plan.js";
 import { publishDesiredState, type DesiredStateProposal } from "./proposed-state.js";
 import { collectUnreachableRetirementVerifying, type RetiredTreeDigest } from "./retirement.js";
 import { projectionExposureRefs } from "./projection-exposure.js";
-import { withAggregateObservedPlans } from "./aggregate-projection-step.js";
+import { aggregateOwners, renderAggregateProjections } from "./aggregate-projection-step.js";
 
 /** The types whose projection is a shared aggregate unit rendered once per change. */
 const AGGREGATE_UNIT_TYPES: ReadonlySet<ExtensionType> = new Set<ExtensionType>([
@@ -389,17 +388,8 @@ const reconcileAggregateProjections = Effect.fnUntraced(function* (
   | AcceptedResolutionWriter
   | WorkspaceOperations
 > {
-  if (!types.has("rule") && !types.has("hook") && !types.has("knowledge")) return [];
-  // Each owner's eager observation is handed to the aggregate render, which
-  // takes it before its first write.
-  return yield* withAggregateObservedPlans(
-    [
-      ...(types.has("rule") ? [{ manager: yield* RuleManager }] : []),
-      ...(types.has("hook") ? [{ manager: yield* HookManager, options: { hookWithdrawals } }] : []),
-      ...(types.has("knowledge") ? [{ manager: yield* KnowledgeManager }] : []),
-    ],
-    applyObservedInstructionSurfacePlans,
-  );
+  const owners = yield* aggregateOwners({types,nativeProjections:{hook:{hookWithdrawals}}});
+  return yield* renderAggregateProjections(owners);
 });
 
 const runStep = <R>(step: PlannedJobStep<R>) =>

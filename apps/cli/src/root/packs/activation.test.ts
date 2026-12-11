@@ -12,7 +12,6 @@ import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import { afterEach, beforeEach } from "vitest";
 
 import { WorkspaceInvariantFactsLive } from "@agentxm/workspace-kernel/projection/live";
@@ -34,7 +33,7 @@ import {
 } from "../../test-support/test-stubs.js";
 import { expectRecord, makeWorkspaceHandlerTestContext } from "../../test-support/test-helpers.js";
 import { handleDisable } from "../activation-handler.js";
-import { buildAggregateProjectionStep } from "@agentxm/workspace-kernel/reconciliation";
+import { packProjections } from "@agentxm/workspace-kernel/reconciliation";
 import { WorkspaceFailureConversionLive } from "../../app-error/failure-catalog.js";
 
 const initializePack = (root: string) => {
@@ -196,22 +195,17 @@ describe("packs activation", () => {
     };
   };
 
-  it.effect("resolves projection contributors only when the trailing step runs", () =>
+  it.effect("resolves projection contributors only when the transaction finalizes", () =>
     Effect.gen(function* () {
       const { packDir } = initializePack(root);
       const { provide } = makeLayers();
-      const stepOption = yield* provide(
-        buildAggregateProjectionStep({ types: new Set<"rule">(["rule"]) }),
-      );
-      if (Option.isNone(stepOption)) {
-        throw new Error("Expected a projection step for a Rule-bearing Pack");
-      }
-      if (stepOption.value.readiness === "error") {
-        throw new Error(stepOption.value.errorMessage);
+      const projections = yield* provide(packProjections({ types: new Set<"rule">(["rule"]) }));
+      if (projections === undefined) {
+        throw new Error("Expected projections for a Rule-bearing Pack");
       }
 
       fs.rmSync(path.join(packDir, "pack.json"));
-      const failure = yield* provide(stepOption.value.run).pipe(Effect.flip);
+      const failure = yield* provide(projections.finalize([])).pipe(Effect.flip);
 
       if (failure._tag !== "StepFailure") throw failure;
 

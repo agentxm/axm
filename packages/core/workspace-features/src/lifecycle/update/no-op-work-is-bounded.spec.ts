@@ -233,6 +233,12 @@ it.effect(
             }),
           );
           yield* install(world, "skill", "review");
+          const skillsOnly = { settlement: 1, instructionDiscovery: 0, directoryListings: 0 };
+          expect(yield* measuredRootUpdate(world)).toEqual({
+            ...bounded,
+            planning: skillsOnly,
+            applying: skillsOnly,
+          });
           yield* install(world, "rule", "style");
           expect(yield* measuredRootUpdate(world)).toEqual(bounded);
           yield* verifySyncBudget(world);

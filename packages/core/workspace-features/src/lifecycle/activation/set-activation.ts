@@ -1,8 +1,6 @@
+import { instructionReadiness } from "../instruction-readiness.js";
 import type { PlanSources } from "@agentxm/workspace-kernel/planning";
-import {
-  type NativeEntryRemoval,
-  combineNativeLocationOutcomes,
-} from "@agentxm/workspace-kernel/locations";
+import { combineNativeLocationOutcomes } from "@agentxm/workspace-kernel/locations";
 /**
  * Activation: turning one installed extension on or off without changing
  * what the workspace acquired.
@@ -75,11 +73,8 @@ import {
   type SourceAuthorityBlocked,
 } from "@agentxm/workspace-kernel/resolution";
 import {
-  activeInstructionsConfig,
   CodingAgentRepository,
   instructionReadinessDetail,
-  instructionReconciliationReadiness,
-  observeInstructions,
   type ProjectionParticipantRequirements,
 } from "@agentxm/workspace-kernel/projection";
 import {
@@ -462,33 +457,17 @@ const blockedMaterialization = (
 // -----------------------------------------------------------------------------
 
 /** The gate every shared instruction-surface writer passes before it can write. */
-const instructionGate = (): Effect.Effect<
-  Option.Option<OperationRefused>,
-  ExtensionManagerFailure,
-  | FileSystem.FileSystem
-  | Path.Path
-  | NativeEntryRemoval
-  | SettingsReader
-  | WorkspaceLocation
-  | LockfileReader
-> =>
-  Effect.gen(function* () {
-    const config = yield* activeInstructionsConfig();
-    if (Option.isNone(config)) return Option.none<OperationRefused>();
-    const snapshot = yield* observeInstructions({ config: config.value });
-    const location = yield* WorkspaceLocation;
-    const readiness = yield* instructionReconciliationReadiness({
-      snapshot,
-      workspaceRoot: location.baseDir,
-    });
-    return Option.map(readiness, (failure) =>
+const instructionGate = instructionReadiness.pipe(
+  Effect.map(
+    Option.map((failure) =>
       installRefused({
         category: "conflict",
         detail: instructionReadinessDetail(failure),
         cause: failure,
       }),
-    );
-  });
+    ),
+  ),
+);
 
 const conflictFrom = (detail: string) => (cause: SyncPolicyFailure) =>
   installRefused({ category: "conflict", detail, cause });
@@ -577,7 +556,7 @@ const settleLeaf = <R>(
     }
     const gate =
       request.type === "rule" || request.type === "knowledge"
-        ? yield* instructionGate()
+        ? yield* instructionGate
         : Option.none<OperationRefused>();
     // Step collection may take settlement's observation of a subject whose
     // tree this phase judges again: a Hook's projected outcomes below select
@@ -751,7 +730,7 @@ const settlePack = <R>(
     const gate = members.some(
       (node) => node.type === "rule" || node.type === "hook" || node.type === "knowledge",
     )
-      ? yield* instructionGate()
+      ? yield* instructionGate
       : Option.none<OperationRefused>();
     const { retiredTree, ...realization } = yield* prepareRealization({
       proposal,

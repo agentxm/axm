@@ -12,13 +12,8 @@ import {
   type Plan,
   type PlannedJobStep,
 } from "@agentxm/workspace-kernel/operations";
-import {
-  activeInstructionsConfig,
-  type InstructionMaintenanceFailure,
-  instructionReadinessDetail,
-  instructionReconciliationReadiness,
-  observeInstructions,
-} from "@agentxm/workspace-kernel/projection";
+import { instructionReadinessDetail } from "@agentxm/workspace-kernel/projection";
+import { instructionReadiness } from "./instruction-readiness.js";
 import {
   type WorkspaceOperations,
   acceptedLockedCanonicalPath,
@@ -45,17 +40,7 @@ const restoresAcceptedRow = (identity: { readonly authority: string }) =>
   identity.authority === "path";
 
 /** Install and update settle external acquisitions through the same planner path. */
-export const prepareAcquisitionPlan = <R>(
-  input: Plan<R>,
-  reinstall: boolean,
-  /**
-   * The instruction reconciliation refusal, if any, a caller already judged
-   * in the same read phase; the readiness gate judges it itself when absent.
-   */
-  judgedInstructionReadiness: Option.Option<
-    Option.Option<InstructionMaintenanceFailure>
-  > = Option.none(),
-) =>
+export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
   Effect.gen(function* () {
     // Accepted refs this call reconstructs from the phase's accepted rows,
     // each frozen when recorded; publisher trust and the source switch
@@ -214,21 +199,7 @@ export const prepareAcquisitionPlan = <R>(
     const hasSharedWriter = sourceAware.jobs.some((job) =>
       job.steps.some(touchesInstructionSurface),
     );
-    const judgeReadiness = Effect.gen(function* () {
-      const config = yield* activeInstructionsConfig();
-      if (Option.isNone(config)) return Option.none<InstructionMaintenanceFailure>();
-      const snapshot = yield* observeInstructions({ config: config.value });
-      const location = yield* WorkspaceLocation;
-      return yield* instructionReconciliationReadiness({
-        snapshot,
-        workspaceRoot: location.baseDir,
-      });
-    });
-    const readiness = hasSharedWriter
-      ? Option.isSome(judgedInstructionReadiness)
-        ? judgedInstructionReadiness.value
-        : yield* judgeReadiness
-      : Option.none<InstructionMaintenanceFailure>();
+    const readiness = hasSharedWriter ? yield* instructionReadiness : Option.none();
     const gated = Option.isSome(readiness)
       ? {
           ...sourceAware,

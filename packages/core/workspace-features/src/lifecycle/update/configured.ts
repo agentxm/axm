@@ -39,7 +39,6 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import type { Source } from "@agentxm/extension-model/unstable/sources/types";
 import type { RegistryClientFactory } from "@agentxm/registry-client";
@@ -190,13 +189,8 @@ import {
 } from "./atomicity.js";
 import { assessGitSelector } from "./git-selector.js";
 import { AXM_SKILL_FQN } from "@agentxm/cli-maintenance/official-skill/domain";
-import {
-  activeInstructionsConfig,
-  InstructionMaintenanceFailed,
-  type InstructionMaintenanceFailure,
-  instructionReconciliationReadiness,
-  observeInstructions,
-} from "@agentxm/workspace-kernel/projection";
+import { InstructionMaintenanceFailed } from "@agentxm/workspace-kernel/projection";
+import { instructionReadiness } from "../instruction-readiness.js";
 
 export type WorkspaceUpdatableType = InstallableExtensionType;
 
@@ -349,11 +343,6 @@ export type WorkspaceUpdatePlanResult =
       readonly plan: Plan<InstallStepRequirements>;
       /** The entries the plan reports already current through settled steps. */
       readonly settled: ReadonlyArray<SettledInstall>;
-      /**
-       * The instruction reconciliation refusal the sweep judged in its read
-       * phase, if any; none when it did not judge readiness or could not.
-       */
-      readonly instructionReadiness: Option.Option<Option.Option<InstructionMaintenanceFailure>>;
     };
 
 const noConfiguredMessage = (type: Option.Option<WorkspaceUpdatableType>): string =>
@@ -1260,6 +1249,11 @@ const rejectedPackCandidatePlan = (
   ],
 });
 
+// A failed speculative read cannot settle an entry. Full planning retains the typed failure.
+const instructionsReady = instructionReadiness.pipe(
+  Effect.match({ onFailure: () => false, onSuccess: Option.isNone }),
+);
+
 /**
  * Collect the update plans of every selected Pack. A Pack whose selected
  * graph is current is planned as one settled unit when every selected Pack
@@ -1269,10 +1263,7 @@ const rejectedPackCandidatePlan = (
  * reconciliation may proceed, which a Pack with a Rule or Knowledge member
  * needs before it can settle.
  */
-const collectPackPlans = <R>(
-  selection: WorkspaceUpdateCollectionRequest,
-  instructionsReady: Effect.Effect<boolean, never, R>,
-) =>
+const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;
     const conversion = yield* StepFailureConversion;
@@ -1729,22 +1720,6 @@ export interface WorkspaceUpdatePlanRequest {
   readonly settled: SettledInstalls;
 }
 
-/**
- * What refuses instruction reconciliation, judged as the readiness gate
- * before acquisition judges it: nothing when the workspace manages no
- * instruction files.
- */
-const instructionReconciliationRefusal = Effect.gen(function* () {
-  const config = yield* activeInstructionsConfig();
-  if (Option.isNone(config)) return Option.none<InstructionMaintenanceFailure>();
-  const snapshot = yield* observeInstructions({ config: config.value });
-  const location = yield* WorkspaceLocation;
-  return yield* instructionReconciliationReadiness({
-    snapshot,
-    workspaceRoot: location.baseDir,
-  });
-});
-
 const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdatePlanRequest) {
   const releaseAgeEvaluation = yield* makeConfiguredReleaseAgePolicy();
   // Reacquiring accepted content settles nothing.
@@ -1801,20 +1776,6 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
   const selectedType = (type: WorkspaceUpdatableType) =>
     matchesRequestedType(args.type, type) ||
     accepted.some((binding) => binding.type === type && selectedPackages.has(binding.packageKey));
-  // Judged at most once, for whichever current Rule or Knowledge bundle,
-  // standalone or a Pack member, asks first. Failing to judge readiness is not
-  // being ready. The judgement is kept for the readiness gate, which reuses
-  // it; it stays none while nothing asked or when it could not be judged.
-  const judgedReadiness = yield* Ref.make(
-    Option.none<Option.Option<InstructionMaintenanceFailure>>(),
-  );
-  const instructionsReady = yield* Effect.cached(
-    Effect.result(instructionReconciliationRefusal).pipe(
-      Effect.map(Result.getSuccess),
-      Effect.tap((judged) => Ref.set(judgedReadiness, judged)),
-      Effect.map(Option.exists(Option.isNone)),
-    ),
-  );
   const selections = new Map(
     yield* Effect.forEach(installableExtensionTypes.filter(selectedType), (type) =>
       selectionFor(type).pipe(Effect.map((selection) => [type, selection] as const)),
@@ -1831,10 +1792,7 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
   // graph every configured entry advances within.
   const packs =
     packSelection !== undefined
-      ? yield* observeUnit(
-          collectorUnit("pack"),
-          collectPackPlans(packSelection, instructionsReady),
-        )
+      ? yield* observeUnit(collectorUnit("pack"), collectPackPlans(packSelection))
       : undefined;
   const graph = packs?.graph ?? (yield* readProposedGraph([]));
   const entryCollections = new Map<WorkspaceUpdatableType, CollectedWorkspaceUpdatePlans>();
@@ -2150,7 +2108,6 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
       ...keptSettled.map(({ entry }) => entry),
       ...keptPackGroups.flatMap((group) => group.packs.flatMap(({ entries }) => entries)),
     ],
-    instructionReadiness: yield* Ref.get(judgedReadiness),
   } satisfies WorkspaceUpdatePlanResult;
 });
 

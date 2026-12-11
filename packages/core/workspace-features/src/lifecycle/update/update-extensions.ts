@@ -132,6 +132,7 @@ import {
   type SettledInstalls,
 } from "@agentxm/workspace-kernel/reconciliation";
 import type { PrepareInstallRequirements } from "../install/vocabulary.js";
+import { withPreparedInstructionReadiness } from "../instruction-readiness.js";
 import { prepareAcquisitionPlan } from "../prepare-acquisition-plan.js";
 import { planHookInstall } from "@agentxm/extension-kinds/hooks";
 import { planKnowledgeInstall } from "@agentxm/extension-kinds/knowledge";
@@ -918,11 +919,7 @@ const prepareConfigured = Effect.fnUntraced(function* (
   // Every Registry acceptance the sweep proposed is classified against the
   // accepted resolution, so a replaced publisher binding carries the same
   // interactive-only condition here as on the install routes.
-  const plan = yield* prepareAcquisitionPlan(
-    result.plan,
-    request.reinstall === true,
-    result.instructionReadiness,
-  );
+  const plan = yield* prepareAcquisitionPlan(result.plan, request.reinstall === true);
   const execution = yield* prepareExecutionCandidate(plan, {
     configuredAgentOperations: configuredAgentOperations(plan, request.type, names),
   });
@@ -966,7 +963,7 @@ const prepareUpdate: (
       : yield* observeSettledInstalls({
           type: Option.filter(request.type, (type) => type !== "pack"),
         });
-  return yield* prepareConfigured(request, settled);
+  return yield* withPreparedInstructionReadiness(prepareConfigured(request, settled));
 }, prepareWorkspaceRead("observations"));
 
 // -----------------------------------------------------------------------------

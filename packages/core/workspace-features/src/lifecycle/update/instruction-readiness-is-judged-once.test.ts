@@ -1,8 +1,15 @@
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 
 import { CurrentWorkObserver, type WorkKind } from "@agentxm/host-primitives/work-observation";
+import {
+  SettingsIoError,
+  SettingsReader,
+  WorkspaceOperations,
+} from "@agentxm/workspace-kernel/workspace-state";
 import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions/common";
 
 import {
@@ -71,3 +78,46 @@ it.effect(
       .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
   },
 );
+
+it.effect("full planning reports the failed readiness read for a current Rule", () => {
+  const { workspace, registry, cleanup } = makeInstallWorld({
+    settings: { agents: ["claude-code"], instructionFiles: { fileName: "AGENTS.md" } },
+  });
+  return workspace
+    .provide(
+      Effect.gen(function* () {
+        registry.writeRule("style", accepted);
+        yield* applyInstallAcceptingExecutionChanges(
+          installRequest({
+            type: "rule",
+            subject: { kind: "source", source: "@acme/rules/style" },
+          }),
+        );
+        const failure = new SettingsIoError({
+          path: "axm.json",
+          cause: "instruction settings unavailable",
+        });
+        const operations = yield* WorkspaceOperations;
+        const result = yield* UpdateExtensions.prepare(configuredUpdateRequest({})).pipe(
+          Effect.provideService(WorkspaceOperations, {
+            ...operations,
+            prepare: (mode, body) =>
+              operations.prepare(
+                mode,
+                Effect.gen(function* () {
+                  const reader = yield* Effect.serviceOption(SettingsReader);
+                  if (Option.isNone(reader)) return yield* body;
+                  return yield* Effect.provideService(body, SettingsReader, {
+                    ...reader.value,
+                    instructionsConfig: Effect.fail(failure),
+                  });
+                }),
+              ),
+          }),
+          Effect.result,
+        );
+        expect(result).toEqual(Result.fail(failure));
+      }),
+    )
+    .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
+});

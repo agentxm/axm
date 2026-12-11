@@ -297,3 +297,57 @@ The all-operation gate remains open. The latest full source checkpoint has 12,99
 Three source fixtures at `8c07536bf` use the same product code as `fcad9fb83`. Adopting a disabled or enabled Registry Skill into the workspace exited 0. In both cases AXM preserved the package bytes, retired the external resolution and kept the Skill’s activation setting. The enabled Skill’s native link resolved to the new authored source.
 
 The third fixture replaced the native link with a link to an independently owned directory before starting the CLI process. Adoption exited 10. The foreign link and its target bytes, original settings and lockfile survived. The authored destination remained, and the acquired directory and its contents were missing from the original location. AXM reported incomplete rollback and retained recovery evidence. This scenario fails its restoration checks. Its verification requires the original acquired directory identity and bytes, the absence of the authored destination, and preservation of the competing entry and both documents. The fixture changes only benchmark inputs and assertions. Reproduce the three cases through `axm:check:workspace-routes` with `AXM_WORKSPACE_ROUTE_SCENARIOS=installed/adopt-disabled,installed/adopt-enabled,installed/adopt-enabled-native-refusal`. [Source fixture and independent filesystem checks](../../observability-fixtures.ts).
+
+### A selected Skill link and the writer’s own root
+
+The combined campaign recorded five listings of `.agents/skills` in healthy
+enabled adoption. The first four (native read ordinals 40–43) preceded
+publication. The fifth followed replacement of the old projection. On
+`279eed40c`, omitting parent preparation only for an already occupied
+destination reduced the first four to three. Both source CLI runs preserved
+the Skill bytes and activation and published a usable link to its authored
+source.
+
+The direct feature and the same feature inside a workspace transaction also
+ran with the native writer configured for a different workspace. The normal
+writer refused the replacement and preserved the existing link's inode,
+relative spelling and target contents. With parent preparation omitted, both
+surfaces replaced the link outside that writer's root. The ordinary publisher
+recheck still refused an independently substituted link in both variants.
+The writer needs its own admission even when the caller already selected an
+owned link and no parent needs creation. These outcomes do not establish that
+admission needs the directory's names a second time. The independent work
+counts retain that distinction. [Physical root and replacement controls](../../../packages/core/extension-kinds/src/skills/materialization.test.ts).
+
+### Receipt retirement before quarantine
+
+Two recorded routes rechecked the version and readability of the already
+journaled receipt store before retiring it. At `279eed40c`, a separate
+file-backed comparison exercised the same receipt writer under ten conditions
+in four variants. All kept the later independent read immediately before
+moving the file to quarantine. The ordinary path checked the current file
+version and read permission before allocating quarantine. The other variants
+used the prior version alone, omitted just the readability check, or deferred
+the entire early comparison. The final three variants below are experimental.
+
+| Intervention before retire                                                        | Ordinary writer                   | Prior version, current permission | Current version, omitted permission check | Both checks deferred              |
+| --------------------------------------------------------------------------------- | --------------------------------- | --------------------------------- | ----------------------------------------- | --------------------------------- |
+| Same inode, temporary same-length edit, bytes revert when quarantine is allocated | Refused before allocation         | Retired after reversion           | Refused before allocation                 | Retired after reversion           |
+| Unchanged version, actual data reads denied until quarantine is allocated         | Refused before allocation         | Refused before allocation         | Retired when access returned              | Retired when access returned      |
+| Persistent foreign replacement                                                    | Preserved replacement             | Preserved replacement             | Preserved replacement                     | Preserved replacement             |
+| Forced rollback after healthy retirement                                          | Restored original inode and bytes | Restored original inode and bytes | Restored original inode and bytes         | Restored original inode and bytes |
+
+The readability intervention used a macOS-confined subprocess as the
+fixture's file-data reader. All nine native version fields stayed equal while
+a read-access check and a real byte read were denied. This isolates the
+readability decision from file-version freshness. The unchanged ordinary
+writer used one additional no-follow status check, one followed stat and one
+readability check before quarantine compared with full deferral. All forty
+cases cleaned their quarantines. The observations establish the existing
+early-refusal behavior. The published settlement contract establishes
+preservation of divergent state and rollback identity. It does not specify
+whether to refuse a transient change that reverted before publication.
+The original four native comparisons remain uncredited in the automated
+retirement ledger. [Journal re-protection](../../../packages/core/workspace-kernel/src/settlement/context.ts),
+[retirement and final live read](../../../packages/core/workspace-kernel/src/settlement/retirement.ts),
+[physical settlement contract](../../../packages/core/workspace-kernel/src/settlement/settlement-protects-physical-boundaries-once.spec.ts).

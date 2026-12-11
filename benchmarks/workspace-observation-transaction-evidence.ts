@@ -933,10 +933,12 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
         "changed regular tree bytes serve rollback and the footprint with one preimage and one readback",
         ...all,
       ),
-      checks(
-        kernel("materialization/acquire-canonical.test.ts"),
-        "a prepared cold Registry publication recovers once and a failed acquisition restores the interrupted tree",
-        ...all,
+      ...["uninstalled", "earlier version"].map((prior) =>
+        checks(
+          kernel("materialization/acquire-canonical.test.ts"),
+          `a prepared Registry publication recovers once and a failed acquisition restores the interrupted tree: ${prior}`,
+          ...all,
+        ),
       ),
       checks(
         kind("skills/materialization.test.ts"),

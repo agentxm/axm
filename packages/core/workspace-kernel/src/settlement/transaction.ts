@@ -216,8 +216,10 @@ export const runFilesystemTransaction = Effect.fnUntraced(function* <A, E, R>(
     ...(args.targets ?? []),
   ];
   const current = yield* CurrentWorkspaceTransaction;
+  // An independently settling unit can start its own transaction. Its declared
+  // targets and later writes must share one snapshot and one postimage.
+  const activeClosure = yield* CurrentWorkspaceClosure;
   if (Option.isSome(current)) {
-    const activeClosure = yield* CurrentWorkspaceClosure;
     yield* Effect.forEach(
       normalizedTargets(current.value.path, targets),
       (target) => protectInContext(current.value, target, activeClosure),
@@ -325,11 +327,9 @@ export const runFilesystemTransaction = Effect.fnUntraced(function* <A, E, R>(
             claims.compromised,
           ).pipe(Effect.interruptible);
           const business = Effect.gen(function* () {
-            // The transaction's own declared targets belong to the
-            // operation closure: no semantic closure is active yet.
             yield* Effect.forEach(
               normalizedTargets(path, targets),
-              (target) => protectInContext(context, target, undefined),
+              (target) => protectInContext(context, target, activeClosure),
               { discard: true },
             );
             const value = yield* args.transition;

@@ -5,6 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
+import { readNativeDirectoryNames } from "./directory-listings.js";
 import { hasForeignMarkerOnRoute } from "./workspace-markers.js";
 import {
   nativeEntryIdentity,
@@ -468,13 +469,11 @@ const observeEntry = (
         : Option.none<string>();
     let canonicalEntry = entryPath;
     if (Option.isSome(link)) {
-      const entries = yield* fs
-        .readDirectory(parent)
-        .pipe(
-          Effect.mapError(
-            (cause) => new NativeLocationError({ target, reason: "unreadable", cause }),
-          ),
-        );
+      const entries = yield* readNativeDirectoryNames(parent).pipe(
+        Effect.mapError(
+          (cause) => new NativeLocationError({ target, reason: "unreadable", cause }),
+        ),
+      );
       const basename = path.basename(lexicalPath);
       if (!entries.includes(basename)) {
         // readLink already proved the supplied spelling exists. Consult the

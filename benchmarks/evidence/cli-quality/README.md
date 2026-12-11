@@ -59,3 +59,33 @@ The following diagnostics used the exact measured executable. The matched zero-l
 Across these traces Git occupied zero measured time. For all-current update, the trace left 0.054 s inside the root outside the named categories, plus 0.057 s of startup and 0.041 s outside the root after startup. For warm restore those values were 0.120 s, 0.057 s and 0.045 s. The traces do not establish a large saving from filesystem metadata caching. The performance priority is Registry sequencing on all-current update, followed by restore apply. Keep the width check as a regression guard.
 
 [Zero-latency control observations and profile](network-control.json), [exclusive phase times, trace identities, request sequence and delivery counts](diagnostics.json).
+
+## December 11 cleanup diagnostics
+
+| Opportunity                            | Change in ownership                                                                                                                                                                                                                                                                                       | Verification                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pack membership scenario identity      | The mixed inventory owns the arguments and starting release for both membership updates. The source-resolution campaign now consumes its whole-workspace recipes for current, preview and membership, uses the current apply recipe in its refusal cases, and starts Toxiproxy inside the Registry suite. | The membership smoke run below used the same initial-state digest within each width. Both commands advanced `@acme/packs/bench-080`, replaced Skill 013 with Skill 082 and left the shared Skill installed. The targeted command reported one committed unit. Whole-workspace update reported one committed unit plus 18 unchanged units at 25 extensions and 43 at 50. |
+| Trace delivery and elapsed attribution | The inspector and timing reader use the same receipt classification, bounded Seq retrieval, retained-span identity and work-summary verification. The timing reader owns interval attribution. A producer-loss verdict leaves verified retained intervals available and marks walk totals unknown.        | The inspection suite passed all 48 examples, including the small-tree and 10,000-span projections, a stale receipt, missing or duplicate spans, and missing or overflowing summaries. A disposable rename of the span collector passed. Disabling its digest comparison made the mismatched-receipt example fail.                                                       |
+
+Reproduce with the repository dependencies installed. The membership result is in the printed campaign directory under `samples.jsonl`. Each sample includes the actual process arguments, initial-state digest and package changes. The adjacent `stdout` file contains the CLI plan counts. Only the targeted invocation included `@acme/packs/bench-080`. Both passed `--accept-execution-changes --json --non-interactive`.
+
+```sh
+export NX_TUI=false NX_DEFAULT_OUTPUT_STYLE=static NX_TASKS_RUNNER_DYNAMIC_OUTPUT=false
+AXM_BENCH_MODE=smoke AXM_BENCH_SCENARIOS=update/membership,update/workspace-membership \
+  mise exec -- pnpm exec nx run axm:bench:mixed-workspace-wall-clock
+mise exec -- pnpm exec nx run cli:test --args=src/cli-runtime/local-tracing-inspects-complete-evidence.spec.ts
+```
+
+In a disposable checkout, renaming the mixed runner’s local reference to the outcome verifier preserved the 25-extension current update. Appending a newline to the fixture’s `axm.json` after the CLI returned and before outcome inspection made the same run exit 1 with `update/current modified accepted inputs`. This exercises the shared durable-state check after removing the duplicate in the source-resolution campaign.
+
+A separate source diagnostic exercised the reader during development of `58cebff5d` with an all-current 25-extension fixture and the CLI at `b634b7968` on Linux x64. Seq delivered all 222 retained spans. The producer reported 305 unrecognized spans. Strict inspection exited 1 with `producer-loss`. The timing reader reported unknown instruction-walk counts and durations. Its exclusive intervals summed to the 3,454.6 ms invocation, counting 72.0 ms of concurrent provider and phase time once. For a lossless version command with four spans and five summary logs, strict inspection passed. Replacing either receipt digest with 64 zeroes produced `identity-mismatch`. Setting the summary overflow count to one produced `producer-loss`.
+
+To replay, set `AXM_BENCH_CANDIDATE` to an absolute path to a clean checkout of the producer revision with dependencies installed. Use a running local Seq receiver with query access.
+
+```sh
+AXM_BENCH_MODE=trace AXM_BENCH_SIZE=25 AXM_BENCH_SCENARIOS=update/current \
+  mise exec -- pnpm exec nx run axm:bench:mixed-workspace-wall-clock
+mise exec -- pnpm run trace:inspect --receipt "$trace_root/trace/25/update/current/current/1/receipt.json"
+```
+
+Set `trace_root` to the campaign directory printed by the first command. Its `traces.jsonl` records the retained span digest, classified work evidence, interval breakdown, Registry metrics and workspace outcome. These fixture diagnostics leave the untraced candidate scorecard open.

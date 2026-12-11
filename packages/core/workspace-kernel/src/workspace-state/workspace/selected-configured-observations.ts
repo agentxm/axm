@@ -26,7 +26,13 @@ export const observeConfiguredTargets = Effect.fnUntraced(
     agentIds: ReadonlyArray<string>,
     preparedGraph?: DesiredStateGraph,
   ) {
-    const result = new Map<string, ConfiguredExtensionObservation>();
+    const result = new Map<
+      string,
+      ConfiguredExtensionObservation & {
+        /** A workspace postcondition may fail even with no configured native agents. */
+        readonly activationFailure?: string;
+      }
+    >();
     if (targets.length === 0) return result;
     const provider = yield* ConfiguredAgentOutcomesProvider;
     const location = yield* WorkspaceLocation;
@@ -53,7 +59,9 @@ export const observeConfiguredTargets = Effect.fnUntraced(
     // perfectly usable. Hashing that package cannot establish the postcondition.
     for (const node of selected) {
       if (node.enabled) continue;
+      const reason = `${node.type} ${node.name} is disabled in the workspace.`;
       result.set(`${node.type}:${node.name}`, {
+        activationFailure: reason,
         nativeLocations: [],
         agentOutcomes: agentIds.map((agentId) => ({
           extensionType: node.type,
@@ -61,7 +69,7 @@ export const observeConfiguredTargets = Effect.fnUntraced(
           agentId,
           outcome: "failed",
           reasonCode: "extension-disabled",
-          reason: "The workspace has this extension disabled.",
+          reason,
         })),
       });
     }

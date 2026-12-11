@@ -56,6 +56,7 @@ import {
 import {
   ConfiguredAgentOutcomesProvider,
   DesiredStateReader,
+  UNCONSTRAINED_DESIRED_NODE,
   prepareWorkspaceRead,
   verifyWorkspaceRead,
   type WorkspaceOperations,
@@ -69,6 +70,7 @@ import {
   makeExecutionCandidate,
 } from "./execution-candidate.js";
 import { prepareExecutionCandidate, resolveExecutionCandidate } from "../index.js";
+import { verifyConfiguredAgentOutcomes } from "./configured-agent-outcomes.js";
 import { WorkspaceRecordsEmpty } from "./__tests__/plan-spec-support.js";
 import { SourceNotResolvable } from "../../sources/index.js";
 
@@ -642,6 +644,52 @@ describe("previewOrApply", () => {
           ),
         );
       }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect(
+    "refuses an enabled postcondition when the declaration is disabled and no agents are configured",
+    () =>
+      Effect.gen(function* () {
+        const graph = WorkspaceReadTest({
+          baseDir: "/tmp/axm-preview",
+          settings: { agents: [] },
+          graph: {
+            nodes: [
+              {
+                type: "skill",
+                name: "review",
+                source: "workspace",
+                enabled: false,
+                origins: [],
+                identity: { authority: "workspace", fqn: "@acme/skills/review" },
+                constraint: UNCONSTRAINED_DESIRED_NODE,
+              },
+            ],
+            mcpSourceClosures: [],
+            problems: [],
+            packMembership: [],
+          },
+        });
+        const applied = {
+          _tag: "ExecutedPlan",
+          name: "enable",
+          description: Option.none(),
+          jobs: [],
+        } as const;
+        const result = yield* verifyConfiguredAgentOutcomes(
+          applied,
+          undefined,
+          [{ extensionType: "skill", name: "review", plannedState: "enabled" }],
+          [],
+          "project",
+          "candidate",
+        ).pipe(Effect.flip, Effect.provide(graph));
+        expect(result.error).toMatchObject({
+          category: "conflict",
+          detail: "skill review is disabled in the workspace.",
+        });
+        expect(result.attemptedExecution.jobs).toEqual([]);
+      }).pipe(Effect.provide(makeTestContext().layer)),
   );
 
   it.effect("blocks a step whose current native observation is unavailable", () => {

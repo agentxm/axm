@@ -145,6 +145,11 @@ layer(NativePlatformTest, { excludeTestServices: true })(
             proposed.message = "updated proposal";
             expect(yield* verifyWorkspaceRead(read())).not.toBe(first);
             expect(count(proposed.message)).toBe(1);
+            // Neither reader selects the original proposal now. A fresh phase
+            // that selects it again must calculate it again.
+            proposed.message = "proposed hook";
+            expect(yield* verifyWorkspaceRead(read())).toBe(first);
+            expect(count(proposed.message)).toBe(2);
           }).pipe(Effect.provide(state));
         }).pipe(Effect.scoped),
     );

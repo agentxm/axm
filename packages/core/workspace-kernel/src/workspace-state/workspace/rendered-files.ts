@@ -15,7 +15,10 @@ import {
   type SourceHash,
 } from "@agentxm/extension-model/unstable/sources/source-hash";
 
-import { makeWorkspaceObservation, makeWorkspaceValueReaders } from "../../operations/index.js";
+import {
+  makeWorkspaceObservation,
+  makeWorkspaceContentCalculation,
+} from "../../operations/index.js";
 
 const contentHash = makeWorkspaceObservation<SourceHash, never>("documents");
 const decodeSourceHash = Schema.decodeUnknownSync(SourceHashSchema);
@@ -47,14 +50,12 @@ export const computeSourceHash = (
   return contentHash(content, calculate);
 };
 
-// Each source keeps its own last selection. All these readers apply the same
-// SHA-256 function, so identical selected bytes have one answer per execution.
-const sourceHashReader = makeWorkspaceValueReaders<SourceHash>("selected-content");
+/** Output and evidence consumers select their inputs independently; the shared
+ * default calculation owns the SHA-256 algorithm and its work attribution. */
+const contentDigest = makeWorkspaceContentCalculation((input) => computeSourceHash(input));
 
-/** Keep one exact selected input and its digest for this consumer under the
- * bound workspace authority. Physical reads and foreign ports remain independent. */
-export const makeSelectedSourceHash = (work: HashWork = "axm.hash.content") => {
-  const selected = sourceHashReader();
-  return (content: string, source?: string) =>
-    selected(content, computeSourceHash(content, work), source);
-};
+export const makeSelectedSourceHash = (work: HashWork = "axm.hash.content") =>
+  (work === "axm.hash.content"
+    ? contentDigest
+    : makeWorkspaceContentCalculation((input) => computeSourceHash(input, work))
+  ).reader();

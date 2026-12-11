@@ -266,7 +266,7 @@ export {
   retainWorkspaceRead,
   makeWorkspaceObservation,
   makeWorkspaceValueObservation,
-  makeWorkspaceValueReaders,
+  makeWorkspaceContentCalculation,
   observationInputIdentity,
   makeReadCellTable,
 } from "./observation-cell.js";

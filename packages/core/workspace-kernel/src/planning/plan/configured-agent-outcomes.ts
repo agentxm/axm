@@ -400,15 +400,18 @@ export const verifyConfiguredAgentOutcomes = <Output>(
       const incomplete = currentOutcomes.find(
         ({ outcome }) => outcome === "blocked" || outcome === "failed",
       );
+      const failure = incomplete
+        ? `${incomplete.extensionType} ${incomplete.name} did not converge for ${incomplete.agentId}: ${incomplete.reason}`
+        : [...readbacks.values()].find((readback) => readback.activationFailure)?.activationFailure;
       const executedWithOutcomes = withExecutedAgentOutcomes(result, currentOutcomes);
       // A failed closure already states why its requested output was not realized.
       // Keep fresh per-agent evidence, including for committed siblings, without
       // replacing that typed failure and its recovery with a convergence symptom.
-      if (incomplete !== undefined && failedStep === undefined) {
+      if (failure !== undefined && failedStep === undefined) {
         return yield* Effect.fail({
           error: new StepFailure({
             category: "conflict",
-            detail: `${incomplete.extensionType} ${incomplete.name} did not converge for ${incomplete.agentId}: ${incomplete.reason}`,
+            detail: failure,
           }),
           attemptedExecution: executedWithOutcomes,
         });

@@ -14,8 +14,8 @@ AGENTS.md, CLAUDE.md, and SKILL.md instructions stay brief and scoped.
   types, and colocated tests; dependencies cross only declared public package
   entries. Package placement, exports, and dependency direction satisfy the
   repository's architecture checks.
-- Use [CLI quality](QUALITY.md) for latency targets, benchmark conditions, and
-  the filesystem stability assumption during an operation.
+- Use [CLI quality](QUALITY.md) for design tradeoffs, performance targets, and the
+  filesystem stability assumption during an operation.
 - Use the `testing` skill when choosing, writing, reviewing, removing, or
   optimizing tests. For a pruning review, pair it with the installed SDLC guide
   `axm knowledge concepts get '@craigsmitham/knowledge/sdlc#testing/pruning-a-test-suite'`.

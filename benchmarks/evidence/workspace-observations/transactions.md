@@ -422,3 +422,45 @@ AXM_WORKSPACE_ROUTE_SCENARIOS=typed/subagents/update,typed/hooks/install-with-co
 mise exec -- pnpm exec nx run workspace-kernel:test src/workspace-state/workspace/read-phase.test.ts src/planning/plan/resolve-plan.test.ts
 mise exec -- pnpm exec nx run workspace-features:test src/lifecycle/install/verification-canonical-observations.test.ts
 ```
+
+### Workspace markers at receipt publication
+
+At `eb50cd895`, 38 source scenarios contained 747 repeated native directory
+stat calls between workspace-marker inspections under the lock. The recorder
+showed no intervening mutation in 209 pairs. The other 538 spanned mutations
+elsewhere. None recorded a change to the selected directory, an ancestor, or
+either marker on that directory. An adverse fixture tests whether reusing the
+earlier answer can change the decision.
+
+The table counts filesystem calls on workspace paths in ordinary source CLI
+runs. Each experimental column starts from `f424bc034` and uses the same four
+fixtures. The ordinary mutation counts stayed at 16, 258, 43 and 80 in table
+order. These measurements establish work counts only.
+
+| Fixture                                  | Current `f424bc034` | Reuse absence for transaction `90233d43a` | Use published descendant receipt `e3992c939` | Verify anchor with created directories `7730fd10a` |
+| ---------------------------------------- | ------------------: | ----------------------------------------: | -------------------------------------------: | -------------------------------------------------: |
+| `registry/1/install/cold/baseline`       |                 574 |                                       554 |                                          574 |                                                574 |
+| `registry/50/sync-restore/cold/baseline` |              11,995 |                                    11,147 |                                       11,995 |                                             11,995 |
+| `typed/skills/handoff`                   |               2,037 |                                     1,754 |                                        2,017 |                                              2,033 |
+| `typed/hooks/uninstall`                  |               2,180 |                                     1,805 |                                        2,180 |                                              2,180 |
+
+The transaction-wide trial reused a previous absence whenever the caller
+only needed a marker decision. The Hook fixture wrote `agent_extensions/axm.json`
+after the package moved into quarantine. The current CLI refused with exit 10
+and restored the package bytes. The trial committed the uninstall and exited 0. [Quarantine intervention](../../workspace-observation-retirement-replay.ts).
+
+The descendant trial used the published entry's captured physical parent chain
+to verify created directories. It saved 14 marker stats on Skill handoff. In
+the receipt fixture, the filesystem wrote `axm.json` in an ancestor just after
+the first marker inspection. The current writer refused and recorded no new
+directory ownership. The trial returned success from recording. The ancestor
+still had the same inode. [Receipt publication fixture](../../../packages/core/workspace-kernel/src/projection/native-insertions-retire-only-proven-containers.spec.ts).
+
+The anchor trial kept the final live marker inspection and verified the
+original anchor against the same directory chain used to prove creation. All
+97 focused tests passed. It saved four calls on Skill handoff, retained every
+marker stat and added a distinct comparison for self-rooted receipts. Keep the
+existing write boundary. To reproduce the counts, run `axm:check:workspace-routes`
+with `AXM_WORKSPACE_ROUTE_SCENARIOS` set to the four fixture IDs above, then
+sum `operands` for paths beginning with `<workspace>/` in each `filesystem.json`.
+[Native recorder](../../workspace-observation-probe.ts).

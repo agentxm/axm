@@ -98,7 +98,7 @@ export const sourceRefContentKey = (ref: ExtensionRef): string =>
 export const observeSourceRefContentKey = (ref: ExtensionRef) =>
   ref.refType === "git-hosted"
     ? Effect.map(selectedGitTransportFingerprint, (digest) => contentKeyFor(ref, () => digest))
-    : Effect.succeed(sourceRefContentKey(ref));
+    : Effect.sync(() => sourceRefContentKey(ref));
 
 export interface AcquiredContentService {
   /** Bounded by the candidate's selected source packages; discarded after execution. */
@@ -150,13 +150,14 @@ export class SourceNotAcquired extends Data.TaggedError("SourceNotAcquired")<{
  *   transition retrieves nothing its plan did not select.
  */
 const acquiredContentForKey = (
-  key: string,
+  selectKey: Effect.Effect<string>,
   subject: string,
   retrieval: AcquiredContentRetrieval,
 ): Effect.Effect<Option.Option<ExtensionFiles>, SourceNotAcquired> =>
   Effect.gen(function* () {
     const acquired = yield* Effect.serviceOption(AcquiredContent);
     if (Option.isNone(acquired)) return Option.none();
+    const key = yield* selectKey;
     const files = acquired.value.filesByKey.get(key);
     if (files !== undefined) return Option.some(files);
     if (acquired.value.requestedKeys.has(key)) {
@@ -184,7 +185,7 @@ export const acquiredFilesForRef = (
   Effect.gen(function* () {
     if (ref.refType === "workspace") return Option.none();
     const captured = yield* acquiredContentForKey(
-      yield* observeSourceRefContentKey(ref),
+      observeSourceRefContentKey(ref),
       `${ref.type} ${ref.name}`,
       retrieval,
     );
@@ -205,7 +206,7 @@ export const acquiredRegistryPackageFiles = (
   identity: RegistryContentIdentity,
 ): Effect.Effect<Option.Option<ExtensionFiles>, SourceNotAcquired> =>
   acquiredContentForKey(
-    registryContentKey(identity),
+    Effect.sync(() => registryContentKey(identity)),
     `Registry package ${identity.owner}/${identity.type}/${identity.name}@${identity.version}`,
     "remote",
   );

@@ -157,6 +157,9 @@ export const SourceHostProvidersLive: Layer.Layer<
         );
       });
 
+    const withGitSourceFiles = <A, E, R>(read: Effect.Effect<A, E, R>) =>
+      read.pipe(withObservedSourceFiles, withBoundGitCheckouts(fs, path));
+
     const localSourceForWorkspace = (source: Extract<Source, { readonly type: "local" }>) => ({
       ...source,
       path: path.isAbsolute(source.path)
@@ -254,7 +257,7 @@ export const SourceHostProvidersLive: Layer.Layer<
                 : source,
               options,
             )
-            .pipe(withObservedSourceFiles, withBoundGitCheckouts(fs, path));
+            .pipe(withGitSourceFiles);
         case "registry":
           return registryMetaProvider.find(source, options).pipe(Effect.provide(depLayer));
         case "workspace":
@@ -278,7 +281,7 @@ export const SourceHostProvidersLive: Layer.Layer<
         case "local":
           return localProvider.fetch(source, ref).pipe(Effect.provide(depLayer));
         case "git":
-          return gitProvider.fetch(source, ref).pipe(Effect.provide(depLayer));
+          return gitProvider.fetch(source, ref).pipe(withGitSourceFiles);
         case "registry":
           return registryMetaProvider.fetch(source, ref).pipe(Effect.provide(depLayer));
         case "workspace":

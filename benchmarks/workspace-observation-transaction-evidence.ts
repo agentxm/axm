@@ -231,14 +231,28 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
   },
   {
     id: "hook-execution-and-receipt",
-    routes: ["hooks test"],
-    production: [feature("authoring/hooks/test-hook.ts")],
+    routes: ["hooks test", "hooks enable"],
+    production: [
+      feature("authoring/hooks/test-hook.ts"),
+      kind("hooks/fixture-evidence.ts"),
+      kind("hooks/manager.ts"),
+    ],
     facts:
       "Reading a Hook twice in a query uses one manifest. Running the user's child process requires an independent admission fingerprint and completion fingerprint.",
     freshness:
-      "The real child may edit even its own manifest. The changed-content result suppresses the receipt.",
+      "The real child may edit even its own manifest. The changed-content result suppresses the receipt. The Hook manager compares historical receipts with the selected package, configuration and scope.",
     work: "The port counts one query read, one admitted manifest read and one post-execution read. Verify the real edited bytes and absent receipt, or the exact package hash for success.",
     cases: [
+      checks(
+        feature("authoring/hooks/test-hook.test.ts"),
+        "equivalent Hook configuration hashes one byte stream and an edited value hashes a new stream",
+        ...all,
+      ),
+      checks(
+        feature("authoring/hooks/executes-declared-fixtures.spec.ts"),
+        "includes historical and stale fixture evidence in shared configured-agent outcomes",
+        ...laterRead,
+      ),
       checks(
         feature("authoring/hooks/executes-declared-fixtures.spec.ts"),
         "distinguishes matching historical receipts, stale inputs, and invalid evidence",

@@ -27,6 +27,7 @@ const authored = "native-authoring-chosen-source";
 const knowledge = "knowledge-discovery";
 const inventory = "workspace-inventory";
 const inspected = "selected-package-inspection";
+const hookEvidence = "hook-execution-and-receipt";
 const instructions = "instruction-discovery";
 const setup = "setup-selected-scope";
 const registry = "configured-source-and-logical-documents";
@@ -81,6 +82,13 @@ const kindOperations: ReadonlyArray<Allocation> = [
       [registry, composite, writes],
     ),
   ]),
+  ...kindOperation(
+    "hooks",
+    ["observeHookConfigurationHash"],
+    ["hooks test", "hooks enable"],
+    [hookEvidence],
+  ),
+  ...kindOperation("hooks", ["readHookEvidence"], ["hooks enable"], [hookEvidence]),
   ...kindOperation(
     "skills",
     ["planSkillInstallationStep"],
@@ -223,7 +231,7 @@ const allocations = [
     ["packs add", "packs remove"],
     ["version-and-pack-edit-grammar"],
   ),
-  allocation("authoring", "TestHook", ["run"], ["hooks test"], ["hook-execution-and-receipt"]),
+  allocation("authoring", "TestHook", ["run"], ["hooks test"], [hookEvidence]),
   allocation(
     "authoring",
     "ExportHook",

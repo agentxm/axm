@@ -598,10 +598,11 @@ const removeAgentStep = <Output>(
   }),
 });
 
-const removePlan = <Requirements, Output>(
+// Withdrawing a configured agent never asks to accept a vendor lifecycle warning.
+const withdrawalPlan = <Requirements, Output>(
   candidate: RemoveConfiguredAgentsCandidate,
   steps: ReadonlyArray<PlannedJobStep<Requirements, Output>>,
-): Plan<Requirements, Output> => ({
+): Plan<Requirements, Output> & { readonly riskConditions?: never } => ({
   _tag: "Plan",
   name: "Remove coding agents",
   description: Option.some(
@@ -643,7 +644,7 @@ const previewOrApplyRemoveConfiguredAgents = <
       steps,
       transition: { kind: "remove", agentIds: candidate.agentIds },
     });
-    return yield* prepareExecutionCandidate(removePlan(candidate, atomicSteps));
+    return yield* prepareExecutionCandidate(withdrawalPlan(candidate, atomicSteps));
   }).pipe(
     prepareWorkspaceRead("observations"),
     Effect.flatMap((prepared) => resolveExecutionCandidate(prepared, execution)),

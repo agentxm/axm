@@ -12,7 +12,6 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
-import ts from "typescript";
 import { captureEvidenceInputs } from "@agentxm/test-reporting/specification-evidence";
 import { readCommandAllocation, inputCoverage } from "./workspace-observation-inputs.js";
 import { directResults, passedTestCases, type NamedCase } from "./workspace-observation-direct.js";
@@ -150,43 +149,6 @@ const processDecision = (
       return candidates.filter((o) => o.scenario.startsWith("membership/"));
   }
   return [];
-};
-
-/** A newly conditional plan must replace the concrete nonapplicability witness with a positive warning case. */
-const withdrawalHasNoPolicy = () => {
-  const file = path.join(
-    repo,
-    "packages/core/workspace-features/src/configuration/membership/configure-agents.ts",
-  );
-  const tree = ts.createSourceFile(
-    file,
-    fs.readFileSync(file, "utf8"),
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TS,
-  );
-  for (const statement of tree.statements) {
-    if (!ts.isVariableStatement(statement)) continue;
-    for (const d of statement.declarationList.declarations) {
-      if (
-        !ts.isIdentifier(d.name) ||
-        d.name.text !== "removePlan" ||
-        !d.initializer ||
-        !ts.isArrowFunction(d.initializer)
-      )
-        continue;
-      const returned = d.initializer.body;
-      const body = ts.isParenthesizedExpression(returned) ? returned.expression : returned;
-      if (!ts.isObjectLiteralExpression(body)) return false;
-      return body.properties.every(
-        (prop) =>
-          ts.isPropertyAssignment(prop) &&
-          ts.isIdentifier(prop.name) &&
-          ["_tag", "name", "description", "presentation", "jobs"].includes(prop.name.text),
-      );
-    }
-  }
-  return false;
 };
 
 const program = Effect.gen(function* () {
@@ -1240,7 +1202,6 @@ const program = Effect.gen(function* () {
     [...flags, ...args].map((f) => [f.route + " " + f.kind + ":" + f.parameter, f]),
   );
   const allBindings = actualInputs.parameterBindings;
-  const noWithdrawalPolicy = withdrawalHasNoPolicy();
   const boundaries = report.tree.map((node) => {
     const results = report.observations.filter((o) => o.route === node.command);
     const owners = direct.filter((d) => d.routes.includes(node.command));
@@ -1350,16 +1311,8 @@ const program = Effect.gen(function* () {
       return { ...owner, observed: cases.length > 0, cases };
     });
     const owner = boundaries.find((row) => row.route === b.route);
-    const policyExemption =
-      b.route === "agents remove" &&
-      b.when === "A removal plan actually contains the warning condition.";
-    const applicability =
-      policyExemption && noWithdrawalPolicy
-        ? "The removal plan supplies withdrawal steps without a plan-level warning policy. Matching native previews, candidate IDs, and zero warnings with and without the option verify the present boundary. The plan resolver reads the candidate’s top-level risk conditions."
-        : undefined;
     return {
       ...b,
-      applicability,
       routeObserved,
       owner: owner?.paths,
       boundary: owner?.boundary,
@@ -1369,7 +1322,6 @@ const program = Effect.gen(function* () {
       complete:
         routeObserved &&
         owner?.complete === true &&
-        (!policyExemption || noWithdrawalPolicy) &&
         (b.when === undefined || decision) &&
         obligations.every((ob) => ob.observed) &&
         (obligations.length > 0 || decision),

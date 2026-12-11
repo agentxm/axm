@@ -213,25 +213,29 @@ describe("file Registry publication preview inside a read phase", () => {
   it.effect("refuses a publish whose index changed after the phase's preview", () =>
     Effect.gen(function* () {
       const { fs, factory, client, skillIndexPath } = yield* fixture;
-      const preview = yield* factory.withReadPhase(
-        Effect.gen(function* () {
-          yield* client.selectMany([skill]);
-          return yield* client.previewExtensionPublishes(skillPublication);
-        }),
-      );
-      const candidate = preview.candidates[0];
-      if (candidate?.kind !== "resolved" || candidate.condition === undefined)
-        return yield* Effect.die("Expected a resolved preview condition");
       const version = {
         version: exactVersion("2.0.0"),
         published: DateTime.makeUnsafe("2025-02-01T00:00:00Z"),
         integrity: "sha512-BBBB==",
         packages: [],
       };
-      yield* fs.writeFileString(
-        skillIndexPath,
-        JSON.stringify({ ...skillIndex, versions: [version, ...skillIndex.versions] }),
+      const { preview, refreshed } = yield* factory.withReadPhase(
+        Effect.gen(function* () {
+          yield* client.selectMany([skill]);
+          const preview = yield* client.previewExtensionPublishes(skillPublication);
+          yield* fs.writeFileString(
+            skillIndexPath,
+            JSON.stringify({ ...skillIndex, versions: [version, ...skillIndex.versions] }),
+          );
+          yield* factory.invalidateReadPhase;
+          return { preview, refreshed: yield* client.previewExtensionPublishes(skillPublication) };
+        }),
       );
+      expect(refreshed).toEqual(yield* client.previewExtensionPublishes(skillPublication));
+      expect(refreshed.candidates).not.toEqual(preview.candidates);
+      const candidate = preview.candidates[0];
+      if (candidate?.kind !== "resolved" || candidate.condition === undefined)
+        return yield* Effect.die("Expected a resolved preview condition");
 
       const failure = yield* client
         .publishExtension({

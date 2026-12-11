@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import { ResolutionMetadataRequestSchema } from "@agentxm/registry-protocol/unstable/registry/resolution-metadata";
 import * as Exit from "effect/Exit";
+import * as Result from "effect/Result";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -13,6 +14,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Option from "effect/Option";
 import { RegistryTransportTest, testRegistryEndpoint } from "./testing.js";
 import { extensionName, handle } from "./test-helpers.js";
+import { PUBLISH_REGISTRY_REQUEST_POLICY } from "./request-policy.js";
 import { RegistryClientFactory } from "./registry-client-factory.js";
 
 const observedAt = "2026-09-22T00:00:00.000Z";
@@ -55,6 +57,9 @@ it.effect("shares across clients only inside one phase and starts fresh after it
       const factory = yield* RegistryClientFactory;
       const first = yield* factory.forEndpoint(testRegistryEndpoint);
       const second = yield* factory.forEndpoint(testRegistryEndpoint);
+      const isolated = yield* factory.forEndpoint(testRegistryEndpoint, {
+        requestPolicy: PUBLISH_REGISTRY_REQUEST_POLICY,
+      });
       const args = {
         owner: handle("@acme"),
         type: "skill" as const,
@@ -65,14 +70,17 @@ it.effect("shares across clients only inside one phase and starts fresh after it
           yield* first.getExtensionIndex(args);
           yield* second.getExtensionIndex(args);
           expect(requests).toBe(1);
+          yield* isolated.selectMany([args]);
+          expect(requests).toBe(2);
         }),
       );
       yield* factory.withReadPhase(first.getExtensionIndex(args));
-      expect(requests).toBe(2);
+      expect(requests).toBe(3);
       // Retaining a client does not retain any phase's observations.
       yield* first.getExtensionIndex(args);
-      yield* first.getExtensionIndex(args);
-      expect(requests).toBe(4);
+      const batch = yield* first.selectMany([args]);
+      expect(batch.map((result) => Option.isSome(Result.getOrThrow(result)))).toEqual([true]);
+      expect(requests).toBe(5);
     }).pipe(
       Effect.provide(
         Layer.provideMerge(
@@ -221,9 +229,9 @@ it.effect("keeps a distinct identity's shared batch alive for a remaining reques
   }),
 );
 
-it.effect(
-  "explicit invalidation waits for active transport cleanup and requires a fresh phase",
-  () =>
+it.effect.each(["scalar", "batch"] as const)(
+  "invalidating a %s read interrupts transport and resuming opens a fresh generation",
+  (mode) =>
     Effect.gen(function* () {
       const started = yield* Deferred.make<void>();
       let requests = 0;
@@ -248,7 +256,11 @@ it.effect(
               purpose: "select",
               selectionPolicyVersion: "1",
               observedAt,
-              results: [{ key: "0", outcome: "metadata", page }],
+              results: (mode === "scalar" ? ["0"] : ["0", "1"]).map((key) => ({
+                key,
+                outcome: "metadata",
+                page,
+              })),
             }),
           );
         }),
@@ -256,11 +268,26 @@ it.effect(
       yield* Effect.gen(function* () {
         const factory = yield* RegistryClientFactory;
         const client = yield* factory.forEndpoint(testRegistryEndpoint);
-        const read = client.getExtensionIndex({
+        const shared = {
           owner: handle("@acme"),
-          type: "skill",
+          type: "skill" as const,
           name: extensionName("shared"),
-        });
+        };
+        const identities = [shared, { ...shared, name: extensionName("other") }];
+        const read =
+          mode === "scalar"
+            ? client.getExtensionIndex(shared).pipe(Effect.map(Option.isSome))
+            : client
+                .selectMany(identities)
+                .pipe(
+                  Effect.map(
+                    (results) =>
+                      results.length === identities.length &&
+                      results.every(
+                        (result) => Result.isSuccess(result) && Option.isSome(result.success),
+                      ),
+                  ),
+                );
         yield* factory.withReadPhase(
           Effect.gen(function* () {
             const active = yield* Effect.forkChild(read);
@@ -269,7 +296,12 @@ it.effect(
             expect(stopped).toBe(true);
             expect(Exit.hasInterrupts(yield* Fiber.await(active))).toBe(true);
             expect(yield* read.pipe(Effect.flip)).toMatchObject({ category: "conflict" });
-            expect(Option.isSome(yield* factory.withReadPhase(read))).toBe(true);
+            yield* factory.observeReadySelections(
+              identities.map((identity) => ({ endpoint: testRegistryEndpoint, identity })),
+            );
+            expect(requests).toBe(1);
+            yield* factory.resumeReadPhase;
+            expect(yield* read).toBe(true);
             expect(requests).toBe(2);
           }),
         );

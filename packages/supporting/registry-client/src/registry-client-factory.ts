@@ -179,7 +179,7 @@ export const makeRegistryClientFactory = Effect.fn("RegistryClientFactory.make")
     // borrow requests executed under another client's policy.
     const policies = new Map<string, RegistryRequestPolicy>();
     const policyIds = new WeakMap<RegistryRequestPolicy, string>();
-    type MetadataGeneration = RegistryReadPhaseService & {
+    type MetadataGeneration = Pick<RegistryReadPhaseService, "get" | "getMany"> & {
       readonly invalidate: Effect.Effect<void>;
       readonly isOpen: Effect.Effect<boolean>;
     };
@@ -206,68 +206,58 @@ export const makeRegistryClientFactory = Effect.fn("RegistryClientFactory.make")
           scope,
         );
         yield* Scope.addFinalizer(scope, Effect.andThen(Ref.set(open, false), phase.clear));
-        const guarded = {
+        const whileOpen = <A, E>(work: Effect.Effect<A, E>) =>
+          Effect.gen(function* () {
+            if (!(yield* Ref.get(open)))
+              return yield* new RegistryRequestFailed({
+                category: "conflict",
+                detail: "Registry metadata read phase has ended.",
+              });
+            return yield* Effect.acquireUseRelease(
+              Effect.forkIn(work, scope),
+              Fiber.join,
+              Fiber.interrupt,
+            );
+          });
+        return {
           invalidate: Scope.close(scope, Exit.void),
           isOpen: Ref.get(open),
-          clear: phase.clear,
-          getMany: (endpoint, args, policy) =>
-            Effect.gen(function* () {
-              if (!(yield* Ref.get(open)))
-                return yield* new RegistryRequestFailed({
-                  category: "conflict",
-                  detail: "Registry metadata read phase has ended.",
-                });
-              return yield* Effect.acquireUseRelease(
-                Effect.forkIn(phase.getMany(endpoint, args, policy), scope),
-                Fiber.join,
-                Fiber.interrupt,
-              );
-            }),
-          get: (endpoint, args, policy) =>
-            Effect.gen(function* () {
-              if (!(yield* Ref.get(open)))
-                return yield* new RegistryRequestFailed({
-                  category: "conflict",
-                  detail: "Registry metadata read phase has ended.",
-                });
-              return yield* Effect.acquireUseRelease(
-                Effect.forkIn(phase.get(endpoint, args, policy), scope),
-                Fiber.join,
-                Fiber.interrupt,
-              );
-            }),
-        } satisfies RegistryReadPhaseService & {
-          readonly invalidate: Effect.Effect<void>;
-          readonly isOpen: Effect.Effect<boolean>;
-        };
-        return guarded;
+          getMany: (endpoint, args, policy) => whileOpen(phase.getMany(endpoint, args, policy)),
+          get: (endpoint, args, policy) => whileOpen(phase.get(endpoint, args, policy)),
+        } satisfies MetadataGeneration;
       });
+    const withFreshPhase = <A, E, R>(use: (phase: MetadataGeneration) => Effect.Effect<A, E, R>) =>
+      Effect.acquireUseRelease(
+        Scope.make(),
+        (lifetime) =>
+          Effect.gen(function* () {
+            const open = Scope.fork(lifetime, "sequential").pipe(Effect.flatMap(newGeneration));
+            let current = yield* open;
+            return yield* Effect.provideService(use(current), owner, {
+              current: () => current,
+              resume: Effect.suspend(() =>
+                current.invalidate.pipe(
+                  Effect.andThen(open),
+                  Effect.tap((next) =>
+                    Effect.sync(() => {
+                      current = next;
+                    }),
+                  ),
+                  Effect.asVoid,
+                ),
+              ),
+            });
+          }),
+        (lifetime, exit) => Scope.close(lifetime, exit),
+      );
     const withReadPhase: RegistryClientFactoryService["withReadPhase"] = (effect, mode) =>
       mode === "live"
         ? Effect.provideService(effect, owner, undefined)
-        : Effect.acquireUseRelease(
-            Scope.make(),
-            (lifetime) =>
-              Effect.gen(function* () {
-                const open = Scope.fork(lifetime, "sequential").pipe(Effect.flatMap(newGeneration));
-                let current = yield* open;
-                return yield* Effect.provideService(effect, owner, {
-                  current: () => current,
-                  resume: Effect.suspend(() =>
-                    current.invalidate.pipe(
-                      Effect.andThen(open),
-                      Effect.tap((next) =>
-                        Effect.sync(() => {
-                          current = next;
-                        }),
-                      ),
-                      Effect.asVoid,
-                    ),
-                  ),
-                });
-              }),
-            (lifetime, exit) => Scope.close(lifetime, exit),
-          );
+        : withFreshPhase(() => effect);
+    const demand = <A, E>(read: (phase: MetadataGeneration) => Effect.Effect<A, E>) =>
+      Effect.flatMap(currentPhase, (phase) =>
+        phase === undefined ? withFreshPhase(read) : read(phase),
+      );
     const forEndpoint: RegistryClientFactoryService["forEndpoint"] = (endpoint, options) =>
       Effect.gen(function* () {
         let policy = "default";
@@ -277,7 +267,6 @@ export const makeRegistryClientFactory = Effect.fn("RegistryClientFactory.make")
           policyIds.set(options.requestPolicy, policy);
           policies.set(policy, options.requestPolicy);
         }
-        const selectionPolicy = policy;
         // A file Registry's publication preview answers each entry from the
         // open read phase, which holds what this phase's selection already
         // read; with no phase, or one that has ended, the preview reads itself.
@@ -289,45 +278,25 @@ export const makeRegistryClientFactory = Effect.fn("RegistryClientFactory.make")
                 : Effect.flatMap(phase.isOpen, (open) =>
                     open
                       ? phase
-                          .get(endpoint, entry, selectionPolicy)
+                          .get(endpoint, entry, policy)
                           .pipe(Effect.mapError(withoutConfigurationError))
                       : read,
                   ),
             ),
         });
-        const getExtensionIndex: RegistryClient["getExtensionIndex"] = (args) => {
-          const read = Effect.flatMap(currentPhase, (phase) =>
-            phase === undefined
-              ? withReadPhase(
-                  Effect.flatMap(currentPhase, (active) =>
-                    active === undefined
-                      ? Effect.die("Registry read phase was not installed")
-                      : active.get(endpoint, args, policy),
-                  ),
-                )
-              : phase.get(endpoint, args, policy),
-          );
-          return read.pipe(Effect.mapError(withoutConfigurationError));
-        };
-        const selectMany: RegistryClient["selectMany"] = (args) => {
-          const read = Effect.flatMap(currentPhase, (phase) =>
-            phase === undefined
-              ? withReadPhase(
-                  Effect.flatMap(currentPhase, (active) =>
-                    active === undefined
-                      ? Effect.die("Registry read phase was not installed")
-                      : active.getMany(endpoint, args, policy),
-                  ),
-                )
-              : phase.getMany(endpoint, args, policy),
-          );
-          return read.pipe(
-            Effect.map((results) =>
-              results.map((result) => Result.mapError(result, withoutConfigurationError)),
+        return {
+          ...client,
+          getExtensionIndex: (args) =>
+            demand((phase) => phase.get(endpoint, args, policy)).pipe(
+              Effect.mapError(withoutConfigurationError),
             ),
-          );
-        };
-        return { ...client, getExtensionIndex, selectMany } satisfies RegistryClient;
+          selectMany: (args) =>
+            demand((phase) => phase.getMany(endpoint, args, policy)).pipe(
+              Effect.map((results) =>
+                results.map((result) => Result.mapError(result, withoutConfigurationError)),
+              ),
+            ),
+        } satisfies RegistryClient;
       });
 
     return {

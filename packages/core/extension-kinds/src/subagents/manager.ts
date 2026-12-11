@@ -59,6 +59,7 @@ import {
   REPLACE_UNRECORDED_FLAG,
   type ProjectionOutputPostureValue,
   decideWholeFileWrite,
+  wholeFileAction,
   extensionNameFromFilename,
   observeNamedSubagentOutputs,
   captureNativeArtifactLocations,
@@ -334,34 +335,31 @@ export const SubagentManagerLive = Layer.effect(
       readonly destination: string;
       readonly bytes: Option.Option<string>;
       readonly posture: ProjectionOutputPostureValue;
-    }): Effect.Effect<SubagentWriteDecision> =>
-      Effect.gen(function* (): Effect.fn.Return<SubagentWriteDecision> {
-        const file = args.planned.get(args.destination);
-        if (file === undefined)
-          return {
-            _tag: "conflict",
-            reason: `Subagent file is not a planned destination: ${args.destination}`,
-          };
-        const decision = yield* decideWholeFileWrite({
-          recorded: Option.fromUndefinedOr(args.rows?.get(file.unit)),
-          gen: file.gen,
-          bytes: args.bytes,
-          rendered: file.content,
-          replaceUnrecorded: args.posture.replaceUnrecorded === true,
-        });
-        // Name the override only when the invocation's command offers it.
-        return decision._tag === "conflict"
-          ? {
-              _tag: "conflict",
-              reason:
-                args.posture.replaceUnrecorded === false
-                  ? `Existing Subagent file has no recorded projection: ${args.destination}; rerun with ${REPLACE_UNRECORDED_FLAG} to overwrite it`
-                  : `Existing Subagent file has no recorded projection: ${args.destination}; move it aside to let AXM write it`,
-            }
-          : decision._tag === "write"
-            ? { _tag: "write" }
-            : decision;
+    }): SubagentWriteDecision => {
+      const file = args.planned.get(args.destination);
+      if (file === undefined)
+        return {
+          _tag: "conflict",
+          reason: `Subagent file is not a planned destination: ${args.destination}`,
+        };
+      const action = wholeFileAction({
+        recorded: Option.fromUndefinedOr(args.rows?.get(file.unit)),
+        gen: file.gen,
+        bytes: args.bytes,
+        rendered: file.content,
+        replaceUnrecorded: args.posture.replaceUnrecorded === true,
       });
+      // Name the override only when the invocation's command offers it.
+      return action === "conflict"
+        ? {
+            _tag: "conflict",
+            reason:
+              args.posture.replaceUnrecorded === false
+                ? `Existing Subagent file has no recorded projection: ${args.destination}; rerun with ${REPLACE_UNRECORDED_FLAG} to overwrite it`
+                : `Existing Subagent file has no recorded projection: ${args.destination}; move it aside to let AXM write it`,
+          }
+        : { _tag: action };
+    };
     const readPackageForRef = (
       ref: SubagentExtensionRef,
       state: "projected" | "current",
@@ -656,7 +654,7 @@ export const SubagentManagerLive = Layer.effect(
           // A preflight only refuses an unrecorded conflict. Read ownership
           // when the destination would otherwise be refused. The writer
           // still reads current rows and checks the actual native file.
-          const decision = yield* decideAt({
+          const decision = decideAt({
             planned,
             destination,
             bytes: yield* read(destination),
@@ -834,13 +832,15 @@ export const SubagentManagerLive = Layer.effect(
                     content: file.content,
                     bindings: file.bindings,
                     decideWrite: ({ filePath, prior }) =>
-                      decideAt({
-                        planned,
-                        rows,
-                        destination: filePath,
-                        bytes: prior,
-                        posture,
-                      }),
+                      Effect.succeed(
+                        decideAt({
+                          planned,
+                          rows,
+                          destination: filePath,
+                          bytes: prior,
+                          posture,
+                        }),
+                      ),
                     nativeRoots,
                     nativeInsertionEligible: nativeInsertionEligible === true,
                     ...(nativeInsertionEligiblePaths === undefined

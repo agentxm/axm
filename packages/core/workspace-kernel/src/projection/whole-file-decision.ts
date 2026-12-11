@@ -38,35 +38,32 @@ export const recordedOutputComparison = (
       : "modified";
   });
 
-/**
- * Decide what to do at one planned whole-file path.
- *
- * A current row decides without reading bytes. A recorded file is rewritten
- * when its inputs changed, even after a hand edit; `lastWrite` reports the
- * edit. A file AXM has no record of is recorded when it already equals the
- * render and is otherwise left alone unless `replaceUnrecorded` is set.
- */
-export const decideWholeFileWrite = (args: {
+interface WholeFileInputs {
   readonly recorded: Option.Option<RecordedProjectionRow>;
   readonly gen: ProjectionDigest;
-  /** `None` when the path is absent. */
   readonly bytes: Option.Option<string>;
   readonly rendered: string;
   readonly replaceUnrecorded: boolean;
-}): Effect.Effect<WholeFileDecision> =>
+}
+
+/** Apply needs only the action. Whether recorded bytes were edited describes a
+ * planned write to the user and never changes which write is authorized. */
+export const wholeFileAction = (args: WholeFileInputs): WholeFileDecision["_tag"] => {
+  if (projectionIsCurrent(args.recorded, args.gen, Option.isSome(args.bytes))) return "current";
+  if (Option.isNone(args.bytes) || Option.isSome(args.recorded)) return "write";
+  if (args.bytes.value === args.rendered) return "record";
+  return args.replaceUnrecorded ? "write" : "conflict";
+};
+
+/** A preview also reports what a write would replace. */
+export const decideWholeFileWrite = (args: WholeFileInputs): Effect.Effect<WholeFileDecision> =>
   Effect.gen(function* (): Effect.fn.Return<WholeFileDecision> {
-    if (projectionIsCurrent(args.recorded, args.gen, Option.isSome(args.bytes)))
-      return { _tag: "current" };
-    if (Option.isNone(args.bytes)) return { _tag: "write", lastWrite: "absent" };
-    const bytes = args.bytes.value;
-    if (Option.isSome(args.recorded)) {
-      return {
-        _tag: "write",
-        lastWrite: yield* recordedOutputComparison(args.recorded.value, bytes, args.rendered),
-      };
-    }
-    if (bytes === args.rendered) return { _tag: "record" };
-    return args.replaceUnrecorded
-      ? { _tag: "write", lastWrite: "unrecorded" }
-      : { _tag: "conflict" };
+    const action = wholeFileAction(args);
+    if (action !== "write") return { _tag: action };
+    const lastWrite = Option.isNone(args.bytes)
+      ? "absent"
+      : Option.isNone(args.recorded)
+        ? "unrecorded"
+        : yield* recordedOutputComparison(args.recorded.value, args.bytes.value, args.rendered);
+    return { _tag: "write", lastWrite };
   });

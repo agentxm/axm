@@ -48,9 +48,27 @@ export const observeConfiguredTargets = Effect.fnUntraced(
       targets.some((target) => target.type === node.type && target.name === node.name),
     );
     yield* annotateWork({ "axm.work.count": selected.length });
-    for (const type of new Set(selected.map((node) => node.type))) {
+    // A request here is a postcondition for an enabled target. A rolled-back
+    // enable can leave the declaration disabled while its retained package is
+    // perfectly usable. Hashing that package cannot establish the postcondition.
+    for (const node of selected) {
+      if (node.enabled) continue;
+      result.set(`${node.type}:${node.name}`, {
+        nativeLocations: [],
+        agentOutcomes: agentIds.map((agentId) => ({
+          extensionType: node.type,
+          name: node.name,
+          agentId,
+          outcome: "failed",
+          reasonCode: "extension-disabled",
+          reason: "The workspace has this extension disabled.",
+        })),
+      });
+    }
+    const enabled = selected.filter((node) => node.enabled);
+    for (const type of new Set(enabled.map((node) => node.type))) {
       const rows = yield* Effect.forEach(
-        selected.filter((node) => node.type === type),
+        enabled.filter((node) => node.type === type),
         (node) =>
           Effect.gen(function* () {
             const accepted = yield* locks.acceptedEntry(node.type, node.name);

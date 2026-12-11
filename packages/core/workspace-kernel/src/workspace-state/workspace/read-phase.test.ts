@@ -131,6 +131,12 @@ layer(NativePlatformTest, { excludeTestServices: true })(
           yield* Effect.gen(function* () {
             const read = () => observeHookConfigurationHash(proposed, bundle, "proposed");
             const first = yield* workspaceQuery(read());
+            // A proposal persisted unchanged has the same digest. Each independently
+            // selected value continues to belong to its proposed or configured reader.
+            expect(yield* verifyWorkspaceRead(observeHookConfigurationHash(proposed, bundle))).toBe(
+              first,
+            );
+            expect(count(proposed.message)).toBe(1);
             const actual = yield* verifyWorkspaceRead(observeHookConfigurationHash(stored, bundle));
             expect(actual).not.toBe(first);
             expect(yield* withLiveWorkspaceObservations(read())).toBe(first);

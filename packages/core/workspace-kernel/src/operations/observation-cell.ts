@@ -202,56 +202,63 @@ const liveValueOwner = Effect.gen(function* () {
 /** A deterministic decision can reuse the last successful value of its explicit input.
  * A selected native path gives that file its own slot until the execution closes.
  * The caller must independently select the bytes and grammar. */
-export const makeWorkspaceValueObservation = <A, E = never>(
+export const makeWorkspaceValueReaders = <A, E = never>(
   mode?: "selected-live-input" | "selected-content",
 ) => {
   type Value = { readonly input: string; readonly result: Effect.Effect<A, E>; sources: number };
-  const latest = new WeakMap<object, Value>();
   const content = new WeakMap<object, Map<string, Value>>();
-  const read = (
-    input: string,
-    calculate: Effect.Effect<A, E>,
-    source?: string,
-  ): Effect.Effect<A, E> =>
-    Effect.gen(function* () {
-      const selection = yield* compatibleObservationPhase("documents");
-      if (selection && "run" in selection)
-        return yield* selection.run(read(input, calculate, source));
-      const slot =
-        mode === undefined
-          ? undefined
-          : (selection ? selection.phase.physicalSource?.explicitValues : yield* liveValueOwner)?.(
-              source,
-            );
-      const owner = mode === undefined ? selection?.phase.physicalSource?.workspace : slot;
-      if (owner === undefined) return yield* calculate;
-      const previous = latest.get(owner);
-      if (previous?.input === input) return yield* previous.result;
-      const result = yield* Effect.cachedWithTTL(calculate, (exit) =>
-        Exit.isSuccess(exit) ? Duration.infinity : Duration.zero,
-      );
-      let value: Value = { input, result, sources: 0 };
-      if (mode === "selected-content" && slot !== undefined) {
-        // A content calculation depends only on its selected input. Distinct files
-        // independently select their bytes and can hold the same answer.
-        // Once no file selects a text, its slot no longer retains the old input.
-        let inputs = content.get(slot.lifetime);
-        if (inputs === undefined) {
-          inputs = new Map();
-          content.set(slot.lifetime, inputs);
+  return () => {
+    const latest = new WeakMap<object, Value>();
+    const read = (
+      input: string,
+      calculate: Effect.Effect<A, E>,
+      source?: string,
+    ): Effect.Effect<A, E> =>
+      Effect.gen(function* () {
+        const selection = yield* compatibleObservationPhase("documents");
+        if (selection && "run" in selection)
+          return yield* selection.run(read(input, calculate, source));
+        const slot =
+          mode === undefined
+            ? undefined
+            : (selection
+                ? selection.phase.physicalSource?.explicitValues
+                : yield* liveValueOwner)?.(source);
+        const owner = mode === undefined ? selection?.phase.physicalSource?.workspace : slot;
+        if (owner === undefined) return yield* calculate;
+        const previous = latest.get(owner);
+        if (previous?.input === input) return yield* previous.result;
+        const result = yield* Effect.cachedWithTTL(calculate, (exit) =>
+          Exit.isSuccess(exit) ? Duration.infinity : Duration.zero,
+        );
+        let value: Value = { input, result, sources: 0 };
+        if (mode === "selected-content" && slot !== undefined) {
+          // A content calculation depends only on its selected input. Distinct files
+          // independently select their bytes and can hold the same answer.
+          // Once no file selects a text, its slot no longer retains the old input.
+          let inputs = content.get(slot.lifetime);
+          if (inputs === undefined) {
+            inputs = new Map();
+            content.set(slot.lifetime, inputs);
+          }
+          const prior = latest.get(slot);
+          if (prior && --prior.sources === 0) inputs.delete(prior.input);
+          const existing = inputs.get(input);
+          if (existing) value = existing;
+          else inputs.set(input, value);
+          value.sources++;
         }
-        const prior = latest.get(slot);
-        if (prior && --prior.sources === 0) inputs.delete(prior.input);
-        const existing = inputs.get(input);
-        if (existing) value = existing;
-        else inputs.set(input, value);
-        value.sources++;
-      }
-      latest.set(owner, value);
-      return yield* value.result;
-    });
-  return read;
+        latest.set(owner, value);
+        return yield* value.result;
+      });
+    return read;
+  };
 };
+
+/** An independent computation with one reader. */
+export const makeWorkspaceValueObservation = <A, E = never>(
+  mode?: "selected-live-input" | "selected-content",
+) => makeWorkspaceValueReaders<A, E>(mode)();
 
 /** Identity of caller-owned objects that affect a domain reader's inputs. */
 export const observationInputIdentity = (() => {

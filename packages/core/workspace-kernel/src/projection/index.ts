@@ -148,7 +148,7 @@ export {
 } from "./projection-output-observation.js";
 
 // Whole-file projection decisions
-export { decideWholeFileWrite } from "./whole-file-decision.js";
+export { decideWholeFileWrite, wholeFileAction } from "./whole-file-decision.js";
 export { decideOutputDeletion, retainedOutputDetail } from "./deletion-guard.js";
 export {
   ProjectionOutputPosture,

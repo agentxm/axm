@@ -18,6 +18,7 @@ import {
   DesiredStateReader,
   LockfileReader,
   SettingsReader,
+  SettingsWriter,
   WorkspaceLocation,
   observeConfiguredTargets,
   resolveConfiguredExtensionObservations,
@@ -56,6 +57,42 @@ const ownAnswer = (type: "subagent" | "rule", name: string, installed: boolean) 
   );
 
 describe("After-apply verification of a Subagent observes its canonical package", () => {
+  it.effect(
+    "verification of an enabled target reports a restored disabled declaration even if its retained projection is healthy",
+    () => {
+      const world = makeInstallWorld();
+      world.registry.writeSubagent("reviewer", [{ version: "1.0.0" }]);
+      return world.workspace
+        .provide(
+          Effect.gen(function* () {
+            const installed = yield* applyInstallAcceptingExecutionChanges(
+              installRequest({
+                type: "subagent",
+                subject: { kind: "source", source: "@acme/subagents/reviewer@1.0.0" },
+              }),
+            );
+            expect(deriveOperationOutcome(installed)).toBe("applied");
+            const check = () =>
+              verifyWorkspaceRead(
+                observeConfiguredTargets([{ type: "subagent", name: "reviewer" }], AGENTS),
+              );
+            expect((yield* check()).get("subagent:reviewer")?.agentOutcomes[0]?.outcome).toBe(
+              "current",
+            );
+            yield* (yield* SettingsWriter).setEntry("subagent", "reviewer", {
+              source: "@acme/subagents/reviewer@1.0.0",
+              enabled: false,
+            });
+            expect((yield* check()).get("subagent:reviewer")).toMatchObject({
+              agentOutcomes: [{ outcome: "failed", reasonCode: "extension-disabled" }],
+            });
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(world.cleanup)));
+    },
+    { timeout: 60_000 },
+  );
+
   it.effect(
     "a drifted accepted Registry Subagent is not reported current",
     () => {

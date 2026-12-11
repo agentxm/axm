@@ -49,6 +49,10 @@ if (!cases.length || selected?.some((id) => !cases.some((c) => c.key === id || c
 const diagnostic = process.env["AXM_SCORECARD_TRACE"] === "1";
 if (diagnostic && (!selected || cases.some((c) => c.scenario === "setup/prompt")))
   throw new Error("Trace a selected noninteractive case");
+const networkControl = process.env["AXM_SCORECARD_NETWORK_CONTROL"] === "1";
+if (networkControl && (!selected || diagnostic || cases.some((c) => c.profile !== "moderate")))
+  throw new Error("Select moderate cases for the untraced baseline network control");
+const proxyProfile = networkControl ? "baseline" : "typical";
 const rounds = diagnostic ? 1 : 3;
 const registryRoot = path.join(scratch, "registry");
 const actual = new Map<number, MixedFixture>();
@@ -69,7 +73,7 @@ const probe = (
       action,
       worktree: owner,
       api: controller?.api ?? "",
-      ...(upstream && port ? { upstream, port, profile: "typical" as const } : {}),
+      ...(upstream && port ? { upstream, port, profile: proxyProfile } : {}),
     }).pipe(
       Effect.provide(FetchHttpClient.layer),
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error", cache: "no-store" }),
@@ -137,7 +141,7 @@ async function setup() {
       const owner = path.join(scratch, key);
       const proxy = await probe(owner, "start", origin, await availablePort("::1"));
       proxies.push(owner);
-      if (!proxy.registryOrigin || proxy.profile !== "typical")
+      if (!proxy.registryOrigin || proxy.profile !== proxyProfile)
         throw new Error("Moderate profile unavailable");
       origin = proxy.registryOrigin;
       jsonFile(path.join(output, "proxy-" + key + ".json"), proxy);
@@ -176,7 +180,7 @@ async function trial(c: QualityCase, round: number): Promise<void> {
       throw new Error("Fixture Registry origin mismatch");
     if (c.profile === "moderate") {
       const status = await probe(path.join(scratch, key), "status");
-      verifyProfile(status, configured[0], new URL(f.registry.url).host);
+      verifyProfile(status, configured[0], new URL(f.registry.url).host, proxyProfile);
     }
     const before = workspaceState(f, sample.workspace);
     const state = sha(
@@ -217,6 +221,7 @@ async function trial(c: QualityCase, round: number): Promise<void> {
       )
         throw new Error("Picker did not accept input and cancel cleanly");
     } else {
+      f.registry.reset(diagnostic);
       const child = await cli(s.args, diagnostic ? path.join(dir, "receipt.json") : undefined);
       ms = child.ms;
       fs.writeFileSync(path.join(dir, "stdout"), child.stdout);
@@ -233,6 +238,10 @@ async function trial(c: QualityCase, round: number): Promise<void> {
       }
       jsonFile(path.join(dir, "outcome.json"), outcome);
       if (diagnostic) {
+        jsonFile(path.join(dir, "registry.json"), {
+          metrics: f.registry.metrics(),
+          requests: f.registry.timeline(),
+        });
         failure = "invalid-fixture";
         jsonFile(
           path.join(dir, "trace.json"),
@@ -262,14 +271,35 @@ function save() {
   const score = scoreQuality(cases, samples, rounds, extra);
   const report = {
     ...score,
-    scope: diagnostic ? "diagnostic" : selected ? "partial" : "full",
+    scope: networkControl
+      ? "network-control"
+      : diagnostic
+        ? "diagnostic"
+        : selected
+          ? "partial"
+          : "full",
     wallMs: performance.now() - started,
     timedMs: samples.reduce((sum, s) => sum + (s.ms ?? 0), 0),
     rounds,
     repeatKeys: [...extra],
     samples: samples.length,
   };
-  jsonFile(path.join(output, "scorecard.json"), report);
+  if (networkControl || diagnostic) {
+    jsonFile(path.join(output, "observations.json"), {
+      scope: networkControl ? "network-control" : "diagnostic",
+      proxyProfile,
+      wallMs: report.wallMs,
+      timedMs: report.timedMs,
+      rows: report.rows.map(({ key, n, medianMs, minMs, maxMs, verdict }) => ({
+        key,
+        n,
+        medianMs,
+        minMs,
+        maxMs,
+        outcome: verdict === "miss" || verdict === "pass" ? "valid" : verdict,
+      })),
+    });
+  } else jsonFile(path.join(output, "scorecard.json"), report);
   return report;
 }
 async function run() {
@@ -297,7 +327,7 @@ async function run() {
             (round % 2 ? a.size - b.size : b.size - a.size),
         );
       for (const c of scheduled) await trial(c, round);
-      if (round === rounds && !diagnostic) {
+      if (round === rounds && !diagnostic && !networkControl) {
         const score = scoreQuality(cases, samples, rounds);
         for (const row of score.rows)
           if (row.gapMs !== null && Math.abs(row.gapMs) <= 25) extra.add(row.key);
@@ -324,11 +354,14 @@ async function run() {
       report.samples,
       "samples",
     );
+    const failedEvidence = report.rows.some(
+      (r) => r.verdict === "wrong-outcome" || r.verdict === "incomplete",
+    );
+    const missedTarget = [...report.rows, ...report.growth].some((r) => r.verdict === "miss");
     if (
-      report.rows.some((r) => r.verdict !== "pass" && !(diagnostic && r.verdict === "miss")) ||
-      report.growth.some(
-        (g) => (!diagnostic && g.verdict === "miss") || (!selected && g.verdict === "incomplete"),
-      )
+      failedEvidence ||
+      (!selected && report.growth.some((g) => g.verdict === "incomplete")) ||
+      (!diagnostic && !networkControl && missedTarget)
     )
       process.exitCode = 1;
   }

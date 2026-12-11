@@ -32,8 +32,8 @@ verification and evidence processing run outside that interval. Both checkout
 orders occur across the default three rounds for paired scenarios. Each
 result records its checkout SHA, starting inputs, process outcome and package
 changes. The machine's filesystem cache is unrestricted. A cold restore
-describes the AXM archive cache. The mixed Registry defaults to a 25 ms
-archive body delay. The original screen uses direct loopback with its
+describes the AXM archive cache. The historical mixed campaign used `AXM_BENCH_ARCHIVE_DELAY_MS=25`
+for archive bodies. The current default is zero. The original screen uses direct loopback with its
 fixture's 100 ms archive body delay, including the case named `slow`.
 
 To trace selected slow cases separately, set `AXM_BENCH_MODE=trace` and

@@ -23,7 +23,7 @@ const base = basePath ? fs.realpathSync(basePath) : undefined;
 const mode = process.env["AXM_BENCH_MODE"] ?? "timing";
 if (!["timing", "trace", "smoke"].includes(mode)) throw new Error("Choose timing, trace or smoke");
 const rounds = Number(process.env["AXM_BENCH_ROUNDS"] ?? (mode === "timing" ? "3" : "1"));
-const delay = Number(process.env["AXM_BENCH_ARCHIVE_DELAY_MS"] ?? "25");
+const delay = Number(process.env["AXM_BENCH_ARCHIVE_DELAY_MS"] ?? "0");
 if (!Number.isSafeInteger(rounds) || rounds < 1 || !Number.isFinite(delay) || delay < 0)
   throw new Error("Invalid campaign parameters");
 const output = fs.realpathSync(

@@ -139,10 +139,11 @@ export function verifyProfile(
   },
   configured: string | undefined,
   upstream: string,
+  expectedProfile: "typical" | "baseline" = "typical",
 ) {
   if (
     !status.active ||
-    status.profile !== "typical" ||
+    status.profile !== expectedProfile ||
     status.registryOrigin !== configured ||
     status.proxy?.upstream !== upstream
   )

@@ -78,7 +78,9 @@ evidence under `test-results/cli-quality/`. A missed ceiling produces a failing
 exit status. Selected runs are partial. Close results within 25 ms of either
 ceiling receive two additional trials at both widths. For a separate diagnostic
 run, select a noninteractive case and set `AXM_SCORECARD_TRACE=1` with the local
-Seq receiver running.
+Seq receiver running. For a matched untraced network control, select moderate
+cases and set `AXM_SCORECARD_NETWORK_CONTROL=1`. It runs the identical workload
+through the baseline proxy. Both diagnostic modes write unscored observations.
 
 The source campaign remains available for historical revision comparisons and
 the compiled network campaign for controlled network experiments.

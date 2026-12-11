@@ -370,14 +370,14 @@ successful fixture match. Named source cases covered 191 of 563 route flags,
 128 of 128 positional arguments and all ten global inputs. A final compiled
 CLI verification at this revision is outstanding.
 
-| Independent check | Observed result |
-| --- | ---: |
-| Additional consumers, across 26 reader methods and 260 scenarios | 7,377 equal answers, zero additional underlying operations |
-| Underlying reads on repeatedly observed targets | 6,357, including three directory reads awaiting a cause |
-| First-work operations / native metadata operations | 80,383 / 76,595 |
-| Repeated first work awaiting a cause, all cases | 12,212 (12,209 metadata, three hashes) |
-| Outstanding first-work pairs in cases meeting their expected outcome | 12,135 |
-| Outstanding first-work pairs in the failed refusal | 77 |
+| Independent check                                                    |                                            Observed result |
+| -------------------------------------------------------------------- | ---------------------------------------------------------: |
+| Additional consumers, across 26 reader methods and 260 scenarios     | 7,377 equal answers, zero additional underlying operations |
+| Underlying reads on repeatedly observed targets                      |    6,357, including three directory reads awaiting a cause |
+| First-work operations / native metadata operations                   |                                            80,383 / 76,595 |
+| Repeated first work awaiting a cause, all cases                      |                     12,212 (12,209 metadata, three hashes) |
+| Outstanding first-work pairs in cases meeting their expected outcome |                                                     12,135 |
+| Outstanding first-work pairs in the failed refusal                   |                                                         77 |
 
 Both healthy Skill adoptions succeeded and retained the package bytes and
 activation. The enabled Skill's agent link resolved to the authored source.

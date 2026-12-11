@@ -41,13 +41,14 @@ Before adding a script, an Nx target, or a wrapper script, read the
 which of the three a new piece of work belongs in, and records every deliberate
 exception.
 
-| Need                                         | Command                               |
-| -------------------------------------------- | ------------------------------------- |
-| Check one project or task                    | `pnpm exec nx run <project>:<target>` |
-| Verify changed source before merge           | `pnpm run verify:affected`            |
-| Reproduce the complete pull-request boundary | `pnpm run verify:pr`                  |
-| Run full-workspace automation diagnostics    | `pnpm run ci`                         |
-| Format the workspace                         | `pnpm run format`                     |
+| Need                                                 | Command                               |
+| ---------------------------------------------------- | ------------------------------------- |
+| Check one project or task                            | `pnpm exec nx run <project>:<target>` |
+| Verify changed source before merge                   | `pnpm run verify:affected`            |
+| Reproduce the complete pull-request boundary         | `pnpm run verify:pr`                  |
+| Run full-workspace automation diagnostics            | `pnpm run ci`                         |
+| Score [compiled CLI latency](quality/performance.md) | `pnpm run bench:quality`              |
+| Format the workspace                                 | `pnpm run format`                     |
 
 [package.json](package.json) and the resolved Nx graph own the complete command
 inventory. The [task-interface binding](docs/guides/repository-task-interface.md#workflow-outcomes)

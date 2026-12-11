@@ -370,13 +370,13 @@ interface PlannedStepCommon {
   /** Exact external sources this step makes agent-readable, including retained content. */
   readonly exposureRefs?: ReadonlyArray<ExtensionRef>;
   readonly executionPreferences?: ReadonlyArray<ExecutionPreferences>;
-/**
- * Marks a step whose outcome a planning observation already established as
- * current, and that validation under the workspace lock observes again: it
- * acquires, exposes and writes nothing, and its run only reports the
- * unchanged result. Gates that concern writers skip a step by this marker,
- * never by a forecast `change`.
- */
+  /**
+   * Marks a step whose outcome a planning observation already established as
+   * current, and that validation under the workspace lock observes again: it
+   * acquires, exposes and writes nothing, and its run only reports the
+   * unchanged result. Gates that concern writers skip a step by this marker,
+   * never by a forecast `change`.
+   */
   readonly settled?: true;
 }
 

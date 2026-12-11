@@ -31,8 +31,15 @@ export {
   type ResolvedInstallRef,
   type ResolveInstallRequirements,
 } from "./install-vocabulary.js";
-export { buildAggregateProjectionStep, directInstallProjection, prepareHookProjection } from "./aggregate-projection-step.js";
-export { planInstructionContributorInstall, prepareInstructionProjection } from "./instruction-contributor-install.js";
+export {
+  buildAggregateProjectionStep,
+  directInstallProjection,
+  prepareHookProjection,
+} from "./aggregate-projection-step.js";
+export {
+  planInstructionContributorInstall,
+  prepareInstructionProjection,
+} from "./instruction-contributor-install.js";
 export { projectionExposureRefs } from "./projection-exposure.js";
 export { buildPackMemberStep, type PackMemberRef } from "./extensions/pack-member-step.js";
 export {

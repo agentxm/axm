@@ -224,7 +224,11 @@ interface CurrentUpdate {
   readonly entries: ReadonlyArray<SettledInstall>;
   readonly groupPackages?: ReadonlyArray<string>;
   readonly keep: () => PlannedUpdate;
-  readonly plan: Effect.Effect<PlannedUpdate, ConfiguredUpdateFailure, WorkspaceUpdateCollectorContext>;
+  readonly plan: Effect.Effect<
+    PlannedUpdate,
+    ConfiguredUpdateFailure,
+    WorkspaceUpdateCollectorContext
+  >;
 }
 
 type UpdateCandidate = PlannedUpdate | CurrentUpdate;
@@ -461,7 +465,8 @@ const selectorHeldPlan = (
         {
           readiness: "ready",
           subjects: [subject],
-          label: subject.type === "mcp-server" ? subject.name : toTypedLabel(subject.type, subject.name),
+          label:
+            subject.type === "mcp-server" ? subject.name : toTypedLabel(subject.type, subject.name),
           run: Effect.succeed({
             result: "success",
             disposition: "unchanged",
@@ -861,7 +866,7 @@ const collectResolvedPlan = <TIntent, RResolution, RPlan extends WorkspaceUpdate
   // stops the sweep instead of blocking every unit in turn.
   const blockOnFailure = <A, R>(
     collection: Effect.Effect<A, ConfiguredUpdateFailure, R>,
-    resolution?: Pick<PlannedUpdate,"holdbacks" | "bypasses">,
+    resolution?: Pick<PlannedUpdate, "holdbacks" | "bypasses">,
   ) =>
     collection.pipe(
       Effect.catch((error) =>
@@ -891,18 +896,22 @@ const collectResolvedPlan = <TIntent, RResolution, RPlan extends WorkspaceUpdate
       return {
         entries: [entry.value],
         plan: blockOnFailure(planned(resolved), resolved),
-        keep: () => plannedUpdate(withStepWarnings(
-        settledInstallPlan(
-          name,
-          buildSettledInstallStep({
-            ref,
-            settled: entry.value,
-            ...(message === undefined ? {} : { message }),
-            ...(source === undefined ? {} : { source }),
-          }),
-        ),
-        resolved.warnings,
-      ), resolved),
+        keep: () =>
+          plannedUpdate(
+            withStepWarnings(
+              settledInstallPlan(
+                name,
+                buildSettledInstallStep({
+                  ref,
+                  settled: entry.value,
+                  ...(message === undefined ? {} : { message }),
+                  ...(source === undefined ? {} : { source }),
+                }),
+              ),
+              resolved.warnings,
+            ),
+            resolved,
+          ),
       } satisfies CurrentUpdate;
     });
   return blockOnFailure(
@@ -1144,7 +1153,9 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
                     resolution.kind === "selector_held"
                       ? ({
                           kind: "planned",
-                          collection: plannedUpdate(selectorHeldPlan({type:"pack", name}, resolution.message)),
+                          collection: plannedUpdate(
+                            selectorHeldPlan({ type: "pack", name }, resolution.message),
+                          ),
                         } satisfies CollectedPackResolution)
                       : ({
                           kind: "resolved",
@@ -1158,7 +1169,9 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
                       : Effect.succeed({
                           kind: "planned",
                           failedPack: name,
-                          collection: plannedUpdate(workspacePlanningErrorPlan("pack", name, error, conversion)),
+                          collection: plannedUpdate(
+                            workspacePlanningErrorPlan("pack", name, error, conversion),
+                          ),
                         } satisfies CollectedPackResolution),
                   ),
                 ),
@@ -1210,8 +1223,9 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
     const blockedGroups = groups.filter((group) => group.problems.length > 0);
     const blockedIdentities = new Set(blockedGroups.flatMap((group) => group.packIdentities));
     const blockPlans = blockedGroups.map((group) => {
-      const prevented = selected
-        .filter((advance) => group.packIdentities.includes(advance.identity));
+      const prevented = selected.filter((advance) =>
+        group.packIdentities.includes(advance.identity),
+      );
       return configuredPackConstraintBlockPlan({
         operation: "update",
         problems: group.problems,
@@ -1325,7 +1339,7 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
         }
         if (failed.size === 0) {
           const candidates = new Map<string, UpdateCandidate>();
-          const current = plans.flatMap(plan => {
+          const current = plans.flatMap((plan) => {
             if (plan?.current !== undefined) return [plan];
             if (plan?.planned !== undefined && Result.isSuccess(plan.planned))
               candidates.set(plan.advance.identity, plannedUpdate(plan.planned.success));
@@ -1336,24 +1350,34 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
               group.packIdentities.includes(advance.identity),
             );
             if (members.length === 0) continue;
-            const groupPackages = members.flatMap(({current}) => current.entries.map(entry => entry.packageKey));
+            const groupPackages = members.flatMap(({ current }) =>
+              current.entries.map((entry) => entry.packageKey),
+            );
             // One full preparation per group in this graph. Keep each Pack's
             // position even when another group occurs between two members.
-            const prepare = yield* Effect.cached(Effect.gen(function* () {
-              const results = yield* Effect.forEach(members, ({ plan }) => plan, { concurrency: 16 });
-              const refusal = results.find(Result.isFailure);
-              if (refusal?.failure.cause instanceof InstructionMaintenanceFailed)
-                return yield* Effect.fail(refusal.failure);
-              return members.map(({advance}, index) => plannedUpdate(refusal === undefined
-                ? Result.getOrThrow(Arr.getUnsafe(results, index))
-                : rejectedPackCandidatePlan(advance, refusal.failure, conversion)));
-            }));
-            for (const [index, {advance, current}] of members.entries()) {
+            const prepare = yield* Effect.cached(
+              Effect.gen(function* () {
+                const results = yield* Effect.forEach(members, ({ plan }) => plan, {
+                  concurrency: 16,
+                });
+                const refusal = results.find(Result.isFailure);
+                if (refusal?.failure.cause instanceof InstructionMaintenanceFailed)
+                  return yield* Effect.fail(refusal.failure);
+                return members.map(({ advance }, index) =>
+                  plannedUpdate(
+                    refusal === undefined
+                      ? Result.getOrThrow(Arr.getUnsafe(results, index))
+                      : rejectedPackCandidatePlan(advance, refusal.failure, conversion),
+                  ),
+                );
+              }),
+            );
+            for (const [index, { advance, current }] of members.entries()) {
               candidates.set(advance.identity, {
                 entries: current.entries,
                 groupPackages,
                 keep: () => plannedUpdate(current.keep()),
-                plan: prepare.pipe(Effect.map(results => Arr.getUnsafe(results, index))),
+                plan: prepare.pipe(Effect.map((results) => Arr.getUnsafe(results, index))),
               });
             }
           }
@@ -1409,12 +1433,15 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
           ),
         ],
       },
-      candidates: [{
-        plans: [...plannedCollections.flatMap((collection) => collection.plans), ...blockPlans],
-        // A Pack held without a step still contributes its resolution evidence.
-        holdbacks: resolvedHoldbacks,
-        bypasses: resolvedBypasses,
-      }, ...selectedPlans],
+      candidates: [
+        {
+          plans: [...plannedCollections.flatMap((collection) => collection.plans), ...blockPlans],
+          // A Pack held without a step still contributes its resolution evidence.
+          holdbacks: resolvedHoldbacks,
+          bypasses: resolvedBypasses,
+        },
+        ...selectedPlans,
+      ],
     };
   });
 
@@ -1517,15 +1544,16 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
         node.type === binding.type && Option.getOrUndefined(acceptedRowKey(node)) === binding.key,
     );
     const names = nodes.length > 0 ? nodes.map((node) => node.name) : [binding.key];
-    return names.map(name => ({type: binding.type, name, packageKey: binding.packageKey}));
+    return names.map((name) => ({ type: binding.type, name, packageKey: binding.packageKey }));
   });
   const requestedNames = args.names === undefined ? undefined : new Set(args.names);
   const selectedPackages = new Set(
     components
-      .filter(({type, name}) =>
+      .filter(
+        ({ type, name }) =>
           matchesRequestedType(args.type, type) &&
           (requestedNames === undefined || requestedNames.has(name)) &&
-          priorGraph.nodes.some(node => node.type === type && node.name === name && node.enabled),
+          priorGraph.nodes.some((node) => node.type === type && node.name === name && node.enabled),
       )
       .map((binding) => binding.packageKey),
   );
@@ -1535,7 +1563,7 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
       const retainedNames = new Set(
         components
           .filter((binding) => binding.type === type && selectedPackages.has(binding.packageKey))
-          .map(binding => binding.name),
+          .map((binding) => binding.name),
       );
       const names = matchesRequestedType(args.type, type)
         ? requestedNames === undefined
@@ -1596,30 +1624,32 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
       ),
     );
     entryCollections.set(type, [
-          ...collected,
-          ...[...blockedNames].map(name => plannedUpdate({
-            _tag: "Plan",
-            name: `Block member ${name}`,
-            description: Option.none(),
-            jobs: [
-              {
-                concurrency: 1,
-                steps: [
-                  {
-                    key: `${type}:${name}:pack-preparation`,
-                    subjects: [{ type, name }],
-                    readiness: "error",
-                    label: toTypedLabel(type, name),
-                    errorMessage: `Preserved ${type}:${name} because a Pack sharing it failed preparation; inspect the Pack candidate refusal.`,
-                  },
-                ],
-              },
-            ],
-          })),
+      ...collected,
+      ...[...blockedNames].map((name) =>
+        plannedUpdate({
+          _tag: "Plan",
+          name: `Block member ${name}`,
+          description: Option.none(),
+          jobs: [
+            {
+              concurrency: 1,
+              steps: [
+                {
+                  key: `${type}:${name}:pack-preparation`,
+                  subjects: [{ type, name }],
+                  readiness: "error",
+                  label: toTypedLabel(type, name),
+                  errorMessage: `Preserved ${type}:${name} because a Pack sharing it failed preparation; inspect the Pack candidate refusal.`,
+                },
+              ],
+            },
+          ],
+        }),
+      ),
     ]);
   }
-  const candidates = installableExtensionTypes.flatMap((type) =>
-    (type === "pack" ? packs?.candidates : entryCollections.get(type)) ?? [],
+  const candidates = installableExtensionTypes.flatMap(
+    (type) => (type === "pack" ? packs?.candidates : entryCollections.get(type)) ?? [],
   );
   const conversionForMembers = yield* StepFailureConversion;
   for (const node of graph.nodes) {
@@ -1648,12 +1678,16 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
       )
         continue;
     }
-    const alreadyPlanned = candidates.some(candidate =>
+    const alreadyPlanned = candidates.some((candidate) =>
       "entries" in candidate
-        ? candidate.entries.some(member => member.type === node.type && member.name === node.name)
-        : candidate.plans.some(plan => flattenPlanSteps(plan).some(step =>
-            proposedPackageRefs(step).some(ref => ref.type === node.type && ref.name === binding.entry.identity.name),
-          )),
+        ? candidate.entries.some((member) => member.type === node.type && member.name === node.name)
+        : candidate.plans.some((plan) =>
+            flattenPlanSteps(plan).some((step) =>
+              proposedPackageRefs(step).some(
+                (ref) => ref.type === node.type && ref.name === binding.entry.identity.name,
+              ),
+            ),
+          ),
     );
     if (alreadyPlanned) continue;
     const memberType = node.type;
@@ -1676,12 +1710,14 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
           standalone: true,
           toStepFailure: conversionForMembers.toStepFailure,
         }).pipe(
-          Effect.map(step => plannedUpdate({
-                _tag: "Plan",
-                name: `Update ${node.name}`,
-                description: Option.none(),
-                jobs: [{ concurrency: 1, steps: [step] }],
-          })),
+          Effect.map((step) =>
+            plannedUpdate({
+              _tag: "Plan",
+              name: `Update ${node.name}`,
+              description: Option.none(),
+              jobs: [{ concurrency: 1, steps: [step] }],
+            }),
+          ),
         );
         // A derived member declares nothing of its own, so its install step
         // would find it satisfied without re-declaring any intent.
@@ -1690,17 +1726,25 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
         const source = artifactSourceOf(resolved.ref);
         return {
           entries: [entry.value],
-          keep: () => plannedUpdate(settledInstallPlan(node.name, buildSettledInstallStep({
-            ref: resolved.ref,
-            settled: entry.value,
-            ...(source === undefined ? {} : { source }),
-          }))),
+          keep: () =>
+            plannedUpdate(
+              settledInstallPlan(
+                node.name,
+                buildSettledInstallStep({
+                  ref: resolved.ref,
+                  settled: entry.value,
+                  ...(source === undefined ? {} : { source }),
+                }),
+              ),
+            ),
           plan,
         } satisfies CurrentUpdate;
       }).pipe(
         Effect.catch((error) =>
           Effect.succeed(
-            plannedUpdate(workspacePlanningErrorPlan(node.type, node.name, error, conversionForMembers)),
+            plannedUpdate(
+              workspacePlanningErrorPlan(node.type, node.name, error, conversionForMembers),
+            ),
           ),
         ),
       ),
@@ -1714,9 +1758,10 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
     step: PlannedJobStep<InstallStepRequirements>,
   ): ReadonlyArray<string> => {
     if (step.settled !== undefined) return [];
-    return (step.subjects ?? []).flatMap(({type,name}) =>
-      components.filter(c => c.type === type && c.name === name)
-        .map(binding => binding.packageKey),
+    return (step.subjects ?? []).flatMap(({ type, name }) =>
+      components
+        .filter((c) => c.type === type && c.name === name)
+        .map((binding) => binding.packageKey),
     );
   };
   // A full planner can expose more dependencies. Enroll a current
@@ -1737,14 +1782,19 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
   // Pack eligibility already checks this. A standalone current contributor
   // must still report a malformed instruction region through its planner.
   const contributor = (candidate: CurrentUpdate) =>
-    !candidate.groupPackages && candidate.entries.some(({type}) => type === "rule" || type === "knowledge");
+    !candidate.groupPackages &&
+    candidate.entries.some(({ type }) => type === "rule" || type === "knowledge");
   const requirePlanner = [...pending.values()].some(contributor) && !(yield* instructionsReady);
   let previous: number;
   do {
     previous = pending.size;
     for (const [index, candidate] of pending) {
-      const keys = candidate.groupPackages ?? candidate.entries.map(entry => entry.packageKey);
-      if (!(requirePlanner && contributor(candidate)) && !keys.some(key => plannedPackages.has(key))) continue;
+      const keys = candidate.groupPackages ?? candidate.entries.map((entry) => entry.packageKey);
+      if (
+        !(requirePlanner && contributor(candidate)) &&
+        !keys.some((key) => plannedPackages.has(key))
+      )
+        continue;
       pending.delete(index);
       const planned = yield* candidate.plan;
       candidates[index] = planned;
@@ -1752,10 +1802,18 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
     }
   } while (pending.size < previous);
 
-  const collections = candidates.map(candidate => "entries" in candidate ? candidate.keep() : candidate);
-  const finalSteps = collections.flatMap(collection => collection.plans.flatMap(flattenPlanSteps));
-  const holdbacks = normalizeReleaseAgeRecords(collections.flatMap(collection => collection.holdbacks));
-  const bypasses = normalizeReleaseAgeRecords(collections.flatMap(collection => collection.bypasses));
+  const collections = candidates.map((candidate) =>
+    "entries" in candidate ? candidate.keep() : candidate,
+  );
+  const finalSteps = collections.flatMap((collection) =>
+    collection.plans.flatMap(flattenPlanSteps),
+  );
+  const holdbacks = normalizeReleaseAgeRecords(
+    collections.flatMap((collection) => collection.holdbacks),
+  );
+  const bypasses = normalizeReleaseAgeRecords(
+    collections.flatMap((collection) => collection.bypasses),
+  );
 
   if (finalSteps.length === 0 && holdbacks.length === 0) {
     return {
@@ -1790,7 +1848,7 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
       args.type,
       releaseAge,
     ),
-    settled: [...pending.values()].flatMap(candidate => candidate.entries),
+    settled: [...pending.values()].flatMap((candidate) => candidate.entries),
   } satisfies WorkspaceUpdatePlanResult;
 });
 

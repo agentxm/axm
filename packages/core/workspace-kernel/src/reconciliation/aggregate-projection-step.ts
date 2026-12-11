@@ -30,7 +30,10 @@ type ManagerObservedPlans = ObservedProjectionPlans<ExtensionManagerFailure, Man
 
 /** A shared aggregate unit's owner, and the options its plans are built with. */
 interface AggregateUnitOwner {
-  readonly manager: Pick<RuleManagerService, "observedProjectionPlans" | "aggregateProjectionObservation">;
+  readonly manager: Pick<
+    RuleManagerService,
+    "observedProjectionPlans" | "aggregateProjectionObservation"
+  >;
   readonly options?: NativeProjectionOptions | undefined;
 }
 
@@ -66,13 +69,19 @@ export const prepareHookProjection = (
   options: NativeProjectionOptions,
   graph: DesiredStateGraph,
   proposedRefs: ReadonlyArray<ExtensionRef>,
-) => manager.observedPrepareProjection(refs, options, ({observed,acceptedContent,writerRoutes,preparedManifests}) =>
-  observeObservedPlans(observed).pipe(
-    Effect.flatMap(observations => projectionExposureRefs({observations,graph,proposedRefs})),
-    Effect.result,
-    Effect.map(exposure => ({exposure,acceptedContent,writerRoutes,preparedManifests})),
-  ),
-);
+) =>
+  manager.observedPrepareProjection(
+    refs,
+    options,
+    ({ observed, acceptedContent, writerRoutes, preparedManifests }) =>
+      observeObservedPlans(observed).pipe(
+        Effect.flatMap((observations) =>
+          projectionExposureRefs({ observations, graph, proposedRefs }),
+        ),
+        Effect.result,
+        Effect.map((exposure) => ({ exposure, acceptedContent, writerRoutes, preparedManifests })),
+      ),
+  );
 
 interface AggregateProjections {
   readonly types: ReadonlySet<ExtensionType>;
@@ -82,17 +91,24 @@ interface AggregateProjections {
 }
 
 /** A withdrawal can affect an owner even when it has no remaining contributors. */
-export const aggregateOwners = Effect.fnUntraced(function* ({types,nativeProjections}: AggregateProjections) {
+export const aggregateOwners = Effect.fnUntraced(function* ({
+  types,
+  nativeProjections,
+}: AggregateProjections) {
   const owners: AggregateUnitOwner[] = [];
-  if (types.has("rule")) owners.push({manager: yield* RuleManager, options: nativeProjections?.rule});
-  if (types.has("hook")) owners.push({manager: yield* HookManager, options: nativeProjections?.hook});
-  if (types.has("knowledge")) owners.push({manager: yield* KnowledgeManager, options: nativeProjections?.knowledge});
+  if (types.has("rule"))
+    owners.push({ manager: yield* RuleManager, options: nativeProjections?.rule });
+  if (types.has("hook"))
+    owners.push({ manager: yield* HookManager, options: nativeProjections?.hook });
+  if (types.has("knowledge"))
+    owners.push({ manager: yield* KnowledgeManager, options: nativeProjections?.knowledge });
   return owners;
 });
 
 export const renderAggregateProjections = (owners: ReadonlyArray<AggregateUnitOwner>) =>
-  owners.length === 0 ? Effect.succeed([]) :
-    withAggregateObservedPlans(owners, applyObservedInstructionSurfacePlans);
+  owners.length === 0
+    ? Effect.succeed([])
+    : withAggregateObservedPlans(owners, applyObservedInstructionSurfacePlans);
 
 const projectionArtifact = (
   scope: JobStepArtifact["scope"],
@@ -101,26 +117,31 @@ const projectionArtifact = (
 ): JobStepArtifact => ({
   path: path ?? "instruction files",
   scope,
-  change: nativeLocations?.some(location => ["created", "updated", "removed"].includes(location.state))
-    ? "updated" : "unchanged",
-  ...(nativeLocations === undefined ? {} : {nativeLocations}),
+  change: nativeLocations?.some((location) =>
+    ["created", "updated", "removed"].includes(location.state),
+  )
+    ? "updated"
+    : "unchanged",
+  ...(nativeLocations === undefined ? {} : { nativeLocations }),
 });
 
 /** A single direct install renders inside its member transaction. Multiple
  * members keep the visible trailing step. Hooks report through their members. */
-export const directInstallProjection = (args: AggregateUnitOwner & {
-  readonly type: "rule" | "knowledge" | "hook";
-  readonly refs: ReadonlyArray<ExtensionRef>;
-  readonly exposureRefs: ReadonlyArray<ExtensionRef>;
-  readonly scope: JobStepArtifact["scope"];
-  readonly key: string;
-  readonly label: string;
-  readonly message: string;
-}) => {
+export const directInstallProjection = (
+  args: AggregateUnitOwner & {
+    readonly type: "rule" | "knowledge" | "hook";
+    readonly refs: ReadonlyArray<ExtensionRef>;
+    readonly exposureRefs: ReadonlyArray<ExtensionRef>;
+    readonly scope: JobStepArtifact["scope"];
+    readonly key: string;
+    readonly label: string;
+    readonly message: string;
+  },
+) => {
   if (args.refs.length < 2) return { member: {}, steps: [] };
   const step: PlannedJobStep<InstallStepRequirements> = {
     key: args.key,
-    ...(args.type==="hook" ? {} : {requiresInstructionReadiness: true}),
+    ...(args.type === "hook" ? {} : { requiresInstructionReadiness: true }),
     label: args.label,
     readiness: "ready",
     exposureRefs: args.exposureRefs,
@@ -129,11 +150,18 @@ export const directInstallProjection = (args: AggregateUnitOwner & {
       const result = { result: "success", message: args.message } as const;
       if (args.type === "hook") return result;
       const observation = yield* args.manager.aggregateProjectionObservation;
-      return { ...result, artifact: projectionArtifact(args.scope,observation.targets[0]?.path,observation.nativeLocations) };
+      return {
+        ...result,
+        artifact: projectionArtifact(
+          args.scope,
+          observation.targets[0]?.path,
+          observation.nativeLocations,
+        ),
+      };
     }).pipe(Effect.mapError(kernelFailureToStepFailure)),
   };
   return {
-    member: {enclosingClosure:{projections:[args.type], postconditions:[]}},
+    member: { enclosingClosure: { projections: [args.type], postconditions: [] } },
     steps: [step],
   };
 };
@@ -150,7 +178,10 @@ export const buildAggregateProjectionStep = (args: AggregateProjections) =>
       run: Effect.gen(function* () {
         const warnings = yield* renderAggregateProjections(owners);
         const location = yield* WorkspaceLocation;
-        const observations = yield* Effect.forEach(owners, owner => owner.manager.aggregateProjectionObservation);
+        const observations = yield* Effect.forEach(
+          owners,
+          (owner) => owner.manager.aggregateProjectionObservation,
+        );
         const targets = observations.flatMap((observation) => observation.targets);
         const nativeLocations = combineNativeLocationOutcomes(
           observations.flatMap((observation) => observation.nativeLocations ?? []),
@@ -159,7 +190,7 @@ export const buildAggregateProjectionStep = (args: AggregateProjections) =>
           result: "success",
           message: "Rendered shared aggregate units from the complete contributor set",
           ...(warnings.length === 0 ? {} : { warnings }),
-          artifact: projectionArtifact(location.scope,targets[0]?.path,nativeLocations),
+          artifact: projectionArtifact(location.scope, targets[0]?.path, nativeLocations),
         } satisfies JobStepResult;
       }).pipe(Effect.mapError(kernelFailureToStepFailure)),
     });

@@ -9,7 +9,10 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import { extensionRefName, type ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
+import {
+  extensionRefName,
+  type ExtensionRef,
+} from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import { formatFqn } from "@agentxm/extension-model/unstable/extensions/fqn";
 import type { KnowledgeExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/knowledge";
 import type { RuleExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/rule";
@@ -72,18 +75,21 @@ type InstructionContributorManager<
 /** Resolve exposure from the very observations the manager prepared. A
  * direct request distinguishes a preparation error from an exposure error. */
 export const prepareInstructionProjection = <TRef extends RuleExtensionRef | KnowledgeExtensionRef>(
-  manager: Pick<InstructionContributorManager<TRef,unknown>, "observedPrepareProjection">,
+  manager: Pick<InstructionContributorManager<TRef, unknown>, "observedPrepareProjection">,
   refs: ReadonlyArray<TRef>,
   options: NativeProjectionOptions,
   graph: DesiredStateGraph,
   proposedRefs: ReadonlyArray<ExtensionRef>,
-) => manager.observedPrepareProjection(refs, options, observed =>
-  Effect.gen(function* () {
-    const observations = yield* observeObservedInstructionSurfacePlans(observed);
-    const exposure = yield* Effect.result(projectionExposureRefs({ observations, graph, proposedRefs }));
-    return {observations, exposure};
-  }),
-);
+) =>
+  manager.observedPrepareProjection(refs, options, (observed) =>
+    Effect.gen(function* () {
+      const observations = yield* observeObservedInstructionSurfacePlans(observed);
+      const exposure = yield* Effect.result(
+        projectionExposureRefs({ observations, graph, proposedRefs }),
+      );
+      return { observations, exposure };
+    }),
+  );
 
 /** One instruction-region contributor kind's install request and its wording. */
 interface InstructionContributorInstall<
@@ -153,19 +159,23 @@ export const planInstructionContributorInstall = <
         }),
       ),
     );
-    const refs = intent.refs.map(({ref}) => ref);
+    const refs = intent.refs.map(({ ref }) => ref);
     const nativeProjection = installProjectionOptions(priorGraph, priorAuthority, refs);
-    const {observations: prepared, exposure} = yield* prepareInstructionProjection(
-      manager, refs, nativeProjection, priorGraph, refs,
+    const { observations: prepared, exposure } = yield* prepareInstructionProjection(
+      manager,
+      refs,
+      nativeProjection,
+      priorGraph,
+      refs,
     ).pipe(
-        Effect.mapError((cause) =>
-          installRefused({
-            category: "conflict",
-            detail: wording.prepareConflict,
-            cause,
-          }),
-        ),
-      );
+      Effect.mapError((cause) =>
+        installRefused({
+          category: "conflict",
+          detail: wording.prepareConflict,
+          cause,
+        }),
+      ),
+    );
     const exposureRefs = yield* Effect.fromResult(exposure).pipe(
       Effect.mapError((cause) =>
         installRefused({
@@ -176,7 +186,13 @@ export const planInstructionContributorInstall = <
       ),
     );
     const projection = directInstallProjection({
-      ...args.projectionStep, type: args.type, refs, exposureRefs, manager, options:nativeProjection, scope:location.scope,
+      ...args.projectionStep,
+      type: args.type,
+      refs,
+      exposureRefs,
+      manager,
+      options: nativeProjection,
+      scope: location.scope,
     });
     const configuredAgents = yield* (yield* SettingsReader).configuredAgents.pipe(
       Effect.mapError((cause) =>

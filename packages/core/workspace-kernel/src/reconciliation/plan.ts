@@ -94,7 +94,11 @@ import {
   type McpServerEntry,
   type WorkspaceSettingsReadFailure,
 } from "../workspace-state/index.js";
-import { buildReconciliationClosure, dependentStepGroups, retainedPackageKeysForStep } from "./closure.js";
+import {
+  buildReconciliationClosure,
+  dependentStepGroups,
+  retainedPackageKeysForStep,
+} from "./closure.js";
 import {
   captureNativeOutputRetention,
   captureRequiredNativeOutputs,
@@ -338,7 +342,7 @@ export const buildInlineMcpServerSyncOperation = ({
   readonly adapter: StepFailureConversionService;
 }): PlannedJobStep<SyncStepRequirements> => ({
   key: `mcp-server:inline:${name}`,
-  subjects:[{type:"mcp-server",name}],
+  subjects: [{ type: "mcp-server", name }],
   label: `mcp-server ${name}`,
   readiness: "ready",
   artifact: {
@@ -1207,11 +1211,11 @@ export const makeSyncPlan = <R>({
     const configuredAgentIds = yield* settings.configuredAgents;
     const nativePath = (value: string) => value.split("#", 1)[0] ?? value;
     const member = (step: MaterializationStep<R>) => {
-      const keys = new Set(retainedPackageKeysForStep(step).map(key => `retained:${key}`));
-      for (const {type,name} of step.subjects ?? []) {
+      const keys = new Set(retainedPackageKeysForStep(step).map((key) => `retained:${key}`));
+      for (const { type, name } of step.subjects ?? []) {
         if (type === "rule" || type === "knowledge" || type === "hook")
           keys.add("native:instruction-contributors");
-        const node = graph.nodes.find(node => node.type === type && node.name === name);
+        const node = graph.nodes.find((node) => node.type === type && node.name === name);
         if (node === undefined) continue;
         keys.add(`subject:${node.type}:${node.name}`);
         if (node.type === "mcp-server" && isSourcedDesiredExtension(node)) {
@@ -1244,18 +1248,18 @@ export const makeSyncPlan = <R>({
         if (!file.endsWith(SETTINGS_FILENAME) && !file.endsWith(LOCKFILE_NAME))
           keys.add(`path:${file}`);
       }
-      return {step,keys};
+      return { step, keys };
     };
     const aggregate = (step: PlannedJobStep<R>) => {
       const item = member(step);
       item.keys.add("native:instruction-contributors");
       return item;
     };
-    const isRule = (step: PlannedJobStep<R>) => step.subjects?.some(({type}) => type === "rule");
+    const isRule = (step: PlannedJobStep<R>) => step.subjects?.some(({ type }) => type === "rule");
     // Storage documents alone do not couple writes. Materialize before
     // rendering the corresponding shared outputs and running cleanup.
     const components = dependentStepGroups([
-      ...materializeSteps.filter(step => !isRule(step)).map(member),
+      ...materializeSteps.filter((step) => !isRule(step)).map(member),
       ...Option.toArray(knowledgeStep).map(aggregate),
       ...materializeSteps.filter(isRule).map(member),
       ...Option.toArray(hooksStep).map(aggregate),

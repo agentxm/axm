@@ -132,12 +132,16 @@ export const installProjectionOptions = (
   priorAuthority: NativeProjectionOptions["priorAuthority"],
   additions: ReadonlyArray<ExtensionRef>,
 ): NativeProjectionOptions => ({
-  ...(priorAuthority === undefined ? {} : {priorAuthority}),
-  nativeInsertionEligibleNames: new Set(additions.flatMap(ref => {
-    const target = targetFromRef(ref);
-    return (target.type === "rule" || target.type === "knowledge" || target.type === "hook") &&
-      desiredReachability(prior,target).decision === "not-reached" ? [target.name] : [];
-  })),
+  ...(priorAuthority === undefined ? {} : { priorAuthority }),
+  nativeInsertionEligibleNames: new Set(
+    additions.flatMap((ref) => {
+      const target = targetFromRef(ref);
+      return (target.type === "rule" || target.type === "knowledge" || target.type === "hook") &&
+        desiredReachability(prior, target).decision === "not-reached"
+        ? [target.name]
+        : [];
+    }),
+  ),
 });
 
 /**
@@ -613,7 +617,10 @@ const runInstallOperation = Effect.fnUntraced(
                   // shared aggregate unit once from the complete contributor set.
                   const projectionWarnings =
                     args.enclosingClosure?.projections.includes(target.type) !== true
-                      ? yield* applyManagerProjectionPlans(manager, installProjectionOptions(priorGraph,priorAuthority,[args.ref]))
+                      ? yield* applyManagerProjectionPlans(
+                          manager,
+                          installProjectionOptions(priorGraph, priorAuthority, [args.ref]),
+                        )
                       : NO_PROJECTION_WARNINGS;
                   return { materialization, projectionWarnings };
                 }).pipe((settle) =>

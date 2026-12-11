@@ -26,7 +26,9 @@ const acceptedExecution = applyPlanExecution({
  */
 describe("Current access to retained shared-output contributors", () => {
   for (const [kind, operation] of [
-    ...(["install", "enable", "pack-install", "pack-drop", "add-agent", "uninstall-missing"] as const).map(
+    ...(
+      ["install", "enable", "pack-install", "pack-drop", "add-agent", "uninstall-missing"] as const
+    ).map(
       (operation) => [{ type: "rule", plural: "rules", output: "AGENTS.md" }, operation] as const,
     ),
     ...(["install", "pack-install"] as const).map(
@@ -49,13 +51,16 @@ describe("Current access to retained shared-output contributors", () => {
         ]);
         const install = (name: string, version = "") =>
           Effect.gen(function* () {
-            const viaPack = (operation === "pack-install" || operation === "pack-drop") && name === "beta";
+            const viaPack =
+              (operation === "pack-install" || operation === "pack-drop") && name === "beta";
             const candidate = yield* InstallExtensions.prepare(
               installRequest({
                 type: viaPack ? "pack" : kind.type,
                 subject: {
                   kind: "source",
-                  source: viaPack ? `@acme/packs/toolkit${version}` : `@acme/${kind.plural}/${name}`,
+                  source: viaPack
+                    ? `@acme/packs/toolkit${version}`
+                    : `@acme/${kind.plural}/${name}`,
                 },
               }),
             );
@@ -66,13 +71,17 @@ describe("Current access to retained shared-output contributors", () => {
           .provide(
             Effect.gen(function* () {
               expect(deriveOperationOutcome(yield* install("alpha"))).toBe("applied");
-              if (operation === "enable" || operation === "uninstall-missing" || operation === "pack-drop")
+              if (
+                operation === "enable" ||
+                operation === "uninstall-missing" ||
+                operation === "pack-drop"
+              )
                 expect(deriveOperationOutcome(yield* install("beta"))).toBe("applied");
               if (operation === "pack-drop") {
-                registry.writeSkill("extra", [{version:"1.0.0", body:"Independent."}]);
+                registry.writeSkill("extra", [{ version: "1.0.0", body: "Independent." }]);
                 registry.writePack("toolkit", [
-                  {version:"1.0.0",dependencies: {"@acme/rules/beta":"*"}},
-                  {version:"1.1.0",dependencies: {"@acme/skills/extra":"*"}},
+                  { version: "1.0.0", dependencies: { "@acme/rules/beta": "*" } },
+                  { version: "1.1.0", dependencies: { "@acme/skills/extra": "*" } },
                 ]);
               }
               const archive = registry

@@ -833,11 +833,15 @@ const configuredAgentOperations = (
   Option.match(type, {
     onNone: () => [],
     onSome: (extensionType) => {
-      const subjects = plan.jobs.flatMap((job) => job.steps.flatMap((step) =>
-        step.subjects?.filter(({type}) => type === extensionType) ?? [],
-      ));
-      const unavailable = new Set(subjects.filter(s => s.unavailable !== undefined).map(s => s.name));
-      return [...new Set(names ?? subjects.map(({name}) => name))]
+      const subjects = plan.jobs.flatMap((job) =>
+        job.steps.flatMap(
+          (step) => step.subjects?.filter(({ type }) => type === extensionType) ?? [],
+        ),
+      );
+      const unavailable = new Set(
+        subjects.filter((s) => s.unavailable !== undefined).map((s) => s.name),
+      );
+      return [...new Set(names ?? subjects.map(({ name }) => name))]
         .filter((name) => !unavailable.has(name))
         .map((name) => ({ extensionType, name, plannedState: "enabled" as const }));
     },

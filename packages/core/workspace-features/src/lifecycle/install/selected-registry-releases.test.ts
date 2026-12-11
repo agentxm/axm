@@ -29,7 +29,12 @@ it.effect.each(["glob", "picker"] as const)(
           ).pipe(
             Effect.provideService(InstallSelectionInteraction, {
               select: (available) => {
-                events.push(available.map(({ name }) => name).sort().join(","));
+                events.push(
+                  available
+                    .map(({ name }) => name)
+                    .sort()
+                    .join(","),
+                );
                 return Effect.succeed(available.filter(({ name }) => name === "review"));
               },
             }),

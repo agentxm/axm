@@ -20,9 +20,7 @@
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import {
-  type ExtensionRef,
-} from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
+import { type ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import { combineNativeLocationOutcomes } from "@agentxm/workspace-kernel/locations";
 import {
   type JobStepArtifact,
@@ -161,83 +159,85 @@ export const planSettledPack = <R>(args: {
     const { refs } = selection;
     const graph = selection.authority.graph;
     const keep = (): Plan<InstallStepRequirements> => {
-    // Each member keeps the key, label and readiness of its own settled step
-    // and reports the artifact its member step reports when it finds the
-    // member satisfied: the acquired package, and for a member that projects
-    // for agents, the agents and native locations the observation found.
-    const children = refs.flatMap((ref, index) => {
-      const entry = entries.value[index];
-      return entry === undefined
-        ? []
-        : [
-            {
-              ref,
-              step: buildSettledInstallStep({ ref, settled: entry }),
-              artifact: settledMemberArtifact(ref, entry),
-            },
-          ];
-    });
-    const members = children.map(({ step, artifact }) => ({
-      id: step.key ?? step.label,
-      label: step.label,
-      changed: false,
-      artifact,
-    }));
-    // The agents the unit covers: those of each covered member that reports agents.
-    const covered = children.flatMap(({ ref, artifact }) =>
-      packInstallCoverage(ref) === "eligible" && artifact.agents !== undefined
-        ? [artifact.agents]
-        : [],
-    );
-    const agents = [...new Set(covered.flat())];
-    const packVersion = pack.refType === "registry" ? pack.version : undefined;
-    const artifact: JobStepArtifact = {
-      path: "pack graph",
-      scope: location.scope,
-      change: "unchanged",
-      fileCount: refs.length,
-      targets: refs.map((ref) => {
-        const target = targetFromRef(ref);
-        return {
-          path: registrySourcePath(ref, location.scope),
-          change: graph.nodes.some((node) => node.type === target.type && node.name === target.name)
-            ? "updated"
-            : "created",
-        };
-      }),
-      ...(packVersion === undefined ? {} : { version: packVersion }),
-      nativeLocations: combineNativeLocationOutcomes(
-        entries.value.flatMap((entry) => entry.observation.nativeLocations),
-      ),
-      members,
-      ...(covered.length === 0 ? {} : { agents }),
-    };
-    const result: JobStepResult = {
-      result: "success",
-      message: `Installed ${packIdentity} and ${refs.length - 1} pack member${refs.length === 2 ? "" : "s"}`,
-      disposition: "unchanged",
-      artifact,
-    };
-    const warnings = children.flatMap(({ step }) =>
-      step.readiness === "warn" ? [step.warnMessage] : [],
-    );
-    const base = {
-      label: packIdentity,
-      subjects: [{ type: "pack" as const, name: pack.pack.name }],
-      artifact,
-      settled: true as const,
-      // The transition this unit stands for refuses when workspace source
-      // authority moved since the graph was selected; so does this unit.
-      run: requireUnchangedWorkspaceAuthority(pack, selection.authority.fingerprint).pipe(
-        Effect.mapError(conversion.toStepFailure),
-        Effect.as(result),
-      ),
-    };
-    const step: PlannedJobStep<InstallStepRequirements> =
-      warnings.length === 0
-        ? { ...base, readiness: "ready" }
-        : { ...base, readiness: "warn", warnMessage: warnings.join("; ") };
-    return {
+      // Each member keeps the key, label and readiness of its own settled step
+      // and reports the artifact its member step reports when it finds the
+      // member satisfied: the acquired package, and for a member that projects
+      // for agents, the agents and native locations the observation found.
+      const children = refs.flatMap((ref, index) => {
+        const entry = entries.value[index];
+        return entry === undefined
+          ? []
+          : [
+              {
+                ref,
+                step: buildSettledInstallStep({ ref, settled: entry }),
+                artifact: settledMemberArtifact(ref, entry),
+              },
+            ];
+      });
+      const members = children.map(({ step, artifact }) => ({
+        id: step.key ?? step.label,
+        label: step.label,
+        changed: false,
+        artifact,
+      }));
+      // The agents the unit covers: those of each covered member that reports agents.
+      const covered = children.flatMap(({ ref, artifact }) =>
+        packInstallCoverage(ref) === "eligible" && artifact.agents !== undefined
+          ? [artifact.agents]
+          : [],
+      );
+      const agents = [...new Set(covered.flat())];
+      const packVersion = pack.refType === "registry" ? pack.version : undefined;
+      const artifact: JobStepArtifact = {
+        path: "pack graph",
+        scope: location.scope,
+        change: "unchanged",
+        fileCount: refs.length,
+        targets: refs.map((ref) => {
+          const target = targetFromRef(ref);
+          return {
+            path: registrySourcePath(ref, location.scope),
+            change: graph.nodes.some(
+              (node) => node.type === target.type && node.name === target.name,
+            )
+              ? "updated"
+              : "created",
+          };
+        }),
+        ...(packVersion === undefined ? {} : { version: packVersion }),
+        nativeLocations: combineNativeLocationOutcomes(
+          entries.value.flatMap((entry) => entry.observation.nativeLocations),
+        ),
+        members,
+        ...(covered.length === 0 ? {} : { agents }),
+      };
+      const result: JobStepResult = {
+        result: "success",
+        message: `Installed ${packIdentity} and ${refs.length - 1} pack member${refs.length === 2 ? "" : "s"}`,
+        disposition: "unchanged",
+        artifact,
+      };
+      const warnings = children.flatMap(({ step }) =>
+        step.readiness === "warn" ? [step.warnMessage] : [],
+      );
+      const base = {
+        label: packIdentity,
+        subjects: [{ type: "pack" as const, name: pack.pack.name }],
+        artifact,
+        settled: true as const,
+        // The transition this unit stands for refuses when workspace source
+        // authority moved since the graph was selected; so does this unit.
+        run: requireUnchangedWorkspaceAuthority(pack, selection.authority.fingerprint).pipe(
+          Effect.mapError(conversion.toStepFailure),
+          Effect.as(result),
+        ),
+      };
+      const step: PlannedJobStep<InstallStepRequirements> =
+        warnings.length === 0
+          ? { ...base, readiness: "ready" }
+          : { ...base, readiness: "warn", warnMessage: warnings.join("; ") };
+      return {
         _tag: "Plan",
         name: `Keep ${pack.pack.name}`,
         description: Option.none(),

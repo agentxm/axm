@@ -113,7 +113,11 @@ import {
   type MaterializationTransition,
 } from "../operations/index.js";
 
-import { type ExtensionRef, extensionRefName, isExtensionRefOfType } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
+import {
+  type ExtensionRef,
+  extensionRefName,
+  isExtensionRefOfType,
+} from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import { type SkillExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/skill";
 import { type McpServerExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/mcp-server";
 import { type KnowledgeExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/knowledge";
@@ -724,7 +728,7 @@ export const collectMaterializeSteps = (
     }
 
     const recoveryTargets = new Set(
-      (args.packRecovery?.refs ?? []).map((ref) => desiredNodeKey(ref.type,extensionRefName(ref))),
+      (args.packRecovery?.refs ?? []).map((ref) => desiredNodeKey(ref.type, extensionRefName(ref))),
     );
     const recoveringPacks = new Set(
       desiredState.nodes
@@ -733,7 +737,7 @@ export const collectMaterializeSteps = (
     );
     const selectable = selectedDesiredNodes(desiredState, selection)
       .filter(isSourcedDesiredExtension)
-      .filter((node) => !recoveryTargets.has(desiredNodeKey(node.type,node.name)))
+      .filter((node) => !recoveryTargets.has(desiredNodeKey(node.type, node.name)))
       // Recovery owns these member transitions, including held or blocked
       // selections with no refs. Preserve explicit graph-conflict rows.
       .filter(
@@ -752,7 +756,7 @@ export const collectMaterializeSteps = (
       ({ node, problems }): PlannedJobStep<MaterializeStepRequirements> => ({
         readiness: "error",
         key: `${node.type}:${node.name}`,
-        subjects: [{type:node.type,name:node.name}],
+        subjects: [{ type: node.type, name: node.name }],
         label: node.name,
         errorMessage: desiredStateProblemsText(problems),
       }),
@@ -1059,12 +1063,15 @@ export const collectMaterializeSteps = (
       Result.isSuccess(result) ? [{ ...result.success, node }] : [],
     );
     const bySubject = new Map(
-      reconciled.map(item => [desiredNodeKey(item.node.type,item.node.name),item]),
+      reconciled.map((item) => [desiredNodeKey(item.node.type, item.node.name), item]),
     );
     const withTransition = (step: PlannedJobStep<MaterializeStepRequirements>) => {
       const subject = step.subjects?.[0];
-      const transition = subject === undefined ? undefined : bySubject.get(desiredNodeKey(subject.type,subject.name))?.transition;
-      return transition === undefined ? step : {...step, transitions:[transition]};
+      const transition =
+        subject === undefined
+          ? undefined
+          : bySubject.get(desiredNodeKey(subject.type, subject.name))?.transition;
+      return transition === undefined ? step : { ...step, transitions: [transition] };
     };
     const failures = evaluated.flatMap(({ node, result }) =>
       Result.isFailure(result) ? [{ node, failure: result.failure }] : [],
@@ -1091,16 +1098,21 @@ export const collectMaterializeSteps = (
       ({ node, failure }): PlannedJobStep<MaterializeStepRequirements> => ({
         readiness: "error",
         key: `${node.type}:${node.name}`,
-        subjects: [{type:node.type,name:node.name}],
+        subjects: [{ type: node.type, name: node.name }],
         label: node.name,
         errorMessage: args.adapter.toStepFailure(failure).detail,
       }),
     );
 
-    type Reconciled<TRef extends ExtensionRef> = (typeof reconciled)[number] & { readonly ref: TRef };
-    const materializing = reconciled.filter(item => item.materialize);
-    const materializingKind = <T extends ExtensionRef["type"]>(type:T) =>
-      materializing.filter((item): item is Reconciled<Extract<ExtensionRef,{readonly type:T}>> => item.ref.type===type);
+    type Reconciled<TRef extends ExtensionRef> = (typeof reconciled)[number] & {
+      readonly ref: TRef;
+    };
+    const materializing = reconciled.filter((item) => item.materialize);
+    const materializingKind = <T extends ExtensionRef["type"]>(type: T) =>
+      materializing.filter(
+        (item): item is Reconciled<Extract<ExtensionRef, { readonly type: T }>> =>
+          item.ref.type === type,
+      );
 
     // Inline connections are desired-state nodes like any other; the settings
     // entry supplies only the transport the node's identity does not carry.
@@ -1130,7 +1142,7 @@ export const collectMaterializeSteps = (
           if (blocked.length > 0) {
             return Option.some<PlannedJobStep<MaterializeStepRequirements>>({
               key: `${SYNC_RECOVERY_IDS.inlineMcpCollision}:${node.name}`,
-        subjects: [{type:node.type,name:node.name}],
+              subjects: [{ type: node.type, name: node.name }],
               label: `mcp-server ${node.name}`,
               readiness: "error",
               errorMessage: blocked
@@ -1196,7 +1208,7 @@ export const collectMaterializeSteps = (
             return [
               {
                 key: `mcp-server:disable:${node.name}`,
-        subjects: [{type:node.type,name:node.name}],
+                subjects: [{ type: node.type, name: node.name }],
                 label: `disable mcp-server ${node.name}`,
                 readiness: "error",
                 errorMessage: failures.map((outcome) => outcome.reason).join("; "),
@@ -1210,7 +1222,7 @@ export const collectMaterializeSteps = (
           return [
             {
               key: `mcp-server:disable:${node.name}`,
-        subjects: [{type:node.type,name:node.name}],
+              subjects: [{ type: node.type, name: node.name }],
               label: `disable mcp-server ${node.name}`,
               readiness: "ready",
               artifact: {
@@ -1254,12 +1266,12 @@ export const collectMaterializeSteps = (
       Effect.gen(function* () {
         if (ref.refType !== "local") return;
         const target = targetFromRef(ref);
-        const entry=bySubject.get(desiredNodeKey(target.type,target.name));
+        const entry = bySubject.get(desiredNodeKey(target.type, target.name));
         if (!entry?.restoresAccepted) return;
         const canonical = yield* acceptedCanonicalObservation({
           type: target.type,
           name: target.name,
-          desired:entry.node,
+          desired: entry.node,
         }).pipe(
           Effect.mapError((cause) =>
             syncRefused({
@@ -1433,20 +1445,16 @@ export const collectMaterializeSteps = (
         message: `Synced knowledge ${ref.knowledge.name}`,
       });
 
-    const skillSteps = yield* Effect.forEach(
-      materializingKind("skill"),
-      skillMaterializeStep,
-      { concurrency: 16 },
-    );
+    const skillSteps = yield* Effect.forEach(materializingKind("skill"), skillMaterializeStep, {
+      concurrency: 16,
+    });
 
-    const changed = [...materializing.map(item => item.ref), ...(args.packRecovery?.refs ?? [])];
-    const changedContributors = <T extends "hook"|"rule"|"knowledge">(type:T) =>
+    const changed = [...materializing.map((item) => item.ref), ...(args.packRecovery?.refs ?? [])];
+    const changedContributors = <T extends "hook" | "rule" | "knowledge">(type: T) =>
       changed.filter(isExtensionRefOfType(type)).filter(desiredActivation);
     const changedHooks = changedContributors("hook");
     const priorGraph = (yield* currentEvaluation).graph;
-    const addedRoutes = new Set(
-      configuredAgents.filter((agent) => !previousAgentIds.has(agent)),
-    );
+    const addedRoutes = new Set(configuredAgents.filter((agent) => !previousAgentIds.has(agent)));
     const preparedHookProjection =
       changedHooks.length === 0
         ? undefined
@@ -1457,10 +1465,13 @@ export const collectMaterializeSteps = (
     const priorAuthority = yield* agentOutputAuthorityFrom(currentEvaluation);
     const changedRules = changedContributors("rule");
     const changedKnowledge = changedContributors("knowledge");
-    const nativeInsertionEligibleAgentIds = unresolvedPackRoutes(priorGraph).length > 0 ? new Set<string>() : addedRoutes;
-    const instructionProjection=(refs:ReadonlyArray<ExtensionRef>):NativeProjectionOptions=>({
+    const nativeInsertionEligibleAgentIds =
+      unresolvedPackRoutes(priorGraph).length > 0 ? new Set<string>() : addedRoutes;
+    const instructionProjection = (refs: ReadonlyArray<ExtensionRef>): NativeProjectionOptions => ({
       ...installProjectionOptions(priorGraph, priorAuthority, refs),
-      configuredAgents, desiredGraph:desiredState, nativeInsertionEligibleAgentIds,
+      configuredAgents,
+      desiredGraph: desiredState,
+      nativeInsertionEligibleAgentIds,
     });
     const ruleProjection = instructionProjection(changedRules);
     const knowledgeProjection = instructionProjection(changedKnowledge);
@@ -1496,7 +1507,7 @@ export const collectMaterializeSteps = (
         (args.desiredState === undefined ||
           unresolvedPackRoutes(args.desiredState).length === 0 ||
           packRecoverySteps.every((step) => step.readiness !== "error")),
-      knowledgeMayChange: changed.some(ref => ref.type==="knowledge"),
+      knowledgeMayChange: changed.some((ref) => ref.type === "knowledge"),
       inventoryObservations,
       expectedNames: expectedProjectionNames(desiredState),
       releaseAge: {
@@ -1511,85 +1522,83 @@ export const collectMaterializeSteps = (
         ]),
       } satisfies ReleaseAgeOperationEvidence,
       steps: [
-          ...problemSteps,
-          ...blockedSteps,
-          ...packRecoverySteps,
-          ...[...materializingKind("pack")
-            .map(({ ref, force }) =>
-              buildMaterializeOperation(packManager, {
-                ref,
-                force,
-                desiredActivation: false,
-                toStepFailure: args.adapter.toStepFailure,
-              }),
-            ),
+        ...problemSteps,
+        ...blockedSteps,
+        ...packRecoverySteps,
+        ...[
+          ...materializingKind("pack").map(({ ref, force }) =>
+            buildMaterializeOperation(packManager, {
+              ref,
+              force,
+              desiredActivation: false,
+              toStepFailure: args.adapter.toStepFailure,
+            }),
+          ),
           ...skillSteps,
-          ...materializingKind("mcp-server")
-            .map(
-              ({ ref, node,force, transitionLabel, nativeLocations }) =>
-                desiredActivation(ref)
-                  ? buildMcpServerSyncOperation({
-                      manager: mcpManager,
-                      ref,
-                      sourceKey: desiredMcpSourceKey(node.identity),
-                      entryJustPublished: ref.server.name===node.name && args.publishedMcpEntries?.includes(node.name)===true,
-                      nativeLocations,
-                      scope: location.scope,
-                      force,
-                      transitionLabel,
-                      adapter: args.adapter,
-                    })
-                  : buildMaterializeOperation(mcpManager, {
-                      ref,
-                      force,
-                      desiredActivation: false,
-                      toStepFailure: args.adapter.toStepFailure,
-                    }),
-            ),
-          ].map(withTransition),
-          ...inlineMcpServerSteps,
-          ...disabledMcpSteps,
-          ...[
-          ...materializingKind("subagent").map(subagentMaterializeStep),
-          ...materializingKind("rule")
-            .map(({ ref, force, transitionLabel }) =>
-              buildMaterializeOperation(ruleManager, {
-                toStepFailure: args.adapter.toStepFailure,
-                ref,
-                desiredActivation: desiredActivation(ref),
-                validateMaterialized: () => validateAcceptedLocalMaterialization(ref),
-                force,
-                label: transitionLabel,
-              }),
-            ),
-          ...materializingKind("hook")
-            .map(({ ref, force, transitionLabel }) =>
-              buildMaterializeOperation(hookManager, {
-                toStepFailure: args.adapter.toStepFailure,
-                ref,
-                desiredActivation: desiredActivation(ref),
-                validateMaterialized: ({ materialization }) =>
-                  Effect.gen(function* () {
-                    yield* validateAcceptedLocalMaterialization(ref);
-                    const expected = preparedHookProjection?.acquisitions.find(
-                      ({ name }) => name === ref.hook.name,
-                    );
-                    if (
-                      expected !== undefined &&
-                      Option.getOrUndefined(materialization.treeIntegrity) !==
-                        expected.treeIntegrity
-                    )
-                      return yield* syncRefused({
-                        category: "conflict",
-                        detail: `Hook ${ref.hook.name} changed after projection preparation`,
-                      });
+          ...materializingKind("mcp-server").map(
+            ({ ref, node, force, transitionLabel, nativeLocations }) =>
+              desiredActivation(ref)
+                ? buildMcpServerSyncOperation({
+                    manager: mcpManager,
+                    ref,
+                    sourceKey: desiredMcpSourceKey(node.identity),
+                    entryJustPublished:
+                      ref.server.name === node.name &&
+                      args.publishedMcpEntries?.includes(node.name) === true,
+                    nativeLocations,
+                    scope: location.scope,
+                    force,
+                    transitionLabel,
+                    adapter: args.adapter,
+                  })
+                : buildMaterializeOperation(mcpManager, {
+                    ref,
+                    force,
+                    desiredActivation: false,
+                    toStepFailure: args.adapter.toStepFailure,
                   }),
-                force,
-                label: transitionLabel,
-              }),
-            ),
+          ),
+        ].map(withTransition),
+        ...inlineMcpServerSteps,
+        ...disabledMcpSteps,
+        ...[
+          ...materializingKind("subagent").map(subagentMaterializeStep),
+          ...materializingKind("rule").map(({ ref, force, transitionLabel }) =>
+            buildMaterializeOperation(ruleManager, {
+              toStepFailure: args.adapter.toStepFailure,
+              ref,
+              desiredActivation: desiredActivation(ref),
+              validateMaterialized: () => validateAcceptedLocalMaterialization(ref),
+              force,
+              label: transitionLabel,
+            }),
+          ),
+          ...materializingKind("hook").map(({ ref, force, transitionLabel }) =>
+            buildMaterializeOperation(hookManager, {
+              toStepFailure: args.adapter.toStepFailure,
+              ref,
+              desiredActivation: desiredActivation(ref),
+              validateMaterialized: ({ materialization }) =>
+                Effect.gen(function* () {
+                  yield* validateAcceptedLocalMaterialization(ref);
+                  const expected = preparedHookProjection?.acquisitions.find(
+                    ({ name }) => name === ref.hook.name,
+                  );
+                  if (
+                    expected !== undefined &&
+                    Option.getOrUndefined(materialization.treeIntegrity) !== expected.treeIntegrity
+                  )
+                    return yield* syncRefused({
+                      category: "conflict",
+                      detail: `Hook ${ref.hook.name} changed after projection preparation`,
+                    });
+                }),
+              force,
+              label: transitionLabel,
+            }),
+          ),
           ...materializingKind("knowledge").map(knowledgeMaterializeStep),
-          ].map(withTransition),
-        ],
+        ].map(withTransition),
+      ],
     };
   });

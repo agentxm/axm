@@ -194,8 +194,11 @@ export const configuredPackConstraintBlockPlan = (args: {
   const reason = constraintConflict
     ? "Configured Pack constraints are unsatisfiable"
     : "Configured Pack candidate was rejected before any write";
-  const blocked = [...(args.blockedPacks ?? [])].sort((a,b) => a.identity < b.identity ? -1 : a.identity > b.identity ? 1 : 0);
-  const affected = blocked.length === 0 ? "" : `; prevented=${blocked.map(pack => pack.identity).join(", ")}`;
+  const blocked = [...(args.blockedPacks ?? [])].sort((a, b) =>
+    a.identity < b.identity ? -1 : a.identity > b.identity ? 1 : 0,
+  );
+  const affected =
+    blocked.length === 0 ? "" : `; prevented=${blocked.map((pack) => pack.identity).join(", ")}`;
   const steps =
     blocked.length === 0
       ? [
@@ -210,7 +213,7 @@ export const configuredPackConstraintBlockPlan = (args: {
               : {}),
           },
         ]
-      : blocked.map(({identity: label, name}) => ({
+      : blocked.map(({ identity: label, name }) => ({
           subjects: [{ type: "pack" as const, name }],
           key: `pack:${label}`,
           readiness: "error" as const,

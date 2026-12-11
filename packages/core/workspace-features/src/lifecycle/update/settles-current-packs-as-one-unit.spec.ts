@@ -312,7 +312,7 @@ it.effect.each([
             label: step?.label,
             subjects: step?.subjects,
             settled: step?.settled,
-            members: step?.artifact?.members?.map(member => member.id),
+            members: step?.artifact?.members?.map((member) => member.id),
             acquisitionRefs: step?.acquisitionRefs ?? [],
             exposureRefs: step?.exposureRefs ?? [],
           }).toEqual({

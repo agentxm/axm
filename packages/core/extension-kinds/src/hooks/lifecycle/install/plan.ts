@@ -52,9 +52,7 @@ import {
   installRefused,
   type OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
-import {
-  captureAgentOutputAuthority,
-} from "@agentxm/workspace-kernel/projection";
+import { captureAgentOutputAuthority } from "@agentxm/workspace-kernel/projection";
 
 /** Hooks packages the request selected. */
 export interface HookInstallIntent {
@@ -137,15 +135,19 @@ export const planHookInstall: (
       }),
     ),
   );
-  const refs = intent.refs.map(({ref}) => ref);
+  const refs = intent.refs.map(({ ref }) => ref);
   const nativeProjection = installProjectionOptions(priorGraph, priorAuthority, refs);
-  const { exposure, acceptedContent, writerRoutes, preparedManifests } = yield* prepareHookProjection(
-    hookManager, refs, {
-      ...nativeProjection,
-      ...(hookConfigurations === undefined ? {} : {hookConfigurations}),
-    }, priorGraph, refs,
-  )
-    .pipe(
+  const { exposure, acceptedContent, writerRoutes, preparedManifests } =
+    yield* prepareHookProjection(
+      hookManager,
+      refs,
+      {
+        ...nativeProjection,
+        ...(hookConfigurations === undefined ? {} : { hookConfigurations }),
+      },
+      priorGraph,
+      refs,
+    ).pipe(
       Effect.mapError((cause) =>
         installRefused({
           category: "validation",
@@ -166,12 +168,13 @@ export const planHookInstall: (
   const projection = directInstallProjection({
     manager: hookManager,
     options: nativeProjection,
-    type:"hook",
-    scope:location.scope,
-    refs,exposureRefs,
-    key:"projection:hook:units",
-    label:"hook projections",
-    message:"Rendered installed Hooks from the complete contributor set",
+    type: "hook",
+    scope: location.scope,
+    refs,
+    exposureRefs,
+    key: "projection:hook:units",
+    label: "hook projections",
+    message: "Rendered installed Hooks from the complete contributor set",
   });
   const memberSteps = yield* Effect.forEach(
     intent.refs,

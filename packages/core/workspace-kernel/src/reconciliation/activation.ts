@@ -388,7 +388,10 @@ const reconcileAggregateProjections = Effect.fnUntraced(function* (
   | AcceptedResolutionWriter
   | WorkspaceOperations
 > {
-  const owners = yield* aggregateOwners({types,nativeProjections:{hook:{hookWithdrawals}}});
+  const owners = yield* aggregateOwners({
+    types,
+    nativeProjections: { hook: { hookWithdrawals } },
+  });
   return yield* renderAggregateProjections(owners);
 });
 

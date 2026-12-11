@@ -178,7 +178,7 @@ describe("Instruction readiness of planned and settled steps", () => {
         fields: { readonly settled?: true },
       ): Plan["jobs"][number]["steps"][number] => ({
         key: `unit:${name}`,
-        subjects: [{type: "rule", name}],
+        subjects: [{ type: "rule", name }],
         readiness: "ready",
         label: name,
         ...fields,

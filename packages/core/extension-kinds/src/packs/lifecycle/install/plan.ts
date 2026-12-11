@@ -65,7 +65,10 @@ import {
   SkillManager,
   SubagentManager,
 } from "@agentxm/workspace-kernel/materialization";
-import {extensionRefName, type ExtensionRef} from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
+import {
+  extensionRefName,
+  type ExtensionRef,
+} from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { PackRef } from "@agentxm/extension-model/unstable/extensions/refs/pack";
 import type { ExtensionName, Handle } from "@agentxm/extension-model/unstable/extensions";
 import type { RegistrySource, Source } from "@agentxm/extension-model/unstable/sources/types";
@@ -714,7 +717,7 @@ export const planPackInstall: (
       return configuredPackConstraintBlockPlan({
         operation: "install",
         problems: selection.conflicts,
-        blockedPacks: [{identity: packIdentity, name: intent.packToInstall.pack.name}],
+        blockedPacks: [{ identity: packIdentity, name: intent.packToInstall.pack.name }],
       });
     }
     if (selection.kind === "accepted-incompatible") {
@@ -842,44 +845,81 @@ export const planPackInstall: (
     // Eligibility belongs to the adding Pack. Preflight includes enabled
     // contributors from the complete proposal, including neighboring Packs.
     const projection = <T extends "hook" | "rule" | "knowledge">(type: T) => {
-      const additions = refs.filter(ref => ref.type === type);
-      const options = installProjectionOptions(graph,priorNativeAuthority,additions);
-      const contributors = proposedRefs.filter((ref): ref is Extract<ExtensionRef,{type:T}> =>
-        ref.type === type && proposedGraph.nodes.find(node =>
-          node.type === type && node.name === extensionRefName(ref),
-        )?.enabled !== false,
+      const additions = refs.filter((ref) => ref.type === type);
+      const options = installProjectionOptions(graph, priorNativeAuthority, additions);
+      const contributors = proposedRefs.filter(
+        (ref): ref is Extract<ExtensionRef, { type: T }> =>
+          ref.type === type &&
+          proposedGraph.nodes.find(
+            (node) => node.type === type && node.name === extensionRefName(ref),
+          )?.enabled !== false,
       );
       return {
-        options, contributors,
+        options,
+        contributors,
         preflight: {
           ...options,
-          ...scannedManifests(path,memberManifests,type,contributors.map(extensionRefName)),
+          ...scannedManifests(path, memberManifests, type, contributors.map(extensionRefName)),
         },
       };
     };
     const hook = projection("hook");
     const rule = projection("rule");
     const knowledge = projection("knowledge");
-    const prepareProjections = Effect.fnUntraced(function* (types: ReadonlySet<ExtensionRef["type"]>, desiredGraph: DesiredStateGraph) {
-    const preparedHook = types.has("hook")
-      ? yield* prepareHookProjection(hookManager,hook.contributors,{...hook.preflight,desiredGraph},desiredGraph,proposedRefs)
-          .pipe(Effect.mapError(projectionRefusal))
-      : undefined;
-    const hookExposures = preparedHook === undefined ? [] :
-      yield* Effect.fromResult(preparedHook.exposure).pipe(Effect.mapError(projectionRefusal));
-    const hookAcceptedContent = preparedHook?.acceptedContent;
-    const ruleExposures = types.has("rule") ?
-      yield* prepareInstructionProjection(ruleManager,rule.contributors,{...rule.preflight,desiredGraph},desiredGraph,proposedRefs)
-        .pipe(Effect.flatMap(({exposure}) => Effect.fromResult(exposure)),Effect.mapError(projectionRefusal))
-      : [];
-    const knowledgeExposures = types.has("knowledge") ?
-      yield* prepareInstructionProjection(knowledgeManager,knowledge.contributors,{...knowledge.preflight,desiredGraph},desiredGraph,proposedRefs)
-        .pipe(Effect.flatMap(({exposure}) => Effect.fromResult(exposure)),Effect.mapError(projectionRefusal))
-      : [];
-    return {hookAcceptedContent, exposures:[...hookExposures,...ruleExposures,...knowledgeExposures]};
+    const prepareProjections = Effect.fnUntraced(function* (
+      types: ReadonlySet<ExtensionRef["type"]>,
+      desiredGraph: DesiredStateGraph,
+    ) {
+      const preparedHook = types.has("hook")
+        ? yield* prepareHookProjection(
+            hookManager,
+            hook.contributors,
+            { ...hook.preflight, desiredGraph },
+            desiredGraph,
+            proposedRefs,
+          ).pipe(Effect.mapError(projectionRefusal))
+        : undefined;
+      const hookExposures =
+        preparedHook === undefined
+          ? []
+          : yield* Effect.fromResult(preparedHook.exposure).pipe(
+              Effect.mapError(projectionRefusal),
+            );
+      const hookAcceptedContent = preparedHook?.acceptedContent;
+      const ruleExposures = types.has("rule")
+        ? yield* prepareInstructionProjection(
+            ruleManager,
+            rule.contributors,
+            { ...rule.preflight, desiredGraph },
+            desiredGraph,
+            proposedRefs,
+          ).pipe(
+            Effect.flatMap(({ exposure }) => Effect.fromResult(exposure)),
+            Effect.mapError(projectionRefusal),
+          )
+        : [];
+      const knowledgeExposures = types.has("knowledge")
+        ? yield* prepareInstructionProjection(
+            knowledgeManager,
+            knowledge.contributors,
+            { ...knowledge.preflight, desiredGraph },
+            desiredGraph,
+            proposedRefs,
+          ).pipe(
+            Effect.flatMap(({ exposure }) => Effect.fromResult(exposure)),
+            Effect.mapError(projectionRefusal),
+          )
+        : [];
+      return {
+        hookAcceptedContent,
+        exposures: [...hookExposures, ...ruleExposures, ...knowledgeExposures],
+      };
     });
-    const selectedTypes = new Set(refs.map(ref => ref.type));
-    const {hookAcceptedContent, exposures} = yield* prepareProjections(selectedTypes, proposedGraph);
+    const selectedTypes = new Set(refs.map((ref) => ref.type));
+    const { hookAcceptedContent, exposures } = yield* prepareProjections(
+      selectedTypes,
+      proposedGraph,
+    );
     const currentPackNode = graph.nodes.find(
       (node) => node.type === "pack" && node.name === intent.packToInstall.pack.name,
     );
@@ -1096,22 +1136,28 @@ export const planPackInstall: (
     ];
     // Keep selection and withdrawal refusals in their existing order. A
     // last withdrawal still rewrites the region for surviving contributors.
-    const withdrawnTypes = new Set(droppedTargets.flatMap(({target}) =>
-      selectedTypes.has(target.type) ? [] : [target.type],
-    ));
-    const withdrawnExposures = withdrawnTypes.size === 0 ? [] :
-      (yield* prepareProjections(withdrawnTypes, {
-        ...proposedGraph,
-        // The manifest proposal still sees the old settings. Each exclusive
-        // withdrawal removes its own preference before the final render.
-        problems: proposedGraph.problems.filter(problem =>
-          problem.type !== "member-configuration-unbound" ||
-          !droppedTargets.some(({target}) => target.type === problem.extensionType && target.name === problem.name),
-        ),
-      })).exposures;
+    const withdrawnTypes = new Set(
+      droppedTargets.flatMap(({ target }) => (selectedTypes.has(target.type) ? [] : [target.type])),
+    );
+    const withdrawnExposures =
+      withdrawnTypes.size === 0
+        ? []
+        : (yield* prepareProjections(withdrawnTypes, {
+            ...proposedGraph,
+            // The manifest proposal still sees the old settings. Each exclusive
+            // withdrawal removes its own preference before the final render.
+            problems: proposedGraph.problems.filter(
+              (problem) =>
+                problem.type !== "member-configuration-unbound" ||
+                !droppedTargets.some(
+                  ({ target }) =>
+                    target.type === problem.extensionType && target.name === problem.name,
+                ),
+            ),
+          })).exposures;
     const projectionStep = yield* buildAggregateProjectionStep({
       nativeProjections: { hook: hook.options, rule: rule.options, knowledge: knowledge.options },
-      types: new Set([...selectedTypes,...withdrawnTypes]),
+      types: new Set([...selectedTypes, ...withdrawnTypes]),
     });
     // The pack's own row reads this closure's artifact, so it carries the same
     // version facts a member's artifact does: a pack that commits showed `-`

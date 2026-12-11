@@ -1,6 +1,8 @@
 /** Parse, discover, and settle source-backed install requests once. */
 
 import * as Effect from "effect/Effect";
+import { isGlobPattern } from "@agentxm/extension-model/unstable/extensions/name-patterns";
+import { acceptedInstallRequestRefs } from "./accepted-request.js";
 import {
   findRetainedSourceComponents,
   retainedSelectionSatisfied,
@@ -14,11 +16,17 @@ import {
   parseSourceQualifiedRegistrySourcePatternParts,
   type Handle,
 } from "@agentxm/extension-model/unstable/extensions";
-import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
+import {
+  extensionRefName,
+  type ExtensionRef,
+} from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { parseInputPattern } from "@agentxm/extension-model/unstable/sources/parser";
 import type { Source } from "@agentxm/extension-model/unstable/sources/types";
-import type { VersionRange } from "@agentxm/extension-model/unstable/version-constraints";
+import {
+  isExactVersionRequest,
+  type VersionRange,
+} from "@agentxm/extension-model/unstable/version-constraints";
 import {
   SourceHostProviders,
   registryLoginSuggestions,
@@ -43,10 +51,7 @@ import {
 } from "@agentxm/workspace-kernel/resolution";
 
 export type SourceInstallType = "hook" | "rule" | "knowledge" | "skill" | "subagent";
-export type SourceInstallRef<T extends SourceInstallType> = Extract<
-  ExtensionRef,
-  { readonly type: T }
->;
+type InstallRef<T extends InstallableExtensionType> = Extract<ExtensionRef, { readonly type: T }>;
 
 export interface ParsedInstallRequest {
   readonly source: Source;
@@ -56,10 +61,18 @@ export interface ParsedInstallRequest {
   readonly resolutionProbes: ReadonlyArray<RegistryLookupProbe>;
 }
 
+type CandidateRequest = Omit<ParsedInstallRequest, "resolutionProbes"> & {
+  readonly localName?: string;
+};
+
+const selectsRegistryRelease = (request: CandidateRequest) =>
+  request.source.type === "registry" &&
+  !(Option.isSome(request.versionRange) && isExactVersionRequest(request.versionRange.value));
+
 /** Resolve named Registry installs under the same policy as configured entries. */
-export const resolveRegistryInstallRefs = <T extends InstallableExtensionType>(
+const resolveRegistryInstallRefs = <T extends InstallableExtensionType>(
   type: T,
-  request: ParsedInstallRequest,
+  request: CandidateRequest,
   names: ReadonlyArray<string>,
   selectionRange: Option.Option<string> = request.versionRange,
 ) =>
@@ -300,28 +313,62 @@ export const parseLocatorInstallRequest = (
     } satisfies ParsedInstallRequest;
   });
 
-export const discoverInstallRefs = <T extends SourceInstallType>(
+/**
+ * Discovery never prompts. A named Registry range can resolve up front, while
+ * a broad request resolves only the names the shared picker actually takes.
+ */
+export const openInstallCandidates = <T extends InstallableExtensionType>(
   type: T,
-  request: ParsedInstallRequest,
-): Effect.Effect<
-  ReadonlyArray<SourceInstallRef<T>>,
-  OperationRefused | Config.ConfigError,
-  ResolveInstallRequirements
-> =>
+  request: CandidateRequest,
+  fresh: Effect.Effect<
+    ReadonlyArray<ExtensionRef>,
+    OperationRefused | Config.ConfigError,
+    ResolveInstallRequirements
+  >,
+  selectionRange: Option.Option<string> = request.versionRange,
+) =>
+  Effect.gen(function* () {
+    const matches = (ref: ExtensionRef): ref is InstallRef<T> => ref.type === type;
+    const repeated = (yield* acceptedInstallRequestRefs({ ...request, type })).filter(matches);
+    const accepted = repeated.length > 0;
+    const resolve = (names: ReadonlyArray<string>) =>
+      resolveRegistryInstallRefs(type, request, names, selectionRange);
+    const registry = !accepted && selectsRegistryRelease(request);
+    const named =
+      registry && request.names.length > 0 && request.names.every((name) => !isGlobPattern(name))
+        ? yield* resolve(request.names)
+        : undefined;
+    // Pack and MCP discovery also validates the retained snapshot on repeats.
+    const retained =
+      !accepted || type === "mcp-server" || type === "pack"
+        ? (yield* findRetainedSourceComponents(request.source, type)).filter(matches)
+        : [];
+    const discovered = accepted
+      ? repeated
+      : named !== undefined
+        ? named.refs.map(({ ref }) => ref)
+        : retainedSelectionSatisfied(retained, request.names)
+          ? retained
+          : mergeRetainedSourceRefs(retained, yield* fresh).filter(matches);
+    return {
+      discovered,
+      accepted,
+      resolveSelected: (selected: ReadonlyArray<InstallRef<T>>) =>
+        registry && named === undefined
+          ? resolve(selected.map(extensionRefName))
+          : Effect.succeed(named),
+    };
+  });
+
+export const discoverSourceRefs = (type: SourceInstallType, request: ParsedInstallRequest) =>
   Effect.gen(function* () {
     const sources = yield* SourceHostProviders;
-    const retained: ReadonlyArray<ExtensionRef> = (yield* findRetainedSourceComponents(
-      request.source,
-      type,
-    )).filter((ref) => ref.type === type);
-    if (retainedSelectionSatisfied(retained, request.names))
-      return retained.filter((ref): ref is SourceInstallRef<T> => ref.type === type);
-    const fresh = yield* sources
+    return yield* sources
       .find(request.source, {
         names: REGISTRY_ONLY_NAMES[type] && request.source.type !== "registry" ? [] : request.names,
         type,
         owner: request.owner,
-        versionRange: request.versionRange,
+        versionRange: selectsRegistryRelease(request) ? Option.none() : request.versionRange,
       })
       .pipe(
         Effect.mapError((cause) => {
@@ -330,23 +377,22 @@ export const discoverInstallRefs = <T extends SourceInstallType>(
           return sourceResolutionRefused(cause, hint === undefined ? [] : [{ description: hint }]);
         }),
       );
-    const discovered = mergeRetainedSourceRefs(retained, fresh);
-    const refs = discovered.filter((ref): ref is SourceInstallRef<T> => ref.type === type);
-    if (refs.length === 0) {
-      const login =
-        request.source.type === "registry"
-          ? yield* registryLoginSuggestions([request.source.location])
-          : [];
-      return yield* installRefused({
-        category: "not_found",
-        detail: MESSAGES[type].notFound,
-        suggestions: [...login, { description: MESSAGES[type].howToFix(request.source) }],
-      });
-    }
-    return refs;
   });
 
-export const finalizeInstallRefs = <TRef extends SourceInstallRef<SourceInstallType>>(
+export const missingSourceInstall = (type: SourceInstallType, request: ParsedInstallRequest) =>
+  Effect.gen(function* () {
+    const login =
+      request.source.type === "registry"
+        ? yield* registryLoginSuggestions([request.source.location])
+        : [];
+    return yield* installRefused({
+      category: "not_found",
+      detail: MESSAGES[type].notFound,
+      suggestions: [...login, { description: MESSAGES[type].howToFix(request.source) }],
+    });
+  });
+
+export const finalizeInstallRefs = <TRef extends InstallRef<SourceInstallType>>(
   request: ParsedInstallRequest,
   refs: ReadonlyArray<TRef>,
 ): ReadonlyArray<ResolvedInstallRef<TRef>> =>

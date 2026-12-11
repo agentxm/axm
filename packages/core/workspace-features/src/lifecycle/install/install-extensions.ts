@@ -23,8 +23,6 @@ import {
 import * as Effect from "effect/Effect";
 import type * as Config from "effect/Config";
 import * as Option from "effect/Option";
-import { isGlobPattern } from "@agentxm/extension-model/unstable/extensions/name-patterns";
-import { isExactVersionRequest } from "@agentxm/extension-model/unstable/version-constraints";
 import { extensionRefName } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 
 import {
@@ -90,15 +88,14 @@ import {
   planSkillInstall,
 } from "@agentxm/extension-kinds/skills";
 import { planSubagentInstall } from "@agentxm/extension-kinds/subagents";
-import { acceptedInstallRequestRefs } from "./accepted-request.js";
 import {
-  discoverInstallRefs,
+  discoverSourceRefs,
+  missingSourceInstall,
+  openInstallCandidates,
   finalizeInstallRefs,
   parseLocatorInstallRequest,
   parseRegistryQualifiedInstallRequest,
-  resolveRegistryInstallRefs,
   type ParsedInstallRequest,
-  type SourceInstallRef,
   type SourceInstallType,
 } from "./request.js";
 import { resolveRootInstallIntent } from "./root-intent.js";
@@ -108,11 +105,6 @@ import {
   type InstallStepRequirements,
   type ResolveInstallRequirements,
 } from "@agentxm/workspace-kernel/reconciliation";
-import {
-  findRetainedSourceComponents,
-  retainedSelectionSatisfied,
-  mergeRetainedSourceRefs,
-} from "./retained-source-components.js";
 import { locatorProbeSources } from "./locator-probe-sharing.js";
 import {
   SourceHostProviders,
@@ -238,10 +230,6 @@ const withInstallReleaseAge = <R>(plan: Plan<R>, evidence: Plan<R>["releaseAge"]
         },
       };
 
-const selectsRegistryRelease = (request: Pick<ParsedInstallRequest, "source" | "versionRange">) =>
-  request.source.type === "registry" &&
-  !(Option.isSome(request.versionRange) && isExactVersionRequest(request.versionRange.value));
-
 interface PlannedInstall {
   readonly types: ReadonlyArray<InstallableExtensionType>;
   readonly plan: Plan<InstallStepRequirements | BundledAxmSkillAsset>;
@@ -329,75 +317,36 @@ const openSourceInstall = <T extends SourceInstallType>(
     const parsedSource = yield* parseSourceInstallRequest(type, source, selectors);
     const names = selectors.length > 0 ? selectors : parsedSource.names;
     const parsed = { ...parsedSource, names };
-    const isRequestedType = (ref: ExtensionRef): ref is SourceInstallRef<T> => ref.type === type;
-    const repeated = yield* acceptedInstallRequestRefs({
+    const { discovered, resolveSelected } = yield* openInstallCandidates(
       type,
-      source: parsed.source,
-      names,
-      versionRange: parsed.versionRange,
-    });
-    const accepted = repeated;
-    const acceptedRefs = accepted.filter(isRequestedType);
-    const namedRegistry =
-      acceptedRefs.length === 0 &&
-      selectsRegistryRelease(parsed) &&
-      names.length > 0 &&
-      names.every((name) => !isGlobPattern(name))
-        ? yield* resolveRegistryInstallRefs(type, parsed, names)
-        : undefined;
-    const discovered =
-      acceptedRefs.length > 0
-        ? acceptedRefs
-        : namedRegistry !== undefined
-          ? namedRegistry.refs.map((entry) => entry.ref)
-          : yield* discoverInstallRefs(
-              type,
-              selectsRegistryRelease(parsed) ? { ...parsed, versionRange: Option.none() } : parsed,
-            );
+      parsed,
+      discoverSourceRefs(type, parsed),
+    );
+    if (discovered.length === 0) return yield* missingSourceInstall(type, parsed);
     return openedChoice(
       discovered,
       { type, selectors: names, all: request.all, nonInteractive: request.nonInteractive },
       (selected) =>
         Effect.gen(function* () {
-          const broadRegistry =
-            namedRegistry === undefined &&
-            acceptedRefs.length === 0 &&
-            selectsRegistryRelease(parsed)
-              ? yield* resolveRegistryInstallRefs(type, parsed, selected.map(extensionRefName))
-              : undefined;
-          const resolved = namedRegistry ?? broadRegistry;
-          const entries = yield* Effect.sync(() =>
+          const resolved = yield* resolveSelected(selected);
+          const refs =
             resolved === undefined
               ? finalizeInstallRefs(parsed, selected)
               : resolved.refs.filter((entry) =>
                   selected.some((ref) => extensionRefName(ref) === extensionRefName(entry.ref)),
-                ),
-          );
+                );
           return {
-            refs: entries,
-            foundCount: discovered.length,
-            resolutionProbes: parsed.resolutionProbes,
-            releaseAge: resolved?.releaseAge,
+            type,
+            settled: {
+              refs,
+              foundCount: discovered.length,
+              resolutionProbes: parsed.resolutionProbes,
+              releaseAge: resolved?.releaseAge,
+            },
           };
         }),
     );
   });
-
-/** A source-backed type's settling tagged with the type it settles. */
-const openTaggedSourceInstall = <T extends SourceInstallType>(
-  type: T,
-  source: string,
-  selectors: ReadonlyArray<string>,
-  request: InstallExtensionsRequest,
-) =>
-  openSourceInstall(type, source, selectors, request).pipe(
-    Effect.map((opened) => ({
-      discovered: opened.discovered,
-      selection: opened.selection,
-      settle: (choose: ChooseRefs) =>
-        opened.settle(choose).pipe(Effect.map((settled) => ({ type, settled }))),
-    })),
-  );
 
 /**
  * Open one type's install: parse the request and discover what the source
@@ -413,15 +362,15 @@ const openTypeChoice = (
     const selectors = installSelectorsFor(request.selectors, type);
     switch (type) {
       case "skill":
-        return yield* openTaggedSourceInstall("skill", source, selectors, request);
+        return yield* openSourceInstall("skill", source, selectors, request);
       case "subagent":
-        return yield* openTaggedSourceInstall("subagent", source, selectors, request);
+        return yield* openSourceInstall("subagent", source, selectors, request);
       case "rule":
-        return yield* openTaggedSourceInstall("rule", source, selectors, request);
+        return yield* openSourceInstall("rule", source, selectors, request);
       case "hook":
-        return yield* openTaggedSourceInstall("hook", source, selectors, request);
+        return yield* openSourceInstall("hook", source, selectors, request);
       case "knowledge":
-        return yield* openTaggedSourceInstall("knowledge", source, selectors, request);
+        return yield* openSourceInstall("knowledge", source, selectors, request);
       case "mcp-server": {
         const parsed = yield* parseMcpServerInstallRequest({
           source,
@@ -433,7 +382,6 @@ const openTypeChoice = (
             ? {}
             : { distributionId: request.distributionId }),
           ...(request.nativeOauth === undefined ? {} : { nativeOauth: request.nativeOauth }),
-
           nonInteractive: request.nonInteractive,
         });
         const sourceRequest = yield* resolveMcpServerSourceRequest(parsed);
@@ -443,46 +391,17 @@ const openTypeChoice = (
           effectiveSelectors.length > 0
             ? effectiveSelectors
             : Option.toArray(Option.orElse(parsed.localName, () => parsed.serverName));
-        const repeated = yield* acceptedInstallRequestRefs({
+        const { discovered, resolveSelected } = yield* openInstallCandidates(
           type,
-          source: sourceRequest.source,
-          names: selectedNames,
-          versionRange: parsed.versionRange,
-
-          ...(Option.isSome(parsed.localName) ? { localName: parsed.localName.value } : {}),
-        });
-        const accepted = repeated;
-        const acceptedMcpServers = accepted.filter((ref) => ref.type === "mcp-server");
-        const namedRegistry =
-          acceptedMcpServers.length === 0 &&
-          selectsRegistryRelease({
-            source: sourceRequest.source,
+          {
+            ...sourceRequest,
+            names: selectedNames,
             versionRange: parsed.versionRange,
-          }) &&
-          selectedNames.length > 0 &&
-          selectedNames.every((name) => !isGlobPattern(name))
-            ? yield* resolveRegistryInstallRefs(
-                type,
-                {
-                  ...sourceRequest,
-                  versionRange: parsed.versionRange,
-                  names: selectedNames,
-                  resolutionProbes: [],
-                },
-                selectedNames,
-                sourceRequest.versionRange,
-              )
-            : undefined;
-        const retained = yield* findRetainedSourceComponents(sourceRequest.source, type);
-        const discovered =
-          acceptedMcpServers.length > 0
-            ? acceptedMcpServers
-            : namedRegistry !== undefined
-              ? namedRegistry.refs.map((entry) => entry.ref)
-              : (retainedSelectionSatisfied(retained, selectedNames)
-                  ? retained
-                  : mergeRetainedSourceRefs(retained, yield* discoverMcpServerRefs(sourceRequest))
-                ).filter((ref) => ref.type === "mcp-server");
+            ...(Option.isSome(parsed.localName) ? { localName: parsed.localName.value } : {}),
+          },
+          discoverMcpServerRefs(sourceRequest),
+          sourceRequest.versionRange,
+        );
         if (discovered.length === 0) {
           yield* finalizeMcpServerInstallIntent(parsed, sourceRequest, discovered);
         }
@@ -502,25 +421,7 @@ const openTypeChoice = (
                   detail: "--as can only be used when installing one MCP server",
                 });
               }
-              const selectedRegistry =
-                namedRegistry ??
-                (acceptedMcpServers.length === 0 &&
-                selectsRegistryRelease({
-                  source: sourceRequest.source,
-                  versionRange: parsed.versionRange,
-                })
-                  ? yield* resolveRegistryInstallRefs(
-                      type,
-                      {
-                        ...sourceRequest,
-                        versionRange: parsed.versionRange,
-                        names: [],
-                        resolutionProbes: [],
-                      },
-                      selected.map(extensionRefName),
-                      sourceRequest.versionRange,
-                    )
-                  : undefined);
+              const selectedRegistry = yield* resolveSelected(selected);
               return {
                 type: "mcp-server" as const,
                 parsed,
@@ -537,37 +438,13 @@ const openTypeChoice = (
           nonInteractive: request.nonInteractive,
         });
         const sourceRequest = yield* resolvePackSourceRequest(parsed);
-        const repeated = yield* acceptedInstallRequestRefs({
+        const effectiveSelectors =
+          selectors.length > 0 ? selectors : Option.toArray(sourceRequest.packName);
+        const { discovered, resolveSelected, accepted } = yield* openInstallCandidates(
           type,
-          source: sourceRequest.source,
-          names: selectors.length > 0 ? selectors : Option.toArray(sourceRequest.packName),
-          versionRange: parsed.versionRange,
-        });
-        const accepted = repeated;
-        const acceptedPacks = accepted.filter((ref) => ref.type === "pack");
-        const implicitSelectors = Option.toArray(sourceRequest.packName);
-        const effectiveSelectors = selectors.length > 0 ? selectors : implicitSelectors;
-        const namedRegistry =
-          acceptedPacks.length === 0 &&
-          selectsRegistryRelease(sourceRequest) &&
-          effectiveSelectors.length > 0 &&
-          effectiveSelectors.every((name) => !isGlobPattern(name))
-            ? yield* resolveRegistryInstallRefs(
-                type,
-                { ...sourceRequest, names: effectiveSelectors, resolutionProbes: [] },
-                effectiveSelectors,
-              )
-            : undefined;
-        const retained = yield* findRetainedSourceComponents(sourceRequest.source, type);
-        const discovered =
-          acceptedPacks.length > 0
-            ? acceptedPacks
-            : namedRegistry !== undefined
-              ? namedRegistry.refs.map((entry) => entry.ref)
-              : (retainedSelectionSatisfied(retained, effectiveSelectors)
-                  ? retained
-                  : mergeRetainedSourceRefs(retained, yield* discoverPackRefs(sourceRequest))
-                ).filter((ref) => ref.type === "pack");
+          { ...sourceRequest, names: effectiveSelectors },
+          discoverPackRefs(sourceRequest),
+        );
         if (discovered.length === 0) {
           return yield* installRefused({
             category: "not_found",
@@ -584,15 +461,7 @@ const openTypeChoice = (
           },
           (selected) =>
             Effect.gen(function* () {
-              const selectedRegistry =
-                namedRegistry ??
-                (acceptedPacks.length === 0 && selectsRegistryRelease(sourceRequest)
-                  ? yield* resolveRegistryInstallRefs(
-                      type,
-                      { ...sourceRequest, names: [], resolutionProbes: [] },
-                      selected.map(extensionRefName),
-                    )
-                  : undefined);
+              const selectedRegistry = yield* resolveSelected(selected);
               return {
                 type: "pack" as const,
                 parsed,
@@ -601,7 +470,7 @@ const openTypeChoice = (
                 selectedRefs: selectedRegistry?.refs.map((entry) => entry.ref) ?? selected,
                 releaseAge: selectedRegistry?.releaseAge,
                 releaseAgeEvaluation: selectedRegistry?.evaluation,
-                accepted: acceptedPacks.length > 0,
+                accepted,
               };
             }),
         );

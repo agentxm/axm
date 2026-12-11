@@ -355,6 +355,17 @@ owned link and no parent needs creation. These outcomes do not establish that
 admission needs the directory's names a second time. The independent work
 counts retain that distinction. [Physical root and replacement controls](../../../packages/core/extension-kinds/src/skills/materialization.test.ts).
 
+At `06fc58c21`, symlink resolution asks the workspace directory reader for the spelling of the leaf. The reader can confirm the same names using a readable directory version on its own filesystem. Without a usable version, it lists the directory again. The placement reader, configured writer and transaction still resolve the actual link and apply their own authority. The unchanged source campaign recorder observed one listing of `.agents/skills` before the healthy adoption replaced the link and one after the replacement. At `ecc9398d2` it observed three before and one after. The two previously unexplained reads disappeared from the native stream.
+
+| Source case               | Workspace listings, before → after | Native metadata calls, before → after |
+| ------------------------- | ---------------------------------: | ------------------------------------: |
+| Healthy enabled adoption  |                            24 → 22 |                             450 → 462 |
+| Competing native link     |                            26 → 26 |                             417 → 421 |
+| Cold single-Skill install |                            41 → 41 |                             522 → 522 |
+| Warm single-Skill restore |                            48 → 48 |                             549 → 565 |
+
+Both source revisions produced the expected outcomes on all four cases. Both healthy adoptions preserved the Skill bytes and linked to its authored source. Both competing-link runs restored the original directory and preserved the foreign link. The metadata increase includes the price of checking that names are still readable and unchanged. These counts do not estimate elapsed time. On a controlled filesystem that accepts either spelling, renaming `review` to `Review` kept the same link inode and literal. The next admission read the changed directory and rejected the old spelling. With the directory-version comparison withheld it reused the old spelling. [Native entry and directory membership control](../../../packages/core/workspace-kernel/src/locations/selected-directory-links.test.ts), [source CLI scenarios](../../observability-fixtures.ts).
+
 ### Direct children of the workspace root
 
 An experiment on `254217f19` let a fresh root identity also admit a prospective

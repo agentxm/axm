@@ -357,3 +357,39 @@ At `fcad9fb83`, the independent second consumer made 7,367 equivalent requests a
 The reach figures overlap. They measure where to investigate and confer no new credit. The decoder already distinguished 2,749 native answers that changed across 104 scenarios. Every remaining pair matched its earlier operation, options, input and result. For 6,519 pairs the recorder saw no intervening native mutation. An independent writer may still change a path between checks. A shared path, wrapper source, held lock or phase transition alone cannot establish either safety of reuse or necessity of a fresh read. [Native recorder](../../workspace-observation-probe.ts).
 
 To reproduce the grouping, use all 349 retained `filesystem.json` files, including the mismatched adoption. Sum `demandComparisons.*.compared`, `failedAnswers` and the underlying work counts. For the first-work table, observe the decoder’s existing unresolved-count increment and emit the previous row, current row and current native ordinal in a diagnostic copy. Verify each scenario’s emitted count against the unmodified decoder. Join each ordinal to its physical `firstWork` record. Compare the two `context.scope` values for scope membership. Group by previous and current `context.owner`, work kind and the scope, closure and holder transitions. For native path selection, count the pairs whose recorded `context.nativeOrigin` includes `locations/native-address.ts` at the later endpoint, then at either endpoint. For the file-version row select the ending owner `axm.content.version-before-read` and group by primitive and port provenance. These call sites locate prospective owners. The intervention and native outcome supply the evidence for each decision.
+
+### Combined source verification with the competing adoption fixture
+
+The unfiltered `axm:check:workspace-routes` target at
+`eb50cd89522839ed7ac15affb3ce917a472b774c` selected 350 cases. The source
+tree was clean and stayed at digest
+`d6875e5f2945e665c6020da5a4b29ce634e91f7ef1c91b33e6327561b573a46e`.
+All 350 yielded physical records. Of those, 349 met their behavioral
+expectations. Every registered command node (158) and mode (240) had a
+successful fixture match. Named source cases covered 191 of 563 route flags,
+128 of 128 positional arguments and all ten global inputs. A final compiled
+CLI verification at this revision is outstanding.
+
+| Independent check | Observed result |
+| --- | ---: |
+| Additional consumers, across 26 reader methods and 260 scenarios | 7,377 equal answers, zero additional underlying operations |
+| Underlying reads on repeatedly observed targets | 6,357, including three directory reads awaiting a cause |
+| First-work operations / native metadata operations | 80,383 / 76,595 |
+| Repeated first work awaiting a cause, all cases | 12,212 (12,209 metadata, three hashes) |
+| Outstanding first-work pairs in cases meeting their expected outcome | 12,135 |
+| Outstanding first-work pairs in the failed refusal | 77 |
+
+Both healthy Skill adoptions succeeded and retained the package bytes and
+activation. The enabled Skill's agent link resolved to the authored source.
+The three directory reads awaiting a cause access `.agents/skills` in healthy
+enabled adoption. In the separate foreign-link fixture, AXM refused and
+preserved the foreign link, its target, settings and lockfile. The authored
+directory remained and the acquired directory and its bytes were missing from
+the original location. AXM reported partial rollback and required recovery.
+The campaign therefore remains incomplete. [Transaction outcomes](transactions.md#healthy-adoption-and-competing-ownership).
+
+Applying this decoder to the previous 349 native streams explains 50 more
+comparisons on identical observations, changing 12,180 to 12,130. Relative to
+that replay, the current 350-case run adds 77 in the separate refusal and
+five in local setup. These figures measure recorded operations and have no
+direct conversion to process latency.

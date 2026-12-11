@@ -4,6 +4,7 @@ import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import { RuleManager } from "@agentxm/workspace-kernel/materialization";
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
 import { injectWriteFaults } from "@agentxm/workspace-kernel/settlement/testing";
 import { LockfileSchema, parseLockfileToml } from "@agentxm/workspace-kernel/workspace-state";
@@ -111,7 +112,21 @@ it.effect.each(["direct Rule", "Pack"] as const)(
           { id: "@acme/packs/kit", state: "failed" },
         ]);
       }
-      const retry = yield* run();
+      // A duplicate render can be invisible in both final bytes and file writes.
+      const renders: Array<Array<string>> = [];
+      const manager = yield* RuleManager;
+      const retry = yield* run().pipe(
+        Effect.provideService(RuleManager, {
+          ...manager,
+          observedProjectionPlans: (options, use) =>
+            manager.observedProjectionPlans(options, (observed) => {
+              if (options?.nativeInsertionEligibleNames !== undefined)
+                renders.push([...options.nativeInsertionEligibleNames].sort());
+              return use(observed);
+            }),
+        }),
+      );
+      expect(renders).toEqual([[...members].sort()]);
       expect(deriveOperationOutcome(retry)).toBe("applied");
       expect(writes).toEqual([true, true]);
       const instructions = workspace.readFile("AGENTS.md");

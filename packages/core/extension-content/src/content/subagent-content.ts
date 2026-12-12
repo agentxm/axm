@@ -66,7 +66,17 @@ const nativeFormats: Readonly<Record<string, NativeSubagentContent["format"]>> =
   roo: "json",
 };
 
-/** Known native syntax, independent of AXM's scope, ownership, or writer support. */
+/**
+ * Known native syntax, independent of AXM's scope, ownership, or writer support. Unknown
+ * agents have no format.
+ *
+ * @example
+ * ```ts
+ * import { nativeSubagentFormat } from "@agentxm/extension-content"
+ *
+ * nativeSubagentFormat("codex")
+ * ```
+ */
 export const nativeSubagentFormat = (
   agentId: string,
 ): NativeSubagentContent["format"] | undefined => nativeFormats[agentId];
@@ -129,7 +139,18 @@ const hasUnsafeKeys = (value: unknown, seen = new Set<object>()): boolean => {
   return unsafe;
 };
 
-/** Parse a complete native definition without discarding unknown native fields. */
+/**
+ * Parse a complete native definition without discarding unknown native fields. Unsupported
+ * or malformed definitions fail with SubagentContentError.
+ *
+ * @example
+ * ```ts
+ * import { parseNativeSubagent } from "@agentxm/extension-content"
+ *
+ * const parseCodex = (content: string) =>
+ *   parseNativeSubagent({ agentId: "codex", source: "review.toml", content })
+ * ```
+ */
 export const parseNativeSubagent = (args: {
   readonly agentId: string;
   readonly source: string;
@@ -246,7 +267,25 @@ export const parseNativeSubagent = (args: {
     };
   });
 
-/** Validate and resolve every declared compile-time input using a package-contained reader. */
+/**
+ * Validate and resolve every declared compile-time input using a package-contained reader.
+ * Propagates reader failures and reports invalid content as SubagentContentError.
+ *
+ * @example
+ * ```ts
+ * import { readSubagentPackage } from "@agentxm/extension-content"
+ *
+ * import * as Effect from "effect/Effect"
+ * const read = (manifest: unknown, files: ReadonlyMap<string, string>) =>
+ *   readSubagentPackage({
+ *     manifest,
+ *     readFile: (path) => {
+ *       const text = files.get(path)
+ *       return text === undefined ? Effect.fail(path) : Effect.succeed(text)
+ *     }
+ *   })
+ * ```
+ */
 export const readSubagentPackage = <E, R>(args: {
   readonly manifest: unknown;
   readonly readFile: (relativePath: string) => Effect.Effect<string, E, R>;
@@ -329,7 +368,17 @@ export const resolveSubagentPackage = <E, R>(args: {
     };
   });
 
-/** Read regular source files only after resolving them inside the owning package. */
+/**
+ * Read regular source files only after resolving them inside the owning package. Read or
+ * validation failures surface as SubagentContentError.
+ *
+ * @example
+ * ```ts
+ * import { loadSubagentPackage } from "@agentxm/extension-content"
+ *
+ * loadSubagentPackage("./review")
+ * ```
+ */
 export const loadSubagentPackage = (
   packageRoot: string,
   parsedSource?: ParsedManifestSource,
@@ -418,7 +467,17 @@ export const loadSubagentPackage = (
     return yield* readSubagentPackage({ manifest, readFile });
   });
 
-/** Select one explicit implementation; a complete native definition bypasses the core. */
+/**
+ * Select one explicit implementation; a complete native definition bypasses the core. An
+ * agent with no usable definition gets an unsupported result.
+ *
+ * @example
+ * ```ts
+ * import { selectSubagentImplementation, type DecodedSubagentPackage } from "@agentxm/extension-content"
+ *
+ * const forCodex = (pkg: DecodedSubagentPackage) => selectSubagentImplementation(pkg, "codex")
+ * ```
+ */
 export const selectSubagentImplementation = (
   pkg: DecodedSubagentPackage,
   agentId: string,

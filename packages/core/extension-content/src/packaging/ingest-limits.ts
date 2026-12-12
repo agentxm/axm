@@ -18,6 +18,17 @@ export class IngestUnsupportedContentTypeError extends Data.TaggedError(
   readonly detail: string;
 }> {}
 
+/**
+ * Return a failed Result if a known request length exceeds the byte limit. An absent length
+ * passes.
+ *
+ * @example
+ * ```ts
+ * import { enforceRequestSizeLimit } from "@agentxm/extension-content"
+ *
+ * enforceRequestSizeLimit(1024, 2048)
+ * ```
+ */
 export const enforceRequestSizeLimit = (
   contentLength: number | undefined,
   maxBytes: number = REGISTRY_PUBLISH_MAX_REQUEST_BYTES,
@@ -36,6 +47,16 @@ export const enforceRequestSizeLimit = (
   return Result.void;
 };
 
+/**
+ * Return a failed Result when the archive exceeds the byte limit.
+ *
+ * @example
+ * ```ts
+ * import { enforceArchiveSizeLimit } from "@agentxm/extension-content"
+ *
+ * enforceArchiveSizeLimit(2049, 2048)
+ * ```
+ */
 export const enforceArchiveSizeLimit = (
   archiveBytes: number,
   maxBytes: number = REGISTRY_PUBLISH_MAX_ARCHIVE_BYTES,
@@ -56,6 +77,16 @@ export const enforceArchiveSizeLimit = (
 
 const V1_ARCHIVE_CONTENT_TYPES = new Set(["application/zip"]);
 
+/**
+ * Accept ZIP content types and return a failed Result for missing or unsupported types.
+ *
+ * @example
+ * ```ts
+ * import { enforceArchiveContentType } from "@agentxm/extension-content"
+ *
+ * enforceArchiveContentType("application/zip")
+ * ```
+ */
 export const enforceArchiveContentType = (
   contentType: string | undefined,
 ): Result.Result<void, IngestUnsupportedContentTypeError> => {

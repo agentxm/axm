@@ -1,6 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
 import { exactVersion, extensionName, handle } from "../test-helpers.js";
-import { validateDeclaredManifestAlignment } from "./manifest-policy.js";
+import { expectTypeOf } from "vitest";
+import { manifestSchemaForType, validateDeclaredManifestAlignment } from "../index.js";
+
+it("selects a manifest schema without losing the requested kind", () => {
+  const schema = manifestSchemaForType("skill");
+  expectTypeOf<typeof schema.Type.type>().toEqualTypeOf<"skill">();
+  expectTypeOf<"other">().not.toExtend<Parameters<typeof manifestSchemaForType>[0]>();
+});
 
 describe("validateDeclaredManifestAlignment", () => {
   it("fails on declared/manifest mismatch", () => {

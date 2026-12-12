@@ -10,18 +10,17 @@ import {
   ExtensionNameSchema,
   ExtensionTypeSchema,
   manifestFilenameForType,
-  type ExtensionName,
   type ExtensionType,
 } from "@agentxm/extension-model/unstable/extensions/common";
 import { HookManifestSchema } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
-import { HandleSchema, type Handle } from "@agentxm/extension-model/unstable/extensions/handle";
+import { HandleSchema } from "@agentxm/extension-model/unstable/extensions/handle";
 import { KnowledgeManifestSchema } from "@agentxm/extension-model/unstable/knowledge/manifest-schema";
 import { McpServerManifestSchema } from "@agentxm/extension-model/unstable/mcps/manifest-schema";
 import { PackManifestSchema } from "@agentxm/extension-model/unstable/packs/manifest-schema";
 import { RuleManifestSchema } from "@agentxm/extension-model/unstable/rules/manifest-schema";
 import { SkillManifestSchema } from "@agentxm/extension-model/unstable/skills/manifest-schema";
 import { SubagentManifestSchema } from "@agentxm/extension-model/unstable/subagents/manifest-schema";
-import { VersionSchema, type Version } from "@agentxm/extension-model/unstable/version-constraints";
+import { VersionSchema } from "@agentxm/extension-model/unstable/version-constraints";
 import type { ArchiveGuardrailError, ZipEntry } from "./archive-guardrails.js";
 
 export class ManifestError extends Data.TaggedError("ManifestError")<{
@@ -54,7 +53,7 @@ export const ManifestIdentitySchema = Schema.Struct({
 
 export type ManifestIdentity = Schema.Schema.Type<typeof ManifestIdentitySchema>;
 
-export const MANIFEST_SCHEMA_BY_TYPE = {
+const MANIFEST_SCHEMA_BY_TYPE = {
   skill: SkillManifestSchema,
   "mcp-server": McpServerManifestSchema,
   subagent: SubagentManifestSchema,
@@ -66,19 +65,22 @@ export const MANIFEST_SCHEMA_BY_TYPE = {
 
 export type ExtensionManifest = Schema.Schema.Type<(typeof MANIFEST_SCHEMA_BY_TYPE)[ExtensionType]>;
 
-export const manifestSchemaForType = (type: ExtensionType) => MANIFEST_SCHEMA_BY_TYPE[type];
+/**
+ * Select the schema for a supported extension kind, retaining its specific decoded type.
+ *
+ * @example
+ * ```ts
+ * import { manifestSchemaForType } from "@agentxm/extension-content"
+ *
+ * const skill = manifestSchemaForType("skill")
+ * ```
+ */
+export const manifestSchemaForType = <T extends ExtensionType>(type: T) => MANIFEST_SCHEMA_BY_TYPE[type];
 
 export interface ManifestResolutionInput {
   readonly type: ExtensionType;
   readonly entries: readonly ZipEntry[];
   readonly readEntry: (fileName: string) => Effect.Effect<Uint8Array, ArchiveGuardrailError>;
-}
-
-export interface DeclaredPublishIdentity {
-  readonly owner: Handle;
-  readonly type: ExtensionType;
-  readonly name: ExtensionName;
-  readonly version: Version;
 }
 
 export interface ResolvedManifest {
@@ -169,6 +171,18 @@ const classifyCompanionPackageManifestError = (
   return undefined;
 };
 
+/**
+ * Resolve the matching archive manifest. Read failures propagate and missing, ambiguous or
+ * invalid manifests fail with ManifestError.
+ *
+ * @example
+ * ```ts
+ * import { resolveManifest, type ValidatedArchive } from "@agentxm/extension-content"
+ *
+ * const resolveSkill = (archive: ValidatedArchive) =>
+ *   resolveManifest({ type: "skill", entries: archive.entries, readEntry: (file) => archive.readEntry(file) })
+ * ```
+ */
 export const resolveManifest = (
   input: ManifestResolutionInput,
 ): Effect.Effect<ResolvedManifest, ManifestError | ArchiveGuardrailError> =>
@@ -245,8 +259,20 @@ export const resolveManifest = (
     };
   });
 
+/**
+ * Compare the declared owner, type, name and version with the manifest and report mismatches
+ * as a failed Result.
+ *
+ * @example
+ * ```ts
+ * import { validateDeclaredManifestAlignment, type ManifestIdentity, type ResolvedManifest } from "@agentxm/extension-content"
+ *
+ * const compare = (requested: ManifestIdentity, actual: ResolvedManifest) =>
+ *   validateDeclaredManifestAlignment(requested, actual.identity)
+ * ```
+ */
 export const validateDeclaredManifestAlignment = (
-  declaredIdentity: DeclaredPublishIdentity,
+  declaredIdentity: ManifestIdentity,
   manifest: ManifestIdentity,
 ): Result.Result<void, ManifestError> => {
   const mismatches: string[] = [];

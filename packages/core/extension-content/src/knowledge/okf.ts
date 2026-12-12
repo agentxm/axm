@@ -426,7 +426,17 @@ const bundleEntries = (
     return files;
   });
 
-/** Collect a bundle's normalized entry inventory without following symbolic links. */
+/**
+ * Collect a bundle's normalized entry inventory without following symbolic links. Directory
+ * inspection can fail with a platform error.
+ *
+ * @example
+ * ```ts
+ * import { collectKnowledgeBundleEntries } from "@agentxm/extension-content/knowledge"
+ *
+ * collectKnowledgeBundleEntries("./guide/src")
+ * ```
+ */
 export const collectKnowledgeBundleEntries = (
   sourceRoot: string,
 ): Effect.Effect<
@@ -951,6 +961,13 @@ const isMarkdownPath = (relativePath: string): boolean =>
  * has no `guides.md`.
  *
  * @experimental This API is unstable and may change without notice.
+ *
+ * @example
+ * ```ts
+ * import { resolveKnowledgeLink } from "@agentxm/extension-content/knowledge"
+ *
+ * resolveKnowledgeLink("index.md", "review.md", new Set(["index.md", "review.md"]))
+ * ```
  */
 export const resolveKnowledgeLink = (
   sourcePath: string,
@@ -978,12 +995,25 @@ export const resolveKnowledgeLink = (
 
 /**
  * Inspect a canonical OKF 0.2 bundle. The root index requirement is an explicit
- * AgentXM profile constraint; upstream OKF permits a root without it.
+ * AgentXM profile constraint; upstream OKF permits a root without it. Reader failures and
+ * required services pass through unchanged.
+ *
+ * @example
+ * ```ts
+ * import { inspectKnowledgeEntries } from "@agentxm/extension-content/knowledge"
+ *
+ * import * as Effect from "effect/Effect"
+ * const body = "# Review"
+ * inspectKnowledgeEntries(
+ *   [{ relativePath: "index.md", type: "File", size: BigInt(body.length) }],
+ *   () => Effect.succeed(body)
+ * )
+ * ```
  */
-export const inspectKnowledgeEntries = <E>(
+export const inspectKnowledgeEntries = <E, R>(
   entries: ReadonlyArray<KnowledgeBundleEntry>,
-  readMarkdown: (relativePath: string) => Effect.Effect<string, E>,
-): Effect.Effect<KnowledgeInspection, E> =>
+  readMarkdown: (relativePath: string) => Effect.Effect<string, E, R>,
+): Effect.Effect<KnowledgeInspection, E, R> =>
   Effect.gen(function* () {
     const files = entries
       .filter((entry) => entry.type === "File" && entry.relativePath.toLowerCase().endsWith(".md"))
@@ -1632,6 +1662,17 @@ export const inspectKnowledgeEntries = <E>(
     };
   });
 
+/**
+ * Read and check a knowledge source tree. I/O failures propagate and conformance problems
+ * are reported as diagnostics.
+ *
+ * @example
+ * ```ts
+ * import { inspectKnowledgeBundle } from "@agentxm/extension-content/knowledge"
+ *
+ * inspectKnowledgeBundle("./guide/src")
+ * ```
+ */
 export const inspectKnowledgeBundle = (
   sourceRoot: string,
 ): Effect.Effect<KnowledgeInspection, PlatformError, FileSystem.FileSystem | Path.Path> =>

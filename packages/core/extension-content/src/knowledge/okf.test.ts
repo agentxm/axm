@@ -10,12 +10,22 @@ import {
   inspectKnowledgeEntries,
   resolveKnowledgeLink,
   type KnowledgeInspection,
-} from "./okf.js";
+} from "./index.js";
+import { expectTypeOf } from "vitest";
 
 const conceptById = (concepts: KnowledgeInspection["concepts"], id: string) =>
   concepts.find((concept) => concept.id === id);
 
 layer(NodeServices.layer, { excludeTestServices: true })("Open Knowledge Format bundles", (it) => {
+  it.effect("preserves the supplied reader’s file service and failures", () =>
+    Effect.gen(function* () {
+      const read = (file: string) =>
+        Effect.flatMap(FileSystem.FileSystem, (fs) => fs.readFileString(file));
+      const inspection = inspectKnowledgeEntries([], read);
+      expectTypeOf(inspection).toEqualTypeOf<Effect.Effect<KnowledgeInspection, PlatformError.PlatformError, FileSystem.FileSystem>>();
+      expect((yield* inspection).concepts).toHaveLength(0);
+    }),
+  );
   it.effect("inventories links without traversing their targets or reading link text", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

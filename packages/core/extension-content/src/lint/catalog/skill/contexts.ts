@@ -65,6 +65,13 @@ export interface InstalledSkillInfo {
  * — they have exactly one skill in play and no workspace.
  *
  * @experimental This API is unstable and may change without notice.
+ *
+ * @example
+ * ```ts
+ * import { buildSkillRuleContexts } from "@agentxm/extension-content/lint"
+ *
+ * buildSkillRuleContexts({ installedSkills: [] })
+ * ```
  */
 export const buildSkillRuleContexts = (input: {
   readonly installedSkills: ReadonlyArray<InstalledSkillInfo>;

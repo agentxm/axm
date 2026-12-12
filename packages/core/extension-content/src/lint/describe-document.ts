@@ -57,6 +57,13 @@ const basename = (file: string): string => {
  * (`axm.json`, as `issues-to-findings` passes) resolve.
  *
  * @experimental This API is unstable and may change without notice.
+ *
+ * @example
+ * ```ts
+ * import { describeSchemaDocument } from "@agentxm/extension-content/lint"
+ *
+ * describeSchemaDocument("skill.json")
+ * ```
  */
 export const describeSchemaDocument = (file: string): string =>
   documentLabels.get(basename(file)) ?? UNKNOWN_DOCUMENT_LABEL;

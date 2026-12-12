@@ -63,7 +63,17 @@ const readText = (
     return new TextDecoder().decode(bytes);
   });
 
-/** Validate the complete type-specific package after Registry-only filtering. */
+/**
+ * Validate the complete type-specific package after Registry-only filtering. Content and
+ * read errors become FilteredPackageError.
+ *
+ * @example
+ * ```ts
+ * import { validateFilteredPackage, type ValidateFilteredPackageArgs } from "@agentxm/extension-content"
+ *
+ * const check = (pkg: ValidateFilteredPackageArgs) => validateFilteredPackage(pkg)
+ * ```
+ */
 export const validateFilteredPackage = (
   args: ValidateFilteredPackageArgs,
 ): Effect.Effect<void, FilteredPackageError> =>

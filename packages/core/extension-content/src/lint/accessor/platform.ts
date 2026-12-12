@@ -60,6 +60,13 @@ type ResolveResult =
  * resolved against the process working directory.
  *
  * @experimental This API is unstable and may change without notice.
+ *
+ * @example
+ * ```ts
+ * import { makePlatformFileAccessor, type FileAccessorPlatform } from "@agentxm/extension-content/lint"
+ *
+ * const fromRoot = (platform: FileAccessorPlatform) => makePlatformFileAccessor(platform, "/project")
+ * ```
  */
 export const makePlatformFileAccessor = (
   platform: FileAccessorPlatform,

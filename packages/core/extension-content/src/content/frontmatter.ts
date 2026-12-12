@@ -130,7 +130,16 @@ const parsedDocument = (yaml: unknown, body: string): FrontmatterResult => ({
   body,
 });
 
-/** Parse a document synchronously, throwing a document-relative failure for malformed YAML. */
+/**
+ * Parse a document synchronously, throwing a document-relative failure for malformed YAML.
+ *
+ * @example
+ * ```ts
+ * import { parseFrontmatterSync } from "@agentxm/extension-content"
+ *
+ * parseFrontmatterSync("---\nname: review\ndescription: Review code.\n---\nStart here.")
+ * ```
+ */
 export const parseFrontmatterSync = (content: string): FrontmatterResult => {
   const bounds = findFrontmatterBoundaries(content);
   if (bounds === undefined) return parsedDocument(undefined, content);
@@ -139,7 +148,17 @@ export const parseFrontmatterSync = (content: string): FrontmatterResult => {
   return parsedDocument(parsed.value, content.slice(bounds.bodyStart));
 };
 
-/** Observe compatible YAML while retaining the caller's own document and failure contract. */
+/**
+ * Observe compatible YAML while retaining the caller's own document and failure contract.
+ * Malformed YAML fails with FrontmatterParseFailure.
+ *
+ * @example
+ * ```ts
+ * import { parseFrontmatterEffect } from "@agentxm/extension-content"
+ *
+ * parseFrontmatterEffect("---\nname: review\ndescription: Review code.\n---\nStart here.", "SKILL.md")
+ * ```
+ */
 export const parseFrontmatterEffect = (
   content: string,
   source?: string,

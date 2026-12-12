@@ -90,9 +90,9 @@ export {
   normalizePublishInput,
 } from "./packaging/input-normalization.js";
 export {
-  type DeclaredPublishIdentity,
+
   type ExtensionManifest,
-  MANIFEST_SCHEMA_BY_TYPE,
+
   ManifestError,
   type ManifestIdentity,
   ManifestIdentitySchema,

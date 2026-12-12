@@ -61,6 +61,13 @@ export interface VFTNode {
  * `..` escape above the root it was given.
  *
  * @experimental This API is unstable and may change without notice.
+ *
+ * @example
+ * ```ts
+ * import { makeVftFileAccessor } from "@agentxm/extension-content/lint"
+ *
+ * makeVftFileAccessor({ hasFile: () => false, getFile: () => undefined })
+ * ```
  */
 export const makeVftFileAccessor = (tree: VFTNode): ExtensionFileAccessor => {
   return {

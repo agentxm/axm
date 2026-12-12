@@ -66,6 +66,17 @@ const metadataOf = (frontmatter: unknown): ExtractedSkillMetadata => {
   };
 };
 
+/**
+ * Extract display metadata without enforcing authoring rules. Malformed YAML yields an empty
+ * record.
+ *
+ * @example
+ * ```ts
+ * import { extractSkillMetadata } from "@agentxm/extension-content"
+ *
+ * extractSkillMetadata("---\nname: review\ndescription: Review code.\n---\nStart here.")
+ * ```
+ */
 export const extractSkillMetadata = (content: string): ExtractedSkillMetadata => {
   try {
     return metadataOf(parseFrontmatterSync(content.replace(/^\uFEFF/, "")).frontmatter);
@@ -74,6 +85,17 @@ export const extractSkillMetadata = (content: string): ExtractedSkillMetadata =>
   }
 };
 
+/**
+ * Read display metadata through the configured syntax observer. Unreadable metadata yields
+ * an empty record.
+ *
+ * @example
+ * ```ts
+ * import { readSkillMetadata } from "@agentxm/extension-content"
+ *
+ * readSkillMetadata("---\nname: review\ndescription: Review code.\n---\nStart here.", "SKILL.md")
+ * ```
+ */
 export const readSkillMetadata = (content: string, source?: string) =>
   parseFrontmatterEffect(content.replace(/^\uFEFF/, ""), source).pipe(
     Effect.match({
@@ -86,6 +108,13 @@ export const readSkillMetadata = (content: string, source?: string) =>
  * Choose a native directory component without changing the skill declaration.
  * The fallback is the caller's already validated source/package identity, never
  * the physical content directory (which may be named src in an AXM envelope).
+ *
+ * @example
+ * ```ts
+ * import { skillDirectoryName } from "@agentxm/extension-content"
+ *
+ * skillDirectoryName("review", "code-review")
+ * ```
  */
 export const skillDirectoryName = (declaredName: string | undefined, fallback: string): string => {
   const reserved = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu;
@@ -107,7 +136,17 @@ export const skillDirectoryName = (declaredName: string | undefined, fallback: s
   return declaredName;
 };
 
-/** Validate parsed YAML against the pinned Agent Skills metadata contract. */
+/**
+ * Validate parsed YAML against the pinned Agent Skills metadata contract. Invalid data
+ * returns a list of errors.
+ *
+ * @example
+ * ```ts
+ * import { validateSkillFrontmatter } from "@agentxm/extension-content"
+ *
+ * validateSkillFrontmatter({ name: "review", description: "Review code." }, "review")
+ * ```
+ */
 export const validateSkillFrontmatter = (
   input: unknown,
   expectedDirectoryName?: string,
@@ -247,6 +286,16 @@ const skillFromFrontmatter = (
   });
 };
 
+/**
+ * Parse and validate a skill. Missing, malformed or nonconforming metadata yields None.
+ *
+ * @example
+ * ```ts
+ * import { parseSkillMd } from "@agentxm/extension-content"
+ *
+ * parseSkillMd("---\nname: review\ndescription: Review code.\n---\nStart here.", "review")
+ * ```
+ */
 export const parseSkillMd = (
   content: string,
   expectedDirectoryName?: string,
@@ -258,6 +307,17 @@ export const parseSkillMd = (
   }
 };
 
+/**
+ * Read a skill through the syntax observer. Invalid YAML or a failed metadata check yields
+ * None.
+ *
+ * @example
+ * ```ts
+ * import { readSkillMd } from "@agentxm/extension-content"
+ *
+ * readSkillMd("---\nname: review\ndescription: Review code.\n---\nStart here.", "review", "SKILL.md")
+ * ```
+ */
 export const readSkillMd = (content: string, expectedDirectoryName?: string, source?: string) =>
   parseFrontmatterEffect(content, source).pipe(
     Effect.match({

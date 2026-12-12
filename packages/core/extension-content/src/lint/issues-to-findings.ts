@@ -38,6 +38,14 @@ import type { AdvisoryFinding, Severity } from "./rule.js";
  * @param issue     - Root `Issue` produced by `Schema.decodeUnknown*`.
  *
  * @experimental This API is unstable and may change without notice.
+ *
+ * @example
+ * ```ts
+ * import { issuesToFindings } from "@agentxm/extension-content/lint"
+ *
+ * import type * as SchemaIssue from "effect/SchemaIssue"
+ * const explain = (issue: SchemaIssue.Issue) => issuesToFindings("skill/schema", "error", "skill.json", issue)
+ * ```
  */
 export const issuesToFindings = (
   ruleId: string,

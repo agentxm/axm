@@ -13,7 +13,6 @@
  * @packageDocumentation
  */
 
-import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Predicate from "effect/Predicate";
@@ -42,6 +41,14 @@ import { isManifestJsonParseFailure, manifestJsonParseFailureToFinding } from ".
  * @param input    - Raw decoded JSON value to check (typically `subject.*Json`).
  *
  * @experimental This API is unstable and may change without notice.
+ *
+ * @example
+ * ```ts
+ * import { schemaDecodeFindings } from "@agentxm/extension-content/lint"
+ *
+ * import * as Schema from "effect/Schema"
+ * schemaDecodeFindings("skill/name", "error", "skill.json", Schema.NonEmptyString, "")
+ * ```
  */
 export const schemaDecodeFindings = <A, I>(
   ruleId: string,
@@ -49,21 +56,21 @@ export const schemaDecodeFindings = <A, I>(
   file: string,
   schema: Schema.Codec<A, I>,
   input: unknown,
-): Effect.Effect<ReadonlyArray<AdvisoryFinding>> => {
+): ReadonlyArray<AdvisoryFinding> => {
   if (input === undefined) {
-    return Effect.succeed([]);
+    return [];
   }
   if (isManifestJsonParseFailure(input)) {
-    return Effect.succeed([manifestJsonParseFailureToFinding(ruleId, severity, file, input)]);
+    return [manifestJsonParseFailureToFinding(ruleId, severity, file, input)];
   }
   const result = Schema.decodeUnknownResult(schema)(input, {
     onExcessProperty: "ignore",
     errors: "all",
   });
   if (Result.isSuccess(result)) {
-    return Effect.succeed([]);
+    return [];
   }
-  return Effect.succeed(issuesToFindings(ruleId, severity, file, result.failure.issue));
+  return issuesToFindings(ruleId, severity, file, result.failure.issue);
 };
 
 // -----------------------------------------------------------------------------

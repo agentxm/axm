@@ -114,7 +114,14 @@ const findEocdOffset = (
  * Read a single-disk ZIP v1 central directory and verify each entry's local
  * header against it, so every reader of the returned entries sees the same
  * names, methods and data ranges. Multi-disk, ZIP64 and encrypted archives are
- * rejected.
+ * rejected. Malformed archives fail with ArchiveGuardrailError.
+ *
+ * @example
+ * ```ts
+ * import { parseZipCentralDirectory } from "@agentxm/extension-content"
+ *
+ * const names = (zip: Uint8Array) => parseZipCentralDirectory(zip)
+ * ```
  */
 export const parseZipCentralDirectory = (
   buf: Uint8Array,
@@ -266,6 +273,17 @@ export const parseZipCentralDirectory = (
 
 const INFLATE_CHUNK_SIZE = 16 * 1024;
 
+/**
+ * Read a member using its central directory record from the same archive. Invalid or
+ * unsupported member data fails with ArchiveGuardrailError.
+ *
+ * @example
+ * ```ts
+ * import { defaultReadEntry, type ZipEntry } from "@agentxm/extension-content"
+ *
+ * const read = (archive: Uint8Array, entry: ZipEntry) => defaultReadEntry(archive, entry)
+ * ```
+ */
 export const defaultReadEntry = (
   archiveBytes: Uint8Array,
   entry: ZipEntry,
@@ -621,7 +639,16 @@ const FORBIDDEN_SEGMENTS = new Set(["node_modules", ".git"]);
  *
  * `.env*` matches the basename exactly (`.env`) or by dotted prefix
  * (`.env.local`, `.env.production`, and also `.env.example`), so sibling names
- * like `.envrc` and `environment.md` are unaffected.
+ * like `.envrc` and `environment.md` are unaffected. Fails with ArchiveGuardrailError on a
+ * forbidden entry.
+ *
+ * @example
+ * ```ts
+ * import { checkForbiddenSourceEntries, parseZipCentralDirectory } from "@agentxm/extension-content"
+ *
+ * import * as Effect from "effect/Effect"
+ * const check = (zip: Uint8Array) => Effect.flatMap(parseZipCentralDirectory(zip), checkForbiddenSourceEntries)
+ * ```
  */
 export const checkForbiddenSourceEntries = (
   entries: readonly ZipEntry[],
@@ -736,4 +763,15 @@ export class ValidatedArchive {
   }
 }
 
+/**
+ * Check a ZIP or recheck a validated archive against the requested limits. Reject unsafe
+ * archives with ArchiveGuardrailError.
+ *
+ * @example
+ * ```ts
+ * import { validateArchive } from "@agentxm/extension-content"
+ *
+ * const admit = (zip: Uint8Array) => validateArchive(zip)
+ * ```
+ */
 export const validateArchive = ValidatedArchive.validate;

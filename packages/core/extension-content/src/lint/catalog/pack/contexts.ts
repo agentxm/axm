@@ -55,6 +55,13 @@ export interface InstalledPackInfo {
  * — they have exactly one pack in play and no workspace.
  *
  * @experimental This API is unstable and may change without notice.
+ *
+ * @example
+ * ```ts
+ * import { buildPackRuleContexts } from "@agentxm/extension-content/lint"
+ *
+ * buildPackRuleContexts({ installedPacks: [] })
+ * ```
  */
 export const buildPackRuleContexts = (input: {
   readonly installedPacks: ReadonlyArray<InstalledPackInfo>;

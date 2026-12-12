@@ -29,6 +29,13 @@ import type { FindingLocation } from "./rule.js";
  * @param location    - Accessor-relative or absolute file + optional coordinates.
  *
  * @experimental This API is unstable and may change without notice.
+ *
+ * @example
+ * ```ts
+ * import { composePath } from "@agentxm/extension-content/lint"
+ *
+ * composePath("project", { file: "skill.json", line: 2 })
+ * ```
  */
 export const composePath = (displayRoot: string, location: FindingLocation | undefined): string => {
   const locationFile = location?.file ?? "";

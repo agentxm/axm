@@ -34,6 +34,16 @@ const normalizeTokenSource = (value: string): string =>
       .replace(/(\p{N})(\p{L})/gu, "$1 $2"),
   );
 
+/**
+ * Split normalized text at word and code boundaries. Text without terms yields no tokens.
+ *
+ * @example
+ * ```ts
+ * import { tokenizeKnowledgeSearchText } from "@agentxm/extension-content/knowledge"
+ *
+ * tokenizeKnowledgeSearchText("readFile") // ["read", "file"]
+ * ```
+ */
 export const tokenizeKnowledgeSearchText = (value: string): ReadonlyArray<string> =>
   normalizeTokenSource(value).match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
 
@@ -75,6 +85,16 @@ const addOrdinaryTerms = (clauses: KnowledgeSearchClause[], value: string): void
 const startsWithLiteralOperator = (input: string, index: number): boolean =>
   input.slice(index, index + "literal:".length).toLowerCase() === "literal:";
 
+/**
+ * Parse terms, phrases and literal matches. Invalid syntax returns a diagnostic.
+ *
+ * @example
+ * ```ts
+ * import { parseKnowledgeSearchQuery } from "@agentxm/extension-content/knowledge"
+ *
+ * parseKnowledgeSearchQuery('review "merge queue" literal:HEAD')
+ * ```
+ */
 export const parseKnowledgeSearchQuery = (input: string): KnowledgeSearchQueryParseResult => {
   const clauses: KnowledgeSearchClause[] = [];
   let index = 0;

@@ -1,6 +1,4 @@
 import * as Effect from "effect/Effect";
-import type { ExtensionName, ExtensionType } from "@agentxm/extension-model/unstable/extensions";
-import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import {
   ArchiveGuardrailError,
   type ArchiveGuardrailLimits,
@@ -16,19 +14,12 @@ import {
 } from "./ingest-limits.js";
 import {
   type ManifestError,
+  type ManifestIdentity,
   type ResolvedManifest,
   resolveManifest,
   validateDeclaredManifestAlignment,
 } from "./manifest-policy.js";
-import type { Version } from "@agentxm/extension-model/unstable/version-constraints";
 import { FilteredPackageError, validateFilteredPackage } from "./filtered-package-validation.js";
-
-interface DeclaredPublishIdentity {
-  readonly owner: Handle;
-  readonly type: ExtensionType;
-  readonly name: ExtensionName;
-  readonly version: Version;
-}
 
 export interface PublishArchiveInput {
   readonly content: Uint8Array | ValidatedArchive;
@@ -37,7 +28,7 @@ export interface PublishArchiveInput {
 }
 
 export interface NormalizePublishInputArgs {
-  readonly declaredIdentity: DeclaredPublishIdentity;
+  readonly declaredIdentity: ManifestIdentity;
   readonly archive: PublishArchiveInput;
   readonly digestHeader?: string;
   readonly readEntry?: (
@@ -47,11 +38,7 @@ export interface NormalizePublishInputArgs {
   readonly guardrailLimits?: ArchiveGuardrailLimits;
 }
 
-export interface PublishInput {
-  readonly owner: Handle;
-  readonly type: ExtensionType;
-  readonly name: ExtensionName;
-  readonly version: Version;
+export interface PublishInput extends ManifestIdentity {
   readonly archive: ValidatedArchive;
   readonly archiveContentType: string;
   readonly manifest: ResolvedManifest;
@@ -59,6 +46,18 @@ export interface PublishInput {
   readonly digestHeader?: string;
 }
 
+/**
+ * Validate a publication against its declared identity. Size, media type, archive, manifest
+ * and package failures remain distinct.
+ *
+ * @example
+ * ```ts
+ * import { normalizePublishInput, type ManifestIdentity } from "@agentxm/extension-content"
+ *
+ * const prepare = (declaredIdentity: ManifestIdentity, content: Uint8Array) =>
+ *   normalizePublishInput({ declaredIdentity, archive: { content, archiveContentType: "application/zip" } })
+ * ```
+ */
 export const normalizePublishInput = (
   args: NormalizePublishInputArgs,
 ): Effect.Effect<

@@ -102,6 +102,19 @@ export interface ManifestEnvelopeRules<C> {
  * `<ns>/manifest-present` already skips.
  *
  * @experimental This API is unstable and may change without notice.
+ *
+ * @example
+ * ```ts
+ * import { makeManifestEnvelopeRules, type SkillRuleContext } from "@agentxm/extension-content/lint"
+ *
+ * import { SkillManifestSchema } from "@agentxm/extension-model/unstable/skills/manifest-schema"
+ * makeManifestEnvelopeRules({
+ *   namespace: "skill", manifestFile: "skill.json", schema: SkillManifestSchema,
+ *   manifestJson: (context: SkillRuleContext) => context.subject.skillJson,
+ *   presentDescription: "Check the manifest.", presentMissingMessage: "Missing skill.json",
+ *   schemaDescription: "Validate skill.json."
+ * })
+ * ```
  */
 export const makeManifestEnvelopeRules = <C extends { readonly files: ManifestFileAccessor }, A, I>(
   options: ManifestEnvelopeOptions<C, A, I>,
@@ -130,13 +143,13 @@ export const makeManifestEnvelopeRules = <C extends { readonly files: ManifestFi
       kind: "advisory",
       severity: "error",
       check: (context) =>
-        schemaDecodeFindings(
+        Effect.succeed(schemaDecodeFindings(
           schemaValidRuleId,
           "error",
           options.manifestFile,
           options.schema,
           manifestJson(context),
-        ),
+        )),
     },
     manifestKeysRecognized: {
       id: keysRecognizedRuleId,
@@ -171,6 +184,13 @@ export const makeManifestEnvelopeRules = <C extends { readonly files: ManifestFi
  * The envelope rules in canonical catalog order.
  *
  * @experimental This API is unstable and may change without notice.
+ *
+ * @example
+ * ```ts
+ * import { orderedEnvelopeRules, type ManifestEnvelopeRules, type SkillRuleContext } from "@agentxm/extension-content/lint"
+ *
+ * const inOrder = (rules: ManifestEnvelopeRules<SkillRuleContext>) => orderedEnvelopeRules(rules)
+ * ```
  */
 export const orderedEnvelopeRules = <C>(
   rules: ManifestEnvelopeRules<C>,

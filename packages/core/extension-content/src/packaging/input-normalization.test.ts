@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import { exactVersion, extensionName, handle } from "../test-helpers.js";
 import {
   normalizePublishInput,
-  type DeclaredPublishIdentity,
+  type ManifestIdentity,
   ArchiveGuardrailError,
   defaultReadEntry,
   parseZipCentralDirectory,
@@ -12,8 +12,8 @@ import {
 import { buildZip, textContent } from "./test-zip-helpers.js";
 
 const makeDeclaredIdentity = (
-  overrides?: Partial<DeclaredPublishIdentity>,
-): DeclaredPublishIdentity => ({
+  overrides?: Partial<ManifestIdentity>,
+): ManifestIdentity => ({
   owner: handle("@acme"),
   type: "skill",
   name: extensionName("code-review"),

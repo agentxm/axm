@@ -40,7 +40,7 @@ interface ReadManifestOptions {
    * The manifest file's text as the caller has just read it, decoded in place
    * of reading the file again.
    */
-  readonly text?: string;
+  readonly text?: string | undefined;
   /**
    * Read the manifest file's bytes, hand them to this callback, and decode
    * the text from them exactly as `readFileString` would.
@@ -205,7 +205,15 @@ const decodeManifestText = <T extends ExtensionType>(
 
 /**
  * Read and validate a manifest, also returning the text it read: `Some`
- * whenever the read succeeded, even when the text fails to decode.
+ * whenever the read succeeded, even when the text fails to decode. Read and decode failures
+ * remain in the returned Result.
+ *
+ * @example
+ * ```ts
+ * import { readExtensionManifestCapture } from "@agentxm/extension-content"
+ *
+ * readExtensionManifestCapture("./review", "skill")
+ * ```
  */
 export const readExtensionManifestCapture = <T extends ExtensionType>(
   directory: string,
@@ -240,6 +248,17 @@ export const readExtensionManifestCapture = <T extends ExtensionType>(
     return { result, text: Option.some(content.success) };
   });
 
+/**
+ * Read the named kind from a package directory. I/O and decoding errors fail with
+ * ManifestError.
+ *
+ * @example
+ * ```ts
+ * import { readExtensionManifest } from "@agentxm/extension-content"
+ *
+ * readExtensionManifest("./review", "skill")
+ * ```
+ */
 export const readExtensionManifest = <T extends ExtensionType>(
   directory: string,
   type: T,

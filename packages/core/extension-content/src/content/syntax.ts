@@ -23,6 +23,17 @@ export const CurrentContentSyntax = Context.Reference<{
 const parseJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 type JsonParse = Effect.Effect<unknown, Schema.SchemaError>;
 
+/**
+ * Parse manifest JSON through the active syntax observer. Invalid JSON fails with a schema
+ * error.
+ *
+ * @example
+ * ```ts
+ * import { readManifestJsonSyntax } from "@agentxm/extension-content"
+ *
+ * readManifestJsonSyntax('{"type":"skill"}', "skill.json")
+ * ```
+ */
 export const readManifestJsonSyntax = (
   text: string,
   source?: string,

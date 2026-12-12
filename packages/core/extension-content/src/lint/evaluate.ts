@@ -83,9 +83,18 @@ const withSeverity = (finding: LintFinding, severity: Severity): LintFinding => 
  *
  * Rules are evaluated in catalog order; contexts are evaluated in caller
  * order. Rule-context invocation is sequential within a single
- * `evaluateContexts` call so tests can observe deterministic ordering.
+ * `evaluateContexts` call so tests can observe deterministic ordering. Rule errors propagate
+ * through the effect.
  *
  * @experimental This API is unstable and may change without notice.
+ *
+ * @example
+ * ```ts
+ * import { evaluateContexts, skillRules, buildSkillRuleContexts, platformCanonicalLintConfig } from "@agentxm/extension-content/lint"
+ *
+ * const contexts = buildSkillRuleContexts({ installedSkills: [] })
+ * evaluateContexts(skillRules, contexts, platformCanonicalLintConfig)
+ * ```
  */
 export const evaluateContexts = <C, E>(
   rules: ReadonlyArray<LintRule<C, E>>,

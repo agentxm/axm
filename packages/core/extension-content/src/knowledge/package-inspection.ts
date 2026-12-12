@@ -26,17 +26,27 @@ interface KnowledgePackageReadOptions {
    * The manifest text the caller has just read from exactly the manifest
    * path, decoded in place of reading the file again.
    */
-  readonly manifestText?: string;
+  readonly manifestText?: string | undefined;
 }
 
-/** Read and decode one Knowledge package manifest without inspecting its bundle body. */
+/**
+ * Read and decode one Knowledge package manifest without inspecting its bundle body. Invalid
+ * or unreadable manifests fail with ManifestError.
+ *
+ * @example
+ * ```ts
+ * import { readKnowledgePackageManifest } from "@agentxm/extension-content/knowledge"
+ *
+ * readKnowledgePackageManifest("./guide")
+ * ```
+ */
 export const readKnowledgePackageManifest = Effect.fnUntraced(function* (
   packageRoot: string,
   options?: KnowledgePackageReadOptions,
 ) {
   const path = yield* Path.Path;
   const { manifest } = yield* readExtensionManifest(packageRoot, "knowledge", {
-    ...(options?.manifestText === undefined ? {} : { text: options.manifestText }),
+    text: options?.manifestText,
   });
   const sourceRoot = path.join(packageRoot, KNOWLEDGE_SOURCE_DIR);
   return { sourceRoot, manifest };
@@ -44,7 +54,16 @@ export const readKnowledgePackageManifest = Effect.fnUntraced(function* (
 
 /**
  * Inspect one complete Knowledge package whose manifest the caller already
- * decoded from `packageRoot`, including manifest-level profile diagnostics.
+ * decoded from `packageRoot`, including manifest-level profile diagnostics. Bundle I/O
+ * failures propagate.
+ *
+ * @example
+ * ```ts
+ * import { inspectKnowledgePackageWithManifest } from "@agentxm/extension-content/knowledge"
+ *
+ * import type { KnowledgeManifest } from "@agentxm/extension-model/unstable/knowledge/manifest-schema"
+ * const inspect = (manifest: KnowledgeManifest) => inspectKnowledgePackageWithManifest("./guide", manifest)
+ * ```
  */
 export const inspectKnowledgePackageWithManifest = Effect.fnUntraced(function* (
   packageRoot: string,
@@ -56,7 +75,18 @@ export const inspectKnowledgePackageWithManifest = Effect.fnUntraced(function* (
   return describeKnowledgePackage(sourceRoot, manifest, inspected);
 });
 
-/** Apply manifest-level diagnostics to an independently observed bundle body. */
+/**
+ * Apply manifest-level diagnostics to an independently observed bundle body.
+ *
+ * @example
+ * ```ts
+ * import { describeKnowledgePackage, type KnowledgeInspection } from "@agentxm/extension-content/knowledge"
+ *
+ * import type { KnowledgeManifest } from "@agentxm/extension-model/unstable/knowledge/manifest-schema"
+ * const describe = (manifest: KnowledgeManifest, inspection: KnowledgeInspection) =>
+ *   describeKnowledgePackage("guide/src", manifest, inspection)
+ * ```
+ */
 export const describeKnowledgePackage = (
   sourceRoot: string,
   manifest: KnowledgeManifest,
@@ -72,7 +102,17 @@ export const describeKnowledgePackage = (
   return { name: manifest.name, sourceRoot, manifest, inspection };
 };
 
-/** Inspect one complete Knowledge package, including manifest-level profile diagnostics. */
+/**
+ * Inspect one complete Knowledge package, including manifest-level profile diagnostics.
+ * Manifest errors and filesystem failures propagate.
+ *
+ * @example
+ * ```ts
+ * import { inspectKnowledgePackage } from "@agentxm/extension-content/knowledge"
+ *
+ * inspectKnowledgePackage("./guide")
+ * ```
+ */
 export const inspectKnowledgePackage = Effect.fnUntraced(function* (
   packageRoot: string,
   options?: KnowledgePackageReadOptions,

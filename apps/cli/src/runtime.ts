@@ -558,10 +558,7 @@ export const withWorkspace =
         ...configured,
         projectRoot: configured.projectRoot ?? executionDirectory.path,
       } satisfies Omit<WorkspaceStateOptions, "builtInSources">;
-      const scopedRoutes = Option.match(yield* Effect.serviceOption(ScopedRoutes), {
-        onNone: (): ReadonlySet<string> => new Set(),
-        onSome: ({ routes }) => routes,
-      });
+      const scopedRoutes = yield* ScopedRoutes;
       // Naming the channel keeps the emitted declaration on the alias rather
       // than on every workspace failure it spans.
       const scopedFailure = (error: ExpectedCliError): ExpectedCliError =>

@@ -43,26 +43,17 @@ export const withParameterRange =
       Param.annotate(ParameterRange, { min, max }),
     );
 
-export const ParameterRecordsAnnotation = ServiceMap.Reference<
-  ReadonlyArray<{ readonly kind: Param.ParamKind; readonly parameter: ParameterRecord }>
->("axm/help-parameters", { defaultValue: () => [] });
+/** Only the command whose help is being displayed needs its parameter details. */
+export const HelpParameters = ServiceMap.Reference<
+  () => Pick<CommandSpec.Spec, "flags" | "arguments">
+>("axm/help-parameters", { defaultValue: () => () => ({ flags: [], arguments: [] }) });
+
+export const commandSpecAt = (root: Command.Command.Any, path: ReadonlyArray<string>) =>
+  CommandSpec.resolve(root, [root.name, ...path], { builtIns: [] });
 
 /** Resolve the local surface only. Inherited and built-in flags belong to the enclosing command. */
 export const commandSpec = (command: Command.Command.Any) =>
-  Option.getOrThrow(CommandSpec.resolve(command, [command.name], { builtIns: [] }));
-
-export const withParameterRecords = <Name extends string, Input, ContextInput, E, R>(
-  self: Command.Command<Name, Input, ContextInput, E, R>,
-) => {
-  const spec = commandSpec(self);
-  return Command.annotate(self, ParameterRecordsAnnotation, [
-    ...spec.flags.map((flag) => ({ kind: "flag" as const, parameter: toParameterReference(flag) })),
-    ...spec.arguments.map((arg) => ({
-      kind: "argument" as const,
-      parameter: toParameterReference(arg),
-    })),
-  ]);
-};
+  Option.getOrThrow(commandSpecAt(command, []));
 
 const largeChoiceReference = (name: string): string => {
   switch (name) {

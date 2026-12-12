@@ -311,10 +311,7 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
 
       // Follow-up commands address the scope that was set up, where their route
       // takes one; the running command tree says which routes do.
-      const scopedRoutes = Option.match(yield* Effect.serviceOption(ScopedRoutes), {
-        onNone: (): ReadonlySet<string> => new Set(),
-        onSome: ({ routes }) => routes,
-      });
+      const scopedRoutes = yield* ScopedRoutes;
       const followUp = suggestionsForScope(
         setupSuggestions({
           status: result.status,

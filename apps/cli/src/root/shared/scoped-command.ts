@@ -26,53 +26,45 @@ import { isWorkspaceFailure } from "../../app-error/failure-catalog.js";
 import { type WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import { AppError, makeAppError } from "../../app-error/index.js";
 import { toAppError } from "../../app-error/conversions.js";
-import { commandFlagNames } from "../../cli-reference.js";
+import { commandSpecAt } from "../../cli-parameters.js";
 
-/**
- * The registered routes whose flags include `--scope`, each as its words after
- * `axm` joined by one space (`"skills list"`), read once from the command tree.
- */
-export class ScopedRoutes extends ServiceMap.Service<
-  ScopedRoutes,
-  { readonly routes: ReadonlySet<string> }
->()("axm.sh/cli/root/shared/ScopedRoutes") {}
+export type AcceptsScope = (path: ReadonlyArray<string>) => boolean;
+export const NO_SCOPED_ROUTES: AcceptsScope = () => false;
 
-export const scopedRoutesOf = (root: CliCommand.Command.Any): ReadonlySet<string> => {
-  const routes = new Set<string>();
-  const walk = (command: CliCommand.Command.Any, path: ReadonlyArray<string>): void => {
-    if (commandFlagNames(command).includes("scope")) routes.add(path.join(" "));
-    for (const group of command.subcommands) {
-      for (const child of group.commands) walk(child, [...path, child.name]);
-    }
-  };
-  walk(root, []);
-  return routes;
-};
+export const ScopedRoutes = ServiceMap.Reference<AcceptsScope>(
+  "axm.sh/cli/root/shared/ScopedRoutes",
+  { defaultValue: () => NO_SCOPED_ROUTES },
+);
 
-export const ScopedRoutesLive = (root: CliCommand.Command.Any): Layer.Layer<ScopedRoutes> =>
-  Layer.succeed(ScopedRoutes, { routes: scopedRoutesOf(root) });
+/** Ask the parser only about the route a user-scope suggestion would address. */
+export const scopedRoutesOf =
+  (root: CliCommand.Command.Any): AcceptsScope =>
+  (path) =>
+    Option.exists(commandSpecAt(root, path), (spec) =>
+      spec.flags.some((flag) => flag.scope._tag === "Local" && flag.name === "scope"),
+    );
 
-/** No route takes `--scope`: the answer where no command tree is in context. */
-export const NO_SCOPED_ROUTES: ReadonlySet<string> = new Set();
+export const ScopedRoutesLive = (root: CliCommand.Command.Any) =>
+  Layer.succeed(ScopedRoutes, scopedRoutesOf(root));
 
 /** Scope is an option on a known route, never a substring in a shell command. */
 export const commandForScope = (
   invocation: CommandInvocation,
   scope: WorkspaceScope,
-  routes: ReadonlySet<string>,
+  acceptsScope: AcceptsScope,
 ): CommandInvocation =>
   scope === "user" &&
-  routes.has(invocation.command.join(" ")) &&
   !invocation.arguments.some(
     (argument) => argument._tag !== "Positional" && argument.flag === "--scope",
-  )
+  ) &&
+  acceptsScope(invocation.command)
     ? withInvocationOption(invocation, "--scope", publicRecoveryValue("user"))
     : invocation;
 
 export const suggestionsForScope = (
   suggestions: ReadonlyArray<FailureSuggestedAction>,
   scope: WorkspaceScope,
-  routes: ReadonlySet<string>,
+  routes: AcceptsScope,
 ): ReadonlyArray<SuggestedAction> =>
   suggestions.map((suggestion) =>
     renderSuggestedAction(
@@ -84,7 +76,7 @@ export const suggestionsForScope = (
 
 export interface WorkspaceScoping {
   readonly scope: WorkspaceScope;
-  readonly routes: ReadonlySet<string>;
+  readonly routes: AcceptsScope;
 }
 
 /**
@@ -95,13 +87,9 @@ export interface WorkspaceScoping {
  */
 export const currentWorkspaceScoping: Effect.Effect<WorkspaceScoping> = Effect.gen(function* () {
   const location = yield* Effect.serviceOption(WorkspaceLocation);
-  const scoped = yield* Effect.serviceOption(ScopedRoutes);
   return {
     scope: Option.match(location, { onNone: () => "project", onSome: ({ scope }) => scope }),
-    routes: Option.match(scoped, {
-      onNone: () => NO_SCOPED_ROUTES,
-      onSome: ({ routes }) => routes,
-    }),
+    routes: yield* ScopedRoutes,
   };
 });
 
@@ -126,7 +114,7 @@ export const suggestionsForCurrentWorkspace = (
 export const failureForWorkspaceScope = <E>(
   error: E,
   scope: WorkspaceScope,
-  routes: ReadonlySet<string>,
+  routes: AcceptsScope,
 ): E | AppError => {
   const envelope =
     error instanceof AppError ? error : isWorkspaceFailure(error) ? toAppError(error) : undefined;

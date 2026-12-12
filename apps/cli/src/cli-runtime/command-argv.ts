@@ -1,4 +1,4 @@
-import { withParameterRecords } from "../cli-parameters.js";
+import { HelpParameters, commandSpec } from "../cli-parameters.js";
 import * as ServiceMap from "effect/Context";
 import { Command, Param } from "effect/cli";
 
@@ -44,7 +44,7 @@ export const withArgvTracking =
     Command.provideSync(CommandArgv, (input: Input) => ({
       value: input,
       paramKinds: extractParamKinds(config),
-    }))(self).pipe(withParameterRecords);
+    }))(self).pipe(Command.annotate(HelpParameters, () => commandSpec(self)));
 
 // ---------------------------------------------------------------------------
 // Serialization

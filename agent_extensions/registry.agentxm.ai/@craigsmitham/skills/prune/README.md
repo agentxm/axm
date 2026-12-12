@@ -1,102 +1,81 @@
 # prune
 
-Prune a codebase or a specified part by removing unnecessary elements and their associated maintenance burden.
+Reduce what a team needs to maintain and operate.
 
-Use this skill when obsolete, unused, redundant, or superseded elements have
-accumulated. The concise [skill](src/SKILL.md) defines purposeful contraction
-and the integrity of what remains, leaving the method to the caller and model.
+Use `$prune` to find and remove code, configuration, and dependencies that
+have outlived their purpose. The [skill](src/SKILL.md) checks who still
+depends on each candidate before removing it. It then verifies that
+supported uses still work and shows which upkeep disappeared. Retiring a
+supported capability requires your authorization.
 
-## Usage
+## Prune or simplify?
 
-Invoke this skill directly during maintenance. Automatic model invocation is
-disabled through the supported native settings.
+Both skills can delete code. Choose by the work you want to eliminate.
+Suppose a nightly import uses a new parser, but operators still use the old
+one to replay failed rows. Both paths validate customer IDs.
 
-Name the scope and any relevant limits on what must remain supported. For example:
+- **Prune** asks whether you can stop maintaining the old parser. Keep it
+  if the replacement turns customer ID `007` into `7` during replay.
+- **Simplify** asks how to make the next validation change easier. If the
+  same rule applies to both paths, they could share it while keeping
+  separate error handling.
 
-An opportunity question requests findings and recommendations without edits:
+## Install
 
-```text
-What could we safely $prune from the legacy import area of our app?
+```sh
+axm install @craigsmitham/skills/prune
 ```
 
-A direct change request asks for implementation and verification:
+This skill works on its own. The [software maintenance pack](https://github.com/craigsmitham/agent-extensions/tree/main/packs/software-maintenance)
+adds six other skills, including `simplify`, and a standing rule for everyday
+design decisions.
+
+## Try it
+
+Invoke the skill directly. Ask for opportunities to get recommendations
+and tradeoffs without edits.
 
 ```text
-$prune this codebase while preserving all supported capabilities
-$prune src/importers/ after the completed retirement of the legacy format
-$prune obsolete build and release configuration
+What could we safely $prune from the importer?
 ```
 
-## Philosophy
+Expect the skill to flag the replay procedure in the runbook, even if no
+code calls the old parser. Keep the parser until operators can recover
+the right record for `007` and have switched to the new procedure.
 
-Pruning reduces the software and supporting machinery that must be understood,
-maintained, and operated. Its value is a coherent remaining system with less
-maintenance burden. Line count alone is an inadequate measure: compressing code
-or moving complexity elsewhere can leave the same obligations and costs.
+Once the migration is complete, request a change to have the skill
+implement and verify it.
 
-An element is expendable in relation to intended purpose and live obligations.
-Low usage, age, or an absence of local references does not establish that it is
-unnecessary. External consumers, recovery paths, compatibility commitments, and
-infrequent supported cases can still depend on it. Removal of an element must
-preserve any obligation that remains live.
+```text
+$prune the old parser now that replay has migrated to the new one
+```
 
-Removing unnecessary implementation can preserve existing behavior. Retiring a
-capability changes what the system promises to support; the user's intent and
-remaining obligations determine whether that contraction is in scope. A broad
-request to prune does not by itself establish that a supported capability may
-be retired.
+Expect the skill to remove the parser and any dependencies, flags, and
+fixtures used only by that parser. It should keep the test that protects
+leading zeros and show how it verified both nightly imports and replay.
 
-Removal can also make associated dependencies, configuration, tests,
-documentation, and delivery machinery unnecessary. Those elements belong in the
-same consideration when their sole purpose has ended. Shared support remains
-necessary wherever retained capabilities still require it.
+If you also installed `simplify`, you can request both outcomes together.
 
-The skill favors deletion and the simplification it enables. It specifies the
-desired outcome without prescribing discovery tools, removal sequences,
-verification methods, or a reporting template. A scope with nothing expendable
-does not require a change merely to produce a smaller diff or codebase.
-
-## Completion evidence
-
-The skill offers a short set of questions for finding candidates. Use the ones
-that fit and pursue other opportunities the codebase reveals. For each proposed
-removal, explain what still relies on it, how remaining obligations will be met,
-and which maintenance costs disappear. The evidence needed depends on who or
-what could be affected. For example, a published entry point can have consumers
-outside the repository.
-
-For recurring accumulation, a proportionate ownership change or removal of its
-cause may preserve the benefit. Such prevention must justify its own upkeep.
-Pruning removes expendable elements; simplifying retained capabilities and
-improving independent change are related outcomes with different success criteria.
+```text
+$prune obsolete import paths and $simplify validation in the remaining ones
+```
 
 ## Sources and inspiration
 
-The wording is an original synthesis of these perspectives; the skill does not
-incorporate their procedures as a required workflow.
+- [Parnas on extension and contraction](https://users.ece.utexas.edu/~perry/education/SE-Intro/parnas.pdf)
+  informs the goal of leaving a coherent working system after removal.
+- SWEBOK's guidance on [maintenance](https://swebokwiki.org/Chapter_5:_Software_Maintenance)
+  and [retirement](https://swebokwiki.org/Chapter_5:_Software_Maintenance#Retirement)
+  informs the distinction between removing an implementation and ending
+  support for a capability.
+- [Fowler's refactoring catalog](https://refactoring.com/catalog/) illustrates
+  ways to remove unnecessary code while preserving behavior.
+- [Google's deprecation guidance](https://abseil.io/resources/swe-book/html/ch15.html)
+  informs the checks for remaining consumers and incomplete migrations.
 
-- **David Parnas — [Designing Software for Ease of Extension and
-  Contraction](https://users.ece.utexas.edu/~perry/education/SE-Intro/parnas.pdf).**
-  Treats useful subsets and removal of unneeded capabilities as design concerns.
-  This supplies the central idea of purposeful contraction and a coherent
-  remaining system.
-- **SWEBOK — [Software Maintenance](https://swebokwiki.org/Chapter_5:_Software_Maintenance),
-  especially “Definitions and Terminology” and “Categories of Maintenance.”**
-  Frames maintenance around modifying software while preserving its integrity,
-  with perfective maintenance addressing qualities such as maintainability.
-  This informs reduced maintenance burden and preservation of live obligations.
-- **Martin Fowler — [Refactoring](https://refactoring.com/) and the
-  [Catalog of Refactorings](https://refactoring.com/catalog/).** Describes
-  restructuring that preserves observable behavior. The catalog includes
-  Remove Dead Code, Collapse Hierarchy, and Remove Middle Man. This informs
-  removal of unnecessary implementation while retaining required behavior;
-  these techniques remain examples rather than prescribed steps.
-- **SWEBOK — [Software Maintenance: Retirement](https://swebokwiki.org/Chapter_5:_Software_Maintenance#Retirement).**
-  Addresses the end of software's useful life, including retirement impact,
-  replacement, and access to archived data. This informs the distinction between
-  removing unnecessary implementation and ending a capability's obligations.
+These instructions are an original synthesis. The techniques are examples.
 
 ## License
 
-MIT. The linked sources retain their respective rights; no source text or code
-is vendored in this package.
+MIT. Linked sources retain their respective rights. No source text or code is
+vendored in this package.

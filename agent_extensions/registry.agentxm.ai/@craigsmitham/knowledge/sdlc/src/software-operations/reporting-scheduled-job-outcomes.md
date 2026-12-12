@@ -34,15 +34,26 @@ Before sending an exception report, check what the reader can find:
 
 For example, a release job might report **⏸️ Blocked · Production is waiting for a dev smoke receipt for abc123.** The deploy run shows that dev completed but receipt publication failed. The deployment owner can recover the saved receipt and verify its target. The release job checks it at the next window. The operator has no decision to make while that recovery is pending.
 
+## Make work visible
+
+Record every invocation in scheduler history. An empty discovery poll ends there. When discovery finds work, create or reuse its board card before starting investigation or execution. If the scheduled run itself produces a deliverable, open the card at the start. A weekly review with no findings still has a result. Link the scheduler entry to each card it observed or advanced.
+
+Use one shared board and one unfinished card per routine and repository. Keep revision, version and run IDs as evidence. Serialize admission and worker claims so overlapping triggers and restarts converge. Keep the latest finding, next action and wake condition at the top of the card. Resume automatically when the dependency clears or the window opens. Close with verified evidence, or link superseded work to the successor responsible for delivery.
+
 ## Decide who needs a message
 
-Record each run in local history. Send an actionable change to the owner, with scope, evidence, and the decision or next step. A newly blocked repair warrants a message. A later check against the same failure can say **Still blocked** in history. Keep the recommendation and evidence in the notification as well as in history. Identify a repeated condition by job, affected item, blocker and recommended action. A wording change or poll time alone does not warrant another alert. Send a changed decision when new evidence changes the recommendation. Send one recovery message when the fix passes verification. A scheduled digest can deliver its report on each run because receiving the report is its purpose.
+Perform approved recovery and bounded retries automatically. Notify the operator when a decision or access change is required, or the routine exhausts its recovery window. Include the impact, investigation, attempted recovery, recommendation and card link. Identify the blocker by its cause and affected card so repeated polls stay quiet. Send one recovery update when an announced blocker clears. Record ordinary progress, deliverables and successful completion on the card.
+
+## Keep completed work accessible
+
+Set a retention period for the board. Before archiving, recheck the current status and age since the latest completion. Keep superseded cards visible until linked to their successor. Record the archived IDs in scheduler history and preserve access to their evidence.
 
 ## Check the result as an operator
 
-- Read the collapsed history row. Can you tell what happened before opening the run?
-- Exercise the same blocked case twice. Look for two local results and one alert for the blocker.
-- Verify the repair and check that the recovery refers to the same incident and the passing revision.
-- Fail the worker before it can read CI. Its result should identify the failed observation and leave the CI verdict unknown.
+- Replay an empty poll and start a scheduled review. Can you see the review in progress and both runs in history?
+- Trigger the same routine twice concurrently and restart it. Does one worker own one unfinished card?
+- Let an automatic retry succeed. Does the card show the result without paging anyone?
+- Observe the same persistent blocker twice, then clear it. Did the operator receive one actionable alert and one recovery?
+- Preview an archive sweep. Verify that a reopened card stays visible, an archived card retains its evidence, and an immediate repeat archives nothing further.
 
 Use [Naming scheduled jobs](naming-scheduled-jobs.md) when the job title itself makes its effect unclear.

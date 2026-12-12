@@ -17,15 +17,28 @@ sources:
   - id: effect-parser-changes
     resource: https://github.com/Effect-TS/effect/blob/effect%404.0.0/packages/effect/CHANGELOG.md#L1285
     title: Effect 4.0.0 changelog, rc.113 Schema parsing changes
-generated: { by: codex/gpt-6, at: 2026-10-29T19:51:52Z }
+  - id: effect-yaml
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/encoding/Yaml.ts
+    title: Effect 4.2.1 YAML parsing and encoding
+  - id: effect-codegen
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Codegen.test.ts
+    title: Effect 4.2.1 Code generation tests
+  - id: effect-defaults
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/schema/Schema.test.ts
+    title: Effect 4.2.1 Key decoding default tests
+generated: { by: codex/gpt-6, at: 2026-12-12T03:39:03Z }
 ---
 
 # Schema boundaries
 
 - [ ] Treat network, storage, environment, form, and parsed JSON values as
   `unknown`; decode them at the first trusted boundary instead of casting.
-- [ ] Keep one schema as the source of truth for the decoded type, encoded
-  representation, validation, defaults, and transformations it owns.
+  Handle the `Result` from `Yaml.parse` before schema decoding so syntax and
+  validation errors stay distinct.[^effect-yaml]
+- [ ] Keep types, defaults, and transformations in the schema that owns them.
+  Follow [module API guidance](module-apis.md) when naming a schema and its
+  inferred type. Check experimental `Codegen` against the runtime contract for
+  recursive types and colliding names.[^effect-codegen]
 - [ ] Choose whether to discard or reject unknown properties at the parsing
   operation or the contract that owns it; model retained extra fields in the
   schema.[^effect-parser-policy]
@@ -41,11 +54,16 @@ generated: { by: codex/gpt-6, at: 2026-10-29T19:51:52Z }
   schema failure into domain or protocol vocabulary.
 - [ ] Encode outbound values through the same schema relationship used at
   ingress rather than rebuilding payloads ad hoc.
-- [ ] Test representative valid values, every important invalid invariant, and
-  an encode/decode round trip when both directions are supported.
+- [ ] Test valid and invalid values and supported round trips. Distinguish
+  missing keys from explicit `undefined`, `null`, and malformed values.
+  `withDecodingDefaultKey` and `withDecodingDefaultTypeKey` apply defaults only
+  to absent keys.[^effect-defaults]
 
 ## Resources
 
+- [YAML parsing and encoding](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/encoding/Yaml.ts)
+- [Code generation tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Codegen.test.ts)
+- [Key decoding default tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/schema/Schema.test.ts)
 - [Schema basics](https://github.com/Effect-TS/effect/blob/effect%404.1.0/ai-docs/src/01_effect/02_schema/10_schema-basics.ts)
 - [Schema source](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Schema.ts)
 - [Schema parse options](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/SchemaAST.ts)
@@ -53,3 +71,9 @@ generated: { by: codex/gpt-6, at: 2026-10-29T19:51:52Z }
 
 [^effect-parser-policy]: Effect Schema parse options.
 [^effect-parser-changes]: Effect Schema parsing migration.
+
+[^effect-yaml]: Effect 4.2.1 YAML parsing and encoding.
+
+[^effect-codegen]: Effect 4.2.1 Code generation tests.
+
+[^effect-defaults]: Effect 4.2.1 Key decoding default tests.

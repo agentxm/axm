@@ -17,7 +17,10 @@ sources:
   - id: applied-opencode-coordination
     resource: https://github.com/anomalyco/opencode/blob/432d870b02683d2e40e895ddc70d437189b25276/packages/core/test/effect/keyed-mutex.test.ts
     title: opencode keyed mutex synchronization tests at 432d870 (Effect 4.0.1)
-generated: { by: codex/gpt-6, at: 2026-10-29T19:51:52Z }
+  - id: effect-shared
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/workers/SharedMemory.ts
+    title: Effect 4.2.1 Shared memory constraints
+generated: { by: codex/gpt-6, at: 2026-12-12T03:23:31Z }
 ---
 
 # Async coordination
@@ -44,9 +47,14 @@ generated: { by: codex/gpt-6, at: 2026-10-29T19:51:52Z }
   and atomic invariants using explicit readiness/release signals; verify
   same-key exclusion, distinct-key progress, and cleanup where applicable
   without guessing timing.[^applied-opencode-coordination]
+- [ ] For worker payloads, choose copying, transferring ownership, or sharing
+  bytes. With `SharedMemory`, verify same-process threads, supported shared
+  arrays, and who synchronizes mutations while sender and workers retain
+  access.[^effect-shared]
 
 ## Resources
 
+- [Shared memory constraints](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/workers/SharedMemory.ts)
 - [Deferred source](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Deferred.ts)
 - [Queue source](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Queue.ts)
 - [Semaphore source](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Semaphore.ts)
@@ -55,3 +63,5 @@ generated: { by: codex/gpt-6, at: 2026-10-29T19:51:52Z }
 [^applied-opencode-coordination]: [opencode keyed mutex synchronization tests at 432d870 (Effect 4.0.1)](https://github.com/anomalyco/opencode/blob/432d870b02683d2e40e895ddc70d437189b25276/packages/core/test/effect/keyed-mutex.test.ts).
 
 [^effect-semaphore]: Effect semaphore acquisition and scoped release contracts.
+
+[^effect-shared]: Effect 4.2.1 Shared memory constraints.

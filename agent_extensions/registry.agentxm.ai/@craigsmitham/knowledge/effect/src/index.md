@@ -4,21 +4,20 @@ okf_version: "0.2"
 
 # Effect
 
-Concise evaluation checklists for designing, implementing, maintaining, and
-reviewing Effect v4 TypeScript. Each topic contains five to ten independently
-judgeable checks plus links to the primary sources used to author it.
+These 29 checklists cover design, implementation, maintenance, and review of
+Effect v4 TypeScript. Each topic contains five to ten independently judgeable
+checks and links to primary sources.
 
 The `effect` bundle starts its renamed release line at `4.0.0`. Its major
 version tracks the supported Effect major; bundle minor and patch versions
 advance independently from upstream releases. Companion package metadata is
-bounded to `>=4.1.4 <5.0.0` and covers official packages relevant to these
+bounded to `>=4.2.1 <5.0.0` and covers official packages relevant to these
 topics. Select adapters for the application's runtime and database; these
 recommendations do not install npm dependencies.
 
-This bundle requires **Effect 4.1.4 or newer within major version 4** and was
-last reviewed against **4.1.4**. The baseline includes API span redaction,
-HTTP timeout boundaries, SQL transaction lifetime checks, and corrected
-`TestClock` finalization. Keep official companion packages aligned with core
+This bundle requires **Effect 4.2.1 or newer within major version 4** and was
+last reviewed against **4.2.1**. This baseline covers path filtering, HTTP redaction,
+SQL batch atomicity, and schema defaults. Keep companion packages aligned with core
 Effect. The metadata does not establish every adapter's runtime suitability or
 validate future releases. Unchanged guidance retains its earlier source pins;
 the [update log](log.md) records each release review's scope.
@@ -67,6 +66,8 @@ resumed at the first open box after interruption.
 
 ## Structure the application
 
+- [Module APIs and exports](module-apis.md) — Evaluate whether callers can
+  discover, compose, and safely depend on a reusable Effect module's public API.
 - [Services and layers](services-and-layers.md) — Evaluate whether
   capabilities, implementations, dependency graphs, lifetimes, and runtime
   boundaries remain explicit and replaceable.
@@ -97,6 +98,17 @@ resumed at the first open box after interruption.
 
 ## Integrate with platforms
 
+- [CLI](cli.md) — Evaluate whether commands parse input consistently, work
+  unattended, and expose predictable output and exit behavior.
+- [Child processes](child-processes.md) — Evaluate whether spawned programs
+  have explicit inputs, bounded I/O, truthful exit reporting, and reliable
+  termination.
+- [Agent Skills](agent-skills.md) — Evaluate whether Effect preserves skill
+  content, enforces the intended validation policy, and serves the correct
+  files over MCP.
+- [MCP servers](mcp-servers.md) — Evaluate whether Effect MCP tools advertise
+  accurate contracts, isolate calls, and return compatible results to each
+  client.
 - [Filesystem](filesystem.md) — Evaluate whether file and path operations are
   portable, typed, containment-safe, resource-safe, and replaceable in tests.
 - [HTTP API](http-api.md) — Evaluate whether one schema-first HTTP contract

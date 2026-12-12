@@ -29,7 +29,16 @@ sources:
   - id: applied-opencode-coordination
     resource: https://github.com/anomalyco/opencode/blob/432d870b02683d2e40e895ddc70d437189b25276/packages/core/test/effect/keyed-mutex.test.ts
     title: opencode keyed mutex synchronization tests at 432d870 (Effect 4.0.1)
-generated: { by: codex/gpt-6, at: 2026-11-11T18:26:43Z }
+  - id: effect-console
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/TestConsole.test.ts
+    title: Effect 4.2.1 Captured console parameters
+  - id: effect-terminal
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/testing/TestTerminal.ts
+    title: Effect 4.2.1 TestTerminal input and output
+  - id: types
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/typetest/Option.tst.ts
+    title: Effect 4.2.1 Option inference and narrowing tests
+generated: { by: codex/gpt-6, at: 2026-12-12T03:39:03Z }
 ---
 
 # Testing
@@ -57,16 +66,28 @@ generated: { by: codex/gpt-6, at: 2026-11-11T18:26:43Z }
   clock, then await the worker's exit and assert that cleanup
   completed.[^effect-testclock-finalizers]
 - [ ] Keep mutable test state scoped to one test or test layer and prevent
-  background fibers from leaking across cases.
-- [ ] Assert public domain results, observable calls, and lifetime guarantees
-  rather than incidental layer composition or implementation order.
-- [ ] Include boundary-focused property or table tests for schemas, error
-  translation, concurrency limits, and other invariants with broad input space.
-- [ ] Require property checks to pass explicitly; exhausted generation and
-  replay mismatches must not count as success.[^effect-arbitrary]
+  background fibers from leaking across cases. Use [fiber
+  diagnostics](structured-concurrency.md) to investigate workers that remain
+  after cleanup.
+- [ ] Assert public results, observable calls, and lifetimes. For
+  [CLI](cli.md) tests, script input and inspect displayed text with
+  `TestTerminal`. Check console parameters by level with `TestConsole` readers
+  such as `warnLines`, `infoLines`, `debugLines`, and
+  `traceLines`.[^effect-console][^effect-terminal]
+- [ ] Test [public module APIs](module-apis.md) through supported imports.
+  For overloaded operations, check runtime dispatch with optional arguments
+  present and omitted. Use type tests to check inference and reject invalid
+  calls in both direct and piped forms.[^types]
+- [ ] Use property or table tests for schemas, error translation, concurrency
+  limits, and other invariants with broad input spaces. Require an explicit
+  pass. Exhausted generation and replay mismatches leave the property
+  unverified.[^effect-arbitrary]
 
 ## Resources
 
+- [Option inference and narrowing tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/typetest/Option.tst.ts)
+- [Captured console parameters](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/TestConsole.test.ts)
+- [TestTerminal input and output](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/testing/TestTerminal.ts)
 - [Crypto service substitution with Layer.mock (replaces TestCrypto)](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/CHANGELOG.md#410)
 
 - [Effect tests](https://github.com/Effect-TS/effect/blob/effect%404.1.0/ai-docs/src/09_testing/10_effect-tests.ts)
@@ -85,3 +106,9 @@ generated: { by: codex/gpt-6, at: 2026-11-11T18:26:43Z }
 [^applied-opencode-harness]: [opencode Bun test harness at 432d870 (Effect 4.0.1)](https://github.com/anomalyco/opencode/blob/432d870b02683d2e40e895ddc70d437189b25276/packages/core/test/lib/effect.ts).
 
 [^applied-opencode-coordination]: [opencode keyed mutex synchronization tests at 432d870 (Effect 4.0.1)](https://github.com/anomalyco/opencode/blob/432d870b02683d2e40e895ddc70d437189b25276/packages/core/test/effect/keyed-mutex.test.ts).
+
+[^effect-console]: Effect 4.2.1 Captured console parameters.
+
+[^effect-terminal]: Effect 4.2.1 TestTerminal input and output.
+
+[^types]: Effect 4.2.1 Option inference and narrowing tests.

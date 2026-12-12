@@ -21,18 +21,18 @@ tree = "sha256-tree-v2:8e0f1c21f578a0296cf83d49b0a5ba8c8770557dd4d1609cf0df0e6c0
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/knowledge/effect"
 source = { registry = "https://registry.agentxm.ai" }
-version = "4.1.3"
-archive = "sha512-lf1fSPhXeVysgiGulyPXuSkA/xQubZgiAk4SWs8PsvfdMIRqQ8GNJcio7XiKGHUTe2YgG11kY83F2FSNIIeHhw=="
+version = "4.2.0"
+archive = "sha512-M4MXRf1fp6Jc4+6NZsY2iTsg3G6fF7eAhcr++IY3czF+6yJCpJrrzOrVZIA9rAWMyFNtTHxLJZq+/SEuFxu3Dg=="
 publisher = "hbnd_01ks5vvdf0fx08m9gcaq7y2wv7"
-tree = "sha256-tree-v2:f8f71249829afb9e6f343bfee884f0ad2cb4794627e135dd755de1cacdb2a697"
+tree = "sha256-tree-v2:9b8449d73f7a2a513fab9d8d9f9395866392b233acf62c18a939198fe6d4942a"
 
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/knowledge/sdlc"
 source = { registry = "https://registry.agentxm.ai" }
-version = "2.3.0"
-archive = "sha512-9I7z0IbuMJrnf2jf1UnPAjZ9+1xIdWieliuxn+defqPuW2PXzMyvj45Wi3HLfKxw+Ph7j1+K45tp6oZOlmaPPw=="
+version = "2.4.0"
+archive = "sha512-d1GVd6W3KdCR8NYDldnN4POpXTmPCNr/nI8Q4+l79IJYfK6dltEUfd1v2egbcJkrk57hcDtRMAwzP6mL+/X6AA=="
 publisher = "hbnd_01ks5vvdf0fx08m9gcaq7y2wv7"
-tree = "sha256-tree-v2:f04d6e44cc6c1aae366bdd013bfef0a8f22759bd0373d5dfd23cf9ea3b734b1c"
+tree = "sha256-tree-v2:fcb8d7a4381bc00bdb11e3b0db5bc558d089291abdb30263bf886aef2da76841"
 
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/packs/docs"
@@ -51,14 +51,14 @@ dependencies = [
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/packs/effect"
 source = { registry = "https://registry.agentxm.ai" }
-version = "4.1.2"
-archive = "sha512-l0Lx9rg7drxk8xUZOvZA94pI89RODaXVAsTFghqLy5J0zQjW4lopJdIDucZbQaCK8tw4J6FXeKI5KRf353zIxg=="
+version = "4.2.0"
+archive = "sha512-j/+DmWo7fwwytZ++KUpPwEyI9+ED/GH/Wvr1cthDvriQdZUsEksZJMEvaL8XCFJyqKZyZs+45ohaiWHL+hr/yQ=="
 publisher = "hbnd_01ks5vvdf0fx08m9gcaq7y2wv7"
-tree = "sha256-tree-v2:8e679e92cc196a77cded7de4e2446e285b3f10a2483c76c53fc4fc4e9ff0aff2"
-manifest-version = "4.1.2"
-manifest-identity = "457b1ebaf607418198ae7150498ac243dd9355ae0e211b7386a59a4ebafbde84"
+tree = "sha256-tree-v2:e7af54bc0d2cc87fb51abab37f85f7087d42fa94ae8dbc626a4ba7e967fb0b1c"
+manifest-version = "4.2.0"
+manifest-identity = "b66ac181a96e06ac07fd12acf8ef2117963061de33315347bee18ce177219d57"
 dependencies = [
-  { name = "@craigsmitham/knowledge/effect", range = ">=4.1.1 <5.0.0" },
+  { name = "@craigsmitham/knowledge/effect", range = ">=4.2.0 <5.0.0" },
   { name = "@craigsmitham/rules/use-effect", range = ">=4.0.0 <5.0.0" },
 ]
 
@@ -179,10 +179,10 @@ tree = "sha256-tree-v2:6552571072453c144f48cf21be21898859020ccbea3d67c6c801f07d1
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/skills/prune"
 source = { registry = "https://registry.agentxm.ai" }
-version = "0.2.1"
-archive = "sha512-jCioeC7QOb0h2pkCPlNvAQ8UZEPqKNmWWaxD3XBjOz8U1TQsLXlxM8LPLFmWtIb95Ngb1IyOeQuudt/+rgNaXg=="
+version = "0.2.2"
+archive = "sha512-Kp3EnJl2i7L1wDWoXGUL8qszjH6MIkBFAep54X+DqO/sWKEYE7dTUAGZpTKQ10jEFquKCwFITCkkRZb+3qbURQ=="
 publisher = "hbnd_01ks5vvdf0fx08m9gcaq7y2wv7"
-tree = "sha256-tree-v2:bfad84f57362bf6b04315a22ca2ecb3da9d25cdd53e6ff0b81e8b1b81d9072fb"
+tree = "sha256-tree-v2:007aea40a4e9e28fb86c4fceed71c9a0dc7c1850509028dbb301447ca245651a"
 
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/skills/refresh"
@@ -203,10 +203,10 @@ tree = "sha256-tree-v2:7d68aefb1aa6e5b616e0dcec194a770849c57c16e6519f2bfd1a07963
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/skills/simplify"
 source = { registry = "https://registry.agentxm.ai" }
-version = "0.2.0"
-archive = "sha512-NcPDZifg41x3FKxA29hUgtzmv14lR2REenr0TYDtwLyi3JLXrDqtauogGgXI/NM1ejt+kRVum2Yn9loTsu9aIQ=="
+version = "0.2.1"
+archive = "sha512-KK76PhbJ9huCcWu/b48MBXjKfT/m4WG3C2ij9qfsUwiCK7IerkSbLDXsRsx3M+i96ryoMmX/Q1fdlgPrAITO0w=="
 publisher = "hbnd_01ks5vvdf0fx08m9gcaq7y2wv7"
-tree = "sha256-tree-v2:26ddd2a17ea9acee94875aae0db4d81dc6806e8eaad7df16753858a0433a3644"
+tree = "sha256-tree-v2:85771df93798e812e673c29e5167fa1081606b1ad734393371a17110e90f74a2"
 
 [[package]]
 id = "registry.agentxm.ai/@craigsmitham/skills/stabilize"

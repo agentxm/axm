@@ -14,21 +14,29 @@ implementation and verification within the authorized scope.
 
 Use whichever questions fit the scope to find candidates.
 
-- What remains from a retired feature, completed migration, or expired workaround?
+- What remains from a retired feature or completed migration?
+- Which temporary workarounds have become permanent by default?
 - What do we maintain ourselves that something we already use now provides?
 - Which choices do we still configure, test, or document when only one behavior is supported?
 - If a candidate goes away, what else loses its only reason to exist?
 
-Follow other opportunities the codebase reveals. For each proposed removal,
-explain what still depends on it, how any remaining obligation will be met,
-and what upkeep disappears after accounting for transition costs and work
-shifted elsewhere.
+For each candidate, ask what would break if it disappeared and who still
+relies on it. Explain which obligations have ended and how the remaining
+system meets any that still apply. Weigh the upkeep saved against transition
+costs and work shifted elsewhere.
 
 Match the evidence to the consequences of being wrong. Checking how the test
 runner discovers fixtures may settle whether a private fixture is expendable.
 A public entry point can still have external callers even when a repository
 search finds none.
 
-When removing a candidate, clean up anything that existed solely to support
-it. Report what became unnecessary, what supports that judgment, and any
-material uncertainty. A scope with nothing expendable needs no change.
+When removal depends on migration, verify that consumers have switched
+and the replacement covers their supported uses, including recovery.
+If that remains uncertain or incomplete, keep the old path. Identify who
+may still need it and what would make removal safe.
+
+When removing an element, clean up anything that existed solely to support
+it. Preserve shared resources and tests of retained behavior. Verify that
+supported uses still work and the identified upkeep is gone. Report the
+evidence and any material uncertainty. A scope with nothing expendable
+needs no change.

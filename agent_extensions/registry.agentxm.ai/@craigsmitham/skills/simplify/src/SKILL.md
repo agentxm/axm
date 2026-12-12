@@ -40,16 +40,17 @@ Compare the best alternative with keeping the current design. Include
 migration, operations, dependency costs and work shifted to callers.
 Keep the current design if the saving does not justify the change.
 
-## Prove the saving
+## Verify the simplification
 
-Preserve supported behavior, safety, recovery and performance. Exercise the
-affected callers and a case that would catch an incorrect consolidation.
-Follow deletions through callers, tests, fixtures, diagnostics and docs.
-Remove machinery whose last obligation ended.
+Preserve supported behavior, safety, recovery and performance. After a change,
+exercise the affected callers and a case that would expose a mistake in the
+new design. For example, if you split a shared implementation, check a rule
+both paths must still honor. Follow deletions through callers, tests, fixtures,
+diagnostics and docs. Remove machinery whose last obligation ended.
 
-Trace the same change again. Show what the next contributor can now
-ignore, which edits disappeared and what complexity remains necessary.
-For substantial changes, count the relevant decisions, owners, handoffs,
-modes or coordinated edits before and after. Explain material increases
-with a concrete requirement or counterexample. A smaller diff alone
-cannot establish a simpler design.
+Trace the same maintenance task through the proposed or implemented design.
+Show what the next contributor can ignore, which edits disappear and what
+complexity remains necessary. Compare counts of decisions, handoffs, modes
+or coordinated edits when they help explain the saving. Account for added
+complexity with a concrete requirement or counterexample. Distinguish
+expected savings from those you verified.

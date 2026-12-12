@@ -4,7 +4,7 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
-import { pathsOverlap, resolveNativeEntry } from "../../locations/index.js";
+import { resolveNativeEntry } from "../../locations/index.js";
 import { acquiredDirectoryForRef, observeSourceRefContentKey } from "../../acquisition/index.js";
 import { fromFileLocation } from "@agentxm/host-primitives";
 import { StepFailure } from "../../operations/index.js";
@@ -13,6 +13,7 @@ import {
   WorkspaceLocation,
   acceptedPackageAddressClaims,
   packageAddressClaimForRef,
+  packageBoundaries,
   validatePackageAddressClaims,
   workspaceStateReadFailureToStepFailure,
   type PackageAddressClaim,
@@ -97,17 +98,11 @@ export const preflightPackagePlacement = (
       return yield* new StepFailure({ category: "conflict", detail: valid.failure.detail });
     const path = yield* Path.Path;
     const acceptedKeys = new Set(accepted.success.map((claim) => claim.packageKey));
-    const physicalClaims: Array<{ readonly packageKey: string; readonly address: string }> = [];
-    // An accepted binding and a selected component of one package, or several
-    // components of it, claim the same destination. Its first resolution in this
-    // call is the check; a repeat could only report what that one already did.
-    const examined = new Set<string>();
-    for (const claim of [...accepted.success, ...selected]) {
-      const identity = JSON.stringify([claim.packageKey, claim.address]);
-      if (examined.has(identity)) continue;
-      examined.add(identity);
+    const selectedKeys = new Set(selected.map((claim) => claim.packageKey));
+    const physicalClaims = packageBoundaries(path.sep, (a, b) => a.packageKey === b.packageKey);
+    for (const claim of valid.success) {
       const destination = path.join(layout.acquiredRoot, ...claim.address.split("/"));
-      if (selected.some((item) => item.packageKey === claim.packageKey)) paths.push(destination);
+      if (selectedKeys.has(claim.packageKey)) paths.push(destination);
       const observed = yield* resolveNativeEntry(destination).pipe(
         Effect.mapError(
           (cause) =>
@@ -119,16 +114,15 @@ export const preflightPackagePlacement = (
         ),
       );
       const physical = observed.referentPath ?? observed.entryPath;
-      const overlapping = physicalClaims.find(
-        (prior) =>
-          prior.packageKey !== claim.packageKey && pathsOverlap(path, prior.address, physical),
+      const overlapping = physicalClaims.add(
+        { packageKey: claim.packageKey, address: physical },
+        path.resolve(physical),
       );
       if (overlapping !== undefined)
         return yield* new StepFailure({
           category: "conflict",
           detail: `Retained package source addresses overlap through filesystem aliases: ${overlapping.packageKey} at ${overlapping.address} and ${claim.packageKey} at ${claim.address}`,
         });
-      physicalClaims.push({ packageKey: claim.packageKey, address: physical });
       if (!acceptedKeys.has(claim.packageKey) && observed.kind !== "absent")
         return yield* new StepFailure({
           category: "conflict",

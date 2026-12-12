@@ -51,6 +51,7 @@ export {
   selectsRetainedPackage,
   packageAddressClaimForRef,
   acceptedPackageAddressClaims,
+  packageBoundaries,
   validatePackageAddressClaims,
   type PackageAddressClaim,
 } from "./workspace/retained-packages.js";

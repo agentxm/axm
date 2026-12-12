@@ -10,14 +10,64 @@ import { HttpArtifactSnapshotSchema } from "@agentxm/extension-model/unstable/so
 import { LOCK_ENTRY_SCHEMA_BY_TYPE } from "../desired/lockfile/schema.js";
 import { extensionName } from "../testing.js";
 import { encodeSourcePath } from "./source-address.js";
-import { retainedBindingMatchesRef, validatePackageAddressClaims } from "./retained-packages.js";
+import {
+  packageBoundaries,
+  retainedBindingMatchesRef,
+  validatePackageAddressClaims,
+} from "./retained-packages.js";
 
 const claim = (packageKey: string, segments: ReadonlyArray<string>) => ({
   packageKey,
   address: Result.getOrThrow(encodeSourcePath(segments)),
 });
 
+it("keeps earlier owners visible when a package also claims a parent", () => {
+  const boundaries = packageBoundaries("/", (left, right) => left.packageKey === right.packageKey);
+  const first = { packageKey: "first", address: "/d/z" };
+  const parent = { packageKey: "first", address: "/d" };
+  expect(boundaries.add(first, first.address)).toBeUndefined();
+  expect(boundaries.add(parent, parent.address)).toBeUndefined();
+  expect(boundaries.add({ packageKey: "other", address: "/d/z/nested" }, "/d/z/nested")).toBe(
+    first,
+  );
+  expect(boundaries.add({ packageKey: "other", address: "/d/a" }, "/d/a")).toBe(parent);
+});
+
 describe("portable retained package claims", () => {
+  it("names the earliest overlapping package before any later invalid claim", () => {
+    const first = claim("first", ["example.test", "repo", "z"]);
+    const overlap = claim("parent", ["example.test", "REPO"]);
+    const claims = [
+      first,
+      first,
+      claim("prefix", ["example.test", "repo-other"]),
+      claim("second", ["example.test", "repo", "a"]),
+    ];
+    expect(Result.getOrThrow(validatePackageAddressClaims(claims))).toEqual([
+      first,
+      ...claims.slice(2),
+    ]);
+    const outcome = validatePackageAddressClaims([
+      ...claims,
+      overlap,
+      { packageKey: "invalid", address: ".." },
+    ]);
+    expect(Result.isFailure(outcome) && outcome.failure.detail).toContain(
+      "first at example.test/repo/z and parent at example.test/REPO",
+    );
+  });
+
+  it("does not merge different portable spellings for the same package", () => {
+    expect(
+      Result.isFailure(
+        validatePackageAddressClaims([
+          claim("one", ["example.test", "repo"]),
+          claim("one", ["example.test", "REPO"]),
+        ]),
+      ),
+    ).toBe(true);
+  });
+
   it.each([
     [
       ["example.test", "repo"],

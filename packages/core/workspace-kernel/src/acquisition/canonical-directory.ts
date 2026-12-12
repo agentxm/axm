@@ -32,6 +32,8 @@ import {
   computeMaterializedTreeIntegrity,
   computeMaterializedTreeIntegrityReading,
   type WalkedFileText,
+  type LockEntry,
+  verifyPackageRemoval,
   validMaterializedRegularTreePaths,
   type MaterializedTreeInvalid,
   type TreeIntegrity,
@@ -389,6 +391,7 @@ export interface MaterializedPackage {
 
 /** Named, read-only package validation consumes exactly the bytes the integrity decision read. */
 export interface MaterializedPackageValidation<E, R> {
+  readonly previous?: { readonly root: string; readonly accepted: LockEntry | undefined };
   readonly publicationReadback?: DirectoryPublicationReadback;
   readonly validationFiles?: ReadonlyArray<string> | "package-content";
   readonly validate?: (
@@ -399,13 +402,15 @@ export interface MaterializedPackageValidation<E, R> {
 
 export const inspectMaterializedPackage = <E, R>(
   root: string,
-  { validate, validationFiles }: MaterializedPackageValidation<E, R>,
+  { validate, validationFiles, previous }: MaterializedPackageValidation<E, R>,
 ): Effect.Effect<
   TreeIntegrity,
   E | MaterializedTreeInvalid,
   R | FileSystem.FileSystem | Path.Path
 > =>
   Effect.gen(function* () {
+    if (previous !== undefined && previous.root !== root)
+      yield* verifyPackageRemoval(previous.root, previous.accepted, root);
     if (validate === undefined) return yield* computeMaterializedTreeIntegrity(root);
     if (validationFiles === undefined) {
       yield* validate(root);

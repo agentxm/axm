@@ -1,3 +1,5 @@
+import { isNotFound } from "@agentxm/host-primitives";
+import * as Result from "effect/Result";
 import { annotateWork, withWork } from "@agentxm/host-primitives/work-observation";
 import { makeWorkspaceObservation, makeWorkspaceValueObservation } from "../../operations/index.js";
 import { selectedFrameReader } from "./verified-file-reads.js";
@@ -43,6 +45,7 @@ const decodeTreeIntegrity = Schema.decodeUnknownSync(TreeIntegritySchema);
 export class MaterializedTreeInvalid extends Data.TaggedError("MaterializedTreeInvalid")<{
   readonly root: string;
   readonly reason: string;
+  readonly category?: "conflict";
   readonly cause?: unknown;
 }> {}
 
@@ -129,11 +132,22 @@ interface PackageContentEntry {
  */
 const strictTreeDigest = (
   root: string,
-  retained: CapturedTreeWalk | undefined,
-  retainPayloads: boolean,
-  retainText?: ReadonlySet<string>,
-  captureWalk?: boolean,
-  shareComplete = false,
+  {
+    retainPayloads,
+    retainText,
+    captureWalk,
+    shareComplete,
+    inspect,
+  }: {
+    readonly retainPayloads?: boolean;
+    readonly retainText?: ReadonlySet<string>;
+    readonly captureWalk?: boolean;
+    readonly shareComplete?: boolean;
+    readonly inspect?: (
+      file: string,
+      info: FileSystem.File.Info,
+    ) => Effect.Effect<void, MaterializedTreeInvalid>;
+  } = {},
 ): Effect.Effect<
   {
     readonly integrity: TreeIntegrity;
@@ -180,8 +194,6 @@ const strictTreeDigest = (
           captured.facts.set(listingKey(relativeDirectory), listedFacts);
         }
         for (const entry of ordered) {
-          const survivor = retained?.facts(listingKey(relativeDirectory), entry);
-          if (retained !== undefined && survivor === undefined) continue;
           const relativePath =
             relativeDirectory.length === 0 ? entry : `${relativeDirectory}/${entry}`;
           const problem = materializedPathProblem(entry, relativePath, caseFoldedPaths);
@@ -193,14 +205,7 @@ const strictTreeDigest = (
             .pipe(
               Effect.mapError((cause) => treeError(root, `cannot inspect ${relativePath}`, cause)),
             );
-          // A copy must preserve permissions and cannot reproduce hardlinks.
-          // Omit unsafe matches so the surviving tree cannot have this digest.
-          if (
-            survivor !== undefined &&
-            (survivor.mode !== info.mode ||
-              (info.type !== "Directory" && !Option.contains(survivor.nlink, 1n)))
-          )
-            continue;
+          if (inspect !== undefined) yield* inspect(absolutePath, info);
           if (info.type === "SymbolicLink") {
             const target = yield* fs
               .readLink(absolutePath)
@@ -213,17 +218,14 @@ const strictTreeDigest = (
               Effect.mapError((cause) => treeError(root, `unsafe symlink: ${relativePath}`, cause)),
             );
             if (captured !== undefined)
-              listedFacts.set(
-                entry,
-                Object.freeze({ kind: "link", target, mode: info.mode, nlink: info.nlink }),
-              );
+              listedFacts.set(entry, Object.freeze({ kind: "link", target, mode: info.mode }));
             files.push({ kind: "symlink", relativePath, target });
             continue;
           }
           if (captured !== undefined)
             listedFacts.set(
               entry,
-              Object.freeze({ kind: "entry", type: info.type, mode: info.mode, nlink: info.nlink }),
+              Object.freeze({ kind: "entry", type: info.type, mode: info.mode }),
             );
           if (info.type === "Directory") {
             files.push({ kind: "directory", relativePath });
@@ -358,7 +360,7 @@ const strictTreeDigest = (
   });
 
 /** What a strict walk observed of one listed entry, without following it. */
-type WalkedEntryFacts = Pick<FileSystem.File.Info, "mode" | "nlink"> &
+type WalkedEntryFacts = Pick<FileSystem.File.Info, "mode"> &
   (
     | { readonly kind: "link"; readonly target: string }
     | { readonly kind: "entry"; readonly type: FileSystem.File.Info["type"] }
@@ -390,7 +392,7 @@ export const computeMaterializedTreeIntegrityWalking = (
   MaterializedTreeInvalid,
   FileSystem.FileSystem | Path.Path
 > =>
-  strictTreeDigest(root, undefined, false, undefined, true, true).pipe(
+  strictTreeDigest(root, { captureWalk: true, shareComplete: true }).pipe(
     Effect.map(({ integrity, walk }) => ({ integrity, walk: Option.fromUndefinedOr(walk) })),
     (effect) => withWork("axm.hash.materialized-tree", effect),
   );
@@ -432,14 +434,10 @@ export const computeMaterializedTreeIntegrityReading = (
 > =>
   Effect.gen(function* () {
     const wholePackage = readPaths === "package-content";
-    const walked = yield* strictTreeDigest(
-      root,
-      undefined,
-      wholePackage,
-      wholePackage ? undefined : new Set(readPaths),
-      false,
-      true,
-    );
+    const walked = yield* strictTreeDigest(root, {
+      ...(wholePackage ? { retainPayloads: true } : { retainText: new Set(readPaths) }),
+      shareComplete: true,
+    });
     if (!wholePackage)
       return {
         integrity: walked.integrity,
@@ -469,12 +467,77 @@ export const computeMaterializedTreeIntegrityReading = (
     };
   }).pipe((effect) => withWork("axm.hash.materialized-tree", effect));
 
-/** Restrict a verified tree to paths safe to replace in a partial copy. */
+export const preservePackageAdvice =
+  "Check ownership first. Preserve the whole installed directory and move it aside before running axm sync in the same scope. See axm help workspace-state.";
+
+/** Check the live installed tree before removing it. Its digest covers content
+ * and executable bits. File links and permission changes require the actual
+ * entries from this walk, even if an earlier read confirmed the same digest. */
+export const verifyPackageRemoval = (
+  root: string,
+  accepted: { readonly treeIntegrity: TreeIntegrity } | undefined,
+  staged?: string,
+) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const refuse = (reason: string, cause?: unknown) =>
+      new MaterializedTreeInvalid({
+        root,
+        category: "conflict",
+        reason: `${reason}. ${preservePackageAdvice}`,
+        cause,
+      });
+    const current = yield* Effect.result(fs.lstat(root));
+    if (Result.isFailure(current)) {
+      if (isNotFound(current.failure)) return;
+      return yield* refuse("Cannot inspect installed package", current.failure);
+    }
+    if (current.success.type !== "Directory" || accepted === undefined)
+      return yield* refuse("Cannot establish ownership of this directory");
+    // Only descend into matching directories. A staged symlink must never
+    // redirect a probe of one of the previous directory's children.
+    const directories = new Set<string>();
+    const inspect = (file: string, info: FileSystem.File.Info) =>
+      Effect.gen(function* () {
+        if (info.type !== "Directory" && !Option.contains(info.nlink, 1n))
+          return yield* refuse(`Cannot replace linked entry ${file}`);
+        if (
+          staged === undefined ||
+          info.type === "SymbolicLink" ||
+          (file !== root && !directories.has(path.dirname(file)))
+        )
+          return;
+        const next = yield* Effect.result(fs.lstat(path.join(staged, path.relative(root, file))));
+        if (Result.isFailure(next)) {
+          if (isNotFound(next.failure)) return;
+          return yield* refuse("Cannot inspect staged content", next.failure);
+        }
+        if (next.success.type !== info.type) return;
+        const mask = info.type === "Directory" ? 0o777 : 0o666;
+        if ((next.success.mode & ~info.mode & mask) !== 0)
+          return yield* refuse(`Replacement would widen permissions on ${file}`);
+        if (info.type === "Directory") directories.add(file);
+      });
+
+    yield* inspect(root, current.success);
+    const { integrity } = yield* withWork(
+      "axm.hash.materialized-tree",
+      strictTreeDigest(root, { inspect }),
+    ).pipe(
+      Effect.mapError((cause) =>
+        cause.category === "conflict" ? cause : refuse(cause.reason, cause),
+      ),
+    );
+    if (integrity !== accepted.treeIntegrity)
+      return yield* refuse("Installed content differs from the accepted package");
+  });
+
+/** Strict digest of the complete package. */
 export const computeMaterializedTreeIntegrity = (
   root: string,
-  retained?: CapturedTreeWalk,
 ): Effect.Effect<TreeIntegrity, MaterializedTreeInvalid, FileSystem.FileSystem | Path.Path> =>
-  strictTreeDigest(root, retained, false).pipe(
+  strictTreeDigest(root).pipe(
     Effect.map(({ integrity }) => integrity),
     (effect) => withWork("axm.hash.materialized-tree", effect),
   );
@@ -542,9 +605,10 @@ export const computeMaterializedTreeDigests = (
   FileSystem.FileSystem | Path.Path
 > =>
   Effect.gen(function* () {
-    const walked = yield* strictTreeDigest(root, undefined, true, undefined, false, true).pipe(
-      (effect) => withWork("axm.hash.materialized-tree", effect),
-    );
+    const walked = yield* strictTreeDigest(root, {
+      retainPayloads: true,
+      shareComplete: true,
+    }).pipe((effect) => withWork("axm.hash.materialized-tree", effect));
     return {
       treeIntegrity: walked.integrity,
       contentHash: yield* Effect.flatten(
@@ -572,9 +636,10 @@ export const computeMaterializedTreeDigestsMatching = (
   FileSystem.FileSystem | Path.Path
 > =>
   Effect.gen(function* () {
-    const walked = yield* strictTreeDigest(root, undefined, frame, undefined, false, true).pipe(
-      (effect) => withWork("axm.hash.materialized-tree", effect),
-    );
+    const walked = yield* strictTreeDigest(root, {
+      retainPayloads: frame,
+      shareComplete: true,
+    }).pipe((effect) => withWork("axm.hash.materialized-tree", effect));
     return {
       treeIntegrity: walked.integrity,
       contentHash:

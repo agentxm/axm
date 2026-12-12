@@ -226,7 +226,6 @@ const makeWorkspaceReadFactory = Effect.gen(function* () {
                 ),
               }
             : {}),
-          ...(authoredRoots ? { initializedRootEntry: authoredRoots.entry } : {}),
           retireProviders: registry.invalidateReadPhase,
           successor: () => successor()?.phase.fileSystem,
           content,

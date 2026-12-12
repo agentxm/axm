@@ -61,6 +61,7 @@ import {
   acceptedResolutionRef,
   lockEntryToSourceParams,
   lockEntryVersion,
+  acceptedPackageConflict,
   acceptedCanonicalObservation,
   observeDesiredUsableCanonical,
   isSourcedDesiredExtension,
@@ -865,17 +866,9 @@ export const collectMaterializeSteps = (
               category: "conflict",
               detail: `${node.type} ${node.name}: configured source differs from accepted authority; explicitly reinstall or change source before syncing`,
             });
-          if (
-            accepted !== undefined &&
-            (observation.status === "corrupt" ||
-              observation.status === "incomplete" ||
-              observation.status === "materialization-mismatch")
-          ) {
-            return yield* syncRefused({
-              category: "conflict",
-              detail: `${node.type} ${node.name}: present package content differs from the accepted resolution; repeat its install to restore accepted content before syncing`,
-            });
-          }
+          const conflict = acceptedPackageConflict(canonical);
+          if (conflict !== undefined)
+            return yield* syncRefused({ category: "conflict", detail: conflict });
           const forceCanonical = observation.status !== "usable";
           if (args.localOnly === true && forceCanonical) {
             const reason = canonicalObservationFactText(node, observation);

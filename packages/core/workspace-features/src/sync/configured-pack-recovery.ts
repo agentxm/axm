@@ -48,6 +48,7 @@ import {
 } from "@agentxm/extension-kinds/packs";
 import { acceptedResolutionIncompatibleText } from "@agentxm/workspace-kernel/projection";
 import {
+  acceptedPackageConflict,
   acceptedCanonicalObservation,
   acceptedLockedResolutionRef,
   observeDesiredCanonical,
@@ -315,16 +316,8 @@ export const collectConfiguredPackRecovery = (args: {
             if (desired === undefined) continue;
             const canonical = yield* observeDesiredCanonical(desired);
             memberObservations.push(Object.freeze({ ref, observed: canonical }));
-            if (
-              canonical.accepted !== undefined &&
-              (canonical.observation.status === "corrupt" ||
-                canonical.observation.status === "incomplete" ||
-                canonical.observation.status === "materialization-mismatch")
-            ) {
-              return blocked(
-                `${ref.type} ${desired.name}: present package content differs from the accepted resolution; repeat its install to restore accepted content before syncing`,
-              );
-            }
+            const conflict = acceptedPackageConflict(canonical);
+            if (conflict !== undefined) return blocked(conflict);
           }
           const packStep = {
             ...(yield* recoveryStep({ ref: packRef, adapter: args.adapter })),

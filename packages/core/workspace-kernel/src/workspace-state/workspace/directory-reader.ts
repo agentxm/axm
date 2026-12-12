@@ -1,9 +1,7 @@
 /** Membership and validation for the authored directories selected with this workspace. */
-import { isNotFound } from "@agentxm/host-primitives";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import type { PlatformError } from "effect/PlatformError";
 import {
   captureNativeDirectoryNames,
   observeDirectoryListing,
@@ -21,7 +19,6 @@ type Versions = Pick<
 >;
 export interface AuthoredRootFacts {
   readonly readDirectory: DirectoryRead;
-  readonly entry: FileSystem.FileSystem["lstat"];
   readonly beforeListing?: BeforeDirectoryListing;
   readonly wasSearchable?: (directory: string) => Effect.Effect<boolean>;
   readonly confirmed?: (root: string) => Effect.Effect<boolean>;
@@ -33,32 +30,7 @@ export const makeAuthoredDirectoryReader = (
   directoryVersion: Version | undefined,
 ) => {
   const directories = new Map<string, { stamp: string; entries?: string[] }>();
-  let rootNamespace:
-    | {
-        parent: string;
-        stamp: string;
-        missing: Map<string, { stamp: string; error: PlatformError }>;
-      }
-    | undefined;
-  const captureRootEntries = (parent: string) =>
-    Effect.gen(function* () {
-      const before = yield* (
-        directoryVersion?.(parent).pipe(Effect.withSpan("axm.layout.select-root-namespace")) ??
-        Effect.succeed(undefined)
-      );
-      if (before === undefined) return fileSystem.lstat;
-      const missing = new Map<string, { stamp: string; error: PlatformError }>();
-      rootNamespace = { parent, stamp: before, missing };
-      return (target: string) =>
-        fileSystem.lstat(target).pipe(
-          Effect.tapError((error) =>
-            Effect.sync(() => {
-              if (path.dirname(target) === parent && isNotFound(error))
-                missing.set(target, { stamp: before, error });
-            }),
-          ),
-        );
-    });
+  let rootNamespace: { parent: string; stamp: string } | undefined;
   const captureDirectory: DirectoryRead = (directory) =>
     Effect.gen(function* () {
       const { value: entries, stamp } = yield* observeDirectoryListing(
@@ -73,12 +45,18 @@ export const makeAuthoredDirectoryReader = (
     });
 
   return {
-    select: (root: string) =>
-      Effect.map(captureRootEntries(root), (entry) => ({ entry, readDirectory: captureDirectory })),
+    select: (parent: string) =>
+      Effect.gen(function* () {
+        const stamp = yield* (
+          directoryVersion?.(parent).pipe(Effect.withSpan("axm.layout.select-root-namespace")) ??
+          Effect.succeed(undefined)
+        );
+        rootNamespace = stamp === undefined ? undefined : { parent, stamp };
+        return { readDirectory: captureDirectory };
+      }),
     forPhase: (versions: Versions, isActive: () => boolean): AuthoredRootFacts => {
       const selected = rootNamespace;
-      if (!selected || !directoryVersion)
-        return { entry: fileSystem.lstat, readDirectory: fileSystem.readDirectory };
+      if (!selected || !directoryVersion) return { readDirectory: fileSystem.readDirectory };
       const current = (directory: string) =>
         versions.read(
           directory,
@@ -90,23 +68,7 @@ export const makeAuthoredDirectoryReader = (
             ),
           ),
         );
-      const entry = (target: string) =>
-        Effect.gen(function* () {
-          const missing = selected.missing.get(target);
-          if (!isActive() || !missing) return yield* fileSystem.lstat(target);
-          const stamp = yield* current(selected.parent);
-          if (stamp === missing.stamp) return yield* Effect.fail(missing.error);
-          return yield* fileSystem.lstat(target).pipe(
-            Effect.tapError((error) =>
-              Effect.sync(() => {
-                if (stamp !== undefined && isNotFound(error))
-                  selected.missing.set(target, { stamp, error });
-              }),
-            ),
-          );
-        });
       return {
-        entry,
         beforeListing: (directory: string, witness: Version) =>
           isActive() &&
           witness === directoryVersion &&

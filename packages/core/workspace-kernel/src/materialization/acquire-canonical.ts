@@ -223,6 +223,7 @@ export const acquireCanonicalForRef = <E = never>(
     const parentReceipt =
       args.stage === undefined
         ? {
+            previous: { root: destination, accepted: Option.getOrUndefined(args.accepted) },
             prepareParents: prepareCanonicalParents({
               canonicalPath:
                 ref.refType === "registry"

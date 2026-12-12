@@ -77,6 +77,8 @@ export {
   type WalkedFileText,
   validMaterializedRegularTreePaths,
   computeMaterializedTreeIntegrityWalking,
+  preservePackageAdvice,
+  verifyPackageRemoval,
   observeMaterializedTreeIntegrity,
   type CapturedTreeWalk,
   MaterializedTreeInvalid,
@@ -223,6 +225,7 @@ export {
   packManifestUnavailableText,
 } from "./workspace/desired-state-problem-text.js";
 export {
+  acquiredRootStatus,
   observeCanonicalExtensionCapturing,
   capturedManifestFor,
   observeAcceptedResolution,
@@ -236,8 +239,10 @@ export {
 } from "./workspace/canonical-observation.js";
 export {
   acceptedResolutionRef,
+  acceptedPackageConflict,
   acceptedLockedResolutionRef,
   acceptedLockedCanonicalPath,
+  acceptedLockedPackage,
   prepareAcceptedCanonicalTransition,
   acceptedCanonicalObservation,
   acceptedCanonicalObservationCapturing,

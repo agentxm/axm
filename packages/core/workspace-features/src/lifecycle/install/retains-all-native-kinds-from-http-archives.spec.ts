@@ -36,7 +36,7 @@ export const specification = defineSpecification({
   requirement: "cli/install/retains-all-native-kinds-from-http-archives",
   title: "Every native extension kind retains its HTTPS archive package at the source address",
   statement:
-    "HTTPS ZIP and tar installs shall retain complete packages for all seven native kinds, share a package root across co-located selections in project and user scopes until its final consumer is removed, replay only the accepted artifact bytes, and advance those bytes only on explicit update.",
+    "HTTPS ZIP and tar installs shall retain complete packages for all seven native kinds, share a package root across co-located selections in project and user scopes until its final consumer is removed, restore a wholly absent root from an unambiguous named repeat using only the accepted artifact bytes, and advance those bytes only on explicit update.",
   class: "functional",
   role: "experience",
   goals: ["extension-adoption", "workspace-intent-fidelity", "trustworthy-distribution"],
@@ -190,6 +190,27 @@ describe("Native HTTPS archive package retention", () => {
             }
           }
           const lockBytes = fs.readFileSync(path.join(workspace.workspaceRoot, "axm.lock"), "utf8");
+          if (layout === "separate") {
+            for (const type of ["skill", "mcp-server", "pack"] as const) {
+              fs.rmSync(retained(type), { recursive: true });
+              const restored = yield* workspace.provide(
+                applyInstallAcceptingExecutionChanges(
+                  installRequest({
+                    type,
+                    subject: { kind: "source", source: url },
+                    names: [nameFor(type)],
+                  }),
+                ),
+              );
+              expect(deriveOperationOutcome(restored), type).toBe("applied");
+              expect(fs.readFileSync(path.join(retained(type), "companion.txt"), "utf8")).toBe(
+                "Complete native package.\n",
+              );
+              expect(fs.readFileSync(path.join(workspace.workspaceRoot, "axm.lock"), "utf8")).toBe(
+                lockBytes,
+              );
+            }
+          }
           const removePayloads = () => {
             for (const root of new Set(installableExtensionTypes.map(retained)))
               fs.rmSync(root, { recursive: true, force: true });

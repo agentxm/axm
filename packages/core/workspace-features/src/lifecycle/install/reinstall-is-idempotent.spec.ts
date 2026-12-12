@@ -8,27 +8,30 @@ import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
+import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
+import { installableExtensionTypes } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { SourceHostProviders } from "@agentxm/workspace-kernel/sources";
 import { PlanSources } from "@agentxm/workspace-kernel/planning";
 
 import { makeGitSkillRepository } from "../../testing/git-repositories.js";
-import { writeLocalSkillPackage } from "../../testing/local-packages.js";
+import { writeLocalSkillPackage, writeMinimalPackage } from "../../testing/local-packages.js";
 import { entriesUnder, localLifecycleRows, readSettings } from "./test-helpers.js";
 import {
   applyInstall,
   applyInstallAcceptingExecutionChanges,
   installRequest,
   makeInstallWorld,
+  previewInstall,
   type InstallWorld,
 } from "../../testing/install-world.js";
 import type { InstallExtensionsRequest } from "./install-extensions.js";
 
 export const specification = defineSpecification({
   requirement: "cli/install/reinstall-is-idempotent",
-  title: "Installing an already desired extension at the same constraint is a successful no-op",
+  title: "Repeat installs reuse accepted content and preserve conflicting copies",
   statement:
-    "When a person repeats an explicit install of an extension the workspace already desires at the same constraint — whatever its type, and whether it was requested directly or as a member of a Pack — the install shall succeed with a no-op outcome in which every unit is unchanged, and shall not change settings, the lockfile, canonical content, or agent projections; when the installed files differ from the accepted content, the repeated install shall restore the accepted content without changing the accepted resolution.",
+    "At the same accepted constraint, a repeated install of a direct extension or Pack member shall leave a satisfied installation unchanged, restore a wholly absent package only from the accepted snapshot, and refuse to replace a present partial or modified copy without altering the affected workspace state.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition"],
@@ -168,7 +171,7 @@ describe("Repeat installs are safe", () => {
   );
 
   it.effect.each(["missing-member", "changed-pack"] as const)(
-    "explicit install restores the exact accepted closure when %s despite newer releases",
+    "explicit install respects the accepted closure when %s despite newer releases",
     (state) => {
       const world = makeInstallWorld();
       cleanups.push(world.cleanup);
@@ -207,7 +210,7 @@ describe("Repeat installs are safe", () => {
               );
             }
             const sources = yield* SourceHostProviders;
-            const repeated = yield* applyInstall(
+            const repeat = applyInstall(
               installRequest({ subject: { kind: "source", source: "@acme/packs/repeat@^1.0.0" } }),
             ).pipe(
               Effect.provideService(SourceHostProviders, {
@@ -217,8 +220,14 @@ describe("Repeat installs are safe", () => {
                   Effect.die("Restoration must use the accepted Registry endpoint"),
               }),
             );
-            expect(deriveOperationOutcome(repeated), JSON.stringify(repeated)).toBe("applied");
-            expect(durableState(world)).toEqual(before);
+            if (state === "changed-pack") {
+              const damaged = durableState(world);
+              expect(yield* Effect.flip(repeat)).toMatchObject({ category: "conflict" });
+              expect(durableState(world)).toEqual(damaged);
+            } else {
+              expect(deriveOperationOutcome(yield* repeat)).toBe("applied");
+              expect(durableState(world)).toEqual(before);
+            }
           }),
         )
         .pipe(Effect.provide(NodeServices.layer));
@@ -369,29 +378,95 @@ describe("Repeat installs are safe", () => {
     },
   );
 
-  it.effect("a repeated install restores edited canonical content to the accepted content", () => {
+  it.effect.each(installableExtensionTypes)(
+    "a named local %s repeat preserves additions and partial copies, then restores an absent package",
+    (type) => {
+      const { workspace, cleanup } = makeInstallWorld();
+      cleanups.push(cleanup);
+      const source = writeMinimalPackage(
+        nodePath.join(workspace.root, "vendor", "repeat"),
+        type,
+        { name: "repeat" },
+        { "companion.txt": "Accepted" },
+      );
+      const request = installRequest({
+        type,
+        subject: { kind: "source", source: "./vendor/repeat" },
+        names: ["repeat"],
+      });
+      const retained = nodePath.join(
+        workspace.root,
+        "agent_extensions/_local/project/vendor/repeat",
+      );
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            const install = applyInstallAcceptingExecutionChanges(request);
+            expect(deriveOperationOutcome(yield* install)).toBe("applied");
+            const lock = workspace.readFile("axm.lock");
+            const settings = workspace.readFile("axm.json");
+            const hidden = nodePath.join(workspace.root, "unavailable");
+            fs.renameSync(source, hidden);
+            const before = workspace.snapshot();
+            const repeat = yield* applyInstall(request);
+            expect(deriveOperationOutcome(repeat), JSON.stringify(repeat)).toBe("no-op");
+            expect(workspace.snapshot()).toEqual(before);
+            fs.renameSync(hidden, source);
+
+            const extra = nodePath.join(retained, "personal.txt");
+            fs.writeFileSync(extra, "Personal notes");
+            const added = workspace.snapshot();
+            expect(yield* Effect.flip(install)).toMatchObject({ category: "conflict" });
+            expect(workspace.snapshot()).toEqual(added);
+
+            fs.unlinkSync(extra);
+            const manifest = manifestFilenameForType(type);
+            fs.unlinkSync(nodePath.join(retained, manifest));
+            const partial = workspace.snapshot();
+            expect(yield* Effect.flip(previewInstall(request))).toMatchObject({
+              category: "conflict",
+            });
+            expect(yield* Effect.flip(install)).toMatchObject({ category: "conflict" });
+            expect(workspace.snapshot()).toEqual(partial);
+
+            const saved = nodePath.join(workspace.root, "saved");
+            fs.renameSync(retained, saved);
+            const companion = nodePath.join(source, "companion.txt");
+            fs.writeFileSync(companion, "New source");
+            const absent = workspace.snapshot();
+            expect(yield* Effect.flip(install)).toMatchObject({ category: "conflict" });
+            expect(workspace.snapshot()).toEqual(absent);
+            fs.writeFileSync(companion, "Accepted");
+            expect(deriveOperationOutcome(yield* install)).toBe("applied");
+            expect(fs.existsSync(nodePath.join(saved, manifest))).toBe(false);
+            expect(fs.readFileSync(nodePath.join(saved, "companion.txt"), "utf8")).toBe("Accepted");
+            expect(fs.readFileSync(nodePath.join(retained, manifest))).toEqual(
+              fs.readFileSync(nodePath.join(source, manifest)),
+            );
+            expect(workspace.readFile("axm.lock")).toBe(lock);
+            expect(workspace.readFile("axm.json")).toBe(settings);
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
+
+  it.effect("a repeated locator install leaves an edited Skill body intact", () => {
     const { workspace, cleanup } = makeInstallWorld();
     cleanups.push(cleanup);
     const source = nodePath.dirname(
       writeLocalSkillPackage(workspace.root, { name: "code-review" }),
     );
     const request = installRequest({ type: "skill", subject: { kind: "source", source } });
-    const canonicalBody = "agent_extensions/_local/project/vendor/code-review/src/SKILL.md";
     return workspace
       .provide(
         Effect.gen(function* () {
           yield* applyInstall(request);
-          const accepted = workspace.readFile(canonicalBody);
-          const lockAfterFirst = workspace.readFile("axm.lock");
-          workspace.writeFile(canonicalBody, `${accepted}\nlocal edit\n`);
-
-          const repeated = yield* applyInstall(request);
-
-          // The canonical observation no longer finds the accepted tree, so
-          // the install acquires it again; the accepted resolution is unchanged.
-          expect(deriveOperationOutcome(repeated)).toBe("applied");
-          expect(workspace.readFile(canonicalBody)).toBe(accepted);
-          expect(workspace.readFile("axm.lock")).toBe(lockAfterFirst);
+          const body = "agent_extensions/_local/project/vendor/code-review/src/SKILL.md";
+          workspace.writeFile(body, workspace.readFile(body) + "\nlocal edit\n");
+          const before = workspace.snapshot();
+          expect(yield* Effect.flip(applyInstall(request))).toMatchObject({ category: "conflict" });
+          expect(workspace.snapshot()).toEqual(before);
         }),
       )
       .pipe(Effect.provide(NodeServices.layer));

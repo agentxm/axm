@@ -11,7 +11,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
-import * as Result from "effect/Result";
 import {
   DesiredStateReader,
   LockfileReader,
@@ -31,9 +30,6 @@ import {
   type CapturedManifest,
   type TreeIntegrity,
   type LockEntry,
-  MaterializedTreeInvalid,
-  computeMaterializedTreeIntegrity,
-  computeMaterializedTreeIntegrityWalking,
   acceptedRowKey,
   desiredMcpSourceKey,
   McpSourceKey,
@@ -74,7 +70,7 @@ import type {
 } from "@agentxm/extension-model/unstable/extensions/refs/mcp-server";
 import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
 import { combineNativeLocationOutcomes } from "@agentxm/workspace-kernel/locations";
-import { fromFileLocation, isNotFound } from "@agentxm/host-primitives";
+import { fromFileLocation } from "@agentxm/host-primitives";
 import {
   isPathSafe,
   makeWorkspaceRelativeSourcePath,
@@ -84,39 +80,6 @@ import {
   retireCanonicalDirectory,
   observeSourceRefContentKey,
 } from "@agentxm/workspace-kernel/acquisition";
-
-// Compare the actual staged copy. Copying preserves file modes but creates
-// directories under the current umask, which may differ from the source.
-const validateLocalRepair = (destination: string, accepted: TreeIntegrity) =>
-  Effect.fnUntraced(function* (staged: string) {
-    if ((yield* computeMaterializedTreeIntegrity(staged)) !== accepted)
-      return yield* new MaterializedTreeInvalid({
-        root: destination,
-        reason: "The local package does not reproduce the accepted content",
-      });
-    const fs = yield* FileSystem.FileSystem;
-    const entry = yield* fs.lstat(destination).pipe(Effect.result);
-    if (Result.isFailure(entry)) {
-      if (isNotFound(entry.failure)) return;
-      return yield* entry.failure;
-    }
-    if (
-      entry.success.type === "Directory" &&
-      entry.success.mode === (yield* fs.lstat(staged)).mode
-    ) {
-      const { integrity, walk } = yield* computeMaterializedTreeIntegrityWalking(destination);
-      if (
-        Option.isSome(walk) &&
-        (yield* computeMaterializedTreeIntegrity(staged, walk.value)) === integrity
-      )
-        return;
-    }
-    return yield* new MaterializedTreeInvalid({
-      root: destination,
-      reason:
-        "The retained package has changed; restore its accepted content before adding a component",
-    });
-  });
 
 // Build lock entry from registry ref
 const buildMcpServerLockEntry = (
@@ -216,7 +179,8 @@ export const McpServerManagerLive = Layer.effect(
           if (
             Option.isSome(canonical) &&
             canonical.value.accepted !== undefined &&
-            (canonical.value.observation.status === "usable" || ref.refType === "local") &&
+            (canonical.value.observation.status === "usable" ||
+              canonical.value.observation.status === "missing") &&
             Option.isSome(accepted) &&
             (yield* observeSourceRefContentKey(accepted.value)) ===
               (yield* observeSourceRefContentKey(ref))
@@ -224,14 +188,7 @@ export const McpServerManagerLive = Layer.effect(
             const { status, path: root } = canonical.value.observation;
             if (status === "usable")
               return acquired(Option.some(canonical.value.accepted.treeIntegrity), manifest);
-            if (
-              ref.refType === "local" &&
-              root === canonicalPath &&
-              (status === "missing" ||
-                status === "incomplete" ||
-                status === "materialization-mismatch")
-            )
-              restore = canonical.value.accepted;
+            if (root === canonicalPath) restore = canonical.value.accepted;
           }
         }
         return yield* Effect.scoped(
@@ -240,27 +197,17 @@ export const McpServerManagerLive = Layer.effect(
               ref,
               baseDir,
               canonicalPath,
-              accepted: Option.fromUndefinedOr(restore),
-              ...(restore === undefined
-                ? {}
-                : { validate: validateLocalRepair(canonicalPath, restore.treeIntegrity) }),
+              accepted:
+                force === true
+                  ? yield* lockfile.acceptedEntry("mcp-server", ref.server.name)
+                  : Option.fromUndefinedOr(restore),
               force: force === true,
               nativeInsertionEligible: nativeInsertionEligible === true,
               copyFailure: {
                 code: "internal",
                 detail: (target) => `Failed to retain MCP package at ${target}`,
               },
-            }).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new McpWorkspacePackageInvalid({
-                    serverName: ref.server.name,
-                    location: ref.location,
-                    fault: "unreadable",
-                    cause,
-                  }),
-              ),
-            );
+            });
             return acquired(Option.some(materialized.treeIntegrity));
           }),
         );

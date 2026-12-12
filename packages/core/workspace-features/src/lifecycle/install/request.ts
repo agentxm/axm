@@ -329,11 +329,11 @@ export const openInstallCandidates = <T extends InstallableExtensionType>(
       registry && request.names.length > 0 && request.names.every((name) => !isGlobPattern(name))
         ? yield* resolve(request.names)
         : undefined;
-    // Pack and MCP discovery also validates the retained snapshot on repeats.
-    const retained =
-      !accepted || type === "mcp-server" || type === "pack"
-        ? (yield* findRetainedSourceComponents(request.source, type)).filter(matches)
-        : [];
+    // A complete repeat already inspected its accepted package. Broad
+    // discovery must still verify the retained source before adding names.
+    const retained = accepted
+      ? []
+      : (yield* findRetainedSourceComponents(request.source, type)).filter(matches);
     const discovered = accepted
       ? repeated
       : named !== undefined

@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import {
+  acceptedPackageConflict,
   acceptedLockedResolutionRef,
   computeMaterializedTreeIntegrity,
   DesiredStateReader,
@@ -24,7 +25,7 @@ import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/
  * Reuse a satisfying accepted identity before consulting a movable source.
  * A missing row permits first resolution; an incompatible row needs an explicit
  * update. A present usable local copy remains sufficient when its source moves.
- * Install may restore drift, but restoration cannot accept different source bytes.
+ * Only an absent package can be restored. A changed copy must be preserved.
  */
 export const acceptedConfiguredResolution = (args: {
   readonly type: ExtensionType;
@@ -64,12 +65,13 @@ export const acceptedConfiguredResolution = (args: {
         "the accepted resolution does not satisfy the configured source and constraints",
       );
     }
+    const conflict = acceptedPackageConflict(canonical);
+    if (conflict !== undefined)
+      return yield* new ExtensionResolutionFailed({ category: "conflict", detail: conflict });
     const usable =
       args.forceCanonical === true ? Option.none() : yield* usableAcceptedCanonicalFrom(canonical);
     const accepted = Option.isSome(usable)
-      ? usable.value.ref.refType === "local"
-        ? yield* acceptedLockedResolutionRef(args)
-        : Option.some(usable.value.ref)
+      ? Option.some(usable.value.ref)
       : yield* acceptedLockedResolutionRef(args);
     if (Option.isNone(accepted)) return Option.none();
     let ref = accepted.value;

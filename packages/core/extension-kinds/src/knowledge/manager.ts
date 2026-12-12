@@ -285,11 +285,12 @@ export const KnowledgeManagerLive = Layer.effect(
         // A reuse decision without a walked tree keeps the independent source-hash fallback.
         let walkedHash: SourceHash | undefined;
         // Reuse is judged against canonicalPath; acquired bytes go to stagedPath.
+        const accepted = yield* lockfile.entry("knowledge", ref.knowledge.name);
         const acquired = yield* acquireCanonicalForRef({
           ref,
           baseDir,
           canonicalPath,
-          accepted: yield* lockfile.entry("knowledge", ref.knowledge.name),
+          accepted,
           force,
           stage: { baseDir: tempDir, destinationPath: stagedPath },
           validationFiles: "package-content",
@@ -332,6 +333,7 @@ export const KnowledgeManagerLive = Layer.effect(
             baseDir,
             canonicalPath,
             sourceLocation: stagedRoot,
+            previous: { root: canonicalPath, accepted: Option.getOrUndefined(accepted) },
             ...(nativeInsertionEligible
               ? { prepareParents: prepareCanonicalParents({ canonicalPath, eligible: true }) }
               : {}),

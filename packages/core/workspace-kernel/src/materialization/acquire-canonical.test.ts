@@ -61,80 +61,89 @@ describe("canonical acquisition dispatch", () => {
     return effect.pipe(Effect.provide(services));
   };
 
-  it.effect.each(["replacement", "unowned backup", "failed source", "self copy", "other destination"] as const)(
-    "recovers the canonical directory when reuse cannot inspect its tree: %s",
-    (mode) =>
-      run(
-        Effect.gen(function* () {
-          const canonicalPath = path.join(root, "canonical");
-          const { backupPath, stagingPath } = canonicalMaterializationPaths(canonicalPath);
-          fs.mkdirSync(backupPath);
-          fs.writeFileSync(path.join(backupPath, "hook.sh"), "prior");
-          fs.mkdirSync(stagingPath);
-          const source = mode === "self copy" ? canonicalPath : path.join(root, "source");
-          if (source !== canonicalPath) {
-            fs.mkdirSync(source);
-            fs.writeFileSync(path.join(source, "hook.sh"), "replacement");
-          }
-          const ref = refFor(source);
-          const target = mode === "other destination" ? path.join(root, "other") : canonicalPath;
-          const port = yield* FileSystem.FileSystem;
-          let backupProbes = 0;
-          const prior = yield* computeMaterializedTreeIntegrity(backupPath);
-          const acquire = acquireCanonicalForRef({
-            ref,
-            baseDir: root,
-            canonicalPath,
-            accepted: mode === "replacement" ? Option.some<LockEntry>({
-              source: { type: "path", path: "source" },
-              identity: { owner: ref.owner, name: ref.name },
-              resolved: { tree: prior },
-              treeIntegrity: prior,
-            }) : Option.none(),
-            force: true,
-            external: { reuse: true, targetPath: target },
-            copyFailure: { code: "validation", detail: () => "copy failed" },
-          }).pipe(
-            Effect.provideService(FileSystem.FileSystem, {
-              ...port,
-              exists: (file) =>
-                port.exists(file).pipe(
-                  Effect.tap(() =>
-                    Effect.sync(() => {
-                      if (file === backupPath) backupProbes++;
-                    }),
-                  ),
+  it.effect.each([
+    "replacement",
+    "unowned backup",
+    "failed source",
+    "self copy",
+    "other destination",
+  ] as const)("recovers the canonical directory when reuse cannot inspect its tree: %s", (mode) =>
+    run(
+      Effect.gen(function* () {
+        const canonicalPath = path.join(root, "canonical");
+        const { backupPath, stagingPath } = canonicalMaterializationPaths(canonicalPath);
+        fs.mkdirSync(backupPath);
+        fs.writeFileSync(path.join(backupPath, "hook.sh"), "prior");
+        fs.mkdirSync(stagingPath);
+        const source = mode === "self copy" ? canonicalPath : path.join(root, "source");
+        if (source !== canonicalPath) {
+          fs.mkdirSync(source);
+          fs.writeFileSync(path.join(source, "hook.sh"), "replacement");
+        }
+        const ref = refFor(source);
+        const target = mode === "other destination" ? path.join(root, "other") : canonicalPath;
+        const port = yield* FileSystem.FileSystem;
+        let backupProbes = 0;
+        const prior = yield* computeMaterializedTreeIntegrity(backupPath);
+        const acquire = acquireCanonicalForRef({
+          ref,
+          baseDir: root,
+          canonicalPath,
+          accepted:
+            mode === "replacement"
+              ? Option.some<LockEntry>({
+                  source: { type: "path", path: "source" },
+                  identity: { owner: ref.owner, name: ref.name },
+                  resolved: { tree: prior },
+                  treeIntegrity: prior,
+                })
+              : Option.none(),
+          force: true,
+          external: { reuse: true, targetPath: target },
+          copyFailure: { code: "validation", detail: () => "copy failed" },
+        }).pipe(
+          Effect.provideService(FileSystem.FileSystem, {
+            ...port,
+            exists: (file) =>
+              port.exists(file).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    if (file === backupPath) backupProbes++;
+                  }),
                 ),
+              ),
+          }),
+        );
+        if (mode === "unowned backup") {
+          expect(yield* Effect.flip(acquire)).toMatchObject({
+            _tag: "MaterializedTreeInvalid",
+            category: "conflict",
+            root: canonicalPath,
+          });
+        } else if (mode === "failed source") {
+          const failure = yield* acquire.pipe(
+            Effect.provideService(AcquiredContent, {
+              requestedKeys: new Set([sourceRefContentKey(ref)]),
+              filesByKey: new Map(),
+              failuresByKey: new Map(),
             }),
+            Effect.flip,
           );
-          if (mode === "unowned backup") {
-            expect(yield* Effect.flip(acquire)).toMatchObject({
-              _tag: "MaterializedTreeInvalid", category: "conflict", root: canonicalPath,
-            });
-          } else if (mode === "failed source") {
-            const failure = yield* acquire.pipe(
-              Effect.provideService(AcquiredContent, {
-                requestedKeys: new Set([sourceRefContentKey(ref)]),
-                filesByKey: new Map(),
-                failuresByKey: new Map(),
-              }),
-              Effect.flip,
-            );
-            expect(failure._tag).toBe("PackageMaterializationFailed");
-          } else {
-            const published = yield* acquire;
-            expect(published.packageRoot).toBe(target);
-            expect(fs.readFileSync(path.join(target, "hook.sh"), "utf8")).toBe(
-              mode === "self copy" ? "prior" : "replacement",
-            );
-          }
-          expect(backupProbes).toBe(1);
-          expect(fs.existsSync(backupPath)).toBe(false);
-          expect(fs.existsSync(stagingPath)).toBe(false);
-          if (mode !== "replacement")
-            expect(fs.readFileSync(path.join(canonicalPath, "hook.sh"), "utf8")).toBe("prior");
-        }),
-      ),
+          expect(failure._tag).toBe("PackageMaterializationFailed");
+        } else {
+          const published = yield* acquire;
+          expect(published.packageRoot).toBe(target);
+          expect(fs.readFileSync(path.join(target, "hook.sh"), "utf8")).toBe(
+            mode === "self copy" ? "prior" : "replacement",
+          );
+        }
+        expect(backupProbes).toBe(1);
+        expect(fs.existsSync(backupPath)).toBe(false);
+        expect(fs.existsSync(stagingPath)).toBe(false);
+        if (mode !== "replacement")
+          expect(fs.readFileSync(path.join(canonicalPath, "hook.sh"), "utf8")).toBe("prior");
+      }),
+    ),
   );
 
   it.effect("preserves a reused tree and the owner's validation failure without reacquiring", () =>

@@ -13,7 +13,10 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { extractExternalArchive, sourceRefContentKey } from "../../../acquisition/index.js";
 import { observationInputIdentity } from "../../../operations/index.js";
-import { currentWorkspaceReadPhase, makePreparationResource } from "../../../workspace-state/index.js";
+import {
+  currentWorkspaceReadPhase,
+  makePreparationResource,
+} from "../../../workspace-state/index.js";
 import { SourceNetworkFailure, SourceNotResolvable } from "../../errors.js";
 import { coalesceSuccessful, sharedAcquisitions } from "../../shared-acquisitions.js";
 import { RegistryContentAccess } from "./content-access.js";

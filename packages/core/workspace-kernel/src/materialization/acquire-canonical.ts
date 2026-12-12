@@ -27,6 +27,7 @@ import {
   MaterializedTreeInvalid,
   LockfileReader,
   retainedBindingMatchesRef,
+  selectsRetainedPackage,
   retainedPackageBindings,
   retainedPackageKeyForRef,
   selectPublishedPackage,
@@ -169,8 +170,12 @@ export const acquireCanonicalForRef = <E = never>(
         return { packageRoot: destination, treeIntegrity: current, reused: true };
       }
     }
+    const path = yield* Path.Path;
     const inspect =
-      ref.refType === "registry" || args.external?.reuse === true
+      ref.refType === "registry" ||
+      args.external?.reuse === true ||
+      (Option.isSome(args.accepted) &&
+        selectsRetainedPackage(path, ref, args.canonicalPath, args.accepted.value))
         ? selectCanonicalTreeForReuse({
             canonicalPath: args.canonicalPath,
             requested:
@@ -199,7 +204,6 @@ export const acquireCanonicalForRef = <E = never>(
                 }),
           })
         : undefined;
-    const path = yield* Path.Path;
     const recovery =
       inspect !== undefined && args.stage === undefined
         ? yield* recoverCanonicalForInspection(args)

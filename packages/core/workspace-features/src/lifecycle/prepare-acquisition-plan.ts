@@ -2,6 +2,7 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import * as Path from "effect/Path";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import { sourceRefContentKey } from "@agentxm/workspace-kernel/acquisition";
 import {
@@ -14,6 +15,8 @@ import { instructionReadiness } from "./instruction-readiness.js";
 import {
   acceptedLockedPackage,
   verifyPackageRemoval,
+  selectsRetainedPackage,
+  observedTreeMatchesAccepted,
   acceptedLockedResolutionRef,
   DesiredStateReader,
   freezeWorkspaceValue,
@@ -45,6 +48,7 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
     // reconstruct only targets missing here.
     const reconstructed: Array<ReconstructedAcceptedRef> = [];
     const conversion = yield* StepFailureConversion;
+    const path = yield* Path.Path;
     // Every acceptance a plan proposes is classified against the accepted
     // resolution here, so the root, per-type, locator, and configured routes
     // share one publisher-trust rule instead of restating it five times.
@@ -80,14 +84,11 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
                       : ref.server.name
                     : ref.name,
               });
-              const acquisitionRefs = yield* Effect.filter(refs, (ref) =>
+              let acquisitionRefs = yield* Effect.filter(refs, (ref) =>
                 Effect.gen(function* () {
                   if (ref.refType === "workspace") return false;
-                  // Only immutable Registry selections may reuse accepted content
-                  // here. An install step for a path, Git, or HTTP source still
-                  // acquires what its source offers now; an update that finds a
-                  // Git or HTTP entry current plans it as a settled step, which
-                  // names nothing to acquire.
+                  // Registry decisions use release identity. A retained on-disk
+                  // selection is checked with its bound canonical path below.
                   if (reinstall || ref.refType !== "registry") return true;
                   const target = targetOf(ref);
                   const inspectionRefused = (cause: unknown) =>
@@ -174,12 +175,19 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
                 );
                 if (Option.isNone(prior)) continue;
                 canonicalPaths.push(prior.value.path);
+                const selected = acquisitionRefs.find(
+                  (candidate) =>
+                    candidate.type === ref.type && targetOf(candidate).name === target.name,
+                );
+                if (selected === undefined) continue;
                 if (
-                  !acquisitionRefs.some(
-                    (candidate) => candidate.type === ref.type && candidate.name === ref.name,
-                  )
-                )
+                  !reinstall &&
+                  selectsRetainedPackage(path, selected, prior.value.path, prior.value.entry) &&
+                  (yield* observedTreeMatchesAccepted(prior.value.path, prior.value.entry))
+                ) {
+                  acquisitionRefs = acquisitionRefs.filter((candidate) => candidate !== selected);
                   continue;
+                }
                 const verified = yield* Effect.result(
                   verifyPackageRemoval(prior.value.path, prior.value.entry),
                 );

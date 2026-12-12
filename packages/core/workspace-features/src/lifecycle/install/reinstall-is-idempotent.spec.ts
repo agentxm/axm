@@ -408,9 +408,11 @@ describe("Repeat installs are safe", () => {
             const hidden = nodePath.join(workspace.root, "unavailable");
             fs.renameSync(source, hidden);
             const before = workspace.snapshot();
+            const installed = fs.statSync(retained).ino;
             const repeat = yield* applyInstall(request);
             expect(deriveOperationOutcome(repeat), JSON.stringify(repeat)).toBe("no-op");
             expect(workspace.snapshot()).toEqual(before);
+            expect(fs.statSync(retained).ino).toBe(installed);
             fs.renameSync(hidden, source);
 
             const extra = nodePath.join(retained, "personal.txt");

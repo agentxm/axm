@@ -44,6 +44,7 @@ import {
   McpCanonicalPathUnsafe,
   McpWorkspacePackageInvalid,
 } from "./errors.js";
+import { requestedMcpSourceIdentity } from "./source-identity.js";
 import { installMcpServer } from "./install/install-operation.js";
 import {
   inspectDesiredMcpServer,
@@ -199,7 +200,10 @@ export const McpServerManagerLive = Layer.effect(
               canonicalPath,
               accepted:
                 force === true
-                  ? yield* lockfile.acceptedEntry("mcp-server", ref.server.name)
+                  ? yield* lockfile.entry(
+                      "mcp-server",
+                      McpSourceKey.encode(yield* requestedMcpSourceIdentity(ref)),
+                    )
                   : Option.fromUndefinedOr(restore),
               force: force === true,
               nativeInsertionEligible: nativeInsertionEligible === true,

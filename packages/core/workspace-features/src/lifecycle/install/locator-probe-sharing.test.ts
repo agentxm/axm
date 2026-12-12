@@ -255,13 +255,12 @@ describe("locator probes keep the refusals of their own readings", () => {
         expect(changed).not.toEqual(accepted);
         digest.mockClear();
         const failure = yield* Effect.flip(InstallExtensions.select(locatorAll(source.root)));
-        expect(completed(changed)).toBe(2);
+        expect(completed(changed)).toBe(1);
         expect(completed(accepted)).toBe(0);
         expect(failure).toBeInstanceOf(OperationRefused);
         expect(failure).toMatchObject({
           category: "conflict",
-          detail:
-            "Neither the retained package nor the local source contains the accepted snapshot",
+          detail: expect.stringContaining(`The retained package at ${retained} has changed.`),
         });
       }).pipe(Effect.scoped),
     );

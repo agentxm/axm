@@ -80,7 +80,6 @@ import {
 import {
   type ReleaseAgeOperationEvidence,
   makeOperationResolution,
-  operationPresentation,
   type CandidateFingerprintFailed,
   type StaleExecutionCandidate,
   type ConfiguredAgentOperation,
@@ -106,7 +105,6 @@ import {
   prepareWorkspaceRead,
   type WorkspaceOperations,
   DesiredStateReader,
-  WorkspaceRecords,
   acceptedResolutionRef,
   usableAcceptedCanonical,
   type AcceptedCanonicalRefError,
@@ -114,7 +112,6 @@ import {
   type DesiredStateGraph,
   type LockfileValidationError,
   desiredPackageKey,
-  WorkspaceLocation,
 } from "@agentxm/workspace-kernel/workspace-state";
 import type { WorkspaceTransactionScope } from "@agentxm/workspace-kernel/settlement";
 
@@ -125,13 +122,10 @@ import {
   type InstallStepRequirements,
   buildPackMemberStep,
   type PackMemberRef,
-  observeSettledInstalls,
-  settledInstallsStillCurrent,
-  type SettledInstall,
-  type SettledInstalls,
+  buildUnchangedUpdateStep,
+  unchangedResolution,
 } from "@agentxm/workspace-kernel/reconciliation";
 import type { PrepareInstallRequirements } from "../install/vocabulary.js";
-import { withPreparedInstructionReadiness } from "../instruction-readiness.js";
 import { prepareAcquisitionPlan } from "../prepare-acquisition-plan.js";
 import { planHookInstall } from "@agentxm/extension-kinds/hooks";
 import { planKnowledgeInstall } from "@agentxm/extension-kinds/knowledge";
@@ -139,12 +133,21 @@ import {
   planMcpServerInstall,
   settleMcpSourceIdentityFor,
 } from "@agentxm/extension-kinds/mcp-connections";
-import { planPackInstall } from "@agentxm/extension-kinds/packs";
+import {
+  planPackInstall,
+  planSettledPack,
+  preparePackInstallGraph,
+  type PackInstallIntent,
+} from "@agentxm/extension-kinds/packs";
 import { planRuleInstall } from "@agentxm/extension-kinds/instructions";
 import { planSkillInstall } from "@agentxm/extension-kinds/skills";
 import { planSubagentInstall } from "@agentxm/extension-kinds/subagents";
 import { blockerClass, blockerDetail, staleOutputContext } from "./blockers.js";
-import { buildWorkspaceUpdatePlan, type WorkspaceUpdatableType } from "./configured.js";
+import {
+  buildWorkspaceUpdatePlan,
+  updatePresentation,
+  type WorkspaceUpdatableType,
+} from "./configured.js";
 import { resolveConfiguredUpdateSelection, type ConfiguredUpdateSelector } from "./selector.js";
 import { resolveRootUpdateIntent, type RootUpdateIntent } from "./root-request.js";
 import { wrapTargetedUpdatePlan } from "./targeted-plan.js";
@@ -220,21 +223,6 @@ interface PlannedUpdateCandidate {
   readonly releaseAge?: ReleaseAgeOperationEvidence;
   /** The ownership context a targeted update was classified against. */
   readonly targetedContext?: TargetedUpdatePublicContext;
-  /** Entries a sweep planned as settled steps and reports already current. */
-  readonly settled?: SettledUpdateEntries;
-}
-
-/**
- * The entries a sweep found already current, which validation under the
- * workspace lock observes again before anything is applied.
- */
-interface SettledUpdateEntries {
-  readonly entries: ReadonlyArray<SettledInstall>;
-  /**
-   * The candidate materials that observation reads: the settings, the
-   * lockfile, and each entry's canonical package and native output.
-   */
-  readonly materialPaths: ReadonlyArray<string>;
 }
 
 /** A settled update that is refused, with the fact that refuses it. */
@@ -314,15 +302,11 @@ type PrepareUpdateRequirements =
   | ReleaseAgePosture
   | SourceHostProviders
   | WorkspaceCatalog
-  | WorkspaceRecords
   | WorkspaceTransactionScope;
 
 // -----------------------------------------------------------------------------
 // Release-age evidence
 // -----------------------------------------------------------------------------
-
-const updatePresentation = (type: WorkspaceUpdatableType) =>
-  operationPresentation({ imperative: "update", past: "Updated", gerund: "Updating" }, type);
 
 /** The subject every release-age record about one targeted update names. */
 const releaseAgeSubject = (intent: RootUpdateIntent, currentVersion?: string) => ({
@@ -496,20 +480,26 @@ const planResolvedTarget = Effect.fnUntraced(function* (args: {
         nonInteractive: args.nonInteractive,
       });
     }
-    case "pack":
-      return ref.type !== "pack"
-        ? yield* mismatch()
-        : yield* planPackInstall({
-            packToInstall: ref,
-            forceCanonical: args.reinstall,
-            ...(args.reinstall
-              ? { dependencyResolver: acceptedPackDependencyResolver(args.releaseAgeEvaluation) }
-              : {}),
-            versionRange,
-            nonInteractive: args.nonInteractive,
-            releaseAgeEvaluation: args.releaseAgeEvaluation,
-            heldRelease: TARGETED_UPDATE_HELD_RELEASE_POLICY,
-          });
+    case "pack": {
+      if (ref.type !== "pack") return yield* mismatch();
+      const pack: PackInstallIntent = {
+        packToInstall: ref,
+        forceCanonical: args.reinstall,
+        ...(args.reinstall
+          ? { dependencyResolver: acceptedPackDependencyResolver(args.releaseAgeEvaluation) }
+          : {}),
+        versionRange,
+        nonInteractive: args.nonInteractive,
+        releaseAgeEvaluation: args.releaseAgeEvaluation,
+        heldRelease: TARGETED_UPDATE_HELD_RELEASE_POLICY,
+      };
+      if (args.reinstall) return yield* planPackInstall(pack);
+      const { selection } = yield* preparePackInstallGraph(pack);
+      const unchanged = yield* planSettledPack({ intent: pack, selection });
+      return Option.isSome(unchanged)
+        ? unchanged.value.keep()
+        : yield* planPackInstall({ ...pack, selectedUpdate: selection });
+    }
   }
 });
 
@@ -686,11 +676,44 @@ const prepareTargeted = Effect.fnUntraced(function* (request: TargetedUpdateRequ
     yield* requireAcceptedRegistryContent(current.value, selected.ref);
   }
 
+  // Targeted units keep their public FQN. A changed durable range still needs
+  // the ownership transition even when it selects the same release.
+  const unchanged =
+    !request.reinstall &&
+    targetedContext !== undefined &&
+    targetedContext.fingerprint === targetedContext.expectedFinalFingerprint &&
+    desired !== undefined &&
+    intent.type === selected.ref.type
+      ? yield* unchangedResolution({
+          ref: selected.ref,
+          ...(targetedContext.public.authority === "pack-aware"
+            ? {}
+            : { declaration: { name: desired.name, versionRange: durableRange } }),
+        })
+      : Option.none();
   // A Pack-owned member advances inside its Pack's graph, so its step is the
   // member transition rather than a direct install: nothing writes a direct
   // declaration the workspace did not ask for.
-  const plan: Plan<UpdateRequirements> =
-    targetedContext?.public.authority === "pack-aware"
+  const plan: Plan<UpdateRequirements> = Option.isSome(unchanged)
+    ? {
+        _tag: "Plan",
+        name: `Update ${intent.target}`,
+        description: Option.none(),
+        presentation: updatePresentation(intent.type),
+        jobs: [
+          {
+            concurrency: 1,
+            steps: [
+              {
+                ...buildUnchangedUpdateStep(unchanged.value),
+                key: intent.target,
+                label: intent.target,
+              },
+            ],
+          },
+        ],
+      }
+    : targetedContext?.public.authority === "pack-aware"
       ? yield* wrapTargetedUpdatePlan({
           plan: yield* prepareAcquisitionPlan(
             {
@@ -799,6 +822,7 @@ const planTargetedDirect = Effect.fnUntraced(function* (args: {
   if (context === undefined) {
     return {
       ...settled,
+      name: `Update ${intent.target}`,
       presentation: updatePresentation(intent.type),
     } satisfies Plan<UpdateRequirements>;
   }
@@ -823,54 +847,26 @@ const configuredAgentOperations = (
   Option.match(type, {
     onNone: () => [],
     onSome: (extensionType) => {
-      const subjects = plan.jobs.flatMap((job) =>
-        job.steps.flatMap(
-          (step) => step.subjects?.filter(({ type }) => type === extensionType) ?? [],
+      const writers = new Set(
+        plan.jobs.flatMap((job) =>
+          job.steps.flatMap((step) =>
+            step.settled
+              ? []
+              : (step.subjects?.flatMap((subject) =>
+                  subject.type === extensionType && subject.unavailable === undefined
+                    ? [subject.name]
+                    : [],
+                ) ?? []),
+          ),
         ),
       );
-      const unavailable = new Set(
-        subjects.filter((s) => s.unavailable !== undefined).map((s) => s.name),
-      );
-      return [...new Set(names ?? subjects.map(({ name }) => name))]
-        .filter((name) => !unavailable.has(name))
+      return [...writers]
+        .filter((name) => names === undefined || names.includes(name))
         .map((name) => ({ extensionType, name, plannedState: "enabled" as const }));
     },
   });
 
-/**
- * The candidate materials the repeated settlement observation reads, so the
- * candidate check and that observation share one fresh read of them.
- */
-const settledMaterialPaths = Effect.fnUntraced(function* (
-  materialPaths: ReadonlyArray<string>,
-  entries: ReadonlyArray<SettledInstall>,
-) {
-  const location = yield* WorkspaceLocation;
-  const path = yield* Path.Path;
-  const read = new Set(
-    [
-      location.settingsPath,
-      location.lockPath,
-      ...entries.flatMap((entry) => [
-        entry.canonicalPath,
-        ...entry.observation.nativeLocations.flatMap((unit) => [
-          unit.address.path,
-          ...unit.aliases,
-        ]),
-      ]),
-    ].map((candidate) => path.resolve(location.baseDir, candidate)),
-  );
-  return materialPaths.filter((candidate) => read.has(candidate));
-});
-
-/**
- * Settle a request that sweeps the configured entries. `settled` is what an
- * observation made before the sweep found settled in place.
- */
-const prepareConfigured = Effect.fnUntraced(function* (
-  request: ConfiguredUpdateRequest,
-  settled: SettledInstalls,
-) {
+const prepareConfigured = Effect.fnUntraced(function* (request: ConfiguredUpdateRequest) {
   const nothingToAdvance = (message: string) =>
     ({
       outcome: "nothing-configured",
@@ -891,7 +887,6 @@ const prepareConfigured = Effect.fnUntraced(function* (
     planDescription: request.planDescription,
     nonInteractive: request.nonInteractive,
     reinstall: request.reinstall === true,
-    settled,
     ...(names === undefined ? {} : { names }),
   });
 
@@ -912,14 +907,6 @@ const prepareConfigured = Effect.fnUntraced(function* (
     execution,
     skillCandidates: request.reinstall === true ? yield* collectSkillAcquisitions(plan, false) : [],
     ...(names === undefined ? {} : { selectedNames: names }),
-    ...(result.settled.length === 0
-      ? {}
-      : {
-          settled: {
-            entries: result.settled,
-            materialPaths: yield* settledMaterialPaths(execution.materialPaths, result.settled),
-          },
-        }),
   } satisfies PlannedUpdateCandidate;
 });
 
@@ -930,9 +917,6 @@ const prepareConfigured = Effect.fnUntraced(function* (
 /**
  * Settle an update: read the request, decide what may advance, and freeze
  * either the execution candidate or the reason there is nothing to execute.
- *
- * Selection, settled-entry inspection and planning share the preparation.
- * A reinstall reacquires accepted content and skips the settled-entry scan.
  */
 const prepareUpdate: (
   request: UpdateRequest,
@@ -940,13 +924,7 @@ const prepareUpdate: (
   "UpdateExtensions.prepare",
 )(function* (request) {
   if (request.kind === "targeted") return yield* prepareTargeted(request);
-  const settled: SettledInstalls =
-    request.reinstall === true
-      ? new Map()
-      : yield* observeSettledInstalls({
-          type: Option.filter(request.type, (type) => type !== "pack"),
-        });
-  return yield* withPreparedInstructionReadiness(prepareConfigured(request, settled));
+  return yield* prepareConfigured(request);
 }, prepareWorkspaceRead("observations"));
 
 // -----------------------------------------------------------------------------
@@ -1008,21 +986,8 @@ const previewOrApplyUpdate = (
   execution: PlanExecution,
 ) =>
   Effect.gen(function* () {
-    // Entries reported already current are observed again under the
-    // workspace lock; any that is no longer settled refuses the candidate as
-    // stale before anything is written.
-    const settled = candidate.outcome === "planned" ? candidate.settled : undefined;
     const resolution = yield* candidate.outcome === "planned"
-      ? resolveExecutionCandidate(
-          candidate.execution,
-          execution,
-          settled === undefined
-            ? undefined
-            : {
-                additionalFreshness: () => settledInstallsStillCurrent(settled.entries),
-                additionalFreshnessMaterialPaths: settled.materialPaths,
-              },
-        ).pipe(
+      ? resolveExecutionCandidate(candidate.execution, execution).pipe(
           Effect.map((resolution) =>
             candidate.releaseAge === undefined
               ? resolution

@@ -110,6 +110,7 @@ import {
   acceptedCanonicalObservationOfKeptRoot,
   desiredPackageKey,
   desiredStateProblemsText,
+  acceptedPackageConflict,
   observeDesiredCanonical,
   DesiredStateReader,
   LockfileReader,
@@ -518,33 +519,22 @@ const settleLeaf = <R>(
               )
             : observeDesiredCanonical(current)
         : undefined;
-    const drifted =
-      canonical?.accepted !== undefined &&
-      (canonical.observation.status === "corrupt" ||
-        canonical.observation.status === "incomplete" ||
-        canonical.observation.status === "materialization-mismatch");
+    const conflict = canonical === undefined ? undefined : acceptedPackageConflict(canonical);
     const refusal =
       canonical !== undefined && canonical.observation.status !== "usable"
         ? Option.some(
-            installRefused({
-              category: drifted ? "conflict" : "not_found",
-              detail: drifted
-                ? `Present ${request.type} content for "${name}" differs from the accepted resolution`
-                : `Accepted ${request.type} content for "${name}" is not usable`,
-              suggestions: drifted
-                ? [
-                    {
-                      description:
-                        "Repeat this extension's explicit install to restore accepted content before enabling it; sync preserves present drift.",
-                    },
-                  ]
-                : [
+            conflict !== undefined
+              ? installRefused({ category: "conflict", detail: conflict })
+              : installRefused({
+                  category: "not_found",
+                  detail: `Accepted ${request.type} content for "${name}" is not usable`,
+                  suggestions: [
                     {
                       description: `Restore the accepted ${request.type} content before enabling it.`,
                       invocation: { command: ["sync"], arguments: [] },
                     },
                   ],
-            }),
+                }),
           )
         : Option.none<OperationRefused>();
     const subject = findNode(proposal.after, request.type, name);

@@ -34,6 +34,7 @@ import {
   prepareWorkspaceRead,
   acceptedRegistryVersionForRef,
   AcceptedResolutionWriter,
+  MaterializedTreeInvalid,
   DesiredStateReader,
   DesiredStateWriter,
   LockfileReader,
@@ -284,6 +285,17 @@ export const installMcpServer: (
       ref.refType === "workspace"
         ? ref.location
         : computeExtensionPathsForLayout(path.join, layout, ref, "mcps", ref.name).canonicalPath;
+    // Connection installation also publishes its own resolution. Compare the
+    // acquired bytes before binding the invocation or replacing the lock row.
+    if (
+      op.args.expectedTreeIntegrity !== undefined &&
+      !Option.contains(facts.treeIntegrity, op.args.expectedTreeIntegrity)
+    )
+      return yield* new MaterializedTreeInvalid({
+        root: canonicalPath,
+        category: "conflict",
+        reason: "The available local source does not reproduce the accepted content",
+      });
     const lockEntry = Option.getOrUndefined(resolution)?.entry;
     const resolutionKey = Option.getOrUndefined(resolution)?.key;
     const nativeComponent =

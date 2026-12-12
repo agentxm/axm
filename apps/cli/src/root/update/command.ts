@@ -23,6 +23,7 @@ import {
   withCommandCapabilities,
 } from "../shared/command-capabilities.js";
 import { handleUpdate } from "./handler.js";
+import { updateDescription } from "./per-type-command.js";
 
 const updateConfig = {
   source: Argument.String("extension").pipe(
@@ -51,10 +52,8 @@ export const updateCommand = Command.make(
 ).pipe(
   withArgvTracking(updateConfig),
   withCommandCapabilities(previewableCapabilities("workspace", { trust: ["publisher-change"] })),
-  Command.withDescription(
-    "Update installed extensions within their configured version constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions.",
-  ),
-  Command.withShortDescription("Update installed extensions within their version constraints"),
+  Command.withDescription(updateDescription),
+  Command.withShortDescription("Update configured extensions within their constraints"),
   Command.withExamples([
     {
       command: "axm update --preview",

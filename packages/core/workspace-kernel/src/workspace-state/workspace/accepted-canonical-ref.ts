@@ -46,7 +46,12 @@ import {
   type CapturedSubagentPackage,
   type ObservedTreeDigests,
 } from "./canonical-observation.js";
-import type { CapturedTreeWalk } from "./materialized-tree.js";
+import {
+  type CapturedTreeWalk,
+  type MaterializedTreeInvalid,
+  preservePackageAdvice,
+  verifyPackageRemoval,
+} from "./materialized-tree.js";
 import { resolveWorkspaceExtensionRef } from "./configured-entry-resolution/workspace-ref.js";
 import type { DesiredExtensionNode, DesiredStateGraph } from "./desired-state-graph.js";
 import { DesiredStateReader } from "./desired-state-reader.js";
@@ -107,6 +112,20 @@ export interface AcceptedCanonicalObservation {
   readonly observation: CanonicalObservation;
 }
 
+/** A present package is never a source of partial restore authority. */
+export const acceptedPackageConflict = ({
+  accepted,
+  observation,
+}: AcceptedCanonicalObservation) => {
+  const { status, type, name, path } = observation;
+  if (
+    accepted === undefined ||
+    (status !== "incomplete" && status !== "materialization-mismatch" && status !== "corrupt")
+  )
+    return undefined;
+  return `${type} ${name}: present package content differs from the accepted resolution${path === undefined ? "" : ` at ${path}`}. ${preservePackageAdvice}`;
+};
+
 export interface UsableAcceptedCanonicalObservation extends AcceptedCanonicalObservation {
   readonly observation: CanonicalObservation & { readonly status: "usable"; readonly path: string };
 }
@@ -157,10 +176,10 @@ const hasOtherPackageBinding = (args: {
   );
 
 /** Exact acquired canonical path reconstructed directly from accepted lock authority. */
-export const acceptedLockedCanonicalPath = (
+export const acceptedLockedPackage = (
   args: AcceptedCanonicalRefArgs,
 ): Effect.Effect<
-  Option.Option<string>,
+  Option.Option<{ readonly path: string; readonly entry: LockEntry }>,
   WorkspaceStateReadFailure,
   Path.Path | WorkspaceLocation | LockfileReader
 > =>
@@ -169,18 +188,23 @@ export const acceptedLockedCanonicalPath = (
     const location = yield* WorkspaceLocation;
     const layout = yield* Ref.get(location.layout);
     const accepted = yield* LockfileReader.acceptedEntry(args.type, args.name);
-    return Option.map(
-      accepted,
-      (entry) =>
-        computeExtensionPathsForLayout(
-          path.join,
-          layout,
-          extensionPathSourceFromLockEntry(entry),
-          toExtensionTypePlural(args.type),
-          entry.identity.name,
-        ).canonicalPath,
-    );
+    return Option.map(accepted, (entry) => ({
+      entry,
+      path: computeExtensionPathsForLayout(
+        path.join,
+        layout,
+        extensionPathSourceFromLockEntry(entry),
+        toExtensionTypePlural(args.type),
+        entry.identity.name,
+      ).canonicalPath,
+    }));
   });
+
+export const acceptedLockedCanonicalPath = (args: AcceptedCanonicalRefArgs) =>
+  Effect.map(
+    acceptedLockedPackage(args),
+    Option.map(({ path }) => path),
+  );
 
 /**
  * Capture exact cleanup for a superseded accepted package. The old path is
@@ -192,7 +216,11 @@ export const prepareAcceptedCanonicalTransition = (
 ): Effect.Effect<
   Effect.Effect<
     void,
-    WorkspaceStateReadFailure | WorkspaceSnapshotError | SupersededCanonicalRemovalFailed
+    | WorkspaceStateReadFailure
+    | WorkspaceSnapshotError
+    | SupersededCanonicalRemovalFailed
+    | MaterializedTreeInvalid,
+    FileSystem.FileSystem | Path.Path
   >,
   WorkspaceStateReadFailure,
   FileSystem.FileSystem | Path.Path | WorkspaceLocation | LockfileReader
@@ -203,7 +231,7 @@ export const prepareAcceptedCanonicalTransition = (
     const location = yield* WorkspaceLocation;
     const layout = yield* Ref.get(location.layout);
     const reader = yield* LockfileReader;
-    const previous = yield* acceptedLockedCanonicalPath(args);
+    const previous = yield* acceptedLockedPackage(args);
     if (Option.isNone(previous)) return yield* Effect.succeed(Effect.void);
 
     const next = computeExtensionPathsForLayout(
@@ -217,7 +245,7 @@ export const prepareAcceptedCanonicalTransition = (
         ? args.ref.name
         : extensionRefName(args.ref),
     ).canonicalPath;
-    if (path.resolve(previous.value) === path.resolve(next)) {
+    if (path.resolve(previous.value.path) === path.resolve(next)) {
       return yield* Effect.succeed(Effect.void);
     }
 
@@ -228,17 +256,18 @@ export const prepareAcceptedCanonicalTransition = (
             path,
             layout,
             lockfile: yield* reader.lockfile,
-            canonicalPath: previous.value,
+            canonicalPath: previous.value.path,
             excluded: { type: args.type, key: args.name },
           })
         )
           return;
-        yield* protectWorkspacePath(previous.value);
+        yield* verifyPackageRemoval(previous.value.path, previous.value.entry);
+        yield* protectWorkspacePath(previous.value.path);
         yield* fs
-          .remove(previous.value, { recursive: true, force: true })
+          .remove(previous.value.path, { recursive: true, force: true })
           .pipe(
             Effect.mapError(
-              (cause) => new SupersededCanonicalRemovalFailed({ path: previous.value, cause }),
+              (cause) => new SupersededCanonicalRemovalFailed({ path: previous.value.path, cause }),
             ),
           );
       }),

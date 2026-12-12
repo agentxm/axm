@@ -22,34 +22,23 @@ type ReadOperation = <A, E, R>(
   program: Effect.Effect<A, E, R>,
 ) => Effect.Effect<A, E, Exclude<R, WorkspaceReads>>;
 
-interface Preparation {
-  readonly workspace: object;
-  readonly resourceScope: () => Scope.Scope | undefined;
-}
+type Preparation = () => Scope.Scope | undefined;
 
 const CurrentPreparation = Context.Reference<Preparation | undefined>(
   "@agentxm/workspace-kernel/workspace-state/CurrentPreparation",
   { defaultValue: () => undefined },
 );
 
-/** Retained acquisitions borrow the original caller's Scope. Their lookup ends when
- * preparation exits, even when a resource must survive for a longer-lived caller. */
-export const withPreparationResources = <A, E, R>(
-  workspace: object,
-  body: Effect.Effect<A, E, R>,
-) =>
+/** Private directories borrow the Scope of the enclosing operation, or a standalone preparation. */
+export const withPreparationResources = <A, E, R>(body: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     const inherited = yield* CurrentPreparation;
-    if (inherited?.workspace === workspace && inherited.resourceScope() !== undefined)
-      return yield* body;
+    if (inherited?.() !== undefined) return yield* body;
     const caller = yield* Effect.serviceOption(Scope.Scope);
     if (Option.isNone(caller))
       return yield* Effect.provideService(body, CurrentPreparation, undefined);
     let scope: Scope.Scope | undefined = caller.value;
-    return yield* Effect.provideService(body, CurrentPreparation, {
-      workspace,
-      resourceScope: () => scope,
-    }).pipe(
+    return yield* Effect.provideService(body, CurrentPreparation, () => scope).pipe(
       Effect.ensuring(
         Effect.sync(() => {
           scope = undefined;
@@ -58,11 +47,11 @@ export const withPreparationResources = <A, E, R>(
     );
   });
 
-/** Allocate a domain's resource lookup only on first demand within one preparation. */
+/** Build one lookup on first demand and end access when its owner returns. */
 export const makePreparationResource = <A extends object>(make: (scope: Scope.Scope) => A) => {
   const resources = new WeakMap<Preparation, A>();
   return Effect.map(CurrentPreparation, (owner) => {
-    const scope = owner?.resourceScope();
+    const scope = owner?.();
     if (!owner || !scope) return undefined;
     let resource = resources.get(owner);
     if (!resource) {

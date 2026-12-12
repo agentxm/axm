@@ -354,7 +354,7 @@ interface PlannedStepCommon {
   readonly subjects?: ReadonlyArray<{
     readonly type: ExtensionType;
     readonly name: string;
-    readonly unavailable?: "not-applicable" | "planning-error";
+    readonly unavailable?: "not-applicable" | StepFailure;
   }>;
   readonly transitions?: ReadonlyArray<MaterializationTransition>;
   readonly key?: string;
@@ -375,11 +375,9 @@ interface PlannedStepCommon {
   readonly exposureRefs?: ReadonlyArray<ExtensionRef>;
   readonly executionPreferences?: ReadonlyArray<ExecutionPreferences>;
   /**
-   * Marks a step whose outcome a planning observation already established as
-   * current, and that validation under the workspace lock observes again: it
-   * acquires, exposes and writes nothing, and its run only reports the
-   * unchanged result. Gates that concern writers skip a step by this marker,
-   * never by a forecast `change`.
+   * A resolution-only update has no writes, acquisition or exposure. Its
+   * artifact identifies the selection, not an observed installation. Only
+   * declared material inputs and the workspace documents authorize it.
    */
   readonly settled?: true;
 }
@@ -399,6 +397,8 @@ export interface WarnJobStep<Requirements = never, Output = never> extends Plann
 interface ErrorJobStep extends PlannedStepCommon {
   readonly readiness: "error";
   readonly errorMessage: string;
+  /** Preserve the cause when this unit already failed during preparation. */
+  readonly failure?: StepFailure;
   /** Semantic blockers already represented in Plan.riskConditions. */
   readonly blockingConditionIds?: ReadonlyArray<string>;
 }
@@ -447,6 +447,8 @@ export interface OperationPresentation {
     readonly imperative: string;
     /** Optional plan word for a created artifact when it differs from "install". */
     readonly create?: string;
+    /** Summary when this operation leaves its subject unchanged. */
+    readonly unchanged?: string;
     /** e.g. "Updated" */
     readonly past: string;
     /** e.g. "Updating" */

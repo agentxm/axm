@@ -429,7 +429,7 @@ export const groupRetainedPackageSteps = <R>(args: {
       // A known late refusal has no complete proposal. Preserve the earlier
       // members' own integrity checks and error order in the same rollback group.
       const refused = steps.some((step) =>
-        step.subjects?.some((subject) => subject.unavailable === "planning-error"),
+        step.subjects?.some((subject) => subject.unavailable instanceof StepFailure),
       );
       const owners = refused
         ? []

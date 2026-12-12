@@ -1,5 +1,7 @@
 /** Stable source-package identity and portable placement conflicts. */
 import * as Result from "effect/Result";
+import type * as Path from "effect/Path";
+import { fromFileLocation } from "@agentxm/host-primitives";
 import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions/common";
 import { installableExtensionTypes } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
@@ -10,7 +12,7 @@ import {
 } from "../desired/lockfile/schema.js";
 import { lockEntries } from "./entry-accessors.js";
 import { acquiredPackageRelativePath } from "./extension-paths.js";
-import { extensionPathSourceFromLockEntry } from "./lock-entry.js";
+import { type LockEntry, extensionPathSourceFromLockEntry } from "./lock-entry.js";
 import { decodeSourceSegment, localPackageRoot, SourceAddressInvalid } from "./source-address.js";
 
 /**
@@ -106,6 +108,22 @@ export const retainedBindingMatchesRef = (
       entry.resolved.commit === ref.gitCommitSha &&
       entry.resolved.tree === ref.gitTreeSha
     : JSON.stringify(entry.resolved) === JSON.stringify(ref.snapshot);
+
+/** A restored ref can read the accepted component in place. A mutable upstream
+ * path or a newly selected archive at another location is still an acquisition. */
+export const selectsRetainedPackage = (
+  path: Path.Path,
+  ref: ExtensionRef,
+  root: string,
+  entry: LockEntry,
+): boolean =>
+  ref.refType !== "registry" &&
+  ref.refType !== "workspace" &&
+  path.resolve(fromFileLocation(ref.location)) ===
+    path.resolve(root, ref.distribution?.componentPath ?? ".") &&
+  retainedPackageKeyForRef(ref) ===
+    retainedPackageKey(packageSourceForEntry(toExtensionTypePlural(ref.type), entry)) &&
+  (ref.refType === "local" || retainedBindingMatchesRef(entry, ref));
 
 export interface PackageAddressClaim {
   readonly packageKey: string;

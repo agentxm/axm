@@ -26,17 +26,8 @@ import { UpdateExtensions } from "./update-extensions.js";
 
 const TYPES = ["skill", "subagent", "rule", "hook", "knowledge"] as const;
 
-/** Where each type's native output for the configured agent lives. */
-const NATIVE: Readonly<Record<(typeof TYPES)[number], string>> = {
-  skill: "entry .claude/skills/steady",
-  subagent: "file .claude/agents/steady.md",
-  rule: "region AGENTS.md",
-  hook: "hook-registrations .claude/settings.json",
-  knowledge: "region AGENTS.md",
-};
-
 it.effect(
-  "reports the canonical package, change, scope, version, agents and native locations of each settled type",
+  "reports selection identity and provenance without installation or agent evidence",
   () =>
     Effect.gen(function* () {
       const world = yield* Effect.acquireRelease(
@@ -76,77 +67,23 @@ it.effect(
           if (candidate.outcome !== "planned") throw new Error(candidate.outcome);
           const steps = candidate.execution.plan.jobs.flatMap((job) => job.steps);
           expect(steps.every((step) => step.settled !== undefined)).toBe(true);
-          const shapes = Object.fromEntries(
-            steps.map((step) => [
-              step.key,
-              {
-                keys: Object.keys(step.artifact ?? {}).sort(),
-                change: step.artifact?.change,
-                scope: step.artifact?.scope,
-                // The native output the configured agent reads, by kind and path.
-                native: (step.artifact?.nativeLocations ?? [])
-                  .filter((location) => location.configuredConsumers.includes("claude-code"))
-                  .map(
-                    (location) =>
-                      `${location.address.kind} ${nodePath.relative(workspace.root, location.address.path)}`,
-                  ),
-                path: step.artifact?.path,
-                version: step.artifact?.version,
-                agents: step.artifact?.agents,
-                source: step.artifact?.source,
-              },
-            ]),
-          );
-          const registryShape = (type: (typeof TYPES)[number]) => ({
-            keys: [
-              "agentOutcomes",
-              "agents",
-              "change",
-              "nativeLocations",
-              "path",
-              "scope",
-              "version",
-            ],
-            change: "unchanged",
-            scope: "project",
-            native: [NATIVE[type]],
-            path: fileRegistryPackagePath(registry, toExtensionTypePlural(type), "steady"),
-            version: "1.0.0",
-            agents: ["claude-code"],
-            source: undefined,
-          });
-          // A kind's reason and the observation's read as separate sentences.
-          expect(
-            steps
-              .find((step) => step.key === "subagent:steady")
-              ?.artifact?.agentOutcomes?.map(({ reason }) => reason),
-          ).toEqual([
-            "portable implementation for steady. Selected native units match desired content; runtime selection is unverified.",
-          ]);
-          expect(shapes).toEqual({
-            ...Object.fromEntries(TYPES.map((type) => [`${type}:steady`, registryShape(type)])),
-            "skill:vendored": {
-              keys: [
-                "agentOutcomes",
-                "agents",
-                "change",
-                "nativeLocations",
-                "path",
-                "scope",
-                "source",
-              ],
+          for (const type of TYPES) {
+            expect(steps.find((step) => step.key === `${type}:steady`)?.artifact).toEqual({
               change: "unchanged",
               scope: "project",
-              native: ["entry .claude/skills/vendored"],
-              path: gitPackagePath(remote.url, "vendor/vendored"),
-              version: undefined,
-              agents: ["claude-code"],
-              source: {
-                type: "git",
-                origin: remote.url,
-                directory: "vendor/vendored",
-                gitTreeHash: expect.any(String),
-              },
+              path: fileRegistryPackagePath(registry, toExtensionTypePlural(type), "steady"),
+              version: "1.0.0",
+            });
+          }
+          expect(steps.find((step) => step.key === "skill:vendored")?.artifact).toEqual({
+            change: "unchanged",
+            scope: "project",
+            path: gitPackagePath(remote.url, "vendor/vendored"),
+            source: {
+              type: "git",
+              origin: remote.url,
+              directory: "vendor/vendored",
+              gitTreeHash: expect.any(String),
             },
           });
         }),
@@ -156,7 +93,7 @@ it.effect(
 );
 
 it.effect(
-  "a settled Hook update verifies a newly linked native reader before reporting convergence",
+  "a reinstalled Hook update verifies a newly linked native reader before reporting convergence",
   () =>
     Effect.gen(function* () {
       const world = yield* Effect.acquireRelease(
@@ -203,11 +140,11 @@ it.effect(
           const other = nodePath.join(workspace.root, ".gemini", "settings.json");
           const before = fs.readFileSync(native, "utf8");
           const update = applyUpdateAcceptingExecutionChanges(
-            configuredUpdateRequest({ type: "hook" }),
+            configuredUpdateRequest({ type: "hook", reinstall: true }),
           );
           const good = yield* update;
           if (good._tag !== "Resolved")
-            return expect.fail("Expected the settled Hook to be selected");
+            return expect.fail("Expected the reinstalled Hook to be selected");
           expect(good.resolution.units).toEqual([expect.objectContaining({ state: "unchanged" })]);
           expect(good.resolution.failure).toBeUndefined();
           let linked = false;
@@ -227,7 +164,7 @@ it.effect(
             Effect.withTracerEnabled(true),
           );
           if (outcome._tag !== "Resolved")
-            return expect.fail("Expected the settled Hook to be verified");
+            return expect.fail("Expected the reinstalled Hook to be verified");
           expect(linked).toBe(true);
           expect(deriveOperationOutcome(outcome.resolution)).toBe("failed");
           expect(fs.readFileSync(native, "utf8")).toBe(before);
@@ -238,7 +175,7 @@ it.effect(
 );
 
 it.effect(
-  "a settled Hook compares the current canonical executable again before declaring its configured outcome",
+  "a reinstalled Hook compares the current canonical executable again before declaring its configured outcome",
   () =>
     Effect.gen(function* () {
       const world = yield* Effect.acquireRelease(
@@ -289,9 +226,10 @@ it.effect(
             },
           });
           const resolved = yield* applyUpdateAcceptingExecutionChanges(
-            configuredUpdateRequest({ type: "hook" }),
+            configuredUpdateRequest({ type: "hook", reinstall: true }),
           ).pipe(Effect.withTracer(tracer), Effect.withTracerEnabled(true));
-          if (resolved._tag !== "Resolved") return expect.fail("Expected the settled Hook outcome");
+          if (resolved._tag !== "Resolved")
+            return expect.fail("Expected the reinstalled Hook outcome");
           expect(capturedBeforeOutcome).toBeGreaterThan(0);
           expect(count(changed)).toBeGreaterThan(0);
           expect(deriveOperationOutcome(resolved.resolution)).toBe("failed");

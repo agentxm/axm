@@ -23,6 +23,7 @@ import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
 import {
   acceptedCanonicalOwnership,
+  MaterializedTreeInvalid,
   LockfileReader,
   SettingsReader,
   WorkspaceLocation,
@@ -276,7 +277,7 @@ export const PackManagerLive = Layer.effect(
           }),
       }).pipe(
         Effect.mapError((cause) =>
-          cause instanceof PackDefinitionInvalid
+          cause instanceof PackDefinitionInvalid || cause instanceof MaterializedTreeInvalid
             ? cause
             : new PackStagingFailed({ packDir, cause }),
         ),

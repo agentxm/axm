@@ -116,7 +116,7 @@ describe("Acquisition reuse of accepted Registry content", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("re-acquires the accepted version when its content drifted", () =>
+  it.effect("preserves and reports a changed accepted package before proposing replacement", () =>
     Effect.gen(function* () {
       const world = yield* acceptedHooks(cleanups, [HOOK]);
       const canonical = nodePath.join(
@@ -134,16 +134,16 @@ describe("Acquisition reuse of accepted Registry content", () => {
               planOf([hookStep(HOOK, { acquisitionRefs: [accepted.value] })]),
               false,
             );
-            return { accepted: accepted.value, plan };
+            return plan;
           }),
           "documents",
         ),
       );
 
-      const step = settled.plan.jobs[0]?.steps[0];
-      expect(step?.readiness === "error" ? undefined : step?.acquisitionRefs).toEqual([
-        settled.accepted,
-      ]);
+      const step = settled.jobs[0]?.steps[0];
+      expect(step?.readiness).toEqual("error");
+      expect(step?.readiness === "error" ? step.errorMessage : "").toContain(canonical);
+      expect(fs.readFileSync(nodePath.join(canonical, "drift.txt"), "utf8")).toBe("Local drift.\n");
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

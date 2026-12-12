@@ -134,79 +134,67 @@ for (const mode of ["still missing", "appeared", "unsupported"] as const)
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 
-it.effect.each(["unchanged", "added-link", "unsupported"] as const)(
-  "layout confirms initially absent direct authored roots through their parent: %s",
-  (scenario) =>
-    Effect.gen(function* () {
-      const host = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* host.realPath(yield* host.makeTempDirectoryScoped());
-      const skills = path.join(root, "skills");
-      const rules = path.join(root, "rules");
-      const inspected: string[] = [];
-      const counted = FileSystem.make({
-        ...host,
-        lstat: (file) =>
-          Effect.suspend(() => {
-            if (file === skills || file === rules) inspected.push(file);
-            return host.lstat(file);
-          }),
-      });
-      const state = WorkspaceStateTest({
-        scope: "project",
-        projectRoot: decodeAbsolutePathSync(root),
-        allowUninitialized: true,
-      }).pipe(
-        Layer.provide(WorkspaceFileWriteLocksLive),
-        Layer.provide(
-          ConfigProvider.layer(
-            ConfigProvider.fromEnv({ env: { AXM_USER_HOME: path.join(root, "home") } }),
-          ),
+it.effect("each phase rechecks absent roots even when the parent version misses a new entry", () =>
+  Effect.gen(function* () {
+    const host = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* host.realPath(yield* host.makeTempDirectoryScoped());
+    const skills = path.join(root, "skills");
+    const rules = path.join(root, "rules");
+    const inspected: string[] = [];
+    const counted = FileSystem.make({
+      ...host,
+      lstat: (file) =>
+        Effect.suspend(() => {
+          if (file === skills || file === rules) inspected.push(file);
+          return host.lstat(file);
+        }),
+    });
+    const state = WorkspaceStateTest({
+      scope: "project",
+      projectRoot: decodeAbsolutePathSync(root),
+      allowUninitialized: true,
+    }).pipe(
+      Layer.provide(WorkspaceFileWriteLocksLive),
+      Layer.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({ env: { AXM_USER_HOME: path.join(root, "home") } }),
+        ),
+      ),
+    );
+    const read = (file: string) =>
+      Effect.flatMap(FileSystem.FileSystem, (fs) =>
+        fs.lstat(file).pipe(
+          Effect.map((entry) => entry.type),
+          Effect.catch((error) => Effect.succeed(error.reason._tag)),
         ),
       );
-      const read = (file: string) =>
-        Effect.flatMap(FileSystem.FileSystem, (fs) =>
-          fs.lstat(file).pipe(
-            Effect.map((entry) => entry.type),
-            Effect.catch((error) => Effect.succeed(error.reason._tag)),
-          ),
-        );
-      const program = Effect.gen(function* () {
-        expect(inspected.sort()).toEqual([rules, skills].sort());
-        inspected.length = 0;
-        const supported = yield* (
-          (yield* ReadableFileVersions)?.directoryVersion?.(root) ?? Effect.succeed(undefined)
-        );
-        if (scenario === "unsupported") expect(supported).toBeUndefined();
-        if (scenario === "added-link") {
-          yield* host.symlink(root, skills);
-          // Give the link and subsequent mkdir distinct parent versions even
-          // when both changes land in the same filesystem clock tick.
-          yield* host.utimes(root, new Date(0), new Date(0));
-        }
-        const answers = yield* workspaceQuery(
-          Effect.all([read(skills), read(rules), read(skills)], { concurrency: 3 }),
-        );
-        const expected = scenario === "added-link" ? "SymbolicLink" : "NotFound";
-        expect(answers).toEqual([expected, "NotFound", expected]);
-        expect(inspected.length).toBe(scenario === "unchanged" && supported !== undefined ? 0 : 2);
-        const beforeVerification = inspected.length;
-        expect(yield* verifyWorkspaceRead(read(rules))).toBe("NotFound");
-        if (supported !== undefined) expect(inspected.length).toBe(beforeVerification);
-        yield* host.makeDirectory(rules);
-        expect(yield* verifyWorkspaceRead(read(rules))).toBe("Directory");
-        yield* host.remove(rules);
-        expect(yield* verifyWorkspaceRead(read(rules))).toBe("NotFound");
-        const afterRemoval = inspected.length;
-        expect(yield* verifyWorkspaceRead(read(rules))).toBe("NotFound");
-        expect(inspected.length - afterRemoval).toBe(supported === undefined ? 1 : 0);
-      }).pipe(Effect.provide(state));
-      yield* (
-        scenario === "unsupported"
-          ? program.pipe(Effect.provideService(ReadableFileVersions, undefined))
-          : program.pipe(Effect.provide(NativeReadableFileVersionsTest))
-      ).pipe(Effect.provideService(FileSystem.FileSystem, counted));
-    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+    const program = Effect.gen(function* () {
+      expect(inspected.sort()).toEqual([rules, skills].sort());
+      inspected.length = 0;
+      yield* host.symlink(root, skills);
+      const answers = yield* workspaceQuery(
+        Effect.all([read(skills), read(rules), read(skills)], { concurrency: 3 }),
+      );
+      expect(answers).toEqual(["SymbolicLink", "NotFound", "SymbolicLink"]);
+      expect(inspected.sort()).toEqual([rules, skills].sort());
+      expect(yield* verifyWorkspaceRead(read(rules))).toBe("NotFound");
+      yield* host.makeDirectory(rules);
+      expect(yield* verifyWorkspaceRead(read(rules))).toBe("Directory");
+      yield* host.remove(rules);
+      expect(yield* verifyWorkspaceRead(read(rules))).toBe("NotFound");
+      expect(yield* verifyWorkspaceRead(read(rules))).toBe("NotFound");
+      expect(inspected.filter((file) => file === rules)).toHaveLength(5);
+    }).pipe(Effect.provide(state));
+    yield* program.pipe(
+      Effect.provideService(ReadableFileVersions, {
+        fileSystem: counted,
+        directoryVersion: () => Effect.succeed("unchanged"),
+        version: () => Effect.succeed(undefined),
+      }),
+      Effect.provideService(FileSystem.FileSystem, counted),
+    );
+  }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
 );
 
 it.effect(

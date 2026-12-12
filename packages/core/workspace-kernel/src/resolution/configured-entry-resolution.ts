@@ -316,7 +316,7 @@ interface ConfiguredEntryRequest<T extends ExtensionType> {
   /** Select within the effective constraint but record the declaration's own range. */
   readonly selectionRange?: Option.Option<VersionRange> | undefined;
   readonly classifiedSource?: Source;
-  readonly verifiedHttpSkill?: SourceFindOptions["verifiedHttpSkill"];
+  readonly acceptedHttpSkill?: SourceFindOptions["acceptedHttpSkill"];
 }
 
 /** Capture the workspace reads before a caller schedules source queries. */
@@ -327,7 +327,7 @@ export const prepareConfiguredEntry = <T extends ExtensionType>({
   releaseAgeEvaluation,
   selectionRange,
   classifiedSource,
-  verifiedHttpSkill,
+  acceptedHttpSkill,
 }: ConfiguredEntryRequest<T>) =>
   Effect.gen(function* () {
     const isExpected = isExtensionRefOfType(expectedType);
@@ -447,7 +447,7 @@ export const prepareConfiguredEntry = <T extends ExtensionType>({
               : [name];
       const refs = yield* providers
         .find(discoverySource, {
-          ...(verifiedHttpSkill === undefined ? {} : { verifiedHttpSkill }),
+          ...(acceptedHttpSkill === undefined ? {} : { acceptedHttpSkill }),
           names: selectedNames,
           type: expectedType,
           owner: requestedOwner,

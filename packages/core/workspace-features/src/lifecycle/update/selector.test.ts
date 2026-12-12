@@ -41,4 +41,34 @@ describe("configured update selection", () => {
         .pipe(Effect.provide(NodeServices.layer));
     },
   );
+
+  it.effect(
+    "matches enabled MCP names while excluding preferences and disabled connections",
+    () => {
+      const workspace = makeLifecycleFixture({
+        settings: {
+          agents: [],
+          mcpServers: {
+            remote: { source: "@acme/mcps/context" },
+            local: { connection: { transport: "stdio", command: "node" } },
+            preference: { enabled: true },
+            disabled: { source: "@acme/mcps/other", enabled: false },
+          },
+        },
+      });
+      cleanups.push(workspace.cleanup);
+      return workspace
+        .provide(
+          Effect.gen(function* () {
+            const selection = yield* resolveConfiguredUpdateSelection({
+              resourceType: "mcp-server",
+              source: Option.none(),
+              nameFilters: ["*"],
+            });
+            expect(selection).toEqual({ _tag: "Names", names: ["local", "remote"] });
+          }),
+        )
+        .pipe(Effect.provide(NodeServices.layer));
+    },
+  );
 });

@@ -3,15 +3,24 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
 import type * as Scope from "effect/Scope";
+import { NetworkDisabled } from "@agentxm/host-primitives";
+import { makeWorkspaceObservation, observationInputIdentity } from "../../operations/index.js";
+import { makePreparationResource } from "../../workspace-state/index.js";
 import type { HttpSource } from "@agentxm/extension-model/unstable/sources/types";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { HttpArtifactSnapshot } from "@agentxm/extension-model/unstable/sources/http-artifact";
 import { discoverConventionRefs } from "./convention-discovery.js";
-import { AcceptedSourceAcquisitions } from "../shared-acquisitions.js";
+import {
+  AcceptedSourceAcquisitions,
+  sharedAcquisitions,
+  retainOnSuccess,
+  acquireArchiveDirectory,
+} from "../shared-acquisitions.js";
 import type { SourceHostProvider } from "@agentxm/extension-model/unstable/sources/source-host-provider";
 import {
   MAX_ACQUIRED_TREE_ENTRIES,
   observeAcquiredTree,
+  type AcquiredTreeObservation,
   MAX_ACQUIRED_TREE_BYTES,
   MAX_OPERATION_SCRATCH_BYTES,
   OperationScratchBudget,
@@ -132,13 +141,13 @@ export const bindHttpPackageRef = (
   }
 };
 
-/** Local content and native output were verified for this name, source entry and accepted snapshot. */
-const verifiedOffer = (
+/** Compare the current offer with the accepted source, entry and snapshot. */
+const acceptedOffer = (
   source: HttpSource,
   offer: HttpPackageOffer,
   selection: SourceFindOptions,
 ) => {
-  const ref = selection.verifiedHttpSkill;
+  const ref = selection.acceptedHttpSkill;
   if (
     ref === undefined ||
     source.kind !== "index" ||
@@ -167,8 +176,15 @@ const verifiedOffer = (
 export const findHttpSource = (
   source: HttpSource,
   options: SourceFindOptions,
-  accepted?: HttpArtifactSnapshot,
-  currentOffers?: ReadonlyArray<HttpPackageOffer>,
+  {
+    accepted,
+    currentOffers,
+    scratch,
+  }: {
+    readonly accepted?: HttpArtifactSnapshot | undefined;
+    readonly currentOffers?: ReadonlyArray<HttpPackageOffer>;
+    readonly scratch?: FileSystem.FileSystem;
+  } = {},
 ) =>
   Effect.gen(function* () {
     if (source.kind !== "archive" && options.type !== "skill" && options.type !== "*") return [];
@@ -191,23 +207,29 @@ export const findHttpSource = (
     for (const offer of offers) {
       if (source.kind === "index" && source.entry !== undefined && source.entry !== offer.name)
         continue;
-      const verified = accepted === undefined ? verifiedOffer(source, offer, options) : undefined;
-      if (verified !== undefined) {
-        refs.push(verified);
+      const matching = accepted === undefined ? acceptedOffer(source, offer, options) : undefined;
+      if (matching !== undefined) {
+        refs.push(matching);
         continue;
       }
-      const acquired = yield* Effect.gen(function* () {
-        const reservation = yield* budget.reserve(MAX_ACQUIRED_TREE_BYTES);
+      const packages = yield* publicArtifacts;
+      const read = Effect.gen(function* () {
+        const reservation =
+          accepted === undefined ? yield* budget.reserve(MAX_ACQUIRED_TREE_BYTES) : undefined;
         const acquired =
           accepted === undefined
             ? yield* acquireHttpOffer(offer, { maxEntries: remainingEntries })
-            : yield* acquireAcceptedHttpPackage(accepted);
+            : { snapshot: accepted, directory: yield* acceptedDirectory(accepted) };
         const measured = yield* observeAcquiredTree(acquired.directory, {
           maxEntries: remainingEntries,
         });
-        remainingEntries -= measured.entries;
-        yield* reservation.settle(measured.bytes);
-        return { ...acquired, tree: measured.observation };
+        if (reservation !== undefined) yield* reservation.settle(measured.bytes);
+        if (packages !== undefined && accepted === undefined)
+          yield* packages.acquire(
+            yield* artifactKey(acquired.snapshot),
+            Effect.succeed(acquired.directory),
+          );
+        return { ...acquired, tree: measured.observation, entries: measured.entries };
       }).pipe(
         Effect.catchTags({
           OperationScratchLimitExceeded: (cause) =>
@@ -240,6 +262,20 @@ export const findHttpSource = (
             ),
         }),
       );
+      // Read the offer in the workspace phase, but acquire and register its
+      // immutable snapshot with the same private filesystem used by fetch.
+      const inspect =
+        scratch === undefined ? read : Effect.provideService(read, FileSystem.FileSystem, scratch);
+      const retained =
+        packages !== undefined && accepted === undefined
+          ? retainOnSuccess(packages.scope, inspect)
+          : inspect;
+      const acquired = yield* packages !== undefined &&
+      accepted === undefined &&
+      source.kind === "archive"
+        ? packages.offer(yield* artifactKey(source.url.href), retained)
+        : retained;
+      remainingEntries -= acquired.entries;
       const candidates = yield* discoverConventionRefs(
         { type: "local", path: acquired.directory },
         acquired.directory,
@@ -281,17 +317,49 @@ export const findHttpSource = (
     return refs;
   });
 
-/** One accepted snapshot's exact download inputs, in a fixed order. */
-const acceptedSnapshotKey = (snapshot: HttpArtifactSnapshot): string =>
-  JSON.stringify(
-    snapshot.format === "files"
-      ? [
-          "http",
-          snapshot.format,
-          snapshot.files.map((file) => [file.path, file.url.href, file.digest]),
-        ]
-      : ["http", snapshot.format, snapshot.url.href, snapshot.digest],
-  );
+// The public artifact client sends no credentials. Mutable offers expire
+// with the read phase. Only digest-pinned trees can last until operation exit.
+const publicArtifacts = makePreparationResource((scope) => ({
+  scope,
+  acquire: sharedAcquisitions<string>(scope),
+  offer: makeWorkspaceObservation<
+    {
+      readonly directory: string;
+      readonly snapshot: HttpArtifactSnapshot;
+      readonly tree: AcquiredTreeObservation;
+      readonly entries: number;
+    },
+    SourceError
+  >(),
+}));
+
+const artifactKey = (snapshot: HttpArtifactSnapshot | string) =>
+  Effect.gen(function* () {
+    return JSON.stringify([
+      "http",
+      observationInputIdentity(yield* ArtifactHttpClient),
+      observationInputIdentity(yield* FileSystem.FileSystem),
+      yield* NetworkDisabled,
+      typeof snapshot === "string"
+        ? snapshot
+        : snapshot.format === "files"
+          ? [snapshot.format, snapshot.files.map((file) => [file.path, file.url.href, file.digest])]
+          : [snapshot.format, snapshot.url.href, snapshot.digest],
+    ]);
+  });
+
+const acceptedDirectory = (snapshot: HttpArtifactSnapshot) =>
+  Effect.gen(function* () {
+    const shared =
+      (yield* publicArtifacts) ??
+      Option.getOrUndefined(yield* Effect.serviceOption(AcceptedSourceAcquisitions));
+    const acquire = acquireArchiveDirectory(
+      Effect.map(acquireAcceptedHttpPackage(snapshot), ({ directory }) => directory),
+    );
+    return shared === undefined
+      ? yield* acquire
+      : yield* shared.acquire(yield* artifactKey(snapshot), acquire);
+  });
 
 export const createHttpSourceHostProvider = (): SourceHostProvider<
   HttpSource,
@@ -310,14 +378,7 @@ export const createHttpSourceHostProvider = (): SourceHostProvider<
         });
       const path = yield* Path.Path;
       const fs = yield* FileSystem.FileSystem;
-      const acquire = acquireAcceptedHttpPackage(ref.snapshot).pipe(
-        Effect.map(({ directory }) => directory),
-      );
-      const shared = yield* Effect.serviceOption(AcceptedSourceAcquisitions);
-      // The snapshot pins every artifact's digest; each package is selected below.
-      const scratchRoot = Option.isSome(shared)
-        ? yield* shared.value.acquire(acceptedSnapshotKey(ref.snapshot), acquire)
-        : yield* acquire;
+      const scratchRoot = yield* acceptedDirectory(ref.snapshot);
       const directory = path.join(scratchRoot, ref.sourcePath);
       if (!(yield* fs.exists(directory)))
         return yield* new SourceNotResolvable({

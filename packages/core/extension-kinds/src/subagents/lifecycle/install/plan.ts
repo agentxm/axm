@@ -15,7 +15,7 @@ import {
   SubagentManager,
 } from "@agentxm/workspace-kernel/materialization";
 import {
-  buildInstallOperation,
+  planIndividualInstall,
   kernelFailureToStepFailure,
   type InstallStepRequirements,
   type ResolvedInstallRef,
@@ -73,7 +73,7 @@ export const planSubagentInstall: (
             return installRefused({ category: failure.category, detail: failure.detail, cause });
           }),
         );
-      const step = buildInstallOperation(
+      const step = yield* planIndividualInstall(
         enabled
           ? subagentManager
           : { ...subagentManager, materializeInstall: subagentManager.acquireCanonical },

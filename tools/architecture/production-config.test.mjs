@@ -145,7 +145,7 @@ for (const [name, module, rule] of [
   ],
   ["selectedWorkspaceNativeRoots", "@agentxm/workspace-kernel/settlement", "native-root-selection"],
   ["selectedWorkspaceNativeRoots", "../settlement/scope.js", "native-root-selection"],
-  ["withPreparationResources", "./workspace-operations.js", "phase-lifetime"],
+  ["withPreparationResources", "./workspace-operations.js", "preparation-resource"],
   ["makePreparationResource", "@agentxm/workspace-kernel/workspace-state", "preparation-resource"],
   ["makeInitializedDocuments", "./initialized-documents.js", "observation-bootstrap"],
   ["initializedDocuments", "./initialized-documents.js", "observation-bootstrap"],

@@ -20,8 +20,6 @@ import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace
 import { LOCKFILE_VERSION, type Lockfile } from "../desired/lockfile/schema.js";
 import { createDefaultSettings } from "../desired/settings/settings.js";
 import type { Settings } from "../desired/settings/schema.js";
-import type { LockfileReadError } from "../desired/lockfile/errors.js";
-import type { SettingsReadError } from "../desired/settings/errors.js";
 import { AgentRootResolverLive } from "../observed/agent-root-resolver.js";
 import type { WorkspaceRootEscape } from "../observed/errors.js";
 import {
@@ -29,6 +27,7 @@ import {
   validateWorkspaceReadRoot,
   WorkspaceReadModelConfig,
   type WorkspaceReadModel,
+  type UnconfiguredSubject,
 } from "../observed/service.js";
 import {
   makeScopedStateApi,
@@ -37,11 +36,7 @@ import {
 } from "../observed/state.js";
 import { workspaceReadPhaseFor } from "./read-phase.js";
 import { resolveProjectWorkspaceStatePaths, resolveUserWorkspaceLayout } from "./layout.js";
-import type {
-  WorkspaceLockfileReadFailure,
-  WorkspaceSettingsReadFailure,
-  WorkspaceStateReadFailure,
-} from "./contracts.js";
+import type { WorkspaceLockfileReadFailure, WorkspaceSettingsReadFailure } from "./contracts.js";
 
 const createEmptyLockfile = (): Lockfile => ({
   lockfileVersion: LOCKFILE_VERSION,
@@ -63,11 +58,13 @@ export const readModelFor = (
   cells: StateCellPaths,
   scope: WorkspaceScope,
   loaders?: ScopedStateLoaders,
+  unconfigured?: UnconfiguredSubject,
 ): Effect.Effect<WorkspaceReadModel, WorkspaceRootEscape, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     return yield* makeWorkspaceReadModel(
       scope,
       loaders ?? (yield* stateLoadersFor(cells, scope)),
+      unconfigured,
     ).pipe(
       Effect.provide(
         Layer.mergeAll(
@@ -193,11 +190,3 @@ export const readLockfileCell = (
         Effect.flatMap((loaders) => loaders.lockfile),
         Effect.map(Option.getOrElse(createEmptyLockfile)),
       );
-
-/** Run one read against the selected scope's read model. */
-export const readScopedModel = <A>(
-  cells: StateCellPaths,
-  runtimeDir: string,
-  f: (scoped: WorkspaceReadModel) => Effect.Effect<A, SettingsReadError | LockfileReadError>,
-): Effect.Effect<A, WorkspaceStateReadFailure, FileSystem.FileSystem | Path.Path> =>
-  readModelFor(cells, scopeForDir(cells, runtimeDir)).pipe(Effect.flatMap(f));

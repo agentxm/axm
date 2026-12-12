@@ -21,7 +21,6 @@ import {
 import { kernelFailureToStepFailure, type KernelFailure } from "./failure-rendering.js";
 import { StepFailureConversion } from "./step-failure-conversion.js";
 
-export { observeSatisfiedInstall } from "./extensions/satisfied-install.js";
 
 const isCategory = (value: unknown): value is ErrorCode =>
   typeof value === "string" &&

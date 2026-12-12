@@ -231,7 +231,7 @@ const formatRegistrySourceLabel = (args: {
 };
 
 /** Whether a closure child's agents count toward the agents a Pack graph unit covers. */
-export const packInstallCoverage = (ref: ExtensionRef | undefined): "eligible" | "ineligible" => {
+const packInstallCoverage = (ref: ExtensionRef | undefined): "eligible" | "ineligible" => {
   switch (ref?.type) {
     case "skill":
     case "mcp-server":

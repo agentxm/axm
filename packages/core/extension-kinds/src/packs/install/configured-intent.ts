@@ -58,44 +58,47 @@ export const prepareConfiguredPackIntent: (args: ConfiguredPackIntentArgs) => Ef
   >,
   ConfiguredInstallFailure,
   ResolveInstallRequirements
-> = Effect.fnUntraced(function* (args: ConfiguredPackIntentArgs) {
-  const accepted = yield* acceptedConfiguredResolution({
-    type: "pack",
-    name: args.name,
-    ...(args.forceCanonical === true ? { forceCanonical: true } : {}),
-  }).pipe(Effect.mapError(configuredEntryResolutionRefused(args.name)));
+> = Effect.fnUntraced(
+  function* (args: ConfiguredPackIntentArgs) {
+    const accepted = yield* acceptedConfiguredResolution({
+      type: "pack",
+      name: args.name,
+      ...(args.forceCanonical === true ? { forceCanonical: true } : {}),
+    }).pipe(Effect.mapError(configuredEntryResolutionRefused(args.name)));
 
-  const evaluation = yield* args.releaseAgeEvaluation.read.pipe(
-    Effect.mapError(configuredEntryResolutionRefused(args.name)),
-  );
-  const shared = {
-    nonInteractive: args.nonInteractive,
-    releaseAgeEvaluation: evaluation,
-    heldRelease: INSTALL_HELD_RELEASE_POLICY,
-    ...(args.forceCanonical === true ? { forceCanonical: true } : {}),
-  };
+    const evaluation = yield* args.releaseAgeEvaluation.read.pipe(
+      Effect.mapError(configuredEntryResolutionRefused(args.name)),
+    );
+    const shared = {
+      nonInteractive: args.nonInteractive,
+      releaseAgeEvaluation: evaluation,
+      heldRelease: INSTALL_HELD_RELEASE_POLICY,
+      ...(args.forceCanonical === true ? { forceCanonical: true } : {}),
+    };
 
-  if (Option.isSome(accepted) && accepted.value.ref.type === "pack") {
-    return Effect.succeed({
-      intent: {
-        packToInstall: accepted.value.ref,
-        versionRange: accepted.value.versionRange,
-        dependencyResolver: acceptedPackDependencyResolver(),
-        ...shared,
-      } satisfies PackInstallIntent,
-      releaseAge: undefined,
-    });
-  }
+    if (Option.isSome(accepted) && accepted.value.ref.type === "pack") {
+      return {
+        resolve: Effect.succeed({
+          ref: accepted.value.ref,
+          versionRange: accepted.value.versionRange,
+        }),
+        shared: { ...shared, dependencyResolver: acceptedPackDependencyResolver() },
+      };
+    }
 
-  const resolve = yield* prepareConfiguredEntry({
-    type: "pack",
-    name: args.name,
-    source: args.source,
-    releaseAgeEvaluation: args.releaseAgeEvaluation,
-  }).pipe(Effect.mapError(configuredEntryResolutionRefused(args.name)));
-  return resolve.pipe(
-    Effect.mapError(configuredEntryResolutionRefused(args.name)),
-    Effect.map((resolved) => ({
+    const resolve = yield* prepareConfiguredEntry({
+      type: "pack",
+      name: args.name,
+      source: args.source,
+      releaseAgeEvaluation: args.releaseAgeEvaluation,
+    }).pipe(Effect.mapError(configuredEntryResolutionRefused(args.name)));
+    return {
+      resolve: resolve.pipe(Effect.mapError(configuredEntryResolutionRefused(args.name))),
+      shared,
+    };
+  },
+  Effect.map(({ resolve, shared }) =>
+    Effect.map(resolve, (resolved) => ({
       intent: {
         packToInstall: resolved.ref,
         versionRange: resolved.versionRange,
@@ -103,5 +106,5 @@ export const prepareConfiguredPackIntent: (args: ConfiguredPackIntentArgs) => Ef
       } satisfies PackInstallIntent,
       releaseAge: "releaseAge" in resolved ? resolved.releaseAge : undefined,
     })),
-  );
-});
+  ),
+);

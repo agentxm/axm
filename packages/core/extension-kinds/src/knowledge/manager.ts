@@ -4,7 +4,6 @@ import {
   materializeExternalPackageWithTreeIntegrity,
   recordMaterializedPackage,
 } from "@agentxm/workspace-kernel/acquisition";
-// @effect-diagnostics anyUnknownInErrorContext:off — schema and filesystem errors are swept into KnowledgeIoFailed inside this manager
 /** Lifecycle manager for isolated Open Knowledge Format bundles. */
 
 import * as Effect from "effect/Effect";

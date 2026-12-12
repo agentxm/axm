@@ -284,28 +284,33 @@ export const PackManagerLive = Layer.effect(
       );
       return acquired(materialized.treeIntegrity);
     });
-    const prepareUninstall = Effect.fn("PackManager.prepareUninstall")(function* ({
-      target,
-      canonical,
-    }: Parameters<NonNullable<PackManagerService["prepareUninstall"]>>[0]) {
-      const admitted = canonical ?? (yield* acceptedCanonicalOwnership(target));
-      // Retaining the selected binding does not settle whether a native registration still uses it.
-      return Effect.gen(function* () {
-        const retirement = yield* operations.prepare(
-          "observations",
-          inspectAcceptedPackageRetirement(target, admitted),
-        );
-        if (Option.isSome(retirement)) {
-          const { directory, references } = retirement.value;
-          if (references.length > 0)
-            return yield* new PackDefinitionInvalid({
-              detail: `Cannot remove Pack package while native registrations still reference it at ${references.join(", ")}. Remove those exact registrations explicitly, then retry uninstall.`,
-            });
-          yield* retireCanonicalDirectory(directory);
-        }
-        return noContent;
-      });
-    });
+    const prepareUninstall = Effect.fn("PackManager.prepareUninstall")(
+      function* ({
+        target,
+        canonical,
+      }: Parameters<NonNullable<PackManagerService["prepareUninstall"]>>[0]) {
+        const admitted = canonical ?? (yield* acceptedCanonicalOwnership(target));
+        // Retaining the selected binding does not settle whether a native registration still uses it.
+        return { target, admitted };
+      },
+      Effect.map(({ target, admitted }) =>
+        Effect.gen(function* () {
+          const retirement = yield* operations.prepare(
+            "observations",
+            inspectAcceptedPackageRetirement(target, admitted),
+          );
+          if (Option.isSome(retirement)) {
+            const { directory, references } = retirement.value;
+            if (references.length > 0)
+              return yield* new PackDefinitionInvalid({
+                detail: `Cannot remove Pack package while native registrations still reference it at ${references.join(", ")}. Remove those exact registrations explicitly, then retry uninstall.`,
+              });
+            yield* retireCanonicalDirectory(directory);
+          }
+          return noContent;
+        }),
+      ),
+    );
     const materializeUninstall: PackManagerService["materializeUninstall"] = Effect.fn(
       "PackManager.materializeUninstall",
     )(function* (args) {

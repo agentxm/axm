@@ -1610,29 +1610,34 @@ export const HookManagerLive = Layer.effect(
         );
       });
 
-    const prepareUninstall = Effect.fn("HookManager.prepareUninstall")(function* ({
-      target,
-      nativeCleanup,
-    }: Parameters<NonNullable<HookManagerService["prepareUninstall"]>>[0]) {
-      const plans = nativeCleanup === "retain" ? [] : yield* prepareNativeWithdrawal(target.name);
-      return Effect.gen(function* () {
-        yield* applyProjectionPlans(plans);
-        // A writer can introduce a reference while registrations are being withdrawn.
-        // Select the remaining package and inspect all native references after the write.
-        const retirement = yield* provide(
-          operations.prepare("observations", inspectAcceptedPackageRetirement(target)),
-        );
-        if (Option.isSome(retirement)) {
-          const { directory, references: retained } = retirement.value;
-          if (retained.length > 0)
-            return yield* new HookDefinitionInvalid({
-              detail: `Cannot remove Hook package while native registrations still reference it at ${retained.join(", ")}. Remove those exact registrations explicitly, then retry uninstall.`,
-            });
-          yield* retireCanonicalDirectory(directory);
-        }
-        return withdrawn;
-      });
-    });
+    const prepareUninstall = Effect.fn("HookManager.prepareUninstall")(
+      function* ({
+        target,
+        nativeCleanup,
+      }: Parameters<NonNullable<HookManagerService["prepareUninstall"]>>[0]) {
+        const plans = nativeCleanup === "retain" ? [] : yield* prepareNativeWithdrawal(target.name);
+        return { target, plans };
+      },
+      Effect.map(({ target, plans }) =>
+        Effect.gen(function* () {
+          yield* applyProjectionPlans(plans);
+          // A writer can introduce a reference while registrations are being withdrawn.
+          // Select the remaining package and inspect all native references after the write.
+          const retirement = yield* provide(
+            operations.prepare("observations", inspectAcceptedPackageRetirement(target)),
+          );
+          if (Option.isSome(retirement)) {
+            const { directory, references: retained } = retirement.value;
+            if (retained.length > 0)
+              return yield* new HookDefinitionInvalid({
+                detail: `Cannot remove Hook package while native registrations still reference it at ${retained.join(", ")}. Remove those exact registrations explicitly, then retry uninstall.`,
+              });
+            yield* retireCanonicalDirectory(directory);
+          }
+          return withdrawn;
+        }),
+      ),
+    );
     const materializeUninstall: HookManagerService["materializeUninstall"] = Effect.fn(
       "HookManager.materializeUninstall",
     )(function* (args) {

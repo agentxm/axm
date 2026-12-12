@@ -362,138 +362,143 @@ export const SkillManagerLive = Layer.effect(
     });
 
     const prepareRemoval = (retainCanonical: boolean) =>
-      Effect.fn("SkillManager.prepareRemoval")(function* ({
-        target,
-        canonical: admitted,
-      }: Parameters<NonNullable<SkillManagerService["prepareUninstall"]>>[0]) {
-        const layout = currentLayout();
-        const canonical =
-          admitted ?? (yield* acceptedCanonicalOwnership({ type: "skill", name: target.name }));
-        const configuredAgentIds = new Set(yield* settings.configuredAgents);
-        const entries = yield* settings.entries("skill");
-        const canonicalRoot = Option.isSome(canonical) ? canonical.value.path : undefined;
-        const portable =
-          Option.isSome(canonical) &&
-          canonical.value.accepted !== undefined &&
-          (canonical.value.accepted.source.type === "http"
-            ? canonical.value.accepted.source.portable
-            : canonical.value.accepted.identity.owner === undefined);
-        const distribution =
-          Option.isSome(canonical) &&
-          canonical.value.accepted !== undefined &&
-          "distribution" in canonical.value.accepted.source
-            ? canonical.value.accepted.source.distribution
-            : undefined;
-        const canonicalSkillSrcPath =
-          canonicalRoot === undefined
-            ? undefined
-            : portable
-              ? path.join(canonicalRoot, distribution?.componentPath ?? ".")
-              : path.join(canonicalRoot, "src");
-        const inventory = yield* observeSkillAgentOutputs({
-          ownedCandidatesOnly: true,
-          workspaceRoot: baseDir,
-          scope: location.scope,
-          desiredAgentIds: configuredAgentIds,
-          expectedSkills: new Set<string>(),
-          expectedSkillSources:
-            canonicalSkillSrcPath === undefined ? {} : { [target.name]: [canonicalSkillSrcPath] },
-          authoredSkills: { layout, entries },
-          retainSkillLocations: true,
-        }).pipe(Effect.provideService(CodingAgentRepository, agentRepo));
-        const ownedOutputs = inventory.outputs.filter(
-          (output) =>
-            output.extensionType === "skill" &&
-            (output.extensionName ?? output.entryName) === target.name &&
-            output.ownership === "owned",
-        );
-        const nativeBefore = yield* nativeArtifactLocationOutcomes({
-          workspaceRoot: baseDir,
-          scope: location.scope,
-          agents: yield* agentRepo.all,
-          configuredAgentIds,
-          sharedSkillPolicy: true,
-          // Only reads separate the inventory from this classification; the
-          // removal below still admits and proves each link afresh.
-          ...(inventory.skillLocations === undefined
-            ? {}
-            : { locationSet: inventory.skillLocations }),
-          targets: ownedOutputs.map((output) => ({
-            path: output.path,
-            kind: "skill",
-            state: "unchanged",
-            ...(canonicalSkillSrcPath === undefined ? {} : { sourcePath: canonicalSkillSrcPath }),
-            // The inventory just proved this copy from its receipt; only the
-            // presence crosses, and the removal still reads the receipt itself.
-            ...(output.proof === "copied-directory-receipt"
-              ? { copyReceipt: { directory: output.path, present: true } }
-              : {}),
-          })),
-        }).pipe(
-          Effect.mapError(
-            (cause) =>
-              new SkillDefinitionInvalid({
-                detail: "Cannot observe native Skill removal targets",
-                cause,
-              }),
-          ),
-        );
-        return Effect.gen(function* () {
-          yield* applyProjectionPlans(
-            ownedOutputs.map((output) => {
-              const targetFile = output.path;
-              return planSingletonProjection({
-                unitId: "skill:agent-skill-directory",
-                targetFile,
-                contributor: target,
-                adapter: {
-                  observe: () =>
-                    Effect.succeed({
-                      unitId: "skill:agent-skill-directory",
-                      path: path.relative(baseDir, targetFile),
-                      present: true,
-                      current: false,
-                      expectedContributors: [],
-                      observedContributors: [target.name],
-                    }),
-                  apply: () =>
-                    removeSkillAgentArtifact({
-                      nativeRoots,
-                      targetDir: path.dirname(output.path),
-                      sanitizedName: output.entryName,
-                      ...(canonicalSkillSrcPath === undefined ? {} : { canonicalSkillSrcPath }),
-                      baseDir,
-                    }),
-                },
-              });
-            }),
+      Effect.fn("SkillManager.prepareRemoval")(
+        function* ({
+          target,
+          canonical: admitted,
+        }: Parameters<NonNullable<SkillManagerService["prepareUninstall"]>>[0]) {
+          const layout = currentLayout();
+          const canonical =
+            admitted ?? (yield* acceptedCanonicalOwnership({ type: "skill", name: target.name }));
+          const configuredAgentIds = new Set(yield* settings.configuredAgents);
+          const entries = yield* settings.entries("skill");
+          const canonicalRoot = Option.isSome(canonical) ? canonical.value.path : undefined;
+          const portable =
+            Option.isSome(canonical) &&
+            canonical.value.accepted !== undefined &&
+            (canonical.value.accepted.source.type === "http"
+              ? canonical.value.accepted.source.portable
+              : canonical.value.accepted.identity.owner === undefined);
+          const distribution =
+            Option.isSome(canonical) &&
+            canonical.value.accepted !== undefined &&
+            "distribution" in canonical.value.accepted.source
+              ? canonical.value.accepted.source.distribution
+              : undefined;
+          const canonicalSkillSrcPath =
+            canonicalRoot === undefined
+              ? undefined
+              : portable
+                ? path.join(canonicalRoot, distribution?.componentPath ?? ".")
+                : path.join(canonicalRoot, "src");
+          const inventory = yield* observeSkillAgentOutputs({
+            ownedCandidatesOnly: true,
+            workspaceRoot: baseDir,
+            scope: location.scope,
+            desiredAgentIds: configuredAgentIds,
+            expectedSkills: new Set<string>(),
+            expectedSkillSources:
+              canonicalSkillSrcPath === undefined ? {} : { [target.name]: [canonicalSkillSrcPath] },
+            authoredSkills: { layout, entries },
+            retainSkillLocations: true,
+          }).pipe(Effect.provideService(CodingAgentRepository, agentRepo));
+          const ownedOutputs = inventory.outputs.filter(
+            (output) =>
+              output.extensionType === "skill" &&
+              (output.extensionName ?? output.entryName) === target.name &&
+              output.ownership === "owned",
           );
-
-          const nativeLocations = yield* retiredNativeArtifactLocationOutcomes(nativeBefore).pipe(
+          const nativeBefore = yield* nativeArtifactLocationOutcomes({
+            workspaceRoot: baseDir,
+            scope: location.scope,
+            agents: yield* agentRepo.all,
+            configuredAgentIds,
+            sharedSkillPolicy: true,
+            // Only reads separate the inventory from this classification; the
+            // removal below still admits and proves each link afresh.
+            ...(inventory.skillLocations === undefined
+              ? {}
+              : { locationSet: inventory.skillLocations }),
+            targets: ownedOutputs.map((output) => ({
+              path: output.path,
+              kind: "skill",
+              state: "unchanged",
+              ...(canonicalSkillSrcPath === undefined ? {} : { sourcePath: canonicalSkillSrcPath }),
+              // The inventory just proved this copy from its receipt; only the
+              // presence crosses, and the removal still reads the receipt itself.
+              ...(output.proof === "copied-directory-receipt"
+                ? { copyReceipt: { directory: output.path, present: true } }
+                : {}),
+            })),
+          }).pipe(
             Effect.mapError(
               (cause) =>
                 new SkillDefinitionInvalid({
-                  detail: "Cannot observe retired native Skill locations",
+                  detail: "Cannot observe native Skill removal targets",
                   cause,
                 }),
             ),
           );
-          if (!retainCanonical) {
-            const packageRoot = Option.getOrUndefined(canonical)?.removablePath;
-            if (packageRoot !== undefined) yield* retireCanonicalDirectory(packageRoot);
-          }
-          return {
-            treeIntegrity: Option.none(),
-            observation: {
-              nativeLocations,
-              agents: [],
-              targets: ownedOutputs.map((output) => ({
-                path: path.relative(baseDir, output.path),
-              })),
-            },
-          } satisfies SkillMaterializationFacts;
-        });
-      });
+          return { target, ownedOutputs, canonicalSkillSrcPath, nativeBefore, canonical };
+        },
+        Effect.map(({ target, ownedOutputs, canonicalSkillSrcPath, nativeBefore, canonical }) =>
+          Effect.gen(function* () {
+            yield* applyProjectionPlans(
+              ownedOutputs.map((output) => {
+                const targetFile = output.path;
+                return planSingletonProjection({
+                  unitId: "skill:agent-skill-directory",
+                  targetFile,
+                  contributor: target,
+                  adapter: {
+                    observe: () =>
+                      Effect.succeed({
+                        unitId: "skill:agent-skill-directory",
+                        path: path.relative(baseDir, targetFile),
+                        present: true,
+                        current: false,
+                        expectedContributors: [],
+                        observedContributors: [target.name],
+                      }),
+                    apply: () =>
+                      removeSkillAgentArtifact({
+                        nativeRoots,
+                        targetDir: path.dirname(output.path),
+                        sanitizedName: output.entryName,
+                        ...(canonicalSkillSrcPath === undefined ? {} : { canonicalSkillSrcPath }),
+                        baseDir,
+                      }),
+                  },
+                });
+              }),
+            );
+
+            const nativeLocations = yield* retiredNativeArtifactLocationOutcomes(nativeBefore).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new SkillDefinitionInvalid({
+                    detail: "Cannot observe retired native Skill locations",
+                    cause,
+                  }),
+              ),
+            );
+            if (!retainCanonical) {
+              const packageRoot = Option.getOrUndefined(canonical)?.removablePath;
+              if (packageRoot !== undefined) yield* retireCanonicalDirectory(packageRoot);
+            }
+            return {
+              treeIntegrity: Option.none(),
+              observation: {
+                nativeLocations,
+                agents: [],
+                targets: ownedOutputs.map((output) => ({
+                  path: path.relative(baseDir, output.path),
+                })),
+              },
+            } satisfies SkillMaterializationFacts;
+          }),
+        ),
+      );
     const prepareUninstall = prepareRemoval(false);
     const runRemoval = (
       prepare: typeof prepareUninstall,

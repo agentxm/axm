@@ -1,5 +1,6 @@
 /** External process observations stay outside the product's trace and measured child. */
-import { execFileSync, spawn } from "node:child_process";
+import { measureProcess, MeasurementError } from "./measure-process.js";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -109,108 +110,68 @@ export const compressObservationArtifacts = (directory: string) => {
   };
 };
 
-export const runObservedProcess = Effect.fnUntraced(function* (options: {
-  readonly executable: string;
-  readonly args: ReadonlyArray<string>;
-  readonly cwd: string;
-  readonly environment: Readonly<Record<string, string | undefined>>;
-  readonly artifacts: string;
-  readonly timeoutMillis?: number;
-  readonly measureRss?: boolean;
-  /** Command words run before the executable, inside the elapsed/RSS wrapper. */
-  readonly prefix?: ReadonlyArray<string>;
-}) {
-  return yield* Effect.tryPromise({
-    try: (signal) =>
-      new Promise<{
-        readonly durationMs: number;
-        readonly peakRssBytes: number;
-        readonly exitCode: number;
-        readonly stdout: string;
-        readonly stderr: string;
-      }>((resolve, reject) => {
-        fs.mkdirSync(options.artifacts, { recursive: true });
-        const rssPath = path.join(options.artifacts, "rss-kib.txt");
-        const [first = options.executable, ...rest] = [
-          ...(options.prefix ?? []),
-          options.executable,
-          ...options.args,
-        ];
-        const command = options.measureRss === false ? first : "/usr/bin/time";
-        const args =
-          options.measureRss === false ? rest : ["-f", "%M", "-o", rssPath, "--", first, ...rest];
-        const started = performance.now();
-        const child = spawn(command, args, {
-          cwd: options.cwd,
-          env: options.environment,
-          stdio: ["ignore", "pipe", "pipe"],
-          detached: process.platform !== "win32",
-        });
-        const stdoutChunks: string[] = [];
-        const stderrChunks: string[] = [];
-        let stdoutBytes = 0;
-        let stderrBytes = 0;
-        let failure: string | undefined;
-        const terminate = (reason: string) => {
-          failure ??= reason;
-          if (child.pid !== undefined && process.platform !== "win32") {
-            try {
-              process.kill(-child.pid, "SIGKILL");
-            } catch {
-              /* The child may already have exited. */
-            }
-          } else child.kill("SIGKILL");
-        };
-        const abort = () => terminate("The benchmark process was interrupted.");
-        signal.addEventListener("abort", abort, { once: true });
-        const timeout = setTimeout(
-          () => terminate("The benchmark process exceeded its deadline."),
-          options.timeoutMillis ?? 120_000,
+export const runObservedProcess = Effect.fnUntraced(
+  function* (options: {
+    readonly executable: string;
+    readonly args: ReadonlyArray<string>;
+    readonly cwd: string;
+    readonly environment: Readonly<Record<string, string | undefined>>;
+    readonly artifacts: string;
+    readonly timeoutMillis?: number;
+    readonly measureRss?: boolean;
+    /** Command words run before the executable, inside the elapsed/RSS wrapper. */
+    readonly prefix?: ReadonlyArray<string>;
+  }) {
+    const rssPath = path.join(options.artifacts, "rss-kib.txt");
+    const [first = options.executable, ...rest] = [
+      ...(options.prefix ?? []),
+      options.executable,
+      ...options.args,
+    ];
+    const withoutRss = options.measureRss === false;
+    const files = <A>(operation: () => A) =>
+      Effect.try({
+        try: operation,
+        catch: (cause) =>
+          new MeasurementError({ message: "Cannot access benchmark artifacts.", cause }),
+      });
+    yield* files(() => fs.mkdirSync(options.artifacts, { recursive: true }));
+    const observed = yield* measureProcess({
+      command: withoutRss ? first : "/usr/bin/time",
+      args: withoutRss ? rest : ["-f", "%M", "-o", rssPath, "--", first, ...rest],
+      cwd: options.cwd,
+      env: options.environment,
+      timeoutMillis: options.timeoutMillis ?? 120_000,
+      retain: ({ stdout, stderr }) =>
+        files(() => {
+          fs.writeFileSync(path.join(options.artifacts, "stdout.txt"), stdout);
+          fs.writeFileSync(path.join(options.artifacts, "stderr.txt"), stderr);
+        }),
+    });
+    const peakRssBytes = withoutRss
+      ? 0
+      : yield* files(
+          () => Number(fs.readFileSync(rssPath, "utf8").trim().split("\n").at(-1)) * 1024,
         );
-        child.stdout.setEncoding("utf8");
-        child.stderr.setEncoding("utf8");
-        child.stdout.on("data", (chunk: string) => {
-          stdoutChunks.push(chunk);
-          stdoutBytes += Buffer.byteLength(chunk);
-          if (stdoutBytes > 64 * 1024 * 1024)
-            terminate("The benchmark process exceeded its output limit.");
-        });
-        child.stderr.on("data", (chunk: string) => {
-          stderrChunks.push(chunk);
-          stderrBytes += Buffer.byteLength(chunk);
-          if (stderrBytes > 64 * 1024 * 1024)
-            terminate("The benchmark process exceeded its output limit.");
-        });
-        child.once("error", (error) => {
-          failure = error.message;
-        });
-        child.once("close", (code) => {
-          const durationMs = performance.now() - started;
-          clearTimeout(timeout);
-          signal.removeEventListener("abort", abort);
-          try {
-            const stdout = stdoutChunks.join("");
-            const stderr = stderrChunks.join("");
-            fs.writeFileSync(path.join(options.artifacts, "stdout.txt"), stdout);
-            fs.writeFileSync(path.join(options.artifacts, "stderr.txt"), stderr);
-            if (failure !== undefined) {
-              reject(new Error(failure));
-              return;
-            }
-            const peakRssBytes =
-              options.measureRss === false
-                ? 0
-                : Number(fs.readFileSync(rssPath, "utf8").trim().split("\n").at(-1)) * 1024;
-            resolve({ durationMs, peakRssBytes, exitCode: code ?? 128, stdout, stderr });
-          } catch (cause) {
-            reject(cause);
-          }
-        });
+    if (!Number.isSafeInteger(peakRssBytes) || peakRssBytes < 0)
+      return yield* new MeasurementError({ message: "Invalid peak resident memory measurement." });
+    return {
+      durationMs: observed.closeMs,
+      peakRssBytes,
+      exitCode: observed.code ?? 128,
+      stdout: observed.stdout.toString("utf8"),
+      stderr: observed.stderr.toString("utf8"),
+    };
+  },
+  Effect.mapError(
+    (cause) =>
+      new ObservabilityBenchmarkFailure({
+        code: "process-observation",
+        message:
+          cause.cause === undefined ? cause.message : cause.message + " " + String(cause.cause),
       }),
-    catch: (cause) =>
-      new ObservabilityBenchmarkFailure({ code: "process-observation", message: String(cause) }),
-  });
-});
+  ),
+);
 
 /** These volatile protocol fields are retained raw; only comparison digests normalize them. */
 export const volatileComparisonFields = new Set(["progress.event.atMs"]);

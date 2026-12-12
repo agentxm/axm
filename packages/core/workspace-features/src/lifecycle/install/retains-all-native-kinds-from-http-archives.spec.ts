@@ -213,7 +213,7 @@ describe("Native HTTPS archive package retention", () => {
             }
           }
           const beforeBareRequest = requests;
-          const refused = yield* workspace.provide(
+          const bareRefusal = yield* workspace.provide(
             Effect.flip(
               InstallExtensions.select(
                 installRequest({
@@ -224,7 +224,7 @@ describe("Native HTTPS archive package retention", () => {
               ),
             ),
           );
-          expect(refused).toMatchObject({ category: "usage" });
+          expect(bareRefusal).toMatchObject({ category: "usage" });
           expect(requests).toBe(beforeBareRequest);
           const removePayloads = () => {
             for (const root of new Set(installableExtensionTypes.map(retained)))

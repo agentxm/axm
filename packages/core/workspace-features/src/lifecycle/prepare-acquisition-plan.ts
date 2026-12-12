@@ -5,7 +5,10 @@ import * as Result from "effect/Result";
 import * as Path from "effect/Path";
 import { fromFileLocation } from "@agentxm/host-primitives";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
-import { acquiredDirectoryForRef, sourceRefContentKey } from "@agentxm/workspace-kernel/acquisition";
+import {
+  acquiredDirectoryForRef,
+  sourceRefContentKey,
+} from "@agentxm/workspace-kernel/acquisition";
 import {
   installRefused,
   type Plan,
@@ -194,7 +197,10 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
                     prior.value.path,
                     prior.value.entry,
                     selected.refType === "local"
-                      ? yield* acquiredDirectoryForRef(selected, fromFileLocation(selected.location)).pipe(Effect.mapError(unreadable))
+                      ? yield* acquiredDirectoryForRef(
+                          selected,
+                          fromFileLocation(selected.location),
+                        ).pipe(Effect.mapError(unreadable))
                       : undefined,
                   ),
                 );

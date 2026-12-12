@@ -83,7 +83,9 @@ describe("satisfied install execution", () => {
               }),
             );
             const work = state === "satisfied" ? 0 : 1;
-            expect(deriveOperationOutcome(result), JSON.stringify(result)).toBe(work ? "applied" : "no-op");
+            expect(deriveOperationOutcome(result), JSON.stringify(result)).toBe(
+              work ? "applied" : "no-op",
+            );
             expect(materializations).toBe(work);
             expect(declarations).toBe(work);
             expect(recordings).toBe(work);

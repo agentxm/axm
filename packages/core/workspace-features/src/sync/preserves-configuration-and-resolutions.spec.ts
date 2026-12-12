@@ -130,44 +130,59 @@ describe("Sync preserves configuration and accepted resolutions", () => {
   it.effect("execution approval cannot advance a missing local MCP package", () => {
     const workspace = fixture({
       agents: ["claude-code"],
-      mcpServers: { selected: { source: "./vendor/selected", enabled: true, distribution: {kind: "remote",transport:"streamable-http",url:"https://example.test/mcp"} } },
+      mcpServers: {
+        selected: {
+          source: "./vendor/selected",
+          enabled: true,
+          distribution: {
+            kind: "remote",
+            transport: "streamable-http",
+            url: "https://example.test/mcp",
+          },
+        },
+      },
     });
     const canonical = "agent_extensions/_local/project/vendor/selected";
-    workspace.writeFile("vendor/selected/mcp.json", JSON.stringify({
-      owner: "@acme",
-      name: "selected",
-      version: "0.1.0",
-      type: "mcp-server",
-      description: "A local connection",
-      license: "MIT",
-      server: {
-        name: "io.acme/selected",
-        description: "Fixture",
+    workspace.writeFile(
+      "vendor/selected/mcp.json",
+      JSON.stringify({
+        owner: "@acme",
+        name: "selected",
         version: "0.1.0",
-        remotes: [{ type: "streamable-http", url: "https://example.test/mcp" }],
-      },
-    }));
-    workspace.writeFile("vendor/selected/extra", "Accepted");
-    return workspace.provide(
-      Effect.gen(function* () {
-        const run = applySyncAcceptingExecutionChanges();
-        const first = expectResolved(yield* run);
-        expect(deriveOperationOutcome(first)).toBe("applied");
-        expect(workspace.readFile(canonical + "/extra")).toBe("Accepted");
-        const lock = workspace.readFile("axm.lock");
-        workspace.remove(canonical);
-        workspace.writeFile("vendor/selected/extra", "Changed");
-        const before = workspace.snapshot();
-        const refused = expectResolved(yield* run);
-        expect(deriveOperationOutcome(refused)).toBe("failed");
-        expect(refused.failure?.category).toBe("conflict");
-        expect(workspace.snapshot()).toEqual(before);
-        workspace.writeFile("vendor/selected/extra", "Accepted");
-        expect(deriveOperationOutcome(expectResolved(yield* run))).toBe("applied");
-        expect(workspace.readFile(canonical + "/extra")).toBe("Accepted");
-        expect(workspace.readFile("axm.lock")).toBe(lock);
+        type: "mcp-server",
+        description: "A local connection",
+        license: "MIT",
+        server: {
+          name: "io.acme/selected",
+          description: "Fixture",
+          version: "0.1.0",
+          remotes: [{ type: "streamable-http", url: "https://example.test/mcp" }],
+        },
       }),
-    ).pipe(Effect.provide(NodeServices.layer));
+    );
+    workspace.writeFile("vendor/selected/extra", "Accepted");
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          const run = applySyncAcceptingExecutionChanges();
+          const first = expectResolved(yield* run);
+          expect(deriveOperationOutcome(first)).toBe("applied");
+          expect(workspace.readFile(canonical + "/extra")).toBe("Accepted");
+          const lock = workspace.readFile("axm.lock");
+          workspace.remove(canonical);
+          workspace.writeFile("vendor/selected/extra", "Changed");
+          const before = workspace.snapshot();
+          const refused = expectResolved(yield* run);
+          expect(deriveOperationOutcome(refused)).toBe("failed");
+          expect(refused.failure?.category).toBe("conflict");
+          expect(workspace.snapshot()).toEqual(before);
+          workspace.writeFile("vendor/selected/extra", "Accepted");
+          expect(deriveOperationOutcome(expectResolved(yield* run))).toBe("applied");
+          expect(workspace.readFile(canonical + "/extra")).toBe("Accepted");
+          expect(workspace.readFile("axm.lock")).toBe(lock);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
   });
 
   it.effect("refuses present accepted package drift without overwriting it", () => {

@@ -354,7 +354,10 @@ await Effect.runPromise(
         invoke(fixture, repeatArgs).pipe(Effect.asVoid),
       );
       const namedId = "selection/update-among-neighbors";
-      addMode("registry/10/sync-restore/cold/baseline", namedId, ["update", "@acme/skills/bench-001"],
+      addMode(
+        "registry/10/sync-restore/cold/baseline",
+        namedId,
+        ["update", "@acme/skills/bench-001"],
         (fixture, invoke) => invoke(fixture, ["sync"]).pipe(Effect.asVoid),
       );
       addMode("registry/1/update/warm/baseline", "selection/update-target", [
@@ -654,13 +657,21 @@ await Effect.runPromise(
           const requests = scenario.registry?.timeline();
           if (
             requests === undefined ||
-            requests.some((request) => scenario.id === repeatId || !request.key.includes('"purpose":"select"')) ||
+            requests.some(
+              (request) => scenario.id === repeatId || !request.key.includes('"purpose":"select"'),
+            ) ||
             observed.registryExtractions.length !== 0 ||
             before.workspace !== after.workspace
           )
             return yield* fixtureFailure(
-              "Unexpected work in " + scenario.id + ": " +
-                JSON.stringify({ requests, extractions: observed.registryExtractions, changed: before.workspace !== after.workspace }),
+              "Unexpected work in " +
+                scenario.id +
+                ": " +
+                JSON.stringify({
+                  requests,
+                  extractions: observed.registryExtractions,
+                  changed: before.workspace !== after.workspace,
+                }),
             );
         }
         if (scenario.id === namedId) {
@@ -671,16 +682,24 @@ await Effect.runPromise(
               (calls["readFile"] ?? 0) + (calls["promises.readFile"] ?? 0) > 0,
           );
           // The selected package is validated both on disk and in its staging directory.
-          if (!manifests.some(([file]) => file.endsWith("/bench-001/src/SKILL.md")) ||
-            manifests.some(([file]) => !/\/bench-001(?:\.axm-staging)?\/src\/SKILL\.md$/u.test(file)))
+          if (
+            !manifests.some(([file]) => file.endsWith("/bench-001/src/SKILL.md")) ||
+            manifests.some(
+              ([file]) => !/\/bench-001(?:\.axm-staging)?\/src\/SKILL\.md$/u.test(file),
+            )
+          )
             return yield* fixtureFailure(
               "Only the selected Skill manifest should be read: " + JSON.stringify(manifests),
             );
         }
-        if (scenario.id === "registry/1/sync-restore/warm/baseline" &&
-            (scenario.registry?.timeline().some((request) => request.archiveBody) !== false ||
-              observed.registryExtractions.length !== 1))
-          return yield* fixtureFailure("A warm restore must extract once without downloading the archive body.");
+        if (
+          scenario.id === "registry/1/sync-restore/warm/baseline" &&
+          (scenario.registry?.timeline().some((request) => request.archiveBody) !== false ||
+            observed.registryExtractions.length !== 1)
+        )
+          return yield* fixtureFailure(
+            "A warm restore must extract once without downloading the archive body.",
+          );
         if (scenario.id === noOpId)
           for (const file of ["axm.json", "axm.lock"]) {
             const target = "<workspace>/" + file;
@@ -764,8 +783,10 @@ await Effect.runPromise(
             : yield* Schema.decodeUnknownEffect(
                 Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
               )(result.stdout);
-        if ((scenario.id === repeatId && envelope?.["outcome"] !== "no-op") ||
-            (scenario.id === namedId && envelope?.["outcome"] !== "applied"))
+        if (
+          (scenario.id === repeatId && envelope?.["outcome"] !== "no-op") ||
+          (scenario.id === namedId && envelope?.["outcome"] !== "applied")
+        )
           return yield* fixtureFailure("Unexpected selection outcome: " + scenario.id);
         const args = scenario.args.map((word) =>
           word.replaceAll(fixture.workspace, "<workspace>").replaceAll(fixture.home, "<home>"),

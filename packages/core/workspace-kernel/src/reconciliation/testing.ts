@@ -21,7 +21,6 @@ import {
 import { kernelFailureToStepFailure, type KernelFailure } from "./failure-rendering.js";
 import { StepFailureConversion } from "./step-failure-conversion.js";
 
-
 const isCategory = (value: unknown): value is ErrorCode =>
   typeof value === "string" &&
   OPERATION_ERROR_CATEGORIES.some((category): boolean => category === value);

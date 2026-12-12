@@ -1,3 +1,19 @@
+## 0.54.0 (2026-12-12)
+
+### 🩹 Fixes
+
+- Use the same pagination contract for Registry token listings in the CLI and the Registry protocol. ([8f5e043aa](https://github.com/agentxm/axm/commit/8f5e043aa))
+- Finish local trace receipts when a slow initial write outlasts the startup wait. ([25f5b62d2](https://github.com/agentxm/axm/commit/25f5b62d2))
+
+### ⚠️ Breaking Changes
+
+- Breaking change for package operations. A repeated install reports a conflict if the installed package is partial or edited. Preserve the entire affected package outside the managed tree before restoring the locked copy with `axm sync`. An unchanged update covers only selected intent and resolution. For convergence, run `axm sync --preview --fail-on-change` and apply authorized repairs with `axm sync`. See `axm help workspace-state`. ([0e77a8d8a](https://github.com/agentxm/axm/commit/0e77a8d8a))
+
+### ❤️ Thank You
+
+- AgentXM CI @ci
+- Craig Smitham
+
 ## 0.53.4 (2026-12-12)
 
 ### 🚀 Features

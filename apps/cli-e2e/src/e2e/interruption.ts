@@ -2,7 +2,7 @@
  * Only a signal delivered to a real CLI process can establish the durable
  * state observed by the next invocation.
  */
-import { withoutLocalGitEnvironment } from "@agentxm/client-e2e-utils";
+import { isolatedCliEnvironment } from "@agentxm/client-e2e-utils";
 import type * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
@@ -30,21 +30,15 @@ const interruptedCli = <E, R>(
     readonly signal: "SIGINT" | "SIGTERM";
   },
 ) => {
-  const { FORCE_COLOR: _forceColor, ...parentEnv } = withoutLocalGitEnvironment(process.env);
   return runFixtureProcess(
     cliArtifact.runtime === "binary" ? cliArtifact.path : "bun",
     cliArtifact.runtime === "binary" ? args : ["run", cliArtifact.path, ...args],
     options.cwd,
-    {
-      ...parentEnv,
-      ACTIONS_ID_TOKEN_REQUEST_URL: "",
-      ACTIONS_ID_TOKEN_REQUEST_TOKEN: "",
-      AXM_TELEMETRY: "0",
+    isolatedCliEnvironment({
       AXM_USER_HOME: options.userHome,
       HOME: options.userHome,
-      NO_COLOR: "1",
       ...options.env,
-    },
+    }),
     { signal: options.signal, when: options.signalWhen },
   );
 };

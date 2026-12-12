@@ -6,6 +6,7 @@
  * and environment every other case gets.
  */
 
+import { isolatedCliEnvironment } from "@agentxm/client-e2e-utils";
 import { runInTestScope } from "./test-support/fixture-process.js";
 import {
   runUnderPtyEffect,
@@ -26,22 +27,12 @@ export const runCliUnderPty = (
   options: PtyRunOptions & { readonly home: string; readonly cwd: string },
 ): Promise<PtyRunResult> => {
   const { home, env, ...rest } = options;
-  // Bun warns when FORCE_COLOR and NO_COLOR are both present, and this suite
-  // keeps NO_COLOR so a transcript assertion stays stable.
-  const { FORCE_COLOR: _forceColor, ...parentEnv } = process.env;
-
   return runInTestScope(
     runUnderPtyEffect(cliArtifact, args, {
       ...rest,
       env: {
-        ...parentEnv,
-        HOME: home,
-        AXM_USER_HOME: home,
-        // A prompt opens only when the invocation is interactive; the PTY
-        // supplies the terminal and this clears an inherited CI marker.
-        CI: "",
-        NO_COLOR: "1",
-        AXM_TELEMETRY: "0",
+        ...isolatedCliEnvironment({ HOME: home, AXM_USER_HOME: home }),
+        // PTY scenarios can opt back into color to exercise the interactive UI.
         TERM: "xterm-256color",
         ...env,
       },

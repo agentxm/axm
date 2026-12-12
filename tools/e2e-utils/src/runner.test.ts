@@ -72,6 +72,9 @@ process.exitCode = 7;
         const options = { cwd: root, env: { HOME: isolatedHome }, timeout: 10_000 };
 
         const runCli = createCliRunner(artifact);
+        fs.renameSync(runtime, `${runtime}.pending`);
+        await expect(runCli([], options)).rejects.toThrow("Bun did not identify");
+        fs.renameSync(`${runtime}.pending`, runtime);
         const result = await runCli(["--json"], options);
         expect(result.exitCode).toBe(7);
         expect(result.stdout).toBe(JSON.stringify({ home: isolatedHome, args: ["--json"] }));
@@ -86,9 +89,11 @@ process.exitCode = 7;
 it("keeps exact output on request and drops repository-local Git settings", async () => {
   const args = [
     "--eval",
-    'console.log(process.env.GIT_DIR ?? "clean"); console.error("warning"); process.exitCode = 2;',
+    'console.log(process.env.GIT_DIR || process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN || process.env.ACTIONS_ID_TOKEN_REQUEST_URL || "clean"); console.error("warning"); process.exitCode = 2;',
   ] as const;
   vi.stubEnv("GIT_DIR", "parent-repo");
+  vi.stubEnv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "runner-identity");
+  vi.stubEnv("ACTIONS_ID_TOKEN_REQUEST_URL", "runner-request");
   try {
     const result = await createBinaryRunner(process.execPath)(args, {
       timeout: undefined,

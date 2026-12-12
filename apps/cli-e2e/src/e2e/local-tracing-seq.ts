@@ -16,7 +16,7 @@ import {
   createBinaryRunner,
   createTempDir,
   runCommand,
-  withoutLocalGitEnvironment,
+  isolatedCliEnvironment,
   type CliResult,
   type RunCliOptions,
 } from "@agentxm/client-e2e-utils";
@@ -482,10 +482,9 @@ export const startKilledInvocation = (
   environment: Readonly<Record<string, string>>,
 ) =>
   Effect.gen(function* () {
-    const { FORCE_COLOR: _color, ...parent } = withoutLocalGitEnvironment(process.env);
     return yield* ChildProcess.make(resolveHostBinaryPath(), args, {
       cwd,
-      env: { ...parent, ...environment, NO_COLOR: "1" },
+      env: isolatedCliEnvironment(environment),
       stdin: "ignore",
       stdout: "ignore",
       stderr: "ignore",

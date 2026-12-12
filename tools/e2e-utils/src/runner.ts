@@ -36,6 +36,37 @@ const resolveArtifactPath = (artifactPath: string | URL): string =>
     : path.resolve(process.cwd(), artifactPath);
 
 /**
+ * Build the complete environment for a CLI fixture, including its own Git and
+ * Actions identity overrides. The launcher must disable environment merging.
+ *
+ * @example
+ * ```ts
+ * import { isolatedCliEnvironment } from "@agentxm/client-e2e-utils";
+ * const env = isolatedCliEnvironment({ HOME: "/tmp/fixture" });
+ * ```
+ */
+export const isolatedCliEnvironment = (env: RunCliOptions["env"] = {}) => {
+  // Bun warns when FORCE_COLOR and NO_COLOR are both present. The e2e runner
+  // intentionally sets NO_COLOR so stderr channel-contract tests stay stable.
+  // eslint-disable-next-line no-restricted-properties -- E2E runner needs parent env for child process
+  const { FORCE_COLOR: _forceColor, ...parentEnvWithGitContext } = process.env;
+  const parentEnv = withoutLocalGitEnvironment(parentEnvWithGitContext);
+
+  return {
+    ...parentEnv,
+    CI: "",
+    // A test runner in a GitHub Actions job granted `id-token: write` must not
+    // hand that job's identity to every CLI it starts; a test that wants
+    // trusted publishing supplies its own.
+    ACTIONS_ID_TOKEN_REQUEST_URL: "",
+    ACTIONS_ID_TOKEN_REQUEST_TOKEN: "",
+    ...env,
+    NO_COLOR: "1",
+    AXM_TELEMETRY: "0",
+  };
+};
+
+/**
  * Run a command in the isolated E2E environment. Git must be available when importing the
  * runner. Setup errors may reject. Nonzero exits are returned with both output channels. An
  * absent exit code maps to 1.
@@ -58,26 +89,9 @@ export const runCommand = async (
     exactOutput = false,
     closedStdout = false,
   } = options;
-  // Bun warns when FORCE_COLOR and NO_COLOR are both present. The e2e runner
-  // intentionally sets NO_COLOR so stderr channel-contract tests stay stable.
-  // eslint-disable-next-line no-restricted-properties -- E2E runner needs parent env for child process
-  const { FORCE_COLOR: _forceColor, ...parentEnvWithGitContext } = process.env;
-  const parentEnv = withoutLocalGitEnvironment(parentEnvWithGitContext);
-
   const subprocess = execa(command, [...args], {
     cwd,
-    env: {
-      ...parentEnv,
-      CI: "",
-      // A test runner in a GitHub Actions job granted `id-token: write` must not
-      // hand that job's identity to every CLI it starts; a test that wants
-      // trusted publishing supplies its own.
-      ACTIONS_ID_TOKEN_REQUEST_URL: "",
-      ACTIONS_ID_TOKEN_REQUEST_TOKEN: "",
-      ...env,
-      NO_COLOR: "1",
-      AXM_TELEMETRY: "0",
-    },
+    env: isolatedCliEnvironment(env),
     extendEnv: false,
     timeout,
     reject: false,
@@ -110,8 +124,7 @@ export const createCliRunner = (artifactPath: string | URL) => {
   // version-manager shim belongs to the parent toolchain, not to the isolated
   // CLI process whose stdout and stderr the test observes.
   const runtimeCwd = process.cwd();
-  // eslint-disable-next-line no-restricted-properties -- Resolve the E2E runtime in its parent toolchain environment
-  const runtimeEnv = { ...process.env };
+  const runtimeEnv = isolatedCliEnvironment();
   let runtimePath: Promise<string> | undefined;
 
   const resolveRuntimePath = async (): Promise<string> => {
@@ -141,7 +154,11 @@ export const createCliRunner = (artifactPath: string | URL) => {
       throw new Error(`Built CLI not found at ${cliPath}. Run the matching Nx build first.`);
     }
 
-    runtimePath ??= resolveRuntimePath();
+    // Share a pending or successful lookup. A failed shim must be retryable.
+    runtimePath ??= resolveRuntimePath().catch((cause: unknown) => {
+      runtimePath = undefined;
+      throw cause;
+    });
     return runCommand(await runtimePath, ["run", cliPath, ...args], options);
   };
 };

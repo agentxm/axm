@@ -1470,7 +1470,8 @@ export const planDoc = (
       risk.level === "confirmable" ||
       (risk.level === "override-required" && risk.policy === "accept-execution-changes"),
   );
-  const detailed = (options.mode === "apply" && gated) || ledgerViewPolicy(options.verbosity).detailed;
+  const detailed =
+    (options.mode === "apply" && gated) || ledgerViewPolicy(options.verbosity).detailed;
   if (options.mode === "apply" && !detailed) return [];
   const plannedChanges = steps.filter((step) => step.artifact?.change !== "unchanged");
   const changing = plannedChanges.filter((step) => step.readiness !== "error");

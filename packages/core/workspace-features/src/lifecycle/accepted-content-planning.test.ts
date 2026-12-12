@@ -194,7 +194,9 @@ describe("Pack install planning of an accepted Registry Hook member", () => {
       );
 
       const before = installed.workspace.snapshot();
-      const refusal = yield* installed.workspace.provide(InstallExtensions.prepare(packRequest)).pipe(Effect.flip);
+      const refusal = yield* installed.workspace
+        .provide(InstallExtensions.prepare(packRequest))
+        .pipe(Effect.flip);
       expect(refusal).toMatchObject({
         category: "conflict",
         detail: expect.stringContaining("Preserve the whole installed directory"),

@@ -126,7 +126,7 @@ describe("Uninstall a directly desired extension", () => {
             uninstallRequest({ selector: "@acme/skills/review" }),
           );
           expect(deriveOperationOutcome(result)).toBe("applied");
-          const graph = yield* (yield* DesiredStateReader).graph();
+          const graph = yield* DesiredStateReader.graph;
           expect(
             graph.nodes.find((node) => node.type === "skill" && node.name === "review")?.enabled,
           ).toBe(true);
@@ -445,7 +445,7 @@ describe("Uninstall a directly desired extension", () => {
             );
             expect(deriveOperationOutcome(removed), JSON.stringify(removed)).toBe("applied");
             expect(workspace.readFile(nativePath)).toBe(rewritten);
-            const graph = yield* (yield* DesiredStateReader).graph();
+            const graph = yield* DesiredStateReader.graph;
             expect(
               graph.nodes.some(
                 (node) => node.type === "subagent" && node.name === "planner" && node.enabled,

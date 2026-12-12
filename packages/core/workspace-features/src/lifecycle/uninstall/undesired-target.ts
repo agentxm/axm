@@ -91,8 +91,8 @@ export const refuseUndesiredInstalledTarget = Effect.fnUntraced(function* (
 ) {
   const location = yield* WorkspaceLocation;
   const layout = yield* Ref.get(location.layout);
-  const desiredState = yield* DesiredStateReader;
-  const graph = yield* desiredState.graph().pipe(Effect.mapError(readFailed));
+
+  const graph = yield* DesiredStateReader.graph.pipe(Effect.mapError(readFailed));
   if (graph.nodes.some((node) => node.type === subject.type && node.name === subject.name)) return;
   const inventory = yield* observeInstallRoot({
     layout: layout,

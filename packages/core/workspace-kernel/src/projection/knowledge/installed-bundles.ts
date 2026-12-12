@@ -66,11 +66,11 @@ export const selectInstalledKnowledgeBundles = Effect.fnUntraced(function* (opti
   readonly captureManifests?: true;
 }) {
   const location = yield* WorkspaceLocation;
-  const desiredState = yield* DesiredStateReader;
+
   const lockfile = yield* LockfileReader;
   const path = yield* Path.Path;
   const layout = yield* Ref.get(location.layout);
-  const graph = yield* desiredState.graph();
+  const graph = yield* DesiredStateReader.graph;
   const blockers = contributorSetBlockers(graph, "knowledge");
   if (!contributorSetComplete(blockers)) {
     return yield* new InstalledKnowledgeUnavailable({

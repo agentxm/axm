@@ -43,7 +43,7 @@ const findRetainedGitComponents = (source: GitSource, type: ExtensionType) =>
     const location = yield* WorkspaceLocation;
     const path = yield* Path.Path;
     const layout = yield* Ref.get(location.layout);
-    const lock = yield* (yield* LockfileReader).lockfile.pipe(
+    const lock = yield* LockfileReader.lockfile.pipe(
       Effect.mapError((cause) =>
         installRefused({
           category: "conflict",
@@ -154,7 +154,7 @@ export const findRetainedSourceComponents = (source: Source, type: ExtensionType
     const location = yield* WorkspaceLocation;
     const path = yield* Path.Path;
     const layout = yield* Ref.get(location.layout);
-    const lock = yield* (yield* LockfileReader).lockfile.pipe(
+    const lock = yield* LockfileReader.lockfile.pipe(
       Effect.mapError((cause) =>
         installRefused({
           category: "conflict",

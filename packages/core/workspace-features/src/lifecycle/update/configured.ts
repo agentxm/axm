@@ -1520,8 +1520,8 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
   const releaseAgeEvaluation = yield* makeConfiguredReleaseAgePolicy();
   // Reacquiring accepted content settles nothing.
   const settled: SettledInstalls = args.reinstall === true ? new Map() : args.settled;
-  const accepted = retainedPackageBindings(yield* (yield* LockfileReader).lockfile);
-  const priorGraph = yield* (yield* DesiredStateReader).graph();
+  const accepted = retainedPackageBindings(yield* LockfileReader.lockfile);
+  const priorGraph = yield* DesiredStateReader.graph;
   const components = accepted.flatMap((binding) => {
     const nodes = priorGraph.nodes.filter(
       (node) =>

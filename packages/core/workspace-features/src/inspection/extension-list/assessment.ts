@@ -324,7 +324,7 @@ const assessItems = Effect.fn("Workspace.assessExtensionListItems")(function* (
   filter: Exclude<ExtensionListFilter, "all">,
 ) {
   const lockfile = yield* LockfileReader;
-  const graph = yield* (yield* DesiredStateReader).graph();
+  const graph = yield* DesiredStateReader.graph;
   const observations = yield* Effect.forEach(items, (item, position) =>
     lockfile
       .acceptedEntry(item.type, item.name)

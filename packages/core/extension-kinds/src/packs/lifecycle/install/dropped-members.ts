@@ -61,7 +61,7 @@ export const packMemberWithdrawals = Effect.fnUntraced(function* (args: {
   readonly refs: ReadonlyArray<ExtensionRef>;
 }) {
   const packIdentity = `${args.pack.owner}/packs/${args.pack.name}`;
-  const acceptedPack = yield* (yield* LockfileReader).acceptedEntry("pack", args.pack.name).pipe(
+  const acceptedPack = yield* LockfileReader.acceptedEntry("pack", args.pack.name).pipe(
     Effect.mapError((cause) =>
       installRefused({
         category: "internal",

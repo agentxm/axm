@@ -282,7 +282,7 @@ const prepareAdoptExtension: (
   const observeAcquiredPackages = Effect.gen(function* () {
     const inventory = yield* observeInstallRoot({
       layout: layout,
-      graph: yield* (yield* DesiredStateReader).graph(),
+      graph: yield* DesiredStateReader.graph,
       locks,
     });
     return inventory.packages;
@@ -367,7 +367,7 @@ const prepareAdoptExtension: (
           binding.packageKey === selected.packageKey &&
           (binding.type !== selected.type || binding.key !== selected.key),
       );
-    const graph = yield* (yield* DesiredStateReader).graph();
+    const graph = yield* DesiredStateReader.graph;
     const otherConsumers =
       acquiredCopy.lockKey !== undefined &&
       graph.nodes.some(
@@ -431,7 +431,7 @@ const prepareAdoptExtension: (
         acquiredCopy?.lockKey !== undefined &&
         (parsed.type === "mcp-server" || acquiredCopy.lockKey !== name)
       ) {
-        const graph = yield* (yield* DesiredStateReader).graph();
+        const graph = yield* DesiredStateReader.graph;
         if (!desiredReachesAcceptedRow(graph, { type: parsed.type, key: acquiredCopy.lockKey }))
           yield* accepted.removeAccepted(parsed.type, acquiredCopy.lockKey);
       }

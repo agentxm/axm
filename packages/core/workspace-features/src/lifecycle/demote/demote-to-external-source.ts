@@ -191,8 +191,8 @@ const replacementStep = Effect.fn("Demote.replacementStep")(function* (
 ) {
   const conversion = yield* StepFailureConversion;
   const evaluation = yield* makeConfiguredReleaseAgePolicy();
-  const desiredState = yield* DesiredStateReader;
-  const graph = yield* desiredState.graph();
+
+  const graph = yield* DesiredStateReader.graph;
   // The replacement's own range stands in for the authored declaration; every
   // Pack that requires the node still contributes its range.
   const declaredRange = parseSourceQualifiedRegistrySourcePatternParts(source)?.versionRange;

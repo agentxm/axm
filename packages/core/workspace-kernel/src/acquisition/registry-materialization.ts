@@ -181,7 +181,7 @@ export const materializeRegistryPackageWithTreeIntegrity = Effect.fnUntraced(fun
   // through extraction, inspection, and the swap.
   return yield* withBufferedArchiveBudget(
     Effect.gen(function* () {
-      const client = yield* (yield* RegistryClientFactory).forEndpoint(args.sourceLocation);
+      const client = yield* RegistryClientFactory.forEndpoint(args.sourceLocation);
       // Continuous download progress reaches the lifecycle broadcast throttled:
       // tens of events per archive, attributed to the unit that is running and
       // to the attempt the request policy is on.

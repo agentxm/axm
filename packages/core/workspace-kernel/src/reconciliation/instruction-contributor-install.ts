@@ -141,7 +141,7 @@ export const planInstructionContributorInstall = <
     const { intent, manager, wording } = args;
     const location = yield* WorkspaceLocation;
     const path = yield* Path.Path;
-    const priorGraph = yield* (yield* DesiredStateReader).graph().pipe(
+    const priorGraph = yield* DesiredStateReader.graph.pipe(
       Effect.mapError((cause) =>
         installRefused({
           category: "validation",
@@ -194,7 +194,7 @@ export const planInstructionContributorInstall = <
       options: nativeProjection,
       scope: location.scope,
     });
-    const configuredAgents = yield* (yield* SettingsReader).configuredAgents.pipe(
+    const configuredAgents = yield* SettingsReader.configuredAgents.pipe(
       Effect.mapError((cause) =>
         installRefused({
           category: "validation",

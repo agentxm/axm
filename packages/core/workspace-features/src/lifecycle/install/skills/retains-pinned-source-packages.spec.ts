@@ -155,7 +155,7 @@ describe("Pinned retained source layouts", () => {
               }
             };
             assertPayload();
-            const lock = yield* (yield* LockfileReader).lockfile;
+            const lock = yield* LockfileReader.lockfile;
             expect(Object.keys(lock.skills).sort()).toEqual([...selectedNames].sort());
             expect(
               fs.readdirSync(path.join(world.workspace.root, ".claude/skills")).sort(),

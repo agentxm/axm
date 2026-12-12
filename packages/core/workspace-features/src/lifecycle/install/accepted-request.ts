@@ -57,7 +57,7 @@ export const acceptedInstallRequestRefs = (args: {
 }) =>
   Effect.gen(function* () {
     if (args.names.length === 0 || args.names.some((name) => name.includes("*"))) return [];
-    const graph = yield* (yield* DesiredStateReader).graph();
+    const graph = yield* DesiredStateReader.graph;
     const refs: Array<ExtensionRef> = [];
     for (const name of args.names) {
       const desired = graph.nodes.find(

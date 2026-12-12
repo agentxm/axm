@@ -48,6 +48,6 @@ export const selectedLifecycleRegistry = Effect.fn("PublishedLifecycle.registry"
 /** A visibility client for the selected Registry, with the endpoint results report. */
 export const selectedVisibilityRegistry = Effect.fn("PublishedVisibility.registry")(function* () {
   const bound = yield* (yield* RegistryContext).bound;
-  const client = yield* (yield* RegistryClientFactory).forEndpoint(bound.endpoint);
+  const client = yield* RegistryClientFactory.forEndpoint(bound.endpoint);
   return { registry: bound.endpoint.href, client };
 });

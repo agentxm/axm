@@ -424,7 +424,7 @@ export const prepareConfiguredEntry = <T extends ExtensionType>({
             : resolvedSource;
       const configuredMcp =
         expectedType === "mcp-server"
-          ? (yield* (yield* SettingsReader).entries("mcp-server"))[name]
+          ? (yield* SettingsReader.entries("mcp-server"))[name]
           : undefined;
       const nativeComponent =
         configuredMcp?.kind === "sourced" && configuredMcp.source === source

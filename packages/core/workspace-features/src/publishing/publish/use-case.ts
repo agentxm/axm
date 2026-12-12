@@ -303,7 +303,7 @@ const prepare = Effect.fn("PublishExtensions.prepare")(function* (request: Publi
       const catalog = request.from === undefined ? yield* catalogEntries() : [];
       const selection = yield* selectEntries(catalog, request);
       if (remoteRegistry && selection.entries.length > 0) {
-        const client = yield* (yield* RegistryClientFactory).forEndpoint(registry.endpoint);
+        const client = yield* RegistryClientFactory.forEndpoint(registry.endpoint);
         yield* validatePublishOwners(
           selection.entries.map((entry) => entry.owner),
           client,
@@ -314,7 +314,7 @@ const prepare = Effect.fn("PublishExtensions.prepare")(function* (request: Publi
         (entry) => Effect.result(decodeCandidate(entry)),
         { concurrency: 4 },
       );
-      const client = yield* (yield* RegistryClientFactory).forEndpoint(registry.endpoint);
+      const client = yield* RegistryClientFactory.forEndpoint(registry.endpoint);
       const observed = (yield* Effect.forEach(chunksOf(manifests, MAX_RESOLUTION_ITEMS), (batch) =>
         Effect.gen(function* () {
           const candidates = batch.flatMap((result) =>
@@ -508,7 +508,7 @@ const prepare = Effect.fn("PublishExtensions.prepare")(function* (request: Publi
   > = shouldPreviewAuthoritatively
     ? yield* Effect.result(
         Effect.gen(function* () {
-          const client = yield* (yield* RegistryClientFactory).forEndpoint(registry.endpoint);
+          const client = yield* RegistryClientFactory.forEndpoint(registry.endpoint);
           return yield* previewPublishCandidates(
             sourceAssessedCandidates,
             client,

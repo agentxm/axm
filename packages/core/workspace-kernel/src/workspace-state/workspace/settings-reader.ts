@@ -1,3 +1,4 @@
+import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { makeWorkspaceObservation } from "../../operations/index.js";
 import { WorkspaceReads } from "./workspace-operations.js";
 import { stateLoadersFor } from "./state-cells.js";
@@ -52,7 +53,31 @@ export const bindRegistrySource = (
 
 export class SettingsReader extends ServiceMap.Service<SettingsReader, SettingsReaderService>()(
   "@agentxm/workspace-kernel/workspace-state/SettingsReader",
-) {}
+) {
+  /**
+   * Read the selected scope's configured agent IDs. Settings failures propagate.
+   *
+   * @example
+   * ```ts
+   * import { SettingsReader } from "@agentxm/workspace-kernel/workspace-state"
+   * const agentIds = SettingsReader.configuredAgents
+   * ```
+   */
+  static readonly configuredAgents = SettingsReader.use((reader) => reader.configuredAgents)
+
+  /**
+   * Read one kind of configured entries or fail with the settings read error.
+   *
+   * @example
+   * ```ts
+   * import { SettingsReader } from "@agentxm/workspace-kernel/workspace-state"
+   * const skills = SettingsReader.entries("skill")
+   * ```
+   */
+  static entries<T extends InstallableExtensionType>(type: T) {
+    return SettingsReader.use((reader) => reader.entries(type))
+  }
+}
 
 type RegistrySettings = Pick<Settings, "defaultRegistry" | "sources" | "agents">;
 interface SourceSelection {

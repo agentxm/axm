@@ -133,7 +133,7 @@ describe("Lock state and desired-state reachability", () => {
       cleanups.push(workspace.cleanup);
 
       const desired = yield* Effect.provide(
-        Effect.flatMap(DesiredStateReader, (reader) => reader.graph()),
+        DesiredStateReader.graph,
         workspace.layer,
       );
 
@@ -152,7 +152,7 @@ describe("Lock state and desired-state reachability", () => {
       cleanups.push(workspace.cleanup);
 
       const desired = yield* Effect.provide(
-        Effect.flatMap(DesiredStateReader, (reader) => reader.graph()),
+        DesiredStateReader.graph,
         workspace.layer,
       );
       const node = desired.nodes.find((candidate) => candidate.name === "review");
@@ -189,7 +189,7 @@ describe("Lock state and desired-state reachability", () => {
       return workspace
         .provide(
           Effect.gen(function* () {
-            const shadowed = yield* Effect.flatMap(DesiredStateReader, (reader) => reader.graph());
+            const shadowed = yield* DesiredStateReader.graph;
             // The query lint reports from and retirement acts on agrees: not reached.
             expect(
               acceptedRowReachability(shadowed, { type: "skill", key: "review" }).decision,
@@ -231,7 +231,7 @@ describe("Lock state and desired-state reachability", () => {
       return workspace
         .provide(
           Effect.gen(function* () {
-            const graph = yield* Effect.flatMap(DesiredStateReader, (reader) => reader.graph());
+            const graph = yield* DesiredStateReader.graph;
             // The skill row could be a member of the unknown Pack; no Pack routes a Pack.
             expect(acceptedRowReachability(graph, { type: "skill", key: "phantom" })).toEqual({
               decision: "unknown",

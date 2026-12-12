@@ -168,7 +168,7 @@ export const acceptedLockedCanonicalPath = (
     const path = yield* Path.Path;
     const location = yield* WorkspaceLocation;
     const layout = yield* Ref.get(location.layout);
-    const accepted = yield* (yield* LockfileReader).acceptedEntry(args.type, args.name);
+    const accepted = yield* LockfileReader.acceptedEntry(args.type, args.name);
     return Option.map(
       accepted,
       (entry) =>
@@ -301,7 +301,7 @@ const refFromAcceptedResolution = <T extends InstallableExtensionType>(
   FileSystem.FileSystem | Path.Path | WorkspaceLocation | SettingsReader | LockfileReader
 > =>
   Effect.gen(function* () {
-    const entry = yield* (yield* LockfileReader).acceptedEntry(type, name);
+    const entry = yield* LockfileReader.acceptedEntry(type, name);
     if (Option.isNone(entry)) return yield* missingAccepted(lockEntryLabels[type], name);
     return yield* refFromAcceptedEntry(type, name, entry.value);
   });
@@ -324,7 +324,7 @@ const lockedResolutionRef = (
   FileSystem.FileSystem | Path.Path | WorkspaceLocation | SettingsReader | LockfileReader
 > =>
   Effect.gen(function* () {
-    const accepted = yield* (yield* LockfileReader).acceptedEntry(args.type, args.name, options);
+    const accepted = yield* LockfileReader.acceptedEntry(args.type, args.name, options);
     if (Option.isNone(accepted)) return Option.none();
     return Option.some(yield* refFromAcceptedEntry(args.type, args.name, accepted.value));
   });
@@ -458,7 +458,7 @@ export const acceptedResolutionRef = (
 const acceptedEntryOf = (desired: DesiredExtensionNode, current?: AcceptedEntryOptions) =>
   Effect.gen(function* () {
     let read: Lockfile | undefined;
-    const accepted = yield* (yield* LockfileReader).acceptedEntry(desired.type, desired.name, {
+    const accepted = yield* LockfileReader.acceptedEntry(desired.type, desired.name, {
       ...current,
       receiveLockfile: (lockfile) => {
         read = lockfile;
@@ -495,7 +495,7 @@ const sharesAcceptedPackage = (
     return hasOtherPackageBinding({
       path: yield* Path.Path,
       layout,
-      lockfile: lockfile ?? (yield* (yield* LockfileReader).lockfile),
+      lockfile: lockfile ?? (yield* LockfileReader.lockfile),
       canonicalPath,
       excluded: {
         type: desired.type,

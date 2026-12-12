@@ -144,7 +144,7 @@ export const resolveViewHandle = Effect.fnUntraced(function* (request: {
   const defaultRegistry = yield* settings.defaultRegistry;
   const resolved = yield* Effect.scoped(
     resolveIdentifier({
-      installedGraph: yield* (yield* DesiredStateReader).graph(),
+      installedGraph: yield* DesiredStateReader.graph,
       registrySources: yield* settings.registrySourceHosts,
       input: request.handle,
       resourceType: request.type.value,

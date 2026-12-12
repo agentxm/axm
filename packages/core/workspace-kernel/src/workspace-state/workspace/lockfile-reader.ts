@@ -1,3 +1,4 @@
+import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import type { AcceptedEntryOptions, LockfileReaderService } from "./read-contracts.js";
 export type { LockfileReaderService } from "./read-contracts.js";
 /**
@@ -24,7 +25,32 @@ import { WorkspaceDocuments, type WorkspaceDocumentsService } from "./documents.
 
 export class LockfileReader extends ServiceMap.Service<LockfileReader, LockfileReaderService>()(
   "@agentxm/workspace-kernel/workspace-state/LockfileReader",
-) {}
+) {
+  /**
+   * Read the selected lockfile, defaulting to an empty one only when absent.
+   *
+   * @example
+   * ```ts
+   * import { LockfileReader } from "@agentxm/workspace-kernel/workspace-state"
+   * const accepted = LockfileReader.lockfile
+   * ```
+   */
+  static readonly lockfile = LockfileReader.use((reader) => reader.lockfile)
+
+  /**
+   * Look up the accepted resolution by workspace name. Missing entries are
+   * None. Workspace or lockfile read errors remain failures.
+   *
+   * @example
+   * ```ts
+   * import { LockfileReader } from "@agentxm/workspace-kernel/workspace-state"
+   * const review = LockfileReader.acceptedEntry("skill", "review")
+   * ```
+   */
+  static acceptedEntry<T extends InstallableExtensionType>(type: T, name: string, options?: AcceptedEntryOptions) {
+    return LockfileReader.use((reader) => reader.acceptedEntry(type, name, options))
+  }
+}
 
 /**
  * `takesCurrentGraph` is set only for the live reader, whose bound desired

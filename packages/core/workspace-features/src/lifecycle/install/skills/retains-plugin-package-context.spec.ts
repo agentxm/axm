@@ -244,7 +244,7 @@ describe("Shared package updates", () => {
             );
           const lock = yield* world.workspace.provide(
             Effect.gen(function* () {
-              return yield* (yield* LockfileReader).lockfile;
+              return yield* LockfileReader.lockfile;
             }),
           );
           expect(lock.skills["first"]?.treeIntegrity).toBe(lock.skills["second"]?.treeIntegrity);

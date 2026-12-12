@@ -411,8 +411,7 @@ export const resolveMcpServerSourceRequest: (
         owner,
         name: serverName,
       });
-      const graph = yield* DesiredStateReader.pipe(
-        Effect.flatMap((desiredState) => desiredState.graph()),
+      const graph = yield* DesiredStateReader.graph.pipe(
         Effect.mapError((cause) =>
           installRefused({
             category: "internal",
@@ -512,8 +511,8 @@ export const finalizeMcpServerInstallIntent: (
       });
     }
     const localName = Option.getOrElse(request.localName, () => ref.server.name);
-    const desiredState = yield* DesiredStateReader;
-    const graph = yield* desiredState.graph().pipe(
+
+    const graph = yield* DesiredStateReader.graph.pipe(
       Effect.mapError((cause) =>
         installRefused({
           category: "internal",
@@ -678,7 +677,7 @@ export const planMcpServerInstall: (
         bindings,
         ...(auth === undefined ? {} : { auth }),
       };
-      const graph = yield* (yield* DesiredStateReader).graph();
+      const graph = yield* DesiredStateReader.graph;
       const closure = graph.mcpSourceClosures.find((candidate) =>
         McpSourceKey.equals(candidate.key, intent.sourceKey),
       );
@@ -752,7 +751,7 @@ export const planMcpServerInstall: (
       : undefined;
   const lifecycleWarnings = extensionRefLifecycleWarnings(intent.ref);
   const registryLifecycle = extensionRefRegistryLifecycle(intent.ref);
-  const currentGraph = yield* (yield* DesiredStateReader).graph().pipe(
+  const currentGraph = yield* DesiredStateReader.graph.pipe(
     Effect.mapError((cause) =>
       installRefused({
         category: "validation",

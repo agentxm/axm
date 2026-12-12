@@ -131,7 +131,7 @@ describe("Pack-member configuration does not create acquisition intent", () => {
           expect(accepted).toContain('version = "2.0.0"');
           // The preference survives the member's advance and still decides it.
           expect(ruleEntry(workspace)).toEqual({ enabled: true });
-          const graph = yield* (yield* DesiredStateReader).graph();
+          const graph = yield* DesiredStateReader.graph;
           const node = graph.nodes.find(
             (candidate) => candidate.type === "rule" && candidate.name === RULE,
           );
@@ -189,7 +189,7 @@ describe("Pack-member configuration does not create acquisition intent", () => {
             }),
           );
           yield* applyActivation({ type: "rule", name: RULE, enabled: false });
-          const disabled = yield* (yield* DesiredStateReader).graph();
+          const disabled = yield* DesiredStateReader.graph;
           expect(
             disabled.nodes.find((node) => node.type === "rule" && node.name === RULE)?.enabled,
           ).toBe(false);
@@ -200,7 +200,7 @@ describe("Pack-member configuration does not create acquisition intent", () => {
             `${JSON.stringify({ ...settings, rules: {} }, null, 2)}\n`,
           );
 
-          const restored = yield* (yield* DesiredStateReader).graph();
+          const restored = yield* DesiredStateReader.graph;
           expect(
             restored.nodes.find((node) => node.type === "rule" && node.name === RULE)?.enabled,
           ).toBe(true);
@@ -230,7 +230,7 @@ describe("Pack-member configuration does not create acquisition intent", () => {
           // The preference has nothing left to configure, so it goes in the
           // same transition rather than lingering as an unbound entry.
           expect(ruleEntry(workspace)).toBeUndefined();
-          const graph = yield* (yield* DesiredStateReader).graph();
+          const graph = yield* DesiredStateReader.graph;
           expect(desiredStateSettled(graph)).toBe(true);
         }),
       )
@@ -264,7 +264,7 @@ describe("Pack-member configuration does not create acquisition intent", () => {
           // The member is still supplied, so the preference still has a
           // subject and still decides its activation.
           expect(ruleEntry(workspace)).toEqual({ enabled: false });
-          const graph = yield* (yield* DesiredStateReader).graph();
+          const graph = yield* DesiredStateReader.graph;
           expect(
             graph.nodes.find((node) => node.type === "rule" && node.name === RULE)?.enabled,
           ).toBe(false);
@@ -292,7 +292,7 @@ describe("Pack-member configuration does not create acquisition intent", () => {
             `${JSON.stringify({ ...settings, rules: { [RULE]: { enabled: true } } }, null, 2)}\n`,
           );
 
-          const graph = yield* (yield* DesiredStateReader).graph();
+          const graph = yield* DesiredStateReader.graph;
 
           // The disabled Pack still supplies the member, so the preference is
           // bound and valid; it enables nothing the Pack no longer routes.
@@ -318,7 +318,7 @@ describe("Pack-member configuration does not create acquisition intent", () => {
             `${JSON.stringify({ ...settings, rules: { orphan: { enabled: false } } }, null, 2)}\n`,
           );
 
-          const graph = yield* (yield* DesiredStateReader).graph();
+          const graph = yield* DesiredStateReader.graph;
 
           expect(desiredStateSettled(graph)).toBe(false);
           expect(
@@ -359,7 +359,7 @@ describe("Pack-member configuration does not create acquisition intent", () => {
           expect(deriveOperationOutcome(resolution)).toBe("applied");
           expect(workspace.readFile("axm.lock")).toContain('version = "2.0.0"');
           expect(ruleEntry(workspace)).toEqual({ enabled: false });
-          const graph = yield* (yield* DesiredStateReader).graph();
+          const graph = yield* DesiredStateReader.graph;
           expect(
             graph.nodes.find((node) => node.type === "rule" && node.name === RULE)?.enabled,
           ).toBe(false);

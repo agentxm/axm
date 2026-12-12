@@ -122,7 +122,7 @@ describe("Selected plugin MCP connections", () => {
               }),
             );
             expect(installed.units.filter((unit) => unit.state === "failed")).toEqual([]);
-            const settings = yield* (yield* SettingsReader).entries("mcp-server");
+            const settings = yield* SettingsReader.entries("mcp-server");
             expect(settings["work-context"]).toMatchObject({
               nativeComponent: { format: "agent-plugins", configPath: "mcp.json", name: "context" },
             });
@@ -162,7 +162,7 @@ describe("Selected plugin MCP connections", () => {
               yield* acceptedLockedCanonicalPath({ type: "mcp-server", name: "personal-context" }),
             ).toEqual(canonical);
             const lockBefore = world.workspace.readFile("axm.lock");
-            const accepted = yield* (yield* LockfileReader).acceptedEntry(
+            const accepted = yield* LockfileReader.acceptedEntry(
               "mcp-server",
               "work-context",
             );

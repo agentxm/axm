@@ -414,10 +414,10 @@ export const resolveTargetedUpdateContext: (args: {
   | SettingsReader
   | WorkspaceRecords
 > = Effect.fn("TargetedUpdate.resolveContext")(function* (args) {
-  const desiredState = yield* DesiredStateReader;
+
   const settings = yield* SettingsReader;
   const records = yield* WorkspaceRecords;
-  const graph = yield* desiredState.graph();
+  const graph = yield* DesiredStateReader.graph;
   const configuredPacks = yield* records
     .rows("pack")
     .pipe(Effect.map((rows) => Object.values(configuredRowsByName(rows))));

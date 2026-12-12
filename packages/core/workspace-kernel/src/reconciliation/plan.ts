@@ -227,7 +227,7 @@ const retainedProjectionExposure = Effect.fn("Sync.retainedProjectionExposure")(
     return { exposureRefs: [] };
   const result = yield* Effect.result(
     Effect.gen(function* () {
-      const graph = yield* (yield* DesiredStateReader).graph();
+      const graph = yield* DesiredStateReader.graph;
       const contributors = new Set(facts.flatMap((fact) => fact.authority.contributors));
       const nodes = graph.nodes.filter(
         (node) =>
@@ -630,7 +630,7 @@ export const collectCleanupStep: (args: {
   });
   const retainedNativeLocations = Effect.gen(function* () {
     if (args.desiredAgentIds === undefined) return [];
-    const graph = yield* (yield* DesiredStateReader).graph();
+    const graph = yield* DesiredStateReader.graph;
     const subjects = graph.nodes.filter(
       (node) =>
         node.enabled &&

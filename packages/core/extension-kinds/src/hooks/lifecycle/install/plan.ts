@@ -117,7 +117,7 @@ export const planHookInstall: (
       : new Map([[configuredRef.ref.hook.name, intent.configuration]]);
   const location = yield* WorkspaceLocation;
   const hookManager = yield* HookManager;
-  const priorGraph = yield* (yield* DesiredStateReader).graph().pipe(
+  const priorGraph = yield* DesiredStateReader.graph.pipe(
     Effect.mapError((cause) =>
       installRefused({
         category: "validation",

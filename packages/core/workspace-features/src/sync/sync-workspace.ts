@@ -171,7 +171,7 @@ const scopeLabelFor = (selection: SyncSelection): string =>
 /** Both the unlocked confirmation and transaction admission supply their own fresh readers. */
 const observationsStillCurrent = (inputs: SyncObservedInputs) =>
   Effect.gen(function* () {
-    const graph = yield* (yield* DesiredStateReader).graph();
+    const graph = yield* DesiredStateReader.graph;
     if ((yield* desiredStateIdentity(graph)) !== inputs.graph) return false;
     const projectionFacts = yield* (yield* WorkspaceInvariantFacts).projectionFactsForGraph(
       graph,
@@ -273,7 +273,7 @@ const planWorkspaceMaterialization = (args: {
       const conversion = yield* StepFailureConversion;
       // The committed workspace's current evaluation is both what this plans and
       // what step collection compares the plan with.
-      const evaluation = yield* (yield* DesiredStateReader).evaluate();
+      const evaluation = yield* DesiredStateReader.evaluation;
       const graph = evaluation.graph;
       const { inventoryObservations: _unobserved, ...materialization } =
         yield* collectMaterializeSteps({
@@ -660,7 +660,7 @@ export const SyncWorkspace = {
     prepareWorkspaceRead(
       Effect.gen(function* () {
         const adapter = yield* StepFailureConversion;
-        const graph = yield* (yield* DesiredStateReader).graph();
+        const graph = yield* DesiredStateReader.graph;
         const collected = yield* collectMaterializeSteps({
           selection,
           desiredState: graph,

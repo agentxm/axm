@@ -217,7 +217,7 @@ const observeCleanup = (args: ReconcileAgentOutputsArgs) =>
     // Reading the rows decodes the lockfile, so a lockfile this CLI cannot
     // read refuses before any native output is removed.
     const rows = recordedProjectionRows(
-      (yield* (yield* LockfileReader).lockfile.pipe(
+      (yield* LockfileReader.lockfile.pipe(
         Effect.mapError((cause) => cleanupFailure("Cannot read recorded projections", cause)),
       )).projections,
       "subagents",

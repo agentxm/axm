@@ -40,7 +40,7 @@ describe("pack membership candidate freshness", () => {
         recorder.reset();
         const prepared = yield* workspaceQuery(
           Effect.gen(function* () {
-            const graph = yield* (yield* DesiredStateReader).graph();
+            const graph = yield* DesiredStateReader.graph;
             expect(
               graph.nodes.some((node) => node.type === "pack" && node.name === "toolkit"),
             ).toBe(true);

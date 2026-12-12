@@ -3,7 +3,7 @@ import { annotateWork, withWork } from "@agentxm/host-primitives/work-observatio
 import { makeReadCellTable } from "../../operations/index.js";
 import { copyWorkspaceDocument } from "../desired/copy-document.js";
 import { workspaceReadPhaseFor } from "./read-phase.js";
-import type { DesiredStateReaderService, SettingsReaderService } from "./read-contracts.js";
+import type { DesiredStateReaderService, DesiredStateEvaluation, SettingsReaderService } from "./read-contracts.js";
 export type { DesiredStateReaderService, DesiredStateEvaluation } from "./read-contracts.js";
 import { copyProspectivePack } from "./desired-evaluation-inputs.js";
 /**
@@ -35,7 +35,8 @@ import type {
   ObservedPackDocument,
 } from "./desired-evaluation-inputs.js";
 import { ownDesiredStateEvaluation } from "./desired-state-snapshot.js";
-import type { ProspectivePackRef } from "./desired-state-graph.js";
+import type { WorkspaceStateReadFailure } from "./contracts.js";
+import type { DesiredStateGraph, ProspectivePackRef } from "./desired-state-graph.js";
 import { unresolvedPackRoutes } from "./desired-state-queries.js";
 import { WorkspaceDocuments, type WorkspaceDocumentsService } from "./documents.js";
 import { DesiredPackGraphIncomplete } from "./errors.js";
@@ -51,7 +52,27 @@ import { PackManifests, type PackManifestsPort } from "./pack-manifests.js";
 export class DesiredStateReader extends ServiceMap.Service<
   DesiredStateReader,
   DesiredStateReaderService
->()("@agentxm/workspace-kernel/workspace-state/DesiredStateReader") {}
+>()("@agentxm/workspace-kernel/workspace-state/DesiredStateReader") {
+  /**
+   * Read the current scope's graph, propagating workspace read failures.
+   * Use the service method when evaluating explicit candidate inputs.
+   *
+   * @example
+   * ```ts
+   * import { DesiredStateReader } from "@agentxm/workspace-kernel/workspace-state"
+   * import * as Effect from "effect/Effect"
+   *
+   * const current = DesiredStateReader.graph
+   * const captured = DesiredStateReader.evaluation.pipe(Effect.map((state) => state.inputs))
+   * ```
+   */
+  static readonly graph: Effect.Effect<DesiredStateGraph, WorkspaceStateReadFailure, DesiredStateReader> =
+    DesiredStateReader.use((reader) => reader.graph());
+
+  /** Read the current graph with its captured inputs, propagating workspace read failures. */
+  static readonly evaluation: Effect.Effect<DesiredStateEvaluation, WorkspaceStateReadFailure, DesiredStateReader> =
+    DesiredStateReader.use((reader) => reader.evaluate());
+}
 
 /** What one collection pass observes from. */
 export interface CaptureDesiredStateInputsArgs {

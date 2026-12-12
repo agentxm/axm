@@ -83,7 +83,7 @@ export const preflightPackagePlacement = (
     if (selected.length === 0) return [];
     const location = yield* WorkspaceLocation;
     const layout = yield* Ref.get(location.layout);
-    const lock = yield* (yield* LockfileReader).lockfile.pipe(
+    const lock = yield* LockfileReader.lockfile.pipe(
       Effect.mapError(workspaceStateReadFailureToStepFailure),
     );
     const accepted = acceptedPackageAddressClaims(lock);

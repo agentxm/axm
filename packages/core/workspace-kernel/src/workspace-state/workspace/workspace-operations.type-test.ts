@@ -2,6 +2,9 @@ import type * as Effect from "effect/Effect";
 import type * as Path from "effect/Path";
 import type * as Scope from "effect/Scope";
 import {
+  type DesiredStateGraph,
+  type DesiredStateReader,
+  type WorkspaceStateReadFailure,
   workspaceQuery,
   prepareWorkspaceRead,
   type WorkspaceOperations,
@@ -23,6 +26,9 @@ void prepareWorkspaceRead("verification");
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type Check<T extends true> = T;
 export type ExecutionContract = [
+  Check<Same<typeof DesiredStateReader.graph, Effect.Effect<DesiredStateGraph, WorkspaceStateReadFailure, DesiredStateReader>>>,
+  Check<Same<Effect.Services<typeof DesiredStateReader.evaluation>, DesiredStateReader>>,
+  Check<Same<Effect.Success<typeof DesiredStateReader.evaluation>["graph"], DesiredStateGraph>>,
   Check<Same<Query, Executed>>,
   Check<Same<typeof _direct, Executed>>,
   Check<Same<typeof _piped, Executed>>,

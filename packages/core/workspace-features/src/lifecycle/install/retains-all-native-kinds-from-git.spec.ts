@@ -140,7 +140,7 @@ describe("Native Git package retention", () => {
                 "Complete native package.\n",
               );
               const stored = Schema.encodeSync(LockfileSchema)(
-                yield* (yield* LockfileReader).lockfile,
+                yield* LockfileReader.lockfile,
               );
               expect(stored.package ?? []).toHaveLength(layout === "shared" ? 1 : index + 1);
               if (layout === "shared") {

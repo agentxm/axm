@@ -451,7 +451,7 @@ export const validateMcpAdoptionTargets = (
 ) =>
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;
-    const agentIds = yield* (yield* SettingsReader).configuredAgents;
+    const agentIds = yield* SettingsReader.configuredAgents;
     yield* validateCandidatesTargetsInOrder(agentIds, location, candidates, discovered);
   });
 
@@ -512,7 +512,7 @@ const selectMcpAdoptionTargets = (
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;
     const path = yield* Path.Path;
-    const agentIds = yield* (yield* SettingsReader).configuredAgents;
+    const agentIds = yield* SettingsReader.configuredAgents;
     const locations: Array<NativeLocationOutcome> = [];
     const covered = new Set<McpNativeAdoption>();
     if (sources !== "verify") {
@@ -584,7 +584,7 @@ export const applyMcpAdoption = (
                 category: "conflict",
                 detail: "Native MCP targets changed after adoption planning",
               });
-            const agentIds = yield* (yield* SettingsReader).configuredAgents;
+            const agentIds = yield* SettingsReader.configuredAgents;
             const originals = yield* Effect.forEach(
               Array.from(
                 new Map(adoptions.map((adoption) => [adoption.filePath, adoption])).values(),
@@ -638,7 +638,7 @@ export const applyMcpAdoption = (
       }),
       validate: ({ agentIds, originals }) =>
         Effect.gen(function* () {
-          const configured = yield* (yield* SettingsReader).entries("mcp-server");
+          const configured = yield* SettingsReader.entries("mcp-server");
           for (const candidate of candidates) {
             if (!candidateMatchesSettings(candidate, configured[candidate.name])) {
               return yield* configurationRefused({

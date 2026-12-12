@@ -797,7 +797,7 @@ const selectInstallExtensions: (
   function* (request: InstallExtensionsRequest) {
     const requestedAgents = request.workspaceAgents;
     if (requestedAgents !== undefined && requestedAgents.length > 0) {
-      const configured = yield* (yield* SettingsReader).configuredAgents;
+      const configured = yield* SettingsReader.configuredAgents;
       const missing = requestedAgents.filter((agent) => !configured.includes(agent));
       if (missing.length > 0 || configured.some((agent) => !requestedAgents.includes(agent)))
         return yield* installRefused({

@@ -351,7 +351,7 @@ export const installBundledAxmSkill = Effect.gen(function* () {
       Effect.gen(function* () {
         const settings = yield* SettingsReader;
         const lockfile = yield* LockfileReader;
-        const desiredState = yield* DesiredStateReader;
+
         const configured = yield* settings.entries("skill");
         const installedEntry = configured[BUNDLED_AXM_SKILL_NAME];
         if (installedEntry?.source !== "workspace" || installedEntry.origin !== "bundled") {
@@ -370,7 +370,7 @@ export const installBundledAxmSkill = Effect.gen(function* () {
         // What is on disk now decides: the desired state reread after the
         // transition selects the package, and its installed bytes must be the
         // bundled release this executable carries and compatible with it.
-        const desired = (yield* desiredState.graph()).nodes;
+        const desired = (yield* DesiredStateReader.graph).nodes;
         const observed = yield* Effect.forEach(
           desired.filter((node) => node.type === "skill" && node.name === BUNDLED_AXM_SKILL_NAME),
           observeDesiredCanonical,

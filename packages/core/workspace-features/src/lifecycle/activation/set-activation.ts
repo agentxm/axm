@@ -493,10 +493,10 @@ const settleLeaf = <R>(
 ) =>
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;
-    const desiredState = yield* DesiredStateReader;
+
     const scope = location.scope;
     const name = request.name;
-    const current = findNode(yield* desiredState.graph(), request.type, name);
+    const current = findNode(yield* DesiredStateReader.graph, request.type, name);
     if (current === undefined) return yield* notHeld(request, name);
     const proposal = yield* proposeDesiredState([
       { kind: "activation", type: request.type, name, enabled: request.enabled },
@@ -761,7 +761,7 @@ const settlePack = <R>(
       Effect.gen(function* () {
         if (retiredTree === undefined || request.enabled || Option.isSome(blocked))
           return undefined;
-        const accepted = yield* (yield* LockfileReader).acceptedEntry(node.type, node.name);
+        const accepted = yield* LockfileReader.acceptedEntry(node.type, node.name);
         if (Option.isNone(accepted)) return undefined;
         const tree = retiredTree(node.type, accepted.value);
         if (tree === undefined) return undefined;
@@ -853,8 +853,8 @@ const validatePackActivation = (candidate: {
   readonly members: ReadonlyArray<DesiredExtensionNode>;
 }): Effect.Effect<void, KernelFailure, DesiredStateReader> =>
   Effect.gen(function* () {
-    const desiredState = yield* DesiredStateReader;
-    const graph = yield* desiredState.graph();
+
+    const graph = yield* DesiredStateReader.graph;
     const packNode = findNode(graph, "pack", candidate.name);
     if (packNode === undefined || packNode.enabled !== candidate.enabled) {
       return yield* installRefused({

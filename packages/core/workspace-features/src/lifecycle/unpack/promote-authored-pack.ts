@@ -237,12 +237,12 @@ const settleUnpack = Effect.fn("PromoteAuthoredPack.prepare")(function* (
 ) {
   const location = yield* WorkspaceLocation;
   const layout = yield* Ref.get(location.layout);
-  const desiredState = yield* DesiredStateReader;
+
   const settingsWriter = yield* SettingsWriter;
   const packManager = yield* PackManager;
   const path = yield* Path.Path;
 
-  const graph = yield* desiredState.graph();
+  const graph = yield* DesiredStateReader.graph;
   const unresolved = unresolvedPackRoutes(graph);
   if (unresolved.length > 0) {
     return yield* installRefused({

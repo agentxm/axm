@@ -177,10 +177,10 @@ describe("Install locally named MCP connections", () => {
             ];
             const consumers = Effect.gen(function* () {
               const settings = yield* SettingsReader;
-              const desired = yield* DesiredStateReader;
+
               const lock = yield* LockfileReader;
               return yield* Effect.all(
-                [settings.configuredAgents, desired.graph(), lock.lockfile],
+                [settings.configuredAgents, DesiredStateReader.graph, lock.lockfile],
                 { concurrency: 3 },
               );
             });

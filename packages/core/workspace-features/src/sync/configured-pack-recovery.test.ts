@@ -75,7 +75,7 @@ const planRecovery = (workspace: SyncFixture) =>
   workspace.provide(
     workspaceQuery(
       Effect.gen(function* () {
-        const graph = (yield* (yield* DesiredStateReader).evaluate()).graph;
+        const graph = (yield* DesiredStateReader.evaluation).graph;
         const adapter = yield* StepFailureConversion;
         const recovery = yield* collectConfiguredPackRecovery({
           selection: { target: Option.none(), types: [] },

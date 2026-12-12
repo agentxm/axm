@@ -49,7 +49,7 @@ export const planSubagentInstall: (
 > = Effect.fnUntraced(function* (intent: SubagentInstallIntent) {
   const subagentManager = yield* SubagentManager;
   const location = yield* WorkspaceLocation;
-  const prior = yield* (yield* DesiredStateReader).graph().pipe(
+  const prior = yield* DesiredStateReader.graph.pipe(
     Effect.mapError((cause) => {
       const failure = kernelFailureToStepFailure(cause);
       return installRefused({ category: failure.category, detail: failure.detail, cause });

@@ -41,7 +41,7 @@ export const observeConfiguredTargets = Effect.fnUntraced(
     const provider = yield* ConfiguredAgentOutcomesProvider;
     const location = yield* WorkspaceLocation;
     const locks = yield* LockfileReader;
-    const graph = preparedGraph ?? (yield* (yield* DesiredStateReader).graph());
+    const graph = preparedGraph ?? (yield* DesiredStateReader.graph);
     const phase = yield* workspaceReadPhaseFor(location);
     const layout = yield* Ref.get(location.layout);
     // Observations made through the active observation phase's own port, of

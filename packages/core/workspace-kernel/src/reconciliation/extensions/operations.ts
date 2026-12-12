@@ -483,7 +483,7 @@ const runInstallOperation = Effect.fnUntraced(
         Effect.gen(function* () {
           // The desired-state graph is the one authority for what the workspace
           // already holds for this target.
-          const priorGraph = yield* (yield* DesiredStateReader).graph();
+          const priorGraph = yield* DesiredStateReader.graph;
           const configured = priorGraph.nodes.find(
             (node) => node.type === target.type && node.name === target.name,
           );
@@ -607,7 +607,7 @@ const runInstallOperation = Effect.fnUntraced(
                     resolution,
                     roundTrip: desiredReachability(priorGraph, target).decision === "not-reached",
                   });
-                  const graph = yield* (yield* DesiredStateReader).graph();
+                  const graph = yield* DesiredStateReader.graph;
                   const resulting = graph.nodes.find(
                     (node) => node.type === target.type && node.name === target.name,
                   );
@@ -879,7 +879,7 @@ export const buildAuthoredExtensionStep = <
             const nativeInsertionEligible =
               args.nativeInsertionEligible === true &&
               args.enabled !== false &&
-              desiredReachability(yield* (yield* DesiredStateReader).graph(), target).decision ===
+              desiredReachability(yield* DesiredStateReader.graph, target).decision ===
                 "not-reached";
             const priorAuthority =
               aggregate && args.enabled !== false
@@ -1343,7 +1343,7 @@ const runUninstallOperation = Effect.fnUntraced(
             (yield* retentionPolicy.isRequiredByInstalledPack({ target: args.target }));
           const mcpEntry =
             stillRequiredByPack && args.target.type === "mcp-server"
-              ? (yield* (yield* SettingsReader).entries("mcp-server"))[args.target.name]
+              ? (yield* SettingsReader.entries("mcp-server"))[args.target.name]
               : undefined;
           const installed =
             args.retirement === undefined &&
@@ -1456,7 +1456,7 @@ const runUninstallOperation = Effect.fnUntraced(
         } else {
           yield* writer.removeEntry(args.target.type, args.target.name);
         }
-        const graph = yield* (yield* DesiredStateReader).graph();
+        const graph = yield* DesiredStateReader.graph;
         const retained = graph.nodes.find(
           (node) => node.type === args.target.type && node.name === args.target.name,
         );
@@ -1545,7 +1545,7 @@ const runUninstallOperation = Effect.fnUntraced(
             const retainedMcpPreference =
               args.target.type === "mcp-server" &&
               outcome.settlement.canonical === "retained-by-pack" &&
-              (yield* (yield* SettingsReader).entries("mcp-server"))[args.target.name]?.kind ===
+              (yield* SettingsReader.entries("mcp-server"))[args.target.name]?.kind ===
                 "configuration";
             if (remainsConfigured && !retainedMcpPreference) {
               return yield* new LifecyclePostconditionViolated({

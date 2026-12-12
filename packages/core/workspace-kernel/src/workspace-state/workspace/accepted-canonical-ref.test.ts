@@ -290,7 +290,7 @@ const desiredNode = (
   name: string,
 ) =>
   Effect.gen(function* () {
-    const graph = yield* (yield* DesiredStateReader).graph();
+    const graph = yield* DesiredStateReader.graph;
     const node = graph.nodes.find(
       (candidate) => candidate.type === type && candidate.name === name,
     );

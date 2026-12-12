@@ -156,7 +156,7 @@ export const buildPackMemberStep: (
       const manager = yield* SubagentManager;
       const inspection = yield* Effect.result(
         Effect.gen(function* () {
-          const graph = yield* (yield* DesiredStateReader).graph();
+          const graph = yield* DesiredStateReader.graph;
           const enabled =
             args.desiredEnabled ??
             graph.nodes.find((node) => node.type === "subagent" && node.name === ref.subagent.name)

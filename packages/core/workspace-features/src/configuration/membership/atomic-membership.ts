@@ -197,7 +197,7 @@ export const makeAtomicMembershipSteps = <Requirements, Output>(
                 args.transition.kind === "remove"
                   ? configured.filter((agent) => !args.transition.agentIds.includes(agent))
                   : [...new Set([...configured, ...args.transition.agentIds])];
-              const graph = yield* (yield* DesiredStateReader).graph();
+              const graph = yield* DesiredStateReader.graph;
               const existing = yield* captureRequiredNativeOutputs(
                 graph.nodes.filter((node) => node.enabled && node.type !== "pack"),
                 { desiredGraph: graph, configuredAgents, planned: expected },

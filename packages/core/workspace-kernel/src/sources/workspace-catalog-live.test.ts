@@ -69,12 +69,12 @@ it.effect(
         );
         const read = workspaceQuery(
           Effect.gen(function* () {
-            const direct = yield* DesiredStateReader;
+
             const [selected, sources, graph, fromCatalog, rows, hosts] = yield* Effect.all(
               [
                 catalog.defaultRegistry,
                 catalog.configuredSources,
-                direct.graph(),
+                DesiredStateReader.graph,
                 catalog.desiredExtensionGraph,
                 recorded.projectionRows("knowledge"),
                 catalog.registrySourceHosts,

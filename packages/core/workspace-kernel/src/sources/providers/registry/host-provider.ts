@@ -813,7 +813,7 @@ export const createRegistrySourceHostProviderFromHost = Effect.fnUntraced(functi
   host: RegistrySourceHost,
 ) {
   const location = host.location;
-  const client = yield* (yield* RegistryClientFactory).forEndpoint(location);
+  const client = yield* RegistryClientFactory.forEndpoint(location);
 
   if (location.transport === "file") {
     return createLocalRegistrySourceHostProvider(client);

@@ -523,7 +523,7 @@ const prepareRemoveConfiguredAgents = (
 > =>
   Effect.gen(function* () {
     const settings = yield* SettingsReader;
-    const desiredState = yield* DesiredStateReader;
+
     const location = yield* WorkspaceLocation;
     const agentIds = yield* Effect.fromResult(validateAgentIds(request.ids));
     const configured = yield* settings.configuredAgents;
@@ -546,7 +546,7 @@ const prepareRemoveConfiguredAgents = (
       });
     }
 
-    const graph = yield* desiredState.graph();
+    const graph = yield* DesiredStateReader.graph;
     // Cleaning a departing agent's projections removes what the graph does
     // not expect, so every active Pack's membership must be known.
     const unresolved = unresolvedPackRoutes(graph);

@@ -43,7 +43,7 @@ export const captureLocalCheck = <LE, LR, CE, CR>(
       const location = yield* WorkspaceLocation;
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const graph = yield* (yield* DesiredStateReader).graph();
+      const graph = yield* DesiredStateReader.graph;
       const selection = yield* LocalInspection.query(request);
       const selected = selection.items.flatMap((item): ReadonlyArray<CheckSubject> =>
         item.identity.type === undefined

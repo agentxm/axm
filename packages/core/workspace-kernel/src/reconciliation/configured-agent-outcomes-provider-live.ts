@@ -114,11 +114,11 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
         const observe = usableAcceptedCanonicalRef({ type: "subagent", name: row.name });
         const prepared = row.acceptedCanonical;
         if (prepared === undefined) return yield* observe;
-        const desired = (yield* (yield* DesiredStateReader).graph()).nodes.find(
+        const desired = (yield* DesiredStateReader.graph).nodes.find(
           (node) => node.type === "subagent" && node.name === row.name,
         );
         if (desired === undefined || desired !== prepared.desired) return yield* observe;
-        const accepted = yield* (yield* LockfileReader).acceptedEntry(desired.type, desired.name);
+        const accepted = yield* LockfileReader.acceptedEntry(desired.type, desired.name);
         if (Option.getOrUndefined(accepted) !== prepared.accepted) return yield* observe;
         return Option.map(yield* usableAcceptedCanonicalFrom(prepared), (usable) => usable.ref);
       });
@@ -208,7 +208,7 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
                 }),
             )
             .pipe(withRowObservations(request));
-          const graph = request.desiredGraph ?? (yield* (yield* DesiredStateReader).graph());
+          const graph = request.desiredGraph ?? (yield* DesiredStateReader.graph);
           const accepted = yield* (yield* LockfileReader).entries(request.type);
           return new Map(
             request.rows.map((row) => {
@@ -363,7 +363,7 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
           Effect.gen(function* () {
             const location = yield* WorkspaceLocation;
             const settings = yield* SettingsReader;
-            const graph = yield* (yield* DesiredStateReader).graph();
+            const graph = yield* DesiredStateReader.graph;
             const entries = yield* settings.entries("mcp-server");
             const rows = yield* Effect.forEach(request.rows, (row) =>
               Effect.gen(function* () {
@@ -374,7 +374,7 @@ export const ConfiguredAgentOutcomesProviderLive = Layer.effect(
                   return [row.name, { agentOutcomes: [], nativeLocations: [] }] as const;
                 const path = yield* Path.Path;
                 const layout = yield* Ref.get(location.layout);
-                const accepted = yield* (yield* LockfileReader).acceptedEntry(
+                const accepted = yield* LockfileReader.acceptedEntry(
                   "mcp-server",
                   row.name,
                 );

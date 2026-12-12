@@ -43,7 +43,7 @@ const withdrawnRegistrations = Effect.fnUntraced(function* (
   artifact: JobStepArtifact,
 ) {
   if (subject.type !== "hook" && subject.type !== "mcp-server") return undefined;
-  const accepted = yield* (yield* LockfileReader).acceptedEntry(subject.type, subject.name);
+  const accepted = yield* LockfileReader.acceptedEntry(subject.type, subject.name);
   if (Option.isNone(accepted)) return undefined;
   const canonical = yield* acceptedLockedCanonicalPath(subject);
   const path = yield* Path.Path;

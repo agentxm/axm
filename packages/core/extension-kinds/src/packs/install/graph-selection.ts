@@ -143,9 +143,8 @@ export const readProposedGraph = (prospectivePacks: ReadonlyArray<PackRef>) =>
   );
 
 const readDesiredGraph = Effect.gen(function* () {
-  const desiredState = yield* DesiredStateReader;
-  return yield* desiredState
-    .graph()
+
+  return yield* DesiredStateReader.graph
     .pipe(
       Effect.mapError((cause) =>
         installRefused({ category: "internal", detail: "Desired state could not be read", cause }),

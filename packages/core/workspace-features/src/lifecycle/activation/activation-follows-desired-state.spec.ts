@@ -276,7 +276,7 @@ describe("Activation follows desired state", () => {
             expect(deriveOperationOutcome(installed), JSON.stringify(installed)).toBe("applied");
             const accepted = workspace.readFile("axm.lock");
             yield* applyActivation({ type, name, enabled: false });
-            const graph = yield* (yield* DesiredStateReader).graph();
+            const graph = yield* DesiredStateReader.graph;
             expect(
               graph.nodes.find((node) => node.type === type && node.name === name)?.enabled,
             ).toBe(false);
@@ -321,7 +321,7 @@ describe("Activation follows desired state", () => {
               expect(disabled._tag === "Resolved" ? disabled.outcome : disabled._tag).toBe(
                 "applied",
               );
-              const graph = yield* (yield* DesiredStateReader).graph();
+              const graph = yield* DesiredStateReader.graph;
               expect(
                 graph.nodes.find((node) => node.type === type && node.name === name),
               ).toBeUndefined();
@@ -759,7 +759,7 @@ describe("Activation follows desired state", () => {
               enabled: true,
             });
             expect(enabled._tag === "Resolved" ? enabled.outcome : enabled._tag).toBe("applied");
-            const graph = yield* (yield* DesiredStateReader).graph();
+            const graph = yield* DesiredStateReader.graph;
             expect(
               graph.nodes.find((node) => node.type === type && node.name === name)?.enabled,
             ).toBe(true);

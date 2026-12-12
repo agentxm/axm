@@ -136,8 +136,8 @@ it.effect(
         Layer.provideMerge(Layer.succeed(CodingAgentRepository, makeCodingAgentRepository([]))),
       );
       yield* Effect.gen(function* () {
-        const desired = yield* DesiredStateReader;
-        const evaluation = yield* desired.evaluate();
+
+        const evaluation = yield* DesiredStateReader.evaluation;
         expect(
           evaluation.graph.nodes.find((n) => n.type === "skill" && n.name === "member"),
         ).toMatchObject({

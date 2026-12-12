@@ -87,12 +87,12 @@ export const collectUnreachableRetirementVerifying = (
 ) =>
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;
-    const desiredState = yield* DesiredStateReader;
+
     const layout = yield* Ref.get(location.layout);
     const locks = yield* LockfileReader;
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const graph = observedGraph ?? scope?.resultingGraph ?? (yield* desiredState.graph());
+    const graph = observedGraph ?? scope?.resultingGraph ?? (yield* DesiredStateReader.graph);
     const accepted = (yield* Effect.forEach(extensionTypes, (type) =>
       locks
         .entries(type)
@@ -270,7 +270,7 @@ export const collectUnreachableRetirementVerifying = (
       artifact,
       run: runWorkspaceTransaction({
         transition: Effect.gen(function* () {
-          const current = yield* (yield* DesiredStateReader).graph();
+          const current = yield* DesiredStateReader.graph;
           const currentLocks = yield* LockfileReader;
           if (retired.some((row) => !unreached(current, row))) {
             return yield* syncRefused({

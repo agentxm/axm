@@ -406,7 +406,7 @@ const instructionRouting = (configuredAgents?: ReadonlyArray<string>) =>
         readonly config: ResolvedInstructionsConfig;
         readonly configuredAgents: ReadonlyArray<string>;
       }>();
-    const agents = configuredAgents ?? (yield* (yield* SettingsReader).configuredAgents);
+    const agents = configuredAgents ?? (yield* SettingsReader.configuredAgents);
     return Option.some({ config: config.value, configuredAgents: agents });
   });
 
@@ -564,7 +564,7 @@ export const observeObservedInstructionSurfacePlans = Effect.fnUntraced(function
   ];
   if (prospectiveRoots.length === 0) return observations;
   const configuredAgents =
-    options?.configuredAgents ?? (yield* (yield* SettingsReader).configuredAgents);
+    options?.configuredAgents ?? (yield* SettingsReader.configuredAgents);
   const snapshot = yield* observeInstructionProjection({
     workspaceRoot: location.baseDir,
     scope: location.scope,

@@ -177,7 +177,7 @@ export const editPackDependencies: OperationHandler<
       });
     }
     const { packName, packOwner, edit, prepared } = op.args;
-    const configured = (yield* (yield* SettingsReader).entries("pack"))[packName];
+    const configured = (yield* SettingsReader.entries("pack"))[packName];
     if (configured === undefined || !isWorkspaceSourceLocator(configured.source)) {
       return yield* authoringRefused({
         category: "conflict",

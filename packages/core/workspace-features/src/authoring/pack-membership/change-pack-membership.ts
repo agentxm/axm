@@ -147,7 +147,7 @@ interface PackMemberCandidate {
 const memberCandidates = Effect.fnUntraced(function* () {
   const location = yield* WorkspaceLocation;
   const layout = yield* Ref.get(location.layout);
-  const graph = yield* (yield* DesiredStateReader).graph();
+  const graph = yield* DesiredStateReader.graph;
   const candidates: Array<PackMemberCandidate> = [];
   for (const node of graph.nodes) {
     if (!isCatalogExtensionType(node.type)) continue;

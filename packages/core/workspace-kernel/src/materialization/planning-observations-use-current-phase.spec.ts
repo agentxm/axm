@@ -77,8 +77,8 @@ it.effect(
         projectionPlans: (options) =>
           Effect.gen(function* () {
             suppliedGraphs.push(options);
-            yield* (yield* LockfileReader).lockfile.pipe(Effect.orDie);
-            yield* (yield* DesiredStateReader).graph().pipe(Effect.orDie);
+            yield* LockfileReader.lockfile.pipe(Effect.orDie);
+            yield* DesiredStateReader.graph.pipe(Effect.orDie);
             seen.push(
               yield* (yield* FileSystem.FileSystem).readFileString(marker).pipe(Effect.orDie),
             );
@@ -120,8 +120,8 @@ it.effect(
         spans.length = 0; // Workspace construction is a separate validation obligation.
         yield* workspaceQuery(
           Effect.gen(function* () {
-            yield* (yield* LockfileReader).lockfile;
-            yield* (yield* DesiredStateReader).graph();
+            yield* LockfileReader.lockfile;
+            yield* DesiredStateReader.graph;
             expect(yield* (yield* FileSystem.FileSystem).readFileString(marker)).toBe("original");
             const phaseSettings = yield* SettingsReader;
             expect(yield* sourceNames(phaseSettings)).toContain("original");
@@ -153,7 +153,7 @@ it.effect(
         expect(spans.filter((span) => span.name === "DesiredStateReader.evaluate")).toHaveLength(2);
         yield* workspaceQuery(
           Effect.gen(function* () {
-            const proposed = yield* (yield* DesiredStateReader).graph();
+            const proposed = yield* DesiredStateReader.graph;
             yield* facts.projectionFactsForGraph(proposed);
             expect(suppliedGraphs.slice(-2)).toEqual([
               { desiredGraph: proposed },

@@ -172,7 +172,7 @@ export const captureSubagentOutputNames = () =>
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;
     const layout = yield* Ref.get(location.layout);
-    const evaluation = yield* (yield* DesiredStateReader).evaluate();
+    const evaluation = yield* DesiredStateReader.evaluation;
     return declaredSubagentNames({
       layout,
       acceptedResolutions: evaluation.inputs.acceptedResolutions,
@@ -283,6 +283,6 @@ export const agentOutputAuthorityFrom = <E, R>(
 export const captureAgentOutputAuthority = () =>
   agentOutputAuthorityFrom(
     Effect.gen(function* () {
-      return yield* (yield* DesiredStateReader).evaluate();
+      return yield* DesiredStateReader.evaluation;
     }),
   );

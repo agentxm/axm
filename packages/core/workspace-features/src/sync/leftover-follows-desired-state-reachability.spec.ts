@@ -104,10 +104,10 @@ describe("Workspace inventory leftover reachability", () => {
       .provide(
         Effect.gen(function* () {
           const location = yield* WorkspaceLocation;
-          const desiredState = yield* DesiredStateReader;
+
           const locks = yield* LockfileReader;
           const records = yield* WorkspaceRecords;
-          const graph = yield* desiredState.graph();
+          const graph = yield* DesiredStateReader.graph;
           expect(unresolvedPackRoutes(graph).length > 0).toBe(row.incomplete);
           const installRoot = yield* observeInstallRoot({
             layout: yield* Ref.get(location.layout),

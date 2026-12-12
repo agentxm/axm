@@ -360,8 +360,8 @@ const desiredNodeForIntent = (graph: DesiredStateGraph, intent: RootUpdateIntent
  * A Pack preserves only when its whole member closure is usable too.
  */
 const preservableRegistryVersion = Effect.fnUntraced(function* (intent: RootUpdateIntent) {
-  const desiredState = yield* DesiredStateReader;
-  const graph = yield* desiredState.graph();
+
+  const graph = yield* DesiredStateReader.graph;
   // Preserving the current graph means keeping a graph that is whole.
   if (!desiredStateSettled(graph)) return Option.none<string>();
 
@@ -403,8 +403,8 @@ const preservableRegistryVersion = Effect.fnUntraced(function* (intent: RootUpda
 
 /** The accepted version a resolution must not fall below, when there is one. */
 const acceptedRegistryFloor = Effect.fnUntraced(function* (intent: RootUpdateIntent) {
-  const desiredState = yield* DesiredStateReader;
-  const graph = yield* desiredState.graph();
+
+  const graph = yield* DesiredStateReader.graph;
   const desired = desiredNodeForIntent(graph, intent);
   if (desired === undefined) {
     return Option.none<{ readonly version: string; readonly publisherBindingId: string }>();
@@ -475,8 +475,8 @@ const planResolvedTarget = Effect.fnUntraced(function* (args: {
         : yield* planKnowledgeInstall({ refs: [{ ref, versionRange }] });
     case "mcp-server": {
       if (ref.type !== "mcp-server") return yield* mismatch();
-      const desiredState = yield* DesiredStateReader;
-      const graph = yield* desiredState.graph();
+
+      const graph = yield* DesiredStateReader.graph;
       const desired = desiredNodeForIntent(graph, intent);
       const localName = decodeExtensionNameSync(desired?.name ?? ref.server.name);
       const conversion = yield* StepFailureConversion;
@@ -593,8 +593,8 @@ const prepareTargeted = Effect.fnUntraced(function* (request: TargetedUpdateRequ
 
   let targetedContext: TargetedUpdateContext | undefined;
   if (intent.type === "pack") {
-    const desiredState = yield* DesiredStateReader;
-    const graph = yield* desiredState.graph();
+
+    const graph = yield* DesiredStateReader.graph;
     if (desiredNodeForIntent(graph, intent) === undefined) {
       return blockedUndesiredPack(intent);
     }
@@ -619,7 +619,7 @@ const prepareTargeted = Effect.fnUntraced(function* (request: TargetedUpdateRequ
   }
   const providers = yield* SourceHostProviders;
   const accepted = yield* acceptedRegistryFloor(intent);
-  const desired = desiredNodeForIntent(yield* (yield* DesiredStateReader).graph(), intent);
+  const desired = desiredNodeForIntent(yield* DesiredStateReader.graph, intent);
   const durableRange = Option.orElse(intent.versionRange, () =>
     Option.fromUndefinedOr(
       desired?.origins.find((origin) => origin.type === "settings")?.constraint,

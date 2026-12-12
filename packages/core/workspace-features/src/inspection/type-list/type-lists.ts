@@ -249,10 +249,10 @@ export const listMcpServers: (request: TypeListRequest) => Effect.Effect<
 > = Effect.fn("Inspection.listMcpServers")(function* (request: TypeListRequest) {
   const settings = yield* SettingsReader;
   const lockfile = yield* LockfileReader;
-  const desiredState = yield* DesiredStateReader;
+
   const inventory = yield* inventoryFor("mcp-server", request.agents ?? []);
   const configured = yield* settings.entries("mcp-server");
-  const graph = yield* desiredState.graph();
+  const graph = yield* DesiredStateReader.graph;
   const rows = yield* Effect.forEach(
     inventory.items,
     (row) =>

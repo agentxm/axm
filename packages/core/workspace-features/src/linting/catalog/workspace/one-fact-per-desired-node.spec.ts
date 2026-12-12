@@ -290,7 +290,7 @@ describe("One fact per desired node", () => {
     return workspace
       .provide(
         Effect.gen(function* () {
-          const graph = yield* (yield* DesiredStateReader).graph();
+          const graph = yield* DesiredStateReader.graph;
           const connection = graph.nodes.find(
             (node) => node.type === "mcp-server" && node.name === DISABLED_MCP.name,
           );

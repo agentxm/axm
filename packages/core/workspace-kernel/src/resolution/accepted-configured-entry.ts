@@ -35,7 +35,7 @@ export const acceptedConfiguredResolution = (args: {
   Effect.gen(function* () {
     const desired =
       args.desired ??
-      (yield* (yield* DesiredStateReader).graph()).nodes.find(
+      (yield* DesiredStateReader.graph).nodes.find(
         (node) => node.type === args.type && node.name === args.name,
       );
     if (

@@ -716,7 +716,7 @@ it.effect("a captured Git-index view neither aliases live bytes nor inherits use
               Option.none(),
             );
             expect(
-              (yield* (yield* DesiredStateReader).evaluate()).inputs.inheritedSettings,
+              (yield* DesiredStateReader.evaluation).inputs.inheritedSettings,
             ).toEqual({});
           }),
         ).pipe(

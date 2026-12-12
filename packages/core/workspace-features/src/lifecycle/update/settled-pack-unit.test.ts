@@ -130,7 +130,7 @@ it.effect(
       .provide(
         Effect.gen(function* () {
           yield* installToolkit;
-          const lockfile = yield* (yield* LockfileReader).lockfile;
+          const lockfile = yield* LockfileReader.lockfile;
           const bindings = retainedPackageBindings(lockfile);
           expect(bindings.map(({ type }) => type).sort()).toEqual(
             ["hook", "knowledge", "pack", "rule", "skill", "subagent"].sort(),

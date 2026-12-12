@@ -99,7 +99,7 @@ export const prepareConfigureHook = Effect.fn("Hook.prepareConfiguration")(funct
     : [];
   const exposureRefs = yield* projectionExposureRefs({
     observations,
-    graph: yield* (yield* DesiredStateReader).graph(),
+    graph: yield* DesiredStateReader.graph,
     proposedRefs: [],
   }).pipe(
     Effect.mapError((cause) =>
@@ -122,7 +122,7 @@ export const prepareConfigureHook = Effect.fn("Hook.prepareConfiguration")(funct
               type: "hook",
               name: request.name,
             });
-            const current = (yield* (yield* SettingsReader).entries("hook"))[request.name];
+            const current = (yield* SettingsReader.entries("hook"))[request.name];
             if (
               Option.isNone(selected) ||
               selected.value.observation.path !== packageRoot ||

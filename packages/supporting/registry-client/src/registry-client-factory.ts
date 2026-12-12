@@ -121,7 +121,22 @@ export interface RegistryClientFactoryService {
 export class RegistryClientFactory extends ServiceMap.Service<
   RegistryClientFactory,
   RegistryClientFactoryService
->()("@agentxm/registry-client/registry-client-factory/RegistryClientFactory") {}
+>()("@agentxm/registry-client/registry-client-factory/RegistryClientFactory") {
+  /**
+   * Obtain a client under the invocation's transport policy. Invalid client
+   * configuration fails in the returned Effect.
+   *
+   * @example
+   * ```ts
+   * import { RegistryClientFactory } from "@agentxm/registry-client"
+   * import type { RegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint"
+   * const client = (endpoint: RegistryEndpoint) => RegistryClientFactory.forEndpoint(endpoint)
+   * ```
+   */
+  static forEndpoint(...args: Parameters<RegistryClientFactoryService["forEndpoint"]>) {
+    return RegistryClientFactory.use((factory) => factory.forEndpoint(...args))
+  }
+}
 
 /**
  * Build the factory over the Registry transport. Every HTTP(S) client it

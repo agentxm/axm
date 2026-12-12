@@ -280,7 +280,7 @@ export const prepareDisabledRealization = Effect.fnUntraced(function* (
         );
   const nativeWithdrawals: NativeLocationOutcome[] = [];
   const location = yield* WorkspaceLocation;
-  const agentIds = yield* (yield* SettingsReader).configuredAgents;
+  const agentIds = yield* SettingsReader.configuredAgents;
   const mcpSubjects = args.subjects.filter((node) => node.type === "mcp-server");
   if (mcpSubjects.length > 0) {
     // Every withdrawn connection shares one preparation of the same containers;

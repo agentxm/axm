@@ -178,7 +178,7 @@ export const installedProjection = Effect.fnUntraced(function* (
   const nativeLocations = yield* refreshNativeRegionReaders(regions, {
     workspaceRoot: location.baseDir,
     nativeDirectoryInputs: location.nativeDirectoryInputs,
-    configuredAgentIds: yield* (yield* SettingsReader).configuredAgents,
+    configuredAgentIds: yield* SettingsReader.configuredAgents,
   }).pipe(
     Effect.mapError(
       (cause) => new ProjectionIoFailed({ path: cause.target, step: "inspect", cause }),

@@ -49,7 +49,7 @@ it.effect(
     // The participant seam supplies a native read failure. The graph retains a
     // real rule contributor plus a problem confined to another extension type.
     const program = Effect.gen(function* () {
-      const graph = yield* (yield* DesiredStateReader).graph();
+      const graph = yield* DesiredStateReader.graph;
       const owner = yield* WorkspaceInvariantFacts;
       const facts = yield* owner.projectionFactsForGraph(
         {
@@ -126,7 +126,7 @@ it.effect(
         workspaceQuery(
           Effect.gen(function* () {
             const owner = yield* WorkspaceInvariantFacts;
-            const graph = yield* (yield* DesiredStateReader).graph();
+            const graph = yield* DesiredStateReader.graph;
             const query = (name: string) =>
               owner.projectionFactsForGraph(graph, [{ type: "rule", name }]);
             const pair = yield* Effect.all([query("a"), query("b")], { concurrency: 2 }).pipe(
@@ -217,7 +217,7 @@ it.effect(
               authority.declaredMcpNames.add("changed-by-caller");
             const independent = yield* captureAgentOutputAuthority();
             expect(independent.declaredMcpNames.has("changed-by-caller")).toBe(false);
-            const graph = yield* (yield* DesiredStateReader).graph();
+            const graph = yield* DesiredStateReader.graph;
             const args = {
               workspaceRoot: location.baseDir,
               scope: location.scope,
@@ -225,7 +225,7 @@ it.effect(
               ...independent,
               desiredAgentIds: new Set(["claude-code"]),
               expectedNames: expectedProjectionNames(graph),
-              authoredSkills: { layout, entries: yield* (yield* SettingsReader).entries("skill") },
+              authoredSkills: { layout, entries: yield* SettingsReader.entries("skill") },
             };
             const current = observeAgentOutputs(args);
             yield* Effect.gen(function* () {

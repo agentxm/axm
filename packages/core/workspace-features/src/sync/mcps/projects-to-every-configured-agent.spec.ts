@@ -270,7 +270,7 @@ describe("MCP servers project to every configured agent", () => {
           yield* applySync();
           expect(workspace.snapshot()).toEqual(before);
           const location = yield* WorkspaceLocation;
-          const graph = yield* (yield* DesiredStateReader).graph();
+          const graph = yield* DesiredStateReader.graph;
           const outputs = yield* observeAgentOutputs({
             workspaceRoot: location.baseDir,
             scope: location.scope,

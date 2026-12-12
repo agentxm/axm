@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
+import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -124,6 +125,10 @@ export const WireRegisterSchema = Schema.Struct({
   routes: Schema.Array(WireRouteSchema),
 });
 
+class WireDiscoveryFailed extends Data.TaggedError("WireDiscoveryFailed")<{
+  readonly message: string;
+}> {}
+
 type Runner = (args: ReadonlyArray<string>, options?: RunCliOptions) => Promise<CliResult>;
 interface Discovery {
   readonly document: Readonly<Record<string, unknown>>;
@@ -199,74 +204,81 @@ export const withWireContracts = (run: Runner, artifact: string): Runner => {
   let discovery: Promise<Discovery> | undefined;
   const validators = new Map<string, ReturnType<typeof wholeStdoutValidator>>();
   const help = new Map<string, Promise<Record<string, unknown>>>();
-  const discover = (): Promise<Discovery> =>
-    (discovery ??= Effect.runPromise(
-      Effect.tryPromise(async () => {
-        const temporary = createTempDir("axm-wire-discovery-");
-        try {
-          const options = {
-            cwd: temporary.path,
+  const withDiscoveryHome = <A, E>(use: (options: RunCliOptions) => Effect.Effect<A, E>) =>
+    Effect.runPromise(
+      Effect.acquireUseRelease(
+        Effect.try(() => createTempDir("axm-wire-discovery-")),
+        ({ path }) =>
+          use({
+            cwd: path,
             env: {
-              HOME: temporary.path,
-              AXM_USER_HOME: temporary.path,
+              HOME: path,
+              AXM_USER_HOME: path,
               AXM_TOKEN: "",
               AXM_TOKEN_FILE: "",
               AXM_NO_UPDATE_CHECK: "1",
               BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0",
             },
-          };
-          const stamp = artifactStamp(artifact);
-          const exported = await run(["help", "machine-output-schema", "--json"], options);
-          if (exported.exitCode !== 0)
-            throw new Error("The shipped CLI could not discover its aggregate stdout schemas.");
-          const document = object(object(parseObject(exported.stdout)["result"])["schema"]);
-          const roots = objects(document["x-axm-routes"]);
-          const contracts = objects(document["x-axm-command-contracts"]);
-          const routes = Object.entries(contracts).map(([route, contract]): WireRoute => ({
-            route,
-            family:
-              typeof roots[route]?.["$ref"] === "string"
-                ? roots[route]["$ref"].replace("#/$defs/family.", "")
-                : String(contract["class"]),
-            class: Schema.decodeUnknownSync(Schema.String)(contract["class"]),
-            modes: strings(contract["modes"]),
-          }));
-          const rootHelpResult = await run(["--help", "--json"], options);
-          if (rootHelpResult.exitCode !== 0)
-            throw new Error("The shipped CLI could not discover its root argument grammar.");
-          const rootHelp = parseObject(rootHelpResult.stdout);
-          const sha256 = digest(JSON.stringify(document));
-          writeEvidence("register", {
-            artifact,
-            artifactStamp: stamp,
-            schemaSha256: sha256,
-            routes,
-          });
-          return { document, roots, routes, rootHelp, sha256 };
-        } finally {
-          temporary.cleanup();
-        }
+          }),
+        (temporary) => Effect.sync(temporary.cleanup),
+      ),
+    );
+  const query = (args: ReadonlyArray<string>, options: RunCliOptions, subject: string) =>
+    Effect.gen(function* () {
+      const result = yield* Effect.tryPromise(() => run(args, options));
+      if (result.exitCode !== 0)
+        return yield* new WireDiscoveryFailed({
+          message: `The shipped CLI could not discover ${subject}.`,
+        });
+      return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ObjectSchema))(result.stdout);
+    });
+
+  const discover = (): Promise<Discovery> =>
+    (discovery ??= withDiscoveryHome((options) =>
+      Effect.gen(function* () {
+        const stamp = artifactStamp(artifact);
+        const exported = yield* query(
+          ["help", "machine-output-schema", "--json"],
+          options,
+          "its aggregate stdout schemas",
+        );
+        const document = object(object(exported["result"])["schema"]);
+        const roots = objects(document["x-axm-routes"]);
+        const contracts = objects(document["x-axm-command-contracts"]);
+        const routes = Object.entries(contracts).map(([route, contract]): WireRoute => ({
+          route,
+          family:
+            typeof roots[route]?.["$ref"] === "string"
+              ? roots[route]["$ref"].replace("#/$defs/family.", "")
+              : String(contract["class"]),
+          class: Schema.decodeUnknownSync(Schema.String)(contract["class"]),
+          modes: strings(contract["modes"]),
+        }));
+        const rootHelp = yield* query(["--help", "--json"], options, "its root argument grammar");
+        const sha256 = digest(JSON.stringify(document));
+        writeEvidence("register", {
+          artifact,
+          artifactStamp: stamp,
+          schemaSha256: sha256,
+          routes,
+        });
+        return { document, roots, routes, rootHelp, sha256 };
       }),
-    ));
+    ).catch((cause: unknown) => {
+      discovery = undefined;
+      throw cause;
+    }));
 
   const routeHelp = (route: string, discovered: Discovery) => {
     if (route === "axm") return discovered.rootHelp;
     let pending = help.get(route);
     if (pending === undefined) {
-      const temporary = createTempDir("axm-wire-help-");
-      pending = run([...route.split(" ").slice(1), "--help", "--json"], {
-        cwd: temporary.path,
-        env: {
-          HOME: temporary.path,
-          AXM_USER_HOME: temporary.path,
-          AXM_TOKEN: "",
-          AXM_TOKEN_FILE: "",
-          AXM_NO_UPDATE_CHECK: "1",
-          BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0",
-        },
-      })
-        .then((result) => parseObject(result.stdout))
-        .finally(temporary.cleanup);
+      pending = withDiscoveryHome((options) =>
+        query([...route.split(" ").slice(1), "--help", "--json"], options, `help for ${route}`),
+      ).catch((cause: unknown) => {
+        help.delete(route);
+        throw cause;
+      });
       help.set(route, pending);
     }
     return pending;

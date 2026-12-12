@@ -117,7 +117,7 @@ export const computePackageContentHash = (
     return yield* hashPackageFrames(hash.digest("hex"));
   }).pipe(
     Effect.mapError((cause) => new PackageContentHashFailed({ packageDir, cause })),
-    (effect) => withWork("axm.hash.package", effect),
+    withWork("axm.hash.package"),
   );
 
 // The selected reader is lazy. A strict walk that already owns the complete

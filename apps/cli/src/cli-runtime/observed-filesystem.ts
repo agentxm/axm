@@ -28,7 +28,7 @@ const observe = <A, E, R>(
           ),
         )
       : operation;
-  return withWork(name, observed, {
+  return withWork(observed, name, {
     attributes: { "axm.work.executed": 1 },
   });
 };

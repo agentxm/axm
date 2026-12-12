@@ -106,8 +106,7 @@ export const writeOutput = (
     });
   }).pipe(
     Effect.tap(() => annotateWork({ "axm.io.bytes": Buffer.byteLength(content) })),
-    (effect) =>
-      withWork("axm.cli.output", effect, {
+    withWork("axm.cli.output", {
         attributes: { "axm.output.channel": channel, "axm.work.executed": 1 },
       }),
   );

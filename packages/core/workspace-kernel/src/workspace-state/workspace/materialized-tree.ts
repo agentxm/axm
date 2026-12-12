@@ -392,7 +392,7 @@ export const computeMaterializedTreeIntegrityWalking = (
 > =>
   strictTreeDigest(root, undefined, false, undefined, true, true).pipe(
     Effect.map(({ integrity, walk }) => ({ integrity, walk: Option.fromUndefinedOr(walk) })),
-    (effect) => withWork("axm.hash.materialized-tree", effect),
+    withWork("axm.hash.materialized-tree"),
   );
 
 /** The text `readFileString` without an encoding yields for `bytes`, or `undefined` where it fails. */
@@ -467,7 +467,7 @@ export const computeMaterializedTreeIntegrityReading = (
         },
       }),
     };
-  }).pipe((effect) => withWork("axm.hash.materialized-tree", effect));
+  }).pipe(withWork("axm.hash.materialized-tree"));
 
 /** Restrict a verified tree to paths safe to replace in a partial copy. */
 export const computeMaterializedTreeIntegrity = (
@@ -476,7 +476,7 @@ export const computeMaterializedTreeIntegrity = (
 ): Effect.Effect<TreeIntegrity, MaterializedTreeInvalid, FileSystem.FileSystem | Path.Path> =>
   strictTreeDigest(root, retained, false).pipe(
     Effect.map(({ integrity }) => integrity),
-    (effect) => withWork("axm.hash.materialized-tree", effect),
+    withWork("axm.hash.materialized-tree"),
   );
 
 const observedIntegrity = makeWorkspaceObservation<TreeIntegrity, MaterializedTreeInvalid>();
@@ -524,7 +524,7 @@ const packageContentHashOf = (
       return annotateWork({ "axm.work.bytes": byteCount, "axm.work.count": entries.length }).pipe(
         Effect.andThen(hashPackageFrames(hash.digest("hex"))),
       );
-    }).pipe((effect) => withWork("axm.hash.package", effect)),
+    }).pipe(withWork("axm.hash.package")),
   );
 
 /**
@@ -543,7 +543,7 @@ export const computeMaterializedTreeDigests = (
 > =>
   Effect.gen(function* () {
     const walked = yield* strictTreeDigest(root, undefined, true, undefined, false, true).pipe(
-      (effect) => withWork("axm.hash.materialized-tree", effect),
+      withWork("axm.hash.materialized-tree"),
     );
     return {
       treeIntegrity: walked.integrity,
@@ -573,7 +573,7 @@ export const computeMaterializedTreeDigestsMatching = (
 > =>
   Effect.gen(function* () {
     const walked = yield* strictTreeDigest(root, undefined, frame, undefined, false, true).pipe(
-      (effect) => withWork("axm.hash.materialized-tree", effect),
+      withWork("axm.hash.materialized-tree"),
     );
     return {
       treeIntegrity: walked.integrity,

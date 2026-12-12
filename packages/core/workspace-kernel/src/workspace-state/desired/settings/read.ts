@@ -101,7 +101,7 @@ const decodeSettingsSyntax = Effect.fnUntraced(
       ),
     );
   },
-  (effect) => withWork("axm.parse.settings", effect),
+  withWork("axm.parse.settings"),
 );
 
 export const decodeSettingsBytes = (path: string, bytes: string) =>

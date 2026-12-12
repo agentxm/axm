@@ -707,12 +707,9 @@ const discoverInstructionTree = (
     ]);
     return yield* instructionTrees(
       key,
-      withWork(
-        "axm.observation.instruction-tree",
-        walkInstructionTree(workspaceRoot, fileName, scope, routes).pipe(
+      withWork(walkInstructionTree(workspaceRoot, fileName, scope, routes).pipe(
           Effect.map(freezeWorkspaceValue),
-        ),
-      ),
+        ), "axm.observation.instruction-tree"),
     );
   });
 };

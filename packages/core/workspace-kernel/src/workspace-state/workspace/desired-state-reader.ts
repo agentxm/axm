@@ -256,9 +256,7 @@ const observedEvaluations = (
               ? {}
               : { prospectivePacks: options.prospectivePacks.map(copyProspectivePack) }),
           });
-    return withWork(
-      "axm.resolve.desired-state-reuse",
-      Effect.suspend(() => {
+    return withWork(Effect.suspend(() => {
         const successor = lifetime.successor?.();
         if (successor !== undefined) return successor.evaluate(candidate);
         const work = Effect.annotateCurrentSpan("axm.work.count", 1).pipe(
@@ -280,9 +278,7 @@ const observedEvaluations = (
           else key = equal;
         }
         return cells.read(key, work);
-      }),
-      { attributes: { "axm.work.requested": 1 } },
-    );
+      }), "axm.resolve.desired-state-reuse", { attributes: { "axm.work.requested": 1 } });
   };
 };
 

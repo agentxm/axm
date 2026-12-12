@@ -35,18 +35,14 @@ export class VerifiedArchive {
 
   /** Hash `bytes` and return evidence only when the digest equals `expected`. */
   static check(bytes: Uint8Array, expected: string): Effect.Effect<Option.Option<VerifiedArchive>> {
-    return withWork(
-      "axm.archive.integrity",
-      Effect.map(computeIntegrity(bytes), (actual) =>
+    return withWork(Effect.map(computeIntegrity(bytes), (actual) =>
         actual === expected ? Option.some(new VerifiedArchive(bytes, expected)) : Option.none(),
-      ),
-      {
+      ), "axm.archive.integrity", {
         attributes: {
           "axm.archive.bytes": bytes.byteLength,
           "axm.work.executed": 1,
         },
-      },
-    );
+      });
   }
 
   /** True only for the same buffer instance checked against the same integrity. */

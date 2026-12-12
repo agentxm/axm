@@ -50,8 +50,7 @@ export const decodeMcpServerManifestRead = <R>(
             }),
         ),
       );
-    }).pipe((effect) =>
-      withWork("axm.parse.manifest", effect, {
+    }).pipe(withWork("axm.parse.manifest", {
         attributes: { "axm.manifest.kind": "mcp", "axm.work.count": 1 },
       }),
     );

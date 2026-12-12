@@ -150,8 +150,7 @@ export const makeRegistryReadPhase = <R>(
                     }),
                   ),
                 );
-              }).pipe((effect) =>
-                withWork("axm.registry.metadata-reuse", effect, {
+              }).pipe(withWork("axm.registry.metadata-reuse", {
                   attributes: { "axm.work.requested": 1 },
                 }),
               ),

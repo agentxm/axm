@@ -175,8 +175,7 @@ export const renderExistingSettings = (
       return { content: canonicalContent(), fallbackReason: "edit_failed" };
     }
 
-    const parsed = yield* Effect.sync(() => parseSettingsText(edited.text)).pipe((effect) =>
-      withWork("axm.parse.settings-round-trip", effect, {
+    const parsed = yield* Effect.sync(() => parseSettingsText(edited.text)).pipe(withWork("axm.parse.settings-round-trip", {
         attributes: { "axm.work.count": 1, "axm.parse.phase": "rendered" },
       }),
     );
@@ -264,11 +263,7 @@ export const writeSettingsAtPath = (
         const parsedPrior =
           selected?.path === settingsPath && selected.bytes === priorRaw
             ? settingsTextView(yield* selected.syntax)
-            : yield* withWork(
-                "axm.parse.settings-round-trip",
-                Effect.sync(() => parseSettingsText(readResult.success)),
-                { attributes: { "axm.work.count": 1, "axm.parse.phase": "prior" } },
-              );
+            : yield* withWork(Effect.sync(() => parseSettingsText(readResult.success)), "axm.parse.settings-round-trip", { attributes: { "axm.work.count": 1, "axm.parse.phase": "prior" } });
         priorImage = parsedPrior.image;
         const prior = parsedPrior.json;
         if (prior === undefined) {
@@ -282,8 +277,7 @@ export const writeSettingsAtPath = (
             prior,
             targetResult.success,
             canonicalContent,
-          ).pipe((effect) =>
-            withWork("axm.render.settings", effect, { attributes: { "axm.work.count": 1 } }),
+          ).pipe(withWork("axm.render.settings", { attributes: { "axm.work.count": 1 } }),
           );
           content = rendered.content;
           contentImage = rendered.image;

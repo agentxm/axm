@@ -42,8 +42,7 @@ export const computeSourceHash = (
 ): Effect.Effect<SourceHash> => {
   const calculate = Effect.sync(() =>
     decodeSourceHash(crypto.createHash("sha256").update(content).digest("hex")),
-  ).pipe((effect) =>
-    withWork(work, effect, {
+  ).pipe(withWork(work, {
       attributes: { "axm.work.count": 1, "axm.work.bytes": Buffer.byteLength(content) },
     }),
   );

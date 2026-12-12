@@ -213,7 +213,7 @@ const fingerprintMaterials = (
         ),
       ),
     );
-  }).pipe((effect) => withWork("axm.hash.execution-materials", effect));
+  }).pipe(withWork("axm.hash.execution-materials"));
 
 // Absolute paths inside plan metadata relativize before hashing: candidate
 // identity is a property of workspace content, not of where it sits on disk.
@@ -337,7 +337,7 @@ export const makeExecutionCandidate = <Requirements, Output>(
             : Buffer.byteLength("\0observed-input\0") + Buffer.byteLength(observed)),
       });
       return digest;
-    }).pipe((effect) => withWork("axm.hash.execution-candidate", effect));
+    }).pipe(withWork("axm.hash.execution-candidate"));
     return {
       id,
       plan,

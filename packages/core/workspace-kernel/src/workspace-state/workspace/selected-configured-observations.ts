@@ -139,5 +139,5 @@ export const observeConfiguredTargets = Effect.fnUntraced(
     }
     return result;
   },
-  (effect) => withWork("axm.observation.selected-native", effect),
+  withWork("axm.observation.selected-native"),
 );

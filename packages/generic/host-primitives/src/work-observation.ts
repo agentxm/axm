@@ -3,6 +3,7 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Function from "effect/Function";
 import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
 import * as References from "effect/References";
@@ -329,12 +330,26 @@ export const captureWork: Effect.Effect<WorkCapture | undefined> = Effect.withFi
   },
 );
 
-/** Select before constructing a span; summary accounting never needs one. */
-export const withWork = <A, E, R>(
-  kind: WorkKind,
-  effect: Effect.Effect<A, E, R>,
-  options?: WorkOptions,
-): Effect.Effect<A, E, R> =>
+/**
+ * Observe a single occurrence while preserving the effect's result, failures,
+ * interruption and services. Without an observer the effect runs unchanged.
+ *
+ * @example
+ * ```ts
+ * import { withWork } from "@agentxm/host-primitives/work-observation"
+ * import * as Effect from "effect/Effect"
+ *
+ * const read = Effect.succeed("data")
+ * withWork(read, "axm.io.read-file")
+ * read.pipe(withWork("axm.io.read-file", { timed: false }))
+ * ```
+ */
+export const withWork: {
+  (kind: WorkKind, options?: WorkOptions): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
+  <A, E, R>(self: Effect.Effect<A, E, R>, kind: WorkKind, options?: WorkOptions): Effect.Effect<A, E, R>;
+} = Function.dual(
+  (args) => Effect.isEffect(args[0]),
+  <A, E, R>(effect: Effect.Effect<A, E, R>, kind: WorkKind, options?: WorkOptions): Effect.Effect<A, E, R> =>
   Effect.flatMap(captureWork, (capture) => {
     if (capture === undefined) return effect;
     return Effect.uninterruptibleMask((restore) =>
@@ -361,7 +376,8 @@ export const withWork = <A, E, R>(
         );
       }),
     );
-  });
+  }),
+);
 
 /** Replace the current occurrence's measured counters; do not add them twice. */
 export const annotateWork = (attributes: WorkAttributes): Effect.Effect<void> =>

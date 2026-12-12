@@ -64,8 +64,7 @@ const parseLockfileBytes = (path: string, bytes: string) =>
             raw: "[Lockfile input withheld]",
           })
         : new LockfileParseError({ path, raw: bytes, cause }),
-  }).pipe((effect) =>
-    withWork("axm.parse.lockfile", effect, { attributes: { "axm.work.count": 1 } }),
+  }).pipe(withWork("axm.parse.lockfile", { attributes: { "axm.work.count": 1 } }),
   );
 
 /** Decode the admitted document without parsing the same bytes a second time. */
@@ -103,7 +102,7 @@ export const decodeLockfileDocument = Effect.fnUntraced(
       ),
     );
   },
-  (effect) => withWork("axm.parse.lockfile-decode", effect),
+  withWork("axm.parse.lockfile-decode"),
 );
 
 /** Strict raw-byte entry point used by ordinary readers. */

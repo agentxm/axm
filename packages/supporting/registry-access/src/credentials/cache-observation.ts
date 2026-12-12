@@ -43,8 +43,7 @@ export const observeCredentialCache = <Key, A, E, R>(
           "axm.work.reused": !executed && !Exit.hasInterrupts(exit),
         }),
       ),
-      (effect) =>
-        withWork("axm.auth.cache", effect, {
+      withWork("axm.auth.cache", {
           // A cancellation can arrive as observation starts, before get registers its
           // exit observer. Admission remains visible, with no delivered work yet.
           attributes: {

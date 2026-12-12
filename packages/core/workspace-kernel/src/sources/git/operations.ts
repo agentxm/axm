@@ -569,7 +569,7 @@ export const compareDirectoryToHead = Effect.fn("Git.compareDirectoryToHead")(
           ),
         ),
       );
-    }).pipe((effect) => withWork("axm.hash.git-payload", effect));
+    }).pipe(withWork("axm.hash.git-payload"));
     const allPaths = [...new Set([...head.blobs.keys(), ...workingBlobs.keys()])].sort((a, b) =>
       a.localeCompare(b),
     );

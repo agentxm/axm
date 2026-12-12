@@ -190,7 +190,7 @@ export const computeDistributionTreeIntegrity = (
     });
     return `sha256-distribution-v1:${hash.digest("hex")}`;
   }).pipe(
-    (effect) => withWork("axm.hash.distribution-tree", effect),
+    withWork("axm.hash.distribution-tree"),
     Effect.mapError((cause) =>
       cause instanceof DistributionTreeInvalid
         ? cause

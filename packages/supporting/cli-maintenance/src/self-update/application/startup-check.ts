@@ -57,8 +57,7 @@ export const checkStartupUpdate = Effect.fn("StartupUpdateCheck.run")(function* 
     Effect.tap((snapshot) =>
       annotateWork({ "axm.cache.outcome": Option.isSome(snapshot) ? "hit" : "miss" }),
     ),
-    (effect) =>
-      withWork("axm.update.cache", effect, {
+    withWork("axm.update.cache", {
         attributes: { "axm.work.requested": 1, "axm.work.executed": 1 },
       }),
     Effect.catchTag("UpdateCheckUnavailable", () =>

@@ -49,8 +49,7 @@ const agents = (document: Record<string, unknown>): ReadonlyArray<string> => {
 };
 
 const parsePhase = (raw: string, phase: "before" | "after") =>
-  Effect.sync(() => parse(raw)).pipe((effect) =>
-    withWork("axm.parse.settings-round-trip", effect, {
+  Effect.sync(() => parse(raw)).pipe(withWork("axm.parse.settings-round-trip", {
       attributes: { "axm.work.count": 1, "axm.parse.phase": phase },
     }),
   );
@@ -111,8 +110,7 @@ export const prepareSettingsRoundTrip = (args: {
       withdrawals: [...removed],
       acceptRestored: (raw) =>
         Effect.gen(function* () {
-          const restored = yield* Effect.sync(() => parse(raw)).pipe((effect) =>
-            withWork("axm.parse.settings-round-trip", effect, {
+          const restored = yield* Effect.sync(() => parse(raw)).pipe(withWork("axm.parse.settings-round-trip", {
               attributes: { "axm.work.count": 1, "axm.parse.phase": "restored" },
             }),
           );

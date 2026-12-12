@@ -79,10 +79,10 @@ describe("Work summary scaling", () => {
         yield* withLocalTracing(
           Effect.gen(function* () {
             yield* Effect.gen(function* () {
-              yield* withWork("axm.io.read-file", Effect.void, {
+              yield* withWork(Effect.void, "axm.io.read-file", {
                 attributes: { "axm.work.executed": 1, "axm.io.bytes": 3 },
               });
-              yield* withWork("axm.hash.content", Effect.void, {
+              yield* withWork(Effect.void, "axm.hash.content", {
                 attributes: { "axm.work.count": 1, "axm.work.bytes": 3 },
               });
             }).pipe(
@@ -90,7 +90,7 @@ describe("Work summary scaling", () => {
                 attributes: { "axm.operation.phase": "planning" },
               }),
             );
-            yield* withWork("axm.io.read-file", Effect.void, {
+            yield* withWork(Effect.void, "axm.io.read-file", {
               attributes: { "axm.work.executed": 1, "axm.io.bytes": 4 },
             });
           }),
@@ -134,13 +134,11 @@ describe("Work summary scaling", () => {
         const receiver = yield* localTracingCollector();
         yield* withLocalTracing(
           Effect.gen(function* () {
-            yield* Effect.void.pipe((effect) =>
-              withWork("axm.hash.package", effect, {
+            yield* Effect.void.pipe(withWork("axm.hash.package", {
                 attributes: { "axm.work.count": 1, "axm.work.bytes": 10 },
               }),
             );
-            yield* Effect.void.pipe((effect) =>
-              withWork("axm.hash.package", effect, { attributes: { "axm.work.count": 1 } }),
+            yield* Effect.void.pipe(withWork("axm.hash.package", { attributes: { "axm.work.count": 1 } }),
             );
           }),
           { AXM_TRACE: "1", AXM_TRACE_ENDPOINT: receiver.endpoint },

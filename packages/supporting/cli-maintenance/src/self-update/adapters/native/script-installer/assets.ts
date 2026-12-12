@@ -118,8 +118,7 @@ export const makeScriptReleaseAssets = (
       ]);
       const sha256Hex = yield* Effect.sync(() =>
         createHash("sha256").update(bytes).digest("hex"),
-      ).pipe((effect) =>
-        withWork("axm.update.integrity", effect, {
+      ).pipe(withWork("axm.update.integrity", {
           attributes: { "axm.work.bytes": bytes.byteLength, "axm.work.executed": 1 },
         }),
       );

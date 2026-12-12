@@ -214,7 +214,7 @@ const observeSettled = (
     }),
   ).pipe(
     Effect.orElseSucceed((): SettledInstalls => new Map()),
-    (effect) => withWork("axm.observation.selected-native", effect),
+    withWork("axm.observation.selected-native"),
   );
 
 /**

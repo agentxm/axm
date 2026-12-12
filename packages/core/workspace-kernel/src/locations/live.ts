@@ -131,8 +131,7 @@ export const NativeEntryRemovalLive = Layer.succeed(NativeEntryRemoval, {
         try: () => unlink(target),
         catch: (cause) => removalFailure("unlink", target, cause),
       }),
-    ).pipe((effect) =>
-      withWork("axm.native.unlink", effect, { attributes: { "axm.work.executed": 1 } }),
+    ).pipe(withWork("axm.native.unlink", { attributes: { "axm.work.executed": 1 } }),
     ),
   removeEmptyDirectory: (target) =>
     Effect.uninterruptible(
@@ -140,8 +139,7 @@ export const NativeEntryRemovalLive = Layer.succeed(NativeEntryRemoval, {
         try: () => rmdir(target),
         catch: (cause) => removalFailure("removeEmptyDirectory", target, cause),
       }),
-    ).pipe((effect) =>
-      withWork("axm.native.remove-directory", effect, { attributes: { "axm.work.executed": 1 } }),
+    ).pipe(withWork("axm.native.remove-directory", { attributes: { "axm.work.executed": 1 } }),
     ),
 });
 
@@ -198,8 +196,7 @@ const linuxCanonicalPath = (target: string) => {
         return canonical;
       }),
     (handle) => Effect.tryPromise({ try: () => handle.close(), catch: failure }),
-  ).pipe((effect) =>
-    withWork("axm.native.canonical-path", effect, { attributes: { "axm.work.executed": 1 } }),
+  ).pipe(withWork("axm.native.canonical-path", { attributes: { "axm.work.executed": 1 } }),
   );
 };
 
@@ -209,8 +206,7 @@ const hostCanonicalPath =
         Effect.tryPromise({
           try: () => realpath(target),
           catch: (cause) => new NativeLocationError({ target, reason: "unreadable", cause }),
-        }).pipe((effect) =>
-          withWork("axm.native.canonical-path", effect, { attributes: { "axm.work.executed": 1 } }),
+        }).pipe(withWork("axm.native.canonical-path", { attributes: { "axm.work.executed": 1 } }),
         )
     : process.platform === "linux"
       ? linuxCanonicalPath

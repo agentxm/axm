@@ -55,8 +55,7 @@ const priorDocument = (path: string, prior: string) =>
   Effect.try({
     try: () => parseLockfileToml(prior),
     catch: (cause) => new LockfileWriteError({ path, step: "read-target", cause }),
-  }).pipe((effect) =>
-    withWork("axm.parse.lockfile-preservation", effect, {
+  }).pipe(withWork("axm.parse.lockfile-preservation", {
       attributes: { "axm.work.count": 1 },
     }),
   );

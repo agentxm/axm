@@ -431,7 +431,7 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
                   "axm.work.bytes": Buffer.byteLength(input),
                 });
                 return digest;
-              }).pipe((effect) => withWork("axm.hash.execution-configuration", effect));
+              }).pipe(withWork("axm.hash.execution-configuration"));
               const previousReferences = yield* Effect.gen(function* () {
                 if (
                   native.length > 0 &&

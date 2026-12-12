@@ -24,8 +24,7 @@ export const accountHome = Effect.gen(function* () {
         new Error("Operating-system account home is unavailable", {
           cause: { reason: "account-home-unavailable" },
         }),
-    }).pipe((effect) =>
-      withWork("axm.native.account-home", effect, { attributes: { "axm.work.executed": 1 } }),
+    }).pipe(withWork("axm.native.account-home", { attributes: { "axm.work.executed": 1 } }),
     );
   }
 

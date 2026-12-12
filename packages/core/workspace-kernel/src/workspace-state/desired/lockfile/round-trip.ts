@@ -87,8 +87,7 @@ export const prepareLockfileRoundTrip = (args: {
 }) =>
   Effect.gen(function* () {
     const before = args.before?.units ?? absentPriorUnits;
-    const after = yield* Effect.sync(() => parse(args.after)).pipe((effect) =>
-      withWork("axm.parse.lockfile-round-trip", effect, {
+    const after = yield* Effect.sync(() => parse(args.after)).pipe(withWork("axm.parse.lockfile-round-trip", {
         attributes: { "axm.work.count": 1, "axm.parse.phase": "after" },
       }),
     );
@@ -132,8 +131,7 @@ export const prepareLockfileRoundTrip = (args: {
         Equal.equals(normalize(after.document), { version: LOCKFILE_VERSION }),
       acceptRestored: (raw) =>
         Effect.gen(function* () {
-          const restored = yield* Effect.sync(() => parse(raw)).pipe((effect) =>
-            withWork("axm.parse.lockfile-round-trip", effect, {
+          const restored = yield* Effect.sync(() => parse(raw)).pipe(withWork("axm.parse.lockfile-round-trip", {
               attributes: { "axm.work.count": 1, "axm.parse.phase": "restored" },
             }),
           );

@@ -200,9 +200,7 @@ const makeObservedLockFileSystemState = (): ObservedLockFileSystem => {
   return {
     fs,
     during: <A, E, R>(next: "acquire" | "release" | "cleanup", effect: Effect.Effect<A, E, R>) =>
-      withWork(
-        `axm.native.lock-${next}`,
-        Effect.gen(function* () {
+      withWork(Effect.gen(function* () {
           phase = next;
           capture = yield* captureWork;
         }).pipe(
@@ -212,9 +210,7 @@ const makeObservedLockFileSystemState = (): ObservedLockFileSystem => {
               if (next === "acquire" && Exit.isSuccess(exit)) phase = "heartbeat";
             }),
           ),
-        ),
-        { attributes: { "axm.work.executed": 1 } },
-      ),
+        ), `axm.native.lock-${next}`, { attributes: { "axm.work.executed": 1 } }),
   };
 };
 

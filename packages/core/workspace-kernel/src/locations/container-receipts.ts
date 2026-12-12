@@ -594,8 +594,7 @@ export const verifiedCreatedDirectories = (
   });
 
 const sha256 = (text: string) =>
-  Effect.sync(() => createHash("sha256").update(text).digest("hex")).pipe((effect) =>
-    withWork("axm.hash.receipt", effect, {
+  Effect.sync(() => createHash("sha256").update(text).digest("hex")).pipe(withWork("axm.hash.receipt", {
       attributes: { "axm.work.count": 1, "axm.work.bytes": Buffer.byteLength(text) },
     }),
   );
@@ -811,7 +810,7 @@ const readContainerReceiptsText = (
               }),
           ),
         );
-    const decode = withWork("axm.parse.receipts", decodeReceipts(text), {
+    const decode = withWork(decodeReceipts(text), "axm.parse.receipts", {
       attributes: { "axm.work.count": 1 },
     });
     let read = decode;
@@ -972,7 +971,7 @@ const publishStore = <E, R>(
     const next = yield* Schema.decodeUnknownEffect(ContainerReceiptsSchema, {
       onExcessProperty: "error",
     })({ version: 1, entries, createdDirectories }).pipe(
-      (effect) => withWork("axm.parse.receipts", effect, { attributes: { "axm.work.count": 1 } }),
+      withWork("axm.parse.receipts", { attributes: { "axm.work.count": 1 } }),
       Effect.mapError(
         () =>
           new NativeLocationError({

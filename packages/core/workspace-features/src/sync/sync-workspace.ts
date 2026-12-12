@@ -583,7 +583,7 @@ const prepareSyncWorkspace = (
               "axm.work.bytes": Buffer.byteLength(input),
             });
             return digest;
-          }).pipe((effect) => withWork("axm.hash.sync-observations", effect));
+          }).pipe(withWork("axm.hash.sync-observations"));
           const execution = yield* prepareExecutionCandidate(plan, { observedInputFingerprint });
           return {
             inputs,

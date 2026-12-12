@@ -297,7 +297,7 @@ export const makeArchiveCache = Effect.fnUntraced(function* (
       });
       return verified;
     },
-    (effect) => withWork("axm.archive.cache-read", effect),
+    withWork("axm.archive.cache-read"),
   );
 
   // Returns the evidence of its verify-before-write for the archive it stored.
@@ -348,7 +348,7 @@ export const makeArchiveCache = Effect.fnUntraced(function* (
       }
       return verified.value;
     },
-    (effect) => withWork("axm.archive.cache-write", effect),
+    withWork("axm.archive.cache-write"),
   );
 
   const write: ArchiveCache["write"] = (integrity, archive, writeOptions) =>
@@ -401,8 +401,7 @@ export const makeArchiveCache = Effect.fnUntraced(function* (
           }),
         ),
       );
-    }).pipe((effect) =>
-      withWork("axm.archive.cache-load", effect, {
+    }).pipe(withWork("axm.archive.cache-load", {
         attributes: {
           "axm.work.requested": 1,
           "axm.work.executed": 0,
@@ -450,7 +449,7 @@ export const makeArchiveCache = Effect.fnUntraced(function* (
         corruptRemoved: results.length - valid,
       } satisfies ArchiveCacheVerifyResult;
     },
-    (effect) => withWork("axm.archive.cache-verify", effect),
+    withWork("axm.archive.cache-verify"),
   );
 
   return { load, read, write, status, verify, prune: () => prune("explicit") };

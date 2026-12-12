@@ -114,7 +114,7 @@ export const observeGitIgnoreInputs = (input: {
         "axm.work.bytes": Buffer.byteLength(input),
       });
       return digest;
-    }).pipe((effect) => withWork("axm.hash.git-ignore", effect));
+    }).pipe(withWork("axm.hash.git-ignore"));
     return {
       boundaryRoot,
       packageDirectory,

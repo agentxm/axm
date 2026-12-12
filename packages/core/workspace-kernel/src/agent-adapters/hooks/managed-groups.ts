@@ -304,7 +304,7 @@ export const updateHooksJson = (
       },
     ).pipe(
       Effect.ensuring(Effect.suspend(() => annotateWork({ "axm.work.count": applications }))),
-      (effect) => withWork("axm.render.native", effect, { attributes: { "axm.format": format } }),
+      withWork("axm.render.native", { attributes: { "axm.format": format } }),
     );
   });
 

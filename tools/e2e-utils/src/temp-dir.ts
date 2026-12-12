@@ -29,7 +29,11 @@ export function createTempDir(prefix = "axm-e2e-"): TempDirContext {
   return {
     path: tempPath,
     cleanup: () => {
-      fs.rmSync(tempPath, { recursive: true, force: true });
+      fs.rmSync(tempPath, {
+        recursive: true,
+        force: true,
+        maxRetries: process.platform === "win32" ? 3 : 0,
+      });
     },
   };
 }

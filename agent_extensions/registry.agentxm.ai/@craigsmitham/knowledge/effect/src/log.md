@@ -1,5 +1,44 @@
 # Directory Update Log
 
+## 2026-12-11
+
+* **Baseline (4.2.0)**. Reviewed the [changes from 4.1.5 through 4.2.1](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/CHANGELOG.md#421)
+  at `97bb35b0d030a3423dd7ddb3517adfe7a1e4592b`. Pack and knowledge now
+  recommend `>=4.2.1 <5.0.0` for core and twenty companion packages. Each
+  companion published 4.2.1 with a `^4.2.1` Effect peer. The pack requires
+  knowledge `>=4.2.0 <5.0.0`. The adoption rule stays at 4.0.1.
+* **Five new topics**. [Module APIs and exports](module-apis.md) covers public
+  naming, import paths, service accessors, and direct and piped calls. A
+  working implementation can still expose private paths or lose inference
+  through an overload. Those decisions also arise in pure modules without a
+  service or schema. [CLI](cli.md) covers parsing, prompting, and reporting
+  outcomes to users and scripts. [Child processes](child-processes.md) covers
+  pipe stalls, exit signals, and termination beyond the lifetime of a fiber.
+  [Agent Skills](agent-skills.md) separates metadata acceptance from file
+  fidelity. [MCP servers](mcp-servers.md) covers per-call dependencies and
+  differences between advertised schemas, structured results, and displayed
+  content. Each decision can arise independently. The bundle now has 29 topics.
+* **Integration boundaries**. Updated filesystem selection and removal,
+  cookie identity, retry budgets, API redaction and router isolation, client
+  error serialization, SQL batch guarantees, and SQLite rollback tests.
+  Added checks for YAML errors, generated schemas, missing keys, and the
+  timing of environment snapshots.
+* **Runtime and testing**. Covered missing services, selective layer reuse,
+  preloading and readiness, shared worker memory, supervision, fiber diagnostics,
+  terminal and console tests, span names, permit waits, and OTLP overload.
+* **Evidence**. Reviewed selected upstream sources and regression tests.
+  [AXM at b634b79](https://github.com/agentxm/axm/tree/b634b79688ab377ee00f0a12be3f5e89e7603c97)
+  uses Effect 4.2.1 and illustrates command routing, hook I/O, public imports,
+  and separate skill validation. Effect UI DevTools at the release commit
+  illustrates toolkit registration. Local 4.2.1 probes checked schema defaults,
+  skill serialization, imports, direct and piped calls, and type errors for
+  invalid inputs and missing services. No upstream suite or field trial ran.
+* **Scope**. Revisit experimental Effect UI as a separate bundle when
+  representative applications demonstrate recurring query, hydration, and
+  rendering decisions. Chat adapters, protobuf, event replay, durable workflows,
+  persisted queues, and broader AI orchestration remain candidates pending
+  similar evidence. None changes the TypeScript adoption rule.
+
 ## 2026-11-11
 
 * **Baseline (4.1.1)**: Reviewed the release delta from Effect `4.1.0` through

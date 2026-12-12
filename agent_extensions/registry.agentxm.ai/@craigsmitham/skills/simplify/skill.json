@@ -3,7 +3,7 @@
   "owner": "@craigsmitham",
   "type": "skill",
   "name": "simplify",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Simplify a supported capability by reducing the concepts a contributor must understand and the decisions they must change in multiple places.",
   "keywords": [
     "simplification",

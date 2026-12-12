@@ -14,13 +14,18 @@ sources:
   - id: effect-mixed-causes
     resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/test/Effect.test.ts
     title: Effect 4.1.0 mixed-cause recovery tests
-generated: { by: codex/gpt-6, at: 2026-10-29T19:51:52Z }
+  - id: effect-missing
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Context.test.ts
+    title: Effect 4.2.1 Missing service defect tests
+generated: { by: codex/gpt-6, at: 2026-12-12T03:23:31Z }
 ---
 
 # Error modeling
 
 - [ ] Keep expected failure in the typed error channel, programmer or invariant
-  defects in the defect channel, and cancellation as interruption.
+  defects in the defect channel, and cancellation as interruption. Identify
+  missing-service defects with `Context.isServiceNotFoundError` and read the
+  service key without parsing message text.[^effect-missing]
 - [ ] Give expected errors stable tags and the structured context a caller needs
   to decide, recover, report, or translate.
 - [ ] Capture thrown or rejected `unknown` once at the foreign boundary and map
@@ -43,7 +48,10 @@ generated: { by: codex/gpt-6, at: 2026-10-29T19:51:52Z }
 
 ## Resources
 
+- [Missing service defect tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Context.test.ts)
 - [Error handling basics](https://github.com/Effect-TS/effect/blob/effect%404.1.0/ai-docs/src/01_effect/04_errors/01_error-handling.ts)
 - [Cause source](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Cause.ts)
 
 [^effect-mixed-causes]: [Effect mixed-cause recovery tests](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/test/Effect.test.ts).
+
+[^effect-missing]: Effect 4.2.1 Missing service defect tests.

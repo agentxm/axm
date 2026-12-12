@@ -3,7 +3,7 @@
   "owner": "@craigsmitham",
   "type": "skill",
   "name": "prune",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Prune a codebase or a specified part by removing unnecessary elements and their associated maintenance burden.",
   "keywords": [
     "pruning",

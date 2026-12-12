@@ -9,15 +9,18 @@ sources:
     resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Config.ts
     title: Effect 4.1.0 Config source
   - id: effect-provider
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/ConfigProvider.ts
-    title: Effect 4.1.0 ConfigProvider source
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/ConfigProvider.ts
+    title: Effect 4.2.1 ConfigProvider source
   - id: applied-opencode
     resource: https://github.com/anomalyco/opencode/blob/dc4449df0d52199704ea4989a5a993ebbc605612/packages/stats/server/src/server.ts
     title: Historical opencode typed config at dc4449d (Effect 4.0.0-beta.83)
   - id: applied-opencode-version
     resource: https://github.com/anomalyco/opencode/blob/dc4449df0d52199704ea4989a5a993ebbc605612/package.json
     title: opencode Effect beta.83 catalog at dc4449d
-generated: { by: codex/gpt-6, at: 2026-10-29T19:51:52Z }
+  - id: effect-env
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/ConfigProvider.test.ts
+    title: Effect 4.2.1 Environment snapshot tests
+generated: { by: codex/gpt-6, at: 2026-12-12T03:22:44Z }
 ---
 
 # Config
@@ -34,6 +37,9 @@ generated: { by: codex/gpt-6, at: 2026-10-29T19:51:52Z }
   consistent fallback behavior across environments.
 - [ ] Load configuration once at the composition boundary when repeated reads
   could disagree or make startup failure non-deterministic.
+  `ConfigProvider.fromEnv()` snapshots on first lookup. Use
+  `ConfigProvider.fromEnvRecord({ ...process.env })` to choose the capture
+  time.[^effect-env]
 - [ ] Keep configuration errors distinct from later domain and infrastructure
   failures so startup diagnostics remain actionable.
 - [ ] Test with a controlled provider, covering missing, malformed, defaulted,
@@ -43,8 +49,9 @@ generated: { by: codex/gpt-6, at: 2026-10-29T19:51:52Z }
 
 ## Resources
 
+- [Environment snapshot tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/ConfigProvider.test.ts)
 - [Config source](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Config.ts)
-- [ConfigProvider source](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/ConfigProvider.ts)
+- [ConfigProvider source](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/ConfigProvider.ts)
 - [Historical typed config in opencode (Effect beta.83)](https://github.com/anomalyco/opencode/blob/dc4449df0d52199704ea4989a5a993ebbc605612/packages/stats/server/src/server.ts) —
   conceptual configuration evidence only. Its `Config.number`, `Config.string`,
   and `effect/unstable/http` import predate released v4; use the current Config
@@ -54,3 +61,5 @@ generated: { by: codex/gpt-6, at: 2026-10-29T19:51:52Z }
 [^applied-opencode-version]: opencode Effect beta.83 catalog at dc4449d.
 
 [^effect-config]: Effect Config.Record parsing options.
+
+[^effect-env]: Effect 4.2.1 Environment snapshot tests.

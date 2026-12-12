@@ -9,8 +9,8 @@ sources:
     resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/ai-docs/src/40_sql/10_basics.ts
     title: Effect 4.1.0 SQL basics
   - id: effect-sql-client
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.4/packages/effect/src/sql/SqlClient.ts
-    title: Effect 4.1.4 SqlClient lifetime and service contracts
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/sql/SqlClient.ts
+    title: Effect 4.2.1 SqlClient lifetime and service contracts
   - id: effect-sql-service-tests
     resource: https://github.com/Effect-TS/effect/blob/effect%404.1.4/packages/sql/pg/typetest/PgClient.tst.ts
     title: Effect 4.1.4 driver-specific service requirement tests
@@ -27,15 +27,18 @@ sources:
     resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/sql/sqlite-do/src/SqliteClient.ts
     title: Effect 4.1.0 Durable Object SQLite client
   - id: effect-sql-tests
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.4/packages/effect/test/sql/SqlClient.test.ts
-    title: Effect 4.1.4 transaction lifetime and post-commit regression tests
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/sql/SqlClient.test.ts
+    title: Effect 4.2.1 transaction lifetime and post-commit regression tests
   - id: effect-sql-statement
     resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/sql/Statement.ts
     title: Effect 4.1.0 statement input contracts
   - id: effect-sqlite-do-tests
     resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/sql/sqlite-do/test/Client.test.ts
     title: Effect 4.1.0 Durable Object transaction regression tests
-generated: { by: codex/gpt-6, at: 2026-11-11T18:26:43Z }
+  - id: effect-sqlite-rollback
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/sql/sqlite-node/test/Client.test.ts
+    title: Effect 4.2.1 SQLite rollback regression tests
+generated: { by: codex/gpt-6, at: 2026-12-12T03:22:44Z }
 ---
 
 # SQL
@@ -58,9 +61,10 @@ generated: { by: codex/gpt-6, at: 2026-11-11T18:26:43Z }
   their transaction or savepoint lifetime; later statements and nested
   transactions fail with `SqlError` instead of reusing the released
   connection.[^effect-sql-client][^effect-sql-tests]
-- [ ] Confirm the dialect client supports the transaction shape relied on:
-  nesting and savepoint release, concurrent sibling transactions, and
-  asynchronous work inside the transaction.[^effect-sqlite-do-client]
+- [ ] Verify nesting, savepoints, concurrent siblings, and asynchronous work on
+  the deployed driver. PostgreSQL and libSQL execute `SqlClient.batch`
+  atomically. Wrap sequential fallback batches in `withTransaction` when all
+  statements must commit together.[^effect-sql-client][^effect-sqlite-do-client]
 - [ ] Retry only known retryable reasons such as serialization or deadlock
   failures, around the complete repeat-safe transaction, with a bound.
 - [ ] Keep credentials and sensitive parameters out of telemetry; control
@@ -70,17 +74,20 @@ generated: { by: codex/gpt-6, at: 2026-11-11T18:26:43Z }
   after the outermost commit. Persist delivery-critical work in the transaction
   because callbacks can be lost on process exit or an unknown commit
   outcome.[^effect-sql-client][^effect-sqlite-do-client]
-- [ ] Run integration tests against the supported dialect for constraints,
-  transactions, concurrency, schema decoding, retries, and post-commit behavior
-  under nested rollback and commit failure.[^effect-sql-tests][^effect-sqlite-do-tests]
+- [ ] Test constraints, decoding, concurrency, retries, and post-commit behavior
+  under nested rollback and commit failure. After SQLite rolls back a
+  transaction, catch the triggering error and verify later statements and nested
+  transactions still fail inside that
+  transaction.[^effect-sql-tests][^effect-sqlite-do-tests][^effect-sqlite-rollback]
 
 ## Resources
 
+- [SQLite rollback regression tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/sql/sqlite-node/test/Client.test.ts)
 - [Driver-specific service requirements and conditional layer annotations](https://github.com/Effect-TS/effect/commit/13c0e778cea8466da4b918986802771afd41b3df)
 - [Filesystem migration loader (moved from Migrator.fromFileSystem)](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/sql/MigratorFileSystem.ts)
 
 - [SQL basics](https://github.com/Effect-TS/effect/blob/effect%404.1.0/ai-docs/src/40_sql/10_basics.ts)
-- [SqlClient lifetime and service contracts](https://github.com/Effect-TS/effect/blob/effect%404.1.4/packages/effect/src/sql/SqlClient.ts)
+- [SqlClient lifetime and service contracts](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/sql/SqlClient.ts)
 - [SqlError source](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/sql/SqlError.ts)
 - [Native PostgreSQL client and pool configuration](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/sql/pg/src/PgClient.ts)
 - [Durable Object SQLite transactions](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/sql/sqlite-do/src/SqliteClient.ts)
@@ -92,8 +99,10 @@ generated: { by: codex/gpt-6, at: 2026-11-11T18:26:43Z }
 [^effect-sql-client]: Effect SqlClient lifetime and post-commit callback contracts.
 [^effect-sql-service-tests]: Effect driver-specific service requirement tests.
 
-[^effect-sql-tests]: [Effect transaction lifetime and post-commit regression tests](https://github.com/Effect-TS/effect/blob/effect%404.1.4/packages/effect/test/sql/SqlClient.test.ts).
+[^effect-sql-tests]: [Effect transaction lifetime and post-commit regression tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/sql/SqlClient.test.ts).
 
 [^effect-sql-statement]: [Effect statement input contracts](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/sql/Statement.ts).
 
 [^effect-sqlite-do-tests]: [Effect Durable Object transaction regression tests](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/sql/sqlite-do/test/Client.test.ts).
+
+[^effect-sqlite-rollback]: Effect 4.2.1 SQLite rollback regression tests.

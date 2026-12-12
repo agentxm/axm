@@ -18,6 +18,7 @@ import {
   acquiredPackageRelativePath,
   AcceptedResolutionWriter,
 } from "@agentxm/workspace-kernel/workspace-state";
+import { InstallExtensions } from "./install-extensions.js";
 import { localLifecycleRows } from "./test-helpers.js";
 import {
   applyInstallAcceptingExecutionChanges,
@@ -211,6 +212,20 @@ describe("Native HTTPS archive package retention", () => {
               );
             }
           }
+          const beforeBareRequest = requests;
+          const refused = yield* workspace.provide(
+            Effect.flip(
+              InstallExtensions.select(
+                installRequest({
+                  type: "skill",
+                  subject: { kind: "source", source: url },
+                  all: false,
+                }),
+              ),
+            ),
+          );
+          expect(refused).toMatchObject({ category: "usage" });
+          expect(requests).toBe(beforeBareRequest);
           const removePayloads = () => {
             for (const root of new Set(installableExtensionTypes.map(retained)))
               fs.rmSync(root, { recursive: true, force: true });

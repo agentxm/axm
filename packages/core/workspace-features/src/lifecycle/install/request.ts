@@ -3,6 +3,7 @@
 import * as Effect from "effect/Effect";
 import { isGlobPattern } from "@agentxm/extension-model/unstable/extensions/name-patterns";
 import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
+import type { InstallSelectionRequest } from "./selection.js";
 import { acceptedInstallRequestRefs } from "./accepted-request.js";
 import {
   findRetainedSourceComponents,
@@ -309,7 +310,7 @@ export const parseLocatorInstallRequest = (
  * a broad request resolves only the names the shared picker actually takes.
  */
 export const openInstallCandidates = <T extends InstallableExtensionType>(
-  type: T,
+  selection: InstallSelectionRequest & { readonly type: T },
   request: CandidateRequest,
   fresh: Effect.Effect<
     ReadonlyArray<ExtensionRef>,
@@ -319,6 +320,7 @@ export const openInstallCandidates = <T extends InstallableExtensionType>(
   selectionRange: Option.Option<string> = request.versionRange,
 ) =>
   Effect.gen(function* () {
+    const { type } = selection;
     const matches = isExtensionRefOfType(type);
     const repeated = (yield* acceptedInstallRequestRefs({ ...request, type })).filter(matches);
     const accepted = repeated.length > 0;
@@ -334,11 +336,18 @@ export const openInstallCandidates = <T extends InstallableExtensionType>(
     const retained = accepted
       ? []
       : (yield* findRetainedSourceComponents(request.source, type)).filter(matches);
+    // One retained match already establishes that unattended selection
+    // needs a name or --all. Only a picker or --all needs every sibling.
+    const needsSelector =
+      retained.length > 0 &&
+      selection.selectors.length === 0 &&
+      selection.nonInteractive &&
+      !selection.all;
     const discovered = accepted
       ? repeated
       : named !== undefined
         ? named.refs.map(({ ref }) => ref)
-        : retainedSelectionSatisfied(retained, request.names)
+        : needsSelector || retainedSelectionSatisfied(retained, request.names)
           ? retained
           : mergeRetainedSourceRefs(retained, yield* fresh).filter(matches);
     return {

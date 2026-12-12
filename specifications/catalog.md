@@ -1811,7 +1811,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/install/retains-all-native-kinds-from-http-archives`
 - Owner: `workspace-features`
-- Statement: HTTPS ZIP and tar installs shall retain complete packages for all seven native kinds, share a package root across co-located selections in project and user scopes until its final consumer is removed, replay only the accepted artifact bytes, and advance those bytes only on explicit update.
+- Statement: HTTPS ZIP and tar installs shall retain complete packages for all seven native kinds, share a package root across co-located selections in project and user scopes until its final consumer is removed, restore a wholly absent root from an unambiguous named repeat using only the accepted artifact bytes, and advance those bytes only on explicit update.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `workspace-intent-fidelity`, `trustworthy-distribution`
@@ -2040,7 +2040,7 @@ People and agents can find, install, update, and remove reusable extensions acro
 
 - Requirement: `cli/update/advances-resolution-within-intent`
 - Owner: `workspace-features`
-- Statement: Update of a desired Registry extension shall advance its accepted resolution and realized content to the newest version within its effective constraint — the intersection of its durable direct constraint with the range of every Pack that requires it — without changing axm.json or any other extension, shall be a no-op when already current, and when that intersection admits no version shall change nothing and report a conflict naming every contributor. Every type-group spelling of update shall be the root sweep narrowed to one type, so a range never selects a yanked release, a release under the minimum age is taken only under a declared exemption or the one-shot override and is otherwise reported as held, an edited or missing canonical tree is reacquired and reported as updated, and an entry pinned to a Git tag or commit is held unchanged while a newer tag is reported, while an entry that follows a Git branch is a no-op that acquires nothing while it is current and its branch has not moved, and advances to the commit the branch moved to once it moves. A bare declaration, one qualified by the configured Registry it binds to, and one qualified by another alias of the same endpoint shall advance identically and keep the author's spelling, while a binding that moves to another Registry endpoint between planning and apply shall commit nothing.
+- Statement: Update of a desired Registry extension shall advance its accepted resolution and realized content to the newest version within its effective constraint — the intersection of its durable direct constraint with the range of every Pack that requires it — without changing axm.json or any other extension, shall be a no-op when already current, and when that intersection admits no version shall change nothing and report a conflict naming every contributor. Every type-group spelling of update shall be the root sweep narrowed to one type, so a range never selects a yanked release, a release under the minimum age is taken only under a declared exemption or the one-shot override and is otherwise reported as held, an unchanged resolution leaves missing or edited content untouched, and an entry pinned to a Git tag or commit is held unchanged while a newer tag is reported, while an entry that follows a Git branch is a no-op that acquires nothing while it is current and its branch has not moved, and advances to the commit the branch moved to once it moves. A bare declaration, one qualified by the configured Registry it binds to, and one qualified by another alias of the same endpoint shall advance identically and keep the author's spelling, while a binding that moves to another Registry endpoint between planning and apply shall commit nothing.
 - Class: functional
 - Role: experience
 - Product goals: `extension-adoption`, `workspace-intent-fidelity`, `safe-repetition`
@@ -3369,11 +3369,11 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Supersedes: `cli/hooks/install/preview-is-pure`, `cli/knowledge/install/preview-is-pure`, `cli/mcps/install/preview-is-pure`, `cli/packs/install/preview-is-pure`, `cli/rules/install/preview-is-pure`, `cli/skills/install/preview-is-pure`, `cli/subagents/install/preview-is-pure`
 - Source: [`packages/core/workspace-features/src/lifecycle/install/preview-is-pure.spec.ts`](../packages/core/workspace-features/src/lifecycle/install/preview-is-pure.spec.ts)
 
-##### Installing an already desired extension at the same constraint is a successful no-op
+##### Repeat installs reuse accepted content and preserve conflicting copies
 
 - Requirement: `cli/install/reinstall-is-idempotent`
 - Owner: `workspace-features`
-- Statement: When a person repeats an explicit install of an extension the workspace already desires at the same constraint — whatever its type, and whether it was requested directly or as a member of a Pack — the install shall succeed with a no-op outcome in which every unit is unchanged, and shall not change settings, the lockfile, canonical content, or agent projections; when the installed files differ from the accepted content, the repeated install shall restore the accepted content without changing the accepted resolution.
+- Statement: At the same accepted constraint, a repeated install of a direct extension or Pack member shall leave a satisfied installation unchanged, restore a wholly absent package only from the accepted snapshot, and refuse to replace a present partial or modified copy without altering the affected workspace state.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`
@@ -3967,18 +3967,18 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Derived from: `apps/cli/src/root/lifecycle/command.ts`, `apps/cli/src/root/lifecycle/command.test.ts`
 - Source: [`packages/core/workspace-features/src/publishing/yank/unyank-requires-an-exact-version.spec.ts`](../packages/core/workspace-features/src/publishing/yank/unyank-requires-an-exact-version.spec.ts)
 
-##### Update does not report an entry already current from an observation that changed
+##### Update validates the facts used to report an unchanged resolution
 
 - Requirement: `cli/update/no-op-validates-current-observation-under-lock`
 - Owner: `workspace-features`
-- Statement: When the canonical content, a native output or the instruction route of an entry a configured update found already current changes after the update observed it, during planning or after it, the update shall not report that entry as already current; it shall refuse the candidate as stale and write nothing.
+- Statement: A change to accepted resolution or declared intent after preparation shall invalidate an update candidate under the lock. Edits confined to unrelated canonical content, native outputs or instruction routes shall be preserved and shall not invalidate an unchanged resolution.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `workspace-intent-fidelity`
 - Boundary: platform; selection: per-change
 - Boundary rationale: Production planning, validation under the workspace lock and settlement services read a native temporary workspace installed from a file Registry; the change is made on disk between planning and apply and the snapshot observes that nothing was written.
 - Methods: example
-- Derived from: `cli/update/settles-current-entries-before-apply`, `cli/sync/no-op-convergence-validates-current-observation`
+- Derived from: `cli/update/settles-current-entries-before-apply`
 - Source: [`packages/core/workspace-features/src/lifecycle/update/no-op-validates-current-observation-under-lock.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/no-op-validates-current-observation-under-lock.spec.ts)
 
 ##### Update preview describes the advance without changing any state
@@ -3996,25 +3996,26 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Supersedes: `cli/hooks/update/preview-is-pure`, `cli/knowledge/update/preview-is-pure`, `cli/mcps/update/preview-is-pure`, `cli/packs/update/preview-is-pure`, `cli/rules/update/preview-is-pure`, `cli/skills/update/preview-is-pure`, `cli/subagents/update/preview-is-pure`
 - Source: [`packages/core/workspace-features/src/lifecycle/update/preview-is-pure.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/preview-is-pure.spec.ts)
 
-##### Update reports current entries as already current without planning work for them
+##### Update reports unchanged resolutions without inspecting installed outputs
 
 - Requirement: `cli/update/settles-current-entries-before-apply`
 - Owner: `workspace-features`
-- Statement: When a configured update resolves a selected entry from a Registry, Git or HTTP source to its accepted resolution and that entry's canonical content and native output are current, it shall report the entry as already current without acquiring, exposing or writing anything for it, a preview shall show it as already current, with any warning it carries, rather than as a planned change, and entries that advance or have drifted shall be applied in the same operation. An entry whose install planning refuses it or warns about it although its content is current, such as a Rule or Knowledge bundle while a managed region of .gitignore is malformed, shall be reported with that refusal or warning, as it is when the entry is planned. Components of one retained package shall be reported already current together or planned together.
+- Statement: When selected constraints, bindings, accepted identity and dependencies are unchanged, update and preview shall report the resolution unchanged without acquiring or exposing the entry, certifying its installation, repairing drift or replaying install-time diagnostics. Update shall retain selection warnings and refusals and plan material changes with all affected owners and dependencies.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `workspace-intent-fidelity`
 - Boundary: platform; selection: per-change
 - Boundary rationale: Production lifecycle, acquisition and settlement services read and mutate a native temporary workspace installed from a file Registry, a locally served Git repository and an in-memory HTTP client; accepted rows, canonical packages and native projections are observed on disk.
 - Methods: example
-- Derived from: `cli/update/advances-resolution-within-intent`, `workspace/reconciliation/settled-installs-agree-with-install-preflight`
+- Derived from: `cli/update/advances-resolution-within-intent`
+- Supersedes: `workspace/reconciliation/settled-installs-agree-with-install-preflight`
 - Source: [`packages/core/workspace-features/src/lifecycle/update/settles-current-entries-before-apply.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/settles-current-entries-before-apply.spec.ts)
 
-##### Update reports a current Pack as one already current unit without planning work for it
+##### Update judges a Pack and its members as a unit
 
 - Requirement: `cli/update/settles-current-packs-as-one-unit`
 - Owner: `workspace-features`
-- Statement: When a configured update, the root sweep or a sweep of Packs, selects a Pack that it and each of its members resolve from a Registry to their accepted resolutions, that has no MCP connection member, whose members' canonical content and native output are current, and from which no accepted member would be withdrawn, it shall report the Pack and its members as one already current unit, with any warning and release-age evidence the Pack or a member carries, without acquiring, exposing or writing anything for them. A Pack that comes or has a member from any other source, a Pack with an MCP connection member, and a Pack whose member advanced, whose member's native output drifted, whose manifest changed, whose member install planning refuses although its content is current, or whose proposed desired graph carries a problem the Pack transition would hold against it or a member, shall be planned and reported as it is when no Pack is reported current; a Pack whose workspace source authority changed before it applies shall be refused with the same refusal. Selected Packs that share a member, and a Pack and an entry the workspace also declares that is one of its members, shall be reported current together, each in its own unit, or planned together as they are when no Pack is reported current. When the canonical content or native output of a Pack or member reported current changes after the update observed it, the update shall refuse the candidate as stale.
+- Statement: When a selected Pack and its members retain their accepted identity, constraints, bindings and membership, including MCP connections, update and preview shall report one unchanged resolution with applicable warnings and release-age evidence without acquiring, exposing or inspecting installed outputs. A change to any member, manifest, withdrawal or relevant graph problem shall require planning with the affected owners. Preserve source authority, direct and shared dependencies and independent successes.
 - Class: functional
 - Role: experience
 - Product goals: `safe-repetition`, `workspace-intent-fidelity`
@@ -4022,10 +4023,6 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Boundary rationale: Production lifecycle, acquisition and settlement services read and mutate a native temporary workspace installed from a file Registry and an in-memory HTTP client; accepted rows, canonical packages and native projections are observed on disk.
 - Methods: example, decision-table
 - Derived from: `cli/update/settles-current-entries-before-apply`, `cli/update/no-op-validates-current-observation-under-lock`, `cli/update/plans-coherent-groups-and-explains-blockers`
-- Limitation: A Pack with an MCP connection member is planned through the Pack planner even when it is current, because MCP connections have no settled predicate; the evidence shows only that such a Pack is reported as it is when no Pack is reported current. Retires when: MCP connections gain a settled predicate and a current Pack with an MCP connection member is reported current.
-- Limitation: No example reaches a current Pack whose update group is planned after all because an entry the workspace also declares that is one of its members is planned on its own: that entry and the Pack's member are judged by the same observation and the same settings, so both are current or neither is. The comparison in settled-pack-unit.test.ts changes the observation to force full planning and checks the order and release-age records. An induced planner refusal there rejects both shared Packs and leaves the declared entry's own step in place. Neither intervention demonstrates a naturally reachable late refusal. Retires when: A workspace state plans an entry the workspace declares that is a member of a current Pack while the Pack's member is current, and an example shows the Pack planned with it, or refused with that entry preserved.
-- Limitation: Member-level reports are not shown for Pack members: a changed publisher, a yanked or archived release, a disabled member, a changed agent set, unreadable agent settings, an unrecorded instruction file, or a Subagent no configured runtime can take. Whether a member is current in each of those states is decided by the settled predicate standalone entries share, which cli/update/settles-current-entries-before-apply and workspace/reconciliation/settled-installs-agree-with-install-preflight show. Retires when: A Pack member is judged current by anything other than the settled predicate standalone entries share.
-- Limitation: No example reaches a current Pack whose accepted row lists a member its selected graph no longer names: the members come from the Pack's manifest, so such a member needs a changed Pack release or canonical manifest, and either one makes the Pack not current first. Retires when: A workspace state can make the accepted Pack row list a member the selected graph omits while the Pack release and canonical manifest are current, and an example shows that Pack planned.
 - Source: [`packages/core/workspace-features/src/lifecycle/update/settles-current-packs-as-one-unit.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/settles-current-packs-as-one-unit.spec.ts)
 
 ##### Upgrade preserves current and newer installations unless equal-version reinstall is requested
@@ -5920,7 +5917,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/update/reinstall-reacquires-accepted-content`
 - Owner: `workspace-features`
-- Statement: Root and typed updates with --reinstall shall reacquire already accepted external content even when its selected version is unchanged, for all seven extension types. Ordinary updates shall reuse usable accepted Registry content at that version. Reinstall preview shall describe the same acquisition without writing workspace state. A reinstall shall preserve desired constraints and Pack ownership, remain subject to release-age and publisher approval policies, and reject a candidate made stale by intervening material changes without overwriting them.
+- Statement: Root and typed updates with --reinstall shall reacquire already accepted external content even when its selected version is unchanged, for all seven extension types. Ordinary updates shall report unchanged resolutions without inspecting installed outputs. Reinstall shall preserve a present but inconsistent accepted tree and require recovery before replacement. Reinstall preview shall describe the same acquisition without writing workspace state. Preview and apply shall expose any known selection failure with its cause. A reinstall shall preserve desired constraints and Pack ownership, remain subject to release-age and publisher approval policies, and reject a candidate made stale by intervening material changes without overwriting them.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `safe-repetition`
@@ -8817,7 +8814,7 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 
 - Requirement: `workspace/recheck-registry-exposure`
 - Owner: `workspace-kernel`
-- Statement: AXM shall check current exact Registry publisher, integrity and content eligibility before acquiring or exposing Registry content, including retained contributors, repeat the check after confirmation and outside the transition lock after contention, and refuse each affected semantic closure while preserving independent work and operations that acquire or expose no Registry content.
+- Statement: AXM shall check current exact Registry publisher, integrity and content eligibility before acquiring or exposing Registry content, including retained contributors, repeat the check after confirmation and outside the transition lock after contention, reuse a verified extraction for the same exact authorized package in one operation, and refuse each affected semantic closure while preserving independent work and operations that acquire or expose no Registry content.
 - Class: functional
 - Role: supporting
 - Product goals: `safe-repetition`, `workspace-intent-fidelity`
@@ -8827,28 +8824,13 @@ Every operation is safe to repeat and safe to interrupt: reruns are no-ops, fail
 - Additional evidence: process via [`apps/cli-e2e/src/warm-restore-admission.e2e.test.ts`](../apps/cli-e2e/src/warm-restore-admission.e2e.test.ts) — A compiled CLI restores ten exact identities from its real warm archive cache. The independent HTTP Registry journal records batch membership and every wire request; the controlled server does not establish deployed policy behavior.
 - Source: [`packages/core/workspace-kernel/src/planning/plan/rechecks-registry-exposure.spec.ts`](../packages/core/workspace-kernel/src/planning/plan/rechecks-registry-exposure.spec.ts)
 
-##### Observing many installs at once settles exactly what each install would find satisfied
-
-- Requirement: `workspace/reconciliation/settled-installs-agree-with-install-preflight`
-- Owner: `workspace-features`
-- Statement: When AXM observes in one observation which accepted extensions are already settled, it shall report an extension settled for a resolved ref and declaration exactly when the preflight of an install of that ref with that declaration would find the install satisfied and every other extension supplied by the same retained package is settled as well.
-- Class: functional
-- Role: supporting
-- Product goals: `safe-repetition`, `workspace-intent-fidelity`
-- Boundary: platform; selection: per-change
-- Boundary rationale: Production acquisition, canonical observation and every native observer read one installed temporary workspace with a file Registry and a local Git server; drift is made on disk between observations.
-- Methods: decision-table
-- Derived from: `cli/install/reinstall-is-idempotent`, `cli/update/advances-resolution-within-intent`
-- Limitation: HTTP sources and retained packages that supply several extensions are not in the table; the table does not show a package held back by one drifted component. Retires when: A settled multi-extension retained package is planned by update, and the table gains its states.
-- Source: [`packages/core/workspace-features/src/lifecycle/update/settled-installs-agree-with-install-preflight.spec.ts`](../packages/core/workspace-features/src/lifecycle/update/settled-installs-agree-with-install-preflight.spec.ts)
-
 #### Quality
 
-##### An update with nothing to change observes the workspace a fixed number of times
+##### Unchanged update avoids native observations
 
 - Requirement: `cli/update/no-op-work-is-bounded`
 - Owner: `workspace-features`
-- Statement: When no entry a root configured update selects advances or has drifted, whether it comes from a Registry or a Git source, the update shall acquire no source content, shall write nothing under any canonical package, native output, settings or lockfile path, shall observe the selected entries once while planning and once under the workspace lock whatever their number, and shall discover the workspace's instruction files once per phase when selected Rules or Knowledge require them, including all readiness and reporting consumers.
+- Statement: When no selected resolution changes, update shall acquire no source content, make no installation or configuration writes and perform no native output or instruction tree inspections, regardless of selection size.
 - Class: quality (performance)
 - Role: supporting
 - Product goals: `safe-repetition`

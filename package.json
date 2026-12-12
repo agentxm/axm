@@ -80,6 +80,7 @@
     "@aws-sdk/client-s3": "^3.1152.0",
     "@effect/eslint-plugin": "catalog:",
     "@effect/language-service": "catalog:",
+    "@effect/openapi-generator": "catalog:",
     "@effect/platform-node": "catalog:",
     "@effect/tsgo": "catalog:",
     "@effect/vitest": "catalog:",

@@ -126,7 +126,6 @@
         "toolchain",
         {
           "externalDependencies": [
-            "@effect/openapi-generator",
             "@effect/platform-node",
             "@effect/platform-node-shared",
             "@effect/vitest",
@@ -179,7 +178,6 @@
         "toolchain",
         {
           "externalDependencies": [
-            "@effect/openapi-generator",
             "@effect/platform-node",
             "@effect/vitest",
             "@types/bun",
@@ -226,7 +224,6 @@
         "toolchain",
         {
           "externalDependencies": [
-            "@effect/openapi-generator",
             "@effect/platform-node",
             "@effect/vitest",
             "@types/bun",
@@ -264,7 +261,6 @@
         "toolchain",
         {
           "externalDependencies": [
-            "@effect/openapi-generator",
             "@effect/platform-node",
             "@effect/vitest",
             "@types/bun",
@@ -298,7 +294,6 @@
         "toolchain",
         {
           "externalDependencies": [
-            "@effect/openapi-generator",
             "@effect/platform-node",
             "@effect/vitest",
             "@types/bun",
@@ -333,7 +328,6 @@
         "toolchain",
         {
           "externalDependencies": [
-            "@effect/openapi-generator",
             "@effect/platform-node",
             "@effect/vitest",
             "@types/bun",
@@ -367,7 +361,6 @@
         "toolchain",
         {
           "externalDependencies": [
-            "@effect/openapi-generator",
             "@effect/platform-node",
             "@effect/vitest",
             "@types/bun",

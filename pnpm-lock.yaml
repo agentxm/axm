@@ -221,6 +221,9 @@ importers:
       '@effect/language-service':
         specifier: 'catalog:'
         version: 0.87.5
+      '@effect/openapi-generator':
+        specifier: 'catalog:'
+        version: 4.2.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.2.1(@node-rs/xxhash@1.7.8)))(effect@4.2.1)
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.2.1(@node-rs/xxhash@1.7.8))
@@ -381,9 +384,6 @@ importers:
       '@agentxm/test-support':
         specifier: workspace:^
         version: link:../../tools/test-support
-      '@effect/openapi-generator':
-        specifier: 'catalog:'
-        version: 4.2.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.2.1(@node-rs/xxhash@1.7.8)))(effect@4.2.1)
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(vitest@5.1.2)
@@ -949,9 +949,6 @@ importers:
       '@agentxm/test-reporting':
         specifier: workspace:*
         version: link:../../../tools/test-reporting
-      '@effect/openapi-generator':
-        specifier: 'catalog:'
-        version: 4.2.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.2.1(@node-rs/xxhash@1.7.8)))(effect@4.2.1)
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.2.1(@node-rs/xxhash@1.7.8))

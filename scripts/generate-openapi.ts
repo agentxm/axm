@@ -6,6 +6,7 @@ import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as ChildProcess from "effect/process/ChildProcess";
 import { format, resolveConfig } from "prettier";
 import { runVerificationCommand } from "./verification-process.js";
@@ -71,12 +72,17 @@ const generate = Effect.gen(function* () {
     `${client}-client.ts`,
   );
 
-  // Run the owning project's pinned generator. Only fixed words enter cmd.exe.
-  const args = ["exec", "openapigen", "--spec", spec, "--name", name];
-  const command =
-    process.platform === "win32"
-      ? ChildProcess.make(["pnpm.cmd", ...args].join(" "), { cwd: root, shell: true })
-      : ChildProcess.make("pnpm", args, { cwd: root });
+  // Resolve the package's published binary without a platform-specific shell shim.
+  const manifest = yield* paths.fromFileUrl(
+    new URL(import.meta.resolve("@effect/openapi-generator/package.json")),
+  );
+  const { bin } = yield* Schema.decodeUnknownEffect(
+    Schema.fromJsonString(Schema.Struct({ bin: Schema.Struct({ openapigen: Schema.String }) })),
+  )(yield* files.readFileString(manifest));
+  const generator = paths.resolve(paths.dirname(manifest), bin.openapigen);
+  const command = ChildProcess.make("node", [generator, "--spec", spec, "--name", name], {
+    cwd: root,
+  });
   const { stdout, stderr } = yield* runVerificationCommand(command).pipe(
     Effect.timeout("30 seconds"),
   );

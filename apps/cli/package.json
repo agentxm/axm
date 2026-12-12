@@ -86,7 +86,6 @@
   "devDependencies": {
     "@agentxm/test-reporting": "workspace:*",
     "@agentxm/test-support": "workspace:^",
-    "@effect/openapi-generator": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/bun": "catalog:",
     "@typescript/native": "catalog:",

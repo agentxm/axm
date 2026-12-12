@@ -7,7 +7,7 @@ import { NetworkDisabled } from "@agentxm/host-primitives";
  *
  * The capability decides; the application supplies presentation through
  * `AuthLoginPresenter` and platform integration through
- * `AuthLoginInteraction`. No sign-in decision is taken outside this module.
+ * `DeviceLoginInteraction`. No sign-in decision is taken outside this module.
  *
  * @experimental This API is unstable and may change without notice.
  */

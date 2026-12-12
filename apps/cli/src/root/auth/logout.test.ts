@@ -30,7 +30,7 @@ const makeLayers = () => {
   const rendererLayer = renderer.layer;
   const rendererState = renderer.state;
 
-  const credStoreLayer = CredentialStoreTest("restricted-file", {
+  const credStoreLayer = CredentialStoreTest({ initialData: {
     version: 1,
     registries: {
       [REGISTRY_URL]: {
@@ -44,7 +44,7 @@ const makeLayers = () => {
         },
       },
     },
-  });
+  } });
 
   const tokenExchangeLayer = TokenExchangeTest({
     revokeToken: () =>

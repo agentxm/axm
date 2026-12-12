@@ -104,7 +104,7 @@ const harness = (outcome: "rotates" | "ends") =>
  * shares.
  */
 const credentialHome = (exchange: Layer.Layer<TokenExchange>) =>
-  Layer.mergeAll(exchange, CredentialStoreTest("restricted-file", storedSession));
+  Layer.mergeAll(exchange, CredentialStoreTest({ initialData: storedSession }));
 
 /**
  * One invocation over that home. Each has its own refresher and its own
@@ -192,7 +192,7 @@ describe("Concurrent session renewal", () => {
               new RegistryAccessFailed({ category: "auth", detail: "Fixture store is read-only" }),
             ),
         })),
-      ).pipe(Layer.provide(CredentialStoreTest("restricted-file", storedSession)));
+      ).pipe(Layer.provide(CredentialStoreTest({ initialData: storedSession })));
 
       const failures = yield* invocation((refresher) =>
         Effect.all([Effect.flip(refresher.renew(held)), Effect.flip(refresher.renew(held))]),

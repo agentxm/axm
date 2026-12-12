@@ -83,7 +83,7 @@ import {
 } from "@agentxm/workspace-kernel/sources/live";
 import {
   AuthClientLive,
-  AuthLoginInteractionLive,
+  DeviceLoginInteractionLive,
   CredentialStoreLive,
   CredentialStoreSessionLive,
   PendingDeviceLoginStoreLive,
@@ -397,7 +397,7 @@ const runtimeBaseLayer = Layer.mergeAll(
   NativeEntryRemovalLive,
   makeAxmSkillCompatibilityPolicyLayer(loadVersion()),
   // Browser and clipboard work use the same invocation-owned process observer.
-  Layer.provide(AuthLoginInteractionLive, observedNodeServices),
+  Layer.provide(DeviceLoginInteractionLive, observedNodeServices),
   Logger.layer([], { mergeWithExisting: false }),
 );
 

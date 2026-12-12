@@ -76,7 +76,7 @@ const readWith = (credentials?: typeof signedIn) => {
   const transportLayer = Layer.succeed(HttpClient.HttpClient, transport);
   const store = Layer.provide(
     CredentialStoreSessionLive,
-    CredentialStoreTest("restricted-file", credentials),
+    CredentialStoreTest({ initialData: credentials }),
   );
   const layer = Layer.provide(
     AuthorizedTransportAt(registry),
@@ -113,7 +113,7 @@ const rejectingReadsOf = (options: {
       );
     }),
   );
-  const home = CredentialStoreTest("restricted-file", options.credentials);
+  const home = CredentialStoreTest({ initialData: options.credentials });
   const load = options.load;
   const store = Layer.provide(
     CredentialStoreSessionLive,

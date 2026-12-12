@@ -9,7 +9,7 @@ import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { AuthClientTest, AuthLoginInteractionTest } from "@agentxm/registry-access/testing";
+import { AuthClientTest, DeviceLoginInteractionTest } from "@agentxm/registry-access/testing";
 import { RegistryTransitionSchema } from "@agentxm/workspace-features/publishing";
 import {
   makeCliTestContext,
@@ -232,7 +232,7 @@ for (const [action, alreadyCurrentRows] of [
                   Layer.mergeAll(
                     context.fullLayer,
                     AuthClientTest(),
-                    AuthLoginInteractionTest().layer,
+                    DeviceLoginInteractionTest().layer,
                   ),
                 ),
               );

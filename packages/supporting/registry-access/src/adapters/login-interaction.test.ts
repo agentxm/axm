@@ -14,7 +14,7 @@ import * as Stdio from "effect/Stdio";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { DeviceLoginInteraction } from "../authentication/device-login.js";
-import { AuthLoginInteractionLive, browserCommands, osc52Sequence } from "./login-interaction.js";
+import { DeviceLoginInteractionLive, browserCommands, osc52Sequence } from "./login-interaction.js";
 
 const ESC = "\u001b";
 const BEL = "\u0007";
@@ -87,7 +87,7 @@ const liveInteraction = (options: {
     ),
   );
   const layer = Layer.mergeAll(
-    AuthLoginInteractionLive.pipe(Layer.provide(Layer.mergeAll(stdio, spawner))),
+    DeviceLoginInteractionLive.pipe(Layer.provide(Layer.mergeAll(stdio, spawner))),
     // The CLI reads its environment with empty values preserved.
     ConfigProvider.layer(
       ConfigProvider.fromEnv({ env: options.environment, preserveEmptyStrings: true }),

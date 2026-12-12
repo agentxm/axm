@@ -12,7 +12,7 @@ import { PendingDeviceLoginStore } from "@agentxm/registry-access/authentication
 import { CredentialStore } from "@agentxm/registry-access/credentials";
 import {
   AuthClientTest,
-  AuthLoginInteractionTest,
+  DeviceLoginInteractionTest,
   CredentialStoreTest,
   PendingDeviceLoginStoreTest,
 } from "@agentxm/registry-access/testing";
@@ -71,7 +71,7 @@ describe("Sign-in option validation", () => {
         RegistryContextTest(registry),
         ConfigProvider.layer(ConfigProvider.fromEnvRecord({})),
         FileSystem.layerNoop({}),
-        AuthLoginInteractionTest().layer,
+        DeviceLoginInteractionTest().layer,
         AuthClientTest({
           initiateDeviceFlow: () =>
             Effect.sync(() => {
@@ -88,7 +88,7 @@ describe("Sign-in option validation", () => {
             }),
         }),
         PendingDeviceLoginStoreTest(),
-        CredentialStoreTest("restricted-file", {
+        CredentialStoreTest({ initialData: {
           version: 1,
           registries: {
             [registry]: {
@@ -102,7 +102,7 @@ describe("Sign-in option validation", () => {
               },
             },
           },
-        }),
+        } }),
       );
       const layer = Layer.provideMerge(AuthLoginPresenterLive, ports);
 

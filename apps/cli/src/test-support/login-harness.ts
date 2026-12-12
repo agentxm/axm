@@ -19,7 +19,7 @@ import * as Layer from "effect/Layer";
 
 import {
   AuthClientTest,
-  AuthLoginInteractionTest,
+  DeviceLoginInteractionTest,
   CredentialStoreTest,
   PendingDeviceLoginStoreTest,
 } from "@agentxm/registry-access/testing";
@@ -94,7 +94,7 @@ export const makeLoginSpecContext = (options: LoginSpecContextOptions = {}) => {
   });
   const credentialStore =
     options.validSession === true
-      ? CredentialStoreTest("restricted-file", {
+      ? CredentialStoreTest({ initialData: {
           version: 1,
           registries: {
             [LOGIN_REGISTRY_URL]: {
@@ -108,13 +108,13 @@ export const makeLoginSpecContext = (options: LoginSpecContextOptions = {}) => {
               },
             },
           },
-        })
-      : CredentialStoreTest("restricted-file");
+        } })
+      : CredentialStoreTest();
 
   // The renderer-backed presenter keeps every wording assertion observing the
   // real CLI output; only the one question a person answers is decided here.
   const sessionReplacementPrompts: Array<true> = [];
-  const interaction = AuthLoginInteractionTest();
+  const interaction = DeviceLoginInteractionTest();
   const basePresenter = Layer.provide(
     AuthLoginPresenterLive,
     Layer.mergeAll(renderer.layer, interaction.layer),

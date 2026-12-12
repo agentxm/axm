@@ -5,7 +5,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import {
   AuthClientTest,
-  AuthLoginInteractionTest,
+  DeviceLoginInteractionTest,
   AuthLoginPresenterTest,
   CredentialStoreTest,
 } from "@agentxm/registry-access/testing";
@@ -47,7 +47,7 @@ const withAuthPorts = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.provide(
       Layer.mergeAll(
         AuthClientTest(),
-        AuthLoginInteractionTest().layer,
+        DeviceLoginInteractionTest().layer,
         AuthLoginPresenterTest().layer,
         CredentialStoreTest(),
       ),

@@ -20,7 +20,6 @@ import * as Schema from "effect/Schema";
 import { CliConfig, CliOutput, Command, GlobalFlag } from "effect/cli";
 
 import {
-  AuthLoginInteractionTest,
   DeviceLoginInteractionTest,
 } from "@agentxm/registry-access/testing";
 import { TEST_VERSION } from "./command-tree-test-helpers.js";
@@ -47,7 +46,6 @@ const parserLayer = (options: InvocationContextOptions = {}) => {
     context.baseLayer,
     CliConfig.layer({ builtIns: [GlobalFlag.Help] }),
     makeAxmSkillCompatibilityPolicyLayer(TEST_VERSION),
-    AuthLoginInteractionTest().layer,
     DeviceLoginInteractionTest().layer,
   );
 };

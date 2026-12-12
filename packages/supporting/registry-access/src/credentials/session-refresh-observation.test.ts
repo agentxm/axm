@@ -47,7 +47,7 @@ it.effect.each(["queued", "admitted"] as const)(
       const layer = SessionRefresherLive.pipe(
         Layer.provide(
           Layer.merge(
-            CredentialStoreTest("restricted-file", {
+            CredentialStoreTest({ initialData: {
               version: 1,
               registries: {
                 [endpoint.href]: {
@@ -61,7 +61,7 @@ it.effect.each(["queued", "admitted"] as const)(
                   },
                 },
               },
-            }),
+            } }),
             TokenExchangeTest({
               refreshToken: () =>
                 Effect.gen(function* () {

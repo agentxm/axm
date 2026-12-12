@@ -152,7 +152,7 @@ const makeWorld = (options: {
     }),
   );
   const transportLayer = Layer.succeed(RegistryHttpClient, transport);
-  const store = Layer.provide(CredentialStoreSessionLive, CredentialStoreTest("restricted-file"));
+  const store = Layer.provide(CredentialStoreSessionLive, CredentialStoreTest());
   const exchange = Layer.provide(TokenExchangeLive, transportLayer);
   const workload = Layer.provide(WorkloadCredentialsLive, Layer.merge(transportLayer, exchange));
   const authorization = Layer.provide(

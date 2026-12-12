@@ -13,7 +13,7 @@ import * as Layer from "effect/Layer";
 
 import {
   AuthClientTest,
-  AuthLoginInteractionTest,
+  DeviceLoginInteractionTest,
   CredentialStoreTest,
   WorkloadCredentialsTest,
 } from "@agentxm/registry-access/testing";
@@ -34,12 +34,12 @@ export interface TokenSpecContextOptions {
 
 export const makeTokenSpecContext = (options: TokenSpecContextOptions = {}) => {
   const renderer = makeTestScreen({ machine: options.interactive !== true });
-  const interaction = AuthLoginInteractionTest();
+  const interaction = DeviceLoginInteractionTest();
 
   const credentials =
     options.signedIn === false
-      ? CredentialStoreTest("restricted-file")
-      : CredentialStoreTest("restricted-file", {
+      ? CredentialStoreTest()
+      : CredentialStoreTest({ initialData: {
           version: 1,
           registries: {
             [TOKEN_REGISTRY_URL]: {
@@ -53,7 +53,7 @@ export const makeTokenSpecContext = (options: TokenSpecContextOptions = {}) => {
               },
             },
           },
-        });
+        } });
 
   const layer = Layer.mergeAll(
     renderer.layer,

@@ -6,7 +6,7 @@
  */
 
 export { RegistryRequestAuthorizationLive } from "./request-authorization.js";
-export { AuthLoginInteractionLive } from "./login-interaction.js";
+export { DeviceLoginInteractionLive } from "./login-interaction.js";
 export { AuthClientLive, TokenExchangeLive } from "../authentication/auth-client.js";
 export { PendingDeviceLoginStoreLive } from "../authentication/pending-device-login-store.js";
 export {

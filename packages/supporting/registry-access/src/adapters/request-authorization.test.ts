@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { expect } from "vitest";
 
+import type { CredentialFile } from "../credentials/schema.js";
 import { TokenExchangeLive } from "../authentication/auth-client.js";
 import {
   CredentialStoreSessionLive,
@@ -61,12 +62,12 @@ const withEnvironment =
 
 const makeTestLayers = (
   handler: (request: HttpClientRequest.HttpClientRequest) => Response,
-  credentialData?: Parameters<typeof CredentialStoreTest>[1],
+  credentialData?: CredentialFile,
 ) => {
   const baseClientLayer = mockTransportLayer(makeMockHttpClient(handler));
   const credStoreLayer = Layer.provide(
     CredentialStoreSessionLive,
-    CredentialStoreTest("restricted-file", credentialData),
+    CredentialStoreTest({ initialData: credentialData }),
   );
   const registryContextLayer = RegistryContextTest(REGISTRY_URL);
   const refresherLayer = Layer.provide(

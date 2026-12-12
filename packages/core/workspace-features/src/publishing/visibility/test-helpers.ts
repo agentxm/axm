@@ -27,7 +27,7 @@ import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing"
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
 import {
   AuthClientTest,
-  AuthLoginInteractionTest,
+  DeviceLoginInteractionTest,
   AuthLoginPresenterTest,
   CredentialStoreTest,
 } from "@agentxm/registry-access/testing";
@@ -130,7 +130,7 @@ export const makeVisibilityWorld = (
         ),
       ),
       AuthClientTest(),
-      AuthLoginInteractionTest().layer,
+      DeviceLoginInteractionTest().layer,
       AuthLoginPresenterTest().layer,
       CredentialStoreTest(),
       RegistryContextTest(testRegistryUrl),

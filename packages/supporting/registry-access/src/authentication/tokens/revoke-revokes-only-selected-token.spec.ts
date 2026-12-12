@@ -30,7 +30,7 @@ describe("Token revocation", () => {
   for (const accepted of [true, false]) {
     it.effect(accepted ? "accepted deletion" : "refused deletion", () => {
       const requests: Array<unknown> = [];
-      const { layer, presenterState, interactionState } = makeAuthPorts({
+      const { layer, presenterState, deviceInteractionState } = makeAuthPorts({
         credentials: authCredentialFile,
         auth: {
           deleteToken: (_endpoint, id) =>
@@ -55,7 +55,7 @@ describe("Token revocation", () => {
         // Taking authority away is not one of the operations that may ask a
         // signed-in person for more.
         expect(presenterState.handoffs).toEqual([]);
-        expect(interactionState.openBrowserCalls).toEqual([]);
+        expect(deviceInteractionState.openBrowserCalls).toEqual([]);
       }).pipe(Effect.provide(layer));
     });
   }

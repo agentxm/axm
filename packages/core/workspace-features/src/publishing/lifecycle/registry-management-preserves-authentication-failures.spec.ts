@@ -5,7 +5,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
-import { AuthLoginInteractionTest } from "@agentxm/registry-access/testing";
+import { DeviceLoginInteractionTest } from "@agentxm/registry-access/testing";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { deprecate, undeprecate } from "./deprecation.js";
@@ -131,7 +131,7 @@ describe("Registry management authentication failures", () => {
         // Retirement writes sit behind the sign-in port; it is supplied so the
         // example fails on the Registry's rejection, never on a missing port.
         const failure = yield* world.provide(
-          Effect.flip(operation).pipe(Effect.provide(AuthLoginInteractionTest().layer)),
+          Effect.flip(operation).pipe(Effect.provide(DeviceLoginInteractionTest().layer)),
         );
 
         // The authentication rejection reaches the caller as itself: it is not

@@ -35,7 +35,7 @@ const registry = "https://registry.example.test";
 const credential = "axm_ses_secret_fixture";
 const expiryCases = [null, "2099-06-01T00:00:00.000Z"];
 
-const signedInStore = CredentialStoreTest("restricted-file", {
+const signedInStore = CredentialStoreTest({ initialData: {
   version: 1,
   registries: {
     [registry]: {
@@ -49,7 +49,7 @@ const signedInStore = CredentialStoreTest("restricted-file", {
       },
     },
   },
-});
+} });
 
 describe("Safe effective identity", () => {
   for (const machine of [false, true]) {

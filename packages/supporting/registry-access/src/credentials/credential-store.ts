@@ -975,20 +975,19 @@ export const CredentialStoreSessionLive = Layer.effect(
 // Test layer factory
 // -----------------------------------------------------------------------------
 
-export const CredentialStoreTest = (
-  tier: StorageTier = "restricted-file",
-  initialData?: CredentialFile,
-  allowsPersistedCredentials?: boolean,
-) => {
-  let data: CredentialFile = initialData ?? emptyCredentialFile;
-  const persistedCredentialsAllowed = allowsPersistedCredentials ?? true;
+export const CredentialStoreTest = (options: {
+  readonly initialData?: CredentialFile | undefined;
+  readonly allowsPersistedCredentials?: boolean | undefined;
+} = {}) => {
+  let data = options.initialData ?? emptyCredentialFile;
+  const persistedCredentialsAllowed = options.allowsPersistedCredentials ?? true;
   const refreshLock = Semaphore.makeUnsafe(1);
 
   const read = (registryUrl: string) =>
     Effect.sync(() => activeCredentials(data.registries[registryUrl]));
 
   return Layer.succeed(CredentialStore, {
-    tier,
+    tier: "restricted-file",
     allowsPersistedCredentials: persistedCredentialsAllowed,
     // One process, so the in-memory permit is the whole mutual exclusion the
     // real cross-process lock provides.

@@ -14,7 +14,6 @@ import { rootCommand } from "../app.js";
 import { TEST_VERSION, collectHelpFiles } from "../test-support/command-tree-test-helpers.js";
 import { makeCliTestContext } from "../test-support/test-helpers.js";
 import {
-  AuthLoginInteractionTest,
   DeviceLoginInteractionTest,
 } from "@agentxm/registry-access/testing";
 
@@ -165,7 +164,6 @@ describe("Unsupported agent identifiers", () => {
           context.baseLayer,
           CliConfig.layer({ builtIns: [GlobalFlag.Help] }),
           makeAxmSkillCompatibilityPolicyLayer(TEST_VERSION),
-          AuthLoginInteractionTest().layer,
           DeviceLoginInteractionTest().layer,
         );
 

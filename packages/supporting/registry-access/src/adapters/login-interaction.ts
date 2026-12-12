@@ -2,8 +2,6 @@
  * Auth login interaction service.
  *
  * Best-effort platform integration for browser launch and clipboard copy.
- * Provides both the CLI-specific AuthLoginInteraction and the core
- * DeviceLoginInteraction service (used by core's runDeviceLogin).
  *
  * @experimental This API is unstable and may change without notice.
  */
@@ -13,7 +11,6 @@ import type * as CommandLine from "effect/process/CommandLine";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
 import * as Layer from "effect/Layer";
-import * as ServiceMap from "effect/Context";
 import * as Stdio from "effect/Stdio";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
@@ -31,16 +28,6 @@ interface CommandInvocation {
   readonly args: ReadonlyArray<CommandLine.Word>;
   readonly stdinText?: string;
 }
-
-export interface AuthLoginInteractionService {
-  readonly openBrowser: (url: string) => Effect.Effect<boolean>;
-  readonly copyToClipboard: (text: string) => Effect.Effect<boolean>;
-}
-
-export class AuthLoginInteraction extends ServiceMap.Service<
-  AuthLoginInteraction,
-  AuthLoginInteractionService
->()("@agentxm/registry-access/login-interaction/AuthLoginInteraction") {}
 
 /**
  * Best-effort command execution: `true` only when the process exits with code
@@ -188,45 +175,5 @@ const makeInteraction: Effect.Effect<
   return impl;
 });
 
-export const AuthLoginInteractionLive = Layer.mergeAll(
-  Layer.effect(
-    AuthLoginInteraction,
-    Effect.map(makeInteraction, (impl) => impl satisfies AuthLoginInteractionService),
-  ),
-  Layer.effect(DeviceLoginInteraction, makeInteraction),
-);
-
-export interface AuthLoginInteractionTestState {
-  readonly openBrowserCalls: Array<string>;
-  readonly copyToClipboardCalls: Array<string>;
-}
-
-export const AuthLoginInteractionTest = (overrides?: {
-  readonly openBrowser?: (url: string) => Effect.Effect<boolean>;
-  readonly copyToClipboard?: (text: string) => Effect.Effect<boolean>;
-}) => {
-  const state: AuthLoginInteractionTestState = {
-    openBrowserCalls: [],
-    copyToClipboardCalls: [],
-  };
-
-  const impl: DeviceLoginInteractionService = {
-    openBrowser: (url) =>
-      Effect.gen(function* () {
-        state.openBrowserCalls.push(url);
-        return yield* overrides?.openBrowser?.(url) ?? Effect.succeed(false);
-      }),
-    copyToClipboard: (text) =>
-      Effect.gen(function* () {
-        state.copyToClipboardCalls.push(text);
-        return yield* overrides?.copyToClipboard?.(text) ?? Effect.succeed(false);
-      }),
-  };
-
-  const layer = Layer.mergeAll(
-    Layer.succeed(AuthLoginInteraction, impl satisfies AuthLoginInteractionService),
-    Layer.succeed(DeviceLoginInteraction, impl),
-  );
-
-  return { layer, state };
-};
+/** Browser and clipboard integration for sign-in. Unsupported actions report false. */
+export const DeviceLoginInteractionLive = Layer.effect(DeviceLoginInteraction, makeInteraction);

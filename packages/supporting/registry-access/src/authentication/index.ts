@@ -57,6 +57,4 @@ export { PendingDeviceLoginStore } from "./pending-device-login-store.js";
 // so their declaration emit must be able to name them; knip skips exports
 // tagged public.
 /** @public */
-export { AuthLoginInteraction } from "../adapters/login-interaction.js";
-/** @public */
 export { TokenExchange } from "./auth-client.js";

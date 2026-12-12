@@ -44,6 +44,7 @@ import {
   AuthClientTest,
   AuthLoginPresenterTest,
   CredentialStoreTest,
+  type CredentialFile,
   DeviceLoginInteractionTest,
   TokenExchangeTest,
   WorkloadCredentialsTest,
@@ -238,7 +239,7 @@ export interface PublishWorldOptions {
   /** Where the built-in default Registry is served, when settings name no other default. */
   readonly registryUrl?: string;
   /** The signed-in session a remote publish carries; omitted, the world is signed out. */
-  readonly credentials?: NonNullable<Parameters<typeof CredentialStoreTest>[1]>;
+  readonly credentials?: CredentialFile;
 }
 
 /**
@@ -314,7 +315,7 @@ export const makePublishWorld = (options: PublishWorldOptions = {}) => {
       ).layer,
       // A world without seeded credentials is signed out, which is what a
       // `file://` target example wants and what a remote example refuses.
-      CredentialStoreTest("restricted-file", options.credentials),
+      CredentialStoreTest({ initialData: options.credentials }),
       // No example runs in a GitHub Actions job, so no identity is exchanged.
       WorkloadCredentialsTest(),
       GitDirectoryComparisonTest(options.compare),

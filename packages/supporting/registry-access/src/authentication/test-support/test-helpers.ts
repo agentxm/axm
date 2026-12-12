@@ -41,7 +41,6 @@ import {
 } from "../../credentials/credential-store.js";
 import { DeviceLoginInteractionTest } from "../device-login.js";
 import { RegistryAccessFailed } from "../errors.js";
-import { AuthLoginInteractionTest } from "../../adapters/login-interaction.js";
 import { AuthLoginPresenterTest } from "../login-presenter.js";
 import type { LoginRequest } from "../login.js";
 import {
@@ -126,7 +125,6 @@ export const makeAuthPorts = (options: AuthPortsOptions = {}) => {
   const deviceAuthorizations: Array<string> = [];
   const polledCodes: Array<string> = [];
   const presenter = AuthLoginPresenterTest(options.presenter);
-  const interaction = AuthLoginInteractionTest();
   const deviceInteraction = DeviceLoginInteractionTest();
 
   const auth = AuthClientTest({
@@ -179,17 +177,12 @@ export const makeAuthPorts = (options: AuthPortsOptions = {}) => {
     }),
   ).pipe(
     Layer.provide(
-      CredentialStoreTest(
-        "restricted-file",
-        options.credentials,
-        options.allowsPersistedCredentials,
-      ),
+      CredentialStoreTest({ initialData: options.credentials, allowsPersistedCredentials: options.allowsPersistedCredentials }),
     ),
   );
 
   const layer = Layer.mergeAll(
     presenter.layer,
-    interaction.layer,
     deviceInteraction.layer,
     auth,
     TokenExchangeTest(options.exchange),
@@ -204,7 +197,6 @@ export const makeAuthPorts = (options: AuthPortsOptions = {}) => {
   return {
     layer,
     presenterState: presenter.state,
-    interactionState: interaction.state,
     deviceInteractionState: deviceInteraction.state,
     /** The device code of every device authorization the flow started. */
     deviceAuthorizations,

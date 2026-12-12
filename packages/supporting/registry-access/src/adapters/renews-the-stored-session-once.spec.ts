@@ -88,7 +88,7 @@ const harness = ({ expiresAt, refresh, lock, respond }: Harness) => {
     }),
   );
   const transportLayer = Layer.succeed(HttpClient.HttpClient, transport);
-  const home = CredentialStoreTest("restricted-file", storedSession(expiresAt));
+  const home = CredentialStoreTest({ initialData: storedSession(expiresAt) });
   const storeLayer = Layer.provide(
     CredentialStoreSessionLive,
     lock === undefined

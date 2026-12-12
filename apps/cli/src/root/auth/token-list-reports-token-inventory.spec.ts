@@ -76,7 +76,7 @@ describe("Token inventory", () => {
             };
           }),
       }),
-      CredentialStoreTest("restricted-file", {
+      CredentialStoreTest({ initialData: {
         version: 1,
         registries: {
           [registry]: {
@@ -90,7 +90,7 @@ describe("Token inventory", () => {
             },
           },
         },
-      }),
+      } }),
       DeviceLoginInteractionTest().layer,
     );
     return Effect.gen(function* () {
@@ -166,7 +166,7 @@ describe("Token inventory", () => {
                 };
               }),
           }),
-          CredentialStoreTest("restricted-file", {
+          CredentialStoreTest({ initialData: {
             version: 1,
             registries: {
               [registry]: {
@@ -180,7 +180,7 @@ describe("Token inventory", () => {
                 },
               },
             },
-          }),
+          } }),
           DeviceLoginInteractionTest().layer,
         );
         const layer = Layer.provideMerge(AuthLoginPresenterLive, ports);

@@ -77,7 +77,6 @@ describe("Login preapproval over a valid session", () => {
         });
         expect(yield* storedAccessToken).toEqual(before);
         expect(context.deviceAuthorizations).toEqual([]);
-        expect(context.interactionState.openBrowserCalls).toEqual([]);
         expect(context.deviceInteractionState.openBrowserCalls).toEqual([]);
       }).pipe(Effect.provide(context.layer));
     },

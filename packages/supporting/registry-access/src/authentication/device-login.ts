@@ -56,10 +56,7 @@ export interface DeviceLoginInteractionTestState {
   readonly copyToClipboardCalls: Array<string>;
 }
 
-export const DeviceLoginInteractionTest = (overrides?: {
-  readonly openBrowser?: (url: string) => Effect.Effect<boolean>;
-  readonly copyToClipboard?: (text: string) => Effect.Effect<boolean>;
-}) => {
+export const DeviceLoginInteractionTest = (overrides?: Partial<DeviceLoginInteractionService>) => {
   const state: DeviceLoginInteractionTestState = {
     openBrowserCalls: [],
     copyToClipboardCalls: [],

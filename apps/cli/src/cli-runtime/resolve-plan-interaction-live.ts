@@ -80,24 +80,9 @@ export const ResolvePlanInteractionLive = Layer.effect(
       // preapproved apply needs only the final result; material risks remain visible.
       presentPlan: (plan, options) =>
         Effect.gen(function* () {
-          if (options.mode === "preview") {
-            return yield* writeResult(
-              screen,
-              planDoc(plan, { mode: "preview", verbosity: verbosity.level }),
-            );
-          }
-          const hasConfirmableRisk = (plan.riskConditions ?? []).some(
-            (condition) => condition.level === "confirmable",
-          );
-          if (!hasConfirmableRisk && verbosity.level !== "verbose" && verbosity.level !== "debug")
-            return;
-          yield* writeNote(
-            screen,
-            planDoc(plan, {
-              mode: "apply",
-              verbosity: hasConfirmableRisk ? "verbose" : verbosity.level,
-            }),
-          );
+          const doc = planDoc(plan, { mode: options.mode, verbosity: verbosity.level });
+          if (options.mode === "preview") return yield* writeResult(screen, doc);
+          if (doc.length > 0) yield* writeNote(screen, doc);
         }).pipe(
           Effect.mapError(
             (cause) =>

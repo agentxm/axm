@@ -61,9 +61,22 @@ const harness = (quiet = false) =>
   });
 
 describe("durable interactions", () => {
-  it.effect(
-    "retains a required candidate and its risks before quiet approval, including details",
-    () =>
+  it.effect.each([
+    {
+      level: "confirmable",
+      id: "source-change",
+      detail: "The authored source will be replaced.",
+    },
+    {
+      level: "override-required",
+      id: "external-execution-changes",
+      policy: "accept-execution-changes",
+      requiredFlag: "--accept-execution-changes",
+      detail: "The hook will run a new command.",
+    },
+  ] as const)(
+    "retains a required candidate and $level risk before quiet approval",
+    (risk) =>
       Effect.gen(function* () {
         const h = yield* harness(true);
         const layer = Layer.provideMerge(ResolvePlanInteractionLive, h.layer);
@@ -74,13 +87,7 @@ describe("durable interactions", () => {
             _tag: "Plan",
             name: "Replace source",
             description: Option.none(),
-            riskConditions: [
-              {
-                level: "confirmable",
-                id: "source-change",
-                detail: "The authored source will be replaced.",
-              },
-            ],
+            riskConditions: [risk],
             jobs: [
               {
                 concurrency: 1,
@@ -103,7 +110,9 @@ describe("durable interactions", () => {
           const terminal = yield* makeTerminalReplay({ rows: 4, convertEol: true });
           yield* replayBytes(terminal, h.streams.state.stderr.join(""));
           const text = terminalTranscript(terminal).replace(/\s+/gu, " ");
-          expect(text).toContain("The authored source will be replaced.");
+          expect(text).toContain(risk.detail);
+          expect(text).toContain("@acme/skills/review");
+          expect(text.indexOf(risk.detail)).toBeLessThan(text.indexOf("Apply changes?"));
           expect(text.indexOf("@acme/skills/review")).toBeLessThan(text.indexOf("Apply changes?"));
           expect(text).toMatch(/Apply changes\?.*no/iu);
           expect(text).not.toContain("Apply changes details");

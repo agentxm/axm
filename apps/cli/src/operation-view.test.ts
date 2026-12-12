@@ -164,7 +164,7 @@ describe("a preview with unchanged units", () => {
     const text = paint(planDoc(gated, { mode: "apply", verbosity: "normal" }));
 
     expect(text).toContain("@acme/skills/retiring is deprecated: No longer maintained.");
-    expect(text).not.toMatch(/steady/u);
-    expect(text).toMatch(/1 extension unchanged/u);
+    expect(text).toContain("steady");
+    expect(text).toContain("Confirm.");
   });
 });

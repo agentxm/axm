@@ -1463,9 +1463,15 @@ export const planDoc = (
   if (steps.length === 0) return [];
   const presentation = presentationOf(plan);
   const risks = plan.riskConditions ?? [];
-  const gated = risks.some((risk) => risk.level === "confirmable");
-  const { detailed } = ledgerViewPolicy(options.verbosity);
-  if (options.mode === "apply" && !gated && !detailed) return [];
+  // Both kinds can open the same approval prompt. Show the full candidate
+  // before the question, even with quiet output.
+  const gated = risks.some(
+    (risk) =>
+      risk.level === "confirmable" ||
+      (risk.level === "override-required" && risk.policy === "accept-execution-changes"),
+  );
+  const detailed = (options.mode === "apply" && gated) || ledgerViewPolicy(options.verbosity).detailed;
+  if (options.mode === "apply" && !detailed) return [];
   const plannedChanges = steps.filter((step) => step.artifact?.change !== "unchanged");
   const changing = plannedChanges.filter((step) => step.readiness !== "error");
   const unchanged = steps.filter((step) => step.artifact?.change === "unchanged").length;

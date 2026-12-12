@@ -91,6 +91,7 @@ describe("Registry eligibility at exposure", () => {
     "repeated-contention",
     "local-contention",
     "ten-warm-revoked-during-acquisition",
+    "ten-warm-denied-in-order",
     "hundred-and-one-distinct",
   ] as const) {
     const processContention =
@@ -106,7 +107,8 @@ describe("Registry eligibility at exposure", () => {
         const requests: string[] = [];
         const batchSizes: number[] = [];
         const acquisitionRevokes = scenario === "ten-warm-revoked-during-acquisition";
-        const warm = acquisitionRevokes;
+        const orderedDenial = scenario === "ten-warm-denied-in-order";
+        const warm = acquisitionRevokes || orderedDenial;
         const revokes = scenario === "revoked-during-confirmation" || acquisitionRevokes;
         const distinct = warm ? 10 : scenario === "hundred-and-one-distinct" ? 101 : 1;
         const archives = new Map<string, Uint8Array>();
@@ -149,7 +151,7 @@ describe("Registry eligibility at exposure", () => {
               observedAt: "2026-09-22T00:00:00.000Z",
               results: input.items
                 .map((item) =>
-                  denied
+                  denied || (orderedDenial && item.identity.name === "review-1")
                     ? { key: item.key, outcome: "unavailable" }
                     : {
                         key: item.key,
@@ -215,14 +217,6 @@ describe("Registry eligibility at exposure", () => {
           AxmSkillCandidateGateTest(),
           RegistryResolutionPolicyTest,
         );
-        if (warm) {
-          for (const reference of exposureRefs) {
-            const files = yield* Effect.scoped(
-              provider.fetch(reference.source, reference).pipe(Effect.provide(ports)),
-            );
-            prepared.set(reference.name, files.directory);
-          }
-        }
         const sourceProviders = SourceHostProvidersTest(
           warm
             ? {
@@ -252,6 +246,32 @@ describe("Registry eligibility at exposure", () => {
               }
             : {},
         );
+        const sources = yield* makePlanSources.pipe(
+          Effect.provide(Layer.merge(sourceProviders, Layer.succeed(RegistryClientFactory, factory))),
+        );
+        if (warm) {
+          const inspect = sources.withAccess(exposureRefs, () =>
+            Effect.gen(function* () {
+              for (const reference of exposureRefs) {
+                const files = yield* Effect.scoped(
+                  provider.fetch(reference.source, reference).pipe(Effect.provide(ports)),
+                );
+                prepared.set(reference.name, files.directory);
+              }
+            }),
+          );
+          if (orderedDenial) {
+            expect(yield* Effect.flip(inspect)).toMatchObject({
+              _tag: "RegistryOperationFailed",
+              category: "not_found",
+            });
+            expect([...prepared.keys()]).toEqual(["review-0"]);
+            expect(batchSizes).toEqual([distinct]);
+            expect(acquired).toEqual([]);
+            return;
+          }
+          yield* inspect;
+        }
         const context = makeSpecContext(workspace.workspaceDir, {
           confirmationAvailable: true,
           confirmApplyChanges: () =>
@@ -354,16 +374,8 @@ describe("Registry eligibility at exposure", () => {
               });
             }),
           ),
-          Effect.provide(
-            Layer.merge(
-              context.layer,
-              Layer.effect(PlanSources, makePlanSources).pipe(
-                Layer.provide(
-                  Layer.merge(sourceProviders, Layer.succeed(RegistryClientFactory, factory)),
-                ),
-              ),
-            ),
-          ),
+          Effect.provideService(PlanSources, sources),
+          Effect.provide(context.layer),
         );
         const eligibility = spans.filter((span) => span.name === "axm.registry.eligibility");
         if (sourceChanges) {
@@ -431,7 +443,7 @@ describe("Registry eligibility at exposure", () => {
         if (contentionRevokes) expect(lockAttempts).toBe(2);
         if (processContention) expect(observedHolder).toBe(true);
         if (scenario === "local-contention") expect(lockAttempts).toBe(1);
-        if (warm) expectedBatches.unshift(...exposureRefs.map(() => 1));
+        if (warm) expectedBatches.unshift(distinct);
         expect(batchSizes).toEqual(expectedBatches);
         expect(requests).toEqual(expectedBatches.map(() => "POST"));
       }).pipe(withPreparationResources, Effect.scoped, Effect.provide(NativePlatformTest)),

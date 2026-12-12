@@ -1,7 +1,7 @@
 import { withPreparationResources } from "../../workspace-state/index.js";
 import { WorkspaceTransactionScope } from "../../settlement/index.js";
 import { startWorkspaceTransitionProcess } from "../../settlement/testing.js";
-import { PlanSources, makePlanSources } from "./plan-sources.js";
+import { PlanSources, makePlanSources, withRegistryPackageReads } from "./plan-sources.js";
 import {
   AxmSkillCandidateGateTest,
   RegistryResolutionPolicyTest,
@@ -247,10 +247,13 @@ describe("Registry eligibility at exposure", () => {
             : {},
         );
         const sources = yield* makePlanSources.pipe(
-          Effect.provide(Layer.merge(sourceProviders, Layer.succeed(RegistryClientFactory, factory))),
+          Effect.provide(
+            Layer.merge(sourceProviders, Layer.succeed(RegistryClientFactory, factory)),
+          ),
         );
         if (warm) {
-          const inspect = sources.withAccess(exposureRefs, () =>
+          const inspect = withRegistryPackageReads(
+            exposureRefs,
             Effect.gen(function* () {
               for (const reference of exposureRefs) {
                 const files = yield* Effect.scoped(
@@ -259,7 +262,7 @@ describe("Registry eligibility at exposure", () => {
                 prepared.set(reference.name, files.directory);
               }
             }),
-          );
+          ).pipe(Effect.provideService(PlanSources, sources));
           if (orderedDenial) {
             expect(yield* Effect.flip(inspect)).toMatchObject({
               _tag: "RegistryOperationFailed",

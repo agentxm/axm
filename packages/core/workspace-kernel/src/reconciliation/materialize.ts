@@ -20,6 +20,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import type { VersionRange } from "@agentxm/extension-model/unstable/version-constraints";
+import { withRegistryPackageReads } from "../planning/index.js";
 import { SourceHostProviders } from "../sources/index.js";
 import * as semver from "semver";
 import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
@@ -1468,14 +1469,22 @@ export const collectMaterializeSteps = (
     });
     const ruleProjection = instructionProjection(changedRules);
     const knowledgeProjection = instructionProjection(changedKnowledge);
+    // These projections read every contributor in order. Hooks may instead reuse a
+    // canonical tree and never ask for a Registry package.
     const preparedRulePlans =
       changedRules.length === 0
         ? undefined
-        : yield* ruleManager.prepareProjection(changedRules, ruleProjection);
+        : yield* withRegistryPackageReads(
+            changedRules,
+            ruleManager.prepareProjection(changedRules, ruleProjection),
+          );
     const preparedKnowledgePlans =
       changedKnowledge.length === 0
         ? undefined
-        : yield* knowledgeManager.prepareProjection(changedKnowledge, knowledgeProjection);
+        : yield* withRegistryPackageReads(
+            changedKnowledge,
+            knowledgeManager.prepareProjection(changedKnowledge, knowledgeProjection),
+          );
     const inventoryObservations = observedInventories
       ? (yield* Effect.forEach([...inventories], ([type, read]) =>
           Effect.map(Effect.result(read), (result) =>

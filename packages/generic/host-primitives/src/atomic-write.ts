@@ -12,6 +12,8 @@
  */
 
 import * as Effect from "effect/Effect";
+import * as Base64Url from "effect/encoding/Base64Url";
+import * as Scope from "effect/Scope";
 import * as Option from "effect/Option";
 import type * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -106,9 +108,6 @@ interface TransferredContentOptions<E> extends WriteFileAtomicCommonOptions<E> {
 type WriteFileAtomicOptions<E, PublicationError = never, R = never> =
   CopiedContentOptions<E, PublicationError, R> | TransferredContentOptions<E>;
 
-/** In-process sequence so concurrent fibers never share a temp path. */
-let tempSequence = 0;
-
 const atomicWriteTempPrefix = (targetPath: string): string => `${targetPath}.tmp.`;
 
 /** Remove only stale temp siblings belonging to one atomic-write target. */
@@ -128,12 +127,9 @@ export const sweepStaleAtomicWriteTemps = (
     );
   });
 
-const makeTempPath = (targetPath: string): string => {
-  tempSequence += 1;
-  const pid = typeof process === "object" ? process.pid.toString(36) : "x";
-  const random = Math.random().toString(36).slice(2, 8);
-  return `${atomicWriteTempPrefix(targetPath)}${pid}.${tempSequence.toString(36)}.${random}`;
-};
+// A compact per-write identity across processes and fibers, without shared state.
+const makeTempPath = (targetPath: string): string =>
+  `${atomicWriteTempPrefix(targetPath)}${Base64Url.encode(globalThis.crypto.getRandomValues(new Uint8Array(12)))}`;
 
 const bytesEqual = (a: Uint8Array, b: Uint8Array): boolean =>
   a.length === b.length && a.every((value, index) => value === b[index]);
@@ -191,49 +187,55 @@ export const writeFileAtomic = <E, PublicationError = never, R = never>(
           ? fs.writeFileString(tempPath, content, { mode: options.mode })
           : fs.writeFile(tempPath, content, { mode: options.mode })
       ).pipe(Effect.mapError(fail("write-temp")));
-      yield* Effect.gen(function* () {
-        const file =
-          process.platform === "win32" && options.onPublished !== undefined
-            ? yield* fs.open(tempPath, { flag: "r" }).pipe(Effect.mapError(fail("write-temp")))
-            : undefined;
-        const info =
-          options.onPublished === undefined
-            ? undefined
-            : yield* (file === undefined ? fs.stat(tempPath) : file.stat).pipe(
-                Effect.mapError(fail("write-temp")),
-              );
-        yield* Effect.gen(function* () {
-          if (options.removeTargetBeforeRename === true) {
-            // A filesystem can remove an empty directory without recursive mode.
-            // Keep replacement limited to file entries and leave directories intact.
-            const target = yield* fs.lstat(targetPath).pipe(Effect.option);
-            if (Option.isSome(target) && target.value.type !== "Directory") {
-              yield* fs.remove(targetPath).pipe(Effect.ignore);
+      // Only the staged handle belongs to this scope. The publication callback
+      // can allocate resources that must live until the caller exits.
+      yield* Effect.scopedWith((handles) =>
+        Effect.gen(function* () {
+          const file =
+            process.platform === "win32" && options.onPublished !== undefined
+              ? yield* fs
+                  .open(tempPath, { flag: "r" })
+                  .pipe(Scope.provide(handles), Effect.mapError(fail("write-temp")))
+              : undefined;
+          const info =
+            options.onPublished === undefined
+              ? undefined
+              : yield* (file === undefined ? fs.stat(tempPath) : file.stat).pipe(
+                  Effect.mapError(fail("write-temp")),
+                );
+          yield* Effect.gen(function* () {
+            if (options.removeTargetBeforeRename === true) {
+              // A filesystem can remove an empty directory without recursive mode.
+              // Keep replacement limited to file entries and leave directories intact.
+              const target = yield* fs.lstat(targetPath).pipe(Effect.option);
+              if (Option.isSome(target) && target.value.type !== "Directory") {
+                yield* fs.remove(targetPath).pipe(Effect.ignore);
+              }
             }
-          }
-          yield* fs.rename(tempPath, targetPath).pipe(Effect.mapError(fail("rename")));
-          yield* Ref.set(renamed, true);
-          if (info !== undefined && options.onPublished !== undefined) {
-            // Windows can tunnel the destination's former creation time onto a
-            // renamed file. Refresh only that timestamp through the retained
-            // staged handle; a target-path stat could adopt a foreign replacement.
-            // https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/fltkernel/nf-fltkernel-fltgettunneledname
-            const published =
-              file === undefined
-                ? info
-                : {
-                    ...info,
-                    birthtime: (yield* file.stat.pipe(Effect.mapError(fail("rename")))).birthtime,
-                  };
-            yield* options.onPublished({ info: published, content });
-          }
-        }).pipe(
-          Effect.withSpan("axm.publish.file", {
-            attributes: { "axm.publication.method": "replace", "axm.work.count": 1 },
-          }),
-          Effect.uninterruptible,
-        );
-      }).pipe(Effect.scoped);
+            yield* fs.rename(tempPath, targetPath).pipe(Effect.mapError(fail("rename")));
+            yield* Ref.set(renamed, true);
+            if (info !== undefined && options.onPublished !== undefined) {
+              // Windows can tunnel the destination's former creation time onto a
+              // renamed file. Refresh only that timestamp through the retained
+              // staged handle; a target-path stat could adopt a foreign replacement.
+              // https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/fltkernel/nf-fltkernel-fltgettunneledname
+              const published =
+                file === undefined
+                  ? info
+                  : {
+                      ...info,
+                      birthtime: (yield* file.stat.pipe(Effect.mapError(fail("rename")))).birthtime,
+                    };
+              yield* options.onPublished({ info: published, content });
+            }
+          }).pipe(
+            Effect.withSpan("axm.publish.file", {
+              attributes: { "axm.publication.method": "replace", "axm.work.count": 1 },
+            }),
+            Effect.uninterruptible,
+          );
+        }),
+      );
     }).pipe(
       Effect.ensuring(
         Effect.flatMap(Ref.get(renamed), (consumed) =>

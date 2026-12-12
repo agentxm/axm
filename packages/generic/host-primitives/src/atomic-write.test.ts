@@ -106,6 +106,27 @@ describe("writeFileAtomic", () => {
       ),
   );
 
+  it.effect("keeps publication resources in the caller's scope after rename", () =>
+    withContext(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const released = yield* Deferred.make<void>();
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            yield* writeFileAtomic(fs, {
+              targetPath: target,
+              content: "staged",
+              mapError: identityFailure,
+              onPublished: () => Effect.addFinalizer(() => Deferred.succeed(released, undefined)),
+            });
+            expect(yield* Deferred.isDone(released)).toBe(false);
+          }),
+        );
+        expect(yield* Deferred.isDone(released)).toBe(true);
+      }),
+    ),
+  );
+
   it.effect.skipIf(process.platform === "win32")("sets the requested mode on a new target", () =>
     withContext(
       Effect.gen(function* () {

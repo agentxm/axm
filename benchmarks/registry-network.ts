@@ -1,8 +1,10 @@
 /** Diagnostic matrix: real compiled CLI and Toxiproxy, synthetic local Registry. */
+import * as os from "node:os";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
-import * as os from "node:os";
+import * as FileSystem from "effect/FileSystem";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as path from "node:path";
 import * as Data from "effect/Data";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
@@ -55,7 +57,9 @@ const program = Effect.gen(function* () {
         "Benchmark output or receipts already exist; choose an unused AXM_NETWORK_OUTPUT path.",
     });
   }
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "axm-network-matrix-"));
+  const root = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped({
+    prefix: "axm-network-matrix-",
+  });
   const owner = path.join(root, "proxy-owner");
   const api = process.env["AXM_REGISTRY_NETWORK_API"] ?? "http://127.0.0.1:8474";
   const port = Number(process.env["AXM_NETWORK_PORT"] ?? 18089);
@@ -168,12 +172,15 @@ const program = Effect.gen(function* () {
   save(false);
   yield* Effect.gen(function* () {
     for (const count of sizes) {
-      const fixture = makeFileRegistry();
-      const registry = yield* Effect.tryPromise({
-        try: () => startLifecycleRegistry(fixture.root, 100),
-        catch: (cause) => new BenchmarkError({ message: String(cause) }),
-      });
       yield* Effect.gen(function* () {
+        const fixture = yield* Effect.acquireRelease(
+          Effect.try({
+            try: () => makeFileRegistry(),
+            catch: (cause) => new BenchmarkError({ message: String(cause) }),
+          }),
+          (value) => Effect.sync(() => value.cleanup()),
+        );
+        const registry = yield* startLifecycleRegistry(fixture.root, 100);
         const profile = (name: "baseline" | "typical" | "slow") =>
           Effect.gen(function* () {
             yield* controlNetwork({ action: "stop", worktree: owner, api });
@@ -318,20 +325,13 @@ const program = Effect.gen(function* () {
             }
           }
         }
-      }).pipe(
-        Effect.ensuring(
-          Effect.promise(async () => {
-            await registry.close();
-            fixture.cleanup();
-          }),
-        ),
-      );
+      }).pipe(Effect.scoped);
     }
     save(true);
   }).pipe(
-    Effect.ensuring(controlNetwork({ action: "stop", worktree: owner, api }).pipe(Effect.ignore)),
-    Effect.ensuring(Effect.sync(() => fs.rmSync(root, { recursive: true, force: true }))),
+    Effect.ensuring(controlNetwork({ action: "stop", worktree: owner, api }).pipe(Effect.orDie)),
   );
 });
-
-NodeRuntime.runMain(program.pipe(Effect.provide(FetchHttpClient.layer)));
+NodeRuntime.runMain(
+  program.pipe(Effect.scoped, Effect.provide([NodeFileSystem.layer, FetchHttpClient.layer])),
+);

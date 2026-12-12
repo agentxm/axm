@@ -4,6 +4,8 @@ import * as fs from "node:fs";
 import * as net from "node:net";
 import * as path from "node:path";
 import * as Effect from "effect/Effect";
+import * as Deferred from "effect/Deferred";
+import { fixtureFailure } from "./observability-contract.js";
 import * as Schema from "effect/Schema";
 import { getStaticTOMLValue, parseTOML } from "toml-eslint-parser";
 import { startLifecycleGitSource } from "./lifecycle-sources.js";
@@ -30,65 +32,88 @@ async function gitWire(origin: string) {
   const upstreamPort = Number(remote.port);
   type Exchange = { commands: string[]; wants: string[]; refPrefixes: string[]; packBytes: number };
   let recording: Exchange[] | undefined;
+  const sockets = new Set<net.Socket>();
+  let parseFailure: unknown;
   const server = net.createServer((client) => {
+    sockets.add(client);
     const records = recording;
     const request: Buffer[] = [],
       response: Buffer[] = [];
     client.on("error", () => client.destroy());
     // All runs use the same connection cost. Timed runs pipe bytes without capture.
-    setTimeout(() => {
+    const pending = setTimeout(() => {
       const upstream = net.connect(upstreamPort, remote.hostname);
       upstream.on("error", () => client.destroy());
       if (records) {
         client.on("data", (b: Buffer) => request.push(b));
         upstream.on("data", (b: Buffer) => response.push(b));
         upstream.on("end", () => {
-          const asks = packets(Buffer.concat(request)).map((p) => p.toString("utf8").trim());
-          const pack = Buffer.concat(
-            packets(Buffer.concat(response))
-              .filter((p) => p[0] === 1)
-              .map((p) => p.subarray(1)),
-          );
-          if (pack.length && pack.toString("ascii", 0, 4) !== "PACK")
-            throw new Error("Unrecognized Git sideband");
-          records.push({
-            commands: asks.filter((s) => s.startsWith("command=")),
-            refPrefixes: asks.filter((s) => s.startsWith("ref-prefix ")),
-            wants: asks.filter((s) => s.startsWith("want ")),
-            packBytes: pack.length,
-          });
+          try {
+            const asks = packets(Buffer.concat(request)).map((p) => p.toString("utf8").trim());
+            const pack = Buffer.concat(
+              packets(Buffer.concat(response))
+                .filter((p) => p[0] === 1)
+                .map((p) => p.subarray(1)),
+            );
+            if (pack.length && pack.toString("ascii", 0, 4) !== "PACK")
+              throw new Error("Unrecognized Git sideband");
+            records.push({
+              commands: asks.filter((s) => s.startsWith("command=")),
+              refPrefixes: asks.filter((s) => s.startsWith("ref-prefix ")),
+              wants: asks.filter((s) => s.startsWith("want ")),
+              packBytes: pack.length,
+            });
+          } catch (cause) {
+            parseFailure = cause;
+          }
         });
       }
       client.pipe(upstream).pipe(client);
       client.on("close", () => upstream.destroy());
     }, connectionDelay);
+    client.once("close", () => {
+      clearTimeout(pending);
+      sockets.delete(client);
+    });
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address();
-  if (!address || typeof address === "string") throw new Error("Missing Git port");
+  if (!address || typeof address === "string") {
+    server.close();
+    throw new Error("Missing Git port");
+  }
   remote.port = String(address.port);
   return {
     url: remote.href,
     record: (): Exchange[] => (recording = []),
     stop: () => {
       recording = undefined;
+      if (parseFailure !== undefined) throw parseFailure;
     },
-    close: () =>
-      new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
+    close: Effect.callback<void>((resume) => {
+      server.close((error) => resume(error ? Effect.die(error) : Effect.void));
+      for (const socket of sockets) socket.destroy();
+    }),
   };
 }
 
-export async function compareGit(
+export const compareGit = Effect.fnUntraced(function* (
   root: string,
   output: string,
   bins: Readonly<Record<Arm, string>>,
 ) {
   fs.mkdirSync(root);
-  const source = await startLifecycleGitSource(root);
+  const source = yield* startLifecycleGitSource(root);
   const upstream = path.join(root, "bench.git"),
     authored = path.join(root, "git-source");
-  const wire = await gitWire(source.url);
+  const wire = yield* Effect.acquireRelease(
+    Effect.tryPromise({
+      try: () => gitWire(source.url),
+      catch: (cause) => fixtureFailure(String(cause)),
+    }),
+    (listener) => listener.close,
+  );
   const git = (...args: readonly string[]) =>
     execFileSync("git", args, { cwd: authored, encoding: "utf8" }).trim();
   const sample = {
@@ -98,20 +123,18 @@ export async function compareGit(
   const seed = path.join(root, "seed"),
     artifacts = path.join(output, "git");
   fs.mkdirSync(artifacts);
-  const invoke = async (arm: Arm, args: readonly string[], trace?: string) => {
-    const result = await Effect.runPromise(
-      runMixedCli(
-        { binary: bins[arm] },
-        sample,
-        args,
-        undefined,
-        trace ? { environment: { GIT_TRACE2_EVENT: trace } } : undefined,
-      ),
+  const invoke = Effect.fnUntraced(function* (arm: Arm, args: readonly string[], trace?: string) {
+    const result = yield* runMixedCli(
+      { binary: bins[arm] },
+      sample,
+      args,
+      undefined,
+      trace ? { environment: { GIT_TRACE2_EVENT: trace } } : undefined,
     );
     if (result.code !== 0)
-      throw new Error(args.join(" ") + " failed: " + result.stdout + result.stderr);
+      return yield* fixtureFailure(args.join(" ") + " failed: " + result.stdout + result.stderr);
     return result;
-  };
+  });
   const branch = (sha: string) => git("--git-dir", upstream, "update-ref", "refs/heads/main", sha);
   const skill = path.join(authored, "vendor/bench-git/src/SKILL.md");
   const hook = path.join(authored, "vendor/audit");
@@ -171,177 +194,194 @@ export async function compareGit(
       }
     }
   };
-  try {
-    fs.mkdirSync(path.join(hook, "src"), { recursive: true });
-    fs.writeFileSync(
-      path.join(hook, "hook.json"),
-      JSON.stringify({
-        owner: "@acme",
-        type: "hook",
-        name: "audit",
-        version: "1.0.0",
-        implementations: [
-          {
-            id: "claude",
-            protocol: "claude-code",
-            bindings: [
-              {
-                id: "audit",
-                event: "PreToolUse",
-                handler: { type: "command", runtime: "bash", entrypoint: "src/hook.sh" },
-              },
-            ],
-          },
-        ],
-      }),
-    );
-    const old = commit("initial hooks");
-    emptySample(sample);
-    fs.writeFileSync(
-      path.join(sample.workspace, "axm.json"),
-      JSON.stringify({
-        owner: "@acme",
-        agents: ["claude-code"],
-        skills: { "bench-git": wire.url },
-        hooks: { audit: wire.url },
-      }),
-    );
-    await invoke("baseline", ["sync", "--accept-execution-changes"]);
-    compareTrees(old);
-    copy(sample.workspace, seed);
-    const approved = commit("approved guidance"),
-      advanced = commit("later guidance");
-    const update = ["update", "--accept-execution-changes"];
-    for (let round = 0; round <= 5; round++) {
-      for (const arm of round % 2
-        ? (["baseline", "candidate"] as const)
-        : (["candidate", "baseline"] as const)) {
-        reset();
-        branch(approved);
-        const exchanges = round === 0 ? wire.record() : undefined;
-        const trace = round === 0 ? path.join(artifacts, arm + "-trace.jsonl") : undefined;
-        const result = await invoke(arm, update, trace);
-        wire.stop();
-        compareTrees(approved);
-        jsonFile(path.join(artifacts, arm + "-" + round + ".json"), {
-          arm,
-          round,
-          ms: result.ms,
-          connectionDelay,
-          old,
-          approved,
-          advanced,
-          exchanges,
-        });
-        if (arm === "candidate" && trace) {
-          const events = fs
-            .readFileSync(trace, "utf8")
-            .trim()
-            .split("\n")
-            .map((line) =>
-              Schema.decodeUnknownSync(
-                Schema.fromJsonString(
-                  Schema.Struct({
-                    event: Schema.String,
-                    argv: Schema.optional(Schema.Array(Schema.String)),
-                  }),
-                ),
-              )(line),
-            );
-          const starts = events
-            .filter((event) => event.event === "start")
-            .map((event) => event.argv ?? []);
-          if (
-            starts.filter((argv) => argv[1] === "ls-remote").length !== 1 ||
-            starts.some((argv) => argv[1] === "clone") ||
-            starts.filter((argv) => argv[1] === "fetch" && argv.at(-1) === approved).length !== 1
-          )
-            throw new Error("Expected one moving-ref lookup and one exact commit fetch");
-        }
-        if (
-          arm === "candidate" &&
-          exchanges &&
-          exchanges.filter((e) => e.packBytes > 0).length !== 1
-        )
-          throw new Error("Expected one object transfer: " + JSON.stringify(exchanges));
-      }
-    }
-    reset();
-    branch(approved);
-    const exchanges = wire.record();
-    let transcript = "",
-      approvedAt: number | undefined;
-    const terminal = new Bun.Terminal({
-      cols: 120,
-      rows: 40,
-      data: (term, bytes) => {
-        transcript += Buffer.from(bytes).toString();
-        if (approvedAt === undefined && transcript.includes("Apply changes?")) {
-          approvedAt = exchanges.length;
-          branch(advanced);
-          term.write("y");
-        }
-      },
-    });
-    try {
-      const child = Bun.spawn({
-        cmd: [bins.candidate, "update"],
-        terminal,
-        cwd: sample.workspace,
-        env: {
-          PATH: process.env["PATH"],
-          HOME: sample.home,
-          AXM_USER_HOME: sample.home,
-          AXM_NO_UPDATE_CHECK: "1",
-          AXM_TELEMETRY: "0",
-          TERM: "xterm-256color",
-          GIT_CONFIG_NOSYSTEM: "1",
+  fs.mkdirSync(path.join(hook, "src"), { recursive: true });
+  fs.writeFileSync(
+    path.join(hook, "hook.json"),
+    JSON.stringify({
+      owner: "@acme",
+      type: "hook",
+      name: "audit",
+      version: "1.0.0",
+      implementations: [
+        {
+          id: "claude",
+          protocol: "claude-code",
+          bindings: [
+            {
+              id: "audit",
+              event: "PreToolUse",
+              handler: { type: "command", runtime: "bash", entrypoint: "src/hook.sh" },
+            },
+          ],
         },
-      });
-      const timer = setTimeout(() => child.kill(), 30000);
-      let code: number;
-      try {
-        code = await child.exited;
-      } finally {
-        clearTimeout(timer);
-      }
-      fs.writeFileSync(path.join(artifacts, "review.txt"), transcript);
-      if (code !== 0 || approvedAt === undefined)
-        throw new Error("Git review prompt did not complete: " + transcript.slice(-1500));
+      ],
+    }),
+  );
+  const old = commit("initial hooks");
+  emptySample(sample);
+  fs.writeFileSync(
+    path.join(sample.workspace, "axm.json"),
+    JSON.stringify({
+      owner: "@acme",
+      agents: ["claude-code"],
+      skills: { "bench-git": wire.url },
+      hooks: { audit: wire.url },
+    }),
+  );
+  yield* invoke("baseline", ["sync", "--accept-execution-changes"]);
+  compareTrees(old);
+  copy(sample.workspace, seed);
+  const approved = commit("approved guidance"),
+    advanced = commit("later guidance");
+  const update = ["update", "--accept-execution-changes"];
+  for (let round = 0; round <= 5; round++) {
+    for (const arm of round % 2
+      ? (["baseline", "candidate"] as const)
+      : (["candidate", "baseline"] as const)) {
+      reset();
+      branch(approved);
+      const exchanges = round === 0 ? wire.record() : undefined;
+      const trace = round === 0 ? path.join(artifacts, arm + "-trace.jsonl") : undefined;
+      const result = yield* invoke(arm, update, trace);
+      wire.stop();
       compareTrees(approved);
-      if (exchanges.slice(approvedAt).some((e) => e.packBytes > 0))
-        throw new Error("Objects sent after approval");
-      jsonFile(path.join(artifacts, "after-review.json"), {
+      jsonFile(path.join(artifacts, arm + "-" + round + ".json"), {
+        arm,
+        round,
+        ms: result.ms,
+        connectionDelay,
+        old,
         approved,
         advanced,
-        approvedAt,
         exchanges,
       });
-    } finally {
-      terminal.close();
-      wire.stop();
+      if (arm === "candidate" && trace) {
+        const events = fs
+          .readFileSync(trace, "utf8")
+          .trim()
+          .split("\n")
+          .map((line) =>
+            Schema.decodeUnknownSync(
+              Schema.fromJsonString(
+                Schema.Struct({
+                  event: Schema.String,
+                  argv: Schema.optional(Schema.Array(Schema.String)),
+                }),
+              ),
+            )(line),
+          );
+        const starts = events
+          .filter((event) => event.event === "start")
+          .map((event) => event.argv ?? []);
+        if (
+          starts.filter((argv) => argv[1] === "ls-remote").length !== 1 ||
+          starts.some((argv) => argv[1] === "clone") ||
+          starts.filter((argv) => argv[1] === "fetch" && argv.at(-1) === approved).length !== 1
+        )
+          throw new Error("Expected one moving-ref lookup and one exact commit fetch");
+      }
+      if (arm === "candidate" && exchanges && exchanges.filter((e) => e.packBytes > 0).length !== 1)
+        throw new Error("Expected one object transfer: " + JSON.stringify(exchanges));
     }
-    await invoke("candidate", update);
-    compareTrees(advanced);
-    branch(approved);
-    fs.rmSync(path.join(sample.workspace, "agent_extensions"), { recursive: true });
-    const restore = wire.record();
-    await invoke("candidate", ["sync", "--accept-execution-changes"]);
-    wire.stop();
-    compareTrees(advanced);
-    const noop = wire.record();
-    const trace = path.join(artifacts, "noop-trace.jsonl");
-    await invoke("candidate", ["sync"], trace);
-    wire.stop();
-    if (noop.length || fs.existsSync(trace)) throw new Error("Unchanged sync invoked Git");
-    jsonFile(path.join(artifacts, "restore-and-noop.json"), {
-      restore,
-      noop,
-      locked: advanced,
-      advertised: approved,
-    });
-  } finally {
-    await wire.close();
-    await source.close();
   }
-}
+  reset();
+  branch(approved);
+  const exchanges = wire.record();
+  let transcript = "",
+    approvedAt: number | undefined;
+  const inputFailure = yield* Deferred.make<never, ReturnType<typeof fixtureFailure>>();
+  const attempt = <A>(operation: () => A) =>
+    Effect.try({
+      try: operation,
+      catch: (cause) => fixtureFailure(String(cause)),
+    });
+  // The interactive protocol moves the remote ref at the prompt, before
+  // sending approval. The process and the terminal have distinct lifetimes.
+  const code = yield* Effect.acquireUseRelease(
+    attempt(
+      () =>
+        new Bun.Terminal({
+          cols: 120,
+          rows: 40,
+          data: (term, bytes) => {
+            transcript += Buffer.from(bytes).toString();
+            if (approvedAt === undefined && transcript.includes("Apply changes?")) {
+              approvedAt = exchanges.length;
+              try {
+                branch(advanced);
+                term.write("y");
+              } catch (cause) {
+                Deferred.doneUnsafe(inputFailure, Effect.fail(fixtureFailure(String(cause))));
+              }
+            }
+          },
+        }),
+    ),
+    (terminal) =>
+      Effect.acquireUseRelease(
+        attempt(() =>
+          Bun.spawn({
+            cmd: [bins.candidate, "update"],
+            terminal,
+            cwd: sample.workspace,
+            env: {
+              PATH: process.env["PATH"],
+              HOME: sample.home,
+              AXM_USER_HOME: sample.home,
+              AXM_NO_UPDATE_CHECK: "1",
+              AXM_TELEMETRY: "0",
+              TERM: "xterm-256color",
+              GIT_CONFIG_NOSYSTEM: "1",
+            },
+          }),
+        ),
+        (child) =>
+          Effect.raceFirst(
+            Effect.promise(() => child.exited),
+            Deferred.await(inputFailure),
+          ).pipe(Effect.timeout("30 seconds")),
+        (child) =>
+          Effect.gen(function* () {
+            if (child.exitCode === null && child.signalCode === null)
+              yield* attempt(() => child.kill("SIGKILL"));
+            yield* Effect.promise(() => child.exited);
+          }),
+      ),
+    (terminal) =>
+      attempt(() => {
+        terminal.close();
+        fs.writeFileSync(path.join(artifacts, "review.txt"), transcript);
+        wire.stop();
+      }),
+  );
+  if (code !== 0 || approvedAt === undefined)
+    return yield* fixtureFailure("Git review prompt did not complete: " + transcript.slice(-1500));
+  compareTrees(approved);
+  if (exchanges.slice(approvedAt).some((e) => e.packBytes > 0))
+    return yield* fixtureFailure("Objects sent after approval");
+  jsonFile(path.join(artifacts, "after-review.json"), {
+    approved,
+    advanced,
+    approvedAt,
+    exchanges,
+  });
+  yield* invoke("candidate", update);
+  compareTrees(advanced);
+  branch(approved);
+  fs.rmSync(path.join(sample.workspace, "agent_extensions"), { recursive: true });
+  const restore = wire.record();
+  yield* invoke("candidate", ["sync", "--accept-execution-changes"]);
+  wire.stop();
+  compareTrees(advanced);
+  const noop = wire.record();
+  const trace = path.join(artifacts, "noop-trace.jsonl");
+  yield* invoke("candidate", ["sync"], trace);
+  wire.stop();
+  if (noop.length || fs.existsSync(trace)) throw new Error("Unchanged sync invoked Git");
+  jsonFile(path.join(artifacts, "restore-and-noop.json"), {
+    restore,
+    noop,
+    locked: advanced,
+    advertised: approved,
+  });
+}, Effect.scoped);

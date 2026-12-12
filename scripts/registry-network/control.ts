@@ -117,14 +117,12 @@ export const controlNetwork = (options: {
     const client = HttpClient.withScope(yield* HttpClient.HttpClient);
     // Enforce the loopback policy for every caller, including benchmark campaigns.
     const send = (request: HttpClientRequest.HttpClientRequest) =>
-      client
-        .execute(request)
-        .pipe(
-          Effect.provideService(FetchHttpClient.RequestInit, {
-            redirect: "error",
-            cache: "no-store",
-          }),
-        );
+      client.execute(request).pipe(
+        Effect.provideService(FetchHttpClient.RequestInit, {
+          redirect: "error",
+          cache: "no-store",
+        }),
+      );
     const requireStatus = (response: { readonly status: number }, status: number) =>
       response.status === status
         ? Effect.void
@@ -138,7 +136,7 @@ export const controlNetwork = (options: {
       if (response.status === 404) return undefined;
       yield* requireStatus(response, 200);
       return yield* Schema.decodeUnknownEffect(Proxy)(yield* response.json);
-    }).pipe(Effect.scoped, Effect.timeout("5 seconds"));
+    }).pipe(Effect.scoped, Effect.interruptible, Effect.timeout("5 seconds"));
     const write = (request: HttpClientRequest.HttpClientRequest, status: number) => {
       // Only the status is authoritative. Close the response before the next
       // request even if the server never finishes writing the optional body.

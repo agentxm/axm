@@ -205,24 +205,26 @@ const withConfiguredLocalTracing = <A, E, R>(
         };
         return receipt.write(JSON.stringify(document) + "\n");
       }).pipe(Effect.ignoreCause);
+    // The startup deadline bounds only the wait. An exclusive open may have
+    // created the file already, so keep its one handle for the final snapshot.
+    let opening: Promise<void> | undefined;
+    let retired = false;
     const openReceipt = (destination: string) =>
-      Effect.callback<void, Error>((resume) => {
-        let active = true;
-        void open(destination, "wx", 0o600).then(
+      Effect.promise(() => {
+        opening = open(destination, "wx", 0o600).then(
           (handle) => {
-            if (!active) {
-              void handle.close().catch(() => undefined);
-              return;
-            }
+            if (retired) return handle.close().catch(() => undefined);
             receipt = makeLocalTraceReceiptWriter(handle);
-            resume(Effect.void);
+            return undefined;
           },
-          () => resume(Effect.fail(new Error("Diagnostic receipt unavailable"))),
+          () => undefined,
         );
-        return Effect.sync(() => {
-          active = false;
-        });
+        return opening;
       }).pipe(Effect.timeoutOption("100 millis"), Effect.ignoreCause);
+    const closeReceipt = Effect.suspend(() => {
+      retired = true;
+      return receipt?.close ?? Effect.void;
+    });
     return Effect.acquireUseRelease(
       Scope.make(),
       (scope) =>
@@ -339,9 +341,11 @@ const withConfiguredLocalTracing = <A, E, R>(
               // complete diagnostic shutdown independently through actual process exit.
               exportFinalizationMillis: performance.now() - start,
             };
+          const pending = opening;
+          if (pending && !receipt) yield* Effect.promise(() => pending);
           yield* writeReceipt();
         }).pipe(
-          Effect.ensuring(Effect.suspend(() => receipt?.close ?? Effect.void)),
+          Effect.ensuring(closeReceipt),
           Effect.interruptible,
           Effect.timeoutOption("450 millis"),
           Effect.ignoreCause,

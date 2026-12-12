@@ -12,6 +12,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { ArtifactHttpClient, httpArtifactDigest } from "../http-download.js";
 import { WELL_KNOWN_SCHEMA } from "../well-known-index.js";
+import { withPreparationResources } from "../../workspace-state/index.js";
 import { createHttpSourceHostProvider } from "./http.js";
 
 const options = {
@@ -22,6 +23,69 @@ const options = {
 } as const;
 
 describe("HTTP discovery scratch admission", () => {
+  it.effect("shares an exact public snapshot, never the next operation or a mutable offer", () =>
+    Effect.gen(function* () {
+      const source = {
+        type: "http",
+        kind: "archive",
+        url: new URL("https://example.test/pkg.zip"),
+      } as const;
+      let requests = 0;
+      let content = "First";
+      const client = HttpClient.make((request) =>
+        Effect.sync(() => {
+          requests++;
+          return HttpClientResponse.fromWeb(
+            request,
+            new Response(
+              zipSync(
+                {
+                  "review/SKILL.md": new TextEncoder().encode(
+                    `---\nname: review\ndescription: Review fixture\n---\n# ${content}\n`,
+                  ),
+                },
+                { mtime: new Date(2000, 0, 1) },
+              ),
+            ),
+          );
+        }),
+      );
+      const provider = createHttpSourceHostProvider();
+      const original = yield* Effect.gen(function* () {
+        const [ref] = yield* provider.find(source, options);
+        if (ref?.refType !== "http") throw new Error("Missing archive selection");
+        yield* provider.fetch(source, ref).pipe(Effect.scoped);
+        yield* provider.fetch(source, ref).pipe(Effect.scoped);
+        expect(requests).toBe(1);
+
+        content = "Changed";
+        const [updated] = yield* provider.find(source, options);
+        if (updated?.refType !== "http") throw new Error("Missing updated selection");
+        expect(updated.snapshot).not.toEqual(ref.snapshot);
+        expect(requests).toBe(2);
+        return ref;
+      }).pipe(
+        withPreparationResources,
+        Effect.scoped,
+        Effect.provideService(ArtifactHttpClient, client),
+      );
+
+      const failure = yield* provider
+        .fetch(source, original)
+        .pipe(
+          withPreparationResources,
+          Effect.scoped,
+          Effect.provideService(ArtifactHttpClient, client),
+          Effect.flip,
+        );
+      expect(failure).toMatchObject({
+        category: "validation",
+        detail: expect.stringContaining("accepted SHA-256"),
+      });
+      expect(requests).toBe(3);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("retains each offer's reservation and refuses the next offer before download", () =>
     Effect.gen(function* () {
       const bytes = new TextEncoder().encode("# Review\n");

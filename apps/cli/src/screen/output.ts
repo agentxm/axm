@@ -30,7 +30,7 @@ import { parkedOnWait, runWait, type WaitSurface } from "./wait/run.js";
 import type { WaitActions, WaitView } from "./wait/wait.js";
 import type { Lines } from "./doc.js";
 
-import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import { progressActivity, progressTransitionDoc } from "./progress-view.js";
 
 import { encodeMachineEvent, instructionEvent, logEvent, progressEvent } from "./machine-events.js";
@@ -330,12 +330,13 @@ export const observeOperation = (out: Destination, lifecycle: OperationLifecycle
     // never overwrite scrollback or the answer to a concurrent prompt.
     if (!detailed && !out.quiet && (yield* out.facts).stderrIsTTY) {
       yield* Effect.sleep("1500 millis").pipe(
-        Effect.andThen(
+        Effect.timed,
+        Effect.flatMap(([elapsed]) =>
           out.diagnostic.withPermitsIfAvailable(1)(
             Effect.gen(function* () {
               const current = yield* Ref.get(state);
               if (current.waiting.length > 0 || current.settled !== undefined) return;
-              const doc = progressActivity(current, yield* Clock.currentTimeMillis);
+              const doc = progressActivity(current, Duration.toMillis(elapsed));
               if (doc.length > 0)
                 yield* Effect.flatMap(render(out, doc, "stderr"), (text) =>
                   write(out, "stderr", text),

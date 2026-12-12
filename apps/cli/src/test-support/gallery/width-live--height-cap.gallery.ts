@@ -99,5 +99,5 @@ const publishLog: ReadonlyArray<OperationEvent> = [
 const state: ProgressState = publishLog.reduce(reduceProgress, initialProgress);
 export default galleryModule({
   name: "width-live--height-cap",
-  doc: progressActivity(state, NOW),
+  doc: progressActivity(state, NOW - STARTED_AT),
 });

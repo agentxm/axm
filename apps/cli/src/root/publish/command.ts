@@ -3,6 +3,7 @@ import { LearnMore, formatLearnMore } from "../../formatter.js";
 import { ownerHandleFlag } from "../../cli-flags/owner-handle.js";
 
 import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 import { ExecutionDirectory } from "../../execution-directory.js";
@@ -158,7 +159,7 @@ const dispositionVerdict = (disposition: PublishOutcome["disposition"]): Operati
 const reportPublishOutcome = Effect.fn("Publish.report")(function* (
   args: RootPublishHandlerArgs,
   outcome: PublishOutcome,
-  startedAtMs: number,
+  startedAtNanos: bigint,
 ) {
   const recovery =
     outcome.recovery === undefined
@@ -246,7 +247,9 @@ const reportPublishOutcome = Effect.fn("Publish.report")(function* (
     }),
     {
       verdict,
-      elapsedMs: (yield* Clock.currentTimeMillis) - startedAtMs,
+      elapsedMs: Duration.toMillis(
+        Duration.nanos((yield* Clock.monotonicTimeNanos) - startedAtNanos),
+      ),
       suggestions,
       ...(outcome.disposition._tag === "Failed"
         ? { originalFailure: outcome.disposition.failure }
@@ -278,7 +281,7 @@ const withPublishPreviewOwnedByView = Effect.updateService(
 
 export const handleRootPublish = Effect.fn("Publish.handle")(
   function* (args: RootPublishHandlerArgs) {
-    const startedAtMs = yield* Clock.currentTimeMillis;
+    const startedAtNanos = yield* Clock.monotonicTimeNanos;
     const unattended = !(yield* canPrompt(yield* Output));
     return yield* withLiveOperation(
       {
@@ -296,7 +299,7 @@ export const handleRootPublish = Effect.fn("Publish.handle")(
             PublishExtensions.prepare(publishRequest(args, unattended)),
           );
           if (preparation._tag === "Settled") {
-            return yield* reportPublishOutcome(args, preparation.outcome, startedAtMs);
+            return yield* reportPublishOutcome(args, preparation.outcome, startedAtNanos);
           }
           const { execution } = yield* restore(
             Effect.flatMap(
@@ -316,7 +319,7 @@ export const handleRootPublish = Effect.fn("Publish.handle")(
             preparation.candidate,
             execution,
           ).pipe(withPublishPreviewOwnedByView);
-          return yield* reportPublishOutcome(args, outcome, startedAtMs);
+          return yield* reportPublishOutcome(args, outcome, startedAtNanos);
         }),
       ),
     );

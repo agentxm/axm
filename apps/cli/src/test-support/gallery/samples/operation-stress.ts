@@ -344,7 +344,7 @@ export const liveUpdateThrough = (
   liveUpdateLog.slice(0, 2 + index * 3 + (phase === "started" ? 2 : 3));
 
 /** The wall clock each cut frame is painted at. */
-export const liveUpdateNowMs = (index: number): number => STARTED_AT + 700 + index * 900;
+export const liveUpdateElapsedMs = (index: number): number => 700 + index * 900;
 
 /**
  * The whole update as one playable recording: the live log, then the

@@ -1,6 +1,7 @@
 import * as textFormat from "../paint-text.js";
 import type { OutputWriteFailed } from "../streams.js";
 import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Cause from "effect/Cause";
@@ -73,10 +74,12 @@ export const runWait = <A, E, R>(
 ): Effect.Effect<A, E | WaitAbandoned | OutputWriteFailed, R> =>
   Effect.gen(function* () {
     yield* surface(view.brief);
-    const startedAtMs = yield* Clock.currentTimeMillis;
+    const startedAtNanos = yield* Clock.monotonicTimeNanos;
     const keys = waitKeys(actions);
     yield* surface(
-      waitDoc(view, terminal === undefined ? undefined : keys, { nowMs: startedAtMs }),
+      waitDoc(view, terminal === undefined ? undefined : keys, {
+        nowMs: yield* Clock.currentTimeMillis,
+      }),
     );
     const controls = (input: Terminal.Terminal) =>
       Effect.gen(function* () {
@@ -109,7 +112,9 @@ export const runWait = <A, E, R>(
     const value = yield* terminal === undefined
       ? awaited
       : Effect.raceFirst(awaited, controls(terminal));
-    const elapsed = (yield* Clock.currentTimeMillis) - startedAtMs;
+    const elapsed = Duration.toMillis(
+      Duration.nanos((yield* Clock.monotonicTimeNanos) - startedAtNanos),
+    );
     yield* surface(waitSettled(view, elapsed));
     return value;
   }).pipe(

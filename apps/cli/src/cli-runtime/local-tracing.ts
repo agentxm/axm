@@ -15,6 +15,8 @@ import {
 } from "@agentxm/host-primitives/work-observation";
 import { CurrentArchiveWorkObserver, type ArchiveWorkFact } from "@agentxm/extension-content";
 import { traceDetailSelection, safeTraceAggregateAttribute } from "./local-trace-policy.js";
+import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
 import * as Cause from "effect/Cause";
@@ -189,7 +191,7 @@ const withConfiguredLocalTracing = <A, E, R>(
     let aggregateLogger: Logger.Logger<unknown, void> | undefined;
     const build = traceBuild(environment, options.version);
     let timings: TraceTimings | null = null;
-    let executionStarted = 0;
+    let executionStarted = 0n;
     let startupMillis = 0;
     let executionMillis = 0;
     let runtimeElapsedAtExecutionEndMillis = 0;
@@ -266,7 +268,7 @@ const withConfiguredLocalTracing = <A, E, R>(
           );
           const active = session;
           const tracedProgram = Effect.gen(function* () {
-            executionStarted = performance.now();
+            executionStarted = yield* Clock.monotonicTimeNanos;
             startupMillis = process.uptime() * 1000;
             const current = yield* Effect.option(Effect.currentSpan);
             if (Option.isNone(current)) return yield* program;
@@ -283,8 +285,10 @@ const withConfiguredLocalTracing = <A, E, R>(
             );
           }).pipe(
             Effect.ensuring(
-              Effect.sync(() => {
-                executionMillis = performance.now() - executionStarted;
+              Effect.gen(function* () {
+                executionMillis = Duration.toMillis(
+                  Duration.nanos((yield* Clock.monotonicTimeNanos) - executionStarted),
+                );
                 runtimeElapsedAtExecutionEndMillis = process.uptime() * 1000;
                 executionEnded = true;
               }),
@@ -314,7 +318,7 @@ const withConfiguredLocalTracing = <A, E, R>(
         }),
       (scope) =>
         Effect.gen(function* () {
-          const start = performance.now();
+          const start = yield* Clock.monotonicTimeNanos;
           if (session !== undefined && aggregateLogger !== undefined) {
             for (const aggregate of session.aggregates()) {
               const emitted = yield* Effect.exit(
@@ -339,7 +343,9 @@ const withConfiguredLocalTracing = <A, E, R>(
               runtimeElapsedAtExecutionEndMillis,
               // Receipt persistence follows this interval; the process runner measures
               // complete diagnostic shutdown independently through actual process exit.
-              exportFinalizationMillis: performance.now() - start,
+              exportFinalizationMillis: Duration.toMillis(
+                Duration.nanos((yield* Clock.monotonicTimeNanos) - start),
+              ),
             };
           const pending = opening;
           if (pending && !receipt) yield* Effect.promise(() => pending);

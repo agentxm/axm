@@ -3,6 +3,7 @@ import { ask, checkDelivery, waitForHandoff, writeNote } from "./index.js";
 // @effect-diagnostics unstableApiUsage:off — TestTerminal scripts the pinned Effect prompts.
 import { describe, expect, it } from "@effect/vitest";
 import { Prompt } from "effect/cli";
+import * as TestClock from "effect/testing/TestClock";
 import * as TestTerminal from "effect/testing/TestTerminal";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -172,6 +173,7 @@ describe("durable interactions", () => {
             const h = yield* harness(quiet);
             yield* Effect.gen(function* () {
               const screen = yield* Output;
+              yield* TestClock.setTime(10_000);
               yield* Effect.result(
                 waitForHandoff(
                   screen,
@@ -189,7 +191,12 @@ describe("durable interactions", () => {
                       }),
                     ],
                   },
-                  fails ? Effect.fail("Review rejected") : Effect.succeed("Review resolved"),
+                  fails
+                    ? Effect.fail("Review rejected")
+                    : TestClock.setTime(0).pipe(
+                        Effect.andThen(TestClock.adjust("250 millis")),
+                        Effect.as("Review resolved"),
+                      ),
                 ),
               );
               yield* writeNote(screen, [textFormat.paragraph({ text: "Next activity" })]);
@@ -199,7 +206,7 @@ describe("durable interactions", () => {
               const text = terminalTranscript(terminal).replace(/\s+/gu, " ");
               expect(text).toContain("https://review.example/request-123");
               expect(text).toContain(
-                fails ? "waiting ended before completion" : "wait ended after",
+                fails ? "waiting ended before completion" : "wait ended after 250ms",
               );
               expect(text).not.toContain("Authorized");
               expect(text.indexOf("https://review.example")).toBeLessThan(

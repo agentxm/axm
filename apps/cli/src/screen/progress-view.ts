@@ -11,7 +11,7 @@ import {
   systemWaitStatus,
   unitState,
 } from "./phrases.js";
-import { operationElapsedMs, type ProgressState, type ProgressUnitState } from "./progress.js";
+import type { ProgressState, ProgressUnitState } from "./progress.js";
 
 const incomplete = (unit: ProgressUnitState): boolean =>
   unit.failure !== undefined ||
@@ -65,10 +65,9 @@ const failureKey = (unit: ProgressUnitState) => {
 };
 
 /** Continuous activity details are not promised permanent per-unit results. */
-export const progressActivity = (state: ProgressState, nowMs: number): Lines => {
+export const progressActivity = (state: ProgressState, elapsedMs: number): Lines => {
   if (state.settled !== undefined || state.operation === undefined) return [];
-  const elapsed = operationElapsedMs(state, nowMs);
-  const time = elapsed === undefined ? undefined : duration(elapsed);
+  const time = duration(elapsedMs);
   const wait = state.waiting.at(-1);
   if (wait !== undefined) {
     return [textFormat.paragraph({ text: [waitText(wait), time].filter(Boolean).join(", ") })];

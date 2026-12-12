@@ -86,7 +86,7 @@ const fold = (events: ReadonlyArray<OperationEvent>): ProgressState =>
   events.reduce(reduceProgress, initialProgress);
 
 const detail = (state: ProgressState): string => {
-  return paintText(progressActivity(state, 2000), { width: "unbounded", colors: false }).join("\n");
+  return paintText(progressActivity(state, 1000), { width: "unbounded", colors: false }).join("\n");
 };
 
 describe("A retried unit names the attempt in flight", () => {

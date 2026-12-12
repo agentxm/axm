@@ -2,7 +2,7 @@ import type { Lines } from "../../screen/doc.js";
 import { progressActivity, progressTransitionDoc } from "../../screen/progress-view.js";
 import { initialProgress, reduceProgress } from "../../screen/progress.js";
 import { galleryModule, stressWidths } from "./fixture.js";
-import { liveUpdateNowMs, liveUpdateThrough } from "./samples/operation-stress.js";
+import { liveUpdateElapsedMs, liveUpdateThrough } from "./samples/operation-stress.js";
 
 /** Each checkpoint includes committed history, followed by current activity. */
 const frame = (index: number, phase: "started" | "settled"): { doc: Lines } => {
@@ -14,7 +14,7 @@ const frame = (index: number, phase: "started" | "settled"): { doc: Lines } => {
     state = next;
   }
   return {
-    doc: [...transcript, ...progressActivity(state, liveUpdateNowMs(index))],
+    doc: [...transcript, ...progressActivity(state, liveUpdateElapsedMs(index))],
   };
 };
 const liveUpdateStart = frame(0, "started");

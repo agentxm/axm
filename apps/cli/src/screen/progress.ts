@@ -31,9 +31,7 @@ export interface ProgressUnitState {
   readonly index: number;
   readonly total?: number;
   readonly status: "running" | UnitState;
-  readonly startedAtMs: number;
   readonly phase?: OperationPhase;
-  readonly settledAtMs?: number;
   readonly measure?: ProgressMeasure;
   /** The attempt in flight, present only while a producer is retrying the unit. */
   readonly attempt?: ProgressAttempt;
@@ -48,19 +46,16 @@ interface ProgressWait {
   readonly blockingClass: BlockingClass;
   readonly subject: string;
   readonly detail: string;
-  readonly sinceMs: number;
 }
 
 interface ProgressOperation {
   readonly id: string;
   readonly name: string;
   readonly mode: OperationMode;
-  readonly startedAtMs: number;
 }
 
 interface ProgressSettlement {
   readonly outcome: SettledOutcome;
-  readonly atMs: number;
 }
 
 export interface ProgressState {
@@ -95,7 +90,6 @@ export const reduceProgress = (state: ProgressState, event: OperationEvent): Pro
           id: event.operationId,
           name: event.name,
           mode: event.mode,
-          startedAtMs: event.atMs,
         },
       };
     case "PhaseStarted":
@@ -109,7 +103,6 @@ export const reduceProgress = (state: ProgressState, event: OperationEvent): Pro
         ...(event.total === undefined ? {} : { total: event.total }),
         status: "running",
         ...(state.phase === undefined ? {} : { phase: state.phase }),
-        startedAtMs: event.atMs,
       };
       const known = state.units.some((candidate) => candidate.id === event.unitId);
       return {
@@ -140,7 +133,6 @@ export const reduceProgress = (state: ProgressState, event: OperationEvent): Pro
         ...unit,
         label: event.label,
         status: event.state,
-        settledAtMs: event.atMs,
         ...(event.failure === undefined ? {} : { failure: event.failure }),
       });
       return {
@@ -157,7 +149,6 @@ export const reduceProgress = (state: ProgressState, event: OperationEvent): Pro
                 ...(event.total === undefined ? {} : { total: event.total }),
                 status: "running",
                 ...(state.phase === undefined ? {} : { phase: state.phase }),
-                startedAtMs: event.atMs,
               }),
             ],
       };
@@ -172,7 +163,6 @@ export const reduceProgress = (state: ProgressState, event: OperationEvent): Pro
             blockingClass: event.blockingClass,
             subject: event.subject,
             detail: event.detail,
-            sinceMs: event.atMs,
           },
         ],
       };
@@ -183,13 +173,6 @@ export const reduceProgress = (state: ProgressState, event: OperationEvent): Pro
         waiting: state.waiting.filter((wait) => wait.subject !== event.subject),
       };
     case "OperationSettled":
-      return { ...state, lastSeq, settled: { outcome: event.outcome, atMs: event.atMs } };
+      return { ...state, lastSeq, settled: { outcome: event.outcome } };
   }
-};
-
-/** Elapsed milliseconds of the operation at `nowMs`, or at settlement. */
-export const operationElapsedMs = (state: ProgressState, nowMs?: number): number | undefined => {
-  if (state.operation === undefined) return undefined;
-  const end = state.settled?.atMs ?? nowMs;
-  return end === undefined ? undefined : Math.max(0, end - state.operation.startedAtMs);
 };

@@ -31,5 +31,5 @@ const log: ReadonlyArray<OperationEvent> = [
 const state: ProgressState = log.reduce(reduceProgress, initialProgress);
 export default galleryModule({
   name: "ref-midflight--busy-workspace",
-  doc: progressActivity(state, NOW),
+  doc: progressActivity(state, NOW - STARTED_AT),
 });

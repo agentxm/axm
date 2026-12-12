@@ -228,11 +228,13 @@ export const makeWorkspaceRecords = (
             options.types === undefined || options.types.length === 0
               ? installableExtensionTypes
               : [...new Set(options.types)];
-          const items = (yield* Effect.forEach(types, project)).flat().sort((left, right) =>
-            left.type === right.type
-              ? left.name.localeCompare(right.name)
-              : left.type.localeCompare(right.type),
-          );
+          const items = (yield* Effect.forEach(types, project))
+            .flat()
+            .sort((left, right) =>
+              left.type === right.type
+                ? left.name.localeCompare(right.name)
+                : left.type.localeCompare(right.type),
+            );
           const warnings = yield* diagnostics;
           return {
             ...inventoryFor(items),

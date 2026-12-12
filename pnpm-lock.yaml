@@ -967,9 +967,9 @@ importers:
 
   tools/e2e-utils:
     dependencies:
-      effect:
-        specifier: 'catalog:'
-        version: 4.2.1
+      '@agentxm/test-support':
+        specifier: workspace:*
+        version: link:../test-support
       execa:
         specifier: 'catalog:'
         version: 10.1.1

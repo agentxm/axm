@@ -10,7 +10,7 @@
  */
 
 import * as http from "node:http";
-import { startHttpFixture } from "@agentxm/client-e2e-utils/http-fixture";
+import { startHttpFixture } from "@agentxm/test-support/http-fixture";
 
 interface IdTokenRequest {
   readonly audience: string | null;

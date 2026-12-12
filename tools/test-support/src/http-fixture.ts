@@ -2,7 +2,7 @@ import type * as http from "node:http";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 
-class HttpFixtureError extends Data.TaggedError("HttpFixtureError")<{
+export class HttpFixtureError extends Data.TaggedError("HttpFixtureError")<{
   readonly message: string;
   readonly cause?: unknown;
 }> {}

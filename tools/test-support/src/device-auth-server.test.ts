@@ -7,13 +7,14 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as Scope from "effect/Scope";
 import { expectTypeOf } from "vitest";
 
-import { startDeviceAuthServer, type DeviceAuthServerError } from "./device-auth-server.js";
+import { startDeviceAuthServer } from "./device-auth-server.js";
+import type { HttpFixtureError } from "./http-fixture.js";
 
 it.effect("restores seeded device state and clears prior requests between runs", () =>
   Effect.gen(function* () {
     const start = startDeviceAuthServer({ initialOutcome: "denied", additionalTokens: ["extra"] });
     expectTypeOf<Effect.Services<typeof start>>().toEqualTypeOf<Scope.Scope>();
-    expectTypeOf<Effect.Error<typeof start>>().toEqualTypeOf<DeviceAuthServerError>();
+    expectTypeOf<Effect.Error<typeof start>>().toEqualTypeOf<HttpFixtureError>();
     const server = yield* start;
     const before = server.snapshot();
     expect(before.tokens.map(({ id }) => id)).toEqual([server.seededTokenId, "extra"]);

@@ -1,3 +1,4 @@
+import { httpFixture } from "@agentxm/test-support/http-fixture";
 import * as http from "node:http";
 import protobuf from "protobufjs";
 import * as Effect from "effect/Effect";
@@ -102,94 +103,80 @@ export const localTracingCollector = (
   behavior: "ok" | "reject" | "stall" | "redirect" = "ok",
   redirect?: string,
 ) =>
-  Effect.acquireRelease(
-    Effect.promise(async () => {
-      const bodies: string[] = [];
-      const headers: http.IncomingHttpHeaders[] = [];
-      const payloads: Uint8Array[] = [];
-      const logPayloads: Uint8Array[] = [];
-      const server = http.createServer((request, response) => {
-        if (
-          request.method !== "POST" ||
-          (request.url !== "/v1/traces" && request.url !== "/v1/logs")
-        ) {
-          response.writeHead(404).end();
+  Effect.gen(function* () {
+    const bodies: string[] = [];
+    const headers: http.IncomingHttpHeaders[] = [];
+    const payloads: Uint8Array[] = [];
+    const logPayloads: Uint8Array[] = [];
+    const server = http.createServer((request, response) => {
+      if (
+        request.method !== "POST" ||
+        (request.url !== "/v1/traces" && request.url !== "/v1/logs")
+      ) {
+        response.writeHead(404).end();
+        return;
+      }
+      const chunks: Buffer[] = [];
+      request.on("data", (chunk: unknown) => {
+        if (Buffer.isBuffer(chunk)) chunks.push(chunk);
+      });
+      request.on("end", () => {
+        const body = Buffer.concat(chunks);
+        (request.url === "/v1/logs" ? logPayloads : payloads).push(body);
+        bodies.push(body.toString("utf8"));
+        headers.push(request.headers);
+        if (behavior === "stall") return;
+        if (behavior === "redirect") {
+          response.writeHead(307, { location: redirect ?? "/forbidden" }).end();
           return;
         }
-        const chunks: Buffer[] = [];
-        request.on("data", (chunk: unknown) => {
-          if (Buffer.isBuffer(chunk)) chunks.push(chunk);
+        response.writeHead(behavior === "reject" ? 503 : 200, {
+          "content-type": "application/x-protobuf",
         });
-        request.on("end", () => {
-          const body = Buffer.concat(chunks);
-          (request.url === "/v1/logs" ? logPayloads : payloads).push(body);
-          bodies.push(body.toString("utf8"));
-          headers.push(request.headers);
-          if (behavior === "stall") return;
-          if (behavior === "redirect") {
-            response.writeHead(307, { location: redirect ?? "/forbidden" }).end();
-            return;
-          }
-          response.writeHead(behavior === "reject" ? 503 : 200, {
-            "content-type": "application/x-protobuf",
-          });
-          response.end();
-        });
+        response.end();
       });
-      await new Promise<void>((resolve, reject) => {
-        server.once("error", reject);
-        server.listen(0, "127.0.0.1", resolve);
-      });
-      const address = server.address();
-      if (address === null || typeof address === "string")
-        throw new Error("Missing loopback listener");
-      return {
-        endpoint: `http://127.0.0.1:${address.port}/v1/traces`,
-        bodies,
-        headers,
-        spans: () =>
-          payloads.flatMap((body) =>
-            Schema.decodeUnknownSync(tracePayload)(
-              wirePayload.toObject(wirePayload.decode(body), {
-                arrays: true,
-                longs: Number,
-              }),
-            ).resourceSpans.flatMap((resource) =>
-              resource.scopeSpans.flatMap((scope) =>
-                scope.spans.map((span) => ({
-                  ...span,
-                  resource: resource.resource.attributes,
-                  traceId: Buffer.from(span.traceId).toString("hex"),
-                  spanId: Buffer.from(span.spanId).toString("hex"),
-                  parentSpanId: span.parentSpanId?.length
-                    ? Buffer.from(span.parentSpanId).toString("hex")
-                    : undefined,
-                })),
-              ),
+    });
+    const url = yield* httpFixture(server);
+    return {
+      endpoint: `${url}/v1/traces`,
+      bodies,
+      headers,
+      spans: () =>
+        payloads.flatMap((body) =>
+          Schema.decodeUnknownSync(tracePayload)(
+            wirePayload.toObject(wirePayload.decode(body), {
+              arrays: true,
+              longs: Number,
+            }),
+          ).resourceSpans.flatMap((resource) =>
+            resource.scopeSpans.flatMap((scope) =>
+              scope.spans.map((span) => ({
+                ...span,
+                resource: resource.resource.attributes,
+                traceId: Buffer.from(span.traceId).toString("hex"),
+                spanId: Buffer.from(span.spanId).toString("hex"),
+                parentSpanId: span.parentSpanId?.length
+                  ? Buffer.from(span.parentSpanId).toString("hex")
+                  : undefined,
+              })),
             ),
           ),
-        logs: () =>
-          logPayloads.flatMap((body) =>
-            Schema.decodeUnknownSync(logsPayload)(
-              wireLogs.toObject(wireLogs.decode(body), { arrays: true, longs: Number }),
-            ).resourceLogs.flatMap((resource) =>
-              resource.scopeLogs.flatMap((scope) =>
-                scope.logRecords.map((record) => ({
-                  name: record.body.stringValue,
-                  traceId: Buffer.from(record.traceId).toString("hex"),
-                  spanId: Buffer.from(record.spanId).toString("hex"),
-                  attributes: record.attributes,
-                  resource: resource.resource.attributes,
-                })),
-              ),
+        ),
+      logs: () =>
+        logPayloads.flatMap((body) =>
+          Schema.decodeUnknownSync(logsPayload)(
+            wireLogs.toObject(wireLogs.decode(body), { arrays: true, longs: Number }),
+          ).resourceLogs.flatMap((resource) =>
+            resource.scopeLogs.flatMap((scope) =>
+              scope.logRecords.map((record) => ({
+                name: record.body.stringValue,
+                traceId: Buffer.from(record.traceId).toString("hex"),
+                spanId: Buffer.from(record.spanId).toString("hex"),
+                attributes: record.attributes,
+                resource: resource.resource.attributes,
+              })),
             ),
           ),
-        close: () =>
-          new Promise<void>((resolve, reject) => {
-            server.closeAllConnections();
-            server.close((error) => (error === undefined ? resolve() : reject(error)));
-          }),
-      };
-    }),
-    (collector) => Effect.promise(collector.close),
-  );
+        ),
+    };
+  });

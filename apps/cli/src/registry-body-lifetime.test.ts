@@ -1,3 +1,5 @@
+import { httpFixture } from "@agentxm/test-support/http-fixture";
+import * as Option from "effect/Option";
 import { createServer } from "node:http";
 import { expect, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -28,80 +30,67 @@ it.live(
   () =>
     Effect.gen(function* () {
       const arrivals: string[] = [];
-      const slowResponseClosed = Promise.withResolvers<void>();
-      const server = yield* Effect.acquireRelease(
-        Effect.promise(async () => {
-          const server = createServer((request, response) => {
-            let body = "";
-            request.setEncoding("utf8");
-            request.on("data", (chunk: unknown) => {
-              if (typeof chunk === "string") body += chunk;
-            });
-            request.on("end", () => {
-              const input = Schema.decodeUnknownSync(
-                Schema.fromJsonString(ResolutionMetadataRequestSchema),
-              )(body);
-              const first = input.items[0];
-              if (first === undefined) throw new Error("Missing requested identity");
-              const name = first.identity.name;
-              arrivals.push(name);
-              response.writeHead(200, { "content-type": "application/json" });
-              if (name === "slow") {
-                response.on("close", () => slowResponseClosed.resolve());
-                response.write('{"schemaVersion":2,');
-                return;
-              }
-              const observedAt = "2026-11-13T00:00:00.000Z";
-              response.end(
-                JSON.stringify({
-                  schemaVersion: 2,
-                  purpose: "select",
-                  selectionPolicyVersion: "1",
-                  observedAt,
-                  results: input.items.map(({ key }) => ({
-                    key,
-                    outcome: "metadata",
-                    page: {
-                      publisherBindingId: "hbnd_fixture",
-                      visibility: "public",
-                      archival: null,
-                      deprecation: null,
-                      revision: "fixture",
-                      observedAt,
-                      validUntil: "2099-01-01T00:00:00.000Z",
-                      versions: [
-                        {
-                          version: "1.0.0",
-                          published: observedAt,
-                          integrity: `sha512-${"A".repeat(86)}==`,
-                        },
-                      ],
-                      continuation: null,
-                    },
-                  })),
-                }),
-              );
-            });
-          });
-          await new Promise<void>((resolve, reject) => {
-            server.once("error", reject);
-            server.listen(0, "127.0.0.1", () => resolve());
-          });
-          return server;
-        }),
-        (server) =>
-          Effect.promise(
-            () =>
-              new Promise<void>((resolve) => {
-                server.closeAllConnections();
-                server.close(() => resolve());
-              }),
-          ),
+      const slowResponseClosed = yield* Deferred.make<void>();
+      const decode = Schema.decodeUnknownOption(
+        Schema.fromJsonString(ResolutionMetadataRequestSchema),
       );
-      const address = server.address();
-      if (address === null || typeof address === "string")
-        throw new Error("Missing fixture address");
-      const endpoint = decodeRegistryEndpointSync(`http://127.0.0.1:${address.port}`);
+      const server = createServer((request, response) => {
+        if (request.method !== "POST" || request.url !== "/v1/resolutions") {
+          response.writeHead(404).end();
+          return;
+        }
+        let body = "";
+        request.setEncoding("utf8");
+        request.on("data", (chunk: unknown) => {
+          if (typeof chunk === "string") body += chunk;
+        });
+        request.on("end", () => {
+          const input = decode(body);
+          if (Option.isNone(input) || input.value.items[0] === undefined) {
+            response.writeHead(400).end();
+            return;
+          }
+          const name = input.value.items[0].identity.name;
+          arrivals.push(name);
+          response.writeHead(200, { "content-type": "application/json" });
+          if (name === "slow") {
+            response.once("close", () => Deferred.doneUnsafe(slowResponseClosed, Effect.void));
+            response.write('{"schemaVersion":2,');
+            return;
+          }
+          const observedAt = "2026-11-13T00:00:00.000Z";
+          response.end(
+            JSON.stringify({
+              schemaVersion: 2,
+              purpose: "select",
+              selectionPolicyVersion: "1",
+              observedAt,
+              results: input.value.items.map(({ key }) => ({
+                key,
+                outcome: "metadata",
+                page: {
+                  publisherBindingId: "hbnd_fixture",
+                  visibility: "public",
+                  archival: null,
+                  deprecation: null,
+                  revision: "fixture",
+                  observedAt,
+                  validUntil: "2099-01-01T00:00:00.000Z",
+                  versions: [
+                    {
+                      version: "1.0.0",
+                      published: observedAt,
+                      integrity: `sha512-${"A".repeat(86)}==`,
+                    },
+                  ],
+                  continuation: null,
+                },
+              })),
+            }),
+          );
+        });
+      });
+      const endpoint = decodeRegistryEndpointSync(yield* httpFixture(server));
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const home = yield* fs.makeTempDirectoryScoped({ prefix: "axm-wire-body-" });
@@ -177,6 +166,6 @@ it.live(
         { event: "end", success: true },
       ]);
       // Socket cleanup is independent of the request-budget instrumentation.
-      yield* Effect.promise(() => slowResponseClosed.promise);
+      yield* Deferred.await(slowResponseClosed);
     }).pipe(Effect.scoped, Effect.provide(PlatformLayer)),
 );

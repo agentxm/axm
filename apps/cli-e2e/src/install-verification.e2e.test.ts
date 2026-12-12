@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as crypto from "node:crypto";
 import * as http from "node:http";
-import { startHttpFixture } from "@agentxm/client-e2e-utils/http-fixture";
+import { startHttpFixture } from "@agentxm/test-support/http-fixture";
 import * as path from "node:path";
 
 import { createBinaryRunner, createTempDir, runCommand } from "@agentxm/client-e2e-utils";

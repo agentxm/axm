@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { startHttpFixture } from "./http-fixture.js";
+import { startHttpFixture } from "@agentxm/test-support/http-fixture";
 /**
  * A minimal HTTP registry for end-to-end tests.
  *

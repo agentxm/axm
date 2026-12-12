@@ -2,7 +2,7 @@ import { runInstaller } from "./fixture-process.js";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as http from "node:http";
-import { startHttpFixture } from "@agentxm/client-e2e-utils/http-fixture";
+import { startHttpFixture } from "@agentxm/test-support/http-fixture";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";

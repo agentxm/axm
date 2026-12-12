@@ -1,15 +1,10 @@
 /** A standalone loopback protocol fixture for process tests and development benchmarks. */
 import * as http from "node:http";
-import * as Data from "effect/Data";
+import { httpFixture } from "./http-fixture.js";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 export type DeviceOutcome = "approved" | "denied" | "expired" | "pending";
-
-export class DeviceAuthServerError extends Data.TaggedError("DeviceAuthServerError")<{
-  readonly operation: "listen" | "close";
-  readonly cause: unknown;
-}> {}
 
 export interface DeviceAuthRequest {
   readonly method: string;
@@ -52,7 +47,7 @@ const seededToken = Schema.decodeUnknownSync(FixtureToken)({
 
 /**
  * Start a loopback device authorization fixture in the current scope. Listening failures
- * yield DeviceAuthServerError. The scope closes the server automatically and treats close
+ * yield HttpFixtureError. The scope closes the server automatically and treats close
  * failures as defects.
  *
  * @example
@@ -211,39 +206,9 @@ export const startDeviceAuthServer = ({
         sendJson(404, { error: "not_found" });
       });
     });
-    yield* Effect.acquireRelease(
-      Effect.callback<void, DeviceAuthServerError>((resume) => {
-        const onError = (cause: Error) =>
-          resume(Effect.fail(new DeviceAuthServerError({ operation: "listen", cause })));
-        server.once("error", onError);
-        server.listen(0, "127.0.0.1", () => {
-          server.off("error", onError);
-          resume(Effect.void);
-        });
-      }),
-      // Only this finalizer can close the listener. A missing listener here
-      // violates ownership of the successfully acquired server.
-      () =>
-        Effect.callback<void>((resume) => {
-          server.close((cause) =>
-            resume(
-              cause
-                ? Effect.die(new DeviceAuthServerError({ operation: "close", cause }))
-                : Effect.void,
-            ),
-          );
-          // Stop accepting first, then release active incomplete bodies too.
-          server.closeAllConnections();
-        }),
-    );
-    const address = server.address();
-    if (address === null || typeof address === "string")
-      return yield* new DeviceAuthServerError({
-        operation: "listen",
-        cause: "Expected TCP address",
-      });
+    const url = yield* httpFixture(server);
     return {
-      url: `http://127.0.0.1:${address.port}`,
+      url,
       seededTokenId,
       /** Change how subsequent polls resolve. */
       setOutcome: (next: DeviceOutcome) => {

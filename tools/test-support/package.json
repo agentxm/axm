@@ -13,6 +13,10 @@
       "types": "./src/inventory-fixture.ts",
       "default": "./src/inventory-fixture.ts"
     },
+    "./http-fixture": {
+      "types": "./src/http-fixture.ts",
+      "default": "./src/http-fixture.ts"
+    },
     "./auth-server": {
       "types": "./src/device-auth-server.ts",
       "default": "./src/device-auth-server.ts"

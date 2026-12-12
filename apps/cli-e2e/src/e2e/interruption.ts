@@ -14,7 +14,7 @@ import * as http from "node:http";
 import * as path from "node:path";
 import { cliArtifact } from "../cli-artifact.js";
 import { runFixtureProcess, runInTestScope } from "../test-support/fixture-process.js";
-import { httpFixture } from "@agentxm/client-e2e-utils/http-fixture";
+import { httpFixture } from "@agentxm/test-support/http-fixture";
 import { writeDefaultRegistrySettings } from "../utils.js";
 
 interface CliOptions {

@@ -12,17 +12,13 @@
     "./http-registry": {
       "types": "./src/http-registry.ts",
       "default": "./src/http-registry.ts"
-    },
-    "./http-fixture": {
-      "types": "./src/http-fixture.ts",
-      "default": "./src/http-fixture.ts"
     }
   },
   "nx": {
     "includedScripts": []
   },
   "dependencies": {
-    "effect": "catalog:",
+    "@agentxm/test-support": "workspace:*",
     "execa": "catalog:",
     "fflate": "catalog:"
   },

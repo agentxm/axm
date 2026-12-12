@@ -1,6 +1,6 @@
 import * as Clock from "effect/Clock";
 import * as FiberSet from "effect/FiberSet";
-import { httpFixture } from "@agentxm/client-e2e-utils/http-fixture";
+import { httpFixture } from "@agentxm/test-support/http-fixture";
 import { fixtureFailure } from "./observability-contract.js";
 /** Deterministic, authenticated loopback management protocol with independent mutable state. */
 import * as fs from "node:fs";

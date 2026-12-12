@@ -4,7 +4,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as http from "node:http";
-import { httpFixture } from "@agentxm/client-e2e-utils/http-fixture";
+import { httpFixture } from "@agentxm/test-support/http-fixture";
 import { isAbsolute, join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";

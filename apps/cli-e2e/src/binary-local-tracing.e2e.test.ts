@@ -1,5 +1,5 @@
 import * as http from "node:http";
-import { startHttpFixture } from "@agentxm/client-e2e-utils/http-fixture";
+import { startHttpFixture } from "@agentxm/test-support/http-fixture";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as Schema from "effect/Schema";

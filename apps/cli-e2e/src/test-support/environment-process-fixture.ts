@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as http from "node:http";
-import { startHttpFixture } from "@agentxm/client-e2e-utils/http-fixture";
+import { startHttpFixture } from "@agentxm/test-support/http-fixture";
 import { createCliRunner } from "@agentxm/client-e2e-utils";
 import { withWireContracts } from "./wire-contracts.js";
 

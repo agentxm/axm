@@ -25,7 +25,6 @@ import * as Path from "effect/Path";
 import {
   SkillManager,
   artifactAgentIdsFromTargets,
-  artifactTargetAgentIds,
   groupInstallTargetsByDirectory,
   type InstallableSkillTarget,
 } from "@agentxm/workspace-kernel/materialization";
@@ -263,7 +262,7 @@ const inspect = (ref: SkillExtensionRef) =>
                 locations: planned,
               }).pipe(
                 Effect.map(({ state, copyReceipt }) => {
-                  const agentIds = artifactTargetAgentIds(location.agentIds);
+                  const agentIds = location.agentIds;
                   return {
                     target: {
                       path: path.relative(workspaceLocation.baseDir, linkPath),

@@ -39,7 +39,6 @@ import {
   PackManager,
   groupInstallTargetsByDirectory,
   artifactAgentIdsFromTargets,
-  artifactTargetAgentIds,
   type ExtensionManagerFailure,
   type InstallableSkillTarget,
   type ManagerRequirements,
@@ -530,7 +529,7 @@ const prepareCreateExtension: (
     request.type === "skill" ? yield* skillTargetLocations() : { installable: [], locations: [] };
   const projectionTargets: ReadonlyArray<JobStepArtifactTarget> = projected.locations.map(
     (target) => {
-      const agentIds = artifactTargetAgentIds(target.agentIds);
+      const agentIds = target.agentIds;
       return {
         path: path.relative(locationService.baseDir, path.join(target.targetDir, name)),
         change: "created" as const,
@@ -720,7 +719,7 @@ const prepareCreateExtension: (
                   { path: authoredPath, change },
                   { path: settingsPath, change },
                   ...locations.map((target) => {
-                    const agentIds = artifactTargetAgentIds(target.agentIds);
+                    const agentIds = target.agentIds;
                     return {
                       path: path.relative(
                         locationService.baseDir,

@@ -25,14 +25,15 @@ export type InstallableSkillTargetLocation = {
   readonly agentIds: ReadonlyArray<ConfigurableAgentId>;
 };
 
+/** Deduplicate configured agent IDs in the order their install targets first appear. */
 export const artifactAgentIdsFromTargets = (
   targets: ReadonlyArray<InstallableSkillTarget>,
 ): ReadonlyArray<string> => Array.dedupe(targets.map((target) => target.agentId));
 
-export const artifactTargetAgentIds = (
-  agentIds: ReadonlyArray<ConfigurableAgentId>,
-): ReadonlyArray<string> => agentIds;
-
+/**
+ * Group install targets by physical directory or fail with NativeLocationError if a referent
+ * cannot be resolved.
+ */
 export const groupInstallTargetsByDirectory = (
   targets: ReadonlyArray<InstallableSkillTarget>,
   workspaceRoot: string,
@@ -100,7 +101,7 @@ export const skillArtifactFromLocations = (args: {
     const artifactTargets = [
       ...(args.workspaceTargets ?? []),
       ...args.locations.map((location) => {
-        const agentIds = [...artifactTargetAgentIds(location.agentIds)];
+        const agentIds = [...location.agentIds];
         return {
           path: path.relative(
             args.workspaceRoot,
@@ -122,6 +123,10 @@ export const skillArtifactFromLocations = (args: {
     } satisfies JobStepArtifact;
   });
 
+/**
+ * Assemble an artifact for a sanitized skill name after resolving its install locations.
+ * Propagate location failures.
+ */
 export const skillArtifactFromTargets = (args: {
   readonly targets: ReadonlyArray<InstallableSkillTarget>;
   readonly workspaceRoot: string;

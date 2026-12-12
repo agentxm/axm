@@ -79,7 +79,6 @@ export { acceptedResolutionFor, InstallStateMissing } from "./accepted-resolutio
 // The artifact a skill materialization reports across its agent targets
 export {
   artifactAgentIdsFromTargets,
-  artifactTargetAgentIds,
   groupInstallTargetsByDirectory,
   skillArtifactFromTargets,
   skillArtifactFromLocations,

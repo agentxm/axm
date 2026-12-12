@@ -2,126 +2,107 @@
 type: Checklist
 title: HTTP API
 description: Evaluate whether one schema-first HTTP contract governs endpoints, validation, errors, middleware, documentation, and clients.
-tags: [effect, effect-v4, httpapi, server, schema, middleware, openapi]
+tags: [effect, effect-v4, httpapi, server, schema, middleware, openapi, http-api, contracts, endpoints, ndjson, sse, redaction]
 status: stable
 sources:
   - id: effect-httpapi
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/ai-docs/src/51_http-server/10_basics.ts
-    title: Effect 4.1.0 HttpApi basics
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/ai-docs/src/51_http-server/10_basics.ts
+    title: Effect 4.2.1 HttpApi basics
+  - id: applied-api
+    resource: https://github.com/anomalyco/opencode/blob/ea5c269094dd28e5269497f21c37d666747f0b41/packages/protocol/src/api.ts
+    title: opencode shared API definition at ea5c269 (Effect 4.1.0)
+  - id: effect-endpoint
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http-api/HttpApiEndpoint.ts
+    title: Effect 4.2.1 endpoint variants
+  - id: effect-httpapi-redaction-tests
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/httpapi/HttpApiClient.test.ts
+    title: Effect 4.2.1 payload encoding and client span tests
   - id: effect-httpapi-source
     resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http-api/HttpApi.ts
     title: Effect 4.2.1 HttpApi annotation contracts
-  - id: effect-httpapi-redaction-tests
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/httpapi/HttpApiClient.test.ts
-    title: Effect 4.2.1 API span redaction tests
-  - id: effect-http-body-limit-tests
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.4/packages/effect/test/http/HttpServerRequest.body.test.ts
-    title: Effect 4.1.4 buffered request body limit tests
-  - id: effect-httpapi-parse-options
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http-api/HttpApi.ts
-    title: Effect 4.2.1 HttpApi parse options
-  - id: effect-bodyless-tests
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/test/http/HttpServerResponse.test.ts
-    title: Effect 4.1.0 bodyless Web response tests
-  - id: effect-httprouter-serve
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http/HttpRouter.ts
-    title: Effect 4.2.1 HttpRouter.serve layer isolation
-  - id: effect-http-middleware
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/http/HttpMiddleware.ts
-    title: Effect 4.1.0 trusted proxy middleware
-  - id: effect-httpapi-streams
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/http-api/HttpApiSchema.ts
-    title: Effect 4.1.0 streaming payload contracts
-  - id: effect-httpapi-stream-tests
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/test/httpapi/HttpApiBuilder.test.ts
-    title: Effect 4.1.0 streaming upload regression tests
-  - id: effect-httpapi-client
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/http-api/HttpApiClient.ts
-    title: Effect 4.1.0 upgrade response contracts
+  - id: effect-httpapi-test
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/ai-docs/src/51_http-server/20_testing.ts
+    title: Effect 4.2.1 typed in-memory API testing
+  - id: effect-api-middleware
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http-api/HttpApiMiddleware.ts
+    title: Effect 4.2.1 middleware and Problem Details disclosure
   - id: effect-client-wrap
     resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http-api/HttpApiClientError.ts
     title: Effect 4.2.1 Serializable client failures
+  - id: effect-httpapi-streams
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http-api/HttpApiSchema.ts
+    title: Effect 4.2.1 streaming payload contracts
+  - id: effect-httpapi-stream-tests
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/httpapi/HttpApiBuilder.test.ts
+    title: Effect 4.2.1 endpoint registration and streaming tests
   - id: effect-router-tests
     resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/http/HttpRouter.test.ts
     title: Effect 4.2.1 Path redaction in server spans and logs
-generated: { by: codex/gpt-6, at: 2026-12-12T03:22:44Z }
+  - id: effect-httpapi-client
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http-api/HttpApiClient.ts
+    title: Effect 4.2.1 upgrade response contracts
+generated: { by: codex/gpt-6, at: 2026-12-12T13:59:07Z }
 ---
 
 # HTTP API
 
-- [ ] Define one shareable `HttpApi` contract separately from server
-  implementations and platform wiring; derive OpenAPI and typed clients from
-  that definition so changes remain checked end to end.
-- [ ] Give path, query, headers, request bodies, successful responses, and
-  expected error responses explicit schemas.
-- [ ] Set codec parse options such as excess-property policy once with
-  `HttpApi.ParseOptions` or a per-slot annotation at the API, group, or
-  endpoint; a slot annotation outranks `ParseOptions` at any level, a nearer
-  level replaces rather than merges, and strict policy rejects transport
-  headers unless `HeadersParseOptions` relaxes it.[^effect-httpapi-parse-options]
-- [ ] Keep domain decisions in handlers or services and transport-wide concerns
-  in middleware; apply forwarded metadata only through an explicit
-  `HttpMiddleware.xForwardedHeaders({ trustedProxies })` policy, tested against
-  untrusted peers and spoofed chains.[^effect-http-middleware]
-- [ ] Translate domain failures into declared HTTP errors without exposing
-  defects or internal details. For serializable client failures,
-  `HttpApiClientError.wrap` retains the kind and available status for
-  transport and decoding errors. Check all other errors separately because
-  they pass through unchanged.[^effect-client-wrap]
-- [ ] Declare streaming schemas, bound body reads, and verify cancellation. Test
-  `HttpIncomingMessage.MaxBodySize` on buffered request reads in the deployed
-  adapter; for NDJSON uploads set total and per-element byte limits and
-  distinguish malformed input (400) from oversized input
-  (413).[^effect-http-body-limit-tests][^effect-httpapi-streams][^effect-httpapi-stream-tests]
-- [ ] Test schema-backed `Redacted` fields and explicit `HttpApi.RedactedNames`
-  for nested queries, headers, and exact path parameter names. Inspect client
-  errors, spans on both sides, and server request logs. With `addHttpApi`, a
-  group's own annotation replaces the imported API's names. Check error text and
-  `user_agent.original`
-  separately.[^effect-httpapi-source][^effect-httpapi-redaction-tests][^effect-router-tests]
-- [ ] Keep unstable HTTP wiring at the edge. Verify `HttpRouter.serve` and
-  `toHttpEffect` isolate routes and middleware. Provide shared services outside
-  the private app. When mounting a bare `HttpApiBuilder.endpoint`, set
-  `redactedParams` on its route.[^effect-httprouter-serve]
-- [ ] Verify responses whose status forbids a body omit it and release unused
-  body resources, including statuses 204, 205, and 304.[^effect-bodyless-tests]
-- [ ] Test schema rejection, each declared response and error, middleware
-  behavior, generated-client compatibility, and handler interruption. For
-  endpoints allowing ordinary and upgraded responses, test both, narrow with
-  `HttpApiClient.isUpgraded`, and verify connection cleanup.[^effect-httpapi-client]
+- [ ] Share one `HttpApi` definition across handlers, generated clients and
+  OpenAPI. Keep platform wiring separate from the contract.[^effect-httpapi][^applied-api]
+- [ ] Give each method and path one endpoint. Model variants through query,
+  headers, payload and response schemas. If `HttpApiSchema.NoContent` is an
+  alternative payload, test both omitted and supplied bodies.[^effect-endpoint][^effect-httpapi-redaction-tests]
+- [ ] Check parse options before building handlers. A slot annotation outranks
+  `HttpApi.ParseOptions` at any level. For the same annotation, nearer settings
+  replace earlier ones. With strict excess-property checks, test real transport
+  headers and relax `HeadersParseOptions` where needed.[^effect-httpapi-source]
+- [ ] Apply `HttpApi.middleware` after adding the endpoints it must cover.
+  Endpoints added later do not inherit it. Test both accepted and rejected
+  requests with the declared client middleware.[^effect-httpapi-source][^effect-httpapi-test]
+- [ ] Map domain failures to declared HTTP errors. Inspect what request decoding
+  and response encoding failures reveal, especially with Problem Details
+  `includeDetails` enabled.[^effect-api-middleware]
+- [ ] Check which errors cross a serialization boundary. `HttpApiClientError.wrap`
+  retains the kind and available status for `HttpClientError` and
+  `SchemaError`. Other failures pass through unchanged.[^effect-client-wrap]
+- [ ] Bound streaming uploads with `maxBytes` and NDJSON lines with
+  `maxElementBytes`. Buffered body limits do not bound these streams.
+  Test malformed input (400), oversized input (413) and the effects of
+  accepting earlier lines before a later failure.[^effect-httpapi-streams][^effect-httpapi-stream-tests]
+- [ ] Test `Redacted` fields and `HttpApi.RedactedNames` for nested queries,
+  headers and exact path parameter names. Inspect client errors, spans and
+  server logs, including unfiltered error text and `user_agent.original`.
+  With `addHttpApi`, a group's own annotation replaces the imported API's
+  names.[^effect-httpapi-source][^effect-httpapi-redaction-tests][^effect-router-tests]
+- [ ] Test the client against every response variant and failure. Verify
+  mid-stream failure handling for SSE and NDJSON. A cleanly truncated NDJSON
+  body ending at a line boundary can look complete.[^effect-httpapi-test][^effect-httpapi-streams]
+- [ ] For endpoints offering an upgrade, test the ordinary response as well.
+  Narrow with `HttpApiClient.isUpgraded` and verify [connection cleanup](sockets.md).[^effect-httpapi-client]
 
-## Resources
+See [HTTP server lifetimes](http-server.md) for body limits, middleware and request
+lifetimes. When mounting a bare `HttpApiBuilder.endpoint`, set `redactedParams`
+on the route for sensitive path values.[^effect-httpapi-source]
 
-- [Serializable client failures](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http-api/HttpApiClientError.ts)
-- [Path redaction in server spans and logs](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/http/HttpRouter.test.ts)
-- [API span redaction, annotation composition, and disclosure limits](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http-api/HttpApi.ts)
-- [Buffered body limits in Bun, Deno, and client-request adapters](https://github.com/Effect-TS/effect/commit/088510fc334364ffc46c6c7b21bc950b31b73cd1)
-- [Optional Problem Details middleware and disclosure settings](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/http-api/HttpApiMiddleware.ts)
+[^effect-httpapi]: [Effect 4.2.1 HttpApi basics](https://github.com/Effect-TS/effect/blob/effect%404.2.1/ai-docs/src/51_http-server/10_basics.ts).
 
-- [Optional Problem Details error contracts (application chooses the representation)](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/http-api/HttpApiError.ts)
+[^applied-api]: [opencode shared API definition at ea5c269 (Effect 4.1.0)](https://github.com/anomalyco/opencode/blob/ea5c269094dd28e5269497f21c37d666747f0b41/packages/protocol/src/api.ts).
 
-- [HttpApi basics](https://github.com/Effect-TS/effect/blob/effect%404.1.0/ai-docs/src/51_http-server/10_basics.ts)
-- [HttpApi source](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http-api/HttpApi.ts)
-- [HttpApi test support](https://github.com/Effect-TS/effect/blob/effect%404.1.0/ai-docs/src/51_http-server/20_testing.ts)
-- [HttpApi parse options](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http-api/HttpApi.ts)
-- [Bodyless Web response tests](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/test/http/HttpServerResponse.test.ts)
-- [HttpRouter.serve layer isolation](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http/HttpRouter.ts)
+[^effect-endpoint]: [Effect 4.2.1 endpoint variants](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http-api/HttpApiEndpoint.ts).
 
-[^effect-httpapi-source]: Effect HttpApi annotation contracts.
-[^effect-httpapi-redaction-tests]: Effect API span redaction tests.
-[^effect-http-body-limit-tests]: Effect buffered request body limit tests.
-[^effect-httpapi-parse-options]: Effect HttpApi parse options.
-[^effect-bodyless-tests]: Effect bodyless Web response tests.
-[^effect-httprouter-serve]: Effect HttpRouter.serve layer isolation.
+[^effect-httpapi-redaction-tests]: [Effect 4.2.1 payload encoding and client span tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/httpapi/HttpApiClient.test.ts).
 
-[^effect-http-middleware]: [Effect trusted proxy middleware](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/http/HttpMiddleware.ts).
+[^effect-httpapi-source]: [Effect 4.2.1 HttpApi annotation contracts](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http-api/HttpApi.ts).
 
-[^effect-httpapi-streams]: [Effect streaming payload contracts](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/http-api/HttpApiSchema.ts).
+[^effect-httpapi-test]: [Effect 4.2.1 typed in-memory API testing](https://github.com/Effect-TS/effect/blob/effect%404.2.1/ai-docs/src/51_http-server/20_testing.ts).
 
-[^effect-httpapi-stream-tests]: [Effect streaming upload regression tests](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/test/httpapi/HttpApiBuilder.test.ts).
+[^effect-api-middleware]: [Effect 4.2.1 middleware and Problem Details disclosure](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http-api/HttpApiMiddleware.ts).
 
-[^effect-httpapi-client]: [Effect upgrade response contracts](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/http-api/HttpApiClient.ts).
+[^effect-client-wrap]: [Effect 4.2.1 Serializable client failures](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http-api/HttpApiClientError.ts).
 
-[^effect-client-wrap]: Effect 4.2.1 Serializable client failures.
+[^effect-httpapi-streams]: [Effect 4.2.1 streaming payload contracts](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http-api/HttpApiSchema.ts).
 
-[^effect-router-tests]: Effect 4.2.1 Path redaction in server spans and logs.
+[^effect-httpapi-stream-tests]: [Effect 4.2.1 endpoint registration and streaming tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/httpapi/HttpApiBuilder.test.ts).
+
+[^effect-router-tests]: [Effect 4.2.1 Path redaction in server spans and logs](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/http/HttpRouter.test.ts).
+
+[^effect-httpapi-client]: [Effect 4.2.1 upgrade response contracts](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/http-api/HttpApiClient.ts).

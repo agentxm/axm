@@ -1,5 +1,79 @@
 # Directory Update Log
 
+## 2026-12-12
+
+* **Baseline (4.3.0)**. Rechecked all 258 previous items across 29 topics
+  against [Effect 4.2.1](https://github.com/Effect-TS/effect/tree/97bb35b0d030a3423dd7ddb3517adfe7a1e4592b)
+  and applied practice. Reviewed exports, implementations, regression and
+  type tests, AI examples, migration notes, release history and companion
+  packages. The 38 topics now contain 317 checks with linked source notes.
+  The bundle and pack still target `>=4.2.1 <5.0.0`. All 29 recommended
+  companions publish 4.2.1 with an Effect peer of `^4.2.1`. Added the
+  Cloudflare platform package, five language model providers and three atom
+  bindings. Pack 4.3.0 requires knowledge 4.3.0 or later in 4.x. The
+  TypeScript adoption rule remains at 4.0.1.
+* **Unreleased work**. Inspected [53 commits after the release](https://github.com/Effect-TS/effect/compare/97bb35b0d030a3423dd7ddb3517adfe7a1e4592b...7e44af16a18e3cf107b567ccf0849d54f75493b9).
+  Recheck CLI parse exit codes, oversized RPC messages, legacy MCP transport,
+  single-schema HTTP payload errors, entity transaction recovery, sparse array
+  equality and schema property collisions before relying on those changes.
+  The checklists use released behavior.
+* **Data and runtime**. Separated omitted values from explicit `undefined`,
+  schema construction from decoding, and typed failures from mixed causes.
+  Qualified equality, clock, optic and configuration choices. Clarified layer
+  acquisition, borrower lifetimes, batch context, retry budgets, transaction
+  re-execution, worker ownership and shutdown. Moved repeated source lists
+  into linked notes beside the checks they support.
+* **Integrations**. Rechecked CLI help and exit behavior, child pipes, file
+  decoding, skill registration, MCP versions, Workers bindings, rate limits,
+  SQL batches and migration recovery. [HTTP server lifetimes](http-server.md)
+  covers middleware and cleanup after a disconnect, which can fail even
+  when the endpoint [contract](http-api.md) is correct.
+* **Delivery**. [Socket connections](sockets.md) covers reconnects and unread
+  frames. [RPC contracts and delivery](rpc.md) covers middleware order,
+  acknowledgement and cancellation independently of transport.
+  [Cluster entities](cluster-entities.md) addresses losing activation state
+  or replaying a request when ownership moves.
+* **Recovery**. [Persisted queues](persisted-queues.md) separates duplicate
+  offers from repeated processing after worker loss. The released
+  `DurableQueue` implementation and Cloudflare lease tests exercise that
+  boundary. [Durable workflows](durable-workflows.md) covers a different
+  risk, repeating external work when a suspended activity resumes.
+* **State and tools**. [Key-value storage](key-value-storage.md) checks
+  whether old records decode and expiration works on the backing store.
+  [Atoms and invalidation](reactivity.md) covers stale subscriptions and
+  hydration races. [Language models and tools](language-models.md) addresses
+  provider schema limits, duplicate execution and incomplete streams.
+* **Applied references**. [AXM](https://github.com/agentxm/axm/tree/3ba57263142437b7046ef2c27ed0663a23fe31c3)
+  (4.2.1 catalog) supplied service, configuration, CLI, module and test
+  cases. [opencode](https://github.com/anomalyco/opencode/tree/ea5c269094dd28e5269497f21c37d666747f0b41)
+  (4.1.0 catalog) supplied embedded servers, IPC, sockets and concurrency.
+  [Alchemy](https://github.com/alchemy-run/alchemy/tree/7a86cceafbaecf9837326e7d4c06f10772e851fc)
+  (`~4.2.0` catalog, 4.2.0 override) supplied Worker, persistence and model
+  adapters. [LiveStore](https://github.com/livestorejs/livestore/tree/b7e3d4a777128e8720f1a128b5ee5c41d1c16285)
+  (4.1.4 catalog) illustrated worker ownership.
+  [effect-local](https://github.com/lucas-barake/effect-local/tree/4ad70672bb7e4d5199546b4f33845d3d5e8cca23)
+  (4.0.0 development, `~4.0.0` peer) supplied replica, workflow and RPC
+  examples. [dfx](https://github.com/tim-smart/dfx/tree/309ef0887a59214aef1d5478a179bbcf84447c0b)
+  (`^4.1.0` development, `^4.0.0` peer) illustrated reconnect and shard
+  identity. Older consumers illustrate decisions. Released source determines
+  current API behavior.
+* **Scope**. Compared core and subpath exports with usage in those projects.
+  Experimental UI hosts and rendering currently have mostly fixtures and
+  framework-specific examples in this sample. Revisit them separately from
+  reusable atom state. The sample did not establish recurring use of
+  `effect/chat` platform capabilities, event journal replay, experimental
+  protobuf descriptors or generated GraphQL operations. Keep protocol-specific
+  checks open for such evidence. Worker transfer, SQL migration, parsing and
+  retry decisions fit existing topics. Deployment policy, project layout,
+  provider selection and domain-specific formats remain application choices.
+* **Verification**. Ran 1,474 tests from 35 upstream files with the released
+  npm packages and strict TypeScript and Node probes, including SQLite,
+  HTTP, MCP, queue redelivery, workflow identity and RPC middleware order.
+  Tried design, review, maintenance and implementation requests in isolated
+  local installs. Adjusted search terms after missed lookups for idempotency,
+  cancellation and scheduled retries. The trials did not measure field
+  effectiveness or exercise production deployments.
+
 ## 2026-12-11
 
 * **Baseline (4.2.0)**. Reviewed the [changes from 4.1.5 through 4.2.1](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/CHANGELOG.md#421)

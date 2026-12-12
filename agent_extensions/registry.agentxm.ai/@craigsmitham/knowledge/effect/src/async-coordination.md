@@ -2,66 +2,83 @@
 type: Checklist
 title: Async coordination
 description: Evaluate whether the coordination primitive matches the state, signaling, backpressure, exclusivity, and atomicity required.
-tags: [effect, effect-v4, deferred, queue, pubsub, ref, semaphore, stm]
+tags: [effect, effect-v4, deferred, latch, queue, pubsub, ref, synchronizedref, semaphore, txref, stm, shared-memory, shutdown]
 status: stable
 sources:
-  - id: effect-deferred
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Deferred.ts
-    title: Effect 4.1.0 Deferred source
-  - id: effect-queue
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Queue.ts
-    title: Effect 4.1.0 Queue source
-  - id: effect-semaphore
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Semaphore.ts
-    title: Effect 4.1.0 Semaphore source
-  - id: applied-opencode-coordination
-    resource: https://github.com/anomalyco/opencode/blob/432d870b02683d2e40e895ddc70d437189b25276/packages/core/test/effect/keyed-mutex.test.ts
-    title: opencode keyed mutex synchronization tests at 432d870 (Effect 4.0.1)
-  - id: effect-shared
+  - id: deferred
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Deferred.ts
+    title: Effect 4.2.1 one-shot coordination
+  - id: latch
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Latch.ts
+    title: Effect 4.2.1 reusable gates
+  - id: queue
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Queue.ts
+    title: Effect 4.2.1 queue offers and termination
+  - id: pubsub
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/PubSub.ts
+    title: Effect 4.2.1 broadcast and replay
+  - id: semaphore
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Semaphore.ts
+    title: Effect 4.2.1 scoped permit acquisition
+  - id: ref
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Ref.ts
+    title: Effect 4.2.1 atomic updates
+  - id: synchronized
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/SynchronizedRef.ts
+    title: Effect 4.2.1 serialized updates
+  - id: tx
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/TxRef.ts
+    title: Effect 4.2.1 transaction journal and retries
+  - id: mutex
+    resource: https://github.com/anomalyco/opencode/blob/ea5c269094dd28e5269497f21c37d666747f0b41/packages/core/test/effect/keyed-mutex.test.ts
+    title: opencode keyed mutex tests at ea5c269 (Effect 4.1.0)
+  - id: shared
     resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/workers/SharedMemory.ts
-    title: Effect 4.2.1 Shared memory constraints
-generated: { by: codex/gpt-6, at: 2026-12-12T03:23:31Z }
+    title: Effect 4.2.1 shared array constraints
+generated: { by: codex/gpt-6, at: 2026-12-12T13:59:13Z }
 ---
 
 # Async coordination
 
-- [ ] Match the primitive to the contract: one-shot result (`Deferred`), gate
-  (`Latch`), work handoff (`Queue`), broadcast (`PubSub`), state
-  (`Ref`), or admission control (`Semaphore`).
-- [ ] Choose bounded capacity and overflow behavior for queues and broadcasts
-  from the required backpressure and loss policy.
-- [ ] Scope subscriptions, permits, and waiters so interruption or shutdown
-  cannot leave them registered or held. Use `Semaphore.takeScoped` for a
-  scope-long lease and `withPermits` for a single effect; avoid an interruptible
-  gap between manual acquisition and registering release.[^effect-semaphore]
-- [ ] Define completion and shutdown semantics explicitly so producers and
-  consumers agree on end-of-input and failure.
-- [ ] Use atomic `Ref` operations instead of separate read/modify/write steps
-  when one state transition must not be lost.
-- [ ] Use `SynchronizedRef` for effectful serialized transitions and the
-  transactional `Tx*` family when several transactional values must change
-  atomically.
-- [ ] Avoid using mutable flags plus polling where a signal, stream of changes,
-  or blocking coordination primitive expresses the event directly.
-- [ ] Test contention, interruption while waiting, capacity pressure, shutdown,
-  and atomic invariants using explicit readiness/release signals; verify
-  same-key exclusion, distinct-key progress, and cleanup where applicable
-  without guessing timing.[^applied-opencode-coordination]
-- [ ] For worker payloads, choose copying, transferring ownership, or sharing
-  bytes. With `SharedMemory`, verify same-process threads, supported shared
-  arrays, and who synchronizes mutations while sender and workers retain
-  access.[^effect-shared]
+- [ ] Use a `Deferred` for a one-shot result or a `Latch` for a gate that can
+  reopen. Arrange for failure and cancellation to release waiters
+  too.[^deferred][^latch]
+- [ ] Choose a `Queue` when consumers compete for work or `PubSub` to broadcast
+  to subscribers. Scope subscriptions and decide whether late subscribers need
+  replay.[^queue][^pubsub]
+- [ ] Set capacity and overflow policy from the cost of waiting or losing data.
+  Test slow consumers. A synchronous offer cannot wait for space, so check its
+  return value when delivery matters.[^queue]
+- [ ] Distinguish graceful completion from immediate shutdown. `Queue.end` lets
+  consumers drain buffered values before `Cause.Done`. `Queue.shutdown`
+  discards buffered values. Verify how consumers observe producer
+  failure.[^queue]
+- [ ] Use `Semaphore.takeScoped` for a scope-long lease or `withPermits` for
+  one effect. Avoid an interruption gap between taking permits and registering
+  release.[^semaphore]
+- [ ] Make a pure state transition atomic with `Ref.modify` or `Ref.update`.
+  For a serialized effectful update, consider `SynchronizedRef`. Separate reads
+  and writes can lose a concurrent update.[^ref][^synchronized]
+- [ ] For atomic changes across transactional values, group the `Tx*`
+  operations inside one `Effect.tx`. Keep irreversible effects outside the
+  transaction because conflicts can rerun its body.[^tx]
+- [ ] Test contention, interrupted waits, shutdown and cleanup with explicit
+  readiness signals. For locks by key, verify that a waiting caller blocks only
+  on the intended key.[^mutex]
+- [ ] For worker payloads, choose between copying, transferring and sharing.
+  Unstable `SharedMemory` requires same-process threads. Check availability and
+  prevent conflicting writes with separate ranges or atomic
+  operations.[^shared]
 
-## Resources
+For work that must survive a restart, see [Persisted queues](persisted-queues.md).
 
-- [Shared memory constraints](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/workers/SharedMemory.ts)
-- [Deferred source](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Deferred.ts)
-- [Queue source](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Queue.ts)
-- [Semaphore source](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Semaphore.ts)
-- [Transactional modules](https://github.com/Effect-TS/effect/tree/effect%404.1.0/packages/effect/src)
-
-[^applied-opencode-coordination]: [opencode keyed mutex synchronization tests at 432d870 (Effect 4.0.1)](https://github.com/anomalyco/opencode/blob/432d870b02683d2e40e895ddc70d437189b25276/packages/core/test/effect/keyed-mutex.test.ts).
-
-[^effect-semaphore]: Effect semaphore acquisition and scoped release contracts.
-
-[^effect-shared]: Effect 4.2.1 Shared memory constraints.
+[^deferred]: [Effect 4.2.1 one-shot coordination](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Deferred.ts).
+[^latch]: [Effect 4.2.1 reusable gates](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Latch.ts).
+[^queue]: [Effect 4.2.1 queue offers and termination](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Queue.ts).
+[^pubsub]: [Effect 4.2.1 broadcast and replay](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/PubSub.ts).
+[^semaphore]: [Effect 4.2.1 scoped permit acquisition](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Semaphore.ts).
+[^ref]: [Effect 4.2.1 atomic updates](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Ref.ts).
+[^synchronized]: [Effect 4.2.1 serialized updates](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/SynchronizedRef.ts).
+[^tx]: [Effect 4.2.1 transaction journal and retries](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/TxRef.ts).
+[^mutex]: [opencode keyed mutex tests at ea5c269 (Effect 4.1.0)](https://github.com/anomalyco/opencode/blob/ea5c269094dd28e5269497f21c37d666747f0b41/packages/core/test/effect/keyed-mutex.test.ts).
+[^shared]: [Effect 4.2.1 shared array constraints](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/workers/SharedMemory.ts).

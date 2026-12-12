@@ -2,41 +2,48 @@
 type: Checklist
 title: Branded types
 description: Evaluate whether meaningful scalar identities and refinements prevent invalid substitution without weakening boundary validation.
-tags: [effect, effect-v4, brand, schema, nominal-types, refined-types]
+tags: [effect, effect-v4, brand, schema, nominal-types, refined-types, identity]
 status: stable
 sources:
+  - id: applied-paths
+    resource: https://github.com/agentxm/axm/blob/3ba57263142437b7046ef2c27ed0663a23fe31c3/packages/core/extension-model/src/unstable/path-types.ts
+    title: AXM at 3ba5726 (Effect 4.2.1) absolute and relative path schemas
   - id: effect-brand
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Brand.ts
-    title: Effect 4.1.0 Brand source
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Brand.ts
+    title: Effect 4.2.1 brand keys and constructors
   - id: effect-schema-brand
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Schema.ts
-    title: Effect 4.1.0 Schema brand support
-generated: { by: codex/gpt-6, at: 2026-10-29T19:51:52Z }
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Schema.ts
+    title: Effect 4.2.1 brand and fromBrand
+  - id: effect-brand-tests
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Brand.test.ts
+    title: Effect 4.2.1 nominal and checked construction tests
+generated: { by: codex/gpt-6, at: 2026-12-12T13:56:00Z }
 ---
 
 # Branded types
 
-- [ ] Brand scalars only where accidentally substituting the same underlying
-  TypeScript type would be a meaningful defect, such as mixing two IDs or units.
-- [ ] Choose nominal branding for identity alone and a refined schema when the
-  value must also satisfy runtime constraints.
-- [ ] Define one exported constructor or schema for each brand instead of
-  scattering assertions throughout the codebase.
-- [ ] Decode branded values at external boundaries; do not claim that an
-  unvalidated string or number already carries the brand.
-- [ ] Keep service and domain signatures branded long enough to prevent the
-  substitution the brand was introduced to stop.
-- [ ] Make representation changes explicit so mapping, serialization,
-  arithmetic, or rebuilding a schema from its representation or generated code
-  does not silently discard or invent a brand.[^effect-schema-brand]
-- [ ] Avoid brands that merely restate an existing distinct domain class or add
-  ceremony without ruling out a concrete invalid state.
-- [ ] Test rejection of invalid refined values and successful schema
-  encode/decode for values that cross a boundary.
+- [ ] Identify a concrete substitution that should fail to compile, such as
+  mixing absolute and relative paths. Reuse an existing distinct type when it
+  already prevents that mistake.[^applied-paths]
+- [ ] Use `Brand.nominal` or `Schema.brand` for type-level identity. Both leave
+  the runtime representation unchanged. Give different concepts distinct
+  brand keys even when their definitions live in separate modules.[^effect-brand][^effect-schema-brand]
+- [ ] Give each invariant one validating constructor or schema. Use
+  `Schema.fromBrand` to reuse a brand constructor's checks, or apply checks
+  before branding the schema.[^effect-schema-brand][^applied-paths]
+- [ ] [Decode external inputs](schema-boundaries.md) before treating them as
+  trusted. For checked brand constructors, use `.result` to handle invalid
+  values without throwing.[^effect-brand]
+- [ ] Preserve the brand through the service and domain signatures where
+  substitution would matter. Recheck constraints after arithmetic or
+  transformations that can invalidate them.
+- [ ] Restore the intended brand when rebuilding from a schema representation
+  or generated schema code. Those forms omit the brand.[^effect-schema-brand]
+- [ ] Use a negative type test for substitution, a runtime rejection case
+  for each refinement, and encode/decode tests for values crossing a
+  boundary.[^effect-brand-tests]
 
-## Resources
-
-- [Brand source](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Brand.ts)
-- [Schema brand support](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Schema.ts)
-
-[^effect-schema-brand]: Effect Schema brand support.
+[^applied-paths]: [AXM at 3ba5726 (Effect 4.2.1) absolute and relative path schemas](https://github.com/agentxm/axm/blob/3ba57263142437b7046ef2c27ed0663a23fe31c3/packages/core/extension-model/src/unstable/path-types.ts).
+[^effect-brand]: [Effect 4.2.1 brand keys and constructors](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Brand.ts).
+[^effect-schema-brand]: [Effect 4.2.1 brand and fromBrand](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Schema.ts).
+[^effect-brand-tests]: [Effect 4.2.1 nominal and checked construction tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Brand.test.ts).

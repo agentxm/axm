@@ -2,52 +2,59 @@
 type: Checklist
 title: Streams
 description: Evaluate whether a zero-to-many workflow has truthful production, backpressure, concurrency, lifetime, and consumption semantics.
-tags: [effect, effect-v4, stream, sink, backpressure, resource]
+tags: [effect, effect-v4, stream, callback, sink, queue, backpressure, resource, buffer, retry, ordering]
 status: stable
 sources:
-  - id: effect-streams
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/ai-docs/src/03_stream/20_consuming-streams.ts
-    title: Effect 4.1.0 stream consumption
-  - id: effect-stream-source
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Stream.ts
-    title: Effect 4.1.0 Stream source
-  - id: applied-livestore
-    resource: https://github.com/livestorejs/livestore/blob/c467b8439be89649e53c3ba76cca063537e030c2/packages/%40livestore/webmesh/src/worker/mod.ts
-    title: LiveStore callback stream at c467b84
-  - id: effect-stream-errors
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/test/Stream.test.ts
-    title: Effect 4.1.0 stream and sink error ownership tests
-generated: { by: codex/gpt-6, at: 2026-10-29T19:51:52Z }
+  - id: consume
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/ai-docs/src/03_stream/20_consuming-streams.ts
+    title: Effect 4.2.1 incremental stream consumption
+  - id: stream
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Stream.ts
+    title: Effect 4.2.1 callback, buffering, ordering and retry contracts
+  - id: worker
+    resource: https://github.com/livestorejs/livestore/blob/b7e3d4a777128e8720f1a128b5ee5c41d1c16285/packages/%40livestore/webmesh/src/worker/mod.ts
+    title: LiveStore long-lived callback stream at b7e3d4a (Effect 4.1.4)
+  - id: queue
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Queue.ts
+    title: Effect 4.2.1 blocking and synchronous offers
+  - id: tests
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Stream.test.ts
+    title: Effect 4.2.1 sink errors and producer cleanup tests
+generated: { by: codex/gpt-6, at: 2026-12-12T13:57:44Z }
 ---
 
 # Streams
 
-- [ ] Use a stream when an operation can emit zero to many values over time;
-  keep single-result operations as Effects.
-- [ ] Acquire producers, subscriptions, listeners, cursors, and connections in a
-  scope that remains open for the stream's lifetime.
-- [ ] Define end-of-stream, typed failure, interruption, and producer shutdown
-  behavior for every adapter.
-- [ ] Recover failures at their owning stage: sink error handlers do not catch
-  upstream stream failures; verify the final exit as well as sink cleanup,
-  which observes interruption on upstream failure.[^effect-stream-errors]
-- [ ] Choose buffer capacity and overflow behavior deliberately so backpressure
-  or data loss is never accidental.
-- [ ] Set effectful mapping and flattening concurrency from downstream capacity,
-  and preserve ordering only when required.
-- [ ] Retry only the stream segment that is safe to repeat, accounting for
-  duplicate or skipped elements at a resumed boundary.
-- [ ] Avoid terminal collection of unbounded or unexpectedly large streams; use
-  bounded takes, folds, sinks, or incremental consumers.
-- [ ] Test empty, finite, failing, interrupted, slow-consumer, and early-
-  termination cases, including release of the producer.
+- [ ] Use a stream when callers need incremental consumption, backpressure or
+  early termination. Use an Effect for a single result when those concerns do
+  not apply.[^consume]
+- [ ] Keep subscriptions, cursors and listeners in the stream's scope until
+  consumers finish. With `Stream.callback`, successful registration leaves the
+  queue open. Signal normal completion explicitly with `Queue.end` when the
+  producer is finite.[^stream][^worker]
+- [ ] Check delivery at the callback boundary. The default buffer is unbounded.
+  When bounding it, handle refused synchronous offers or use an effectful offer
+  that can wait for space.[^stream][^queue]
+- [ ] Choose overflow behavior and capacity units. `Stream.buffer` counts
+  elements and breaks up chunks, while `bufferArray` counts chunks. Dropping
+  and sliding strategies can lose data.[^stream]
+- [ ] Set concurrency from downstream capacity. Check `mapEffect` ordering with
+  and without `unordered`. Concurrent `flatMap` merges inner outputs as they
+  arrive.[^stream]
+- [ ] Recover failures at their owning stage. Upstream failures bypass sink
+  error handlers and can appear as interruption in sink cleanup. Check the
+  final stream exit too.[^tests]
+- [ ] Scope `Stream.retry` to repeat-safe work. It restarts acquisition and
+  resets its schedule after new output, so repeated partial successes can
+  exceed an intended total retry limit. Test duplicate and skipped
+  elements.[^stream]
+- [ ] Bound terminal collection. For large or unbounded inputs use an
+  incremental sink, a fold with bounded state or a bounded take. Test empty
+  input, slow consumption, failure and early exit, including producer
+  cleanup.[^consume][^tests]
 
-## Resources
-
-- [Streaming CSV and schema adapters (unstable, when CSV is the chosen format)](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/encoding/Csv.ts)
-
-- [Stream consumption](https://github.com/Effect-TS/effect/blob/effect%404.1.0/ai-docs/src/03_stream/20_consuming-streams.ts)
-- [Stream source](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Stream.ts)
-- [Applied callback stream in LiveStore](https://github.com/livestorejs/livestore/blob/c467b8439be89649e53c3ba76cca063537e030c2/packages/%40livestore/webmesh/src/worker/mod.ts)
-
-[^effect-stream-errors]: [Effect stream and sink error ownership tests](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/test/Stream.test.ts).
+[^consume]: [Effect 4.2.1 incremental stream consumption](https://github.com/Effect-TS/effect/blob/effect%404.2.1/ai-docs/src/03_stream/20_consuming-streams.ts).
+[^stream]: [Effect 4.2.1 callback, buffering, ordering and retry contracts](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Stream.ts).
+[^worker]: [LiveStore long-lived callback stream at b7e3d4a (Effect 4.1.4)](https://github.com/livestorejs/livestore/blob/b7e3d4a777128e8720f1a128b5ee5c41d1c16285/packages/%40livestore/webmesh/src/worker/mod.ts).
+[^queue]: [Effect 4.2.1 blocking and synchronous offers](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Queue.ts).
+[^tests]: [Effect 4.2.1 sink errors and producer cleanup tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Stream.test.ts).

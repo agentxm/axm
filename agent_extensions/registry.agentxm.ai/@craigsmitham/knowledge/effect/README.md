@@ -1,34 +1,37 @@
 # Effect v4 checklists
 
-These 29 design and review checklists cover TypeScript targeting Effect 4.2.1
-or later in the 4.x line. Install the standalone bundle in the workspace
-where you want to consult them.
+Use these 38 checklists to design, implement, maintain or review TypeScript
+with Effect 4.2.1 or later in the 4.x line. Installing this bundle alone
+leaves the workspace’s TypeScript adoption policy unchanged.
 
 ```sh
 axm install @craigsmitham/knowledge/effect
 ```
 
-If AXM prompts for project setup, select the agents that should discover the
-bundle and enable instruction syncing to give them its lookup route. For
-command-line lookup alone, you can leave the agent selection empty.
+For discovery through an agent’s instructions, select the agent and enable
+instruction syncing during project setup. For command-line lookup alone,
+you can leave the agent selection empty.
 
-When reviewing a connection that must close even if a fiber is interrupted,
-open the resource safety checklist. Use it to identify who owns the
-connection and how its finalizer runs.
+## Try a review
+
+A connection sometimes stays open after a request is interrupted. Find who
+owns the connection and check whether its finalizer runs on interruption.
 
 ```sh
 axm knowledge concepts get '@craigsmitham/knowledge/effect#resource-safety'
 ```
 
-When designing a reusable domain module, start with
-[Module APIs and exports](src/module-apis.md). Check the supported imports
-and the types callers infer in direct and piped calls.
+If a background job runs twice, search by the symptom.
 
-For a command that launches a program, review [CLI](src/cli.md) for parsing
-and output, then [Child processes](src/child-processes.md) for termination
-and pipe handling. For a skill served over MCP, pair [Agent Skills](src/agent-skills.md)
-with [MCP servers](src/mcp-servers.md).
+```sh
+axm knowledge concepts query redelivery
+```
 
-Browse the [bundle index](src/index.md) for other topics. The
-[Effect pack](https://github.com/craigsmitham/agent-extensions/tree/main/packs/effect)
-adds a workspace rule requiring Effect v4 for TypeScript applications and scripts.
+Start with [Persisted queues](src/persisted-queues.md) for the gap between a
+write and its acknowledgement. Use [Durable workflows](src/durable-workflows.md)
+when the write runs again as a suspended activity resumes.
+
+Browse the [index](src/index.md) for the other topics and the
+[review history](src/log.md) for the exact versions and source revisions.
+The [Effect pack](https://github.com/craigsmitham/agent-extensions/tree/main/packs/effect)
+adds the workspace rule for incremental Effect adoption across TypeScript.

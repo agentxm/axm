@@ -2,56 +2,65 @@
 type: Checklist
 title: Error modeling
 description: Evaluate whether expected failures, defects, interruption, recovery, and retry remain distinct and truthful.
-tags: [effect, effect-v4, errors, cause, defects, interruption, retry]
+tags: [effect, effect-v4, errors, cause, defects, interruption, retry, result, catchreason]
 status: stable
 sources:
-  - id: effect-errors
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/ai-docs/src/01_effect/04_errors/01_error-handling.ts
-    title: Effect 4.1.0 error handling basics
-  - id: effect-cause
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Cause.ts
-    title: Effect 4.1.0 Cause source
-  - id: effect-mixed-causes
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/test/Effect.test.ts
-    title: Effect 4.1.0 mixed-cause recovery tests
   - id: effect-missing
     resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Context.test.ts
-    title: Effect 4.2.1 Missing service defect tests
-generated: { by: codex/gpt-6, at: 2026-12-12T03:23:31Z }
+    title: Effect 4.2.1 missing service defect tests
+  - id: effect-errors
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/ai-docs/src/01_effect/04_errors/01_error-handling.ts
+    title: Effect 4.2.1 tagged error examples
+  - id: effect-handling
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Effect.ts
+    title: Effect 4.2.1 catchReason, catchTag, and result
+  - id: applied-recovery
+    resource: https://github.com/alchemy-run/alchemy/blob/7a86cceafbaecf9837326e7d4c06f10772e851fc/packages/alchemy/src/Command/Build.ts
+    title: Alchemy at 7a86cce (Effect 4.2.0) selective recovery for missing build output
+  - id: effect-yield
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/migration/yieldable.md
+    title: Effect 4.2.1 conversion from Result
+  - id: effect-cause
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Cause.ts
+    title: Effect 4.2.1 failure reasons
+  - id: effect-mixed-causes
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Effect.test.ts
+    title: Effect 4.2.1 typed recovery with mixed causes
+generated: { by: codex/gpt-6, at: 2026-12-12T13:54:51Z }
 ---
 
 # Error modeling
 
-- [ ] Keep expected failure in the typed error channel, programmer or invariant
-  defects in the defect channel, and cancellation as interruption. Identify
-  missing-service defects with `Context.isServiceNotFoundError` and read the
-  service key without parsing message text.[^effect-missing]
-- [ ] Give expected errors stable tags and the structured context a caller needs
-  to decide, recover, report, or translate.
-- [ ] Capture thrown or rejected `unknown` once at the foreign boundary and map
-  it into an owned error rather than leaking `unknown` through the application.
-- [ ] Recover by the narrowest relevant tag or reason; do not erase unrelated
-  failures with a broad catch-all fallback.
-- [ ] Translate infrastructure failures into domain or protocol errors at the
-  boundary that owns that vocabulary, preserving useful causes where safe.
-- [ ] Retry only failures known to be transient, only when repeating the
-  operation is safe, and with an explicit bound and schedule.
-- [ ] Use `Result` when success-or-expected-failure is intentionally data
-  (such as per-item outcomes), not as a hidden replacement for Effect's error
-  channel.
-- [ ] Test expected failure, defect, and interruption behavior separately,
-  including which failures are recovered, retried, or allowed to propagate.
-- [ ] Test mixed causes too: typed recovery skips causes containing defects,
-  while a typed failure plus interruption can still enter recovery. Check
-  whether recovery or retry discards interruption and whether finalizer defects
-  remain observable.[^effect-mixed-causes]
+- [ ] Distinguish expected failures in `E`, invariant violations as defects,
+  and cancellation as interruption. For a missing service defect, use
+  `Context.isServiceNotFoundError` and read its `key`.[^effect-missing]
+- [ ] Give expected errors stable tags and the context a caller needs to
+  decide, recover, or report. When the error crosses a wire, check the
+  [schema contract](schema-boundaries.md).[^effect-errors]
+- [ ] Translate [foreign failures](wrapping.md) and infrastructure errors at
+  the boundary that owns the domain or protocol vocabulary. Retain useful
+  causes without exposing sensitive inputs.
+- [ ] Match the narrowest relevant failure. Use `Effect.catchTag` for a
+  tagged error and `Effect.catchReason` for a specific nested reason. Check
+  which other failures must propagate.[^effect-handling][^applied-recovery]
+- [ ] Use `Effect.result` when typed outcomes should become data, such as
+  per-item results. Convert a `Result` with `Effect.fromResult` before
+  yielding it in `Effect.gen`.[^effect-handling][^effect-yield]
+- [ ] Classify which failures are transient and safe to repeat. Check the
+  [retry policy](iteration.md) against that classification and verify the
+  outcome after exhaustion.
+- [ ] When reporting or propagating a full cause, account for all entries in
+  its flat `reasons` array. Multiple failures can arise from a failing
+  operation and its finalizer.[^effect-cause]
+- [ ] Test failure, defect, and interruption separately and in combination.
+  In 4.2.1 a defect prevents typed recovery and can turn accompanying
+  failures into defects. A failure alongside interruption can still enter
+  recovery. Verify what survives a retry or fallback.[^effect-mixed-causes]
 
-## Resources
-
-- [Missing service defect tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Context.test.ts)
-- [Error handling basics](https://github.com/Effect-TS/effect/blob/effect%404.1.0/ai-docs/src/01_effect/04_errors/01_error-handling.ts)
-- [Cause source](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Cause.ts)
-
-[^effect-mixed-causes]: [Effect mixed-cause recovery tests](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/test/Effect.test.ts).
-
-[^effect-missing]: Effect 4.2.1 Missing service defect tests.
+[^effect-missing]: [Effect 4.2.1 missing service defect tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Context.test.ts).
+[^effect-errors]: [Effect 4.2.1 tagged error examples](https://github.com/Effect-TS/effect/blob/effect%404.2.1/ai-docs/src/01_effect/04_errors/01_error-handling.ts).
+[^effect-handling]: [Effect 4.2.1 catchReason, catchTag, and result](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Effect.ts).
+[^applied-recovery]: [Alchemy at 7a86cce (Effect 4.2.0) selective recovery for missing build output](https://github.com/alchemy-run/alchemy/blob/7a86cceafbaecf9837326e7d4c06f10772e851fc/packages/alchemy/src/Command/Build.ts).
+[^effect-yield]: [Effect 4.2.1 conversion from Result](https://github.com/Effect-TS/effect/blob/effect%404.2.1/migration/yieldable.md).
+[^effect-cause]: [Effect 4.2.1 failure reasons](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Cause.ts).
+[^effect-mixed-causes]: [Effect 4.2.1 typed recovery with mixed causes](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Effect.test.ts).

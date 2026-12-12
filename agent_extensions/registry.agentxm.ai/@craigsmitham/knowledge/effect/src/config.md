@@ -2,64 +2,58 @@
 type: Checklist
 title: Config
 description: Evaluate whether configuration is typed, validated, secret-safe, centralized, and replaceable in tests.
-tags: [effect, effect-v4, config, environment, validation, redacted, secrets]
+tags: [effect, effect-v4, config, environment, validation, redacted, secrets, configprovider, fallback]
 status: stable
 sources:
-  - id: effect-config
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Config.ts
-    title: Effect 4.1.0 Config source
   - id: effect-provider
     resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/ConfigProvider.ts
-    title: Effect 4.2.1 ConfigProvider source
-  - id: applied-opencode
-    resource: https://github.com/anomalyco/opencode/blob/dc4449df0d52199704ea4989a5a993ebbc605612/packages/stats/server/src/server.ts
-    title: Historical opencode typed config at dc4449d (Effect 4.0.0-beta.83)
-  - id: applied-opencode-version
-    resource: https://github.com/anomalyco/opencode/blob/dc4449df0d52199704ea4989a5a993ebbc605612/package.json
-    title: opencode Effect beta.83 catalog at dc4449d
+    title: Effect 4.2.1 default provider, paths, and fallback
+  - id: effect-config
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Config.ts
+    title: Effect 4.2.1 validation, defaults, records, and redaction
+  - id: applied-config
+    resource: https://github.com/agentxm/axm/blob/3ba57263142437b7046ef2c27ed0663a23fe31c3/packages/core/extension-kinds/src/skills/lifecycle/adapters/installation.test.ts
+    title: AXM at 3ba5726 (Effect 4.2.1) source failure during release age evaluation
   - id: effect-env
     resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/ConfigProvider.test.ts
-    title: Effect 4.2.1 Environment snapshot tests
-generated: { by: codex/gpt-6, at: 2026-12-12T03:22:44Z }
+    title: Effect 4.2.1 snapshot and empty input tests
+  - id: effect-tests
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Config.test.ts
+    title: Effect 4.2.1 configuration failure and fallback tests
+generated: { by: codex/gpt-6, at: 2026-12-12T13:56:00Z }
 ---
 
 # Config
 
-- [ ] Read environment variables, files, flags, or remote configuration through
-  an explicit `ConfigProvider`, not directly throughout application logic.
-- [ ] Describe configuration with typed `Config` values and validate ranges,
-  formats, non-emptiness, and cross-field invariants before starting work.
-- [ ] Apply defaults only when absence is genuinely supported product or
-  operational policy; keep required values required.
-- [ ] Represent credentials and secrets as `Redacted` and unwrap them only at
-  the adapter that must hand them to a foreign API.
-- [ ] Related settings use one documented prefix and nesting scheme, with
-  consistent fallback behavior across environments.
-- [ ] Load configuration once at the composition boundary when repeated reads
-  could disagree or make startup failure non-deterministic.
-  `ConfigProvider.fromEnv()` snapshots on first lookup. Use
-  `ConfigProvider.fromEnvRecord({ ...process.env })` to choose the capture
-  time.[^effect-env]
-- [ ] Keep configuration errors distinct from later domain and infrastructure
-  failures so startup diagnostics remain actionable.
-- [ ] Test with a controlled provider, covering missing, malformed, defaulted,
-  secret, and valid configurations without mutating process-global state;
-  for string-backed `Config.Record`, test whitespace and empty values against
-  the chosen `trim` and `keepEmptyValues` options.[^effect-config]
+- [ ] Identify the source of each setting and centralize its lookup. Effect
+  provides an environment-backed `ConfigProvider` by default. Supply another
+  provider when the source or test requires it.[^effect-provider]
+- [ ] Validate typed `Config` values before the work that depends on them.
+  Check ranges, non-emptiness, formats, and cross-field constraints.[^effect-config]
+- [ ] Decide where absence allows a default. A `Config.withDefault` around
+  `Config.all` can replace the entire group when one required field is absent.
+  Default individual fields to retain supplied siblings. Malformed input
+  and provider failures still propagate.[^effect-config]
+- [ ] Check fallback precedence across prefixes and nested paths.
+  `ConfigProvider.orElse` falls back on missing paths. `Config.orElse`
+  can also recover malformed data or a source failure. Keep unintended
+  failures visible in startup diagnostics.[^effect-provider][^effect-config][^applied-config]
+- [ ] Use `Config.Redacted` for secret strings. Unwrap only where the consuming
+  API needs the value and check that error messages and logs never include
+  the unwrapped input.[^effect-config]
+- [ ] Choose when settings become fixed. `ConfigProvider.fromEnv()` snapshots
+  the environment at first lookup. For an earlier capture, use
+  `ConfigProvider.fromEnvRecord({ ...process.env })`.[^effect-env]
+- [ ] Check empty input separately from malformed input. The environment
+  provider treats empty strings as missing unless `preserveEmptyStrings`
+  is enabled. For string-backed `Config.Record`, also check `trim` and
+  `keepEmptyValues`.[^effect-env][^effect-config]
+- [ ] Use a controlled provider to test valid, missing, malformed, defaulted,
+  and secret values. Simulate an unavailable source and verify that the
+  application follows the intended failure policy.[^effect-tests][^applied-config]
 
-## Resources
-
-- [Environment snapshot tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/ConfigProvider.test.ts)
-- [Config source](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/Config.ts)
-- [ConfigProvider source](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/ConfigProvider.ts)
-- [Historical typed config in opencode (Effect beta.83)](https://github.com/anomalyco/opencode/blob/dc4449df0d52199704ea4989a5a993ebbc605612/packages/stats/server/src/server.ts) —
-  conceptual configuration evidence only. Its `Config.number`, `Config.string`,
-  and `effect/unstable/http` import predate released v4; use the current Config
-  sources above for APIs.[^applied-opencode-version]
-- [Byte-size parsing](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/ByteSize.ts)
-
-[^applied-opencode-version]: opencode Effect beta.83 catalog at dc4449d.
-
-[^effect-config]: Effect Config.Record parsing options.
-
-[^effect-env]: Effect 4.2.1 Environment snapshot tests.
+[^effect-provider]: [Effect 4.2.1 default provider, paths, and fallback](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/ConfigProvider.ts).
+[^effect-config]: [Effect 4.2.1 validation, defaults, records, and redaction](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Config.ts).
+[^applied-config]: [AXM at 3ba5726 (Effect 4.2.1) source failure during release age evaluation](https://github.com/agentxm/axm/blob/3ba57263142437b7046ef2c27ed0663a23fe31c3/packages/core/extension-kinds/src/skills/lifecycle/adapters/installation.test.ts).
+[^effect-env]: [Effect 4.2.1 snapshot and empty input tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/ConfigProvider.test.ts).
+[^effect-tests]: [Effect 4.2.1 configuration failure and fallback tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Config.test.ts).

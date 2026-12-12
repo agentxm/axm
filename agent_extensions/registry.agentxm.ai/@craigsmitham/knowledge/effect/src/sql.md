@@ -2,107 +2,129 @@
 type: Checklist
 title: SQL
 description: Evaluate whether database access has explicit client, schema, statement, transaction, retry, telemetry, and testing boundaries.
-tags: [effect, effect-v4, sql, transaction, schema, repository, database]
+tags: [effect, effect-v4, sql, transaction, schema, repository, database, sqlclient, migrations, savepoints, batch, aftercommit, sqlite, postgres]
 status: stable
 sources:
   - id: effect-sql
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/ai-docs/src/40_sql/10_basics.ts
-    title: Effect 4.1.0 SQL basics
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/ai-docs/src/40_sql/10_basics.ts
+    title: Effect 4.2.1 SQL basics
+  - id: effect-sql-service-tests
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/sql/pg/typetest/PgClient.tst.ts
+    title: Effect 4.2.1 driver-specific service requirement tests
+  - id: effect-pg-client
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/sql/pg/src/PgClient.ts
+    title: Effect 4.2.1 native PostgreSQL client
+  - id: effect-sql-statement
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/sql/Statement.ts
+    title: Effect 4.2.1 statement input contracts
+  - id: effect-sql-schema
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/sql/SqlSchema.ts
+    title: Effect 4.2.1 SQL request encoding and row cardinality
+  - id: effect-pg-types
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/sql/pg/src/PgTypes.ts
+    title: Effect 4.2.1 PostgreSQL binary codecs
+  - id: effect-sql-error
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/sql/SqlError.ts
+    title: Effect 4.2.1 SqlError source
+  - id: applied-data
+    resource: https://github.com/anomalyco/opencode/blob/ea5c269094dd28e5269497f21c37d666747f0b41/packages/core/test/sqlite-node.test.ts
+    title: opencode SQLite client and constraint tests at ea5c269 (Effect 4.1.0)
   - id: effect-sql-client
     resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/sql/SqlClient.ts
     title: Effect 4.2.1 SqlClient lifetime and service contracts
-  - id: effect-sql-service-tests
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.4/packages/sql/pg/typetest/PgClient.tst.ts
-    title: Effect 4.1.4 driver-specific service requirement tests
-  - id: effect-sql-error
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/sql/SqlError.ts
-    title: Effect 4.1.0 SqlError source
-  - id: effect-pg-client
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/sql/pg/src/PgClient.ts
-    title: Effect 4.1.0 native PostgreSQL client
-  - id: effect-pg-types
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/sql/pg/src/PgTypes.ts
-    title: Effect 4.1.0 PostgreSQL binary codecs
-  - id: effect-sqlite-do-client
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/sql/sqlite-do/src/SqliteClient.ts
-    title: Effect 4.1.0 Durable Object SQLite client
   - id: effect-sql-tests
     resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/sql/SqlClient.test.ts
     title: Effect 4.2.1 transaction lifetime and post-commit regression tests
-  - id: effect-sql-statement
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/sql/Statement.ts
-    title: Effect 4.1.0 statement input contracts
+  - id: effect-sql-d1
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/sql/d1/src/D1Client.ts
+    title: Effect 4.2.1 atomic D1 batches
+  - id: effect-sqlite-do-client
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/sql/sqlite-do/src/SqliteClient.ts
+    title: Effect 4.2.1 Durable Object SQLite client
   - id: effect-sqlite-do-tests
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/sql/sqlite-do/test/Client.test.ts
-    title: Effect 4.1.0 Durable Object transaction regression tests
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/sql/sqlite-do/test/Client.test.ts
+    title: Effect 4.2.1 Durable Object transaction regression tests
   - id: effect-sqlite-rollback
     resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/sql/sqlite-node/test/Client.test.ts
     title: Effect 4.2.1 SQLite rollback regression tests
-generated: { by: codex/gpt-6, at: 2026-12-12T03:22:44Z }
+  - id: effect-migrations
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/sql/Migrator.ts
+    title: Effect 4.2.1 migration ordering, locking and failure
+  - id: effect-loader
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/sql/MigratorFileSystem.ts
+    title: Effect 4.2.1 filesystem migration loader
+  - id: applied-migration
+    resource: https://github.com/anomalyco/opencode/blob/ea5c269094dd28e5269497f21c37d666747f0b41/packages/core/src/database/migration.ts
+    title: opencode migration and transaction handling at ea5c269 (Effect 4.1.0)
+generated: { by: codex/gpt-6, at: 2026-12-12T13:59:07Z }
 ---
 
 # SQL
 
-- [ ] Provide the dialect-specific client layer at the infrastructure edge and
-  configure prepared statements for the deployed pooler; expose database
-  behavior through repositories or domain services. Preserve driver-specific
-  service requirements where needed; providing generic `SqlClient` does not
-  satisfy them.[^effect-pg-client][^effect-sql-service-tests]
-- [ ] Use parameterized statement construction; never concatenate untrusted
-  values into SQL text. Handle empty batches explicitly; narrow row arrays
-  with `Array.isReadonlyArrayNonEmpty` before `sql.insert` or
-  `sql.updateValues`.[^effect-sql-statement]
-- [ ] Decode selected rows and encode statement inputs with schemas matching
-  the driver's actual scalar and JSON representations.[^effect-pg-types]
-- [ ] Keep `SqlError` and its reason available until the owning repository,
-  service, handler, or scheduler can translate or recover correctly.
-- [ ] Enclose every statement that must commit or roll back together in one
-  transaction owned by that operation. Keep transaction-scoped fibers inside
-  their transaction or savepoint lifetime; later statements and nested
-  transactions fail with `SqlError` instead of reusing the released
-  connection.[^effect-sql-client][^effect-sql-tests]
-- [ ] Verify nesting, savepoints, concurrent siblings, and asynchronous work on
-  the deployed driver. PostgreSQL and libSQL execute `SqlClient.batch`
-  atomically. Wrap sequential fallback batches in `withTransaction` when all
-  statements must commit together.[^effect-sql-client][^effect-sqlite-do-client]
-- [ ] Retry only known retryable reasons such as serialization or deadlock
-  failures, around the complete repeat-safe transaction, with a bound.
-- [ ] Keep credentials and sensitive parameters out of telemetry; control
-  whether raw query text is recorded in spans or diagnostics.
-- [ ] Defer commit-dependent notifications with `SqlClient.afterCommit` on
-  supported transactions, including storage-backed `sqlite-do`; callbacks run
-  after the outermost commit. Persist delivery-critical work in the transaction
-  because callbacks can be lost on process exit or an unknown commit
-  outcome.[^effect-sql-client][^effect-sqlite-do-client]
-- [ ] Test constraints, decoding, concurrency, retries, and post-commit behavior
-  under nested rollback and commit failure. After SQLite rolls back a
-  transaction, catch the triggering error and verify later statements and nested
-  transactions still fail inside that
-  transaction.[^effect-sql-tests][^effect-sqlite-do-tests][^effect-sqlite-rollback]
+- [ ] Provide the driver layer at the infrastructure edge. A generic `SqlClient`
+  layer cannot satisfy a `PgClient` requirement. Check prepared statement
+  support in the deployed pooler.[^effect-sql][^effect-sql-service-tests][^effect-pg-client]
+- [ ] Bind values as parameters. Compiled SQL appears in `db.query.text`, so
+  keep sensitive data out of literals. Narrow row arrays with
+  `Array.isReadonlyArrayNonEmpty` before `sql.insert` or `sql.updateValues`
+  where supported.[^effect-sql-statement]
+- [ ] Encode inputs and decode rows against the driver's actual representations.
+  Test empty and duplicate results. `SqlSchema.findOne` fails on absence,
+  `findOneOption` returns `None` and both take only the first row.[^effect-sql-schema][^effect-pg-types]
+- [ ] Preserve `SqlError.reason` until the repository or caller can act on it.
+  Distinguish a constraint failure from a connection or storage failure.[^effect-sql-error][^applied-data]
+- [ ] Enclose dependent writes in one transaction. Finish transaction-bound
+  fibers before their transaction or savepoint ends. Test concurrent siblings,
+  nested rollback and attempts to reuse the released connection.[^effect-sql-client][^effect-sql-tests]
+- [ ] Verify batch atomicity. PostgreSQL, libSQL and D1 have atomic batches.
+  Wrap sequential fallback batches in `withTransaction` when required and
+  supported.[^effect-sql-client] D1 lacks `withTransaction` support.[^effect-sql-d1]
+  Durable Object SQLite needs `storage` for transactions.[^effect-sqlite-do-client][^effect-sqlite-do-tests]
+- [ ] Bound retries around the whole repeat-safe transaction for serialization
+  errors or deadlocks. A `ConnectionError` can have `isRetryable` set while
+  the outcome of `COMMIT` is unknown. Reconcile before replaying writes.[^effect-sql-client][^effect-sql-error]
+- [ ] Keep `sql.afterCommit` callbacks short. They run after the outermost
+  commit on supported transactions and immediately outside a transaction.
+  Persist delivery-critical work in the transaction. Test rolled-back
+  savepoints and failed commits.[^effect-sql-client][^effect-sql-tests]
+- [ ] Verify recovery on the actual driver. After SQLite rolls back on
+  conflict, catch the triggering error and verify that later writes and nested
+  transactions still fail inside that transaction.[^effect-sqlite-rollback]
+- [ ] Test migrations on fresh and upgraded databases, including partial
+  failure. `Migrator` skips IDs at or below the latest applied ID. ClickHouse
+  runs outside a transaction. Test `effect/sql/MigratorFileSystem` with
+  the deployed `Path` service.[^effect-migrations][^effect-loader][^applied-migration]
 
-## Resources
+[^effect-sql]: [Effect 4.2.1 SQL basics](https://github.com/Effect-TS/effect/blob/effect%404.2.1/ai-docs/src/40_sql/10_basics.ts).
 
-- [SQLite rollback regression tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/sql/sqlite-node/test/Client.test.ts)
-- [Driver-specific service requirements and conditional layer annotations](https://github.com/Effect-TS/effect/commit/13c0e778cea8466da4b918986802771afd41b3df)
-- [Filesystem migration loader (moved from Migrator.fromFileSystem)](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/sql/MigratorFileSystem.ts)
+[^effect-sql-service-tests]: [Effect 4.2.1 driver-specific service requirement tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/sql/pg/typetest/PgClient.tst.ts).
 
-- [SQL basics](https://github.com/Effect-TS/effect/blob/effect%404.1.0/ai-docs/src/40_sql/10_basics.ts)
-- [SqlClient lifetime and service contracts](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/sql/SqlClient.ts)
-- [SqlError source](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/sql/SqlError.ts)
-- [Native PostgreSQL client and pool configuration](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/sql/pg/src/PgClient.ts)
-- [Durable Object SQLite transactions](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/sql/sqlite-do/src/SqliteClient.ts)
-- [PostgreSQL parameter and result codecs](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/sql/pg/src/PgTypes.ts)
+[^effect-pg-client]: [Effect 4.2.1 native PostgreSQL client](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/sql/pg/src/PgClient.ts).
 
-[^effect-pg-types]: Effect PostgreSQL binary codecs.
-[^effect-pg-client]: Effect native PostgreSQL client.
-[^effect-sqlite-do-client]: Effect Durable Object SQLite client.
-[^effect-sql-client]: Effect SqlClient lifetime and post-commit callback contracts.
-[^effect-sql-service-tests]: Effect driver-specific service requirement tests.
+[^effect-sql-statement]: [Effect 4.2.1 statement input contracts](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/sql/Statement.ts).
 
-[^effect-sql-tests]: [Effect transaction lifetime and post-commit regression tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/sql/SqlClient.test.ts).
+[^effect-sql-schema]: [Effect 4.2.1 SQL request encoding and row cardinality](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/sql/SqlSchema.ts).
 
-[^effect-sql-statement]: [Effect statement input contracts](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/sql/Statement.ts).
+[^effect-pg-types]: [Effect 4.2.1 PostgreSQL binary codecs](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/sql/pg/src/PgTypes.ts).
 
-[^effect-sqlite-do-tests]: [Effect Durable Object transaction regression tests](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/sql/sqlite-do/test/Client.test.ts).
+[^effect-sql-error]: [Effect 4.2.1 SqlError source](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/sql/SqlError.ts).
 
-[^effect-sqlite-rollback]: Effect 4.2.1 SQLite rollback regression tests.
+[^applied-data]: [opencode SQLite client and constraint tests at ea5c269 (Effect 4.1.0)](https://github.com/anomalyco/opencode/blob/ea5c269094dd28e5269497f21c37d666747f0b41/packages/core/test/sqlite-node.test.ts).
+
+[^effect-sql-client]: [Effect 4.2.1 SqlClient lifetime and service contracts](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/sql/SqlClient.ts).
+
+[^effect-sql-tests]: [Effect 4.2.1 transaction lifetime and post-commit regression tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/sql/SqlClient.test.ts).
+
+[^effect-sql-d1]: [Effect 4.2.1 atomic D1 batches](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/sql/d1/src/D1Client.ts).
+
+[^effect-sqlite-do-client]: [Effect 4.2.1 Durable Object SQLite client](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/sql/sqlite-do/src/SqliteClient.ts).
+
+[^effect-sqlite-do-tests]: [Effect 4.2.1 Durable Object transaction regression tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/sql/sqlite-do/test/Client.test.ts).
+
+[^effect-sqlite-rollback]: [Effect 4.2.1 SQLite rollback regression tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/sql/sqlite-node/test/Client.test.ts).
+
+[^effect-migrations]: [Effect 4.2.1 migration ordering, locking and failure](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/sql/Migrator.ts).
+
+[^effect-loader]: [Effect 4.2.1 filesystem migration loader](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/sql/MigratorFileSystem.ts).
+
+[^applied-migration]: [opencode migration and transaction handling at ea5c269 (Effect 4.1.0)](https://github.com/anomalyco/opencode/blob/ea5c269094dd28e5269497f21c37d666747f0b41/packages/core/src/database/migration.ts).

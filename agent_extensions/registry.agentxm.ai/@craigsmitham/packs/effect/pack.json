@@ -1,8 +1,8 @@
 {
   "$schema": "https://axm.sh/schemas/pack.schema.json",
   "owner": "@craigsmitham",
-  "version": "4.2.0",
-  "description": "Incremental Effect v4 adoption across TypeScript with 29 checklists for module APIs, data, services, concurrency, integrations, and testing",
+  "version": "4.3.0",
+  "description": "Adopt Effect v4 incrementally across TypeScript with a workspace rule and 38 checklists for design, implementation, maintenance, and review",
   "keywords": [
     "effect",
     "effect-v4",
@@ -20,7 +20,7 @@
   "type": "pack",
   "name": "effect",
   "dependencies": {
-    "@craigsmitham/knowledge/effect": ">=4.2.0 <5.0.0",
+    "@craigsmitham/knowledge/effect": ">=4.3.0 <5.0.0",
     "@craigsmitham/rules/use-effect": ">=4.0.0 <5.0.0"
   },
   "packages": [
@@ -106,6 +106,42 @@
     },
     {
       "purl": "pkg:npm/%40effect/openapi-generator",
+      "versionRange": "vers:npm/>=4.2.1|<5.0.0"
+    },
+    {
+      "purl": "pkg:npm/%40effect/platform-cloudflare",
+      "versionRange": "vers:npm/>=4.2.1|<5.0.0"
+    },
+    {
+      "purl": "pkg:npm/%40effect/ai-amazon-bedrock",
+      "versionRange": "vers:npm/>=4.2.1|<5.0.0"
+    },
+    {
+      "purl": "pkg:npm/%40effect/ai-anthropic",
+      "versionRange": "vers:npm/>=4.2.1|<5.0.0"
+    },
+    {
+      "purl": "pkg:npm/%40effect/ai-openai",
+      "versionRange": "vers:npm/>=4.2.1|<5.0.0"
+    },
+    {
+      "purl": "pkg:npm/%40effect/ai-openai-compat",
+      "versionRange": "vers:npm/>=4.2.1|<5.0.0"
+    },
+    {
+      "purl": "pkg:npm/%40effect/ai-openrouter",
+      "versionRange": "vers:npm/>=4.2.1|<5.0.0"
+    },
+    {
+      "purl": "pkg:npm/%40effect/atom-react",
+      "versionRange": "vers:npm/>=4.2.1|<5.0.0"
+    },
+    {
+      "purl": "pkg:npm/%40effect/atom-solid",
+      "versionRange": "vers:npm/>=4.2.1|<5.0.0"
+    },
+    {
+      "purl": "pkg:npm/%40effect/atom-vue",
       "versionRange": "vers:npm/>=4.2.1|<5.0.0"
     }
   ]

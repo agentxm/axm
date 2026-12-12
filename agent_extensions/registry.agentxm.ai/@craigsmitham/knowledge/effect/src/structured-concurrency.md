@@ -2,59 +2,68 @@
 type: Checklist
 title: Structured concurrency
 description: Evaluate whether every child fiber has an owner, bounded policy, observable failure, and deterministic shutdown.
-tags: [effect, effect-v4, concurrency, fiber, supervision, interruption, shutdown]
+tags: [effect, effect-v4, fiber, forkchild, forkscoped, race, fiber-map, supervision, interruption, shutdown, deadlock]
 status: stable
 sources:
-  - id: effect-run-main
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/ai-docs/src/01_effect/06_running/10_run-main.ts
-    title: Effect 4.1.0 scoped background work
-  - id: effect-fiberset
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/FiberSet.ts
-    title: Effect 4.1.0 FiberSet source
-  - id: applied-livestore
-    resource: https://github.com/livestorejs/livestore/blob/c467b8439be89649e53c3ba76cca063537e030c2/packages/%40livestore/webmesh/src/worker/mod.ts
-    title: LiveStore scoped worker fiber at c467b84
-  - id: effect-supervisor
-    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Supervisor.test.ts
-    title: Effect 4.2.1 Supervisor inheritance tests
-  - id: effect-diagnostics
+  - id: forks
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Effect.ts
+    title: Effect 4.2.1 fork, race and concurrent traversal contracts
+  - id: worker
+    resource: https://github.com/livestorejs/livestore/blob/b7e3d4a777128e8720f1a128b5ee5c41d1c16285/packages/%40livestore/webmesh/src/worker/mod.ts
+    title: LiveStore scoped Webmesh worker at b7e3d4a (Effect 4.1.4)
+  - id: race-tests
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Effect.test.ts
+    title: Effect 4.2.1 race interruption tests
+  - id: set
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/FiberSet.test.ts
+    title: Effect 4.2.1 collection shutdown and join tests
+  - id: map
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/FiberMap.test.ts
+    title: Effect 4.2.1 keyed worker replacement and join tests
+  - id: handle
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/FiberHandle.test.ts
+    title: Effect 4.2.1 single worker replacement tests
+  - id: supervisor
+    resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Supervisor.ts
+    title: Effect 4.2.1 supervisor installation and lifetime
+  - id: diagnostics
     resource: https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/FiberDiagnostics.ts
-    title: Effect 4.2.1 FiberDiagnostics snapshots and stalls
-generated: { by: codex/gpt-6, at: 2026-12-12T03:23:31Z }
+    title: Effect 4.2.1 fiber snapshots and stall reports
+generated: { by: codex/gpt-6, at: 2026-12-12T13:57:44Z }
 ---
 
 # Structured concurrency
 
-- [ ] Give every child fiber a parent scope, joiner, fiber collection, or
-  explicitly external owner; do not leave detached work unaccounted for.
-- [ ] The selected combinator implements the stated sibling-failure policy:
-  interrupt the rest, collect every result, or isolate the failure.
-- [ ] Bound parallelism from service capacity and workload behavior rather than
-  defaulting to sequential or unbounded execution.
-- [ ] Ensure interruption reaches foreign adapters through their cancellation
-  mechanism, or document when it can only stop waiting.
-- [ ] Use `FiberSet`, `FiberMap`, or `FiberHandle` for dynamic collections,
-  keyed workers, or one replaceable worker instead of an unmanaged registry.
-- [ ] Observe background failures through joining, collection failure, or
-  deliberate logging. Install a `Supervisor` before the fibers of interest
-  start. Observation alone gives it no responsibility for interrupting or
-  joining them.[^effect-supervisor]
-- [ ] Define shutdown ordering so intake stops, in-flight work settles or is
-  interrupted, and owned resources then close.
-- [ ] Test sibling failure, losing race branches, parent interruption, dynamic
-  worker replacement, and shutdown without leaked fibers.
-- [ ] When diagnosing stalls or leaks, use experimental `FiberDiagnostics` to
-  inspect live fibers, parents, waits, and unjoined defects. A quiet interval
-  alone cannot establish deadlock.[^effect-diagnostics]
+- [ ] Choose the worker's lifetime. `Effect.forkChild` ties it to the parent
+  fiber, while `forkScoped` or `forkIn` ties it to a scope that can outlive the
+  forker. Assign explicit shutdown responsibility for detached
+  work.[^forks][^worker]
+- [ ] Verify the winner policy. `Effect.race` waits for a success when one
+  branch fails first, while `raceFirst` takes the first completion. Account for
+  time to interrupt losers and finish their finalizers.[^forks][^race-tests]
+- [ ] Bound parallelism by downstream capacity and [choose how traversal
+  handles sibling failures](iteration.md). Check whether [foreign
+  adapters](wrapping.md) honor cancellation or only stop waiting.[^forks]
+- [ ] Consider `FiberSet` for a dynamic collection, `FiberMap` for workers by
+  key or `FiberHandle` for a replaceable worker. Check what happens when a
+  replacement starts while the old worker is still cleaning
+  up.[^set][^map][^handle]
+- [ ] Observe failures through joining or explicit reporting. A failed
+  `FiberSet.join` or `FiberMap.join` leaves siblings running. Arrange
+  cancellation separately when one failure must stop the group.[^set][^map]
+- [ ] Test the shutdown sequence under parent interruption, worker replacement
+  and races. Stop intake, await or interrupt workers, then close the resources
+  they still need.[^worker][^map][^race-tests]
+- [ ] For diagnostics, install an experimental `Supervisor` before the fibers
+  of interest start. It observes workers without owning them. Experimental
+  `FiberDiagnostics` can show waits, parents and unjoined defects. A quiet
+  interval alone cannot establish deadlock.[^supervisor][^diagnostics]
 
-## Resources
-
-- [Supervisor inheritance tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Supervisor.test.ts)
-- [FiberDiagnostics snapshots and stalls](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/FiberDiagnostics.ts)
-- [Scoped background work](https://github.com/Effect-TS/effect/blob/effect%404.1.0/ai-docs/src/01_effect/06_running/10_run-main.ts)
-- [FiberSet source](https://github.com/Effect-TS/effect/blob/effect%404.1.0/packages/effect/src/FiberSet.ts)
-- [Applied scoped worker in LiveStore](https://github.com/livestorejs/livestore/blob/c467b8439be89649e53c3ba76cca063537e030c2/packages/%40livestore/webmesh/src/worker/mod.ts)
-
-[^effect-supervisor]: Effect 4.2.1 Supervisor inheritance tests.
-
-[^effect-diagnostics]: Effect 4.2.1 FiberDiagnostics snapshots and stalls.
+[^forks]: [Effect 4.2.1 fork, race and concurrent traversal contracts](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Effect.ts).
+[^worker]: [LiveStore scoped Webmesh worker at b7e3d4a (Effect 4.1.4)](https://github.com/livestorejs/livestore/blob/b7e3d4a777128e8720f1a128b5ee5c41d1c16285/packages/%40livestore/webmesh/src/worker/mod.ts).
+[^race-tests]: [Effect 4.2.1 race interruption tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/Effect.test.ts).
+[^set]: [Effect 4.2.1 collection shutdown and join tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/FiberSet.test.ts).
+[^map]: [Effect 4.2.1 keyed worker replacement and join tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/FiberMap.test.ts).
+[^handle]: [Effect 4.2.1 single worker replacement tests](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/test/FiberHandle.test.ts).
+[^supervisor]: [Effect 4.2.1 supervisor installation and lifetime](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/Supervisor.ts).
+[^diagnostics]: [Effect 4.2.1 fiber snapshots and stall reports](https://github.com/Effect-TS/effect/blob/effect%404.2.1/packages/effect/src/FiberDiagnostics.ts).

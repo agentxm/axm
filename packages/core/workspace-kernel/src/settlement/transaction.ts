@@ -17,6 +17,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as SynchronizedRef from "effect/SynchronizedRef";
 import { updateTransactionLedger } from "./ledger-admission.js";
@@ -248,13 +249,15 @@ export const runFilesystemTransaction = Effect.fnUntraced(function* <A, E, R>(
     "axm.wait.workspace-admission",
   );
   return yield* withAdmission(
-    Effect.scoped(
+    Effect.scopedWith((lease) =>
       Effect.gen(function* () {
         // The invocation-level transition hold already provides
         // cross-process exclusion; acquiring here again would deadlock on
         // our own lock.
         if (Option.isNone(yield* scope.held)) {
-          const contention = yield* scope.acquire({ command: "workspace-transaction" });
+          const contention = yield* scope.acquire({ command: "workspace-transaction" }).pipe(
+            Scope.provide(lease),
+          );
           if (Option.isSome(contention)) {
             return yield* new TransitionLockUnavailable({
               holder: Option.getOrUndefined(contention.value.holder),
@@ -267,6 +270,7 @@ export const runFilesystemTransaction = Effect.fnUntraced(function* <A, E, R>(
           Effect.provideService(FileSystem.FileSystem, fs),
           Effect.provideService(Path.Path, path),
           Effect.provideService(NativeEntryRemoval, scope.removal),
+          Scope.provide(lease),
         );
         const isCompromised = () => claims.isCompromised() || (held?.isCompromised() ?? false);
         const ledger = yield* SynchronizedRef.make(emptyLedger);

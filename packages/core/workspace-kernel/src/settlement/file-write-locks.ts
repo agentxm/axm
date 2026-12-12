@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as RcMap from "effect/RcMap";
+import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import type { NativeContainerAdmission } from "../locations/index.js";
 import { selectWorkspaceFileLock, underWorkspaceFileGrant } from "./context.js";
@@ -33,12 +34,13 @@ export const makeWorkspaceFileWriteLocks = Effect.gen(function* () {
   // while writers or waiters borrow them, never for previously visited paths.
   const locks = yield* RcMap.make({ lookup: (_key: string) => Semaphore.make(1) });
   const withLock: WorkspaceFileWriteLocksService["withLock"] = (target, effect) =>
-    Effect.scoped(
+    Effect.scopedWith((lease) =>
       Effect.gen(function* () {
         // Borrow before waiting so the last active writer cannot evict a key
         // while another writer is still waiting for its permit.
         const { physical, confirm } = yield* selectWorkspaceFileLock(target, fs, path);
-        const semaphore = yield* RcMap.get(locks, physical);
+        // Only the lease ends with this write. The caller still owns the scope of its body.
+        const semaphore = yield* RcMap.get(locks, physical).pipe(Scope.provide(lease));
         return yield* Effect.gen(function* () {
           const entry = yield* confirm;
           return yield* underWorkspaceFileGrant(

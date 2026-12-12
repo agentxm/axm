@@ -1177,6 +1177,35 @@ describe("runWorkspaceTransaction", () => {
     );
   });
 
+  it.effect("releases file and transaction leases without closing the caller's scope", () =>
+    withContext(
+      Effect.gen(function* () {
+        const locks = yield* makeWorkspaceFileWriteLocks;
+        const scope = yield* WorkspaceTransactionScope;
+        const releases: string[] = [];
+        const resource = (name: string) =>
+          Effect.acquireRelease(
+            Effect.succeed(name),
+            (value) => Effect.sync(() => void releases.push(value)),
+          );
+
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const value = yield* runWorkspaceTransactionInScope({
+              transition: locks.service.withLock(settingsPath, resource("write")),
+              validate: () => resource("validation").pipe(Effect.asVoid),
+            });
+            expect(value).toBe("write");
+            expect(Array.from(yield* locks.retainedPaths)).toEqual([]);
+            expect(yield* scope.isHeld).toBe(false);
+            expect(releases).toEqual([]);
+          }),
+        );
+        expect(releases).toEqual(["validation", "write"]);
+      }).pipe(Effect.provide(scopeFor(workspaceDir))),
+    ),
+  );
+
   it.effect("releases workspace admission when cancellation arrives at diagnostic admission", () =>
     withContext(
       Effect.gen(function* () {

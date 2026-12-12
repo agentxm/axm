@@ -17,7 +17,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
-import { RegistryClientFactory } from "@agentxm/registry-client";
+import { type RegistryClient, RegistryClientFactory } from "@agentxm/registry-client";
 import { SkillManager } from "@agentxm/workspace-kernel/materialization";
 import {
   applyInstall,
@@ -66,7 +66,7 @@ describe("satisfied install execution", () => {
                 ...factory,
                 forEndpoint: (...args) =>
                   factory.forEndpoint(...args).pipe(
-                    Effect.map((client): typeof client => ({
+                    Effect.map((client: RegistryClient): RegistryClient => ({
                       ...client,
                       extensionExists: (lookup) => {
                         lookups += 1;

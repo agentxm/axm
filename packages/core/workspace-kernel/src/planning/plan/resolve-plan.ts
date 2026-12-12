@@ -170,7 +170,28 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
   yield* FootprintRecorder;
 
   const mode = execution.request.mode;
-  const candidatePlan = candidate.plan;
+  // Registry selection identifies a release, but only its staged files
+  // establish which permissions a replacement would grant.
+  const pendingPermissions =
+    mode === "preview" &&
+    candidate.plan.jobs.some((job) =>
+      job.steps.some(
+        (step) =>
+          step.artifact?.change === "updated" &&
+          acquisitionRefsForStep(step).some((ref) => ref.refType !== "local"),
+      ),
+    );
+  const candidatePlan = pendingPermissions
+    ? {
+        ...candidate.plan,
+        description: Option.some(
+          [
+            ...Option.toArray(candidate.plan.description),
+            "Apply checks the staged files and refuses replacements that would widen permissions.",
+          ].join(" "),
+        ),
+      }
+    : candidate.plan;
   // A known refusal can follow live integrity checks in a shared transaction.
   // Present the first known cause without changing apply's ordered checks.
   const forecast = candidatePlan.jobs.map((job) => ({

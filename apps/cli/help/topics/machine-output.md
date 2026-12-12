@@ -139,6 +139,11 @@ with `artifact.change` set to `unchanged`. Neither result nor the absence of
 `axm check` for diagnostics and `axm sync --preview --fail-on-change --json`
 for a convergence assertion.
 
+For a replacement, `ready` means the planning checks passed. A Registry
+release digest cannot establish the permissions of the files inside the
+archive. Apply compares the staged files with the installed copies and
+refuses to widen permissions. Handle that conflict even after a successful preview.
+
 A repeat install that previously repaired an edited or partial package now
 reports `conflict`. Check the error document's `code`, or the plan's
 `result.failure.code` and `result.units[].error.code` where present.

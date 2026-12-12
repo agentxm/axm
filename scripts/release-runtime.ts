@@ -8,6 +8,7 @@ import * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import type { CommandOutputTooLarge } from "./command-output.js";
 import { RELEASE_COHORT_TAG, resolveReleaseCohort, type ReleasePackage } from "./release-cohort.js";
 import { parseReleaseCommitSubject, readVersionFromJson } from "./release-identity.js";
 import {
@@ -46,7 +47,10 @@ export class ReleaseSnapshot extends Context.Service<
     readonly packages: readonly ReleasePackage[];
     readonly read: (
       file: string,
-    ) => Effect.Effect<string, PlatformError.PlatformError | ReleaseCommandFailed>;
+    ) => Effect.Effect<
+      string,
+      PlatformError.PlatformError | CommandOutputTooLarge | ReleaseCommandFailed
+    >;
   }
 >()("axm/scripts/release-runtime/ReleaseSnapshot") {}
 

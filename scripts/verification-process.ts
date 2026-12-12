@@ -1,9 +1,9 @@
 /** Installed verification owns each process until its streams and exit have settled. */
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import * as Stream from "effect/Stream";
-import * as ChildProcess from "effect/process/ChildProcess";
+import type * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import { runScriptCommand } from "./command-output.js";
 
 export class VerificationFailed extends Data.TaggedError("VerificationFailed")<{
   readonly detail: string;
@@ -16,13 +16,15 @@ export class VerificationFailed extends Data.TaggedError("VerificationFailed")<{
 
 export class VerificationCommandFailed extends Data.TaggedError("VerificationCommandFailed")<{
   readonly command: string;
-  readonly exitCode: number;
+  readonly status: ChildProcessSpawner.ExitStatus;
   readonly stdout: string;
   readonly stderr: string;
 }> {
   override get message(): string {
     return [
-      `Command failed (${this.command}) with exit ${this.exitCode}.`,
+      this.status._tag === "Signaled"
+        ? `Command failed (${this.command}) with signal ${this.status.signal}.`
+        : `Command failed (${this.command}) with exit ${this.status.code}.`,
       this.stdout.trim(),
       this.stderr.trim(),
     ]
@@ -31,31 +33,17 @@ export class VerificationCommandFailed extends Data.TaggedError("VerificationCom
   }
 }
 
-export const runVerificationCommand = Effect.fnUntraced(function* (command: ChildProcess.Command) {
+export const runVerificationCommand = Effect.fnUntraced(function* (
+  command: ChildProcess.StandardCommand,
+) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const child = yield* spawner.spawn(command);
-  const [stdout, stderr, exitCode] = yield* Effect.all(
-    [
-      Stream.runFold(
-        Stream.decodeText(child.stdout),
-        () => "",
-        (text, chunk) => text + chunk,
-      ),
-      Stream.runFold(
-        Stream.decodeText(child.stderr),
-        () => "",
-        (text, chunk) => text + chunk,
-      ),
-      child.exitCode,
-    ],
-    { concurrency: 3 },
-  );
-  if (exitCode !== 0)
+  const { stdout, stderr, status } = yield* runScriptCommand(spawner, command, 16 * 1024 * 1024);
+  if (status._tag === "Signaled" || status.code !== 0)
     return yield* new VerificationCommandFailed({
-      command: command._tag === "StandardCommand" ? command.command : "pipeline",
-      exitCode,
+      command: command.command,
+      status,
       stdout,
       stderr,
     });
   return { stdout, stderr };
-}, Effect.scoped);
+});

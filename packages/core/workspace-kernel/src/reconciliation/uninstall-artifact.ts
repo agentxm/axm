@@ -275,7 +275,7 @@ export const prepareUninstallArtifact = <E = never, R = never>(
         );
     }
     const facts = yield* (
-      options?.projectionFacts ?? (yield* WorkspaceInvariantFacts).projectionFacts
+      options?.projectionFacts ?? WorkspaceInvariantFacts.projectionFacts
     );
     const affected = before?.enabled !== after?.enabled;
     const projections = affected

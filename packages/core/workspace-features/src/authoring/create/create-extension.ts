@@ -571,7 +571,7 @@ const prepareCreateExtension: (
           });
         asserted.push(Object.freeze({ path: path.resolve(targetPath), address }));
       }
-      const agents = yield* (yield* CodingAgentRepository).all;
+      const agents = yield* CodingAgentRepository.all;
       const configuredAgentIds = new Set(yield* settings.configuredAgents);
       const prepared =
         precomputed === undefined || asserted.length === 0

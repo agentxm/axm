@@ -27,7 +27,7 @@ import {
   observeNamedSubagentOutputs,
   observeSkillAgentOutputs,
 } from "./agent-output-observation.js";
-import { CodingAgentRepository } from "./agents/coding-agent-repository.js";
+import { CodingAgentRepository } from "./index.js";
 import { makeCodingAgentRepository } from "./testing.js";
 
 // Ownership scenarios need an unconditional reader at the custom source path,
@@ -381,7 +381,7 @@ describe("skill locations retained for the caller's classification", () => {
         const shared = path.join(root, ".agents/skills");
         yield* fs.makeDirectory(path.dirname(shared), { recursive: true });
         yield* fs.symlink(shared, shared);
-        const agents = yield* (yield* CodingAgentRepository).all;
+        const agents = yield* CodingAgentRepository.all;
         const readers = (yield* Effect.forEach(agents, (agent) =>
           agent.resolveNativeReadLocations({
             workspaceRoot: root,

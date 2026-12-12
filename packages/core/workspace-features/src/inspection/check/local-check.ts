@@ -58,7 +58,7 @@ export const captureLocalCheck = <LE, LR, CE, CR>(
       const projectionFacts =
         declaredScope.subjects.length === 0
           ? []
-          : yield* (yield* WorkspaceInvariantFacts).projectionFactsForGraph(
+          : yield* WorkspaceInvariantFacts.projectionFactsForGraph(
               graph,
               declaredScope.subjects,
             );

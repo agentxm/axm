@@ -44,4 +44,16 @@ export interface CodingAgentRepositoryService {
 export class CodingAgentRepository extends ServiceMap.Service<
   CodingAgentRepository,
   CodingAgentRepositoryService
->()("@agentxm/workspace-kernel/projection/agents/CodingAgentRepository") {}
+>()("@agentxm/workspace-kernel/projection/agents/CodingAgentRepository") {
+  /**
+   * Read every registered agent without consulting workspace settings.
+   *
+   * @example
+   * ```ts
+   * import { CodingAgentRepository } from "@agentxm/workspace-kernel/projection"
+   * const agents = CodingAgentRepository.all
+   * ```
+   */
+  static readonly all: Effect.Effect<ReadonlyArray<CodingAgent>, never, CodingAgentRepository> =
+    CodingAgentRepository.use((repository) => repository.all);
+}

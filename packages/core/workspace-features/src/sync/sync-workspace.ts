@@ -173,7 +173,7 @@ const observationsStillCurrent = (inputs: SyncObservedInputs) =>
   Effect.gen(function* () {
     const graph = yield* DesiredStateReader.graph;
     if ((yield* desiredStateIdentity(graph)) !== inputs.graph) return false;
-    const projectionFacts = yield* (yield* WorkspaceInvariantFacts).projectionFactsForGraph(
+    const projectionFacts = yield* WorkspaceInvariantFacts.projectionFactsForGraph(
       graph,
       inputs.projectionSubjects,
     );
@@ -289,7 +289,7 @@ const planWorkspaceMaterialization = (args: {
         });
       if (args.newlyConfiguredAgentIds === undefined || args.newlyConfiguredAgentIds.length === 0)
         return materialization;
-      const projectionFacts = yield* (yield* WorkspaceInvariantFacts).projectionFactsForGraph(
+      const projectionFacts = yield* WorkspaceInvariantFacts.projectionFactsForGraph(
         graph,
       );
       const instructions = yield* collectInstructionStep({
@@ -333,7 +333,7 @@ const collectSupplementalSyncSteps = (args: {
 }) =>
   Effect.gen(function* () {
     const { graph, planningGraph, selection, subjects, collected, conversion } = args;
-    const projectionFacts = yield* (yield* WorkspaceInvariantFacts).projectionFactsForGraph(
+    const projectionFacts = yield* WorkspaceInvariantFacts.projectionFactsForGraph(
       graph,
       subjects,
     );

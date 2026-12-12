@@ -186,7 +186,7 @@ export const prepareHandoff = Effect.fn("Handoff.prepare")(function* (request: H
     return yield* failed(
       "Choose agent destinations before transferring management; use --agent on first handoff",
     );
-  const agents = yield* (yield* CodingAgentRepository).all;
+  const agents = yield* CodingAgentRepository.all;
   const requestedLockPath =
     request.lockPath === undefined
       ? yield* defaultLockPath

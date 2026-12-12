@@ -498,7 +498,7 @@ const loadSkillOutputs = Effect.fnUntraced(function* (
 /** Observe only the native containers and declarations that can own Skill artifacts. */
 export const observeSkillAgentOutputs = (args: SkillInventoryArgs) =>
   Effect.gen(function* () {
-    const agents = yield* (yield* CodingAgentRepository).all;
+    const agents = yield* CodingAgentRepository.all;
     return yield* loadSkillOutputs(args, agents);
   }).pipe(Effect.withSpan("axm.projection.skill-inventory"));
 
@@ -587,7 +587,7 @@ export const observeNamedSubagentOutputs = (args: {
   readonly names: ReadonlySet<string>;
 }) =>
   Effect.gen(function* () {
-    const agents = yield* (yield* CodingAgentRepository).all;
+    const agents = yield* CodingAgentRepository.all;
     const outputs = yield* loadSubagentOutputs(
       {
         workspaceRoot: args.workspaceRoot,

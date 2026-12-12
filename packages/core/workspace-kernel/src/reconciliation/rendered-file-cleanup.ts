@@ -348,7 +348,7 @@ const observeCleanup = (args: ReconcileAgentOutputsArgs) =>
         ...diagnostics.map((diagnostic) => diagnostic.address.path),
       ]),
     ].sort();
-    const agents = yield* (yield* CodingAgentRepository).all;
+    const agents = yield* CodingAgentRepository.all;
     const observedArtifacts = yield* Effect.forEach(
       ["skill", "subagent"] as const,
       (extensionType) =>

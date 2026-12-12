@@ -221,7 +221,7 @@ export interface WorkspaceInvariantFactsService {
   /** Reuse the caller's current graph throughout one projection-observation phase. */
   readonly projectionFactsForGraph: (
     graph: DesiredStateGraph,
-    subjects?: ReadonlyArray<{ readonly type: ExtensionType; readonly name: string }>,
+    subjects?: ProjectionSubjects,
   ) => Effect.Effect<ReadonlyArray<ProjectionInvariantFact>>;
 }
 
@@ -265,7 +265,40 @@ export const freezeProjectionFacts = (
 export class WorkspaceInvariantFacts extends ServiceMap.Service<
   WorkspaceInvariantFacts,
   WorkspaceInvariantFactsService
->()("@agentxm/workspace-kernel/projection/invariant-facts/WorkspaceInvariantFacts") {}
+>()("@agentxm/workspace-kernel/projection/invariant-facts/WorkspaceInvariantFacts") {
+  /**
+   * Read the current workspace's projection facts, including unavailable observations.
+   *
+   * @example
+   * ```ts
+   * import { WorkspaceInvariantFacts } from "@agentxm/workspace-kernel/projection"
+   * const facts = WorkspaceInvariantFacts.projectionFacts
+   * ```
+   */
+  static readonly projectionFacts: Effect.Effect<
+    ReadonlyArray<ProjectionInvariantFact>,
+    never,
+    WorkspaceInvariantFacts
+  > = WorkspaceInvariantFacts.use((facts) => facts.projectionFacts);
+
+  /**
+   * Reuse the current observation phase's graph, optionally limiting the subjects.
+   *
+   * @example
+   * ```ts
+   * import { WorkspaceInvariantFacts } from "@agentxm/workspace-kernel/projection"
+   * import type { DesiredStateGraph } from "@agentxm/workspace-kernel/workspace-state"
+   * const ruleFacts = (graph: DesiredStateGraph) =>
+   *   WorkspaceInvariantFacts.projectionFactsForGraph(graph, [{ type: "rule", name: "review" }])
+   * ```
+   */
+  static projectionFactsForGraph(
+    graph: DesiredStateGraph,
+    subjects?: ProjectionSubjects,
+  ): Effect.Effect<ReadonlyArray<ProjectionInvariantFact>, never, WorkspaceInvariantFacts> {
+    return WorkspaceInvariantFacts.use((facts) => facts.projectionFactsForGraph(graph, subjects));
+  }
+}
 
 /**
  * Build the live facts service over the participant registry and workspace
@@ -289,7 +322,7 @@ export const WorkspaceInvariantFactsLive = Layer.effect(
     // the facts is the boundary that composes them.
     const evaluate = (
       observedGraph?: DesiredStateGraph,
-      subjects?: ReadonlyArray<{ readonly type: ExtensionType; readonly name: string }>,
+      subjects?: ProjectionSubjects,
     ) =>
       Effect.gen(function* () {
         const phase = yield* workspaceReadPhaseFor(location);

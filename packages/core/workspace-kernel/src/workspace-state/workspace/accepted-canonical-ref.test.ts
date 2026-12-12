@@ -34,6 +34,7 @@ import { DesiredStateWriter } from "./desired-state-writer.js";
 import { McpSourceKey } from "./mcp-source-identity.js";
 import { WorkspaceLocation } from "./location.js";
 import { UNCONSTRAINED_DESIRED_NODE, type DesiredExtensionNode } from "./desired-state-graph.js";
+import { computeMaterializedTreeIntegrity } from "./materialized-tree.js";
 import { TEST_TREE_INTEGRITY, makeRegistryMcpServerLockEntry } from "./test-stubs.js";
 import { WorkspaceLayerTest, WorkspaceStateTest } from "../testing.js";
 
@@ -77,7 +78,7 @@ describe("accepted canonical source transitions", () => {
             "sha512-W6hmaNcCrEx5sOAbpgd9XOw+u68VBl+mKXJFoIxt5kihKN1+FVD/jdm1bqL40gSWuROKd0lEc0d45/aL2aNWqg==",
           publisherBindingId: "hbnd_review",
         },
-        treeIntegrity: TEST_TREE_INTEGRITY,
+        treeIntegrity: yield* computeMaterializedTreeIntegrity(previousPath),
       } satisfies SkillLockEntry;
       nodeFs.writeFileSync(nodePath.join(root, "axm.json"), "{}\n");
       nodeFs.writeFileSync(

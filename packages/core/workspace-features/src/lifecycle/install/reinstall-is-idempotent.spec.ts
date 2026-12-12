@@ -180,18 +180,26 @@ describe("Repeat installs are safe", () => {
     const world = makeInstallWorld();
     cleanups.push(world.cleanup);
     world.registry.writeSkill("member", [{ version: "1.0.0", body: "Accepted member." }]);
-    return world.workspace.provide(
-      Effect.gen(function* () {
-        const request = installRequest({ type: "skill", subject: { kind: "source", source: "@acme/skills/member@^1.0.0" } });
-        yield* applyInstall(request);
-        const candidate = yield* InstallExtensions.prepare(request);
-        fs.unlinkSync(nodePath.join(world.workspace.root, ".claude/skills/member"));
-        const before = durableState(world);
-        const { resolution } = yield* InstallExtensions.previewOrApply(candidate, preapprovedPlanExecution);
-        expect(deriveOperationOutcome(resolution)).toMatch(/blocked|failed/u);
-        expect(durableState(world)).toEqual(before);
-      }),
-    ).pipe(Effect.provide(NodeServices.layer));
+    return world.workspace
+      .provide(
+        Effect.gen(function* () {
+          const request = installRequest({
+            type: "skill",
+            subject: { kind: "source", source: "@acme/skills/member@^1.0.0" },
+          });
+          yield* applyInstall(request);
+          const candidate = yield* InstallExtensions.prepare(request);
+          fs.unlinkSync(nodePath.join(world.workspace.root, ".claude/skills/member"));
+          const before = durableState(world);
+          const { resolution } = yield* InstallExtensions.previewOrApply(
+            candidate,
+            preapprovedPlanExecution,
+          );
+          expect(deriveOperationOutcome(resolution)).toMatch(/blocked|failed/u);
+          expect(durableState(world)).toEqual(before);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
   });
 
   it.effect.each(["missing-member", "changed-pack"] as const)(

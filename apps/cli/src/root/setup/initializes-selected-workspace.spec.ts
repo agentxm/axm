@@ -44,7 +44,9 @@ describe("Workspace initialization", () => {
     const run = handleSetup({
       scope: "project",
       instructions: { fileName: "AGENTS.md" },
-    }).pipe(Effect.provide(Layer.provideMerge(WorkspaceInitializationInteractionLive, context.layer)));
+    }).pipe(
+      Effect.provide(Layer.provideMerge(WorkspaceInitializationInteractionLive, context.layer)),
+    );
     return Effect.gen(function* () {
       const before = snapshotTree(context.root);
       yield* run;

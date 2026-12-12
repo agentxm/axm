@@ -798,7 +798,9 @@ export const planIndividualInstall = <
     const step = buildInstallOperation(manager, args);
     if (args.ref.refType !== "registry" || step.readiness === "error") return step;
     const satisfied = yield* observeSatisfiedInstall(args).pipe(
-      Effect.mapError((cause) => installRefused({ category: cause.category, detail: cause.detail, cause })),
+      Effect.mapError((cause) =>
+        installRefused({ category: cause.category, detail: cause.detail, cause }),
+      ),
     );
     if (Option.isNone(satisfied)) return step;
     return {

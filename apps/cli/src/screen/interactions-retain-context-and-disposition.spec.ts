@@ -101,9 +101,9 @@ describe("durable interactions", () => {
         };
         yield* interaction.presentPlan(plan, { mode: "apply" });
         yield* h.terminal.inputKey("enter");
-        expect(yield* interaction.confirmApplyChanges({ command: ["sync"], arguments: [] }, plan)).toBe(
-          "declined",
-        );
+        expect(
+          yield* interaction.confirmApplyChanges({ command: ["sync"], arguments: [] }, plan),
+        ).toBe("declined");
         yield* checkDelivery(screen);
         const terminal = yield* makeTerminalReplay({ rows: 4, convertEol: true });
         yield* replayBytes(terminal, h.streams.state.stderr.join(""));

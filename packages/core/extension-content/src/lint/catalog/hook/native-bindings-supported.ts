@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { AGENTS_BY_ID, installable } from "@agentxm/extension-model/unstable/agent-capabilities";
+import { AGENTS_BY_ID, evaluateHookInstallability } from "@agentxm/extension-model/unstable/agent-capabilities";
 import { HookManifestSchema } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
 import { isManifestJsonParseFailure } from "../shared/manifest-json.js";
 import type { ManifestRuleContext, HookContent } from "../../context.js";
@@ -27,7 +27,7 @@ export const nativeBindingsSupportedRule: AdvisoryRule<ManifestRuleContext<HookC
     const findings: Array<AdvisoryFinding> = [];
     for (const implementation of decoded.success.implementations) {
       for (const binding of implementation.bindings) {
-        const verdict = installable(AGENTS_BY_ID[implementation.protocol], binding);
+        const verdict = evaluateHookInstallability(AGENTS_BY_ID[implementation.protocol], binding);
         if (!verdict.installable)
           findings.push({
             kind: "advisory",

@@ -96,6 +96,17 @@ export type AgentCatalogReference = Schema.Schema.Type<typeof AgentCatalogRefere
 
 const unique = (values: ReadonlyArray<string>): ReadonlyArray<string> => [...new Set(values)];
 
+/**
+ * Summarize the installation status, conditions and evidence gaps for one of the agent’s own
+ * capabilities.
+ *
+ * @example
+ * ```ts
+ * import { capabilityInstallability, agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * const agent = agentById("codex");
+ * capabilityInstallability(agent, agent.capabilities.skill);
+ * ```
+ */
 export const capabilityInstallability = (
   agent: Agent,
   capability: AgentExtensionCapability,
@@ -159,6 +170,17 @@ export const capabilityInstallability = (
   };
 };
 
+/**
+ * Build the public evidence for one capability belonging to the given agent. Missing reviews
+ * and verification remain null.
+ *
+ * @example
+ * ```ts
+ * import { makeAgentCatalogCapability, agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * const agent = agentById("codex");
+ * makeAgentCatalogCapability(agent, agent.instructions);
+ * ```
+ */
 export const makeAgentCatalogCapability = (
   agent: Agent,
   capability: AgentExtensionCapability,
@@ -191,6 +213,17 @@ export const makeAgentCatalogCapability = (
   installability: capabilityInstallability(agent, capability),
 });
 
+/**
+ * Build the public catalog entry, including support evidence for every capability. Missing
+ * profile information remains null.
+ *
+ * @example
+ * ```ts
+ * import { makeAgentCatalogEntry, agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * const agent = agentById("codex");
+ * makeAgentCatalogEntry(agent);
+ * ```
+ */
 export const makeAgentCatalogEntry = (agent: Agent): AgentCatalogEntry => ({
   id: agent.id,
   name: agent.name,
@@ -209,6 +242,16 @@ export const makeAgentCatalogEntry = (agent: Agent): AgentCatalogEntry => ({
   },
 });
 
+/**
+ * Build a versioned reference sorted by agent ID without changing the input order. An empty
+ * catalog produces an empty entries array.
+ *
+ * @example
+ * ```ts
+ * import { makeAgentCatalogReference, AGENTS } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * makeAgentCatalogReference(AGENTS);
+ * ```
+ */
 export const makeAgentCatalogReference = (agents: ReadonlyArray<Agent>): AgentCatalogReference => ({
   schemaVersion: 1,
   entries: [...agents]

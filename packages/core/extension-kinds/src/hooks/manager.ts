@@ -83,7 +83,7 @@ import {
   AGENTS as CAPABILITY_AGENTS,
   type Agent as CapabilityAgent,
   type HookEntryDialect,
-  installable,
+  evaluateHookInstallability,
 } from "@agentxm/extension-model/unstable/agent-capabilities";
 import { isConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import { decodeExtensionNameSync, formatFqn } from "@agentxm/extension-model/unstable/extensions";
@@ -365,7 +365,7 @@ const appendCommandHookBinding = (
   command: string,
 ): Effect.Effect<void, HookDefinitionInvalid> =>
   Effect.gen(function* () {
-    const verdict = installable(agent, binding);
+    const verdict = evaluateHookInstallability(agent, binding);
     if (!verdict.installable) return yield* new HookDefinitionInvalid({ detail: verdict.reason });
     const existing = hooks[binding.event];
     const groups = Array.isArray(existing) ? [...existing] : [];

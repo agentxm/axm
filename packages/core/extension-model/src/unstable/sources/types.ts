@@ -19,6 +19,7 @@ import type { RegistryEndpoint } from "../extensions/registry-endpoint.js";
  * Source type discriminator for extension origins.
  *
  * - `"git"` - Generic git repository source
+ * - `"http"` - HTTPS archive, Skill document, or discovery index
  * - `"registry"` - Package registry source
  * - `"local"` - Local filesystem path source
  * - `"inline"` - Inline workspace configuration
@@ -54,6 +55,7 @@ export type SourceType = Schema.Schema.Type<typeof SourceTypeSchema>;
  * Ref type discriminator for extension ref hosting categories.
  *
  * - `"git-hosted"` - Git-based sources, including the built-in forges
+ * - `"http"` - A resolved HTTPS artifact
  * - `"registry"` - Package registry source
  * - `"local"` - Local filesystem path source
  * - `"workspace"` - Intrinsic managed workspace package
@@ -130,7 +132,6 @@ export const SourceSubPathSchema = Schema.NonEmptyString.pipe(
 // SourceHost — how to reach a source
 // -----------------------------------------------------------------------------
 
-/** @experimental */
 /** Self-describing — the git URL lives in SourceParams. @experimental */
 export interface GitSourceHost {
   readonly type: "git";

@@ -179,7 +179,7 @@ export {
   agentCapabilityStatus,
   agentSupportsType,
   axmIntegrationStatus,
-  canonicalCoverage,
+  canonicalHookCoverage,
   deriveAgentDescriptor,
   deriveSkillConvention,
   deriveHookPortability,
@@ -188,9 +188,8 @@ export {
   getSupportedAgentsForExtensionTypes,
   getSupportedExtensionTypesForAgent,
   isCapabilitySupported,
-  isLeafExtensionType,
   listCapabilities,
-  installable,
+  evaluateHookInstallability,
   toNativeAgent,
   type AgentCapabilityStatus,
   type AxmIntegrationStatus,
@@ -205,8 +204,7 @@ export {
   type NativeAgent,
   type NativeAgentCapabilities,
 } from "./derive.js";
-export { AGENTS, AGENTS_BY_ID, CONFIGURABLE_AGENTS_BY_ID, HOSTED_AGENTS_BY_ID } from "./catalog.js";
-export { agentById } from "./lookup.js";
+export { AGENTS, AGENTS_BY_ID, CONFIGURABLE_AGENTS_BY_ID, HOSTED_AGENTS_BY_ID, agentById } from "./catalog.js";
 export {
   AgentCatalogCapabilitySchema,
   AgentCatalogEntrySchema,

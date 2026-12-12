@@ -64,9 +64,16 @@ export const PackageUrlPartsSchema = Schema.Struct({
 export type PackageUrlParts = Schema.Schema.Type<typeof PackageUrlPartsSchema>;
 
 /**
- * Format a PackageUrlParts as a human-readable display string: `name (type)`.
+ * Format validated package parts for display using just the name and package type.
  *
- * @experimental This API is unstable and may change without notice.
+ * @example
+ * ```ts
+ * import * as Schema from "effect/Schema";
+ * import { formatPackageDisplay, PackageUrlSchema } from "@agentxm/extension-model/unstable/packaging/package-url";
+ * formatPackageDisplay(Schema.decodeUnknownSync(PackageUrlSchema)("pkg:npm/react"));
+ * ```
+ *
+ * @experimental
  */
 export const formatPackageDisplay = (parts: PackageUrlParts): string =>
   `${parts.name} (${parts.type})`;

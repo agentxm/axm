@@ -5,6 +5,8 @@ import * as Path from "effect/Path";
 import {
   decodeAbsolutePathSync,
   decodeRelativePathSync,
+  makeAbsolutePath,
+  makeRelativePath,
   makeWorkspaceRelativePath,
   makeWorkspaceRelativeSourcePath,
   isPathSafe,
@@ -18,6 +20,15 @@ layer(Path.layer, { excludeTestServices: true })("path-types", (it) => {
   it("rejects escaping paths at the relative schema boundary", () => {
     expect(() => decodeRelativePathSync("../file.md")).toThrow();
   });
+
+  it.effect("normalizes native paths before constructing branded values", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      expect(makeAbsolutePath(path, "/workspace/a/../b")).toBe("/workspace/b");
+      expect(makeRelativePath(path, "a/../b")).toEqual(Option.some("b"));
+      expect(makeRelativePath(path, "a/../../b")).toEqual(Option.none());
+    }),
+  );
 
   it.effect("rejects workspace-relative paths that escape root", () =>
     Effect.gen(function* () {

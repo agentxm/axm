@@ -42,14 +42,70 @@ export const HandleSchema = Schema.String.pipe(
 
 export type Handle = Schema.Schema.Type<typeof HandleSchema>;
 
+/**
+ * Decode a canonical owner handle. Throws on invalid syntax, including a missing @ prefix.
+ *
+ * @example
+ * ```ts
+ * import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions/handle";
+ * decodeHandleSync("@acme");
+ * ```
+ */
 export const decodeHandleSync = Schema.decodeUnknownSync(HandleSchema);
+/**
+ * Decode a bare slug. Throws on invalid syntax, including an @ prefix or uppercase letters.
+ *
+ * @example
+ * ```ts
+ * import { decodeSlugSync } from "@agentxm/extension-model/unstable/extensions/handle";
+ * decodeSlugSync("acme");
+ * ```
+ */
 export const decodeSlugSync = Schema.decodeUnknownSync(SlugSchema);
 
+/**
+ * Prefix a validated bare slug with @. A malformed slug violates the input invariant and
+ * throws.
+ *
+ * @example
+ * ```ts
+ * import { handleFromSlug, decodeSlugSync } from "@agentxm/extension-model/unstable/extensions/handle";
+ * handleFromSlug(decodeSlugSync("acme")); // "@acme"
+ * ```
+ */
 export const handleFromSlug = (slug: Slug): Handle => decodeHandleSync(`@${slug}`);
 
+/**
+ * Remove the @ prefix from a validated handle. Throws if the remaining slug is invalid.
+ *
+ * @example
+ * ```ts
+ * import { slugFromHandle, decodeHandleSync } from "@agentxm/extension-model/unstable/extensions/handle";
+ * slugFromHandle(decodeHandleSync("@acme")); // "acme"
+ * ```
+ */
 export const slugFromHandle = (handle: Handle): Slug => decodeSlugSync(handle.slice(1));
 
+/**
+ * Trim, lowercase and validate a bare slug. Throws if the normalized value is invalid.
+ *
+ * @example
+ * ```ts
+ * import { normalizeSlug } from "@agentxm/extension-model/unstable/extensions/handle";
+ * normalizeSlug(" ACME "); // "acme"
+ * ```
+ */
 export const normalizeSlug = (slug: string): Slug => decodeSlugSync(slug.trim().toLowerCase());
 
+/**
+ * Trim, lowercase and validate an owner handle. Throws on a missing @ prefix or other invalid
+ * syntax.
+ *
+ * @example
+ * ```ts
+ * import { normalizeHandle } from "@agentxm/extension-model/unstable/extensions/handle";
+ * normalizeHandle(" @ACME "); // "@acme"
+ * ```
+ */
 export const normalizeHandle = (handle: string): Handle =>
   decodeHandleSync(handle.trim().toLowerCase());

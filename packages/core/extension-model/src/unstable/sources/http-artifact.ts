@@ -53,7 +53,16 @@ export const HttpArtifactSnapshotSchema = Schema.Union([
 ]);
 export type HttpArtifactSnapshot = typeof HttpArtifactSnapshotSchema.Type;
 
-/** Recognizable public artifact and discovery locations, leaving clone URLs to Git. */
+/**
+ * Classify an HTTPS artifact or discovery location by path. Return undefined for other URLs.
+ * This classification does not validate the download authority.
+ *
+ * @example
+ * ```ts
+ * import { httpSourceKind } from "@agentxm/extension-model/unstable/sources/http-artifact";
+ * httpSourceKind(new URL("https://example.com/review.zip")); // "archive"
+ * ```
+ */
 export const httpSourceKind = (url: URL): "skill-md" | "archive" | "index" | undefined => {
   if (url.protocol !== "https:") return undefined;
   if (url.pathname.endsWith("/SKILL.md")) return "skill-md";

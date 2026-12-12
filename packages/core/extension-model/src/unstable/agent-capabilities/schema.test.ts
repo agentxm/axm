@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vitest";
-import { NativeReadLocationSchema } from "./schema.js";
+import { NativeReadLocationSchema } from "./index.js";
 
 describe("native reader location schema", () => {
   const decodeLocation = Schema.decodeUnknownSync(NativeReadLocationSchema, {

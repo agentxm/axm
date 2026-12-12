@@ -1,5 +1,5 @@
 /**
- * Area barrel for the package public surface.
+ * Catalog entries, standards, and predicates for agent capabilities and registry types.
  *
  * @experimental This API is unstable and may change without notice.
  */
@@ -22,6 +22,7 @@ export {
   type Url,
   UrlSchema,
   isCatalogExtensionType,
+  isLeafExtensionType,
 } from "./schema.js";
 export { EXTENSION_TYPES, EXTENSION_TYPES_BY_ID } from "./catalog.js";
 export {

@@ -83,6 +83,16 @@ const decodeRegistrySourcePatternParts = Schema.decodeUnknownResult(
 );
 const decodeRegistrySourceRefParts = Schema.decodeUnknownResult(RegistrySourceRefPartsSchema);
 
+/**
+ * Parse an unqualified Registry pattern from an owner through a complete reference. Return
+ * undefined for invalid segments.
+ *
+ * @example
+ * ```ts
+ * import { parseRegistrySourcePatternParts } from "@agentxm/extension-model/unstable/extensions/registry-source";
+ * parseRegistrySourcePatternParts("@acme/skills");
+ * ```
+ */
 export const parseRegistrySourcePatternParts = (
   input: string,
 ): RegistrySourcePatternParts | undefined => {
@@ -136,6 +146,13 @@ export const parseRegistrySourcePatternParts = (
 /**
  * Parse a Registry locator, keeping the configured source name it spells
  * (`<source>:@owner/...`) and leaving an unqualified locator unbound.
+ * Invalid locators return undefined.
+ *
+ * @example
+ * ```ts
+ * import { parseSourceQualifiedRegistrySourcePatternParts } from "@agentxm/extension-model/unstable/extensions/registry-source";
+ * parseSourceQualifiedRegistrySourcePatternParts("internal:@acme/skills/review");
+ * ```
  */
 export const parseSourceQualifiedRegistrySourcePatternParts = (
   input: string,
@@ -154,6 +171,16 @@ export const parseSourceQualifiedRegistrySourcePatternParts = (
     : { ...qualified, sourceName: Option.some(sourceName) };
 };
 
+/**
+ * Read a full Registry reference, discarding any configured source name. Invalid or partial
+ * references return undefined.
+ *
+ * @example
+ * ```ts
+ * import { parseRegistrySourceRef } from "@agentxm/extension-model/unstable/extensions/registry-source";
+ * parseRegistrySourceRef("@acme/skills/review@^1.0.0");
+ * ```
+ */
 export const parseRegistrySourceRef = (input: string): RegistrySourceRefParts | undefined => {
   const parsed = parseSourceQualifiedRegistrySourcePatternParts(input);
   if (parsed?.type === undefined || parsed.name === undefined) {
@@ -165,6 +192,16 @@ export const parseRegistrySourceRef = (input: string): RegistrySourceRefParts | 
   return Result.isSuccess(result) ? result.success : undefined;
 };
 
+/**
+ * Print a validated Registry pattern without a source prefix. Omitted segments stay absent.
+ *
+ * @example
+ * ```ts
+ * import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions";
+ * import { formatRegistrySourcePatternParts } from "@agentxm/extension-model/unstable/extensions/registry-source";
+ * formatRegistrySourcePatternParts({ owner: decodeHandleSync("@acme"), type: "skills" });
+ * ```
+ */
 export const formatRegistrySourcePatternParts = (value: RegistrySourcePatternParts): string => {
   let output: string = value.owner;
 
@@ -183,6 +220,17 @@ export const formatRegistrySourcePatternParts = (value: RegistrySourcePatternPar
   return output;
 };
 
+/**
+ * Print a validated, complete Registry reference with its optional version range. The result
+ * has no configured source prefix.
+ *
+ * @example
+ * ```ts
+ * import { formatRegistrySourceRef, parseRegistrySourceRef } from "@agentxm/extension-model/unstable/extensions/registry-source";
+ * const ref = parseRegistrySourceRef("@acme/skills/review");
+ * if (ref !== undefined) formatRegistrySourceRef(ref);
+ * ```
+ */
 export const formatRegistrySourceRef = (value: RegistrySourceRefParts): string =>
   formatRegistrySourcePatternParts(value);
 

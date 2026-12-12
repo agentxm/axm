@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 import {
   EXTENSION_METADATA_MAX_BYTES,
   EXTENSION_METADATA_MAX_DEPTH,
+  extensionMetadataCompactByteLength,
+  extensionMetadataContainerDepth,
   ExtensionMetadataSchema,
-} from "./manifest-metadata.js";
+} from "./index.js";
 
 const metadataAtByteLength = (bytes: number) => ({
   value: "x".repeat(bytes - 12),
@@ -21,6 +23,12 @@ const metadataAtDepth = (depth: number): unknown => {
 
 describe("ExtensionMetadataSchema", () => {
   const decode = Schema.decodeUnknownResult(ExtensionMetadataSchema);
+
+  it("counts UTF-8 bytes and nested containers separately", () => {
+    const metadata = { a: ["é"] };
+    expect(extensionMetadataCompactByteLength(metadata)).toBe(12);
+    expect(extensionMetadataContainerDepth(metadata)).toBe(2);
+  });
 
   it("rejects the first byte beyond the compact UTF-8 byte limit", () => {
     expect(Result.isFailure(decode(metadataAtByteLength(EXTENSION_METADATA_MAX_BYTES + 1)))).toBe(

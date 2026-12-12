@@ -1,9 +1,8 @@
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vitest";
-import { AGENTS } from "./catalog.js";
+import { AGENTS, AgentSchema, capabilityVerificationAgeReport } from "./index.js";
 import { AGENT_IDS } from "./identity.js";
-import { AgentSchema } from "./schema.js";
-import { capabilityVerificationAgeReport } from "./verification.js";
+
 const sortedStrings = (values: ReadonlyArray<string>): ReadonlyArray<string> => [...values].sort();
 describe("agent capability catalog", () => {
   it("decodes every typed catalog entry through the schema", () => {

@@ -315,7 +315,17 @@ export const HookManifestSchema = HookManifestStruct.check(
 });
 export type HookManifest = Schema.Schema.Type<typeof HookManifestSchema>;
 
-/** Files required to install and activate any declared implementation. */
+/**
+ * Collect the distinct assets and handler entry points needed at runtime from a decoded
+ * manifest. No filesystem checks run.
+ *
+ * @example
+ * ```ts
+ * import { requiredHookRuntimeFiles, type HookManifest } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
+ * declare const manifest: HookManifest;
+ * requiredHookRuntimeFiles(manifest);
+ * ```
+ */
 export const requiredHookRuntimeFiles = (manifest: HookManifest): ReadonlyArray<string> => [
   ...new Set([
     ...(manifest.assets ?? []),
@@ -325,7 +335,17 @@ export const requiredHookRuntimeFiles = (manifest: HookManifest): ReadonlyArray<
   ]),
 ];
 
-/** Source-authoring closure; fixtures may be omitted from a distributed package. */
+/**
+ * List all runtime and fixture paths declared by a decoded manifest, including fixture
+ * expectations that distribution may omit.
+ *
+ * @example
+ * ```ts
+ * import { referencedHookPackageFiles, type HookManifest } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
+ * declare const manifest: HookManifest;
+ * referencedHookPackageFiles(manifest);
+ * ```
+ */
 export const referencedHookPackageFiles = (manifest: HookManifest): ReadonlyArray<string> => [
   ...new Set([
     ...requiredHookRuntimeFiles(manifest),
@@ -343,7 +363,16 @@ export interface HookConfigurationIssue {
   readonly message: string;
 }
 
-/** Explicit consumer values override author defaults; no source objects are mutated. */
+/**
+ * Apply consumer overrides before author defaults. Unknown keys, invalid values and missing
+ * required fields fail together as a list of issues. The input remains unchanged.
+ *
+ * @example
+ * ```ts
+ * import { resolveHookConfiguration } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
+ * resolveHookConfiguration({ configuration: { enabled: { type: "boolean", default: true } } }, { enabled: false });
+ * ```
+ */
 export const resolveHookConfiguration = (
   manifest: Pick<HookManifest, "configuration">,
   values: Readonly<Record<string, unknown>> = {},

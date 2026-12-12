@@ -92,6 +92,19 @@ export const ReleaseAgeExcludePatternSchema = Schema.String.pipe(
   }),
 );
 
+/**
+ * Match a validated exemption against an extension identity. A wildcard can cover all names
+ * for one owner or one owner and type.
+ *
+ * @example
+ * ```ts
+ * import * as Schema from "effect/Schema";
+ * import { parseFqnOrThrow } from "@agentxm/extension-model/unstable/extensions";
+ * import { matchesReleaseAgeExcludePattern, ReleaseAgeExcludePatternSchema } from "@agentxm/extension-model/unstable/extensions/fqn-pattern";
+ * const pattern = Schema.decodeUnknownSync(ReleaseAgeExcludePatternSchema)("@acme/skills/*");
+ * matchesReleaseAgeExcludePattern(pattern, parseFqnOrThrow("@acme/skills/review"));
+ * ```
+ */
 export const matchesReleaseAgeExcludePattern = (
   pattern: ReleaseAgeExcludePattern,
   identity: ExtensionFqnParts,

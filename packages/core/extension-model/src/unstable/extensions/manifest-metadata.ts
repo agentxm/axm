@@ -8,13 +8,34 @@ export const EXTENSION_METADATA_MAX_DEPTH = 16;
 
 const textEncoder = new TextEncoder();
 
-/** @experimental This API is unstable and may change without notice. */
+/**
+ * Count UTF-8 bytes in compact JSON. Supply acyclic JSON within the serializer’s nesting
+ * limit or serialization can throw.
+ *
+ * @example
+ * ```ts
+ * import { extensionMetadataCompactByteLength } from "@agentxm/extension-model/unstable/extensions";
+ * extensionMetadataCompactByteLength({ label: "café" });
+ * ```
+ *
+ * @experimental
+ */
 export const extensionMetadataCompactByteLength = (metadata: Schema.JsonObject): number => {
   const compact = JSON.stringify(metadata);
   return compact === undefined ? 0 : textEncoder.encode(compact).length;
 };
 
-/** @experimental This API is unstable and may change without notice. */
+/**
+ * Find the deepest object or array in acyclic JSON. The root object counts as one level.
+ *
+ * @example
+ * ```ts
+ * import { extensionMetadataContainerDepth } from "@agentxm/extension-model/unstable/extensions";
+ * extensionMetadataContainerDepth({ tags: ["typescript"] }); // 2
+ * ```
+ *
+ * @experimental
+ */
 export const extensionMetadataContainerDepth = (metadata: Schema.JsonObject): number => {
   let maximum = 1;
   const pending: Array<{ readonly value: Schema.Json; readonly depth: number }> = [

@@ -17,6 +17,13 @@ const parseErrorMessage = (error: unknown): string =>
  *
  * Accepts SPDX license expressions plus the npm-compatible `UNLICENSED`
  * escape hatch for proprietary code.
+ * A failed Result contains the parser’s diagnostic string.
+ *
+ * @example
+ * ```ts
+ * import { parseLicenseExpression } from "@agentxm/extension-model/unstable/extensions";
+ * parseLicenseExpression("MIT OR Apache-2.0");
+ * ```
  *
  * @experimental This API is unstable and may change without notice.
  */

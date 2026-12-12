@@ -16,6 +16,12 @@
  * @param pattern - The pattern to match (may contain `*`)
  * @param name - The name to check
  * @returns Whether the complete name matches
+ *
+ * @example
+ * ```ts
+ * import { matchesPattern } from "@agentxm/extension-model/unstable/extensions/name-patterns";
+ * matchesPattern("code-*", "code-review"); // true
+ * ```
  */
 export const matchesPattern = (pattern: string, name: string): boolean => {
   let patternIndex = 0;
@@ -47,19 +53,28 @@ export const matchesPattern = (pattern: string, name: string): boolean => {
   return patternIndex === pattern.length;
 };
 
-/** Expand a glob pattern against names, preserving their original order. */
+/**
+ * Expand a glob pattern against names, preserving their original order.
+ * No matches produce an empty list.
+ *
+ * @example
+ * ```ts
+ * import { expandGlob } from "@agentxm/extension-model/unstable/extensions/name-patterns";
+ * expandGlob("code-*", ["test", "code-review"]);
+ * ```
+ */
 export const expandGlob = (pattern: string, names: ReadonlyArray<string>): ReadonlyArray<string> =>
   names.filter((name) => matchesPattern(pattern, name));
 
 /**
- * Expand multiple glob patterns against a list of extension names.
+ * Select names matching any pattern, in input order. Each input position appears at most once
+ * even when several patterns match. No matches produce an empty list.
  *
- * Returns the union of all matches, deduplicated, preserving the original
- * order of `names`.
- *
- * @param patterns - Patterns to match (may contain `*`)
- * @param names - Available names to match against
- * @returns Matching names in their original order, deduplicated
+ * @example
+ * ```ts
+ * import { expandGlobs } from "@agentxm/extension-model/unstable/extensions/name-patterns";
+ * expandGlobs(["code-*", "*-review"], ["test", "code-review"]);
+ * ```
  */
 export const expandGlobs = (
   patterns: ReadonlyArray<string>,
@@ -76,5 +91,11 @@ export const expandGlobs = (
 
 /**
  * Returns true when an input should be treated as a glob pattern.
+ *
+ * @example
+ * ```ts
+ * import { isGlobPattern } from "@agentxm/extension-model/unstable/extensions/name-patterns";
+ * isGlobPattern("code-*"); // true
+ * ```
  */
 export const isGlobPattern = (input: string): boolean => input.includes("*");

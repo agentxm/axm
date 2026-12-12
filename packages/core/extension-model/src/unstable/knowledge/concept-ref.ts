@@ -103,7 +103,16 @@ const validatedRef = (input: string, bundle: string, conceptId: string) => {
     : Result.fail(new ConceptRefInvalidError({ input }));
 };
 
-/** Parse a compact `FQN#concept` or canonical AgentXM HTTPS concept reference. */
+/**
+ * Parse a compact `FQN#concept` or canonical AgentXM HTTPS concept reference.
+ * Malformed references return a failed Result containing ConceptRefInvalidError.
+ *
+ * @example
+ * ```ts
+ * import { parseConceptRef } from "@agentxm/extension-model/unstable/knowledge";
+ * parseConceptRef("@acme/knowledge/guide#intro");
+ * ```
+ */
 export const parseConceptRef = (
   input: string,
 ): Result.Result<ConceptRef, ConceptRefInvalidError> => {
@@ -143,6 +152,16 @@ export const parseConceptRef = (
 
 export type ConceptRefFormat = "compact" | "url";
 
+/**
+ * Encode a validated concept reference in compact form by default, or as an AgentXM HTTPS
+ * URL. The concept ID must be well-formed Unicode for URI encoding.
+ *
+ * @example
+ * ```ts
+ * import { formatConceptRef } from "@agentxm/extension-model/unstable/knowledge";
+ * formatConceptRef({ bundle: "@acme/knowledge/guide", conceptId: "topics/start" }, "url");
+ * ```
+ */
 export const formatConceptRef = (ref: ConceptRef, format: ConceptRefFormat = "compact"): string =>
   format === "compact"
     ? `${ref.bundle}#${encodeURIComponent(ref.conceptId)}`

@@ -128,7 +128,7 @@ export const splitVersAtScheme = (
   return { scheme, constraintsText };
 };
 
-export const parseVersRange = (
+const parseVersRange = (
   value: string,
 ): Schema.Schema.Type<typeof VersRangeDecodedSchema> | string => {
   if (value.includes("%")) {

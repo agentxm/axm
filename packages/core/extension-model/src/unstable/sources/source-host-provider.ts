@@ -11,7 +11,8 @@
 import type * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
 
-import type { ExtensionType, Handle } from "../extensions/index.js";
+import type { ExtensionType } from "../extensions/common.js";
+import type { Handle } from "../extensions/handle.js";
 import type { ExtensionRef } from "../extensions/refs/extension-ref.js";
 import type { Source } from "./types.js";
 import type {
@@ -176,6 +177,24 @@ export interface ExtensionFiles {
  * Each source type is implemented as a provider with `match`, `find` and `fetch`
  * capabilities. The `R` parameter captures Effect requirements for the
  * provider's operations.
+ *
+ * Provider errors stay in E. A successful search with no matches yields an empty list.
+ * Pass a reference discovered by this provider against the same source to fetch.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect";
+ * import type { LocalSource } from "@agentxm/extension-model/unstable/sources/types";
+ * import type { FindOptions, SourceHostProvider } from "@agentxm/extension-model/unstable/sources/source-host-provider";
+ * declare const local: SourceHostProvider<LocalSource, never, Error>;
+ * declare const criteria: FindOptions;
+ * const source: LocalSource = { type: "local", path: "/examples" };
+ * Effect.gen(function* () {
+ *   if (!(yield* local.match(new URL("file:///examples")))) return;
+ *   const [first] = yield* local.find(source, criteria);
+ *   if (first !== undefined) yield* local.fetch(source, first);
+ * });
+ * ```
  *
  * @typeParam S - The specific `Source` variant this provider handles.
  * @typeParam R - Effect requirements for provider operations.

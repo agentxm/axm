@@ -1,5 +1,5 @@
 /**
- * Area barrel for the package public surface.
+ * Knowledge bundle manifests, concept references, and content revisions.
  *
  * @experimental This API is unstable and may change without notice.
  */

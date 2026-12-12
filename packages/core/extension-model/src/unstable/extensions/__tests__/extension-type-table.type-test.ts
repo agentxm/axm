@@ -27,7 +27,7 @@ import type {
   Agent,
   AgentCapabilities,
   StandardsCompliance,
-} from "../../agent-capabilities/schema.js";
+} from "../../agent-capabilities/index.js";
 
 type _PerAgentExpected = "skill" | "mcp-server" | "subagent" | "hook";
 type _PerAgentNoExtra = [Exclude<PerAgentType, _PerAgentExpected>] extends [never] ? true : false;

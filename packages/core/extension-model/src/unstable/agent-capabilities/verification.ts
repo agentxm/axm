@@ -64,6 +64,13 @@ const ageInDays = (lastVerified: string, asOf: string): number => {
  * Reports source review and execution verification age independently.
  * Missing evidence stays missing, even after a profile review.
  * Pass an ISO date explicitly so maintenance tooling is reproducible.
+ * Use YYYY-MM-DD. An invalid date can produce NaN ages.
+ *
+ * @example
+ * ```ts
+ * import { capabilityVerificationAgeReport, AGENTS } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * capabilityVerificationAgeReport(AGENTS, "2026-12-12");
+ * ```
  *
  * @experimental This API is unstable and may change without notice.
  */

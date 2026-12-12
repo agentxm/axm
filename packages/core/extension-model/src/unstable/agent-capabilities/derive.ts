@@ -9,7 +9,7 @@ import type {
   AgentInstructionsDescriptor,
   AgentSubagentsDescriptor,
 } from "../agents/types.js";
-import { PER_AGENT_EXTENSION_TYPES, type ExtensionType } from "../extensions/common.js";
+import { PER_AGENT_EXTENSION_TYPES, type PerAgentType } from "../extensions/common.js";
 import { AGENTS } from "./catalog.js";
 import { isConfigurableAgentId, type ConfigurableAgentId } from "./identity.js";
 import { LEAF_EXTENSION_TYPES, type LeafExtensionType } from "../extension-types/schema.js";
@@ -29,7 +29,6 @@ import {
   type NativeReadLocation,
   type DetectionMarker,
 } from "./schema.js";
-import { type PerAgentType } from "../extensions/common.js";
 
 /** @experimental This API is unstable and may change without notice. */
 export interface CapabilityListing {
@@ -55,17 +54,25 @@ export type ExtensionCompatibilityInput =
   | { readonly type: "pack"; readonly memberTypes: ReadonlyArray<LeafExtensionType> };
 
 /** @experimental This API is unstable and may change without notice. */
-export const isLeafExtensionType = (value: ExtensionType): value is LeafExtensionType =>
-  value !== "pack";
-
-/** @experimental This API is unstable and may change without notice. */
 export type AgentCapabilityStatus =
   "native" | "native-deprecated" | "plugin" | "plugin-deprecated" | "none" | "unknown";
 
 /** @experimental This API is unstable and may change without notice. */
 export type AxmIntegrationStatus = AxmSupport | "writer";
 
-/** @experimental This API is unstable and may change without notice. */
+/**
+ * Classify native or plugin support and its lifecycle. Preserve unknown availability
+ * separately from established absence.
+ *
+ * @example
+ * ```ts
+ * import { agentCapabilityStatus, agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * const agent = agentById("codex");
+ * agentCapabilityStatus(agent.capabilities.skill);
+ * ```
+ *
+ * @experimental
+ */
 export const agentCapabilityStatus = (
   capability: AgentExtensionCapability,
 ): AgentCapabilityStatus => {
@@ -81,11 +88,35 @@ export const agentCapabilityStatus = (
   }
 };
 
-/** @experimental This API is unstable and may change without notice. */
+/**
+ * Report an available AXM writer, falling back to the recorded integration status when no
+ * writer exists.
+ *
+ * @example
+ * ```ts
+ * import { axmIntegrationStatus, agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * const agent = agentById("codex");
+ * axmIntegrationStatus(agent.capabilities.skill);
+ * ```
+ *
+ * @experimental
+ */
 export const axmIntegrationStatus = (capability: AgentExtensionCapability): AxmIntegrationStatus =>
   capability.axm.writer === null ? capability.axm.status : "writer";
 
-/** @experimental This API is unstable and may change without notice. */
+/**
+ * Check that both the vendor capability and the AXM integration support installation.
+ * Unmodeled or removed surfaces return false.
+ *
+ * @example
+ * ```ts
+ * import { isCapabilitySupported, agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * const agent = agentById("codex");
+ * isCapabilitySupported(agent.capabilities.skill);
+ * ```
+ *
+ * @experimental
+ */
 export const isCapabilitySupported = (capability: AgentExtensionCapability): boolean =>
   (capability.axm.writer !== null || capability.axm.status === SUPPORTED_AXM_SUPPORT) &&
   !("modeling" in capability.native && capability.native.modeling === "native-unmodeled") &&
@@ -101,8 +132,7 @@ const isPerAgentType = (type: LeafExtensionType): type is PerAgentType => perAge
  * The capability record describing how one agent handles an extension type.
  * `rule` resolves to the agent's `instructions` slot: rules render into shared
  * workspace instruction files, but each agent still records how it consumes
- * them. `knowledge` has no per-agent record because it is read on demand, so
- * it resolves to `undefined`.
+ * them. Knowledge and Packs are outside the leaf type vocabulary.
  */
 const capabilityForType = (
   agent: Agent,
@@ -133,7 +163,18 @@ const deriveRootDir = (agent: Agent): string | undefined =>
           )
         : undefined);
 
-/** @experimental This API is unstable and may change without notice. */
+/**
+ * Classify a project-relative skills directory using forward slashes. Paths outside
+ * .agents/skills use the vendor convention.
+ *
+ * @example
+ * ```ts
+ * import { deriveSkillConvention } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * deriveSkillConvention(".agents/skills/review"); // "universal"
+ * ```
+ *
+ * @experimental
+ */
 export const deriveSkillConvention = (directory: string): "universal" | "vendor" =>
   directory === ".agents/skills" || directory.startsWith(".agents/skills/")
     ? "universal"
@@ -242,7 +283,19 @@ const deriveInstructionsDescriptor = (agent: Agent): AgentInstructionsDescriptor
   };
 };
 
-/** @experimental This API is unstable and may change without notice. */
+/**
+ * Derive a filesystem descriptor and detection markers. Throws if the agent ID is hosted or
+ * unknown. Check isConfigurableAgentId before passing an arbitrary catalog entry.
+ *
+ * @example
+ * ```ts
+ * import { deriveAgentDescriptor, agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * const agent = agentById("codex");
+ * deriveAgentDescriptor(agent);
+ * ```
+ *
+ * @experimental
+ */
 export const deriveAgentDescriptor = (agent: Agent): AgentDescriptor => {
   const subagents = deriveSubagentsDescriptor(agent);
   const instructions = deriveInstructionsDescriptor(agent);
@@ -268,7 +321,19 @@ export const deriveAgentDescriptor = (agent: Agent): AgentDescriptor => {
   };
 };
 
-/** @experimental This API is unstable and may change without notice. */
+/**
+ * List leaf capabilities with recorded support, availability or evidence. An agent with no
+ * such entries yields an empty list.
+ *
+ * @example
+ * ```ts
+ * import { listCapabilities, agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * const agent = agentById("codex");
+ * listCapabilities(agent);
+ * ```
+ *
+ * @experimental
+ */
 export const listCapabilities = (agent: Agent): ReadonlyArray<CapabilityListing> => {
   const capabilities: Array<CapabilityListing> = [];
 
@@ -290,20 +355,40 @@ export const listCapabilities = (agent: Agent): ReadonlyArray<CapabilityListing>
   return capabilities;
 };
 
-/** @experimental This API is unstable and may change without notice. */
+/**
+ * Check AXM installation support for a type that has a per-agent capability slot.
+ *
+ * @example
+ * ```ts
+ * import { agentSupportsType, agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * const agent = agentById("codex");
+ * agentSupportsType(agent, "skill");
+ * ```
+ *
+ * @experimental
+ */
 export const agentSupportsType = (agent: Agent, type: PerAgentType): boolean => {
   const capability = agent.capabilities[type];
   return isCapabilitySupported(capability);
 };
 
-/** @experimental This API is unstable and may change without notice. */
+/**
+ * List installable leaf types for this agent, including rules when its instruction surface
+ * supports them. Returns an empty array when none qualify.
+ *
+ * @example
+ * ```ts
+ * import { getSupportedExtensionTypesForAgent, agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * const agent = agentById("codex");
+ * getSupportedExtensionTypesForAgent(agent);
+ * ```
+ *
+ * @experimental
+ */
 export const getSupportedExtensionTypesForAgent = (
   agent: Agent,
 ): ReadonlyArray<LeafExtensionType> =>
-  LEAF_EXTENSION_TYPES.filter((type) => {
-    const capability = capabilityForType(agent, type);
-    return capability !== undefined && isCapabilitySupported(capability);
-  });
+  LEAF_EXTENSION_TYPES.filter((type) => agentSatisfiesType(agent, type));
 
 // A type the catalog models no capability for is treated as unsupported.
 const agentSatisfiesType = (agent: Agent, type: LeafExtensionType): boolean => {
@@ -312,9 +397,16 @@ const agentSatisfiesType = (agent: Agent, type: LeafExtensionType): boolean => {
 };
 
 /**
- * Agents an extension of the given types can be installed for.
+ * Filter the catalog to agents supporting every requested leaf type. An empty request or no
+ * matches yields an empty list.
  *
- * @experimental This API is unstable and may change without notice.
+ * @example
+ * ```ts
+ * import { getSupportedAgentsForExtensionTypes } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * getSupportedAgentsForExtensionTypes(["skill", "rule"]);
+ * ```
+ *
+ * @experimental
  */
 export const getSupportedAgentsForExtensionTypes = (
   types: ReadonlyArray<LeafExtensionType>,
@@ -324,13 +416,35 @@ export const getSupportedAgentsForExtensionTypes = (
   return catalog.filter((agent) => types.every((type) => agentSatisfiesType(agent, type)));
 };
 
-/** @experimental This API is unstable and may change without notice. */
+/**
+ * List agents supporting one leaf type in catalog order. Returns an empty list for an
+ * unsupported type.
+ *
+ * @example
+ * ```ts
+ * import { getSupportedAgentsForExtensionType } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * getSupportedAgentsForExtensionType("skill");
+ * ```
+ *
+ * @experimental
+ */
 export const getSupportedAgentsForExtensionType = (
   type: LeafExtensionType,
   catalog: ReadonlyArray<Agent> = AGENTS,
 ): ReadonlyArray<Agent> => getSupportedAgentsForExtensionTypes([type], catalog);
 
-/** @experimental This API is unstable and may change without notice. */
+/**
+ * Find agents supporting the extension or every listed Pack member type. Empty Packs have no
+ * matches.
+ *
+ * @example
+ * ```ts
+ * import { getSupportedAgentsForExtension } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * getSupportedAgentsForExtension({ type: "pack", memberTypes: ["skill", "rule"] });
+ * ```
+ *
+ * @experimental
+ */
 export const getSupportedAgentsForExtension = (
   extension: ExtensionCompatibilityInput,
   catalog: ReadonlyArray<Agent> = AGENTS,
@@ -391,8 +505,20 @@ const missingValues = <T extends string>(
 const unique = <T extends string>(values: ReadonlyArray<T>): ReadonlyArray<T> =>
   Array.from(new Set(values));
 
-/** @experimental This API is unstable and may change without notice. */
-export const canonicalCoverage = (agent: Agent) => {
+/**
+ * Summarize the canonical events, tools and decisions of a native hook system. An unmodeled
+ * system yields empty lists.
+ *
+ * @example
+ * ```ts
+ * import { canonicalHookCoverage, agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * const agent = agentById("codex");
+ * canonicalHookCoverage(agent);
+ * ```
+ *
+ * @experimental
+ */
+export const canonicalHookCoverage = (agent: Agent) => {
   const hook = agent.capabilities.hook;
   if (!("events" in hook.native)) {
     return {
@@ -413,8 +539,18 @@ export const canonicalCoverage = (agent: Agent) => {
   };
 };
 
-/** Check exact native semantics; a canonical event never chooses an implementation. */
-export const installable = (
+/**
+ * Check a native Hook binding against the agent and its writer. An unsupported binding
+ * returns a negative verdict with the reason.
+ *
+ * @example
+ * ```ts
+ * import { evaluateHookInstallability, agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * const agent = agentById("codex");
+ * evaluateHookInstallability(agent, { event: "Stop", handler: { type: "command" } });
+ * ```
+ */
+export const evaluateHookInstallability = (
   agent: Agent,
   binding: HookInstallBinding,
 ): HookInstallabilityVerdict => {
@@ -484,7 +620,19 @@ export const installable = (
   };
 };
 
-/** @experimental This API is unstable and may change without notice. */
+/**
+ * Grade Hook interoperability against the requested events, mechanisms and decisions. Missing
+ * support produces a partial or absent compliance grade with the reason.
+ *
+ * @example
+ * ```ts
+ * import { deriveHookPortability, agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * const agent = agentById("codex");
+ * deriveHookPortability(agent, { events: [], mechanisms: ["command-stdin"], decisions: [] });
+ * ```
+ *
+ * @experimental
+ */
 export const deriveHookPortability = (
   agent: Agent,
   requirement: HookPortabilityRequirement,
@@ -503,7 +651,7 @@ export const deriveHookPortability = (
     };
   }
 
-  const coverage = canonicalCoverage(agent);
+  const coverage = canonicalHookCoverage(agent);
   const eventIds = new Set<CanonicalHookEventId>(coverage.events);
   const missingEvents = missingValues(requirement.events, eventIds);
   if (missingEvents.length > 0) {
@@ -515,8 +663,7 @@ export const deriveHookPortability = (
 
   const mechanisms = new Set<HookMechanismFamily>(coverage.mechanism);
   const missingMechanisms = missingValues(requirement.mechanisms, mechanisms);
-  const decisions = hook.native.events.flatMap((event) => event.decision);
-  const availableDecisionKinds = hookDecisionKinds(decisions);
+  const availableDecisionKinds = hookDecisionKinds(coverage.decision);
   const missingDecisions = missingValues(requirement.decisions, availableDecisionKinds);
   const partialReasons = [
     ...(requirement.mechanisms.some((mechanism) => mechanism !== "command-stdin")
@@ -544,7 +691,19 @@ export const deriveHookPortability = (
   };
 };
 
-/** @experimental This API is unstable and may change without notice. */
+/**
+ * Project vendor capabilities without AXM writer or integration fields. Unknown native
+ * availability is preserved.
+ *
+ * @example
+ * ```ts
+ * import { toNativeAgent, agentById } from "@agentxm/extension-model/unstable/agent-capabilities";
+ * const agent = agentById("codex");
+ * toNativeAgent(agent);
+ * ```
+ *
+ * @experimental
+ */
 export const toNativeAgent = (agent: Agent): NativeAgent => ({
   id: agent.id,
   name: agent.name,

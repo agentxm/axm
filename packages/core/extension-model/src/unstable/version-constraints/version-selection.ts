@@ -26,9 +26,17 @@ export interface ReleasedVersion extends VersionEntryLike {
 }
 
 /**
- * Every release a request admits, newest first. An absent request is `*`; an
- * exact request admits its version even when yanked; a range admits each
- * non-yanked release that satisfies it.
+ * Return matching releases in descending version order. Only exact requests may select yanked
+ * releases. An absent request selects stable releases. No matches yield an empty list.
+ *
+ * @example
+ * ```ts
+ * import * as Option from "effect/Option";
+ * import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
+ * import { admittedReleases } from "@agentxm/extension-model/unstable/version-constraints/version-selection";
+ * const releases = [{ version: decodeVersionSync("1.2.0") }];
+ * admittedReleases(releases, Option.some("^1.0.0"));
+ * ```
  */
 export const admittedReleases = <T extends ReleasedVersion>(
   versions: ReadonlyArray<T>,
@@ -46,8 +54,17 @@ export const admittedReleases = <T extends ReleasedVersion>(
 };
 
 /**
- * Resolve an optional exact version or range against an index: the newest
- * release {@link admittedReleases} admits.
+ * Return the first matching release in descending version order, or None if no release
+ * qualifies. An exact request can select a yanked release.
+ *
+ * @example
+ * ```ts
+ * import * as Option from "effect/Option";
+ * import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
+ * import { resolveVersionEntry } from "@agentxm/extension-model/unstable/version-constraints/version-selection";
+ * const releases = [{ version: decodeVersionSync("1.2.0") }];
+ * resolveVersionEntry(releases, Option.some("^1.0.0"));
+ * ```
  */
 export const resolveVersionEntry = <T extends ReleasedVersion>(
   versions: ReadonlyArray<T>,
@@ -55,7 +72,16 @@ export const resolveVersionEntry = <T extends ReleasedVersion>(
 ): Option.Option<T> => Option.fromUndefinedOr(admittedReleases(versions, versionRange)[0]);
 
 /**
- * Select the highest non-yanked version, independent of index order.
+ * Select the highest stable, non-yanked version regardless of publication order, returning
+ * None when there is no eligible release.
+ *
+ * @example
+ * ```ts
+ * import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
+ * import { selectVersion } from "@agentxm/extension-model/unstable/version-constraints/version-selection";
+ * const releases = [{ version: decodeVersionSync("1.2.0") }];
+ * selectVersion(releases);
+ * ```
  */
 export const selectVersion = <T extends ReleasedVersion>(
   versions: ReadonlyArray<T>,

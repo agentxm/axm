@@ -146,7 +146,18 @@ const evaluateDependency = (
   };
 };
 
-/** Evaluate admission and version selection once against the same prospective facts. */
+/**
+ * Resolve Pack dependencies against the prospective publication state. Supply at most one
+ * snapshot and candidate per identity. Rejections and warnings appear in findings alongside
+ * successful resolutions.
+ *
+ * @example
+ * ```ts
+ * import { evaluatePackDependencies, type PackDependency } from "@agentxm/extension-model/unstable/packs/dependency-policy";
+ * declare const dependencies: ReadonlyArray<PackDependency>;
+ * evaluatePackDependencies({ packVisibility: "public", dependencies, snapshots: [] });
+ * ```
+ */
 export const evaluatePackDependencies = (input: {
   readonly packVisibility: ExtensionVisibility;
   readonly dependencies: ReadonlyArray<PackDependency>;

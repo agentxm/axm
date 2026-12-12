@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { createHash } from "node:crypto";
-import { AGENTS_BY_ID, installable } from "@agentxm/extension-model/unstable/agent-capabilities";
+import { AGENTS_BY_ID, evaluateHookInstallability } from "@agentxm/extension-model/unstable/agent-capabilities";
 import {
   HookManifestSchema,
   HookPackagePathSchema,
@@ -140,7 +140,7 @@ const parseNativeHookDocument = Effect.fn("Hook.parseNativeDocument")(function* 
       ...(matcher === undefined ? {} : { matcher }),
       handler: yield* commandHandler(native, protocol),
     };
-    const verdict = installable(AGENTS_BY_ID[protocol], binding);
+    const verdict = evaluateHookInstallability(AGENTS_BY_ID[protocol], binding);
     if (!verdict.installable) return yield* safe(verdict.reason);
     bindings.push(binding);
   });
@@ -342,7 +342,7 @@ export const nativeHookExportDocument = Effect.fn("Hook.exportDocument")(functio
     );
   const hooks: Record<string, Array<Record<string, unknown>>> = {};
   for (const binding of implementation.bindings) {
-    const verdict = installable(AGENTS_BY_ID[implementation.protocol], binding);
+    const verdict = evaluateHookInstallability(AGENTS_BY_ID[implementation.protocol], binding);
     if (!verdict.installable) return yield* safe(verdict.reason);
     if (
       Object.keys(binding.handler.env ?? {}).length > 0 ||

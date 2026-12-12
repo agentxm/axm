@@ -1,12 +1,13 @@
 /**
- * Return whether a configured source string declares intrinsic workspace
- * authority.
+ * Check whether a settings source value is the literal workspace discriminator. Use
+ * parseInputPattern for complete workspace locators.
  *
- * This is the single classification predicate lifecycle guards use. Parsing
- * and identity validation remain separate so malformed workspace locators are
- * still classified as workspace-owned and cannot fall through to a remote
- * source.
+ * @example
+ * ```ts
+ * import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
+ * isWorkspaceSourceLocator("workspace"); // true
+ * ```
  *
- * @experimental This API is unstable and may change without notice.
+ * @experimental
  */
 export const isWorkspaceSourceLocator = (source: string): boolean => source === "workspace";

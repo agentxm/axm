@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { agentById, agentSupportsType, deriveAgentDescriptor, installable } from "./index.js";
-import type { Agent, NativeReadLocation } from "./schema.js";
+import {
+  agentById, agentCapabilityStatus, agentSupportsType, axmIntegrationStatus,
+  deriveAgentDescriptor, deriveSkillConvention, evaluateHookInstallability, listCapabilities,
+  getSupportedAgentsForExtension, getSupportedAgentsForExtensionTypes,
+  getSupportedAgentsForExtensionType, getSupportedExtensionTypesForAgent,
+  makeAgentCatalogEntry, toNativeAgent, type Agent, type NativeReadLocation,
+} from "./index.js";
+import { isConfigurableAgentId } from "./identity.js";
+
 const projectLocation = (
   path: string,
   shape: "directory" | "file" = "directory",
@@ -71,6 +78,31 @@ const baseAgent = {
   permissions: unsupportedCapability,
 } satisfies Agent;
 describe("agent capability derivation", () => {
+  it("requires support for every Pack member before selecting an agent", () => {
+    const catalog = [baseAgent];
+    expect(getSupportedExtensionTypesForAgent(baseAgent)).toEqual(["skill"]);
+    expect(getSupportedAgentsForExtensionType("skill", catalog)).toEqual(catalog);
+    expect(getSupportedAgentsForExtensionTypes([], catalog)).toEqual([]);
+    expect(getSupportedAgentsForExtension({ type: "pack", memberTypes: ["skill", "rule"] }, catalog)).toEqual([]);
+  });
+
+  it("distinguishes native availability from support in AXM projections", () => {
+    expect(listCapabilities(baseAgent).map(({ type }) => type)).toEqual(["skill"]);
+    const skill = baseAgent.capabilities.skill;
+    expect(agentCapabilityStatus(skill)).toBe("native");
+    expect(axmIntegrationStatus(skill)).toBe("supported");
+    expect(toNativeAgent(baseAgent).capabilities.skill).toEqual(skill.native);
+    expect(makeAgentCatalogEntry(baseAgent).capabilities.skill.installability.status).toBe("conditional");
+  });
+
+  it("keeps hosted agents out of filesystem descriptors", () => {
+    const hosted = agentById("chatgpt");
+    expect(isConfigurableAgentId(hosted.id)).toBe(false);
+    expect(() => deriveAgentDescriptor(hosted)).toThrow("non-configurable");
+    expect(deriveSkillConvention(".agents/skills/review")).toBe("universal");
+    expect(deriveSkillConvention(".agents/skills-backup")).toBe("vendor");
+  });
+
   it("does not count AXM support without native availability as support", () => {
     expect(
       agentSupportsType(
@@ -93,7 +125,7 @@ describe("agent capability derivation", () => {
   });
   it("rejects an unsupported native decision outcome during hook installability checks", () => {
     expect(
-      installable(agentById("claude-code"), {
+      evaluateHookInstallability(agentById("claude-code"), {
         event: "Stop",
         handler: { type: "command" },
         requires: { outcomes: ["ask"] },
@@ -102,19 +134,19 @@ describe("agent capability derivation", () => {
   });
   it("refuses native fields that the selected writer cannot preserve exactly", () => {
     expect(
-      installable(agentById("claude-code"), {
+      evaluateHookInstallability(agentById("claude-code"), {
         event: "PreToolUse",
         handler: { type: "command", name: "publisher-name" },
       }),
     ).toMatchObject({ installable: false });
     expect(
-      installable(agentById("claude-code"), {
+      evaluateHookInstallability(agentById("claude-code"), {
         event: "PreToolUse",
         handler: { type: "command", timeoutMs: 1500 },
       }),
     ).toMatchObject({ installable: false });
     expect(
-      installable(agentById("claude-code"), {
+      evaluateHookInstallability(agentById("claude-code"), {
         event: "PreToolUse",
         handler: { type: "command", timeoutMs: 2000 },
       }),

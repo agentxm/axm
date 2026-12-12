@@ -18,9 +18,16 @@ const printLocalSource = (source: LocalSourceParams): string => {
 };
 
 /**
- * Print source params as their canonical shorthand string.
+ * Print validated source coordinates as canonical shorthand. HTTP entry names must contain
+ * well-formed Unicode for URI encoding.
  *
- * @experimental This API is unstable and may change without notice.
+ * @example
+ * ```ts
+ * import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
+ * printSourceParams({ type: "local", path: "skills" }); // "./skills"
+ * ```
+ *
+ * @experimental
  */
 export const printSourceParams = (source: SourceParams): string => {
   switch (source.type) {

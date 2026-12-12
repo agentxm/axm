@@ -18,7 +18,17 @@ import { SourceNamespaceSchema, SourceRefSchema, SourceSubPathSchema } from "./t
 export const FORGE_PREFIXES = ["github", "gitlab", "bitbucket", "azurerepos"] as const;
 /** @experimental */
 export type ForgePrefix = (typeof FORGE_PREFIXES)[number];
-/** @experimental */
+/**
+ * Narrow a case-sensitive shorthand prefix to a supported public forge.
+ *
+ * @example
+ * ```ts
+ * import { isForgePrefix } from "@agentxm/extension-model/unstable/sources/forge-grammar";
+ * isForgePrefix("github"); // true
+ * ```
+ *
+ * @experimental
+ */
 export const isForgePrefix = (value: string): value is ForgePrefix =>
   FORGE_PREFIXES.some((prefix) => prefix === value);
 
@@ -36,8 +46,7 @@ interface BrowserPath {
   readonly subPath?: string;
 }
 
-/** @experimental */
-export interface Forge {
+interface Forge {
   readonly prefix: ForgePrefix;
   readonly hostname: string;
   readonly repositorySegments: (count: number) => boolean;
@@ -114,8 +123,7 @@ const hostedForge = (
   parseBrowserPath,
 });
 
-/** @experimental */
-export const FORGES: Record<ForgePrefix, Forge> = {
+const FORGES: Readonly<Record<ForgePrefix, Forge>> = {
   github: hostedForge("github", "github.com", (pathname) => hostedBrowserPath(pathname, "tree")),
   gitlab: hostedForge("gitlab", "gitlab.com", gitlabBrowserPath),
   bitbucket: hostedForge("bitbucket", "bitbucket.org", (pathname) =>
@@ -134,8 +142,7 @@ export const FORGES: Record<ForgePrefix, Forge> = {
   },
 };
 
-/** @experimental */
-export const forgeForHostname = (hostname: string): Forge | undefined =>
+const forgeForHostname = (hostname: string): Forge | undefined =>
   Object.values(FORGES).find((forge) => forge.hostname === hostname);
 
 const decodeNamespace = Schema.decodeUnknownResult(SourceNamespaceSchema);
@@ -161,7 +168,18 @@ const splitRef = (input: string): { readonly coordinate: string; readonly ref?: 
   return isAtPathSegment ? { coordinate: input } : { coordinate: input.slice(0, refIndex), ref };
 };
 
-/** @experimental */
+/**
+ * Parse a shorthand body after the forge prefix. Invalid repository, subpath or revision
+ * syntax returns a failed Result with a reason.
+ *
+ * @example
+ * ```ts
+ * import { parseForgeCoordinate } from "@agentxm/extension-model/unstable/sources/forge-grammar";
+ * parseForgeCoordinate("github", "acme/tools//skills@main");
+ * ```
+ *
+ * @experimental
+ */
 export const parseForgeCoordinate = (
   forge: ForgePrefix,
   body: string,
@@ -181,7 +199,19 @@ export const parseForgeCoordinate = (
     : Result.fail({ reason: `Expected valid ${forge} repository[//subpath][@ref]` });
 };
 
-/** @experimental */
+/**
+ * Print a validated repository, optional subpath and revision without the forge prefix.
+ *
+ * @example
+ * ```ts
+ * import * as Result from "effect/Result";
+ * import { printForgeCoordinateBody, parseForgeCoordinate } from "@agentxm/extension-model/unstable/sources/forge-grammar";
+ * const parsed = parseForgeCoordinate("github", "acme/tools//skills@main");
+ * if (Result.isSuccess(parsed)) printForgeCoordinateBody(parsed.success);
+ * ```
+ *
+ * @experimental
+ */
 export const printForgeCoordinateBody = (coordinate: ForgeCoordinate): string => {
   let body = coordinate.repository;
   if (Option.isSome(coordinate.subPath)) body += `//${coordinate.subPath.value}`;
@@ -189,15 +219,52 @@ export const printForgeCoordinateBody = (coordinate: ForgeCoordinate): string =>
   return body;
 };
 
-/** @experimental */
+/**
+ * Format a validated coordinate with its forge prefix, subpath and revision.
+ *
+ * @example
+ * ```ts
+ * import * as Result from "effect/Result";
+ * import { printForgeCoordinate, parseForgeCoordinate } from "@agentxm/extension-model/unstable/sources/forge-grammar";
+ * const parsed = parseForgeCoordinate("github", "acme/tools//skills@main");
+ * if (Result.isSuccess(parsed)) printForgeCoordinate(parsed.success);
+ * ```
+ *
+ * @experimental
+ */
 export const printForgeCoordinate = (coordinate: ForgeCoordinate): string =>
   `${coordinate.forge}:${printForgeCoordinateBody(coordinate)}`;
 
-/** @experimental */
+/**
+ * Build the HTTPS clone URL for a validated repository. Revision and subpath are handled
+ * separately.
+ *
+ * @example
+ * ```ts
+ * import * as Result from "effect/Result";
+ * import { forgeCloneUrl, parseForgeCoordinate } from "@agentxm/extension-model/unstable/sources/forge-grammar";
+ * const parsed = parseForgeCoordinate("github", "acme/tools//skills@main");
+ * if (Result.isSuccess(parsed)) forgeCloneUrl(parsed.success);
+ * ```
+ *
+ * @experimental
+ */
 export const forgeCloneUrl = (coordinate: ForgeCoordinate): URL =>
   FORGES[coordinate.forge].cloneUrl(coordinate.repository);
 
-/** @experimental */
+/**
+ * Combine a recognized clone URL with separate revision and subpath selectors. Unknown hosts
+ * or invalid coordinates return None.
+ *
+ * @example
+ * ```ts
+ * import * as Option from "effect/Option";
+ * import { forgeCoordinateFromGitUrl } from "@agentxm/extension-model/unstable/sources/forge-grammar";
+ * forgeCoordinateFromGitUrl(new URL("https://github.com/acme/tools.git"), Option.some("main"), Option.none());
+ * ```
+ *
+ * @experimental
+ */
 export const forgeCoordinateFromGitUrl = (
   url: URL,
   ref: Option.Option<string>,
@@ -211,7 +278,18 @@ export const forgeCoordinateFromGitUrl = (
   return validCoordinate(coordinate) ? Option.some(coordinate) : Option.none();
 };
 
-/** @experimental */
+/**
+ * Extract a repository and any selectors from a public forge browser URL. Unrecognized hosts
+ * and paths return None.
+ *
+ * @example
+ * ```ts
+ * import { parseForgeBrowserUrl } from "@agentxm/extension-model/unstable/sources/forge-grammar";
+ * parseForgeBrowserUrl(new URL("https://github.com/acme/tools/tree/main/skills"));
+ * ```
+ *
+ * @experimental
+ */
 export const parseForgeBrowserUrl = (url: URL): Option.Option<ForgeCoordinate> => {
   const forge = forgeForHostname(url.hostname);
   if (forge === undefined) return Option.none();

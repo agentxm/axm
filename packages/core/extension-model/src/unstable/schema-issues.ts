@@ -9,6 +9,16 @@ const DEFAULT_MAX_ISSUES = 5;
  * Each line has the form `"path.to.field: message"` for issues with a path, or
  * just `"message"` for root-level issues. The result is capped at `maxIssues`
  * lines (default 5).
+ * Supply a nonnegative integer limit.
+ *
+ * @example
+ * ```ts
+ * import * as Result from "effect/Result";
+ * import * as Schema from "effect/Schema";
+ * import { formatSchemaIssuesToLines } from "@agentxm/extension-model/unstable/schema-issues";
+ * const parsed = Schema.decodeUnknownResult(Schema.Number)("one");
+ * if (Result.isFailure(parsed)) formatSchemaIssuesToLines(parsed.failure.issue, 3);
+ * ```
  *
  * @experimental This API is unstable and may change without notice.
  */

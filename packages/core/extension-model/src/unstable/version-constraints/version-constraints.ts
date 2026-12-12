@@ -77,26 +77,60 @@ export const VersionRangeSchema = Schema.NonEmptyString.pipe(
 export type VersionRange = Schema.Schema.Type<typeof VersionRangeSchema>;
 
 /**
- * Decode a value as an exact semver version.
+ * Decode a canonical exact version. Throws on malformed versions, partials and ranges.
+ *
+ * @example
+ * ```ts
+ * import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
+ * decodeVersionSync("1.2.0");
+ * ```
  */
 export const decodeVersionSync = Schema.decodeUnknownSync(VersionSchema);
 
 /**
- * Decode a value as a semver version range.
+ * Decode an exact version or semver range. Throws on invalid or empty constraints.
+ *
+ * @example
+ * ```ts
+ * import { decodeVersionRangeSync } from "@agentxm/extension-model/unstable/version-constraints";
+ * decodeVersionRangeSync("^1.2.0");
+ * ```
  */
 export const decodeVersionRangeSync = Schema.decodeUnknownSync(VersionRangeSchema);
 
 /**
  * Decode a value as a semver version range, or none when it is not one.
+ *
+ * @example
+ * ```ts
+ * import { decodeVersionRangeOption } from "@agentxm/extension-model/unstable/version-constraints";
+ * decodeVersionRangeOption("^1.2.0");
+ * ```
  */
 export const decodeVersionRangeOption = Schema.decodeUnknownOption(VersionRangeSchema);
 
 /**
- * Check whether a string is a valid semver version range.
+ * Check whether semver accepts a range. Semver treats empty input as a wildcard. Use
+ * decodeVersionRangeOption when the narrower manifest grammar is required.
+ *
+ * @example
+ * ```ts
+ * import { isValidVersionRange } from "@agentxm/extension-model/unstable/version-constraints";
+ * isValidVersionRange(">=1 <3"); // true
+ * ```
  */
 export const isValidVersionRange = (range: string): boolean => semver.validRange(range) !== null;
 
-/** Return one range representing the complete intersection, or undefined when unsatisfiable. */
+/**
+ * Find a range that preserves every constraint. Invalid or disjoint constraints yield
+ * undefined and an empty list yields the wildcard.
+ *
+ * @example
+ * ```ts
+ * import { intersectVersionConstraints } from "@agentxm/extension-model/unstable/version-constraints";
+ * intersectVersionConstraints(["^1.0.0", ">=1.2.0"]);
+ * ```
+ */
 export const intersectVersionConstraints = (
   constraints: ReadonlyArray<string>,
 ): string | undefined => {
@@ -174,25 +208,41 @@ export const intersectVersionConstraints = (
 };
 
 /**
- * Whether a version is one the range admits: the one predicate every
- * selection and every satisfaction check applies, so a range admits the same
- * versions wherever it is asked. It follows semver exactly, so `*` and an
- * absent range admit every stable version and no prerelease; a prerelease is
- * admitted only by a range that names its version tuple.
+ * Test a validated version against a semver range. Prereleases require an explicit comparator
+ * naming the same version tuple.
+ *
+ * @example
+ * ```ts
+ * import { versionSatisfiesRange, decodeVersionSync, decodeVersionRangeSync } from "@agentxm/extension-model/unstable/version-constraints";
+ * versionSatisfiesRange(decodeVersionSync("1.2.0"), decodeVersionRangeSync("^1.0.0"));
+ * ```
  */
 export const versionSatisfiesRange = (version: Version, range: VersionRange): boolean =>
   semver.satisfies(version, range);
 
 /**
- * The request a Registry selection or retention judges: the authored
- * constraint, or `*` when none was authored, so an absent constraint admits
- * exactly what `*` admits — every stable version and no prerelease. The
- * authored spelling stays with the caller, for diagnostics only.
+ * Keep the authored request or use the wildcard for an absent request. Validation remains
+ * with the caller.
+ *
+ * @example
+ * ```ts
+ * import * as Option from "effect/Option";
+ * import { normalizeVersionRequest } from "@agentxm/extension-model/unstable/version-constraints";
+ * normalizeVersionRequest(Option.none()); // "*"
+ * ```
  */
 export const normalizeVersionRequest = (request: Option.Option<string>): string =>
   Option.getOrElse(request, () => "*");
 
-/** Whether a request names one exact version rather than a range. */
+/**
+ * Whether a request names one exact version rather than a range.
+ *
+ * @example
+ * ```ts
+ * import { isExactVersionRequest } from "@agentxm/extension-model/unstable/version-constraints";
+ * isExactVersionRequest("1.2.0"); // true
+ * ```
+ */
 export const isExactVersionRequest = (request: string): boolean =>
   semver.valid(request) === request;
 
@@ -200,6 +250,12 @@ export const isExactVersionRequest = (request: string): boolean =>
  * Whether a version satisfies a normalized request: an exact request admits
  * only its own version, build metadata included; a range admits what
  * {@link versionSatisfiesRange} admits; an invalid request admits nothing.
+ *
+ * @example
+ * ```ts
+ * import { versionSatisfiesRequest } from "@agentxm/extension-model/unstable/version-constraints";
+ * versionSatisfiesRequest("1.2.0", "^1.0.0"); // true
+ * ```
  */
 export const versionSatisfiesRequest = (version: string, request: string): boolean =>
   isExactVersionRequest(request) ? version === request : semver.satisfies(version, request);
@@ -207,6 +263,15 @@ export const versionSatisfiesRequest = (version: string, request: string): boole
 /**
  * Select the highest version the range admits, independent of input order.
  * An absent range admits what `*` admits; an invalid range admits nothing.
+ * An empty selection returns None. The selected entry retains all its fields.
+ *
+ * @example
+ * ```ts
+ * import * as Option from "effect/Option";
+ * import { resolveVersionInRange, decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
+ * const entries = [{ version: decodeVersionSync("1.2.0"), label: "stable" }];
+ * resolveVersionInRange(entries, Option.some("^1.0.0"));
+ * ```
  */
 export const resolveVersionInRange = <T extends VersionEntryLike>(
   versions: ReadonlyArray<T>,

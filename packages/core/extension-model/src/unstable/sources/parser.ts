@@ -110,9 +110,14 @@ const SCP_PATTERN = /^([^@]+)@([^:]+):(.+)$/;
 const NAME_PATTERN = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$/;
 
 /**
- * Classify an input string into an InputPattern.
+ * Classify source syntax without trimming or accessing the source. Return None when the input
+ * matches no supported pattern.
  *
- * Pure function — no effects, no trimming. Returns `None` for empty/whitespace-only input.
+ * @example
+ * ```ts
+ * import { parseInputPattern } from "@agentxm/extension-model/unstable/sources/parser";
+ * parseInputPattern("workspace:@acme/skills/review");
+ * ```
  */
 export const parseInputPattern = (input: string): Option.Option<InputParseResult> => {
   const wrap = (pattern: InputPattern): InputParseResult => ({ pattern, originalInput: input });

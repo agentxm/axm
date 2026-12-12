@@ -41,7 +41,7 @@ export type RegistryEndpointProblem =
   "not-a-url" | "unsupported-scheme" | "credentials" | "query" | "fragment" | "path";
 
 /** A refused location, described without any secret-bearing part of it. */
-interface RegistryEndpointRejection {
+export interface RegistryEndpointRejection {
   readonly problem: RegistryEndpointProblem;
   /**
    * The location with userinfo, query, and fragment removed, or a placeholder
@@ -119,6 +119,13 @@ const canonicalFileHref = (url: URL): string => {
  * Decode a location into its canonical Registry endpoint, or say why it is
  * not one. Canonicalization is idempotent: decoding an endpoint's `href`
  * yields the same endpoint.
+ * A failed Result includes a diagnostic and redacted input.
+ *
+ * @example
+ * ```ts
+ * import { parseRegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
+ * parseRegistryEndpoint("https://registry.example.com/");
+ * ```
  */
 export const parseRegistryEndpoint = (
   input: string,
@@ -140,14 +147,30 @@ export const parseRegistryEndpoint = (
   return Result.succeed(brand({ transport: "http", href: url.origin }));
 };
 
-/** The canonical endpoint a location names; throws on an invalid one. For literals and tests. */
+/**
+ * The canonical endpoint a location names; throws on an invalid one. For literals and tests.
+ *
+ * @example
+ * ```ts
+ * import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
+ * decodeRegistryEndpointSync("file:///srv/registry");
+ * ```
+ */
 export const decodeRegistryEndpointSync = (input: string): RegistryEndpoint => {
   const result = parseRegistryEndpoint(input);
   if (Result.isFailure(result)) throw new Error(result.failure.message);
   return result.success;
 };
 
-/** The canonical HTTP(S) endpoint a location names; throws otherwise. For literals and tests. */
+/**
+ * The canonical HTTP(S) endpoint a location names; throws otherwise. For literals and tests.
+ *
+ * @example
+ * ```ts
+ * import { decodeHttpRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
+ * decodeHttpRegistryEndpointSync("https://registry.example.com");
+ * ```
+ */
 export const decodeHttpRegistryEndpointSync = (input: string): HttpRegistryEndpoint => {
   const endpoint = decodeRegistryEndpointSync(input);
   if (!isHttpRegistryEndpoint(endpoint)) throw new Error(`${input} is not an http(s) Registry.`);
@@ -179,11 +202,30 @@ export const RegistryEndpointFromString = Schema.String.annotate({
   ),
 );
 
-/** Whether two endpoints name the same Registry. */
+/**
+ * Whether two endpoints name the same Registry.
+ *
+ * @example
+ * ```ts
+ * import { sameRegistryEndpoint, decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
+ * sameRegistryEndpoint(
+ *   decodeRegistryEndpointSync("https://registry.example.com"),
+ *   decodeRegistryEndpointSync("https://registry.example.com/")
+ * );
+ * ```
+ */
 export const sameRegistryEndpoint = (left: RegistryEndpoint, right: RegistryEndpoint): boolean =>
   left.transport === right.transport && left.href === right.href;
 
-/** Narrow an endpoint to one reached over HTTP(S). */
+/**
+ * Narrow an endpoint to one reached over HTTP(S).
+ *
+ * @example
+ * ```ts
+ * import { isHttpRegistryEndpoint, decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
+ * isHttpRegistryEndpoint(decodeRegistryEndpointSync("file:///srv/registry")); // false
+ * ```
+ */
 export const isHttpRegistryEndpoint = (
   endpoint: RegistryEndpoint,
 ): endpoint is HttpRegistryEndpoint => endpoint.transport === "http";
@@ -191,6 +233,13 @@ export const isHttpRegistryEndpoint = (
 /**
  * The URL of an API path beneath an endpoint. Every request to a Registry, and
  * every report of one, is built here so the two always describe the same URL.
+ * Supply an already encoded path. The function joins strings without escaping or validation.
+ *
+ * @example
+ * ```ts
+ * import { registryRequestUrl, decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
+ * registryRequestUrl(decodeRegistryEndpointSync("https://registry.example.com"), "/v1/extensions");
+ * ```
  */
 export const registryRequestUrl = (endpoint: RegistryEndpoint, apiPath: string): string =>
   `${endpoint.href.replace(/\/$/u, "")}${apiPath.startsWith("/") ? apiPath : `/${apiPath}`}`;

@@ -1,56 +1,17 @@
 import * as Schema from "effect/Schema";
 
 import {
-  extensionTypeFromPlural,
   extensionSourceFamilies,
   extensionTypesInstallableFrom,
-  extensionTypeToPlural,
+  toExtensionType,
+  toExtensionTypePlural,
 } from "./common.js";
 
 export const installableExtensionTypes = extensionSourceFamilies
   .flatMap((family) => extensionTypesInstallableFrom(family))
   .filter((type, index, types) => types.indexOf(type) === index);
 
-export type InstallableExtensionType = (typeof installableExtensionTypes)[number];
-
-const installableExtensionTypeSet = new Set<string>(installableExtensionTypes);
-
-export const isInstallableExtensionType = (
-  value: string | undefined,
-): value is InstallableExtensionType =>
-  value !== undefined && installableExtensionTypeSet.has(value);
-
-export const installableExtensionTypePluralSegments = installableExtensionTypes.map(
-  (type) => extensionTypeToPlural[type],
-);
-
-export type InstallableExtensionTypePlural =
-  (typeof installableExtensionTypePluralSegments)[number];
-
-const installableExtensionTypePluralSet = new Set<string>(installableExtensionTypePluralSegments);
-
-export const isInstallableExtensionTypePlural = (
-  value: string | undefined,
-): value is InstallableExtensionTypePlural =>
-  value !== undefined && installableExtensionTypePluralSet.has(value);
-
-const installableExtensionTypeFromPlural: Record<
-  InstallableExtensionTypePlural,
-  InstallableExtensionType
-> = extensionTypeFromPlural;
-
-const installableExtensionTypeToPlural: Record<
-  InstallableExtensionType,
-  InstallableExtensionTypePlural
-> = extensionTypeToPlural;
-
-export const toInstallableExtensionType = (
-  segment: InstallableExtensionTypePlural,
-): InstallableExtensionType => installableExtensionTypeFromPlural[segment];
-
-export const toInstallableExtensionTypePlural = (
-  type: InstallableExtensionType,
-): InstallableExtensionTypePlural => installableExtensionTypeToPlural[type];
+export const installableExtensionTypePluralSegments = installableExtensionTypes.map(toExtensionTypePlural);
 
 export const InstallableExtensionTypeSchema = Schema.Literals(installableExtensionTypes).annotate({
   identifier: "InstallableExtensionType",
@@ -66,3 +27,54 @@ export const InstallableExtensionTypePluralSchema = Schema.Literals(
   description:
     "Plural extension type segments supported by install-oriented CLI and registry flows.",
 });
+
+export type InstallableExtensionType = typeof InstallableExtensionTypeSchema.Type;
+export type InstallableExtensionTypePlural = typeof InstallableExtensionTypePluralSchema.Type;
+
+/**
+ * Narrow an input to the ID of a type admitted by at least one installation source.
+ *
+ * @example
+ * ```ts
+ * import { isInstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
+ * isInstallableExtensionType("skill"); // true
+ * ```
+ */
+export const isInstallableExtensionType = Schema.is(InstallableExtensionTypeSchema);
+
+/**
+ * Narrow an input to a plural route segment accepted by installation commands.
+ *
+ * @example
+ * ```ts
+ * import { isInstallableExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions/installable-types";
+ * isInstallableExtensionTypePlural("skills"); // true
+ * ```
+ */
+export const isInstallableExtensionTypePlural = Schema.is(InstallableExtensionTypePluralSchema);
+
+/**
+ * Convert a validated, installable route segment to its singular type ID.
+ *
+ * @example
+ * ```ts
+ * import { toInstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
+ * toInstallableExtensionType("mcps"); // "mcp-server"
+ * ```
+ */
+export const toInstallableExtensionType = (
+  segment: InstallableExtensionTypePlural,
+): InstallableExtensionType => toExtensionType(segment);
+
+/**
+ * Convert a validated, installable type ID to its plural route segment.
+ *
+ * @example
+ * ```ts
+ * import { toInstallableExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions/installable-types";
+ * toInstallableExtensionTypePlural("mcp-server"); // "mcps"
+ * ```
+ */
+export const toInstallableExtensionTypePlural = (
+  type: InstallableExtensionType,
+): InstallableExtensionTypePlural => toExtensionTypePlural(type);

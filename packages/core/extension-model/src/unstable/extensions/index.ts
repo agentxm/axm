@@ -1,5 +1,5 @@
 /**
- * Area barrel for the package public surface.
+ * Extension identity, references, and shared manifest fields.
  *
  * @experimental This API is unstable and may change without notice.
  */

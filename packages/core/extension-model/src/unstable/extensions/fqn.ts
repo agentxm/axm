@@ -26,6 +26,13 @@ export class FqnInvalidError extends Data.TaggedError("FqnInvalidError")<{
  * Pure synchronous validation — yield the Result in `Effect.gen` to bridge
  * failures into the surrounding error channel, or pattern-match on it directly
  * for synchronous callers.
+ * Invalid input produces a failed Result carrying FqnInvalidError.
+ *
+ * @example
+ * ```ts
+ * import { parseFqn } from "@agentxm/extension-model/unstable/extensions/fqn";
+ * parseFqn("@acme/skills/review");
+ * ```
  *
  * @experimental This API is unstable and may change without notice.
  */
@@ -44,6 +51,12 @@ export const parseFqn = (input: string): Result.Result<ExtensionFqnParts, FqnInv
  * A failure here is an invariant violation, not a user error — inside
  * `Effect.gen`, the synchronous throw surfaces as `Cause.Die`.
  *
+ * @example
+ * ```ts
+ * import { parseFqnOrThrow } from "@agentxm/extension-model/unstable/extensions/fqn";
+ * parseFqnOrThrow("@acme/skills/review");
+ * ```
+ *
  * @experimental This API is unstable and may change without notice.
  */
 export const parseFqnOrThrow = (input: string): ExtensionFqnParts =>
@@ -51,6 +64,12 @@ export const parseFqnOrThrow = (input: string): ExtensionFqnParts =>
 
 /**
  * Format a parsed FQN back into a string.
+ *
+ * @example
+ * ```ts
+ * import { formatFqn, parseFqnOrThrow } from "@agentxm/extension-model/unstable/extensions/fqn";
+ * formatFqn(parseFqnOrThrow("@acme/skills/review"));
+ * ```
  *
  * @experimental This API is unstable and may change without notice.
  */

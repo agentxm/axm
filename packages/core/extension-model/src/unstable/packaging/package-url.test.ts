@@ -1,7 +1,7 @@
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vitest";
-import { PackageUrlSchema } from "./package-url.js";
+import { PackageUrlSchema, formatPackageDisplay } from "./package-url.js";
 
 describe("PackageUrlSchema", () => {
   const decode = Schema.decodeUnknownResult(PackageUrlSchema);
@@ -16,6 +16,7 @@ describe("PackageUrlSchema", () => {
       expect(result.success.namespace).toBe("@angular");
       expect(result.success.name).toBe("core");
       expect(result.success.version).toBe("17.0.0");
+      expect(formatPackageDisplay(result.success)).toBe("core (npm)");
     }
   });
 

@@ -1,7 +1,7 @@
 /** Exact native Hook realization selection, shared by projection and discovery. @experimental */
 import * as semver from "semver";
-import { installable } from "../agent-capabilities/derive.js";
-import { agentById } from "../agent-capabilities/lookup.js";
+import { evaluateHookInstallability } from "../agent-capabilities/derive.js";
+import { agentById } from "../agent-capabilities/catalog.js";
 import type { ConfigurableAgentId } from "../agent-capabilities/identity.js";
 import type { WorkspaceScope } from "../workspace-scope.js";
 import type { HookManifest, HookImplementation } from "./manifest-schema.js";
@@ -22,7 +22,18 @@ export type HookImplementationResolution =
   | { readonly status: "unsupported"; readonly reasons: ReadonlyArray<string> }
   | { readonly status: "ambiguous"; readonly implementationIds: ReadonlyArray<string> };
 
-/** Select declared implementations without treating unknown host facts as verified support. */
+/**
+ * Select one declared native implementation. Unknown host facts produce a conditional result.
+ * Unsupported or ambiguous choices carry reasons or competing implementation IDs.
+ *
+ * @example
+ * ```ts
+ * import type { HookManifest } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
+ * import { resolveHookImplementation } from "@agentxm/extension-model/unstable/hooks/resolution";
+ * declare const manifest: HookManifest;
+ * resolveHookImplementation(manifest, "claude-code", { scope: "project" });
+ * ```
+ */
 export const resolveHookImplementation = (
   manifest: HookManifest,
   agentId: ConfigurableAgentId,
@@ -59,7 +70,7 @@ export const resolveHookImplementation = (
   for (const implementation of manifest.implementations) {
     if (implementation.protocol !== agentId) continue;
     const failures = implementation.bindings
-      .map((binding) => installable(agent, binding))
+      .map((binding) => evaluateHookInstallability(agent, binding))
       .filter((verdict) => !verdict.installable);
     if (failures.length > 0) {
       reasons.push(...failures.map((failure) => `${implementation.id}: ${failure.reason}`));

@@ -10,8 +10,6 @@ export {
   VersComparatorSchema,
   VersConstraintSchema,
   VersRangeSchema,
-  parseVersRange,
-  splitVersAtScheme,
   type VersComparator,
   type VersConstraint,
   type VersRange,

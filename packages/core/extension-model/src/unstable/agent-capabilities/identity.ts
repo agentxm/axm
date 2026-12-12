@@ -75,12 +75,6 @@ export const CONFIGURABLE_AGENT_IDS = [
 /** @experimental This API is unstable and may change without notice. */
 export type ConfigurableAgentId = (typeof CONFIGURABLE_AGENT_IDS)[number];
 
-const configurableAgentIdSet = new Set<string>(CONFIGURABLE_AGENT_IDS);
-
-/** @experimental This API is unstable and may change without notice. */
-export const isConfigurableAgentId = (id: string): id is ConfigurableAgentId =>
-  configurableAgentIdSet.has(id);
-
 /** @experimental This API is unstable and may change without notice. */
 export const HOSTED_AGENT_IDS = ["chatgpt", "claude-ai", "cowork", "gemini-app"] as const;
 
@@ -114,3 +108,15 @@ export const ConfigurableAgentIdSchema = Schema.Literals(CONFIGURABLE_AGENT_IDS)
   description: "Supported coding agent identifier used in workspace settings `agents`.",
   examples: ["claude-code", "codex", "cursor"],
 });
+
+/**
+ * Narrow a settings value to an agent that AXM can configure locally. Hosted agents return
+ * false.
+ *
+ * @example
+ * ```ts
+ * import { isConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
+ * isConfigurableAgentId("codex"); // true
+ * ```
+ */
+export const isConfigurableAgentId = Schema.is(ConfigurableAgentIdSchema);

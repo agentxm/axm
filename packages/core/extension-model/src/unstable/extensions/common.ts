@@ -11,7 +11,7 @@ import * as Result from "effect/Result";
 import { RegistryEndpointFromString } from "./registry-endpoint.js";
 import { HANDLE_PATTERN_SOURCE, HandleSchema } from "./handle.js";
 import { parseLicenseExpression } from "./license.js";
-import { CompanionPackageSchema } from "../package-urls/index.js";
+import { CompanionPackageSchema } from "../package-urls/companion-package.js";
 import { ExtensionMetadataSchema } from "./manifest-metadata.js";
 import {
   VersionSchema,
@@ -45,8 +45,17 @@ export interface Author {
   readonly url: Option.Option<string>;
 }
 
-/** Convert schema-decoded author shape into runtime/domain Author. */
-export const toAuthor = (author: Schema.Schema.Type<typeof AuthorSchema>): Author => ({
+/**
+ * Convert a decoded manifest author to the domain model. Missing email and URL values become
+ * None.
+ *
+ * @example
+ * ```ts
+ * import { toAuthor } from "@agentxm/extension-model/unstable/extensions/common";
+ * toAuthor({ name: "Ada" });
+ * ```
+ */
+export const toAuthor = (author: typeof AuthorSchema.Type): Author => ({
   name: author.name,
   email: Option.fromUndefinedOr(author.email),
   url: Option.fromUndefinedOr(author.url),
@@ -344,42 +353,85 @@ export const extensionTypePluralSegments: ReadonlyArray<ExtensionTypePlural> =
 
 const extensionTypeSet = new Set<string>(extensionTypes);
 
+/**
+ * Narrow a string to a singular type ID. Reject missing values and unrecognized names.
+ *
+ * @example
+ * ```ts
+ * import { isExtensionType } from "@agentxm/extension-model/unstable/extensions/common";
+ * isExtensionType("mcp-server"); // true
+ * ```
+ */
 export const isExtensionType = (value: string | undefined): value is ExtensionType =>
   value !== undefined && extensionTypeSet.has(value);
 
 const extensionTypePluralSet = new Set<string>(extensionTypePluralSegments);
 
+/**
+ * Narrow a string to a plural route segment. Reject missing values and unrecognized segments.
+ *
+ * @example
+ * ```ts
+ * import { isExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions/common";
+ * isExtensionTypePlural("mcps"); // true
+ * ```
+ */
 export const isExtensionTypePlural = (value: string | undefined): value is ExtensionTypePlural =>
   value !== undefined && extensionTypePluralSet.has(value);
 
-export const extensionTypeFromPlural: Record<ExtensionTypePlural, ExtensionType> = EffectRecord.map(
+export const extensionTypeFromPlural: Readonly<Record<ExtensionTypePlural, ExtensionType>> = EffectRecord.map(
   tableByPlural,
   (row) => row.type,
 );
 
-export const extensionTypeToPlural: Record<ExtensionType, ExtensionTypePlural> = EffectRecord.map(
+export const extensionTypeToPlural: Readonly<Record<ExtensionType, ExtensionTypePlural>> = EffectRecord.map(
   EXTENSION_TYPE_TABLE,
   (row) => row.plural,
 );
 
+/**
+ * Look up the singular type ID for a validated plural route segment.
+ *
+ * @example
+ * ```ts
+ * import { toExtensionType } from "@agentxm/extension-model/unstable/extensions/common";
+ * toExtensionType("mcps"); // "mcp-server"
+ * ```
+ */
 export const toExtensionType = (segment: ExtensionTypePlural): ExtensionType =>
   extensionTypeFromPlural[segment];
 
-export const toExtensionTypePlural = (type: ExtensionType): ExtensionTypePlural =>
-  extensionTypeToPlural[type];
+/**
+ * Get the plural route segment for a known type, preserving its literal spelling.
+ *
+ * @example
+ * ```ts
+ * import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions/common";
+ * toExtensionTypePlural("mcp-server"); // "mcps"
+ * ```
+ */
+export const toExtensionTypePlural = <Type extends ExtensionType>(
+  type: Type,
+): (typeof EXTENSION_TYPE_TABLE)[Type]["plural"] => EXTENSION_TYPE_TABLE[type].plural;
 
-export const extensionTypeLabels: Record<ExtensionType, string> = EffectRecord.map(
+export const extensionTypeLabels: Readonly<Record<ExtensionType, string>> = EffectRecord.map(
   EXTENSION_TYPE_TABLE,
   (row) => row.label,
 );
 
-export const extensionTypePluralLabels: Record<ExtensionTypePlural, string> = EffectRecord.map(
+export const extensionTypePluralLabels: Readonly<Record<ExtensionTypePlural, string>> = EffectRecord.map(
   tableByPlural,
   (row) => row.pluralLabel,
 );
 
 /**
  * The manifest file name a package of `type` declares at its root.
+ *
+ * @example
+ * ```ts
+ * import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
+ * manifestFilenameForType("mcp-server"); // "mcp.json"
+ * ```
  *
  * @experimental This API is unstable and may change without notice.
  */
@@ -389,18 +441,25 @@ export const manifestFilenameForType = <Type extends ExtensionType>(
 
 /**
  * The extension type whose manifest file is named `fileName`, if any.
+ * Unknown filenames return undefined.
+ *
+ * @example
+ * ```ts
+ * import { extensionTypeForManifestFilename } from "@agentxm/extension-model/unstable/extensions/common";
+ * extensionTypeForManifestFilename("skill.json"); // "skill"
+ * ```
  *
  * @experimental This API is unstable and may change without notice.
  */
 export const extensionTypeForManifestFilename = (fileName: string): ExtensionType | undefined =>
   extensionTypes.find((type) => EXTENSION_TYPE_TABLE[type].manifestFile === fileName);
 
-export const extensionTypeSentenceLabels: Record<ExtensionType, string> = EffectRecord.map(
+export const extensionTypeSentenceLabels: Readonly<Record<ExtensionType, string>> = EffectRecord.map(
   EXTENSION_TYPE_TABLE,
   (row) => row.sentenceLabel,
 );
 
-export const extensionTypePluralSentenceLabels: Record<ExtensionTypePlural, string> =
+export const extensionTypePluralSentenceLabels: Readonly<Record<ExtensionTypePlural, string>> =
   EffectRecord.map(tableByPlural, (row) => row.pluralSentenceLabel);
 
 const EXTENSION_TYPE_PLURAL_PATTERN_SOURCE = extensionTypePluralSegments.join("|");
@@ -501,6 +560,16 @@ export const INSTALLABLE_FROM_BY_TYPE = EffectRecord.map(
   (row) => row.installableFrom,
 );
 
+/**
+ * List types admitted by one source family in display order. An empty list means none are
+ * installable.
+ *
+ * @example
+ * ```ts
+ * import { extensionTypesInstallableFrom } from "@agentxm/extension-model/unstable/extensions/common";
+ * extensionTypesInstallableFrom("registry");
+ * ```
+ */
 export const extensionTypesInstallableFrom = <Family extends ExtensionSourceFamily>(
   family: Family,
 ): ReadonlyArray<InstallableFrom<Family>> =>
@@ -508,6 +577,15 @@ export const extensionTypesInstallableFrom = <Family extends ExtensionSourceFami
     (type): type is InstallableFrom<Family> => INSTALLABLE_FROM_BY_TYPE[type][family],
   );
 
+/**
+ * Narrow a type to one admitted by the named source family.
+ *
+ * @example
+ * ```ts
+ * import { isInstallableFrom } from "@agentxm/extension-model/unstable/extensions/common";
+ * isInstallableFrom("skill", "git");
+ * ```
+ */
 export const isInstallableFrom = <Family extends ExtensionSourceFamily>(
   type: ExtensionType,
   family: Family,
@@ -524,7 +602,6 @@ export const SPEC_TRACKED_EXTENSION_TYPES: ReadonlyArray<SpecTrackedType> = exte
 /** Longest extension name the canonical grammar admits. */
 export const EXTENSION_NAME_MAX_LENGTH = 64;
 const EXTENSION_NAME_PATTERN_SOURCE = "[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?";
-const EXTENSION_NAME_BRAND = "ExtensionName" as const;
 
 const INVALID_EXTENSION_NAME_MESSAGE = `Expected a valid extension name: max ${EXTENSION_NAME_MAX_LENGTH} characters, lowercase letters, numbers, and hyphens only, and not starting or ending with a hyphen (e.g., my-skill)`;
 
@@ -541,7 +618,7 @@ const makeExtensionNameSchema = () =>
       examples: ["my-skill", "code-review", "prettier"],
       message: INVALID_EXTENSION_NAME_MESSAGE,
     }),
-    Schema.brand(EXTENSION_NAME_BRAND),
+    Schema.brand("ExtensionName"),
   );
 
 /**
@@ -603,6 +680,16 @@ export const ExtensionNameSchema = makeExtensionNameSchema();
 
 export type ExtensionName = Schema.Schema.Type<typeof ExtensionNameSchema>;
 
+/**
+ * Decode a canonical short name. Throws for invalid or overlong names, including uppercase
+ * letters and leading or trailing hyphens.
+ *
+ * @example
+ * ```ts
+ * import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions/common";
+ * decodeExtensionNameSync("code-review");
+ * ```
+ */
 export const decodeExtensionNameSync = Schema.decodeUnknownSync(ExtensionNameSchema);
 
 /**
@@ -655,6 +742,13 @@ const decodeExtensionFqnParts = Schema.decodeUnknownResult(ExtensionFqnPartsSche
 
 /**
  * Parse a fully qualified name string into validated structured parts.
+ * Return undefined for an invalid name or a reference with a version suffix.
+ *
+ * @example
+ * ```ts
+ * import { parseExtensionFqnParts } from "@agentxm/extension-model/unstable/extensions/common";
+ * parseExtensionFqnParts("@acme/skills/review");
+ * ```
  *
  * @experimental This API is unstable and may change without notice.
  */
@@ -695,6 +789,13 @@ export interface SplitExtensionReference {
  * Split `@owner/<plural>/name[@constraint]` into its name and constraint.
  * This is the one place the separator between a name and its constraint is
  * decided.
+ * No validation is performed. An omitted constraint remains undefined.
+ *
+ * @example
+ * ```ts
+ * import { splitExtensionReference } from "@agentxm/extension-model/unstable/extensions/common";
+ * splitExtensionReference("@acme/skills/review@^1.0.0");
+ * ```
  *
  * @experimental This API is unstable and may change without notice.
  */
@@ -709,6 +810,14 @@ export const splitExtensionReference = (input: string): SplitExtensionReference 
 /**
  * Parse an extension spec string (with optional version constraint) into parts.
  * Strips the version constraint suffix and returns the validated FQN parts.
+ * Return undefined for an invalid name. Use ExtensionSpecSchema to validate the constraint
+ * itself.
+ *
+ * @example
+ * ```ts
+ * import { parseExtensionSpecParts } from "@agentxm/extension-model/unstable/extensions/common";
+ * parseExtensionSpecParts("@acme/skills/review@^1.0.0");
+ * ```
  *
  * @experimental This API is unstable and may change without notice.
  */
@@ -802,14 +911,6 @@ export const PackFqnSchema = Schema.String.pipe(
  */
 export type PackFqn = Schema.Schema.Type<typeof PackFqnSchema>;
 
-/**
- * Extension spec — fully qualified extension name with an optional version
- * constraint suffix. Accepts `@owner/type/name` or `@owner/type/name@constraint`
- * where the FQN portion validates through ExtensionFqnSchema and the optional
- * constraint validates as a semver VersionRange.
- *
- * @experimental This API is unstable and may change without notice.
- */
 /** The constraint issue of a split reference, or none when it has none or it is valid. */
 const constraintIssue = (constraint: string | undefined): string | undefined => {
   if (constraint === undefined) return undefined;
@@ -819,6 +920,14 @@ const constraintIssue = (constraint: string | undefined): string | undefined => 
     : undefined;
 };
 
+/**
+ * Extension spec — fully qualified extension name with an optional version
+ * constraint suffix. Accepts `@owner/type/name` or `@owner/type/name@constraint`
+ * where the FQN portion validates through ExtensionFqnSchema and the optional
+ * constraint validates as a semver VersionRange.
+ *
+ * @experimental This API is unstable and may change without notice.
+ */
 export const ExtensionSpecSchema = Schema.NonEmptyString.pipe(
   Schema.check(
     Schema.makeFilter((value: string) => {
@@ -973,11 +1082,33 @@ export const PackMemberConstraintSchema = Schema.Union([
 /** @experimental This API is unstable and may change without notice. */
 export type PackMemberConstraint = Schema.Schema.Type<typeof PackMemberConstraintSchema>;
 
-/** The semver range carried by either Pack member declaration form. */
+/**
+ * Read the required semver range from either a shorthand or a source-qualified Pack
+ * dependency.
+ *
+ * @example
+ * ```ts
+ * import * as Schema from "effect/Schema";
+ * import { packMemberVersionRange, PackMemberConstraintSchema } from "@agentxm/extension-model/unstable/extensions/common";
+ * const member = Schema.decodeUnknownSync(PackMemberConstraintSchema)("^1.0.0");
+ * packMemberVersionRange(member);
+ * ```
+ */
 export const packMemberVersionRange = (constraint: PackMemberConstraint): VersionRange =>
   typeof constraint === "string" ? constraint : constraint.versionRange;
 
-/** The explicit Registry locator, when the member does not inherit the Pack source. */
+/**
+ * Read the explicit Registry source, or undefined when the dependency inherits the Pack
+ * source.
+ *
+ * @example
+ * ```ts
+ * import * as Schema from "effect/Schema";
+ * import { packMemberRegistrySource, PackMemberConstraintSchema } from "@agentxm/extension-model/unstable/extensions/common";
+ * const member = Schema.decodeUnknownSync(PackMemberConstraintSchema)("^1.0.0");
+ * packMemberRegistrySource(member);
+ * ```
+ */
 export const packMemberRegistrySource = (
   constraint: PackMemberConstraint,
 ): PackMemberRegistrySource | undefined =>
@@ -1001,16 +1132,6 @@ export const PackMemberConstraintMapSchema = Schema.Record(
 /** @experimental This API is unstable and may change without notice. */
 export type PackMemberConstraintMap = Schema.Schema.Type<typeof PackMemberConstraintMapSchema>;
 
-/**
- * Publish-time packaging options.
- *
- * Declared in the manifest rather than in workspace settings so the policy
- * travels with the package: whoever publishes a checkout produces the same
- * archive. Omitted inclusion inherits repository ignore policy; explicit
- * inclusion declares a self-contained distribution boundary.
- *
- * @experimental This API is unstable and may change without notice.
- */
 export const ExtensionVisibilitySchema = Schema.Literals(["public", "private"] as const).annotate({
   identifier: "ExtensionVisibility",
   title: "Extension Visibility",
@@ -1024,6 +1145,16 @@ const PublicationPatternSchema = Schema.NonEmptyString.check(
   Schema.isPattern(/^[^\r\n]+$/, { message: "Expected one Git-style pattern per array entry" }),
 );
 
+/**
+ * Publish-time packaging options.
+ *
+ * Declared in the manifest rather than in workspace settings so the policy
+ * travels with the package: whoever publishes a checkout produces the same
+ * archive. Omitted inclusion inherits repository ignore policy; explicit
+ * inclusion declares a self-contained distribution boundary.
+ *
+ * @experimental This API is unstable and may change without notice.
+ */
 export const PublishOptionsSchema = Schema.Struct({
   visibility: Schema.optional(
     ExtensionVisibilitySchema.annotate({

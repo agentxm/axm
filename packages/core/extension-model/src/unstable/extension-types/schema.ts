@@ -9,22 +9,12 @@ import type { ExtensionType } from "../extensions/common.js";
 
 // The placement axis lives on EXTENSION_TYPE_TABLE; the derived unions are
 // re-exported here so catalog consumers reach the whole type vocabulary through
-// one module. Type-only on purpose: extensions/common.js reaches back into the
-// agent catalog at runtime, so a value re-export would close an import cycle.
+// one module without loading unrelated runtime schemas.
 export type {
   PerAgentType,
   WorkspaceCapabilityKey,
   WorkspaceCapabilityType,
 } from "../extensions/common.js";
-
-const isUrl = (value: string): boolean => {
-  try {
-    new URL(value);
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 /** @experimental This API is unstable and may change without notice. */
 export const LEAF_EXTENSION_TYPES = [
@@ -36,22 +26,25 @@ export const LEAF_EXTENSION_TYPES = [
 ] as const satisfies ReadonlyArray<Exclude<ExtensionType, "pack" | "knowledge">>;
 
 /** @experimental This API is unstable and may change without notice. */
-export type LeafExtensionType = (typeof LEAF_EXTENSION_TYPES)[number];
-
-// Coverage witness: the array satisfies-check above only rejects foreign
-// members; this fails compile when a non-pack, non-knowledge extension type is
-// missing from LEAF_EXTENSION_TYPES.
-type _LeafCoversInstallableTypes =
-  Exclude<ExtensionType, "pack" | "knowledge" | LeafExtensionType> extends never ? true : false;
-const _leafCoversInstallableTypes = true as const satisfies _LeafCoversInstallableTypes;
-export type _LeafExtensionTypeCoverage = typeof _leafCoversInstallableTypes;
-
-/** @experimental This API is unstable and may change without notice. */
 export const LeafExtensionTypeSchema = Schema.Literals(LEAF_EXTENSION_TYPES).annotate({
   identifier: "LeafExtensionType",
   title: "Leaf Extension Type",
   description: "Installable extension type excluding packs.",
 });
+
+export type LeafExtensionType = typeof LeafExtensionTypeSchema.Type;
+
+/**
+ * Narrow an input to a type with an agent capability. Packs and Knowledge bundles have no
+ * such slot.
+ *
+ * @example
+ * ```ts
+ * import { isLeafExtensionType } from "@agentxm/extension-model/unstable/extension-types";
+ * isLeafExtensionType("knowledge"); // false
+ * ```
+ */
+export const isLeafExtensionType = Schema.is(LeafExtensionTypeSchema);
 
 /** Registry/package extension types, including workspace-only knowledge bundles. */
 export const CATALOG_EXTENSION_TYPES = [
@@ -60,32 +53,29 @@ export const CATALOG_EXTENSION_TYPES = [
 ] as const satisfies ReadonlyArray<Exclude<ExtensionType, "pack">>;
 
 /** @experimental This API is unstable and may change without notice. */
-export type CatalogExtensionType = (typeof CATALOG_EXTENSION_TYPES)[number];
-
-// Coverage witness: fails compile when a non-pack extension type is missing
-// from CATALOG_EXTENSION_TYPES.
-type _CatalogCoversNonPackTypes =
-  Exclude<ExtensionType, "pack" | CatalogExtensionType> extends never ? true : false;
-const _catalogCoversNonPackTypes = true as const satisfies _CatalogCoversNonPackTypes;
-export type _CatalogExtensionTypeCoverage = typeof _catalogCoversNonPackTypes;
-
-const catalogExtensionTypeSet: ReadonlySet<string> = new Set(CATALOG_EXTENSION_TYPES);
-
-/** @experimental This API is unstable and may change without notice. */
-export const isCatalogExtensionType = (type: ExtensionType): type is CatalogExtensionType =>
-  catalogExtensionTypeSet.has(type);
-
-/** @experimental This API is unstable and may change without notice. */
 export const CatalogExtensionTypeSchema = Schema.Literals(CATALOG_EXTENSION_TYPES).annotate({
   identifier: "CatalogExtensionType",
   title: "Catalog Extension Type",
   description: "Non-pack extension types represented by the AgentXM registry.",
 });
 
+export type CatalogExtensionType = typeof CatalogExtensionTypeSchema.Type;
+
+/**
+ * Narrow an input to a catalog type. This includes Knowledge bundles and excludes Packs.
+ *
+ * @example
+ * ```ts
+ * import { isCatalogExtensionType } from "@agentxm/extension-model/unstable/extension-types";
+ * isCatalogExtensionType("knowledge"); // true
+ * ```
+ */
+export const isCatalogExtensionType = Schema.is(CatalogExtensionTypeSchema);
+
 /** @experimental This API is unstable and may change without notice. */
 export const UrlSchema = Schema.NonEmptyString.pipe(
   Schema.check(
-    Schema.makeFilter((value: string) => (isUrl(value) ? undefined : `Expected URL, got ${value}`)),
+    Schema.makeFilter((value: string) => (URL.canParse(value) ? undefined : `Expected URL, got ${value}`)),
   ),
 ).annotate({
   identifier: "Url",
@@ -154,11 +144,6 @@ export const ExtensionTypeDefinitionSchema = Schema.Struct({
 export type ExtensionTypeDefinition = Schema.Schema.Type<typeof ExtensionTypeDefinitionSchema>;
 
 /** @experimental This API is unstable and may change without notice. */
-export type ExtensionTypeCatalog = {
-  readonly [Type in CatalogExtensionType]: ExtensionTypeDefinition;
-};
-
-/** @experimental This API is unstable and may change without notice. */
 export const ExtensionTypeCatalogSchema = Schema.Struct({
   skill: ExtensionTypeDefinitionSchema,
   "mcp-server": ExtensionTypeDefinitionSchema,
@@ -166,8 +151,10 @@ export const ExtensionTypeCatalogSchema = Schema.Struct({
   rule: ExtensionTypeDefinitionSchema,
   hook: ExtensionTypeDefinitionSchema,
   knowledge: ExtensionTypeDefinitionSchema,
-}).annotate({
+} satisfies Record<CatalogExtensionType, typeof ExtensionTypeDefinitionSchema>).annotate({
   identifier: "ExtensionTypeCatalog",
   title: "Extension Type Catalog",
   description: "Agent-agnostic catalog keyed by leaf extension type.",
 });
+
+export type ExtensionTypeCatalog = typeof ExtensionTypeCatalogSchema.Type;

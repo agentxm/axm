@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fc as FastCheck, it as fastCheckIt } from "@fast-check/vitest";
-import { expandGlob, matchesPattern } from "./name-patterns.js";
+import { expandGlob, expandGlobs, matchesPattern, isGlobPattern } from "./name-patterns.js";
 
 const PROPERTY_OPTIONS = { numRuns: 500, seed: 0x41584d };
 
@@ -31,6 +31,11 @@ describe("extension name patterns", () => {
     expect(expandGlob("inspect", ["inspect", "Inspect", "inspect-more", "pre-inspect"])).toEqual([
       "inspect",
     ]);
+  });
+  it("keeps input order when multiple globs select the same names", () => {
+    const names = ["review", "pre-commit", "preview", "test"];
+    const patterns = ["pre*", "*view", "test"].filter(isGlobPattern);
+    expect(expandGlobs(patterns, names)).toEqual(["review", "pre-commit", "preview"]);
   });
   fastCheckIt.prop(
     {

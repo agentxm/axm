@@ -1184,9 +1184,8 @@ describe("runWorkspaceTransaction", () => {
         const scope = yield* WorkspaceTransactionScope;
         const releases: string[] = [];
         const resource = (name: string) =>
-          Effect.acquireRelease(
-            Effect.succeed(name),
-            (value) => Effect.sync(() => void releases.push(value)),
+          Effect.acquireRelease(Effect.succeed(name), (value) =>
+            Effect.sync(() => void releases.push(value)),
           );
 
         yield* Effect.scoped(

@@ -255,9 +255,9 @@ export const runFilesystemTransaction = Effect.fnUntraced(function* <A, E, R>(
         // cross-process exclusion; acquiring here again would deadlock on
         // our own lock.
         if (Option.isNone(yield* scope.held)) {
-          const contention = yield* scope.acquire({ command: "workspace-transaction" }).pipe(
-            Scope.provide(lease),
-          );
+          const contention = yield* scope
+            .acquire({ command: "workspace-transaction" })
+            .pipe(Scope.provide(lease));
           if (Option.isSome(contention)) {
             return yield* new TransitionLockUnavailable({
               holder: Option.getOrUndefined(contention.value.holder),

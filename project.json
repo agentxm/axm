@@ -303,6 +303,8 @@
         "{workspaceRoot}/**/project.json",
         "{workspaceRoot}/scripts/specification-catalog.ts",
         "{workspaceRoot}/scripts/specification-catalog-lib.ts",
+        "{workspaceRoot}/scripts/verification-process.ts",
+        "{workspaceRoot}/scripts/command-output.ts",
         "sharedGlobals",
         "^production",
         "toolchain",

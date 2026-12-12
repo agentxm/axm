@@ -1,15 +1,13 @@
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import { existsSync, readFileSync } from "node:fs";
 import * as path from "node:path";
-import { tmpdir } from "node:os";
-
 import { createProjectGraphAsync } from "nx/src/devkit-exports";
-import { describe, expect, it } from "vitest";
-
-type ProcessResult = {
-  readonly code: number | null;
-  readonly output: string;
-};
+import { runScriptCommand } from "./command-output.js";
 
 const read = (filePath: string): string => readFileSync(filePath, "utf8");
 
@@ -31,32 +29,6 @@ const topLevelProcessEnv = (): NodeJS.ProcessEnv =>
       ([name]) => !/^(?:npm_|pnpm_)/iu.test(name) && name !== "INIT_CWD",
     ),
   );
-
-const runProcess = (command: string, args: ReadonlyArray<string>, cwd: string) =>
-  new Promise<ProcessResult>((resolve, reject) => {
-    const child = spawn(command, args, {
-      cwd,
-      env: {
-        ...topLevelProcessEnv(),
-        CI: "true",
-        NX_DEFAULT_OUTPUT_STYLE: "static",
-        NX_TASKS_RUNNER_DYNAMIC_OUTPUT: "false",
-        NX_TUI: "false",
-      },
-    });
-    let output = "";
-
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      output += chunk;
-    });
-    child.stderr.on("data", (chunk: string) => {
-      output += chunk;
-    });
-    child.once("error", reject);
-    child.once("close", (code) => resolve({ code, output }));
-  });
 
 describe("source runner", () => {
   it("maps every publishable runtime package export to workspace source", async () => {
@@ -115,40 +87,64 @@ describe("source runner", () => {
     expect(checkedExports).toBeGreaterThan(0);
   });
 
-  it("fails concurrent unprepared commands before dependency mutation", async () => {
-    expect(read("pnpm-workspace.yaml")).toMatch(/^verifyDepsBeforeRun: error$/mu);
+  it.live(
+    "fails concurrent unprepared commands before dependency mutation",
+    () =>
+      Effect.gen(function* () {
+        expect(read("pnpm-workspace.yaml")).toMatch(/^verifyDepsBeforeRun: error$/mu);
 
-    const fixtureRoot = mkdtempSync(path.join(tmpdir(), "axm-unprepared-workspace-"));
-    try {
-      writeFileSync(
-        path.join(fixtureRoot, "package.json"),
-        `${JSON.stringify(
-          {
-            scripts: {
-              probe: `node -e "require('node:fs').writeFileSync('ran', 'yes')"`,
+        const fs = yield* FileSystem.FileSystem;
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const fixtureRoot = yield* fs.makeTempDirectoryScoped({
+          prefix: "axm-unprepared-workspace-",
+        });
+        yield* fs.writeFileString(
+          path.join(fixtureRoot, "package.json"),
+          `${JSON.stringify(
+            {
+              scripts: {
+                probe: `node -e "require('node:fs').writeFileSync('ran', 'yes')"`,
+              },
+              dependencies: { semver: "7.7.2" },
             },
-            dependencies: { semver: "7.7.2" },
+            undefined,
+            2,
+          )}\n`,
+        );
+        yield* fs.writeFileString(
+          path.join(fixtureRoot, "pnpm-workspace.yaml"),
+          "verifyDepsBeforeRun: error\n",
+        );
+
+        const options = {
+          cwd: fixtureRoot,
+          extendEnv: false,
+          env: {
+            ...topLevelProcessEnv(),
+            CI: "true",
+            NX_DEFAULT_OUTPUT_STYLE: "static",
+            NX_TASKS_RUNNER_DYNAMIC_OUTPUT: "false",
+            NX_TUI: "false",
           },
-          undefined,
-          2,
-        )}\n`,
-      );
-      writeFileSync(path.join(fixtureRoot, "pnpm-workspace.yaml"), "verifyDepsBeforeRun: error\n");
-
-      const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
-      const results = await Promise.all(
-        Array.from({ length: 5 }, () => runProcess(pnpm, ["run", "probe"], fixtureRoot)),
-      );
-
-      for (const result of results) {
-        expect(result.code).not.toBe(0);
-        expect(result.output).toContain("ERR_PNPM_VERIFY_DEPS_BEFORE_RUN");
-        expect(result.output).toContain('Run "pnpm install"');
-      }
-      expect(existsSync(path.join(fixtureRoot, "node_modules"))).toBe(false);
-      expect(existsSync(path.join(fixtureRoot, "ran"))).toBe(false);
-    } finally {
-      rmSync(fixtureRoot, { recursive: true, force: true });
-    }
-  });
+        };
+        const probe =
+          process.platform === "win32"
+            ? ChildProcess.make("pnpm.cmd run probe", { ...options, shell: true })
+            : ChildProcess.make("pnpm", ["run", "probe"], options);
+        const results = yield* Effect.all(
+          Array.from({ length: 5 }, () => runScriptCommand(spawner, probe, 1024 * 1024)),
+          { concurrency: 5 },
+        ).pipe(Effect.timeout("20 seconds"));
+        for (const { status, stdout, stderr } of results) {
+          expect(status._tag).toBe("Exited");
+          if (status._tag === "Exited") expect(status.code).not.toBe(0);
+          const output = stdout + stderr;
+          expect(output).toContain("ERR_PNPM_VERIFY_DEPS_BEFORE_RUN");
+          expect(output).toContain('Run "pnpm install"');
+        }
+        expect(yield* fs.exists(path.join(fixtureRoot, "node_modules"))).toBe(false);
+        expect(yield* fs.exists(path.join(fixtureRoot, "ran"))).toBe(false);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    30_000,
+  );
 });

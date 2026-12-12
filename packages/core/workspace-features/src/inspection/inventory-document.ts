@@ -232,14 +232,12 @@ export interface InventoryEntry {
 export const inventoryEntries = Effect.fnUntraced(function* (inventory: ExtensionInventory) {
   const lockfile = yield* LockfileReader;
   return yield* Effect.forEach(inventory.items, (item) =>
-    lockfile
-      .acceptedEntry(item.type, item.name)
-      .pipe(
-        Effect.map((accepted): InventoryEntry => ({
-          item,
-          record: Option.getOrUndefined(accepted),
-        })),
-      ),
+    lockfile.acceptedEntry(item.type, item.name).pipe(
+      Effect.map((accepted): InventoryEntry => ({
+        item,
+        record: Option.getOrUndefined(accepted),
+      })),
+    ),
   );
 });
 

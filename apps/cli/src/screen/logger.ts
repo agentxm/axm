@@ -2,7 +2,10 @@ import { redactCredentialValue } from "@agentxm/host-primitives";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
-import * as MutableRef from "effect/MutableRef";
+import type * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
+import * as Inspectable from "effect/Inspectable";
 import * as Queue from "effect/Queue";
 import * as References from "effect/References";
 import * as Stream from "effect/Stream";
@@ -12,14 +15,14 @@ import { verbosityToLogLevel, type VerbosityLevel } from "../cli-flags/index.js"
 import { Output, writeLog, type LogRecord } from "./output.js";
 
 const messageText = (message: unknown): string => {
-  const redacted = redactCredentialValue(message);
-  if (typeof redacted === "string") return redacted;
-  if (Array.isArray(redacted)) {
-    return redacted
-      .map((part) => (typeof part === "string" ? part : (JSON.stringify(part) ?? String(part))))
-      .join(" ");
+  try {
+    const redacted = redactCredentialValue(message);
+    const part = (value: unknown) => Inspectable.toStringUnknown(value, 0);
+    return Array.isArray(redacted) ? redacted.map(part).join(" ") : part(redacted);
+  } catch {
+    // Foreign values can throw during inspection. Never fall back to unredacted input.
+    return "[unavailable diagnostic]";
   }
-  return JSON.stringify(redacted) ?? String(redacted);
 };
 
 const level = (value: Logger.Options<unknown>["logLevel"]): LogRecord["level"] => {
@@ -48,7 +51,7 @@ export class ScreenLogDrain extends Context.Service<
   {
     readonly drain: Effect.Effect<void>;
   }
->()("axm.sh/screen/ScreenLogDrain") {}
+>()("axm.sh/screen/logger/ScreenLogDrain") {}
 
 /** Install the Effect logger as a serialized producer into the Output transcript. */
 export const ScreenLoggerLive = (
@@ -57,37 +60,36 @@ export const ScreenLoggerLive = (
   Layer.unwrap(
     Effect.gen(function* () {
       const screen = yield* Output;
-      const queue = yield* Queue.unbounded<LogRecord>();
-      const pending = MutableRef.make(0);
-      yield* Stream.fromQueue(queue).pipe(
-        Stream.runForEach((record) =>
-          writeLog(screen, record).pipe(
-            // Delivery failure is retained by OutputStreams and checked after drain.
-            Effect.ignore,
-            Effect.ensuring(Effect.sync(() => void MutableRef.decrementAndGet(pending))),
-          ),
+      // The synchronous logger cannot apply backpressure. This invocation owns
+      // its lossless queue and ends intake before joining the final write.
+      const queue = yield* Queue.unbounded<LogRecord | Deferred.Deferred<void>, Cause.Done>();
+      const writer = yield* Stream.fromQueue(queue).pipe(
+        Stream.runForEach((entry) =>
+          "level" in entry
+            ? // Delivery failures are retained by Output and checked after drain.
+              writeLog(screen, entry).pipe(Effect.ignore)
+            : Deferred.succeed(entry, undefined).pipe(Effect.asVoid),
         ),
         Effect.forkScoped,
       );
-      const awaitDrained: Effect.Effect<void> = Effect.suspend(() =>
-        MutableRef.get(pending) === 0
-          ? Effect.void
-          : Effect.yieldNow.pipe(Effect.andThen(awaitDrained)),
-      );
-      yield* Effect.addFinalizer(() =>
-        awaitDrained.pipe(Effect.andThen(Queue.shutdown(queue)), Effect.asVoid),
-      );
+      yield* Effect.addFinalizer(() => Queue.end(queue).pipe(Effect.andThen(Fiber.join(writer))));
+      const drain = Effect.gen(function* () {
+        // A FIFO acknowledgement covers only records already accepted. If the
+        // writer dies, propagate its cause instead of waiting on a lost marker.
+        const ack = yield* Deferred.make<void>();
+        if (!(yield* Queue.offer(queue, ack))) return yield* Fiber.join(writer);
+        yield* Effect.raceFirst(Deferred.await(ack), Fiber.join(writer));
+      });
       const logger = Logger.make<unknown, void>((options) => {
-        MutableRef.incrementAndGet(pending);
-        const offered = Queue.offerUnsafe(queue, {
+        // An unbounded queue refuses a record only after this invocation closes.
+        Queue.offerUnsafe(queue, {
           level: level(options.logLevel),
           message: messageText(options.message),
         });
-        if (!offered) MutableRef.decrementAndGet(pending);
       });
       return Layer.mergeAll(
         Logger.layer([logger], { mergeWithExisting: false }),
-        Layer.succeed(ScreenLogDrain, { drain: awaitDrained }),
+        Layer.succeed(ScreenLogDrain, { drain }),
         Layer.succeed(References.LogToStderr, true),
         Layer.succeed(References.MinimumLogLevel, verbosityToLogLevel(verbosity)),
       );

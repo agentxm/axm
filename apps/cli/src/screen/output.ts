@@ -109,7 +109,7 @@ interface Destination extends Channels {
   readonly diagnostic: Semaphore.Semaphore;
 }
 
-export class Output extends Context.Service<Output, Destination>()("axm.sh/Output") {}
+export class Output extends Context.Service<Output, Destination>()("axm.sh/screen/output") {}
 
 export const outputState = (options: {
   readonly machine?: boolean;

@@ -4,6 +4,9 @@ import { expectTypeOf } from "vitest";
 import {
   checkSpecificationCorpus, defineSpecification, decodeSpecificationMetadata,
   type SpecificationMetadata,
+  defineBoundEvidence, defineExecutionBinding, defineProductGoals,
+  decodeProductGoalRegistry, decodeBoundEvidence, decodeExecutionBinding,
+  isExecutableMethodSet, lintProductLanguage,
 } from "./index.js";
 
 const accepted = defineSpecification({
@@ -31,11 +34,29 @@ it("preserves authored literals and checks the closed metadata shape when decodi
   expect(decodeSpecificationMetadata({ ...accepted, goals: [] }).ok).toBe(false);
 });
 
-const localGoals = {
+const localGoals = defineProductGoals({
   "workspace-intent-fidelity": {
     outcome: "Workspace state always reflects explicitly expressed intent.",
   },
-};
+});
+
+it("distinguishes authored contracts from malformed goals, bindings and evidence", () => {
+  const binding = defineExecutionBinding({
+    requirements: [accepted.requirement], boundary: "binary", rationale: "Observe the installed command.",
+  });
+  const gates = defineBoundEvidence([{ gate: "typecheck", verifies: "References have a known type." }]);
+  expectTypeOf(binding.boundary).toEqualTypeOf<"binary">();
+  expect(decodeExecutionBinding(binding)).toEqual({ ok: true, value: binding });
+  expect(decodeExecutionBinding({ ...binding, requirements: [] }).ok).toBe(false);
+  expect(decodeBoundEvidence(gates)).toEqual({ ok: true, value: gates });
+  expect(decodeBoundEvidence([]).ok).toBe(false);
+  expect(decodeProductGoalRegistry(localGoals)).toEqual({ ok: true, value: localGoals });
+  expect(decodeProductGoalRegistry({ broken: {} }).ok).toBe(false);
+  expect(isExecutableMethodSet(accepted.methods)).toBe(true);
+  expect(isExecutableMethodSet([])).toBe(false);
+  expect(lintProductLanguage(accepted.title)).toBeUndefined();
+  expect(lintProductLanguage("Uses runInstall")).toContain("runInstall");
+});
 
 const corpus = (
   specifications: readonly SpecificationMetadata[],

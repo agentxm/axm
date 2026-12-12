@@ -7,10 +7,12 @@ import {
   decodeHandleSync,
   formatFqn,
 } from "@agentxm/extension-model/unstable/extensions";
-import type { VisibilityEvaluation } from "../publish/index.js";
-import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
+import { resolveVisibilityIntent, type VisibilityEvaluation } from "../publish/index.js";
+import { decodeVersionRangeSync, decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
 import {
   archiveSha256Hex,
+  comparePublicationTargets, normalizePublicationDescriptor, normalizePublicationSet,
+  publicationTargetKey, formatPackDependencyFinding,
   preparePublicationSet,
   publicationDescriptorDigest,
   publicationSetDigest,
@@ -58,6 +60,38 @@ const evaluation = (
 });
 
 describe("publication set contract", () => {
+  it("orders decoded targets without changing caller order and keys versions separately", () => {
+    const input = [skill, pack];
+    const decoded = normalizePublicationSet(input);
+    expect(decoded.map(({ target }) => target)).toEqual([pack.target, skill.target]);
+    expect(input[0]).toBe(skill);
+    const next = { ...skill.target, version: decodeVersionSync("1.2.1") };
+    expect(comparePublicationTargets(skill.target, next)).toBeLessThan(0);
+    expect(publicationTargetKey(skill.target)).not.toBe(publicationTargetKey(next));
+    expect(() => normalizePublicationDescriptor({ ...skill, target: next.name })).toThrow();
+  });
+
+  it("prioritizes manifest intent and binds its provenance to the fingerprint", () => {
+    const source = { value: "public", material: "visibility=public" } as const;
+    const inherited = resolveVisibilityIntent({ workspace: source });
+    const explicit = resolveVisibilityIntent({ workspace: source, manifest: source });
+    expect(inherited?.source).toBe("workspace");
+    expect(explicit?.source).toBe("manifest");
+    expect(explicit?.fingerprint).not.toBe(inherited?.fingerprint);
+    expect(resolveVisibilityIntent({ manifest: undefined })).toBeNull();
+  });
+
+  it("reports unavailable dependencies without disclosing private targets", () => {
+    const dependency = {
+      owner: skill.target.owner, type: "skill", name: skill.target.name, range: decodeVersionRangeSync("^1.0.0"),
+    } as const;
+    for (const reason of ["missing", "not-public", "selected-unavailable"] as const) {
+      const finding = formatPackDependencyFinding({ dependency, reason, severity: "error" });
+      expect(finding.reason).toBe("target-unavailable");
+      expect(finding.message).toContain("@acme/skills/review");
+    }
+  });
+
   it("rejects duplicate targets and inconsistent descriptor shapes", () => {
     expect(() => validatePublicationDescriptors([skill, skill])).toThrow("Duplicate");
     expect(() =>

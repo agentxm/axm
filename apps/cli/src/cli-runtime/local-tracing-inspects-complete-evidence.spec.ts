@@ -5,6 +5,7 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 import {
   inspectLocalTrace,
   readTraceTimeline,
+  readCompletedTraceReceipt,
   traceRetrievalPlan,
   decodeTraceRetrieval,
 } from "../machine-output-api.js";
@@ -188,6 +189,21 @@ const fixture = () => {
 };
 
 describe("local trace evidence inspection", () => {
+  it.effect("admits lossy receipts only for explicit timing inspection after completion", () =>
+    Effect.gen(function* () {
+      const { receipt } = fixture();
+      const lossy = { ...receipt, droppedSpanCount: 1 };
+      expect((yield* Effect.flip(readCompletedTraceReceipt(lossy))).code).toBe("producer-loss");
+      const timing = yield* readCompletedTraceReceipt(lossy, { allowProducerLoss: true });
+      expect(timing.producerLoss).toBe(true);
+      expect(timing.timings).toEqual(receipt.timings);
+      const incomplete = yield* Effect.flip(
+        readCompletedTraceReceipt({ ...lossy, producerComplete: false }, { allowProducerLoss: true }),
+      );
+      expect(incomplete.code).toBe("producer-incomplete");
+    }),
+  );
+
   it.effect("preserves admission capacity as a dimension rather than an additive work count", () =>
     Effect.gen(function* () {
       const { tree, receipt, logs, operation, attest } = fixture();

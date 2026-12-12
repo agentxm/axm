@@ -203,8 +203,8 @@ async function trial(c: QualityCase, round: number): Promise<void> {
           AXM_NO_UPDATE_CHECK: "1",
           TERM: "xterm-256color",
         },
-        firstInput: { awaiting: "type to filter", send: "clau" },
-        actions: [{ awaiting: "Agents  clau" }, { send: "\u0003" }],
+        firstInput: { awaiting: "Select All", send: " " },
+        actions: [{ awaiting: "Select None" }, { send: "\u0003" }],
         awaitTimeout: 4000,
         exitTimeout: 3000,
       });

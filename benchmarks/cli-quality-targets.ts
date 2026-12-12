@@ -5,8 +5,9 @@ const limits = {
   inspect: 500,
   directChange: 900,
   moderateChange: 1500,
-  preview: 1000,
-  current: 1800,
+  syncPreview: 1000,
+  updatePreview: 900,
+  current: 1000,
   warmRestore: 2000,
   coldRestore: 2250,
   growth: 100,
@@ -43,8 +44,8 @@ export function qualityCases(): QualityCase[] {
   }
   add("setup/prompt", "local", limits.prompt);
   add("list", "local", limits.inspect);
-  add("sync/preview", "local", limits.preview);
-  add("update/preview", "moderate", limits.preview);
+  add("sync/preview", "local", limits.syncPreview);
+  add("update/preview", "moderate", limits.updatePreview);
   add("update/current", "moderate", limits.current);
   add("sync/restore-warm", "direct", limits.warmRestore);
   add("sync/restore-cold", "direct", limits.coldRestore);

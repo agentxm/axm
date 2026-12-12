@@ -10,63 +10,56 @@
  * `pnpm exec nx run cli:build`).
  */
 
-import { spawn } from "node:child_process";
-import * as fs from "node:fs";
-import * as os from "node:os";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as path from "node:path";
-import { fileURLToPath } from "node:url";
-
 import { test } from "vitest";
+import { MeasurementError, measureProcess } from "../measure-process.js";
 
-const repoRoot = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "..", "..");
-const cliPath = path.join(repoRoot, "apps", "cli", "dist", "src", "main.js");
+const cliPath = path.resolve(import.meta.dirname, "../../apps/cli/dist/src/main.js");
 
-if (!fs.existsSync(cliPath)) {
-  throw new Error(`Built CLI not found at ${cliPath}. Run \`pnpm exec nx run cli:build\` first.`);
-}
-
-const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "axm-bench-"));
-fs.writeFileSync(path.join(workspace, "axm.json"), `${JSON.stringify({ agents: [] }, null, 2)}\n`);
-
-const { FORCE_COLOR: _forceColor, ...parentEnv } = process.env;
-
-/** Milliseconds from spawn until the first byte on stdout or stderr. */
-const timeToFirstOutput = (args: ReadonlyArray<string>): Promise<number> =>
-  new Promise((resolve, reject) => {
-    const startedAt = performance.now();
-    const child = spawn("bun", ["run", cliPath, ...args], {
-      cwd: workspace,
-      env: { ...parentEnv, CI: "", NO_COLOR: "1", AXM_TELEMETRY: "0" },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let settled = false;
-    const settle = (result: number | Error): void => {
-      if (settled) return;
-      settled = true;
-      if (result instanceof Error) {
-        reject(result);
-      } else {
-        resolve(result);
+test("time to first output", { timeout: 120_000 }, ({ bench, signal }) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      if (!(yield* fs.exists(cliPath))) {
+        return yield* new MeasurementError({
+          message: `Built CLI missing at ${cliPath}. Run pnpm exec nx run cli:build first.`,
+        });
       }
-      child.kill();
-    };
-    const onFirstByte = (): void => settle(performance.now() - startedAt);
-    child.stdout.once("data", onFirstByte);
-    child.stderr.once("data", onFirstByte);
-    child.once("error", (error) => settle(error));
-    child.once("exit", () => settle(new Error(`axm ${args.join(" ")} exited without output`)));
-  });
-
-const options = { iterations: 10, warmupIterations: 2 } as const;
-
-test("time to first output", async ({ bench }) => {
-  await bench.compare(
-    bench("axm --version", async () => void (await timeToFirstOutput(["--version"]))),
-    bench("axm skills list", async () => void (await timeToFirstOutput(["skills", "list"]))),
-    bench(
-      "axm skills list --json",
-      async () => void (await timeToFirstOutput(["skills", "list", "--json"])),
-    ),
-    options,
-  );
-});
+      const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "axm-bench-" });
+      yield* fs.writeFileString(path.join(cwd, "axm.json"), '{"agents":[]}\n');
+      const { FORCE_COLOR: _forceColor, ...parentEnv } = process.env;
+      const sample = (...args: string[]) =>
+        bench(`axm ${args.join(" ")}`, () =>
+          Effect.runPromise(
+            Effect.gen(function* () {
+              const { firstByteMs } = yield* measureProcess({
+                command: "bun",
+                args: ["run", cliPath, ...args],
+                cwd,
+                env: { ...parentEnv, CI: "", NO_COLOR: "1", AXM_TELEMETRY: "0" },
+                timeoutMillis: 10_000,
+              });
+              if (firstByteMs === undefined)
+                return yield* new MeasurementError({
+                  message: `axm ${args.join(" ")} exited without output`,
+                });
+              // Exclude pipe drainage and child teardown from the reported latency.
+              return { overriddenDuration: firstByteMs };
+            }),
+            { signal },
+          ),
+        );
+      yield* Effect.tryPromise(() =>
+        bench.compare(
+          sample("--version"),
+          sample("skills", "list"),
+          sample("skills", "list", "--json"),
+          { iterations: 10, warmupIterations: 2 },
+        ),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
+  ),
+);

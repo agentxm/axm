@@ -9,6 +9,7 @@ export class MeasurementError extends Data.TaggedError("MeasurementError")<{
 }> {}
 
 interface Observation {
+  readonly firstByteMs: number | undefined;
   readonly exitMs: number;
   readonly closeMs: number;
   readonly code: number | null;
@@ -43,6 +44,7 @@ export const measureProcess = Effect.fnUntraced(function* (options: {
           stdio: ["ignore", "pipe", "pipe"],
           detached: process.platform !== "win32",
         });
+        let firstByteMs: number | undefined;
         let exitMs: number | undefined;
         child.once("exit", () => {
           exitMs = performance.now() - started;
@@ -52,6 +54,7 @@ export const measureProcess = Effect.fnUntraced(function* (options: {
           const chunks: Buffer[] = [];
           let remaining = 64 * 1024 * 1024;
           child[channel].on("data", (chunk: Buffer) => {
+            if (chunk.byteLength > 0) firstByteMs ??= performance.now() - started;
             remaining -= chunk.byteLength;
             if (remaining >= 0) chunks.push(chunk);
             else fail(`Benchmark ${channel} exceeded 64 MiB.`);
@@ -66,6 +69,7 @@ export const measureProcess = Effect.fnUntraced(function* (options: {
           if (exitMs === undefined) fail("CLI process exited without a clock observation.");
           const output = Effect.succeed({
             code,
+            firstByteMs,
             exitMs: exitMs ?? closeMs,
             closeMs,
             stdout: Buffer.concat(stdout),

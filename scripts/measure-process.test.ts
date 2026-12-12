@@ -27,8 +27,19 @@ describe("benchmark process measurement", () => {
       expect(observation.code).toBe(9);
       expect(observation.stdout).toEqual(Buffer.from([255, 0]));
       expect(observation.stderr.toString()).toBe("reason");
+      expect(observation.firstByteMs).toBeGreaterThanOrEqual(0);
+      expect(observation.firstByteMs).toBeLessThanOrEqual(observation.closeMs);
       expect(observation.exitMs).toBeGreaterThanOrEqual(0);
       expect(observation.closeMs).toBeGreaterThanOrEqual(observation.exitMs);
+    }),
+  );
+
+  it.live("distinguishes a silent process from a first byte on stderr", () =>
+    Effect.gen(function* () {
+      const silent = yield* measureProcess(command(process.cwd(), ""));
+      expect(silent.firstByteMs).toBeUndefined();
+      const noisy = yield* measureProcess(command(process.cwd(), "process.stderr.write('first')"));
+      expect(noisy.firstByteMs).toBeGreaterThanOrEqual(0);
     }),
   );
 

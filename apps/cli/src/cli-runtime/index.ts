@@ -25,7 +25,6 @@ export {
   withCommandFailureReport,
   withProcessTelemetry,
   setCommandSemanticProperties,
-  getCommandSemanticProperties,
   observeLifecycleForTelemetry,
   startProductActivity,
   type ProductActivityIntent,

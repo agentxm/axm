@@ -1,11 +1,11 @@
 /** AXM command annotations and learn-more footer presentation. */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 /**
  * Annotation key for "learn more" footer text.
  * Attach to commands via `Command.annotate(LearnMore, "...")`.
  */
-export const LearnMore: ServiceMap.Reference<string> = ServiceMap.Reference("axm/learn-more", {
+export const LearnMore: Context.Reference<string> = Context.Reference("axm/learn-more", {
   defaultValue: () => "",
 });
 

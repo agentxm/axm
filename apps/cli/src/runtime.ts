@@ -47,7 +47,6 @@ import {
   BundledAxmSkillAssetLive,
   InstallSelectionLive,
   type ExpectedCliError,
-  getCommandSemanticProperties,
   makeFoundationLayer,
   ResolvePlanInteractionLive,
   resolveCliFormat,
@@ -336,7 +335,7 @@ export class InvocationProjectSettings extends Context.Service<
   {
     readonly configuredAgents: Effect.Effect<ReadonlyArray<string>, RegistrySelectionFailed>;
   }
->()("@agentxm/cli/InvocationProjectSettings") {}
+>()("axm.sh/runtime/InvocationProjectSettings") {}
 
 /**
  * The invocation's Registry selection, decided lazily and at most once from
@@ -441,19 +440,9 @@ const makeRuntimeLoggerLayer = Layer.unwrap(
   Effect.map(Verbosity, (verbosity) => makeCliLoggerLayer(verbosity.level)),
 );
 
-interface RuntimeEnvConfig {
-  readonly verbose: Option.Option<string>;
-  readonly debug: Option.Option<string>;
-}
-
 const builtInRegistrySources: ReadonlyArray<SourceHostConfig> = [
   { name: "agentxm", type: "registry", location: decodeRegistryEndpointSync(AGENTXM_REGISTRY_URL) },
 ];
-
-const readRuntimeEnvConfig = (): RuntimeEnvConfig => ({
-  verbose: Option.fromUndefinedOr(process.env["AXM_VERBOSE"]),
-  debug: Option.fromUndefinedOr(process.env["AXM_DEBUG"]),
-});
 
 /**
  * The operator's telemetry consent and preview request for this process,
@@ -528,17 +517,6 @@ export const setupWorkspaceLayer = (workspace: Omit<WorkspaceStateOptions, "buil
     WorkspaceStateLive({ ...workspace, allowUninitialized: true }),
   );
 
-const envToBool = (opt: Option.Option<string>): boolean =>
-  axmBooleanEnabled(Option.getOrUndefined(opt));
-
-const resolveRuntimeConfig = () => {
-  const envConfig = readRuntimeEnvConfig();
-  return {
-    envVerbose: envToBool(envConfig.verbose),
-    envDebug: envToBool(envConfig.debug),
-  } as const;
-};
-
 type CliWorkspaceOptions = Omit<WorkspaceStateOptions, "builtInSources" | "projectRoot"> & {
   readonly projectRoot?: AbsolutePath;
 };
@@ -583,15 +561,7 @@ export const withWorkspace =
             )
           : Effect.fail(scopedFailure(invalidInput));
       return yield* selected.pipe(
-        Effect.ensuring(
-          Effect.gen(function* () {
-            const semanticProperties = yield* getCommandSemanticProperties;
-            yield* setCommandSemanticProperties({
-              ...semanticProperties,
-              "cli.scope": resolved.scope,
-            });
-          }),
-        ),
+        Effect.ensuring(setCommandSemanticProperties({ "cli.scope": resolved.scope })),
       );
     });
 
@@ -643,7 +613,6 @@ export const withRuntime =
       const directory = yield* directoryFlag;
       const selected = Option.getOrElse(directory, () => process.cwd());
       const executionDirectory = yield* resolveExecutionDirectory(selected);
-      const config = resolveRuntimeConfig();
       const format = yield* resolveCliFormat;
       const route = yield* CommandRoute;
       // Only the recovery a refusal names depends on this, so a configuration
@@ -653,10 +622,7 @@ export const withRuntime =
       const credentialSource = yield* ambientCredentialSource.pipe(
         Effect.catch(() => Effect.succeed(Option.none())),
       );
-      const foundationLayer = makeFoundationLayer(format, {
-        envVerbose: config.envVerbose,
-        envDebug: config.envDebug,
-      });
+      const foundationLayer = makeFoundationLayer(format);
       // The foundation layer instance is shared with appLayer below, so the
       // interaction Lives observe the same renderer and verbosity services.
       const interactionLayer = Layer.provide(
@@ -678,6 +644,13 @@ export const withRuntime =
         ),
       );
 
+      const invocationLayer = appLayer.pipe(
+        Layer.provideMerge(registryAccessLayer),
+        Layer.provideMerge(WorkloadCredentialsLayer),
+        Layer.provideMerge(
+          makeRegistryContextLayer(executionDirectory.path, options?.registry ?? Option.none()),
+        ),
+      );
       return yield* withCliErrorHandling(
         program.pipe(
           Effect.provideService(ExecutionDirectory, executionDirectory),
@@ -691,12 +664,7 @@ export const withRuntime =
         ),
         { command: route.length === 0 ? undefined : route.join(" "), format },
       ).pipe(
-        Effect.provide(appLayer),
-        Effect.provide(registryAccessLayer),
-        Effect.provide(WorkloadCredentialsLayer),
-        Effect.provide(
-          makeRegistryContextLayer(executionDirectory.path, options?.registry ?? Option.none()),
-        ),
+        Effect.provide(invocationLayer),
         executionDirectory.provide,
         Effect.scoped,
         Effect.catchTag("RegistryAccessFailed", (error) => Effect.fail(failureToAppError(error))),

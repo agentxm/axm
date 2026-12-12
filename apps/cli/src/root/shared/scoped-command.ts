@@ -11,7 +11,7 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import type * as CliCommand from "effect/cli/Command";
 import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
 import {
@@ -31,10 +31,9 @@ import { commandSpecAt } from "../../cli-parameters.js";
 export type AcceptsScope = (path: ReadonlyArray<string>) => boolean;
 export const NO_SCOPED_ROUTES: AcceptsScope = () => false;
 
-export const ScopedRoutes = ServiceMap.Reference<AcceptsScope>(
-  "axm.sh/cli/root/shared/ScopedRoutes",
-  { defaultValue: () => NO_SCOPED_ROUTES },
-);
+export const ScopedRoutes = Context.Reference<AcceptsScope>("axm.sh/cli/root/shared/ScopedRoutes", {
+  defaultValue: () => NO_SCOPED_ROUTES,
+});
 
 /** Ask the parser only about the route a user-scope suggestion would address. */
 export const scopedRoutesOf =

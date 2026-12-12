@@ -8,9 +8,9 @@
  * The dispatcher provides it; outside a dispatched invocation it is empty.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 
-export const CommandRoute = ServiceMap.Reference<ReadonlyArray<string>>(
+export const CommandRoute = Context.Reference<ReadonlyArray<string>>(
   "axm.sh/cli-runtime/command-route/CommandRoute",
   { defaultValue: () => [] },
 );

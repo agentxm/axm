@@ -2,7 +2,8 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Stdio from "effect/Stdio";
-import { outputPolicy } from "./output-policy.js";
+import * as ConfigProvider from "effect/ConfigProvider";
+import { terminalPolicy } from "./output-policy.js";
 
 describe("terminal capabilities", () => {
   it.effect.each([
@@ -10,9 +11,15 @@ describe("terminal capabilities", () => {
     { env: { NO_COLOR: "1", FORCE_COLOR: "1" }, color: false, prompt: true },
     { env: { FORCE_COLOR: "1" }, color: true, prompt: true },
     { env: { FORCE_COLOR: "0" }, color: false, prompt: true },
+    { env: { FORCE_COLOR: "" }, color: false, prompt: true },
   ])("detects each stream with $env", ({ env, color, prompt }) =>
     Effect.gen(function* () {
-      const policy = yield* outputPolicy(env);
+      const policy = yield* terminalPolicy.pipe(
+        Effect.provideService(
+          ConfigProvider.ConfigProvider,
+          ConfigProvider.fromEnv({ env, preserveEmptyStrings: true }),
+        ),
+      );
       expect(policy.colors).toEqual({ stdout: false, stderr: color });
       expect(policy.interactive).toBe(prompt);
     }).pipe(

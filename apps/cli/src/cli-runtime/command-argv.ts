@@ -1,5 +1,5 @@
 import { HelpParameters, commandSpec } from "../cli-parameters.js";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import { Command, Param } from "effect/cli";
 
 // ---------------------------------------------------------------------------
@@ -12,7 +12,7 @@ export interface CommandArgvService {
   readonly paramKinds: Readonly<Record<string, "argument" | "flag">>;
 }
 
-export class CommandArgv extends ServiceMap.Service<CommandArgv, CommandArgvService>()(
+export class CommandArgv extends Context.Service<CommandArgv, CommandArgvService>()(
   "axm.sh/cli-runtime/command-argv/CommandArgv",
 ) {}
 

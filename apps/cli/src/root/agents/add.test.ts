@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import type * as ServiceMap from "effect/Context";
+import type * as Context from "effect/Context";
 import { afterEach, beforeEach } from "vitest";
 import { AgentExecutableResolver } from "@agentxm/workspace-kernel/agent-adapters";
 import { workspaceInvariantFactsLive } from "../../test-support/workspace-invariant-facts-live.js";
@@ -32,7 +32,7 @@ const emptySkillManager = {
   materializeInstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
   listMaterializable: () => Effect.succeed([]),
   materializeUninstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
-} satisfies ServiceMap.Service.Shape<typeof SkillManager>;
+} satisfies Context.Service.Shape<typeof SkillManager>;
 
 const emptyMcpServerManager = {
   ...managerLifecycleStubs,
@@ -42,7 +42,7 @@ const emptyMcpServerManager = {
   materializeUninstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
   configuredAgentOutcomes: () => Effect.succeed([]),
   installConnection: () => Effect.die(new Error("not installed in this test")),
-} satisfies ServiceMap.Service.Shape<typeof McpServerManager>;
+} satisfies Context.Service.Shape<typeof McpServerManager>;
 
 const emptyHookManager = {
   ...managerLifecycleStubs,
@@ -55,7 +55,7 @@ const emptyHookManager = {
   materializeUninstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
   projectionPlans: () => Effect.succeed([]),
   observedProjectionPlans: (_options, use) => use(unobservedProjectionPlans([])),
-} satisfies ServiceMap.Service.Shape<typeof HookManager>;
+} satisfies Context.Service.Shape<typeof HookManager>;
 
 const emptyRuleManager = {
   ...managerLifecycleStubs,
@@ -68,7 +68,7 @@ const emptyRuleManager = {
   materializeInstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
   listMaterializable: () => Effect.succeed([]),
   materializeUninstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
-} satisfies ServiceMap.Service.Shape<typeof RuleManager>;
+} satisfies Context.Service.Shape<typeof RuleManager>;
 
 const emptySubagentManager = {
   ...managerLifecycleStubs,
@@ -79,7 +79,7 @@ const emptySubagentManager = {
   materializeInstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
   listMaterializable: () => Effect.succeed([]),
   materializeUninstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
-} satisfies ServiceMap.Service.Shape<typeof SubagentManager>;
+} satisfies Context.Service.Shape<typeof SubagentManager>;
 
 const emptyKnowledgeManager = {
   ...managerLifecycleStubs,
@@ -94,7 +94,7 @@ const emptyKnowledgeManager = {
   materializeInstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
   listMaterializable: () => Effect.succeed([]),
   materializeUninstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
-} satisfies ServiceMap.Service.Shape<typeof KnowledgeManager>;
+} satisfies Context.Service.Shape<typeof KnowledgeManager>;
 
 const emptyPackManager = {
   ...managerLifecycleStubs,
@@ -102,7 +102,7 @@ const emptyPackManager = {
   materializeInstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
   listMaterializable: () => Effect.succeed([]),
   materializeUninstall: () => Effect.succeed(NO_MATERIALIZATION_FACTS),
-} satisfies ServiceMap.Service.Shape<typeof PackManager>;
+} satisfies Context.Service.Shape<typeof PackManager>;
 
 const managersLayer = Layer.mergeAll(
   Layer.succeed(SkillManager, emptySkillManager),

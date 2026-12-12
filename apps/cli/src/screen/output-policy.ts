@@ -1,8 +1,9 @@
 // @effect-diagnostics unstableApiUsage:off — Use the same capability detection as Effect CLI help.
-import { axmBooleanEnabled, ciEnabled } from "@agentxm/host-primitives";
+import { axmBooleanEnabled, ciEnabled, envOption } from "@agentxm/host-primitives";
 import { TerminalCapabilities } from "effect/cli";
 import * as Effect from "effect/Effect";
 import * as Stdio from "effect/Stdio";
+import * as Option from "effect/Option";
 import * as ConfigProvider from "effect/ConfigProvider";
 import { asciiGlyphs, unicodeGlyphs } from "./glyphs.js";
 
@@ -14,7 +15,7 @@ const capabilities = (stdio: Stdio.Stdio, tty: Effect.Effect<boolean>) =>
     Effect.provideService(Stdio.Stdio, Stdio.make({ ...stdio, stdoutIsTerminal: tty })),
   );
 
-export const outputPolicy = (env: NodeJS.ProcessEnv) =>
+const outputPolicy = (env: NodeJS.ProcessEnv) =>
   Effect.gen(function* () {
     const stdio = yield* Stdio.Stdio;
     const stdout = yield* capabilities(stdio, stdio.stdoutIsTerminal);
@@ -42,5 +43,26 @@ export const outputPolicy = (env: NodeJS.ProcessEnv) =>
     };
   }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord(env)));
 
-// eslint-disable-next-line no-restricted-properties -- Invocation environment for CLI terminal policy.
-export const terminalPolicy = Effect.suspend(() => outputPolicy(process.env));
+const variable = (name: string) => Effect.map(envOption(name), Option.getOrUndefined);
+
+// Capabilities read the same snapshot as AXM for both channels. Even when
+// configuration fails, the error renderer must work without escapes or prompts.
+export const terminalPolicy = Effect.all({
+  NO_COLOR: variable("NO_COLOR"),
+  FORCE_COLOR: variable("FORCE_COLOR"),
+  TERM: variable("TERM"),
+  LC_ALL: variable("LC_ALL"),
+  LC_CTYPE: variable("LC_CTYPE"),
+  LANG: variable("LANG"),
+  AXM_ASCII: variable("AXM_ASCII"),
+  CI: variable("CI"),
+}).pipe(
+  Effect.flatMap(outputPolicy),
+  Effect.catchTag("ConfigError", () =>
+    Effect.succeed({
+      colors: { stdout: false, stderr: false },
+      glyphs: asciiGlyphs,
+      interactive: false,
+    }),
+  ),
+);

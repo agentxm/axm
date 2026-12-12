@@ -12,7 +12,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 
 export interface OperationSettlement {
   readonly mode: OperationMode;
@@ -21,7 +21,7 @@ export interface OperationSettlement {
   readonly failure?: CommandSettlementFailure;
 }
 
-export class OperationExit extends ServiceMap.Service<
+export class OperationExit extends Context.Service<
   OperationExit,
   {
     readonly ref: Ref.Ref<Option.Option<OperationSettlement>>;

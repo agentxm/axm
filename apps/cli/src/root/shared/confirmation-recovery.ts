@@ -281,12 +281,10 @@ export const withUnrecordedOutputRecovery =
                   present.cmd === suggestion.cmd && present.description === suggestion.description,
               ),
           );
-          return yield* Effect.fail(
-            makeAppError({
-              ...failure,
-              cause: failure.cause,
-              suggestions: [...added, ...existing],
-            }),
-          );
+          return yield* makeAppError({
+            ...failure,
+            cause: failure.cause,
+            suggestions: [...added, ...existing],
+          });
         }),
     );

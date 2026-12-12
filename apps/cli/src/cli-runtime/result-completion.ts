@@ -12,7 +12,7 @@ import {
   setOperationSettlement,
   type OperationSettlement,
 } from "./operation-exit.js";
-import { getCommandSemanticProperties, setCommandSemanticProperties } from "./telemetry.js";
+import { setCommandSemanticProperties } from "./telemetry.js";
 import { failureToAppError } from "../app-error/conversions.js";
 import { exitCodeFor } from "../app-error/index.js";
 
@@ -49,8 +49,7 @@ export const failedResultCompletion = (mode: OperationMode, error: unknown): Res
 export const completeResult = (completion: ResultCompletion): Effect.Effect<void> =>
   Effect.gen(function* () {
     yield* setOperationSettlement(completion);
-    const properties = yield* getCommandSemanticProperties;
-    yield* setCommandSemanticProperties({ ...properties, "cli.outcome": completion.outcome });
+    yield* setCommandSemanticProperties({ "cli.outcome": completion.outcome });
     yield* settleOperation(completion.outcome);
     yield* awaitDrained;
   });

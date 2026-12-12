@@ -4,7 +4,6 @@ import { TerminalDiagnostics } from "../cli-runtime/terminal-diagnostics.js";
 import type { InstalledSkill } from "@agentxm/workspace-features/lifecycle";
 import { type CallerAgent } from "./caller-agent.js";
 import { makeSkillInstallEligibility } from "./skill-install.js";
-import { randomUUID } from "node:crypto";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -12,7 +11,7 @@ import * as Exit from "effect/Exit";
 import * as FiberSet from "effect/FiberSet";
 import type * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Option from "effect/Option";
 import type * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
@@ -76,7 +75,7 @@ export interface TelemetryClientOptions {
   readonly detectCaller?: Effect.Effect<CallerAgent>;
 }
 
-export class TelemetryClient extends ServiceMap.Service<TelemetryClient, TelemetryClientService>()(
+export class TelemetryClient extends Context.Service<TelemetryClient, TelemetryClientService>()(
   "axm.sh/telemetry/client/TelemetryClient",
 ) {}
 
@@ -86,13 +85,13 @@ export class TelemetryClient extends ServiceMap.Service<TelemetryClient, Telemet
  * written while it runs matches its Output's stderr; elsewhere the reporter's
  * own `previewFormat` applies.
  */
-export class TelemetryPreviewFraming extends ServiceMap.Service<
+export class TelemetryPreviewFraming extends Context.Service<
   TelemetryPreviewFraming,
   TelemetryPreviewFormat
 >()("axm.sh/telemetry/client/TelemetryPreviewFraming") {}
 
 const disabledTelemetry = (): TelemetryClientService => ({
-  invocationId: randomUUID(),
+  invocationId: globalThis.crypto.randomUUID(),
   trackEvent: () => Effect.void,
   reportError: () => Effect.void,
   trackSkillInstalls: () => Effect.void,
@@ -128,8 +127,8 @@ const startReporter = (
     const diagnosticService = yield* Effect.serviceOption(TerminalDiagnostics);
     const invocationId = Option.isSome(diagnosticService)
       ? diagnosticService.value.invocationId
-      : randomUUID();
-    const nextEventId = options.eventIdFactory ?? randomUUID;
+      : globalThis.crypto.randomUUID();
+    const nextEventId = options.eventIdFactory ?? (() => globalThis.crypto.randomUUID());
     const facts = reportingClientFacts(options.client, ci);
     const context = usageEventContext(facts, invocationId);
     const caller = yield* Deferred.make<CallerAgent>();

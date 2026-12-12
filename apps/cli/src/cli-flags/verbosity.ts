@@ -1,6 +1,6 @@
 import * as Layer from "effect/Layer";
 import type * as LogLevel from "effect/LogLevel";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 
 export type VerbosityLevel = "quiet" | "normal" | "verbose" | "debug";
 
@@ -11,7 +11,7 @@ const LevelOrder = {
   debug: 3,
 } as const satisfies Record<VerbosityLevel, number>;
 
-export class Verbosity extends ServiceMap.Service<
+export class Verbosity extends Context.Service<
   Verbosity,
   {
     readonly level: VerbosityLevel;

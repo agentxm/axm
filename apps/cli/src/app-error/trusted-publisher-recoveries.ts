@@ -10,7 +10,7 @@
  * recovery where it renders failures.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Option from "effect/Option";
 
 import { trustedPublisherSettingsUrl } from "@agentxm/registry-access/authentication";
@@ -30,12 +30,11 @@ import { AppError, makeAppError } from "./app-error.js";
  * decided once when the invocation starts. None when the credential, if any,
  * is a stored session.
  */
-export const InvocationCredentialSource: ServiceMap.Reference<
-  Option.Option<AmbientCredentialSource>
-> = ServiceMap.Reference<Option.Option<AmbientCredentialSource>>(
-  "@agentxm/axm/InvocationCredentialSource",
-  { defaultValue: () => Option.none() },
-);
+export const InvocationCredentialSource: Context.Reference<Option.Option<AmbientCredentialSource>> =
+  Context.Reference<Option.Option<AmbientCredentialSource>>(
+    "@agentxm/axm/InvocationCredentialSource",
+    { defaultValue: () => Option.none() },
+  );
 
 const trustedPublisherRecovery = (failure: RenderedRefusal) => {
   const requestUrl = failure.metadata?.request?.url;

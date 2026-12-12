@@ -47,7 +47,7 @@ export interface TerminalDiagnosticsService {
 export class TerminalDiagnostics extends Context.Service<
   TerminalDiagnostics,
   TerminalDiagnosticsService
->()("axm.sh/cli-runtime/TerminalDiagnostics") {}
+>()("axm.sh/cli-runtime/terminal-diagnostics/TerminalDiagnostics") {}
 
 export const DIAGNOSTIC_LIMITS = {
   bytes: 64 * 1024,

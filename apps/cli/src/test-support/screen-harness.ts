@@ -1,5 +1,6 @@
 // @effect-diagnostics unstableApiUsage:off — Stdio.layerTest records both channels independently.
-import { outputPolicy } from "../screen/output-policy.js";
+import * as ConfigProvider from "effect/ConfigProvider";
+import { terminalPolicy } from "../screen/output-policy.js";
 import * as Stdio from "effect/Stdio";
 import { outputSink, Dimensions } from "../screen/streams.js";
 /**
@@ -90,8 +91,14 @@ export const humanScreenLayer = (
 ): Layer.Layer<Output> => {
   return Layer.provide(
     Layer.unwrap(
-      Effect.map(outputPolicy(options?.env ?? {}), (policy) =>
-        outputState({ ...policy, quiet: options?.quiet === true }),
+      Effect.map(
+        terminalPolicy.pipe(
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromEnv({ env: options?.env ?? {}, preserveEmptyStrings: true }),
+          ),
+        ),
+        (policy) => outputState({ ...policy, quiet: options?.quiet === true }),
       ),
     ),
     streams.layer,

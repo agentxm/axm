@@ -2,15 +2,14 @@ import type { FailureDiagnostic } from "@agentxm/workspace-kernel/operations";
 import type { TelemetryFailureReport } from "../telemetry/payloads.js";
 import { prepareTerminalFailure } from "./terminal-diagnostics.js";
 import type { InstalledSkill } from "@agentxm/workspace-features/lifecycle";
-import { randomUUID } from "node:crypto";
 import * as Cause from "effect/Cause";
-import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import type * as Scope from "effect/Scope";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Stream from "effect/Stream";
 import {
   lifecycleEvents,
@@ -67,7 +66,7 @@ interface ProductActivityAttempt extends ProductActivityIntent {
   readonly activityId: string;
 }
 
-export class ProductActivity extends ServiceMap.Service<
+export class ProductActivity extends Context.Service<
   ProductActivity,
   { readonly ref: Ref.Ref<Option.Option<ProductActivityAttempt>> }
 >()("axm.sh/cli-runtime/telemetry/ProductActivity") {}
@@ -92,10 +91,16 @@ const productActivityProperties = (attempt: ProductActivityAttempt): TelemetryPr
 export const startProductActivity = (intent: ProductActivityIntent): Effect.Effect<void> =>
   Effect.gen(function* () {
     const service = yield* Effect.serviceOption(ProductActivity);
-    if (Option.isNone(service) || Option.isSome(yield* Ref.get(service.value.ref))) return;
+    if (Option.isNone(service)) return;
 
-    const attempt = { ...intent, activityId: randomUUID() } satisfies ProductActivityAttempt;
-    yield* Ref.set(service.value.ref, Option.some(attempt));
+    const attempt = {
+      ...intent,
+      activityId: globalThis.crypto.randomUUID(),
+    } satisfies ProductActivityAttempt;
+    const first = yield* Ref.modify(service.value.ref, (current) =>
+      Option.isSome(current) ? [false, current] : [true, Option.some(attempt)],
+    );
+    if (!first) return;
     const telemetry = yield* Effect.serviceOption(TelemetryClient);
     if (Option.isSome(telemetry)) {
       yield* telemetry.value.trackEvent(
@@ -320,13 +325,13 @@ export const withProcessTelemetry =
 // Command semantic properties (Ref-based forwarding)
 // ---------------------------------------------------------------------------
 
-export class CommandSemanticProperties extends ServiceMap.Service<
+export class CommandSemanticProperties extends Context.Service<
   CommandSemanticProperties,
   { readonly ref: Ref.Ref<TelemetryProperties> }
 >()("axm.sh/cli-runtime/telemetry/CommandSemanticProperties") {}
 
 /**
- * Set semantic telemetry properties from within a command handler.
+ * Merge fields atomically so the lifecycle observer and command cannot lose each other’s updates.
  * These properties are read by the runtime envelope and merged into
  * the `command_completed` event. Safe to call when the service is
  * absent (e.g., in tests that bypass the runtime envelope).
@@ -338,7 +343,7 @@ export const setCommandSemanticProperties = (
     const option = yield* Effect.serviceOption(CommandSemanticProperties);
     yield* Option.match(option, {
       onNone: () => Effect.void,
-      onSome: (svc) => Ref.set(svc.ref, properties),
+      onSome: (svc) => Ref.update(svc.ref, (existing) => ({ ...existing, ...properties })),
     });
   });
 
@@ -375,7 +380,6 @@ interface LifecycleSummary {
   readonly unitsStarted: number;
   readonly unitsResolved: number;
   readonly waits: number;
-  readonly startedAtMs?: number;
 }
 
 const foldLifecycleSummary = (
@@ -384,14 +388,13 @@ const foldLifecycleSummary = (
 ): LifecycleSummary => {
   const counted = { ...summary, events: summary.events + 1 };
   switch (event._tag) {
-    case "OperationStarted":
-      return { ...counted, startedAtMs: event.atMs };
     case "UnitStarted":
       return { ...counted, unitsStarted: counted.unitsStarted + 1 };
     case "UnitResolved":
       return { ...counted, unitsResolved: counted.unitsResolved + 1 };
     case "Waiting":
       return { ...counted, waits: counted.waits + 1 };
+    case "OperationStarted":
     case "PhaseStarted":
     case "UnitProgress":
     case "WaitEnded":
@@ -417,20 +420,14 @@ export const observeLifecycleForTelemetry = (
         (): LifecycleSummary => ({ events: 0, unitsStarted: 0, unitsResolved: 0, waits: 0 }),
         foldLifecycleSummary,
       ),
-      Effect.flatMap((summary) =>
-        Effect.gen(function* () {
-          const settledAtMs = yield* Clock.currentTimeMillis;
-          const existing = yield* getCommandSemanticProperties;
-          yield* setCommandSemanticProperties({
-            ...existing,
-            "cli.lifecycle.events": summary.events,
-            "cli.lifecycle.units_started": summary.unitsStarted,
-            "cli.lifecycle.units_resolved": summary.unitsResolved,
-            "cli.lifecycle.waits": summary.waits,
-            ...(summary.startedAtMs === undefined
-              ? {}
-              : { "cli.lifecycle.duration_ms": Math.max(0, settledAtMs - summary.startedAtMs) }),
-          });
+      Effect.timed,
+      Effect.flatMap(([duration, summary]) =>
+        setCommandSemanticProperties({
+          "cli.lifecycle.events": summary.events,
+          "cli.lifecycle.units_started": summary.unitsStarted,
+          "cli.lifecycle.units_resolved": summary.unitsResolved,
+          "cli.lifecycle.waits": summary.waits,
+          "cli.lifecycle.duration_ms": Math.floor(Duration.toMillis(duration)),
         }),
       ),
       Effect.forkScoped,

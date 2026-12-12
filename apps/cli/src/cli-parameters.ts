@@ -1,6 +1,6 @@
 // @effect-diagnostics unstableApiUsage:off — CommandSpec is verified against every shipped command and the published reference.
 /** Shared parser-derived parameter records for human help, machine help, and reference generation. */
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Command, Param, CommandSpec } from "effect/cli";
@@ -28,7 +28,7 @@ export const ParameterSchema = Schema.Struct({
 
 export type ParameterRecord = typeof ParameterSchema.Type;
 /** Numeric validation is opaque to CommandSpec, so annotate only its bounds. */
-const ParameterRange = ServiceMap.Reference<ParameterRecord["range"]>("axm/help-range", {
+const ParameterRange = Context.Reference<ParameterRecord["range"]>("axm/help-range", {
   defaultValue: () => undefined,
 });
 
@@ -44,7 +44,7 @@ export const withParameterRange =
     );
 
 /** Only the command whose help is being displayed needs its parameter details. */
-export const HelpParameters = ServiceMap.Reference<
+export const HelpParameters = Context.Reference<
   () => Pick<CommandSpec.Spec, "flags" | "arguments">
 >("axm/help-parameters", { defaultValue: () => () => ({ flags: [], arguments: [] }) });
 
@@ -90,7 +90,7 @@ const formatAlias = (alias: string): string => (alias.length === 1 ? `-${alias}`
 export const toParameterReference = (
   param: CommandSpec.Flag | CommandSpec.Argument,
 ): ParameterRecord => {
-  const range = ServiceMap.get(param.annotations, ParameterRange);
+  const range = Context.get(param.annotations, ParameterRange);
   const fallback = param.fallbacks.find((entry) => entry._tag === "Default")?.value;
   const bounds = param.variadic;
   return {

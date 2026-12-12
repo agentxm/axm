@@ -12,14 +12,14 @@
 
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 
 export interface CommandCompletionService {
   /** Record command completion for the given exit code, exactly once. */
   readonly record: (exitCode: number) => Effect.Effect<void>;
 }
 
-export class CommandCompletion extends ServiceMap.Service<
+export class CommandCompletion extends Context.Service<
   CommandCompletion,
   CommandCompletionService
 >()("axm.sh/cli-runtime/command-completion/CommandCompletion") {}

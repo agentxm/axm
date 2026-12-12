@@ -15,7 +15,7 @@
  * fixtures in the executable specifications demonstrate the effects.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import { Param, Command } from "effect/cli";
 
 import { previewFlag, yesFlag } from "../../cli-flags/index.js";
@@ -65,8 +65,8 @@ export interface CommandCapabilities {
  * declaration yields `undefined`, which the architecture gate treats as an
  * unclassified route.
  */
-export const CommandCapabilitiesAnnotation: ServiceMap.Reference<CommandCapabilities | undefined> =
-  ServiceMap.Reference<CommandCapabilities | undefined>("axm/command-capabilities", {
+export const CommandCapabilitiesAnnotation: Context.Reference<CommandCapabilities | undefined> =
+  Context.Reference<CommandCapabilities | undefined>("axm/command-capabilities", {
     defaultValue: () => undefined,
   });
 
@@ -80,7 +80,7 @@ export const withCommandCapabilities =
     );
 
 const readCommandCapabilities = (command: Command.Command.Any): CommandCapabilities | undefined =>
-  ServiceMap.get(command.annotations, CommandCapabilitiesAnnotation);
+  Context.get(command.annotations, CommandCapabilitiesAnnotation);
 
 /** A node that only groups subcommands and executes nothing itself. */
 export const groupCapabilities: CommandCapabilities = {

@@ -1,6 +1,6 @@
 import { CommandCapabilitiesAnnotation } from "../root/shared/command-capabilities.js";
 import { OutputContractSummarySchema, outputContractSummary } from "../output-discovery.js";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import {
   HelpParameters,
   ParameterSchema,
@@ -65,7 +65,7 @@ export const toJsonHelpDoc = (
   doc: HelpDoc,
   options?: { readonly learnMore?: string | undefined },
 ): JsonHelpDoc => {
-  const parameters = ServiceMap.get(doc.annotations, HelpParameters)();
+  const parameters = Context.get(doc.annotations, HelpParameters)();
   const flags = parameters.flags.map(toParameterReference);
   const argumentRecords = parameters.arguments.map(toParameterReference);
   const globalRecords = commandSpec(
@@ -98,7 +98,7 @@ export const toJsonHelpDoc = (
     type: "help",
     output: outputContractSummary(
       path,
-      ServiceMap.get(doc.annotations, CommandCapabilitiesAnnotation),
+      Context.get(doc.annotations, CommandCapabilitiesAnnotation),
     ),
     description: doc.description,
     usage,

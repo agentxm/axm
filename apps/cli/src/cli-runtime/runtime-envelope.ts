@@ -1,3 +1,4 @@
+import { axmBooleanEnabled, envWithDefault } from "@agentxm/host-primitives";
 import {
   checkDelivery,
   writeNote,
@@ -26,12 +27,12 @@ import {
   makeVerbosityLayer,
   resolveVerbosityLevel,
   Verbosity,
-  type VerbosityLevel,
 } from "../cli-flags/index.js";
 import type { OutputFormat } from "./output-mode.js";
 
 import {
   AppError,
+  makeAppError,
   ExitCode,
   SignalExitCode,
   exitCodeFor,
@@ -173,49 +174,31 @@ export const writeExpectedCliError = (error: ExpectedCliError, format: OutputFor
 // Building blocks — composable pieces callers assemble directly
 // ---------------------------------------------------------------------------
 
-/**
- * Build the foundation layer: Output + Verbosity.
- *
- * The returned layer requires the global verbosity flag settings in its
- * context when no explicit verbosity level is supplied.
- */
-export const makeFoundationLayer = (
-  format: OutputFormat,
-  options?: {
-    readonly envVerbose?: boolean | undefined;
-    readonly envDebug?: boolean | undefined;
-    readonly verbosityLevel?: VerbosityLevel | undefined;
-  },
-) => {
-  const outputLayer = Layer.unwrap(
+/** Resolve command flags and configuration once for both rendering and logging. */
+export const makeFoundationLayer = (format: OutputFormat) =>
+  Layer.unwrap(
     Effect.gen(function* () {
-      const quiet =
-        options?.verbosityLevel === undefined
-          ? yield* quietFlag
-          : options.verbosityLevel === "quiet";
-      return cliOutput(format !== "text", quiet);
-    }),
-  );
-
-  // Verbosity: use explicit level if provided, otherwise derive from flags + env vars
-  const verbosityLayer = options?.verbosityLevel
-    ? makeVerbosityLayer(options.verbosityLevel)
-    : Layer.unwrap(
-        Effect.gen(function* () {
-          const flagDebug = yield* debugFlag;
-          const flagVerbose = yield* verboseFlag;
-          const flagQuiet = yield* quietFlag;
-          const envDebug = options?.envDebug ?? false;
-          const envVerbose = options?.envVerbose ?? false;
-
-          return makeVerbosityLayer(
-            resolveVerbosityLevel({ flagQuiet, flagDebug, flagVerbose, envDebug, envVerbose }),
-          );
-        }),
+      const flagQuiet = yield* quietFlag;
+      const flagDebug = yield* debugFlag;
+      const flagVerbose = yield* verboseFlag;
+      const envDebug = axmBooleanEnabled(yield* envWithDefault("AXM_DEBUG", ""));
+      const envVerbose = axmBooleanEnabled(yield* envWithDefault("AXM_VERBOSE", ""));
+      return Layer.merge(
+        cliOutput(format !== "text", flagQuiet),
+        makeVerbosityLayer(
+          resolveVerbosityLevel({ flagQuiet, flagDebug, flagVerbose, envDebug, envVerbose }),
+        ),
       );
-
-  return Layer.mergeAll(outputLayer, verbosityLayer);
-};
+    }).pipe(
+      Effect.mapError((cause) =>
+        makeAppError({
+          code: "internal",
+          detail: "Could not read diagnostic settings.",
+          cause,
+        }),
+      ),
+    ),
+  );
 
 /**
  * Resolve the output format from the global flag + options.

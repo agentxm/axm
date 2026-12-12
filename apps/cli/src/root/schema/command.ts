@@ -90,16 +90,14 @@ export const handleSchemaPath = (
           break;
         }
       }
-      return yield* Effect.fail(
-        makeAppError({
-          code: "not_found",
-          detail: `Unknown command path '${command}'. Schema discovery takes command names without target arguments.`,
-          suggestions: nearby.map((candidate) => ({
-            description: `Inspect ${candidate.path}`,
-            cmd: schemaInvocation(candidate.path),
-          })),
-        }),
-      );
+      return yield* makeAppError({
+        code: "not_found",
+        detail: `Unknown command path '${command}'. Schema discovery takes command names without target arguments.`,
+        suggestions: nearby.map((candidate) => ({
+          description: `Inspect ${candidate.path}`,
+          cmd: schemaInvocation(candidate.path),
+        })),
+      });
     }
     const family = row.family;
     const document = bundledSchemas();
@@ -118,8 +116,7 @@ export const handleSchemaPath = (
         family.outputClass === "json-refused"
           ? `${command} has a plain-only credential contract (--plain); no ordinary JSON result schema is available.`
           : `${command} writes ${family.externalSchema}. Its external schema is not bundled; discovery never fetches it from the network.`;
-      if (json || field !== undefined)
-        return yield* Effect.fail(makeAppError({ code: "usage", detail }));
+      if (json || field !== undefined) return yield* makeAppError({ code: "usage", detail });
       yield* writeResult(yield* Output, boundedLines([...heading, detail], 8192));
       return;
     }
@@ -130,25 +127,21 @@ export const handleSchemaPath = (
     let fieldMetadata: SchemaObject = {};
     if (field !== undefined) {
       if (!/^[\w$-]+(?:\[\])*(?:\.[\w$-]+(?:\[\])*)*$/u.test(field))
-        return yield* Effect.fail(
-          makeAppError({
-            code: "usage",
-            detail:
-              "Field paths use declared dotted property names and [] for array elements, for example result.items[].name.",
-          }),
-        );
+        return yield* makeAppError({
+          code: "usage",
+          detail:
+            "Field paths use declared dotted property names and [] for array elements, for example result.items[].name.",
+        });
       const found = lookupField(root, document, field);
       if (found.alternatives.length === 0)
-        return yield* Effect.fail(
-          makeAppError({
-            code: "not_found",
-            detail: `Unknown declared stdout field '${field}' for ${command}.${found.nearby.length === 0 ? "" : ` Nearby fields: ${found.nearby.join(", ")}.`}`,
-            suggestions: found.nearby.slice(0, 5).map((nearby) => ({
-              description: `Explain ${nearby}`,
-              cmd: `${schemaInvocation(command)} --field '${nearby}'`,
-            })),
-          }),
-        );
+        return yield* makeAppError({
+          code: "not_found",
+          detail: `Unknown declared stdout field '${field}' for ${command}.${found.nearby.length === 0 ? "" : ` Nearby fields: ${found.nearby.join(", ")}.`}`,
+          suggestions: found.nearby.slice(0, 5).map((nearby) => ({
+            description: `Explain ${nearby}`,
+            cmd: `${schemaInvocation(command)} --field '${nearby}'`,
+          })),
+        });
       selected = { anyOf: found.alternatives.map((alternative) => alternative.schema) };
       fieldMetadata = {
         "x-axm-field": field,

@@ -12,7 +12,7 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 
 import {
   defectIdentity,
@@ -26,7 +26,7 @@ export interface ConfigurationFailureRecord {
   readonly identity: FailureIdentity;
 }
 
-export class ConfigurationFailure extends ServiceMap.Service<
+export class ConfigurationFailure extends Context.Service<
   ConfigurationFailure,
   { readonly ref: Ref.Ref<Option.Option<ConfigurationFailureRecord>> }
 >()("axm.sh/cli-runtime/configuration-failure/ConfigurationFailure") {}

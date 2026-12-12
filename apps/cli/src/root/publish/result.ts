@@ -21,7 +21,6 @@ import { Verbosity } from "../../cli-flags/index.js";
 import {
   type CommandOutcomeSummary,
   type SubjectType,
-  getCommandSemanticProperties,
   setCommandSemanticProperties,
   summarizeCommandOutcome,
 } from "../../cli-runtime/index.js";
@@ -88,11 +87,7 @@ export const emitPublishResult = (
       options.withoutSuggestions === undefined
         ? {}
         : { withoutSuggestions: options.withoutSuggestions };
-    const existingSemanticProperties = yield* getCommandSemanticProperties;
-    yield* setCommandSemanticProperties({
-      ...existingSemanticProperties,
-      ...summarizeCommandOutcome(summary),
-    });
+    yield* setCommandSemanticProperties(summarizeCommandOutcome(summary));
     yield* completeResult({ ...completion, ...(failure === undefined ? {} : { failure }) });
     yield* emitResult(
       result,

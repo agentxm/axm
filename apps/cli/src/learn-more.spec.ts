@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import { describe, expect, it } from "@effect/vitest";
 
 import type { HelpDoc } from "effect/cli/HelpDoc";
@@ -48,7 +48,7 @@ const groupHelpTopics = [
 
 const HELP_TOPIC_REFERENCE = /\baxm help ([a-z][a-z0-9-]*)/g;
 
-const learnMoreOf = (doc: HelpDoc): string => ServiceMap.get(doc.annotations, LearnMore);
+const learnMoreOf = (doc: HelpDoc): string => Context.get(doc.annotations, LearnMore);
 
 describe("LEARN MORE footers", () => {
   it.effect("uses canonical index descriptions and command-owned contextual link text", () =>

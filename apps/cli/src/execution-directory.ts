@@ -1,4 +1,4 @@
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import type * as Path from "effect/Path";
 
 import {
@@ -10,7 +10,7 @@ export interface ExecutionDirectoryService {
   readonly path: AbsolutePath;
 }
 
-export class ExecutionDirectory extends ServiceMap.Service<
+export class ExecutionDirectory extends Context.Service<
   ExecutionDirectory,
   ExecutionDirectoryService
 >()("axm.sh/execution-directory/ExecutionDirectory") {}

@@ -67,7 +67,6 @@ import { Verbosity } from "./cli-flags/index.js";
 import { SuggestedActionSchema } from "@agentxm/registry-protocol/unstable/suggested-action";
 import {
   setCommandSemanticProperties,
-  getCommandSemanticProperties,
   setOperationSettlement,
   summarizeCommandOutcome,
   type CommandOutcomeSummary,
@@ -1277,9 +1276,7 @@ export const emitOperationResolution = (
       exitCode === ExitCode.Success || outcome === "interrupted"
         ? undefined
         : (result.failure?.code ?? failedUnit?.error?.category ?? appErrorCodeForExit(exitCode));
-    const existingSemanticProperties = yield* getCommandSemanticProperties;
     yield* setCommandSemanticProperties({
-      ...existingSemanticProperties,
       ...summarizeCommandOutcome(operationResolutionSummary(resolution)),
       ...(resolution.blocking === undefined
         ? {}

@@ -430,6 +430,7 @@ export {
   WorkspaceOperations,
   WorkspaceReads,
   makePreparationResource,
+  withPreparationResources,
   workspaceQuery,
   prepareWorkspaceRead,
   workspaceContentQuery,

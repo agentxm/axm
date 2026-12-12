@@ -1,4 +1,4 @@
-import { withPreparationResources } from "../../workspace-state/workspace/workspace-operations.js";
+import { withPreparationResources } from "../../workspace-state/index.js";
 import { WorkspaceTransactionScope } from "../../settlement/index.js";
 import { startWorkspaceTransitionProcess } from "../../settlement/testing.js";
 import { PlanSources, makePlanSources } from "./plan-sources.js";
@@ -434,7 +434,7 @@ describe("Registry eligibility at exposure", () => {
         if (warm) expectedBatches.unshift(...exposureRefs.map(() => 1));
         expect(batchSizes).toEqual(expectedBatches);
         expect(requests).toEqual(expectedBatches.map(() => "POST"));
-      }).pipe((body) => withPreparationResources(ref, body), Effect.scoped, Effect.provide(NativePlatformTest)),
+      }).pipe(withPreparationResources, Effect.scoped, Effect.provide(NativePlatformTest)),
     );
   }
 });

@@ -86,7 +86,7 @@ import {
   acquiredDirectoryForRef,
   retireCanonicalDirectory,
 } from "@agentxm/workspace-kernel/acquisition";
-import { readPackageForPlanning, SourceHostProviders } from "@agentxm/workspace-kernel/sources";
+import { SourceHostProviders } from "@agentxm/workspace-kernel/sources";
 import type {
   ConfiguredAgentOutcome,
   JobStepArtifactTarget,
@@ -379,7 +379,7 @@ export const SubagentManagerLive = Layer.effect(
             const directory =
               ref.refType === "http"
                 ? (yield* sources.acquireForTransition(ref)).directory
-                : yield* readPackageForPlanning(sources, ref);
+                : (yield* sources.fetch(ref)).directory;
             return yield* readPackage(directory);
           });
         return yield* readPackage(fromFileLocation(ref.location));

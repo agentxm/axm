@@ -16,7 +16,6 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
-import { makePlanningPackageReader } from "./providers/registry/prepared-package.js";
 import { RegistryClientFactory } from "@agentxm/registry-client";
 import { fromFileLocation, isRelativeWithin } from "@agentxm/host-primitives";
 import type * as Scope from "effect/Scope";
@@ -435,12 +434,10 @@ export const SourceHostProvidersLive: Layer.Layer<
           Effect.provideService(Path.Path, path),
           Effect.withSpan("SourceHostProviders.fetch"),
         ),
-      inspectRegistry: (ref) => inspectRegistry(ref),
       cloneUrl: buildCloneUrlFromSource,
       origin: getOriginFromSource,
     };
 
-    const inspectRegistry = makePlanningPackageReader(registryClients, service.fetch);
     return service;
   }),
 );

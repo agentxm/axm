@@ -773,20 +773,15 @@ await Effect.runPromise(
               "typed/knowledge/update",
             ].includes(scenario.id)
           ) {
-            const [prepared, admitted] = observed.registryExtractions;
-            const preview = scenario.id === "preview/mcps-update";
+            const [prepared] = observed.registryExtractions;
             if (
-              observed.registryExtractions.length !== (preview ? 1 : 2) ||
+              observed.registryExtractions.length !== 1 ||
               prepared?.stage !== "planning-acquisition" ||
               prepared.files < 1 ||
-              prepared.bytes < 1 ||
-              (!preview &&
-                (admitted?.stage !== "before-acquisition" ||
-                  admitted.files !== prepared.files ||
-                  admitted.bytes !== prepared.bytes))
+              prepared.bytes < 1
             )
               return yield* fixtureFailure(
-                "Expected one populated planning tree shared by exposure review and a separate admitted acquisition: " +
+                "Expected one populated Registry extraction across preparation and any admitted acquisition: " +
                   JSON.stringify(observed.registryExtractions),
               );
           }

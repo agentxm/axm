@@ -685,7 +685,6 @@ export const WorkspaceOperationsLive = Layer.effectContext(
       query: (body, policy) => run("observations", body, "join", policy),
       prepare: (mode, body) =>
         withPreparationResources(
-          factory.location,
           mode === "live-source" ? run("observations", body, mode) : run(mode, body, "join"),
         ),
       stagePackage: (populate, allocationFailure) =>

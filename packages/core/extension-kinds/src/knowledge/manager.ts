@@ -102,10 +102,7 @@ import {
   makeWorkspaceRelativePath,
 } from "@agentxm/extension-model/unstable/path-types";
 
-import {
-  readPackageForPlanning,
-  withSharedGitDiscoveryCheckouts,
-} from "@agentxm/workspace-kernel/sources";
+import { withSharedGitDiscoveryCheckouts } from "@agentxm/workspace-kernel/sources";
 import {
   KNOWLEDGE_SOURCE_DIR,
   type KnowledgeManifest,
@@ -917,7 +914,7 @@ export const KnowledgeManagerLive = Layer.effect(
               Effect.gen(function* () {
                 const source =
                   ref.refType === "registry"
-                    ? yield* readPackageForPlanning(sources, ref)
+                    ? (yield* sources.fetch(ref)).directory
                     : ref.refType === "http"
                       ? (yield* sources.acquireForTransition(ref)).directory
                       : fromFileLocation(ref.location);

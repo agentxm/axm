@@ -677,7 +677,18 @@ export const checkForbiddenSourceEntries = (
 /**
  * An owned ZIP snapshot whose structure and links have passed admission.
  * Bytes never escape by reference. Expanded members belong to an inspection,
- * not this value, so a prepared publication does not retain expanded content.
+ * so a prepared publication does not retain expanded content.
+ *
+ * @example
+ * ```ts
+ * import { validateArchive } from "@agentxm/extension-content"
+ * import * as Effect from "effect/Effect"
+ *
+ * const readSkill = (bytes: Uint8Array) => Effect.gen(function* () {
+ *   const admitted = yield* validateArchive(bytes)
+ *   return yield* admitted.readEntry("SKILL.md")
+ * })
+ * ```
  */
 export class ValidatedArchive {
   readonly #bytes: Uint8Array;
@@ -706,14 +717,17 @@ export class ValidatedArchive {
     return bytesEqual(this.#bytes, current);
   }
 
+  /** Copy the admitted bytes into a new independent buffer. */
   copyBytes(): Uint8Array {
     return new Uint8Array(this.#bytes);
   }
 
+  /** Find a member by its exact archive name, returning undefined if absent. */
   entry(fileName: string): ZipEntry | undefined {
     return this.#entriesByName.get(fileName);
   }
 
+  /** Expand one member. Missing and malformed entries fail with ArchiveGuardrailError. */
   readEntry(fileName: string): Effect.Effect<Uint8Array, ArchiveGuardrailError> {
     const entry = this.entry(fileName);
     return entry === undefined

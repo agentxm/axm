@@ -178,7 +178,12 @@ it.effect.each(["unchanged", "added-link", "unsupported"] as const)(
           (yield* ReadableFileVersions)?.directoryVersion?.(root) ?? Effect.succeed(undefined)
         );
         if (scenario === "unsupported") expect(supported).toBeUndefined();
-        if (scenario === "added-link") yield* host.symlink(root, skills);
+        if (scenario === "added-link") {
+          yield* host.symlink(root, skills);
+          // Give the link and subsequent mkdir distinct parent versions even
+          // when both changes land in the same filesystem clock tick.
+          yield* host.utimes(root, new Date(0), new Date(0));
+        }
         const answers = yield* workspaceQuery(
           Effect.all([read(skills), read(rules), read(skills)], { concurrency: 3 }),
         );

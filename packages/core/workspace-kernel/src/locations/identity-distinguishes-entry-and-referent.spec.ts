@@ -9,6 +9,7 @@ import {
   assertNativeMutationWithin,
   assertNativeMutationWithinRoots,
   assertNoPhysicalOverlap,
+  captureNativeDirectoryNames,
   nativeAuthorityRoots,
   resolveNativeEntry,
   resolveNativeReferent,
@@ -18,7 +19,7 @@ export const specification = defineSpecification({
   requirement: "workspace/locations/identity-distinguishes-entry-and-referent",
   title: "Physical location identity distinguishes an entry from its referent",
   statement:
-    "AXM shall coalesce aliases of one native entry while preserving distinct leaf links, refuse physical escapes and conflicting workspace authorities before mutation, and prohibit overlapping source and output trees.",
+    "AXM shall coalesce aliases of one native entry while preserving distinct leaf links, attribute listings to the directory the native filesystem reads, recognize a linked axm.json as a foreign workspace marker only while its target exists, refuse physical escapes and conflicting workspace authorities before mutation, and prohibit overlapping source and output trees.",
   class: "functional",
   role: "supporting",
   goals: ["workspace-intent-fidelity", "safe-repetition"],
@@ -167,6 +168,43 @@ describe("native physical addresses", () => {
       );
       expect(cycle._tag).toBe("Failure");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("attributes a parent listing to the directory the filesystem actually reads", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const child = path.join(root, "other", "child");
+      const link = path.join(root, "link");
+      yield* fs.makeDirectory(child, { recursive: true });
+      yield* fs.symlink(child, link);
+      const viaParent = link + path.sep + "..";
+      const native = yield* fs.readDirectory(viaParent);
+      const listing = yield* captureNativeDirectoryNames(viaParent, { requireSearch: true });
+      expect([...listing.names].sort()).toEqual([...native].sort());
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "preserves a dangling settings link and recognizes its target on the next admission",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const nested = path.join(root, "nested");
+        const settings = path.join(nested, "axm.json");
+        const target = path.join(root, "settings.json");
+        yield* fs.makeDirectory(nested);
+        yield* fs.symlink(target, settings);
+        const link = yield* fs.readLink(settings);
+        const admit = assertNativeMutationWithin(root, path.join(nested, "file"), "content");
+        expect((yield* admit).kind).toBe("absent");
+        yield* fs.writeFileString(target, "{}");
+        expect((yield* admit.pipe(Effect.flip)).reason).toBe("workspace-conflict");
+        expect(yield* fs.readLink(settings)).toBe(link);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("refuses escaping content, nested authorities, and overlapping source trees", () =>

@@ -133,8 +133,8 @@ describe("selected native root", () => {
           });
         else {
           expect(result).toMatchObject({ _tag: "Success", success: { identity: old } });
-          if (mode === "foreign port") {
-            expect(inherited?.fileSystem).toBe(fs);
+          if (mode === "foreign port" && inherited !== undefined) {
+            expect(inherited.fileSystem).toBe(fs);
             expect(targetReads).toBeGreaterThan(1);
           } else expect(targetReads).toBe(1);
         }

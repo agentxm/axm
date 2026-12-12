@@ -1,4 +1,5 @@
-import { randomUUID } from "node:crypto";
+import { readFileStringIfPresent } from "@agentxm/host-primitives";
+import { stagePrivateFile } from "../cli-runtime/stage-private-file.js";
 import { resolveUserAxmHome } from "@agentxm/workspace-kernel/workspace-state";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -8,11 +9,8 @@ import * as Path from "effect/Path";
 const INSTALLATION_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
-const readInstallationId = (fs: FileSystem.FileSystem, filePath: string) =>
-  fs.readFileString(filePath).pipe(
-    Effect.map((value) => value.trim()),
-    Effect.filterOrFail((value) => INSTALLATION_ID_PATTERN.test(value)),
-  );
+const parseInstallationId = (value: string) =>
+  Effect.succeed(value.trim()).pipe(Effect.filterOrFail((id) => INSTALLATION_ID_PATTERN.test(id)));
 
 /**
  * Load the persisted random installation identity, creating it on first use.
@@ -25,26 +23,18 @@ export const loadOrCreateInstallationId = Effect.gen(function* () {
   const axmHome = yield* resolveUserAxmHome();
   const directory = path.join(axmHome, "telemetry");
   const filePath = path.join(directory, "installation-id");
-  const existing = yield* readInstallationId(fs, filePath).pipe(Effect.option);
-  if (Option.isSome(existing)) return existing.value;
+  const existing = yield* readFileStringIfPresent(fs, filePath);
+  if (Option.isSome(existing)) return yield* parseInstallationId(existing.value);
 
   yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 });
-  const candidate = randomUUID();
-  // The identity appears under its name only once complete: it is written in
-  // full under a name of its own, then linked into place, which fails when an
-  // identity already exists. An interrupted creation leaves no identity
-  // behind, never an empty file every later invocation would read as corrupt.
-  const staged = path.join(directory, `installation-id.${candidate}.tmp`);
-  const created = yield* fs
-    .writeFileString(staged, `${candidate}\n`, { flag: "wx", mode: 0o600 })
-    .pipe(
-      Effect.andThen(fs.link(staged, filePath)),
-      Effect.ensuring(fs.remove(staged).pipe(Effect.ignore)),
-      Effect.result,
-    );
-  if (created._tag === "Success") return candidate;
-  if (created.failure.reason._tag === "AlreadyExists") {
-    return yield* readInstallationId(fs, filePath);
-  }
-  return yield* created.failure;
-});
+  const candidate = globalThis.crypto.randomUUID();
+  const staged = yield* stagePrivateFile(filePath, `${candidate}\n`);
+  // Concurrent first use can publish only one identity. Read the winner.
+  return yield* fs.link(staged, filePath).pipe(
+    Effect.as(candidate),
+    Effect.catchIf(
+      (error) => error.reason._tag === "AlreadyExists",
+      () => fs.readFileString(filePath).pipe(Effect.flatMap(parseInstallationId)),
+    ),
+  );
+}).pipe(Effect.scoped);

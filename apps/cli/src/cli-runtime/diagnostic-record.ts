@@ -8,6 +8,7 @@ import * as Schema from "effect/Schema";
 import { makeAppError } from "../app-error/app-error.js";
 import { SerializedErrorCauseSchema } from "../app-error/cause-chain.js";
 import { TelemetryErrorReport } from "../telemetry/__generated__/telemetry-client.js";
+import { stagePrivateFile } from "./stage-private-file.js";
 import { DIAGNOSTIC_LIMITS } from "./terminal-diagnostics.js";
 
 const wire = TelemetryErrorReport.fields;
@@ -122,8 +123,7 @@ export const exportLocalDiagnostic = (options: {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const output = path.resolve(options.output);
-    const staged = `${output}.${globalThis.crypto.randomUUID()}.tmp`;
-    yield* fs.writeFileString(staged, reviewed.content, { flag: "wx", mode: 0o600 }).pipe(
+    yield* stagePrivateFile(output, reviewed.content).pipe(
       Effect.mapError((cause) =>
         makeAppError({
           code: "validation",
@@ -131,7 +131,7 @@ export const exportLocalDiagnostic = (options: {
           cause,
         }),
       ),
-      Effect.andThen(
+      Effect.flatMap((staged) =>
         fs.link(staged, output).pipe(
           Effect.mapError((cause) =>
             makeAppError({
@@ -145,7 +145,7 @@ export const exportLocalDiagnostic = (options: {
           ),
         ),
       ),
-      Effect.ensuring(fs.remove(staged, { force: true }).pipe(Effect.ignore)),
+      Effect.scoped,
     );
     return { diagnosticId: reviewed.diagnosticId, sha256: reviewed.sha256, output };
   });

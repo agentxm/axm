@@ -270,6 +270,8 @@ describe.skipIf(!ptyIsSupported)("a wait under a pseudo-terminal", () => {
     writeUserDefaultRegistry(home, auth.url);
     const env = {
       AXM_NO_UPDATE_CHECK: "1",
+      // Keep both processes in the temporary home when a loopback port is reused.
+      SSH_TTY: "/dev/axm-e2e",
       // A wait only counts down and takes keys where the region animates, and
       // this suite otherwise keeps NO_COLOR for a stable transcript.
       NO_COLOR: "",

@@ -20,6 +20,7 @@ export {
   decideUpgrade,
   resolvePlatformBinary,
   isSupportedMethod,
+  VersionRelationSchema,
   type PlatformBinaryInfo,
   type UpgradeAction,
   type VersionRelation,

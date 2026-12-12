@@ -1,9 +1,17 @@
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as semver from "semver";
 
 import type { InstallMethodType } from "./installation.js";
 
-export type VersionRelation = "upgrade-available" | "current" | "local-newer" | "unknown-local";
+/** The relationship between the installed version and the proposed release. */
+export const VersionRelationSchema = Schema.Literals([
+  "upgrade-available",
+  "current",
+  "local-newer",
+  "unknown-local",
+]);
+export type VersionRelation = typeof VersionRelationSchema.Type;
 
 /** Exact requests admit only already-normalized stable semantic versions. */
 export const normalizeExactVersion = (requestedVersion: string): string | null => {

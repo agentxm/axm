@@ -1,5 +1,9 @@
 import * as Schema from "effect/Schema";
-import type { PlatformBinaryInfo } from "../domain/index.js";
+import {
+  InstallMethodLiteral,
+  type PlatformBinaryInfo,
+  VersionRelationSchema,
+} from "../domain/index.js";
 import { CommandRecordSchema } from "./evidence.js";
 import type { VersionResolutionResult } from "./releases.js";
 
@@ -16,14 +20,7 @@ const ResultStatusSchema = Schema.Literals([
   "rolled-back",
 ] as const);
 
-export const InstallMethodSchema = Schema.Literals([
-  "script",
-  "homebrew",
-  "npm",
-  "pnpm",
-  "yarn",
-  "unknown",
-] as const);
+export const InstallMethodSchema = Schema.Literals([...InstallMethodLiteral.literals, "unknown"]);
 export type ResultInstallMethod = typeof InstallMethodSchema.Type;
 
 export const RecommendedCommandSchema = Schema.Struct({
@@ -82,12 +79,7 @@ export const UpgradeCoreResultSchema = Schema.Struct({
   detectionSource: Schema.String,
   detectionEvidence: Schema.Array(Schema.String),
   detectionConfidence: Schema.Literals(["high", "medium", "low"] as const),
-  versionRelation: Schema.Literals([
-    "upgrade-available",
-    "current",
-    "local-newer",
-    "unknown-local",
-  ] as const),
+  versionRelation: VersionRelationSchema,
   localVersion: Schema.NullOr(Schema.String),
   targetVersion: Schema.NullOr(Schema.String),
   reportedVersion: Schema.NullOr(Schema.String),

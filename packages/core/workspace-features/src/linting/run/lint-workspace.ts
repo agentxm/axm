@@ -105,7 +105,7 @@ import { type WorkspaceTransactionScope } from "@agentxm/workspace-kernel/settle
 // Admission
 // -----------------------------------------------------------------------------
 
-export interface LintWorkspaceRequest {
+interface LintWorkspaceRequest {
   /** An explicit workspace directory to lint; the working directory otherwise. */
   readonly path?: string;
   readonly scope: WorkspaceScope;
@@ -238,7 +238,7 @@ export type LintWorkspaceRequirements =
   | WorkspaceInvariantFacts;
 
 /** Every failure a lint run can settle into. */
-export type LintWorkspaceFailure =
+type LintWorkspaceFailure =
   | Config.ConfigError
   | Effect.Error<ReturnType<typeof observeUserScope>>
   | LintStagingFailed

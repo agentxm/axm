@@ -25,7 +25,7 @@ import { parseExtensionReference, parseLifecycleFqn, selectedLifecycleRegistry }
 import { publishRefused } from "../errors.js";
 
 /** The edit a caller expressed for one field of the guidance. */
-export interface DeprecationEdit {
+interface DeprecationEdit {
   readonly ref: string;
   readonly reason: Option.Option<DeprecationReason>;
   readonly message: Option.Option<string>;

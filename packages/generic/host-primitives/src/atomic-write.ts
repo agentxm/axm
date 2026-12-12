@@ -103,7 +103,7 @@ interface TransferredContentOptions<E> extends WriteFileAtomicCommonOptions<E> {
  *
  * @experimental This API is unstable and may change without notice.
  */
-export type WriteFileAtomicOptions<E, PublicationError = never, R = never> =
+type WriteFileAtomicOptions<E, PublicationError = never, R = never> =
   CopiedContentOptions<E, PublicationError, R> | TransferredContentOptions<E>;
 
 /** In-process sequence so concurrent fibers never share a temp path. */

@@ -9,7 +9,7 @@ import * as Semaphore from "effect/Semaphore";
 import type * as Scope from "effect/Scope";
 import { captureWork } from "./work-observation.js";
 
-export interface OperationRequestBudgetService {
+interface OperationRequestBudgetService {
   readonly capacity: number;
   readonly withAttempt: <A, E, R>(
     origin: string,

@@ -255,7 +255,7 @@ export interface SetupWorkspaceRequest {
   readonly observedSettings?: { readonly settingsPath: string; readonly exists: false };
 }
 
-export interface SetupWorkspaceCandidate {
+interface SetupWorkspaceCandidate {
   readonly _tag: "SetupWorkspace";
   readonly nativeRoot: string;
   readonly nativeRoots: ReadonlyArray<string>;
@@ -272,7 +272,7 @@ export interface SetupWorkspaceCandidate {
  * thrown so the adapter can render the same document shape it renders for
  * every other setup answer.
  */
-export interface SetupApprovalRequired {
+interface SetupApprovalRequired {
   readonly _tag: "ApprovalRequired";
   readonly outcome: SetupOutcome;
 }

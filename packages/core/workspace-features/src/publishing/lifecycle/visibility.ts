@@ -189,11 +189,11 @@ const requireEstablishedVisibility = (target: string, evaluation: VisibilityEval
       )
     : Option.none();
 
-export interface VisibilityWriteRequest {
+interface VisibilityWriteRequest {
   readonly target: string;
 }
 
-export interface VisibilitySetRequest extends VisibilityWriteRequest {
+interface VisibilitySetRequest extends VisibilityWriteRequest {
   readonly visibility: ExtensionVisibility;
 }
 

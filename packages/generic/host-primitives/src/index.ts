@@ -3,7 +3,6 @@ export { isNotFound, readFileStringIfPresent } from "./absence.js";
 export {
   type AtomicWriteFailure,
   type FilePublication,
-  type WriteFileAtomicOptions,
   sweepStaleAtomicWriteTemps,
   writeFileAtomic,
   writeFilePreservingIdentity,
@@ -22,7 +21,6 @@ export { isLoopbackHostname } from "./loopback.js";
 export { isLexicallyWithin, isRelativeWithin } from "./path-containment.js";
 export {
   OperationRequestBudget,
-  type OperationRequestBudgetService,
   makeOperationRequestBudget,
 } from "./request-budget.js";
 export {

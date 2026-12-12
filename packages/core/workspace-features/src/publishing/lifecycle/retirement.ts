@@ -63,7 +63,7 @@ const parseExactVersionReference = (
     }
 };
 
-export interface YankRequest {
+interface YankRequest {
   readonly ref: string;
   readonly allVersions: boolean;
   readonly category?: YankCategory;

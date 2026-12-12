@@ -9,7 +9,7 @@ import type {
 
 import type { KnowledgeSearchableField } from "./knowledge-query.js";
 
-export interface KnowledgeBodyPassage {
+interface KnowledgeBodyPassage {
   readonly text: string;
   readonly section: ReadonlyArray<string>;
   /** One-based line within the frontmatter-stripped body. */

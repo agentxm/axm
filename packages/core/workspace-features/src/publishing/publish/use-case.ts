@@ -228,7 +228,7 @@ type PublishPlanRequirements =
   | DeviceLoginInteraction;
 
 /** Everything an admitted publish run needs to preview, confirm, and apply. */
-export interface PublishCandidateSet {
+interface PublishCandidateSet {
   readonly request: PublishRequest;
   readonly registry: TargetRegistry;
   readonly selection: PublishSelectionSummary;
@@ -1226,5 +1226,3 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
  * failures and uncertain remote writes before retrying.
  */
 export const PublishExtensions = { prepare, previewOrApply } as const;
-
-export type { PublishPlanOutput };

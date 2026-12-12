@@ -105,7 +105,6 @@ import {
   prepareWorkspaceRead,
   type WorkspaceOperations,
   DesiredStateReader,
-  WorkspaceRecords,
   acceptedResolutionRef,
   usableAcceptedCanonical,
   type AcceptedCanonicalRefError,
@@ -303,7 +302,6 @@ type PrepareUpdateRequirements =
   | ReleaseAgePosture
   | SourceHostProviders
   | WorkspaceCatalog
-  | WorkspaceRecords
   | WorkspaceTransactionScope;
 
 // -----------------------------------------------------------------------------

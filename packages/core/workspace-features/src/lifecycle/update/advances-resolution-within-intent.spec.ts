@@ -6,6 +6,8 @@ import * as DateTime from "effect/DateTime";
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import { FileSystemRecorder, layerRecordingFileSystem } from "@agentxm/test-support";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
@@ -718,7 +720,18 @@ describe.each(["targeted", "type-group"] as const)(
             const unrelatedAccepted = lockSkill(workspace.readFile("axm.lock"), UNRELATED);
             expect(unrelatedAccepted).toBeDefined();
 
-            yield* update();
+            const recorder = yield* FileSystemRecorder;
+            recorder.reset();
+            const result = expectResolved(yield* update());
+            expect(deriveOperationOutcome(result)).toBe("applied");
+            const manifest = nodePath.join(
+              workspace.root,
+              "agent_extensions/_local/project/vendor",
+              UNRELATED,
+              "skill.json",
+            );
+            expect(recorder.calls().length).toBeGreaterThan(0);
+            expect(recorder.calls({ path: manifest }).map((call) => call.method)).toEqual([]);
 
             expect(JSON.stringify(readSettings(workspace))).toBe(settingsBefore);
             expect(workspace.readFile(`.claude/skills/${UNRELATED}/SKILL.md`)).toBe(
@@ -732,7 +745,11 @@ describe.each(["targeted", "type-group"] as const)(
             ).toContain(UNRELATED);
           }),
         )
-        .pipe(Effect.provide(NodeServices.layer));
+        .pipe(
+          Effect.provide(
+            Layer.merge(NodeServices.layer, layerRecordingFileSystem(NodeServices.layer)),
+          ),
+        );
     });
 
     if (route === "targeted") {

@@ -17,7 +17,7 @@ import {
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
 import type { PackLockEntry } from "../desired/lockfile/schema.js";
-import type { Settings } from "../desired/settings/index.js";
+import type { Settings } from "../desired/settings/schema.js";
 import {
   locatorAuthority,
   type DesiredNodeIdentity,

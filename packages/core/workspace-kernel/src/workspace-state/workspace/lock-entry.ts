@@ -13,6 +13,7 @@ import * as Schema from "effect/Schema";
 import { LockEntryEndpointConflict, LockEntryNameInvalid } from "./errors.js";
 import type { WorkspaceRootEscape } from "../observed/errors.js";
 import type { SettingsReadError } from "../desired/settings/errors.js";
+import type { KnowledgeLockEntry, HookLockEntry, PackLockEntry, McpServerLockEntry, RuleLockEntry, SkillLockEntry, SubagentLockEntry } from "../desired/lockfile/schema.js";
 import {
   ExtensionNameSchema,
   toExtensionTypePlural,
@@ -21,15 +22,6 @@ import {
 } from "@agentxm/extension-model/unstable/extensions";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
-import type {
-  KnowledgeLockEntry,
-  HookLockEntry,
-  PackLockEntry,
-  McpServerLockEntry,
-  RuleLockEntry,
-  SkillLockEntry,
-  SubagentLockEntry,
-} from "../desired/lockfile/index.js";
 import type { PackRef } from "@agentxm/extension-model/unstable/extensions/refs/pack";
 import type { McpServerExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/mcp-server";
 import type { SkillExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/skill";
@@ -86,7 +78,7 @@ export interface LockEntryToRefDeps {
   readonly getConfiguredSourceByName: (
     name: string,
   ) => Effect.Effect<
-    Option.Option<import("../desired/settings/index.js").SourceHostConfig>,
+    Option.Option<import("../desired/settings/schema.js").SourceHostConfig>,
     LockEntrySourceLookupError
   >;
 }

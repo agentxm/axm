@@ -14,11 +14,19 @@
  */
 
 // Settings and lockfile surfaces
-export * from "./desired/settings/index.js";
-export * from "./desired/lockfile/index.js";
+export { type KnowledgeMap, type InstructionsConfig, type McpServerEntry, type Settings, type SkillEntry, type SourceHostConfig, SETTINGS_ENTRY_KEYS, SETTINGS_KNOWN_KEYS, SETTINGS_KEY_ORDER, SettingsSchema } from "./desired/settings/schema.js";
+export { createDefaultSettings, writeSettingsAtPath } from "./desired/settings/settings.js";
+export { SettingsWriteError } from "./desired/settings/errors.js";
+export { type HookLockEntry, type HooksLockMap, type KnowledgeLockEntry, type Lockfile, type McpServerLockEntry, type RuleLockEntry, type RulesLockMap, type SkillLockEntry, type SubagentLockEntry, ArchiveIntegritySchema, HooksLockMapSchema, LOCKFILE_VERSION, LockfileSchema, McpServerLockEntrySchema, PackLockEntrySchema, RulesLockMapSchema, SkillLockEntrySchema } from "./desired/lockfile/schema.js";
+export { type ProjectionDigest, type ProjectionKind, type ProjectionRowChange, type RecordedProjectionRow, type Projections, type ProjectionUnitPath, PROJECTION_KINDS, ProjectionDigestSchema, ProjectionUnitPathSchema, recordedProjectionRows, stageProjectionChanges } from "./desired/lockfile/projections.js";
+export { emitLockfileToml } from "./desired/lockfile/toml.js";
+export { parseLockfileToml } from "./desired/lockfile/toml-values.js";
+export { commitLockfileSnapshotUpdateAtPath, readLockfileAtPath, writeLockfileAtPath } from "./desired/lockfile/lockfile.js";
+export { LockfileResolvedVersionInvalid, LockfileValidationError, LockfileWriteError } from "./desired/lockfile/errors.js";
+export { validateExactResolvedVersion } from "./desired/lockfile/resolved-version.js";
+export { acceptedRegistryVersionForRef } from "./desired/lockfile/accepted-registry-version.js";
 
 // Knowledge discovery configuration
-export { selectExistingWorkspaceRoot } from "../locations/index.js";
 export { type ResolvedKnowledgeDiscoveryConfig } from "./desired/discovery-config.js";
 
 // Path safety
@@ -35,15 +43,13 @@ export {
   workspaceDisplayPath,
 } from "./workspace/display-paths.js";
 
-// Additional settings and lockfile vocabulary consumed beyond the barrels
-export { SETTINGS_ENTRY_KEYS, SETTINGS_KNOWN_KEYS } from "./desired/settings/schema.js";
+// Accepted source and package identities
 export {
   gitSourceLockFields,
   pathSourceLockFields,
   portableGitSourceLockFields,
   registrySourceLockFields,
 } from "./desired/lockfile/entry-fields.js";
-export { ArchiveIntegritySchema } from "./desired/lockfile/schema.js";
 export {
   retainedPackageKeyForRef,
   retainedPackageBindings,
@@ -278,8 +284,6 @@ export {
   lockEntryToRef,
   lockEntryToSourceParams,
   lockEntryVersion,
-  isGitLockEntry,
-  isPathLockEntry,
   isRegistryLockEntry,
   type LockEntry,
 } from "./workspace/lock-entry.js";

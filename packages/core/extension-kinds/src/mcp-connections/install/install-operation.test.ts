@@ -96,15 +96,15 @@ const acceptedCanonicalTrees = (base: string): Effect.Effect<AcceptedResolutions
             name,
           })
         ] = {
-          ...registrySourceLockFields(
-            makeRegistryRef().source,
-            decodeHandleSync(owner),
-            decodeExtensionNameSync(name),
-            decodeVersionSync("1.0.0"),
-            `sha512-${"A".repeat(86)}==`,
-            "hbnd_test",
+          ...registrySourceLockFields({
+            source: makeRegistryRef().source,
+            owner: decodeHandleSync(owner),
+            name: decodeExtensionNameSync(name),
+            version: decodeVersionSync("1.0.0"),
+            integrity: `sha512-${"A".repeat(86)}==`,
+            publisherBindingId: "hbnd_test",
             treeIntegrity,
-          ),
+          }),
         };
       }
     }

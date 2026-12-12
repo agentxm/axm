@@ -10,7 +10,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Tracer from "effect/Tracer";
 import { NativePlatformTest, withDetailedWork } from "../../../../locations/testing.js";
-import { createDefaultSettings } from "../../../desired/settings/index.js";
+import { createDefaultSettings } from "../../../desired/settings/settings.js";
 import { handle, WorkspaceReadTest } from "../../../testing.js";
 import { DesiredStateReader } from "../../desired-state-reader.js";
 import { WorkspaceRecords } from "../../workspace-records.js";

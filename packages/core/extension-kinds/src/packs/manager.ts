@@ -63,15 +63,15 @@ const buildSetPackArgs = (
     return {
       name: ref.pack.name,
       lockEntry: {
-        ...registrySourceLockFields(
-          ref.source,
-          ref.owner,
-          ref.name,
-          decodeVersionSync(ref.version),
-          Option.getOrElse(ref.integrity, () => ""),
-          ref.publisherBindingId,
+        ...registrySourceLockFields({
+          source: ref.source,
+          owner: ref.owner,
+          name: ref.name,
+          version: decodeVersionSync(ref.version),
+          integrity: Option.getOrElse(ref.integrity, () => ""),
+          publisherBindingId: ref.publisherBindingId,
           treeIntegrity,
-        ),
+        }),
         manifestVersion: ref.version,
         manifestContentIdentity: yield* computePackManifestContentIdentity({
           owner: ref.owner,
@@ -123,13 +123,13 @@ const buildExternalSetPackArgs = (args: {
       return {
         name: args.ref.pack.name,
         lockEntry: {
-          ...pathSourceLockFields(
-            args.ref.sourcePath ??
-              Option.getOrElse(args.workspaceRelativeLocalSourcePath, () => localSourcePath),
-            args.ref.name,
-            args.treeIntegrity,
-            args.ref.owner,
-          ),
+          ...pathSourceLockFields({
+            path: args.ref.sourcePath ??
+                          Option.getOrElse(args.workspaceRelativeLocalSourcePath, () => localSourcePath),
+            name: args.ref.name,
+            treeIntegrity: args.treeIntegrity,
+            owner: args.ref.owner,
+          }),
           ...shared,
           sourceRoot: Option.match(args.workspaceRelativeLocalSourceRoot, {
             onNone: () => localSourcePath,
@@ -143,15 +143,15 @@ const buildExternalSetPackArgs = (args: {
     return {
       name: args.ref.pack.name,
       lockEntry: {
-        ...gitSourceLockFields(
-          args.ref.source,
-          Option.fromUndefinedOr(args.ref.sourcePath),
-          args.ref.gitCommitSha,
-          args.ref.gitTreeSha,
-          args.ref.owner,
-          args.ref.name,
-          args.treeIntegrity,
-        ),
+        ...gitSourceLockFields({
+          source: args.ref.source,
+          selectedPath: Option.fromUndefinedOr(args.ref.sourcePath),
+          commit: args.ref.gitCommitSha,
+          tree: args.ref.gitTreeSha,
+          owner: args.ref.owner,
+          name: args.ref.name,
+          treeIntegrity: args.treeIntegrity,
+        }),
         ...shared,
         ...Option.match(args.ref.source.subPath, {
           onNone: () => ({}),

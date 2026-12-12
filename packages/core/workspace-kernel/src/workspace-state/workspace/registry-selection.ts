@@ -25,7 +25,7 @@ import {
   type RegistrySelectionReason,
 } from "@agentxm/registry-client";
 
-import type { Settings, SourceHostConfig } from "../desired/settings/index.js";
+import type { Settings, SourceHostConfig } from "../desired/settings/schema.js";
 
 /** One settings document an invocation's Registry selection reads. */
 interface SettingsDocumentSnapshot {

@@ -12,12 +12,7 @@ import type { InstallableExtensionType } from "@agentxm/extension-model/unstable
 import type { ScopedReleaseAgeExcludePattern } from "@agentxm/extension-model/unstable/extensions/release-age";
 import type { NativeDirectoryInputs, NativeObservationView } from "../../locations/index.js";
 import type { ResolvedKnowledgeDiscoveryConfig } from "../desired/discovery-config.js";
-import type {
-  Settings,
-  SourceHostConfig,
-  InstructionsConfigValue,
-  MinimumReleaseAge,
-} from "../desired/settings/index.js";
+import type { Settings, SourceHostConfig, InstructionsConfigValue, MinimumReleaseAge } from "../desired/settings/schema.js";
 import type { Lockfile } from "../desired/lockfile/schema.js";
 import type { LockfileValidationError } from "../desired/lockfile/errors.js";
 import type { WorkspaceRootEscape } from "../observed/errors.js";

@@ -182,7 +182,7 @@ export {
 } from "./plan-execution.js";
 
 // Job step messaging
-export * from "./job-step-message.js";
+export { appendWarningsToMessage, formatDeprecationWarning, warningText } from "./job-step-message.js";
 
 export { LifecyclePostconditionViolated, ScaffoldedExtensionUnresolved } from "./postconditions.js";
 

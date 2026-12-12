@@ -5,8 +5,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { SkillLockEntrySchema } from "../desired/lockfile/index.js";
-import type { SourceHostConfig } from "../desired/settings/index.js";
+import { SkillLockEntrySchema } from "../desired/lockfile/schema.js";
+import type { SourceHostConfig } from "../desired/settings/schema.js";
 import { lockEntryToRef, lockEntryMatchesSourceLocator } from "./lock-entry.js";
 import { LockEntryEndpointConflict } from "./errors.js";
 

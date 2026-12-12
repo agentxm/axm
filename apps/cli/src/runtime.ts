@@ -5,6 +5,7 @@ import { observedTransport } from "./cli-runtime/observed-transport.js";
 import { LocalTraceEnabled } from "./cli-runtime/local-trace-enabled.js";
 import { PlanSources, makePlanSources } from "@agentxm/workspace-kernel/planning";
 import { axmBooleanEnabled } from "@agentxm/host-primitives";
+import { selectExistingWorkspaceRoot } from "@agentxm/workspace-kernel/locations";
 import {
   CanonicalNativePathLive,
   NativeEntryRemovalLive,
@@ -106,7 +107,6 @@ import { detectCallerAgent } from "./telemetry/caller-agent.js";
 import { resolveTelemetryMode, type TelemetryClientOptions } from "./telemetry/index.js";
 import {
   selectRegistry,
-  selectExistingWorkspaceRoot,
   type WorkspaceStateOptions,
   type SourceHostConfig,
 } from "@agentxm/workspace-kernel/workspace-state";

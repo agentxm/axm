@@ -34,12 +34,10 @@ import {
   resolveNativeReferent,
 } from "../../locations/index.js";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
-import {
-  createDefaultSettings,
-  type Settings,
-  type SourceHostConfig,
-} from "../desired/settings/index.js";
+import { createDefaultSettings } from "../desired/settings/settings.js";
+import type { Settings, SourceHostConfig } from "../desired/settings/schema.js";
 import type { Lockfile } from "../desired/lockfile/schema.js";
+import { LockfileVersionUnsupported } from "../desired/lockfile/errors.js";
 import { WorkspaceNotInitialized, WorkspaceLayoutError } from "./errors.js";
 import {
   resolveProjectWorkspaceLayout,
@@ -50,7 +48,6 @@ import {
   type WorkspaceLayout,
 } from "./layout.js";
 import { getProjectRuntimeDir, resolveUserHome } from "./paths.js";
-import { LockfileVersionUnsupported } from "../desired/lockfile/errors.js";
 import type {
   WorkspaceLockfileReadFailure,
   WorkspaceStateError,

@@ -17,8 +17,9 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Tracer from "effect/Tracer";
 import { NativePlatformTest, withDetailedWork } from "../../locations/testing.js";
-import { createDefaultSettings, SettingsSchema } from "../desired/settings/index.js";
-import { LOCKFILE_VERSION, type Lockfile } from "../desired/lockfile/index.js";
+import { createDefaultSettings } from "../desired/settings/settings.js";
+import { SettingsSchema } from "../desired/settings/schema.js";
+import { LOCKFILE_VERSION, type Lockfile } from "../desired/lockfile/schema.js";
 import { WorkspaceReadTest, handle, makeRegistrySkillLockEntry } from "../testing.js";
 import {
   WorkspaceDocuments,

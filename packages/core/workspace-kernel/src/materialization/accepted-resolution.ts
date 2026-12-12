@@ -98,25 +98,17 @@ const lockEntry = (ref: AcquiredRef, acquired: AcquiredContentIdentity): SkillLo
         treeIntegrity: acquired.treeIntegrity,
       };
     case "git-hosted": {
-      const entry =
-        ref.owner === undefined
-          ? portableGitSourceLockFields(
-              ref.source,
-              Option.fromUndefinedOr(ref.sourcePath),
-              ref.gitCommitSha,
-              ref.gitTreeSha,
-              ref.name,
-              acquired.treeIntegrity,
-            )
-          : gitSourceLockFields(
-              ref.source,
-              Option.fromUndefinedOr(ref.sourcePath),
-              ref.gitCommitSha,
-              ref.gitTreeSha,
-              ref.owner,
-              ref.name,
-              acquired.treeIntegrity,
-            );
+      const selection = {
+        source: ref.source,
+        selectedPath: Option.fromUndefinedOr(ref.sourcePath),
+        commit: ref.gitCommitSha,
+        tree: ref.gitTreeSha,
+        name: ref.name,
+        treeIntegrity: acquired.treeIntegrity,
+      };
+      const entry = ref.owner === undefined
+        ? portableGitSourceLockFields(selection)
+        : gitSourceLockFields({ ...selection, owner: ref.owner });
       return {
         ...entry,
         source: {
@@ -140,18 +132,23 @@ const lockEntry = (ref: AcquiredRef, acquired: AcquiredContentIdentity): SkillLo
             resolved: { tree: acquired.treeIntegrity },
             treeIntegrity: acquired.treeIntegrity,
           }
-        : pathSourceLockFields(path, ref.name, acquired.treeIntegrity, ref.owner);
+        : pathSourceLockFields({
+          path,
+          name: ref.name,
+          treeIntegrity: acquired.treeIntegrity,
+          owner: ref.owner,
+        });
     }
     case "registry":
-      return registrySourceLockFields(
-        ref.source,
-        ref.owner,
-        ref.name,
-        ref.version,
-        Option.getOrElse(ref.integrity, () => ""),
-        ref.publisherBindingId,
-        acquired.treeIntegrity,
-      );
+      return registrySourceLockFields({
+        source: ref.source,
+        owner: ref.owner,
+        name: ref.name,
+        version: ref.version,
+        integrity: Option.getOrElse(ref.integrity, () => ""),
+        publisherBindingId: ref.publisherBindingId,
+        treeIntegrity: acquired.treeIntegrity,
+      });
   }
 };
 

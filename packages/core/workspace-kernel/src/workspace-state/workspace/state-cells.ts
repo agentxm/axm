@@ -17,13 +17,13 @@ import * as Path from "effect/Path";
 
 import { makeAbsolutePath } from "@agentxm/extension-model/unstable/path-types";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
-import { LOCKFILE_VERSION } from "../desired/lockfile/index.js";
-import type { Lockfile } from "../desired/lockfile/schema.js";
-import { createDefaultSettings, type Settings } from "../desired/settings/index.js";
-import { AgentRootResolverLive } from "../observed/agent-root-resolver.js";
-import type { WorkspaceRootEscape } from "../observed/errors.js";
+import { LOCKFILE_VERSION, type Lockfile } from "../desired/lockfile/schema.js";
+import { createDefaultSettings } from "../desired/settings/settings.js";
+import type { Settings } from "../desired/settings/schema.js";
 import type { LockfileReadError } from "../desired/lockfile/errors.js";
 import type { SettingsReadError } from "../desired/settings/errors.js";
+import { AgentRootResolverLive } from "../observed/agent-root-resolver.js";
+import type { WorkspaceRootEscape } from "../observed/errors.js";
 import {
   makeWorkspaceReadModel,
   validateWorkspaceReadRoot,

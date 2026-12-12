@@ -97,7 +97,7 @@ const subjectFileNameForAgentDir = (type: AgentDirSubjectType, name: string): st
 // Canonical extension occurrence factory
 // ---------------------------------------------------------------------------
 
-export interface MakeCanonicalOccurrenceInput {
+interface MakeCanonicalOccurrenceInput {
   readonly scope: Scope;
   readonly type: ExtensionType;
   readonly origin: CanonicalExtensionOriginKind;
@@ -146,7 +146,7 @@ export const makeCanonicalOccurrence = (
 // Agent-dir occurrence factory
 // ---------------------------------------------------------------------------
 
-export interface MakeAgentDirOccurrenceInput {
+interface MakeAgentDirOccurrenceInput {
   readonly scope: Scope;
   readonly type: AgentDirSubjectType;
   readonly agentId: ConfigurableAgentId;
@@ -199,14 +199,14 @@ export const makeAgentDirOccurrence = (input: MakeAgentDirOccurrenceInput): Agen
 // Mcp-config occurrence factories
 // ---------------------------------------------------------------------------
 
-export interface MakeWorkspaceMcpConfigOccurrenceInput {
+interface MakeWorkspaceMcpConfigOccurrenceInput {
   readonly scope: Scope;
   readonly name: string;
   readonly contentLocation: string;
   readonly config?: Readonly<Record<string, unknown>>;
 }
 
-export interface MakeAgentMcpConfigOccurrenceInput {
+interface MakeAgentMcpConfigOccurrenceInput {
   readonly scope: Scope;
   readonly agentId: ConfigurableAgentId;
   readonly name: string;

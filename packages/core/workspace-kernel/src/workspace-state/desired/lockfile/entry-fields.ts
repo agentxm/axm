@@ -22,97 +22,72 @@ const optionalField = <K extends string, V>(key: K, value: Option.Option<V>): { 
   return fields;
 };
 
-const cloneUrl = (source: GitBasedSource): URL => {
-  return source.url;
-};
+interface GitLockInput {
+  readonly source: GitBasedSource;
+  readonly selectedPath: Option.Option<string>;
+  readonly commit: string;
+  readonly tree: string;
+  readonly name: ExtensionName;
+  readonly treeIntegrity: TreeIntegrity;
+}
 
-const gitSourceLockFieldsBase = (
-  source: GitBasedSource,
-  selectedPath: Option.Option<string>,
-  resolvedCommit: string,
-  resolvedTree: string,
-  packageName: ExtensionName,
-  treeIntegrity: TreeIntegrity,
-) => {
-  const path = Option.orElse(selectedPath, () => source.subPath).pipe(
+/**
+ * Record a portable Git resolution without an owner. Pass the verified commit and
+ * Git tree separately from the materialized package digest. A selected path takes
+ * precedence over the source subpath, with no path recorded for the repository root.
+ */
+export const portableGitSourceLockFields = (input: GitLockInput) => {
+  const path = Option.orElse(input.selectedPath, () => input.source.subPath).pipe(
     Option.filter((value) => value !== "" && value !== "."),
   );
   return {
     source: {
       type: "git" as const,
-      url: cloneUrl(source),
+      url: input.source.url,
       ...optionalField("path", path),
-      ...optionalField("revision", source.ref),
+      ...optionalField("revision", input.source.ref),
     },
-    identity: { name: packageName },
-    resolved: {
-      commit: resolvedCommit,
-      tree: resolvedTree,
-    },
-    treeIntegrity,
+    identity: { name: input.name },
+    resolved: { commit: input.commit, tree: input.tree },
+    treeIntegrity: input.treeIntegrity,
   };
 };
 
-export const gitSourceLockFields = (
-  source: GitBasedSource,
-  selectedPath: Option.Option<string>,
-  resolvedCommit: string,
-  resolvedTree: string,
-  packageOwner: Handle,
-  packageName: ExtensionName,
-  treeIntegrity: TreeIntegrity,
-) => {
-  const fields = gitSourceLockFieldsBase(
-    source,
-    selectedPath,
-    resolvedCommit,
-    resolvedTree,
-    packageName,
-    treeIntegrity,
-  );
-  return { ...fields, identity: { ...fields.identity, owner: packageOwner } };
-};
-
-export const portableGitSourceLockFields = (
-  source: GitBasedSource,
-  selectedPath: Option.Option<string>,
-  resolvedCommit: string,
-  resolvedTree: string,
-  packageName: ExtensionName,
-  treeIntegrity: TreeIntegrity,
-) =>
-  gitSourceLockFieldsBase(
-    source,
-    selectedPath,
-    resolvedCommit,
-    resolvedTree,
-    packageName,
-    treeIntegrity,
-  );
-
-export const pathSourceLockFields = (
-  path: string,
-  packageName: ExtensionName,
-  treeIntegrity: TreeIntegrity,
-  packageOwner: Handle,
-) => ({
-  source: { type: "path" as const, path },
-  identity: { owner: packageOwner, name: packageName },
-  resolved: { tree: treeIntegrity },
-  treeIntegrity,
+/** Record a Git resolution whose manifest declares a package owner. */
+export const gitSourceLockFields = (input: GitLockInput & { readonly owner: Handle }) => ({
+  ...portableGitSourceLockFields(input),
+  identity: { name: input.name, owner: input.owner },
 });
 
-export const registrySourceLockFields = (
-  source: RegistrySource,
-  packageOwner: Handle,
-  packageName: ExtensionName,
-  version: Version,
-  integrity: string,
-  publisherBindingId: string,
-  treeIntegrity: TreeIntegrity,
-) => ({
-  source: { type: "registry" as const, url: source.location },
-  identity: { owner: packageOwner, name: packageName },
-  resolved: { version, integrity, publisherBindingId },
-  treeIntegrity,
+/** Record a local source path, using the verified package digest as its resolved tree. */
+export const pathSourceLockFields = (input: {
+  readonly path: string;
+  readonly name: ExtensionName;
+  readonly treeIntegrity: TreeIntegrity;
+  readonly owner: Handle;
+}) => ({
+  source: { type: "path" as const, path: input.path },
+  identity: { owner: input.owner, name: input.name },
+  resolved: { tree: input.treeIntegrity },
+  treeIntegrity: input.treeIntegrity,
+});
+
+/** Record an exact Registry release, keeping the archive integrity separate from the extracted tree digest. */
+export const registrySourceLockFields = (input: {
+  readonly source: RegistrySource;
+  readonly owner: Handle;
+  readonly name: ExtensionName;
+  readonly version: Version;
+  readonly integrity: string;
+  readonly publisherBindingId: string;
+  readonly treeIntegrity: TreeIntegrity;
+}) => ({
+  source: { type: "registry" as const, url: input.source.location },
+  identity: { owner: input.owner, name: input.name },
+  resolved: {
+    version: input.version,
+    integrity: input.integrity,
+    publisherBindingId: input.publisherBindingId,
+  },
+  treeIntegrity: input.treeIntegrity,
 });

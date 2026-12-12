@@ -11,8 +11,8 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { makeWorkspaceObservationPrerequisite } from "./read-phase.js";
 import { NativePlatformTest } from "../../locations/testing.js";
 import { WorkspaceReadTest, handle, extensionName } from "../testing.js";
-import { createDefaultSettings } from "../desired/settings/index.js";
-import { LOCKFILE_VERSION } from "../desired/lockfile/index.js";
+import { createDefaultSettings } from "../desired/settings/settings.js";
+import { LOCKFILE_VERSION } from "../desired/lockfile/schema.js";
 import { WorkspaceDocuments, batchableWorkspaceDocuments } from "./documents.js";
 import { PackManifests } from "./pack-manifests.js";
 import {

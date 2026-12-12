@@ -1225,7 +1225,8 @@ const InstructionsConfigSchema = Schema.Struct({
 export type InstructionsConfig = Schema.Schema.Type<typeof InstructionsConfigSchema>;
 
 /** @experimental */
-export type InstructionsConfigValue = false | InstructionsConfig;
+const InstructionsConfigValueSchema = Schema.Union([Schema.Literal(false), InstructionsConfigSchema]);
+export type InstructionsConfigValue = typeof InstructionsConfigValueSchema.Type;
 
 const authoredDirectoryFieldSchema = Schema.optionalKey(
   Schema.NonEmptyString.annotate({
@@ -1408,7 +1409,7 @@ const SettingsBaseSchema = Schema.Struct({
       .check(Schema.isUnique()),
   ),
   instructionFiles: Schema.optionalKey(
-    Schema.Union([Schema.Literal(false), InstructionsConfigSchema]).annotate({
+    InstructionsConfigValueSchema.annotate({
       description:
         "Instruction-file management: false for manual management, an object for enabled propagation, or absent when unset.",
       examples: [false, { fileName: "AGENTS.md", gitignoreAliases: true }],

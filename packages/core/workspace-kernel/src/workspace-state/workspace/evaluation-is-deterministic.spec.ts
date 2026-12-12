@@ -4,7 +4,7 @@ import { describe, expect, it } from "@effect/vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { SettingsSchema } from "../desired/settings/index.js";
+import { SettingsSchema } from "../desired/settings/schema.js";
 import { evaluateDesiredState } from "./desired-state-evaluation.js";
 import type { DesiredStateGraph } from "./desired-state-graph.js";
 import { desiredStateIdentity } from "./desired-state-queries.js";

@@ -6,8 +6,6 @@ import {
   gitSourceLockFields,
   portableGitSourceLockFields,
   pathSourceLockFields,
-  isPathLockEntry,
-  isGitLockEntry,
 } from "@agentxm/workspace-kernel/workspace-state";
 
 export const buildExternalMcpServerLockEntry = (args: {
@@ -23,60 +21,32 @@ export const buildExternalMcpServerLockEntry = (args: {
       resolved: ref.snapshot,
       treeIntegrity: args.treeIntegrity,
     };
-  const sourcePath = Option.fromUndefinedOr(ref.sourcePath).pipe(
-    Option.filter((value) => value !== "" && value !== "."),
-  );
-  const entry: McpServerLockEntry =
-    ref.refType === "local"
-      ? ref.owner === undefined
-        ? {
-            source: {
-              type: "path",
-              path: ref.sourcePath ?? Option.getOrElse(args.localPath, () => ref.source.path),
-            },
-            identity: { name: ref.name },
-            resolved: { tree: args.treeIntegrity },
-            treeIntegrity: args.treeIntegrity,
-          }
-        : pathSourceLockFields(
-            ref.sourcePath ?? Option.getOrElse(args.localPath, () => ref.source.path),
-            ref.name,
-            args.treeIntegrity,
-            ref.owner,
-          )
-      : ref.owner === undefined
-        ? portableGitSourceLockFields(
-            ref.source,
-            sourcePath,
-            ref.gitCommitSha,
-            ref.gitTreeSha,
-            ref.name,
-            args.treeIntegrity,
-          )
-        : gitSourceLockFields(
-            ref.source,
-            sourcePath,
-            ref.gitCommitSha,
-            ref.gitTreeSha,
-            ref.owner,
-            ref.name,
-            args.treeIntegrity,
-          );
-  if (isPathLockEntry(entry))
-    return {
-      ...entry,
-      source: {
-        ...entry.source,
-        ...(ref.distribution === undefined ? {} : { distribution: ref.distribution }),
-      },
-    };
-  if (isGitLockEntry(entry))
-    return {
-      ...entry,
-      source: {
-        ...entry.source,
-        ...(ref.distribution === undefined ? {} : { distribution: ref.distribution }),
-      },
-    };
-  return entry;
+  const distribution = ref.distribution === undefined ? {} : { distribution: ref.distribution };
+  const { treeIntegrity } = args;
+  if (ref.refType === "local") {
+    const path = ref.sourcePath ?? Option.getOrElse(args.localPath, () => ref.source.path);
+    const entry = ref.owner === undefined
+      ? {
+          source: { type: "path" as const, path },
+          identity: { name: ref.name },
+          resolved: { tree: treeIntegrity },
+          treeIntegrity,
+        }
+      : pathSourceLockFields({ path, name: ref.name, treeIntegrity, owner: ref.owner });
+    return { ...entry, source: { ...entry.source, ...distribution } };
+  }
+  const selection = {
+    source: ref.source,
+    selectedPath: Option.fromUndefinedOr(ref.sourcePath).pipe(
+      Option.filter((value) => value !== "" && value !== "."),
+    ),
+    commit: ref.gitCommitSha,
+    tree: ref.gitTreeSha,
+    name: ref.name,
+    treeIntegrity,
+  };
+  const entry = ref.owner === undefined
+    ? portableGitSourceLockFields(selection)
+    : gitSourceLockFields({ ...selection, owner: ref.owner });
+  return { ...entry, source: { ...entry.source, ...distribution } };
 };

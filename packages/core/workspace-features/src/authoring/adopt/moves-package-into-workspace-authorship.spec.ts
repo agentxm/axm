@@ -179,12 +179,12 @@ describe("Adopting existing packages", () => {
       writeAuthoringPackage(created.root, authoringTypeFor("subagent"), "shared", { parent });
       yield* Effect.gen(function* () {
         const integrity = yield* computeMaterializedTreeIntegrity(root);
-        const entry = pathSourceLockFields(
-          "vendor/shared",
-          extensionName("shared"),
-          integrity,
-          handle("@acme"),
-        );
+        const entry = pathSourceLockFields({
+          path: "vendor/shared",
+          name: extensionName("shared"),
+          treeIntegrity: integrity,
+          owner: handle("@acme"),
+        });
         const writer = yield* AcceptedResolutionWriter;
         yield* writer.setAccepted("skill", "shared", entry);
         yield* writer.setAccepted("subagent", "shared", entry);

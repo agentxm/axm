@@ -26,8 +26,8 @@ import * as Ref from "effect/Ref";
 import type { PackManifest } from "@agentxm/extension-model/unstable/packs/manifest-schema";
 import { LOCKFILE_NAME } from "@agentxm/extension-model/unstable/workspace-files";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
-import { LOCKFILE_VERSION, type Lockfile } from "../desired/lockfile/index.js";
-import type { Settings, SourceHostConfig } from "../desired/settings/index.js";
+import { LOCKFILE_VERSION, type Lockfile } from "../desired/lockfile/schema.js";
+import type { Settings, SourceHostConfig } from "../desired/settings/schema.js";
 import { configuredPackIdentity } from "./desired-configured-identity.js";
 import type {
   DesiredEvaluationInputs,

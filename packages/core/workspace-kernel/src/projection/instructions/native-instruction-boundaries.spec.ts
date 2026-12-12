@@ -11,13 +11,13 @@ import * as Ref from "effect/Ref";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
 import {
+  applyInstructionProjection,
   observeInstructionProjection,
   probeSymlinkSupport,
   syncInstructions,
   withInstructionRowChanges,
   type InstructionProjectionRows,
 } from "../index.js";
-import { applyInstructionProjection } from "../testing.js";
 
 export const specification = defineSpecification({
   requirement: "workspace/instructions/respects-native-authority-and-observation",

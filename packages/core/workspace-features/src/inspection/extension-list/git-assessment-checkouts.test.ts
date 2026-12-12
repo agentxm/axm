@@ -30,7 +30,8 @@ import {
 } from "@agentxm/workspace-kernel/resolution/live";
 import { serveBareRepository } from "../../testing/git-repositories.js";
 import { writeLocalSkillPackage } from "../../testing/local-packages.js";
-import { handle, RegistryClientFactoryTestLive } from "../test-helpers.js";
+import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions/handle";
+import { OfflineHttpClient, RegistryClientFactoryTest } from "@agentxm/registry-client/testing";
 import { assessExtensionListItems, type AssessedExtensionListItem } from "./assessment.js";
 
 const treeIntegrity = Schema.decodeUnknownSync(TreeIntegritySchema)(
@@ -100,7 +101,7 @@ const acceptedEntry = (repository: ServedSkillRepository, accepted: AcceptedGitS
       ...(accepted.revision === undefined ? {} : { revision: accepted.revision }),
       path: `vendor/${accepted.name}`,
     },
-    identity: { owner: handle("@acme"), name: decodeExtensionNameSync(accepted.name) },
+    identity: { owner: decodeHandleSync("@acme"), name: decodeExtensionNameSync(accepted.name) },
     resolved: { commit: resolved.commit, tree: resolved.tree(accepted.name) },
     treeIntegrity,
   } satisfies LockEntry;
@@ -144,7 +145,7 @@ const assessGitSkills = (entries: Readonly<Record<string, AcceptedGitSkill>>) =>
           },
         }),
       ),
-      Layer.provideMerge(RegistryClientFactoryTestLive()),
+      Layer.provideMerge(RegistryClientFactoryTest(OfflineHttpClient)),
       Layer.provide(NodeServices.layer),
     );
     const sources = SourceHostProvidersLive.pipe(

@@ -29,9 +29,9 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Semaphore from "effect/Semaphore";
 import * as Scope from "effect/Scope";
-import { LOCKFILE_VERSION, type Lockfile } from "../desired/lockfile/index.js";
+import { LOCKFILE_VERSION, type Lockfile } from "../desired/lockfile/schema.js";
+import { createDefaultSettings } from "../desired/settings/settings.js";
 import { freezeWorkspaceValue } from "../desired/freeze-value.js";
-import { createDefaultSettings } from "../desired/settings/index.js";
 import { ExtensionPaths, makeExtensionPaths } from "./extension-paths-service.js";
 import {
   WorkspaceDocuments,

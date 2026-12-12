@@ -7,14 +7,14 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 
-import { commitLockfileSnapshotUpdateAtPath } from "../../../desired/lockfile/index.js";
+import { commitLockfileSnapshotUpdateAtPath } from "../../../desired/lockfile/lockfile.js";
 import { LockfileValidationError } from "../../../desired/lockfile/errors.js";
-import { writeSettingsAtPath } from "../../../desired/settings/index.js";
+import { writeSettingsAtPath } from "../../../desired/settings/settings.js";
+import { SettingsWriteError } from "../../../desired/settings/errors.js";
 import { selectedSettingsSource, selectedLockfileSource } from "../../../observed/state.js";
 import { WorkspaceDocuments, batchableWorkspaceDocuments } from "../../documents.js";
 import { readCurrentWorkspaceDocumentText } from "../../transaction-file-reads.js";
 import { ensureWorkspaceTransientIgnores } from "../../runtime-ignores.js";
-import { SettingsWriteError } from "../../../desired/settings/errors.js";
 import { workspaceReadPhaseFor } from "../../read-phase.js";
 import { WorkspaceLocation } from "../../location.js";
 import { readLockfileCell, readSettingsOrDefault } from "../../state-cells.js";

@@ -26,7 +26,7 @@ import type { Scope } from "../types.js";
  * scenarios can yield from either scope freely. The selector returns a
  * memoized {@link WorkspaceReadModel} per scope.
  */
-export interface WorkspaceReadModelScenarioCtx {
+interface WorkspaceReadModelScenarioCtx {
   readonly scope: (scope: Scope) => WorkspaceReadModel;
 }
 

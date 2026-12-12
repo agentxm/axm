@@ -56,15 +56,9 @@ import type {
   WorkspaceStateReadFailure,
 } from "./contracts.js";
 import type { ExtensionInventory } from "../observed/extensions/inventory.js";
-import {
-  makeRegistryPackLockEntry as buildRegistryPackLockEntry,
-  LOCKFILE_VERSION,
-  type Lockfile,
-  type McpServerLockEntry,
-  type RegistryPackLockEntry,
-  type SkillLockEntry,
-} from "../desired/lockfile/index.js";
-import { createDefaultSettings, type Settings } from "../desired/settings/index.js";
+import { LOCKFILE_VERSION, type Lockfile, type McpServerLockEntry, type RegistryPackLockEntry, type SkillLockEntry } from "../desired/lockfile/schema.js";
+import { createDefaultSettings } from "../desired/settings/settings.js";
+import type { Settings } from "../desired/settings/schema.js";
 import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions";
 import { computePackManifestContentIdentity } from "./pack-manifest-content-identity.js";
 import type { PackManifest } from "@agentxm/extension-model/unstable/packs/manifest-schema";
@@ -315,16 +309,18 @@ export const TEST_TREE_INTEGRITY = Schema.decodeUnknownSync(TreeIntegritySchema)
   `sha256-tree-v2:${"0".repeat(64)}`,
 );
 
-export const makeRegistrySkillLockEntry = (opts: {
+interface RegistryEntryFixture {
   readonly owner: Handle;
   readonly name: string;
   readonly resolvedVersion?: Version;
   readonly integrity?: string;
   readonly endpoint?: RegistryEndpoint;
   readonly publisherBindingId?: string;
-}): SkillLockEntry => ({
+}
+
+const registryFixtureFields = (opts: RegistryEntryFixture) => ({
   source: {
-    type: "registry",
+    type: "registry" as const,
     url: opts.endpoint ?? decodeRegistryEndpointSync("https://registry.agentxm.ai"),
   },
   identity: { owner: opts.owner, name: decodeExtensionNameSync(opts.name) },
@@ -336,63 +332,37 @@ export const makeRegistrySkillLockEntry = (opts: {
   treeIntegrity: TEST_TREE_INTEGRITY,
 });
 
-export const makeRegistryMcpServerLockEntry = (opts: {
-  readonly owner: Handle;
-  readonly name: string;
-  readonly resolvedVersion?: Version;
-  readonly integrity?: string;
-  readonly endpoint?: RegistryEndpoint;
-  readonly publisherBindingId?: string;
-}): McpServerLockEntry => ({
-  source: {
-    type: "registry",
-    url: opts.endpoint ?? decodeRegistryEndpointSync("https://registry.agentxm.ai"),
-  },
-  identity: { owner: opts.owner, name: decodeExtensionNameSync(opts.name) },
-  resolved: {
-    version: opts.resolvedVersion ?? decodeVersionSync("1.0.0"),
-    integrity: opts.integrity ?? `sha512-${"A".repeat(86)}==`,
-    publisherBindingId: opts.publisherBindingId ?? "hbnd_test",
-  },
-  treeIntegrity: TEST_TREE_INTEGRITY,
-});
+/** Build a skill fixture for an accepted Registry release. Invalid extension names throw. */
+export const makeRegistrySkillLockEntry = (opts: RegistryEntryFixture): SkillLockEntry =>
+  registryFixtureFields(opts);
 
-export const makeRegistryPackLockEntry = (opts: {
-  readonly owner: Handle;
-  readonly name: string;
-  readonly resolvedVersion?: Version;
-  readonly integrity?: string;
-  readonly endpoint?: RegistryEndpoint;
-  readonly publisherBindingId?: string;
+/** Build an MCP server fixture for an accepted Registry release. Invalid extension names throw. */
+export const makeRegistryMcpServerLockEntry = (opts: RegistryEntryFixture): McpServerLockEntry =>
+  registryFixtureFields(opts);
+
+/** Build a Pack fixture and hash its manifest unless a digest was supplied. Invalid names or digests cause a defect. */
+export const makeRegistryPackLockEntry = (opts: RegistryEntryFixture & {
   readonly sourceHash?: string;
   readonly dependencies?: PackManifest["dependencies"];
 }): Effect.Effect<RegistryPackLockEntry> =>
   Effect.gen(function* () {
-    return buildRegistryPackLockEntry({
-      source: {
-        type: "registry",
-        url: opts.endpoint ?? decodeRegistryEndpointSync("https://registry.agentxm.ai"),
-      },
-      identity: { owner: opts.owner, name: decodeExtensionNameSync(opts.name) },
-      resolved: {
-        version: opts.resolvedVersion ?? decodeVersionSync("1.0.0"),
-        integrity: opts.integrity ?? `sha512-${"A".repeat(86)}==`,
-        publisherBindingId: opts.publisherBindingId ?? "hbnd_test",
-      },
-      manifestVersion: opts.resolvedVersion ?? decodeVersionSync("1.0.0"),
+    const fields = registryFixtureFields(opts);
+    const dependencies = opts.dependencies ?? {};
+    return {
+      ...fields,
+      manifestVersion: fields.resolved.version,
       manifestContentIdentity:
         opts.sourceHash === undefined
           ? yield* computePackManifestContentIdentity({
               owner: opts.owner,
               type: "pack",
               name: opts.name,
-              version: opts.resolvedVersion ?? "1.0.0",
-              dependencies: opts.dependencies ?? {},
+              version: fields.resolved.version,
+              dependencies,
             })
           : Schema.decodeUnknownSync(SourceHashSchema)(opts.sourceHash),
-      dependencies: opts.dependencies ?? {},
-      treeIntegrity: TEST_TREE_INTEGRITY,
-    });
+      dependencies,
+    };
   });
 
 /**

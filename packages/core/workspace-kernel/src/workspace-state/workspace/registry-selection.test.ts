@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 
-import { SettingsSchema, type Settings } from "../desired/settings/index.js";
+import { SettingsSchema, type Settings } from "../desired/settings/schema.js";
 import {
   selectRegistry,
   mergeSources,

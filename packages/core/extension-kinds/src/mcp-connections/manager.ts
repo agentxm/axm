@@ -123,15 +123,15 @@ const buildMcpServerLockEntry = (
   ref: RegistryMcpServerRef,
   treeIntegrity: TreeIntegrity,
 ): McpServerLockEntry =>
-  registrySourceLockFields(
-    ref.source,
-    ref.owner,
-    ref.name,
-    decodeVersionSync(ref.version),
-    Option.getOrElse(ref.integrity, () => ""),
-    ref.publisherBindingId,
+  registrySourceLockFields({
+    source: ref.source,
+    owner: ref.owner,
+    name: ref.name,
+    version: decodeVersionSync(ref.version),
+    integrity: Option.getOrElse(ref.integrity, () => ""),
+    publisherBindingId: ref.publisherBindingId,
     treeIntegrity,
-  );
+  });
 
 // -----------------------------------------------------------------------------
 // Live Layer

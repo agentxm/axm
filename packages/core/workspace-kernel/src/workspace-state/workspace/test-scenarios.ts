@@ -20,8 +20,8 @@ import * as Schema from "effect/Schema";
 
 import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions";
 import { PackManifestSchema } from "@agentxm/extension-model/unstable/packs/manifest-schema";
-import { LOCKFILE_VERSION, type Lockfile } from "../desired/lockfile/index.js";
-import { SettingsSchema } from "../desired/settings/index.js";
+import { LOCKFILE_VERSION, type Lockfile } from "../desired/lockfile/schema.js";
+import { SettingsSchema } from "../desired/settings/schema.js";
 import { makeRegistryPackLockEntry } from "./test-stubs.js";
 import { evaluateDesiredState } from "./desired-state-evaluation.js";
 import type { DesiredStateGraph } from "./desired-state-graph.js";
@@ -60,7 +60,7 @@ export const sharedMemberBody = (version: string): string => `Review guidance ${
 const PACK_VERSION = "1.0.0";
 
 /** The Registry writes the scenario needs; every file-backed fixture Registry has them. */
-export interface SharedMemberPublisher {
+interface SharedMemberPublisher {
   readonly writeSkill: (
     name: string,
     versions: ReadonlyArray<{ readonly version: string; readonly body: string }>,
@@ -150,7 +150,7 @@ export const SHARED_SUBAGENT_PACKS = SHARED_MEMBER_PACKS.map((pack) => ({
 }));
 
 /** The Registry writes the subagent scenario needs. */
-export interface SharedSubagentPublisher {
+interface SharedSubagentPublisher {
   readonly writeSubagent: (
     name: string,
     versions: ReadonlyArray<{ readonly version: string; readonly body: string }>,

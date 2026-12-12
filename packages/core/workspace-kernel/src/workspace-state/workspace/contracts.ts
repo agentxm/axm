@@ -9,10 +9,10 @@ import type { NativeObservationView } from "../../locations/index.js";
 
 import type { WorkspaceSnapshotError } from "../../settlement/index.js";
 import type { WorkspaceRootEscape } from "../observed/errors.js";
-import type { LockfileReadError } from "../desired/lockfile/errors.js";
-import type { SettingsReadError } from "../desired/settings/errors.js";
-import type { SettingsWriteError } from "../desired/settings/errors.js";
-import type { LockfileValidationError, LockfileWriteError } from "../desired/lockfile/errors.js";
+import type { LockfileReadError, LockfileValidationError, LockfileWriteError } from "../desired/lockfile/errors.js";
+import type { SettingsReadError, SettingsWriteError } from "../desired/settings/errors.js";
+import type { PackLockEntry, HookLockEntry, KnowledgeLockEntry, McpServerLockEntry, RuleLockEntry, SkillLockEntry, SubagentLockEntry } from "../desired/lockfile/schema.js";
+import type { Settings, SourceHostConfig } from "../desired/settings/schema.js";
 import type {
   RuntimeIgnoreWriteError,
   WorkspaceLayoutError,
@@ -21,16 +21,6 @@ import type {
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
-import type {
-  PackLockEntry,
-  HookLockEntry,
-  KnowledgeLockEntry,
-  McpServerLockEntry,
-  RuleLockEntry,
-  SkillLockEntry,
-  SubagentLockEntry,
-} from "../desired/lockfile/index.js";
-import type { Settings, SourceHostConfig } from "../desired/settings/index.js";
 import type { WorkspaceRecordRow } from "../observed/records.js";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import type { ExtensionInventory } from "../observed/extensions/inventory.js";

@@ -2,12 +2,25 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
 import { checkCurrency } from "./check-currency.js";
-import { makeExtensionIndex } from "./test-stubs.js";
+import * as Schema from "effect/Schema";
+import { ExtensionIndexSchema } from "@agentxm/registry-protocol/unstable/registry/schema";
 
 const v = decodeVersionSync;
 
 const makeIndex = (versions: ReadonlyArray<string>) =>
-  makeExtensionIndex("test-ext", "skill", versions);
+  Schema.decodeUnknownSync(ExtensionIndexSchema)({
+    name: "test-ext",
+    owner: "@acme",
+    type: "skill",
+    publisherBindingId: "publisher",
+    archival: null,
+    deprecation: null,
+    versions: versions.map((version) => ({
+      version,
+      published: "2025-01-01T00:00:00.000Z",
+      integrity: "sha512-AAAA==",
+    })),
+  });
 
 describe("checkCurrency", () => {
   it("returns update-available when a newer minor/patch version exists", () => {

@@ -43,7 +43,7 @@ import {
   resolveUserWorkspaceLayout,
 } from "./workspace/layout.js";
 import { resolveUserHome } from "./workspace/paths.js";
-import { createDefaultSettings } from "./desired/settings/index.js";
+import { createDefaultSettings } from "./desired/settings/settings.js";
 import { readSettingsBytes, decodeSettingsDocument } from "./desired/settings/read.js";
 import { type WorkspaceStateError, type WorkspaceStateOptions } from "./workspace/contracts.js";
 import { initializedSettings } from "./workspace/initialized-documents.js";

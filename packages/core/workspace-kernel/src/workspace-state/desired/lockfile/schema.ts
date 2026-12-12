@@ -491,7 +491,7 @@ export const PackLockEntrySchema = PackLockEntryFields.pipe(
 });
 
 /**
- * Inferred type for RegistryPackLockEntry schema.
+ * Decoded Pack resolution, including its own manifest and dependency constraints.
  *
  * @experimental This API is unstable and may change without notice.
  */
@@ -502,21 +502,6 @@ export type RegistryPackLockEntry = Extract<
   PackLockEntry,
   { readonly source: { readonly type: "registry" } }
 >;
-
-/**
- * Constructor args for a registry pack lock entry.
- *
- * @experimental This API is unstable and may change without notice.
- */
-export type RegistryPackLockEntryArgs = RegistryPackLockEntry;
-
-/**
- * Build a registry pack lock entry from typed args.
- *
- * @experimental This API is unstable and may change without notice.
- */
-export const makeRegistryPackLockEntry = (args: RegistryPackLockEntryArgs): RegistryPackLockEntry =>
-  args;
 
 // =============================================================================
 // Packs Lock Map

@@ -24,14 +24,7 @@ import { formatFqn } from "@agentxm/extension-model/unstable/extensions";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
 import type { HookLockEntry, Lockfile, RuleLockEntry } from "../desired/lockfile/schema.js";
-import type {
-  HookEntry,
-  RuleEntry,
-  Settings,
-  SkillEntry,
-  SourceHostConfig,
-  SubagentEntry,
-} from "../desired/settings/index.js";
+import type { HookEntry, RuleEntry, Settings, SkillEntry, SourceHostConfig, SubagentEntry } from "../desired/settings/schema.js";
 import { WorkspaceDocuments, type WorkspaceDocumentsService } from "./documents.js";
 import {
   lockEntrySemanticallyEqual,

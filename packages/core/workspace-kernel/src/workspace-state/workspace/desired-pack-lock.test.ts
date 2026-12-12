@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema";
 import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions";
 import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions/common";
 import { decodeVersionSync } from "@agentxm/extension-model/unstable/version-constraints";
-import type { PackLockEntry } from "../desired/lockfile/index.js";
+import type { PackLockEntry } from "../desired/lockfile/schema.js";
 import { authorizeExternalPackRoutes } from "./desired-pack-lock.js";
 import { UNCONSTRAINED_DESIRED_NODE, type DesiredExtensionNode } from "./desired-state-graph.js";
 import { TreeIntegritySchema } from "./materialized-tree.js";

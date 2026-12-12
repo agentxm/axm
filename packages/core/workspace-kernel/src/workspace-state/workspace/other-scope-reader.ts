@@ -20,7 +20,7 @@ import type * as Path from "effect/Path";
 
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import type { Lockfile } from "../desired/lockfile/schema.js";
-import type { Settings } from "../desired/settings/index.js";
+import type { Settings } from "../desired/settings/schema.js";
 import { WorkspaceLocation } from "./location.js";
 import { readSettingsCell, readLockfileCell } from "./state-cells.js";
 

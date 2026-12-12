@@ -26,9 +26,6 @@ import {
 import * as Option from "effect/Option";
 import { ProjectionParticipants } from "./participants.js";
 
-/** Apply an already observed snapshot to exercise the freshness boundary. */
-export { applyInstructionProjection } from "./instructions/instructions.js";
-
 /**
  * A repository over a fixed configured-agent list. It makes the same
  * selection decisions the live repository does, without reading settings.

@@ -16,7 +16,9 @@ import {
   type InstallableExtensionType,
 } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { freezeWorkspaceValue } from "../desired/freeze-value.js";
-import { createDefaultSettings } from "../desired/settings/index.js";
+import { createDefaultSettings } from "../desired/settings/settings.js";
+import type { LockfileReadError } from "../desired/lockfile/errors.js";
+import type { SettingsReadError } from "../desired/settings/errors.js";
 import type { WorkspaceStateReadFailure } from "./contracts.js";
 import { packMemberBindings } from "./desired-pack-members.js";
 import type { DesiredStateEvaluation } from "./read-contracts.js";
@@ -35,8 +37,6 @@ import {
 } from "../observed/extensions/inventory.js";
 import { projectWorkspaceRecords } from "../observed/record-projection.js";
 import type { WorkspaceRecordRow } from "../observed/records.js";
-import type { LockfileReadError } from "../desired/lockfile/errors.js";
-import type { SettingsReadError } from "../desired/settings/errors.js";
 import { inspectExtensionInventory } from "./inventory-inspection.js";
 import {
   ConfiguredAgentOutcomesProvider,

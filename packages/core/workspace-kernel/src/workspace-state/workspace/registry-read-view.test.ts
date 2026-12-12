@@ -91,7 +91,6 @@ it.effect(
           })
           .pipe(Effect.map((index) => Option.map(index, (value) => value.versions[0]?.version)));
         yield* prepareWorkspaceRead(
-          "documents",
           Effect.gen(function* () {
             expect(yield* read).toEqual(Option.some("1.0.0"));
             version = "2.0.0";
@@ -104,11 +103,11 @@ it.effect(
             expect(requests).toBe(2);
             yield* documents.writeSettings(createDefaultSettings());
             expect(yield* read.pipe(Effect.flip)).toMatchObject({ category: "conflict" });
-            expect(yield* prepareWorkspaceRead("documents", read)).toEqual(Option.some("2.0.0"));
+            expect(yield* prepareWorkspaceRead(read, "documents")).toEqual(Option.some("2.0.0"));
             expect(requests).toBe(3);
-          }),
+          }), "documents",
         );
-        expect(yield* prepareWorkspaceRead("documents", read)).toEqual(Option.some("2.0.0"));
+        expect(yield* prepareWorkspaceRead(read, "documents")).toEqual(Option.some("2.0.0"));
         expect(requests).toBe(4);
         yield* workspaceQuery(
           Effect.gen(function* () {

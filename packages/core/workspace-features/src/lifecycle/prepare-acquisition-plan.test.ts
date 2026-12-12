@@ -81,7 +81,6 @@ describe("Acquisition reuse of accepted Registry content", () => {
       // accepted row cannot be read in the settlement.
       const plan = yield* world.workspace.provide(
         prepareWorkspaceRead(
-          "documents",
           Effect.gen(function* () {
             const hook = yield* acceptedLockedResolutionRef({ type: "hook", name: HOOK });
             const other = yield* acceptedLockedResolutionRef({ type: "hook", name: OTHER_HOOK });
@@ -106,7 +105,7 @@ describe("Acquisition reuse of accepted Registry content", () => {
                     : reader.acceptedEntry(type, name),
               })),
             );
-          }),
+          }), "documents",
         ),
       );
 
@@ -127,7 +126,6 @@ describe("Acquisition reuse of accepted Registry content", () => {
 
       const settled = yield* world.workspace.provide(
         prepareWorkspaceRead(
-          "documents",
           Effect.gen(function* () {
             const accepted = yield* acceptedLockedResolutionRef({ type: "hook", name: HOOK });
             if (Option.isNone(accepted)) throw new Error("The Hook was not accepted");
@@ -136,7 +134,7 @@ describe("Acquisition reuse of accepted Registry content", () => {
               false,
             );
             return { accepted: accepted.value, plan };
-          }),
+          }), "documents",
         ),
       );
 
@@ -187,11 +185,10 @@ describe("Instruction readiness of planned and settled steps", () => {
 
       const plan = yield* world.workspace.provide(
         prepareWorkspaceRead(
-          "documents",
           prepareAcquisitionPlan(
             planOf([ruleStep("style", { settled: true }), ruleStep("naming", {})]),
             false,
-          ),
+          ), "documents",
         ),
       );
 

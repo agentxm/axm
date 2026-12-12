@@ -31,11 +31,12 @@ import { WorkspaceStateTest } from "../testing.js";
 import { LockfileReader, persistedWorkspaceLockfile } from "./lockfile-reader.js";
 import {
   WorkspaceOperations,
+  WorkspaceReads,
   prepareWorkspaceRead,
   verifyWorkspaceRead,
   withLiveWorkspaceObservations,
   workspaceQuery,
-} from "./workspace-operations.js";
+} from "../index.js";
 
 const exercise = Effect.gen(function* () {
   const host = yield* FileSystem.FileSystem;
@@ -77,6 +78,9 @@ const exercise = Effect.gen(function* () {
     return logical.lockfileVersion;
   });
   yield* Effect.gen(function* () {
+    const mode = Effect.map(WorkspaceReads, (reads) => reads.mode);
+    expect(yield* prepareWorkspaceRead(mode, "documents")).toBe("documents");
+    expect(yield* mode.pipe(prepareWorkspaceRead("observations"))).toBe("observations");
     yield* workspaceQuery(Effect.void);
     expect(physicalReads).toBe(0);
     yield* workspaceQuery(
@@ -131,12 +135,11 @@ const exercise = Effect.gen(function* () {
     yield* Effect.scoped(
       Effect.gen(function* () {
         yield* prepareWorkspaceRead(
-          "documents",
           Effect.acquireRelease(Effect.succeed(root), () =>
             Effect.sync(() => {
               releases++;
             }),
-          ),
+          ), "documents",
         );
         expect(releases).toBe(0);
       }),

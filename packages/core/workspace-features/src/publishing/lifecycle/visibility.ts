@@ -167,7 +167,7 @@ const repositoryVisibilityIntent = Effect.fn("Visibility.repositoryIntent")(func
       validation("Repository visibility can be configured only for project workspaces."),
     );
   }
-  return yield* prepareWorkspaceRead("documents", declaredRepositoryIntent(parts));
+  return yield* prepareWorkspaceRead(declaredRepositoryIntent(parts), "documents");
 });
 
 /** Compare the repository's declared intent with the Registry's state. */

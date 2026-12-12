@@ -173,7 +173,7 @@ const subagentProjection = (args: AuthoredPreflightArgs) =>
 export const preflightAuthoredSubagentProjection = Effect.fn("Authoring.preflightSubagent")(
   function* (args: AuthoredPreflightArgs) {
     if (!args.enabled) return yield* Effect.succeed<AuthoredNativeProjection>({});
-    return yield* prepareWorkspaceRead("observations", subagentProjection(args));
+    return yield* prepareWorkspaceRead(subagentProjection(args), "observations");
   },
 );
 
@@ -286,7 +286,7 @@ export const preflightAuthoredNativeProjection = (
   Effect.gen(function* () {
     if (!hasAuthoredNativePreflight(args.identity.type, args.enabled)) return {};
     if (args.identity.type === "subagent") return yield* preflightAuthoredSubagentProjection(args);
-    return yield* prepareWorkspaceRead("observations", nativeProjection(args));
+    return yield* prepareWorkspaceRead(nativeProjection(args), "observations");
   });
 
 /** Attach actual native observations after the authored transition has settled. */

@@ -912,7 +912,7 @@ export const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(func
         const resolution = resolveExecutionCandidate(preparedCandidate, execution, {
           beforeApply: () =>
             requireSignedIn.pipe(
-              Effect.andThen(prepareWorkspaceRead("live-source", revalidatePublishSources)),
+              Effect.andThen(prepareWorkspaceRead(revalidatePublishSources, "live-source")),
               Effect.mapError(publishStepFailure),
             ),
         });

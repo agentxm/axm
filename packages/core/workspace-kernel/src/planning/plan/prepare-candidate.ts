@@ -259,7 +259,7 @@ export const prepareExecutionCandidate = <Requirements, Output>(
 ) =>
   withPhaseSpan(
     "planning",
-    prepareWorkspaceRead("observations", prepareExecutionCandidateInPlanning(plan, options)),
+    prepareWorkspaceRead(prepareExecutionCandidateInPlanning(plan, options), "observations"),
   );
 
 /**
@@ -326,5 +326,5 @@ export const prepareCompositeChildPlan = <Requirements, Output>(
 ) =>
   withPhaseSpan(
     "planning",
-    prepareWorkspaceRead("observations", prepareCompositeChildPlanInPlanning(plan, options)),
+    prepareWorkspaceRead(prepareCompositeChildPlanInPlanning(plan, options), "observations"),
   );

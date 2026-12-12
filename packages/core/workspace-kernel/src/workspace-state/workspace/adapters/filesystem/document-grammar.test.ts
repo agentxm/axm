@@ -175,8 +175,7 @@ it.effect.each([false, true])(
             expect(parseJson.mock.calls.filter(([raw]) => raw === firstJson)).toHaveLength(1);
             expect(parseToml.mock.calls.filter(([raw]) => raw === firstLock)).toHaveLength(0);
             const [settings, base] = yield* prepareWorkspaceRead(
-              "documents",
-              Effect.all([documents.settings(), documents.acceptedResolutions]),
+              Effect.all([documents.settings(), documents.acceptedResolutions]), "documents",
             );
             if (changed) {
               yield* real.writeFileString(settingsPath, nextJson);

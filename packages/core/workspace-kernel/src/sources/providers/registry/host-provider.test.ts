@@ -244,9 +244,8 @@ describe("Registry archive integrity", () => {
           Effect.gen(function* () {
             const providers = yield* SourceHostProviders;
             const read = (ref: ExtensionRef = original) => readPackageForPlanning(providers, ref);
-            const external = prepareWorkspaceRead("live-source", read());
+            const external = prepareWorkspaceRead(read(), "live-source");
             yield* prepareWorkspaceRead(
-              "observations",
               Effect.gen(function* () {
                 const [first, next] = yield* Effect.all(
                   [Effect.scoped(read()), Effect.scoped(read())],
@@ -278,15 +277,14 @@ describe("Registry archive integrity", () => {
                   ),
                 ).not.toBe(first);
                 expect(downloads).toBe(5);
-              }),
+              }), "observations",
             );
             expect(yield* fs.exists(folders[0] ?? "")).toBe(true);
-            yield* prepareWorkspaceRead("observations", read());
+            yield* prepareWorkspaceRead(read(), "observations");
             expect(downloads).toBe(6);
             const visible = (unitId: string) =>
               Effect.scoped(read().pipe(Effect.provideService(CurrentOperationUnit, { unitId })));
             yield* prepareWorkspaceRead(
-              "observations",
               Effect.gen(function* () {
                 const offered = yield* visible("collect");
                 const distinct = yield* visible("second progress receiver");
@@ -295,7 +293,7 @@ describe("Registry archive integrity", () => {
                 expect(yield* external).toBe(offered);
                 expect(yield* fs.exists(offered)).toBe(true);
                 expect([downloads, validations]).toEqual([8, 3]);
-              }),
+              }), "observations",
             );
           }).pipe(Effect.provide(Layer.merge(state, source))),
         );

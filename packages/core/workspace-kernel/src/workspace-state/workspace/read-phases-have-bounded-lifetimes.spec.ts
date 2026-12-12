@@ -525,7 +525,6 @@ for (const ending of ["success", "failure", "interruption"] as const) {
       yield* Effect.gen(function* () {
         const entered = yield* Deferred.make<WorkspaceReadPhaseState>();
         const fiber = yield* prepareWorkspaceRead(
-          "documents",
           Effect.gen(function* () {
             const phase = yield* CurrentWorkspaceReadPhase;
             if (phase === undefined) throw new Error("Expected a production phase");
@@ -539,7 +538,7 @@ for (const ending of ["success", "failure", "interruption"] as const) {
             expect(phase.isActive()).toBe(true);
             if (ending === "failure") return yield* Effect.fail("expected failure");
             if (ending === "interruption") return yield* Effect.never;
-          }),
+          }), "documents",
         ).pipe(Effect.forkChild);
         const phase = yield* Deferred.await(entered);
         if (ending === "interruption") yield* Fiber.interrupt(fiber);
@@ -608,7 +607,6 @@ for (const coincident of [false, true]) {
         },
       });
       yield* prepareWorkspaceRead(
-        "documents",
         Effect.gen(function* () {
           const location = yield* WorkspaceLocation;
           const phase = yield* CurrentWorkspaceReadPhase;
@@ -626,7 +624,7 @@ for (const coincident of [false, true]) {
                 .agents,
             ).toEqual(["claude-code"]);
           }
-        }),
+        }), "documents",
       ).pipe(
         Effect.provideService(FileSystem.FileSystem, counted),
         Effect.provide(
@@ -664,7 +662,6 @@ for (const problem of [
           }),
       });
       yield* prepareWorkspaceRead(
-        "documents",
         Effect.gen(function* () {
           const locks = yield* LockfileReader;
           expect(yield* locks.state).toBe("invalid");
@@ -679,7 +676,7 @@ for (const problem of [
               expect((yield* fresh.lockfile).lockfileVersion).toBe(LOCKFILE_VERSION);
             }),
           );
-        }),
+        }), "documents",
       ).pipe(
         Effect.provideService(FileSystem.FileSystem, counted),
         Effect.provide(phaseFixture(root)),

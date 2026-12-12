@@ -167,7 +167,6 @@ export const observeSatisfiedInstall = (args: {
   readonly declaration?: InstallDeclaration;
 }) =>
   prepareWorkspaceRead(
-    "documents",
     Effect.gen(function* () {
       if (args.force === true || !refMaySettle(args.ref))
         return Option.none<ConfiguredExtensionObservation>();
@@ -203,5 +202,5 @@ export const observeSatisfiedInstall = (args: {
         rows: [satisfiedInstallRow(name, canonical)],
       })).get(name);
       return nativeOutputCurrent(observation) ? Option.some(observation) : Option.none();
-    }),
+    }), "documents",
   ).pipe(Effect.mapError(kernelFailureToStepFailure));

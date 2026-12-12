@@ -234,7 +234,6 @@ const planAgentWithdrawal = (args: {
   | Effect.Services<ReturnType<typeof collectInstructionStep>>
 > =>
   prepareWorkspaceRead(
-    "observations",
     Effect.gen(function* () {
       const cleanup = yield* collectCleanupStep({
         expectedNames: args.expectedNames,
@@ -248,7 +247,7 @@ const planAgentWithdrawal = (args: {
         adapter: yield* StepFailureConversion,
       });
       return { steps: [...Option.toArray(cleanup), ...Option.toArray(instructions)] };
-    }),
+    }), "observations",
   );
 
 /**
@@ -270,7 +269,6 @@ const planWorkspaceMaterialization = (args: {
   SyncWorkspaceRequirements
 > =>
   prepareWorkspaceRead(
-    "observations",
     Effect.gen(function* () {
       const conversion = yield* StepFailureConversion;
       // The committed workspace's current evaluation is both what this plans and
@@ -310,7 +308,7 @@ const planWorkspaceMaterialization = (args: {
         ...materialization,
         steps: [...Option.toArray(instructions), ...materialization.steps],
       };
-    }),
+    }), "observations",
   );
 
 /**
@@ -471,7 +469,6 @@ const prepareSyncWorkspace = (
     const preflight = yield* observeUnit(
       { id: "sync-preflight", label: `${scopeLabel} sync plan` },
       prepareWorkspaceRead(
-        "observations",
         Effect.gen(function* () {
           const desiredState = yield* DesiredStateReader;
           const evaluation = yield* desiredState.evaluate();
@@ -594,7 +591,7 @@ const prepareSyncWorkspace = (
               inputs,
             } satisfies SyncWorkspaceCandidate,
           };
-        }),
+        }), "observations",
       ),
     );
 
@@ -647,7 +644,6 @@ export const SyncWorkspace = {
   /** Local materialization evidence only; this does not resolve or apply a sync candidate. */
   assessLocalMaterialization: (selection: SyncSelection) =>
     prepareWorkspaceRead(
-      "observations",
       Effect.gen(function* () {
         const adapter = yield* StepFailureConversion;
         const graph = yield* (yield* DesiredStateReader).graph();
@@ -692,7 +688,7 @@ export const SyncWorkspace = {
             nativeLocations: step.artifact?.nativeLocations ?? [],
           })),
         };
-      }),
+      }), "observations",
     ),
   targetFailure,
   prepare: prepareSyncWorkspace,

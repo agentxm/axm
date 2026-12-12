@@ -93,14 +93,13 @@ it.effect.each(["native", "unversioned"] as const)(
             claimDefaultTargets: false,
             transition: Effect.gen(function* () {
               const fact = prepareWorkspaceRead(
-                "observations",
                 Effect.gen(function* () {
                   const port = yield* FileSystem.FileSystem;
                   return {
                     body: yield* port.readFileString(body),
                     members: [...(yield* port.readDirectory(directory))].sort(),
                   };
-                }),
+                }), "observations",
               );
               const bodyReads = () => files.filter((file) => file === body).length;
               const confirmsFile =
@@ -143,7 +142,7 @@ it.effect.each(["native", "unversioned"] as const)(
               files.length = 0;
               expect(parse.mock.calls.filter(([text]) => text === first)).toHaveLength(1);
               parse.mockClear();
-              expect(yield* prepareWorkspaceRead("documents", both)).toEqual(["@one", true]);
+              expect(yield* prepareWorkspaceRead(both, "documents")).toEqual(["@one", true]);
               expect(stats()).toEqual([1, 1]);
               const afterAdmission = yield* verifyWorkspaceRead(
                 Effect.gen(function* () {
@@ -216,7 +215,7 @@ it.effect.each(["native", "unversioned"] as const)(
           expect(
             yield* runWorkspaceTransaction({
               claimDefaultTargets: false,
-              transition: prepareWorkspaceRead("documents", both),
+              transition: prepareWorkspaceRead(both, "documents"),
               validate: () => Effect.void,
             }),
           ).toEqual(["@two", true]);
@@ -304,8 +303,7 @@ it.effect(
               }),
         };
         const digest = prepareWorkspaceRead(
-          "observations",
-          computeMaterializedTreeIntegrity(selected),
+          computeMaterializedTreeIntegrity(selected), "observations",
         );
         const read = runWorkspaceTransaction({
           claimDefaultTargets: false,

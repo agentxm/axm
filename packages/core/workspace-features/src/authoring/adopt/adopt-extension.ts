@@ -452,11 +452,10 @@ const prepareAdoptExtension: (
               projected: enabled,
             }),
           preflight: prepareWorkspaceRead(
-            "observations",
             Effect.gen(function* () {
               yield* nativePreflight();
               yield* inPlaceRefusals();
-            }),
+            }), "observations",
           ),
           scaffold: Effect.void,
         }
@@ -474,7 +473,6 @@ const prepareAdoptExtension: (
               projected: enabled,
             }),
           preflight: prepareWorkspaceRead(
-            "observations",
             Effect.gen(function* () {
               yield* nativePreflight();
               yield* createOnly;
@@ -489,7 +487,7 @@ const prepareAdoptExtension: (
                 scope: location.scope,
                 staticPackage: { owner: parsed.owner, name, root: sourceDir },
               });
-            }),
+            }), "observations",
           ).pipe(Effect.asVoid),
           scaffold: moveWorkspaceDirectory(sourceDir, targetDir).pipe(
             Effect.mapError((cause) =>

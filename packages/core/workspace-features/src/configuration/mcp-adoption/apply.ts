@@ -306,7 +306,6 @@ const adoptNativeMcpEntry = (
 > =>
   Effect.gen(function* () {
     const ready = yield* prepareWorkspaceRead(
-      "observations",
       Effect.gen(function* () {
         const raw = yield* readNativeMcpConfig(adoption.filePath).pipe(
           Effect.mapError(readFailureToConfigurationFailed),
@@ -350,7 +349,7 @@ const adoptNativeMcpEntry = (
           preserveMcpSemantics: true,
         }).pipe(Effect.mapError(nativeFailureToConfigurationFailed));
         return write;
-      }),
+      }), "observations",
     );
     const result = yield* writeAgentMcpConfig(ready).pipe(
       Effect.mapError(nativeFailureToConfigurationFailed),
@@ -576,7 +575,6 @@ export const applyMcpAdoption = (
       ).sort(),
       transition: Effect.gen(function* () {
         const { agentIds, originals, covered } = yield* prepareWorkspaceRead(
-          "observations",
           Effect.gen(function* () {
             // Claims protect the locations admitted with the candidate; a later alias
             // or membership change must never expand that set while applying.
@@ -598,7 +596,7 @@ export const applyMcpAdoption = (
                 ),
             );
             return { agentIds, originals, covered: current.covered };
-          }),
+          }), "observations",
         );
         const locations: Array<NativeLocationOutcome> = [];
         for (const candidate of candidates) {

@@ -6,6 +6,7 @@ import type * as Path from "effect/Path";
 import type { ContentReadPolicy } from "./verified-file-reads.js";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Function from "effect/Function";
 
 export type WorkspaceReadMode = "documents" | "observations";
 /** A publication opens an independent observation on its live source for selection and assembly. */
@@ -101,32 +102,47 @@ export class WorkspaceOperations extends Context.Service<
   "@agentxm/workspace-kernel/workspace-state/workspace/workspace-operations/WorkspaceOperations",
 ) {}
 
+/** Join the current observation phase or open one for the query, preserving its error channel. */
 export const workspaceQuery = <A, E, R>(program: Effect.Effect<A, E, R>) =>
   Effect.flatMap(WorkspaceOperations, (operations) => operations.query(program));
 
-type ReadOperationWithExecutor = <A, E, R>(
-  body: Effect.Effect<A, E, R>,
-) => Effect.Effect<A, E, WorkspaceOperations | Exclude<R, WorkspaceReads>>;
+/**
+ * Supply the workspace read phase while preparing a decision. The caller owns the
+ * resource scope and any failures from the program. Choose `documents` for settings
+ * and lockfile reads, `observations` for shared filesystem observations, or
+ * `live-source` to select publication inputs independently of the enclosing phase.
+ *
+ * @example
+ * ```ts
+ * import { prepareWorkspaceRead, WorkspaceReads } from "@agentxm/workspace-kernel/workspace-state"
+ * import * as Effect from "effect/Effect"
+ *
+ * const mode = Effect.map(WorkspaceReads, (reads) => reads.mode)
+ * const direct = prepareWorkspaceRead(mode, "documents")
+ * const piped = mode.pipe(prepareWorkspaceRead("observations"))
+ * ```
+ */
+export const prepareWorkspaceRead: {
+  (mode: WorkspacePreparation): <A, E, R>(
+    self: Effect.Effect<A, E, R>,
+  ) => Effect.Effect<A, E, WorkspaceOperations | Exclude<R, WorkspaceReads>>;
+  <A, E, R>(
+    self: Effect.Effect<A, E, R>,
+    mode: WorkspacePreparation,
+  ): Effect.Effect<A, E, WorkspaceOperations | Exclude<R, WorkspaceReads>>;
+} = Function.dual(
+  2,
+  <A, E, R>(self: Effect.Effect<A, E, R>, mode: WorkspacePreparation) =>
+    Effect.flatMap(WorkspaceOperations, (operations) => operations.prepare(mode, self)),
+);
 
-export function prepareWorkspaceRead(mode: WorkspacePreparation): ReadOperationWithExecutor;
-export function prepareWorkspaceRead<A, E, R>(
-  mode: WorkspacePreparation,
-  program: Effect.Effect<A, E, R>,
-): Effect.Effect<A, E, WorkspaceOperations | Exclude<R, WorkspaceReads>>;
-export function prepareWorkspaceRead<A, E, R>(
-  mode: WorkspacePreparation,
-  program?: Effect.Effect<A, E, R>,
-) {
-  const prepare: ReadOperationWithExecutor = (body) =>
-    Effect.flatMap(WorkspaceOperations, (operations) => operations.prepare(mode, body));
-  return program === undefined ? prepare : prepare(program);
-}
-
+/** Read independently of retained observations and propagate the verification program's failure. */
 export const verifyWorkspaceRead = <A, E, R>(program: Effect.Effect<A, E, R>) =>
   Effect.flatMap(WorkspaceOperations, (operations) =>
     operations[independentWorkspaceReads].verify(program),
   );
 
+/** Suspend observation reuse while the supplied program acts on live state. */
 export const withLiveWorkspaceObservations = <A, E, R>(program: Effect.Effect<A, E, R>) =>
   Effect.flatMap(WorkspaceOperations, (operations) =>
     operations[independentWorkspaceReads].live(program),

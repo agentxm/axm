@@ -119,7 +119,7 @@ export const executionExposureRisks = Effect.fn("executionExposureRisks")(functi
   if (!requiresExecutionReview(plan)) return [];
   // Candidate preparation fingerprints the materials independently before and
   // after review. All decisions within the review read one freshly selected source.
-  return yield* prepareWorkspaceRead("live-source", reviewExposure(plan));
+  return yield* prepareWorkspaceRead(reviewExposure(plan), "live-source");
 });
 
 const observeVerifiedTargets = makeWorkspaceObservation<ReadonlyArray<string>, never>();

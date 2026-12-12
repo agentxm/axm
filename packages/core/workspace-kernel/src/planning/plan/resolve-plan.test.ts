@@ -1237,14 +1237,13 @@ describe("previewOrApply", () => {
         });
         yield* Effect.gen(function* () {
           const candidate = yield* prepareWorkspaceRead(
-            "observations",
             Effect.gen(function* () {
               const inputs = yield* FileSystem.FileSystem;
               const selected = yield* inputs.readFileString(material);
               if (editAt === "before sealing")
                 yield* fs.writeFileString(material, "changed before seal");
               return yield* prepareExecutionCandidate(planFrom(selected));
-            }),
+            }), "observations",
           );
           const result = yield* resolveExecutionCandidate(
             candidate,

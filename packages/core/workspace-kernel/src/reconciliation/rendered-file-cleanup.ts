@@ -451,7 +451,7 @@ export const reconcileAgentOutputs = (
     const observation = observeCleanup(args);
     const { authorizedArgs, before, candidates, retainedLocations, preview, artifactBefore } =
       yield* args.dryRun === true
-        ? prepareWorkspaceRead("observations", observation)
+        ? prepareWorkspaceRead(observation, "observations")
         : verifyWorkspaceRead(observation).pipe(Effect.withSpan("Sync.authorizeCleanup"));
     if (args.dryRun === true || candidates.length === 0) return preview;
     const fs = yield* FileSystem.FileSystem;

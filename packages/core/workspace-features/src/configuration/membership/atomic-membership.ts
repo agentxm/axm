@@ -190,7 +190,6 @@ export const makeAtomicMembershipSteps = <Requirements, Output>(
       transition: Effect.gen(function* () {
         const settings = yield* SettingsReader;
         const { required, retained } = yield* prepareWorkspaceRead(
-          "observations",
           Effect.gen(function* () {
             const required = yield* Effect.gen(function* () {
               const configured = yield* settings.configuredAgents;
@@ -227,7 +226,7 @@ export const makeAtomicMembershipSteps = <Requirements, Output>(
               ),
             );
             return { required, retained };
-          }),
+          }), "observations",
         );
         const results: Array<JobStepResult<Output>> = [];
         for (const [index, step] of executable.entries()) {

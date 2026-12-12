@@ -67,7 +67,7 @@ it.effect(
         expect(recorder.contentReads(selected)).toBe(1);
         expect(data.read("source.md")).toBe("selected");
       });
-      yield* prepareWorkspaceRead("observations", check).pipe(
+      yield* prepareWorkspaceRead(check, "observations").pipe(
         Effect.provide(
           Layer.provideMerge(
             recordingAuthoringWorkspaceLayer(data),
@@ -133,7 +133,7 @@ it.effect(
           }),
         );
       });
-      yield* prepareWorkspaceRead("observations", operation).pipe(
+      yield* prepareWorkspaceRead(operation, "observations").pipe(
         Effect.provide(recordingAuthoringWorkspaceLayer(data, host)),
       );
     }),

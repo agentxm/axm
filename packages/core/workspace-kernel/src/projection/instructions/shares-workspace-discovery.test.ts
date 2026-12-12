@@ -126,8 +126,7 @@ it.effect(
         yield* workspaceQuery(inspect("claude-code", false)).pipe(Effect.provide(state));
         expect(counts()).toEqual({ walks: 4, probes: 3 });
         yield* prepareWorkspaceRead(
-          "documents",
-          Effect.all([inspect("claude-code"), inspect("codex")]),
+          Effect.all([inspect("claude-code"), inspect("codex")]), "documents",
         ).pipe(Effect.provide(state));
         expect(counts()).toEqual({ walks: 6, probes: 5 });
 

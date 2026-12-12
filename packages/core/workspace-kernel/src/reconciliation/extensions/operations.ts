@@ -475,7 +475,6 @@ const runInstallOperation = Effect.fnUntraced(
     // transaction, whose readers and writers observe the workspace afresh.
     const { priorGraph, satisfied, priorAuthority, installedBefore, unchangedPresentation } =
       yield* prepareWorkspaceRead(
-        "observations",
         Effect.gen(function* () {
           // The desired-state graph is the one authority for what the workspace
           // already holds for this target.
@@ -522,7 +521,7 @@ const runInstallOperation = Effect.fnUntraced(
               ? yield* args.buildArtifact({ change: "unchanged", materialization: Option.none() })
               : undefined;
           return { priorGraph, satisfied, priorAuthority, installedBefore, unchangedPresentation };
-        }),
+        }), "observations",
       );
     if (Option.isSome(satisfied)) {
       const presentation = unchangedPresentation;
@@ -869,7 +868,6 @@ export const buildAuthoredExtensionStep = <
         target.type === "hook" || target.type === "rule" || target.type === "knowledge";
       const { installedBefore, nativeInsertionEligible, priorAuthority } =
         yield* prepareWorkspaceRead(
-          "observations",
           Effect.gen(function* () {
             if (args.allowConfiguredSourceTransition !== true) yield* manager.listMaterializable();
             const installedBefore = yield* manager.isInstalled({ target });
@@ -883,14 +881,14 @@ export const buildAuthoredExtensionStep = <
                 ? yield* captureAgentOutputAuthority()
                 : undefined;
             return { installedBefore, nativeInsertionEligible, priorAuthority };
-          }),
+          }), "observations",
         );
       const inspectPublishedSource =
         manager.publishedPackageReadOnly === true &&
         args.enabled !== false &&
         args.materializeInstall === undefined;
       const acquire = Effect.gen(function* () {
-        const ref = yield* prepareWorkspaceRead("observations", args.readDeclaredPackage);
+        const ref = yield* prepareWorkspaceRead(args.readDeclaredPackage, "observations");
         if (
           ref.refType !== "workspace" ||
           ref.location !== args.location ||
@@ -925,7 +923,7 @@ export const buildAuthoredExtensionStep = <
       });
       const settlePublished = Effect.gen(function* () {
         const { ref, materialization } = yield* inspectPublishedSource
-          ? prepareWorkspaceRead("observations", acquire)
+          ? prepareWorkspaceRead(acquire, "observations")
           : acquire;
         const resolution = yield* manager.acceptedResolution({ ref, materialization });
         yield* recordMaterialization({ ref, name: target.name, resolution });
@@ -1304,7 +1302,6 @@ const runUninstallOperation = Effect.fnUntraced(
         unlocated,
         withdraw,
       } = yield* prepareWorkspaceRead(
-        "observations",
         Effect.gen(function* () {
           const priorAuthority =
             args.target.type === "hook" ||
@@ -1406,7 +1403,7 @@ const runUninstallOperation = Effect.fnUntraced(
             unlocated,
             withdraw,
           };
-        }),
+        }), "observations",
       );
       const applyProjections = () =>
         applyManagerProjectionPlans(

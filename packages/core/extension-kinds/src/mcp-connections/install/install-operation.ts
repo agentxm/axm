@@ -252,7 +252,6 @@ export const installMcpServer: (
     const strictAgentSync = Option.getOrElse(op.args.strictAgentSync ?? Option.none(), () => false);
     const requestedIdentity = yield* requestedMcpSourceIdentity(ref);
     const { desiredGraph, acceptedEntry } = yield* prepareWorkspaceRead(
-      "documents",
       Effect.gen(function* () {
         const desiredGraph = yield* desiredStateReader.graph();
         const acceptedEntry =
@@ -260,7 +259,7 @@ export const installMcpServer: (
             ? yield* lockfile.entry("mcp-server", McpSourceKey.encode(requestedIdentity))
             : Option.none<McpServerLockEntry>();
         return { desiredGraph, acceptedEntry };
-      }),
+      }), "documents",
     );
     const firstDeclaration =
       desiredReachability(desiredGraph, { type: "mcp-server", name: localName }).decision ===
@@ -422,7 +421,6 @@ export const installMcpServer: (
             });
     yield* writeEffect;
     const placement = yield* prepareWorkspaceRead(
-      "documents",
       Effect.gen(function* () {
         const declaredEntries = yield* settings.entries("mcp-server");
         const entries = projectionNames.flatMap((name) => {
@@ -443,7 +441,7 @@ export const installMcpServer: (
         }
         const configuredAgentIds = (yield* repository.getConfiguredAgents()).map(({ id }) => id);
         return { entries, unknownConfiguredAgentIds, configuredAgentIds };
-      }),
+      }), "documents",
     );
     const agentSyncSummaries =
       placement === undefined

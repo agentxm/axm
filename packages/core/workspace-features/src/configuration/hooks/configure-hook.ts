@@ -116,7 +116,6 @@ export const prepareConfigureHook = Effect.fn("Hook.prepareConfiguration")(funct
   const run = runWorkspaceTransaction({
     transition: Effect.gen(function* () {
       const plans = yield* prepareWorkspaceRead(
-        "observations",
         Effect.gen(function* () {
           const currentCanonical = yield* Effect.gen(function* () {
             const selected = yield* usableAcceptedCanonicalObservation({
@@ -144,7 +143,7 @@ export const prepareConfigureHook = Effect.fn("Hook.prepareConfiguration")(funct
                 Effect.succeed(observed.plans),
               )
             : [];
-        }),
+        }), "observations",
       );
       yield* writer.setEntry("hook", request.name, next);
       yield* applyProjectionPlans(plans);

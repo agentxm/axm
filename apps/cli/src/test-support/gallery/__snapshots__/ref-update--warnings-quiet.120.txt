@@ -1,4 +1,4 @@
- ✔   Updated 4 extensions          27 already current, 3 not selected
+ ✔   Updated 4 extensions          27 unchanged, 3 not selected
 
  ▲   4 deprecated extensions
      use @acme/skills/review, axm migrate @acme/skills/audit --preview

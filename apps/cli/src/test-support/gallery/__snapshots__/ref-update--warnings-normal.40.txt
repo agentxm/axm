@@ -1,5 +1,5 @@
 Updated 4 extensions
-  27 already current, 3 not selected
+  27 unchanged, 3 not selected
 
  ~   @acme/knowledge/development
      2.3.0 to 2.4.0, updated

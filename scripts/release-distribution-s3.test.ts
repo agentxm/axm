@@ -1,3 +1,5 @@
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
 import { Readable } from "node:stream";
 import { describe, expect, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -47,6 +49,37 @@ describe("R2 release transport", () => {
         expect(requests[1]?.headers["cache-control"]).toBe("no-store");
       }),
     ),
+  );
+
+  it.effect("closes an unread body when the object lacks an ETag", () =>
+    Effect.gen(function* () {
+      const body = new Readable({ read() {} });
+      const store = yield* makeReleaseStorage(provider, {
+        handle: async () => ({ response: { statusCode: 200, headers: {}, body } }),
+      });
+      expect((yield* Effect.flip(store.read("latest.txt"))).detail).toBe(
+        "S3 transport or response failure",
+      );
+      expect(body.destroyed).toBe(true);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("aborts the response stream if a read is interrupted after headers", () =>
+    Effect.gen(function* () {
+      const reading = yield* Deferred.make<void>();
+      const body = new Readable({
+        read() {
+          Deferred.doneUnsafe(reading, Effect.void);
+        },
+      });
+      const store = yield* makeReleaseStorage(provider, {
+        handle: async () => ({ response: { statusCode: 200, headers: { etag: '"v1"' }, body } }),
+      });
+      const fiber = yield* Effect.forkChild(store.read("latest.txt"));
+      yield* Deferred.await(reading);
+      yield* Fiber.interrupt(fiber);
+      expect(body.destroyed).toBe(true);
+    }).pipe(Effect.scoped),
   );
 
   it.effect(

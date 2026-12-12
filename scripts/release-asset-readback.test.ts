@@ -44,8 +44,10 @@ describe("GitHub Release asset readback", () => {
         });
         const first = yield* Effect.forkChild(read({ name: "one", size: 0 }));
         yield* Deferred.await(started);
-        const second = yield* Effect.forkChild(read({ name: "two", size: 0 }));
-        yield* Effect.yieldNow;
+        // Join the pending lookup before interrupting its first reader.
+        const second = yield* Effect.forkChild(read({ name: "two", size: 0 }), {
+          startImmediately: true,
+        });
         yield* Fiber.interrupt(first);
         yield* Deferred.succeed(finish, undefined);
         expect(yield* Fiber.join(second)).toBeNull();

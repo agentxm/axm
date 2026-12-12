@@ -1,3 +1,4 @@
+import { addAbortSignal, Readable } from "node:stream";
 import {
   GetObjectCommand,
   PutObjectCommand,
@@ -33,8 +34,8 @@ export const makeReleaseStorage = (
       });
     }
     const client = yield* Effect.acquireRelease(
-      Effect.sync(
-        () =>
+      Effect.try({
+        try: () =>
           new S3Client({
             endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
             region: "auto",
@@ -47,7 +48,12 @@ export const makeReleaseStorage = (
             requestChecksumCalculation: "WHEN_REQUIRED",
             responseChecksumValidation: "WHEN_REQUIRED",
           }),
-      ),
+        catch: () =>
+          new ReleaseStorageError({
+            operation: "configuration",
+            detail: "Cannot initialize release storage",
+          }),
+      }),
       (client) => Effect.sync(() => client.destroy()),
     );
     const boundary = <A>(operation: string, run: (signal: AbortSignal) => Promise<A>) =>
@@ -76,9 +82,17 @@ export const makeReleaseStorage = (
               new GetObjectCommand({ Bucket: config.bucket, Key: key }),
               { abortSignal: signal },
             );
-            if (object.Body === undefined || object.ETag === undefined)
+            const body = object.Body;
+            if (body === undefined) throw new Error("Missing S3 response body");
+            if (object.ETag === undefined || signal.aborted) {
+              if (body instanceof Readable) body.destroy();
+              else await body.transformToWebStream().cancel();
               throw new Error("Incomplete S3 response");
-            return { bytes: await object.Body.transformToByteArray(), etag: object.ETag };
+            }
+            // The SDK can release its abort listener once headers arrive.
+            // Keep Node's response stream tied to this read through the last byte.
+            if (body instanceof Readable) addAbortSignal(signal, body);
+            return { bytes: await body.transformToByteArray(), etag: object.ETag };
           } catch (cause) {
             if (cause instanceof S3ServiceException && cause.name === "NoSuchKey") return null;
             throw cause;

@@ -22,6 +22,7 @@
 import { collectSensitiveStrings, redactCredentialText } from "@agentxm/host-primitives";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Latch from "effect/Latch";
@@ -374,13 +375,13 @@ const publishUnitProgress = (progress: {
   );
 
 interface ThrottledProgressState {
-  readonly atMs: number;
+  readonly lastNanos: bigint | undefined;
   readonly attempt: ProgressAttempt | undefined;
 }
 
 /**
  * Time-gated progress publisher for a producer loop: at most one event per
- * `intervalMs` of wall clock, plus the final measurement when `done` reaches
+ * `intervalMs` of elapsed time, plus the final measurement when `done` reaches
  * `total`, plus the first measurement of every new attempt. Keeps continuous
  * measurements to tens of events per unit.
  */
@@ -394,22 +395,30 @@ export const makeThrottledUnitProgress = (options: {
     attempt?: ProgressAttempt | undefined,
   ) => Effect.Effect<void>
 > =>
-  Effect.map(Ref.make<ThrottledProgressState>({ atMs: -Infinity, attempt: undefined }), (last) =>
-    Effect.fnUntraced(function* (
-      done: number,
-      total?: number | undefined,
-      attempt?: ProgressAttempt | undefined,
-    ): Effect.fn.Return<void> {
-      const now = yield* Clock.currentTimeMillis;
-      const previous = yield* Ref.get(last);
-      const final = total !== undefined && done >= total;
-      // A new attempt is a discrete transition, not a measurement, so it
-      // never waits out the interval that throttles continuous progress.
-      const retried = attempt?.n !== previous.attempt?.n;
-      if (!final && !retried && now - previous.atMs < (options.intervalMs ?? 100)) return;
-      yield* Ref.set(last, { atMs: now, attempt });
-      yield* publishUnitProgress({ done, unit: options.unit, total, attempt });
-    }),
+  Effect.map(
+    Ref.make<ThrottledProgressState>({ lastNanos: undefined, attempt: undefined }),
+    (last) =>
+      Effect.fnUntraced(function* (
+        done: number,
+        total?: number | undefined,
+        attempt?: ProgressAttempt | undefined,
+      ): Effect.fn.Return<void> {
+        const now = yield* Clock.monotonicTimeNanos;
+        const publish = yield* Ref.modify(last, (previous) => {
+          // A retry and a final measurement are discrete transitions, even inside the interval.
+          const final = total !== undefined && done >= total;
+          if (
+            !final &&
+            attempt?.n === previous.attempt?.n &&
+            previous.lastNanos !== undefined &&
+            Duration.toMillis(Duration.nanos(now - previous.lastNanos)) <
+              (options.intervalMs ?? 100)
+          )
+            return [false, previous];
+          return [true, { lastNanos: now, attempt }];
+        });
+        if (publish) yield* publishUnitProgress({ done, unit: options.unit, total, attempt });
+      }),
   );
 
 export interface ObservedUnit<A = never> {

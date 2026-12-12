@@ -80,7 +80,7 @@ describe("operation lifecycle events", () => {
       expect(observed[0]).toMatchObject({ _tag: "OperationSettled", outcome: "completed" });
     }).pipe(Effect.scoped),
   );
-  it.effect("throttles continuous progress at the producer", () =>
+  it.effect("throttles continuous progress by elapsed time, even if the wall clock regresses", () =>
     Effect.gen(function* () {
       const lifecycle = yield* makeOperationLifecycle({ name: "Install", mode: "apply" });
       const observed: Array<OperationEvent> = [];
@@ -89,19 +89,25 @@ describe("operation lifecycle events", () => {
         { id: "archive", label: "archive" },
         Effect.gen(function* () {
           const report = yield* makeThrottledUnitProgress({ unit: "bytes", intervalMs: 100 });
-          for (let done = 0; done <= 1_000; done += 10) {
-            yield* report(done, 1_000);
-            yield* TestClock.adjust(1);
-          }
+          yield* TestClock.setTime(1_000);
+          yield* report(0, 1_000);
+          yield* TestClock.setTime(0);
+          yield* TestClock.adjust(99);
+          yield* report(499, 1_000);
+          yield* TestClock.adjust(1);
+          yield* report(500, 1_000);
+          yield* report(1_000, 1_000);
         }),
       ).pipe(Effect.provideService(OperationLifecycle, lifecycle));
       yield* lifecycle.settle("applied");
       yield* lifecycle.drained.await;
 
       const progress = observed.filter((event) => event._tag === "UnitProgress");
-      expect(progress.length).toBeGreaterThanOrEqual(2);
-      expect(progress.length).toBeLessThanOrEqual(12);
-      expect(progress.at(-1)).toMatchObject({ unitId: "archive", done: 1_000, total: 1_000 });
+      expect(progress).toMatchObject([
+        { unitId: "archive", done: 0, total: 1_000, atMs: 1_000 },
+        { unitId: "archive", done: 500, total: 1_000, atMs: 100 },
+        { unitId: "archive", done: 1_000, total: 1_000, atMs: 100 },
+      ]);
     }).pipe(Effect.scoped),
   );
 });

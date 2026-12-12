@@ -125,17 +125,18 @@ const program = Effect.scoped(
               if (snapshot.path === AXM_SKILL_GENERATED_PATH) continue;
               const stamped = yield* releaseValidation("Stamp preview source", () =>
                 snapshot.path === AXM_SKILL_DOCUMENT_PATH
-                  ? stampBootstrapSkillDocument(snapshot.original, version)
+                  ? stampBootstrapSkillDocument(snapshot.text(), version)
                   : internalManifestPaths.includes(snapshot.path)
-                    ? stampBootstrapCohortReferences(snapshot.original, version, cohortPackages)
+                    ? stampBootstrapCohortReferences(snapshot.text(), version, cohortPackages)
                     : stampBootstrapManifest(
-                        snapshot.original,
+                        snapshot.text(),
                         snapshot.path,
                         version,
                         cohortPackages,
                       ),
               );
-              yield* fs.writeFileString(snapshot.path, stamped);
+              // Finish each small write before an interruption can start restoring the originals.
+              yield* Effect.uninterruptible(fs.writeFileString(snapshot.path, stamped));
             }
             yield* runReleaseCommand(
               "pnpm",

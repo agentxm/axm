@@ -12,9 +12,8 @@ import {
 import { instructionReadinessDetail } from "@agentxm/workspace-kernel/projection";
 import { instructionReadiness } from "./instruction-readiness.js";
 import {
-  acceptedLockedCanonicalPath,
+  acceptedLockedPackage,
   verifyPackageRemoval,
-  LockfileReader,
   acceptedLockedResolutionRef,
   DesiredStateReader,
   freezeWorkspaceValue,
@@ -170,22 +169,19 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
                     detail: `Accepted path for ${ref.name} could not be read`,
                     cause,
                   });
-                const prior = yield* acceptedLockedCanonicalPath(target).pipe(
+                const prior = yield* acceptedLockedPackage(target).pipe(
                   Effect.mapError(unreadable),
                 );
                 if (Option.isNone(prior)) continue;
-                canonicalPaths.push(prior.value);
+                canonicalPaths.push(prior.value.path);
                 if (
                   !acquisitionRefs.some(
                     (candidate) => candidate.type === ref.type && candidate.name === ref.name,
                   )
                 )
                   continue;
-                const row = yield* (yield* LockfileReader)
-                  .acceptedEntry(target.type, target.name)
-                  .pipe(Effect.mapError(unreadable));
                 const verified = yield* Effect.result(
-                  verifyPackageRemoval(prior.value, Option.getOrUndefined(row)),
+                  verifyPackageRemoval(prior.value.path, prior.value.entry),
                 );
                 if (Result.isFailure(verified)) {
                   return {

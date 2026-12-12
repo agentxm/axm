@@ -1,4 +1,3 @@
-// @effect-diagnostics unstableApiUsage:off — Stdio.layerTest records both channels independently.
 import * as textFormat from "../../screen/paint-text.js";
 import * as Stdio from "effect/Stdio";
 import { outputSink, type OutputWriteFailed } from "../../screen/streams.js";

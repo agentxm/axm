@@ -1,4 +1,3 @@
-import * as Effect from "effect/Effect";
 import { describe, expect, it } from "@effect/vitest";
 
 import { collectCommandAliases } from "./test-support/command-tree-test-helpers.js";
@@ -31,10 +30,7 @@ export const specification = defineSpecification({
 });
 
 describe("Command alias routes", () => {
-  it.effect("no registered command carries an alias route before launch", () =>
-    Effect.gen(function* () {
-      const aliases = yield* collectCommandAliases();
-      expect(aliases).toEqual(new Map());
-    }),
-  );
+  it("no registered command carries an alias route before launch", () => {
+    expect(collectCommandAliases()).toEqual(new Map());
+  });
 });

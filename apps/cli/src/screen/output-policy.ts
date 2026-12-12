@@ -1,4 +1,3 @@
-// @effect-diagnostics unstableApiUsage:off — Use the same capability detection as Effect CLI help.
 import { axmBooleanEnabled, ciEnabled, envOption } from "@agentxm/host-primitives";
 import { TerminalCapabilities } from "effect/cli";
 import * as Effect from "effect/Effect";

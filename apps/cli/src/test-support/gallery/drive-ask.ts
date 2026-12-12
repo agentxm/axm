@@ -1,4 +1,3 @@
-// @effect-diagnostics unstableApiUsage:off — TestTerminal scripts the pinned Effect prompts.
 import * as Effect from "effect/Effect";
 import { Prompt } from "effect/cli";
 import * as Terminal from "effect/Terminal";

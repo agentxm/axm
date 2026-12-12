@@ -1,4 +1,3 @@
-// @effect-diagnostics unstableApiUsage:off — The CLI uses the pinned Effect Stdio and Terminal services.
 import * as textFormat from "./paint-text.js";
 import { withWork } from "@agentxm/host-primitives/work-observation";
 import * as Stdio from "effect/Stdio";

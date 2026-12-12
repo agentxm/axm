@@ -1,4 +1,3 @@
-// @effect-diagnostics unstableApiUsage:off — Substituting the standard output sink tests failed delivery.
 import * as Stdio from "effect/Stdio";
 import { outputSink } from "../../screen/streams.js";
 import { describe, expect, it } from "@effect/vitest";

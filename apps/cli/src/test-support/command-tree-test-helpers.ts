@@ -1,4 +1,3 @@
-// @effect-diagnostics anyUnknownInErrorContext:off — test-only command traversal preserves foreign parser errors for assertions
 /**
  * Command-tree introspection helpers built on the real CLI parser.
  *
@@ -26,9 +25,7 @@ export type HelpFiles = Map<string, HelpDoc>;
 export const formatCommandPath = (path: ReadonlyArray<string>): string =>
   path.length === 0 ? "axm" : `axm ${path.join(" ")}`;
 
-export const captureHelpDocForArgs = (
-  args: ReadonlyArray<string>,
-): Effect.Effect<HelpDoc, unknown, never> =>
+export const captureHelpDocForArgs = (args: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const files: Array<HelpDoc> = [];
     const renderer = makeTestScreen();
@@ -56,25 +53,18 @@ export const captureHelpDocForArgs = (
     return doc;
   });
 
-export const captureHelpDoc = (
-  path: ReadonlyArray<string>,
-): Effect.Effect<HelpDoc, unknown, never> => captureHelpDocForArgs([...path, "--help"]);
+export const captureHelpDoc = (path: ReadonlyArray<string>) =>
+  captureHelpDocForArgs([...path, "--help"]);
 
 export const collectHelpFiles = (
   path: ReadonlyArray<string> = [],
-): Effect.Effect<HelpFiles, unknown, never> =>
+): Effect.Effect<HelpFiles, Effect.Error<ReturnType<typeof captureHelpDoc>>> =>
   Effect.gen(function* () {
     const doc = yield* captureHelpDoc(path);
     const childPaths = (doc.subcommands ?? []).flatMap((group) =>
       group.commands.map((subcommand) => [...path, subcommand.name]),
     );
-    const childEntries: ReadonlyArray<HelpFiles> = yield* Effect.forEach(
-      childPaths,
-      collectHelpFiles,
-      {
-        concurrency: "unbounded",
-      },
-    );
+    const childEntries = yield* Effect.forEach(childPaths, collectHelpFiles);
 
     return new Map([
       [formatCommandPath(path), doc] as const,
@@ -83,7 +73,7 @@ export const collectHelpFiles = (
   });
 
 /** Every command path the CLI registers, formatted as `axm <path>`. */
-export const collectCommandPaths = (): Effect.Effect<ReadonlySet<string>, unknown, never> =>
+export const collectCommandPaths = () =>
   collectHelpFiles().pipe(Effect.map((files) => new Set(files.keys())));
 
 /**
@@ -93,11 +83,7 @@ export const collectCommandPaths = (): Effect.Effect<ReadonlySet<string>, unknow
  * independent child documents, so alias coverage is derived after the
  * canonical tree walk.
  */
-export const collectCommandAliases = (): Effect.Effect<
-  ReadonlyMap<string, string>,
-  unknown,
-  never
-> => {
+export const collectCommandAliases = (): ReadonlyMap<string, string> => {
   const aliases = new Map<string, string>();
 
   const walk = (
@@ -122,5 +108,5 @@ export const collectCommandAliases = (): Effect.Effect<
   };
 
   walk(rootCommand, [], [[]]);
-  return Effect.succeed(aliases);
+  return aliases;
 };

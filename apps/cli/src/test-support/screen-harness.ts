@@ -1,4 +1,3 @@
-// @effect-diagnostics unstableApiUsage:off — Stdio.layerTest records both channels independently.
 import * as ConfigProvider from "effect/ConfigProvider";
 import { terminalPolicy } from "../screen/output-policy.js";
 import * as Stdio from "effect/Stdio";
@@ -95,7 +94,7 @@ export const humanScreenLayer = (
         terminalPolicy.pipe(
           Effect.provideService(
             ConfigProvider.ConfigProvider,
-            ConfigProvider.fromEnv({ env: options?.env ?? {}, preserveEmptyStrings: true }),
+            ConfigProvider.fromEnvRecord(options?.env ?? {}, { preserveEmptyStrings: true }),
           ),
         ),
         (policy) => outputState({ ...policy, quiet: options?.quiet === true }),

@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off — the native output boundary is exercised against Node Writable semantics
 import { Writable } from "node:stream";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

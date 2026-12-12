@@ -1,4 +1,3 @@
-// @effect-diagnostics unstableApiUsage:off — Stdio.layerTest records both channels independently.
 import * as Stdio from "effect/Stdio";
 import { outputSink } from "../screen/streams.js";
 import {

@@ -1,4 +1,3 @@
-// @effect-diagnostics unstableApiUsage:off — The pinned Stdio service provides both production and test sinks.
 import { withWork, annotateWork } from "@agentxm/host-primitives/work-observation";
 import * as Effect from "effect/Effect";
 import * as Data from "effect/Data";

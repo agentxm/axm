@@ -1,6 +1,5 @@
 import { NetworkDisabled } from "@agentxm/host-primitives";
 import { TerminalDiagnostics } from "../cli-runtime/terminal-diagnostics.js";
-// @effect-diagnostics anyUnknownInErrorContext:off — telemetry is a best-effort boundary over generated opaque transport failures
 import type { InstalledSkill } from "@agentxm/workspace-features/lifecycle";
 import { type CallerAgent } from "./caller-agent.js";
 import { makeSkillInstallEligibility } from "./skill-install.js";
@@ -60,7 +59,7 @@ export interface TelemetryClientOptions {
    */
   readonly previewFormat?: TelemetryPreviewFormat;
   /** Where preview lines go. Defaults to one line on stderr; a failed write is dropped. */
-  readonly diagnostic?: (line: string) => Effect.Effect<void, unknown>;
+  readonly diagnostic?: typeof writeDiagnosticLine;
   /**
    * Deliver even while the repository's own test run is executing. Delivery
    * is suppressed under Vitest so no test reaches the telemetry service; a
@@ -153,7 +152,7 @@ const startReporter = (
       }),
     );
 
-    const own = <R>(work: Effect.Effect<unknown, unknown, R>) =>
+    const own = <A, E, R>(work: Effect.Effect<A, E, R>) =>
       Effect.gen(function* () {
         if (!(yield* Ref.get(intakeOpen))) return;
         yield* FiberSet.run(pending, work.pipe(Effect.catchCause(() => Effect.void)));
@@ -184,11 +183,7 @@ const startReporter = (
 
     // A send runs with the context of the caller that started it, so a
     // preview takes the framing of the command runtime it was written in.
-    const deliver = (
-      route: TelemetryRoute,
-      encoded: unknown,
-      send: Effect.Effect<unknown, unknown>,
-    ): Effect.Effect<unknown, unknown> =>
+    const deliver = <A, E>(route: TelemetryRoute, encoded: unknown, send: Effect.Effect<A, E>) =>
       options.preview === true
         ? Effect.flatMap(Effect.serviceOption(TelemetryPreviewFraming), (framing) =>
             diagnostic(

@@ -1,6 +1,5 @@
 import * as textFormat from "./paint-text.js";
 import { ask, checkDelivery, waitForHandoff, writeNote } from "./index.js";
-// @effect-diagnostics unstableApiUsage:off — TestTerminal scripts the pinned Effect prompts.
 import { describe, expect, it } from "@effect/vitest";
 import { Prompt } from "effect/cli";
 import * as TestClock from "effect/testing/TestClock";

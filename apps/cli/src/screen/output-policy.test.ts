@@ -1,4 +1,3 @@
-// @effect-diagnostics unstableApiUsage:off — Exercise the pinned Stdio test layer.
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Stdio from "effect/Stdio";
@@ -17,7 +16,7 @@ describe("terminal capabilities", () => {
       const policy = yield* terminalPolicy.pipe(
         Effect.provideService(
           ConfigProvider.ConfigProvider,
-          ConfigProvider.fromEnv({ env, preserveEmptyStrings: true }),
+          ConfigProvider.fromEnvRecord(env, { preserveEmptyStrings: true }),
         ),
       );
       expect(policy.colors).toEqual({ stdout: false, stderr: color });

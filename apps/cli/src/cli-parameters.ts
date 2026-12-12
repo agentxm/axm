@@ -1,4 +1,3 @@
-// @effect-diagnostics unstableApiUsage:off — CommandSpec is verified against every shipped command and the published reference.
 /** Shared parser-derived parameter records for human help, machine help, and reference generation. */
 import * as Context from "effect/Context";
 import * as Option from "effect/Option";

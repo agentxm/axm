@@ -1,6 +1,5 @@
 import { NetworkDisabled } from "@agentxm/host-primitives";
 import { offlineFromArgv } from "./offline.js";
-// @effect-diagnostics anyUnknownInErrorContext:off — the sanctioned process entry accepts and renders unknown defects
 import * as Effect from "effect/Effect";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
@@ -18,8 +17,8 @@ import { appErrorCodeForExit } from "../app-error/index.js";
  * Run one CLI invocation. Runtime output is owned by Output; this process
  * adapter only selects the fallback Output used when bootstrap itself fails.
  */
-export const runCliMain = async (
-  execute: (args: ReadonlyArray<string>) => Effect.Effect<unknown, unknown, never>,
+export const runCliMain = async <A, E>(
+  execute: (args: ReadonlyArray<string>) => Effect.Effect<A, E>,
   options?: {
     readonly args?: ReadonlyArray<string> | undefined;
     readonly traceCommandRoutes?: ReadonlyArray<string>;

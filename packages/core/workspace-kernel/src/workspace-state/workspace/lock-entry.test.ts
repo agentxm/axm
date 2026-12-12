@@ -5,14 +5,48 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { SkillLockEntrySchema } from "../desired/lockfile/schema.js";
-import type { SourceHostConfig } from "../desired/settings/schema.js";
+import {
+  gitSourceLockFields,
+  portableGitSourceLockFields,
+  SkillLockEntrySchema,
+  type SourceHostConfig,
+} from "../index.js";
+import { extensionName, handle, TEST_TREE_INTEGRITY } from "../testing.js";
 import { lockEntryToRef, lockEntryMatchesSourceLocator } from "./lock-entry.js";
 import { LockEntryEndpointConflict } from "./errors.js";
 
 const treeIntegrity = `sha256-tree-v2:${"0".repeat(64)}`;
 
 describe("lock entry source authority", () => {
+  it("keeps the selected package path and Git object identities distinct on portable and owned sources", () => {
+    const source = {
+      type: "git",
+      url: new URL("https://example.test/extensions.git"),
+      ref: Option.some("main"),
+      subPath: Option.some("skills"),
+    } as const;
+    const selection = {
+      source,
+      name: extensionName("review"),
+      selectedPath: Option.some("skills/review"),
+      commit: "1".repeat(40),
+      tree: "2".repeat(40),
+      treeIntegrity: TEST_TREE_INTEGRITY,
+    };
+    const portable = portableGitSourceLockFields(selection);
+    expect(portable.identity).toEqual({ name: "review" });
+    expect(portable.source.path).toBe("skills/review");
+    expect(portable.resolved).toEqual({ commit: "1".repeat(40), tree: "2".repeat(40) });
+    const owned = gitSourceLockFields({
+      ...selection,
+      owner: handle("@acme"),
+      selectedPath: Option.none(),
+    });
+    expect(owned.identity).toEqual({ owner: "@acme", name: "review" });
+    expect(owned.source.path).toBe("skills");
+    expect(owned.treeIntegrity).toBe(TEST_TREE_INTEGRITY);
+  });
+
   it.effect("blocks reconstruction after a named Registry endpoint change", () =>
     Effect.gen(function* () {
       const path = yield* Path.Path;

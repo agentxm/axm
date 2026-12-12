@@ -14,7 +14,6 @@
  * @packageDocumentation
  */
 
-import { withoutLocalGitEnvironment } from "@agentxm/host-primitives";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -156,10 +155,3 @@ export const SourceHostProvidersTest = (
     origin: (source) => source.type,
     ...overrides,
   });
-
-/**
- * A copy of the host environment without the Git variables that redirect a
- * repository, so a test's Git commands act on the temporary repository they
- * name even when the suite itself runs inside a Git hook or worktree.
- */
-export const isolatedGitEnv = withoutLocalGitEnvironment;

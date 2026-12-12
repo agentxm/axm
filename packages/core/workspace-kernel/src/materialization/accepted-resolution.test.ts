@@ -6,7 +6,7 @@ import { SourceHashSchema } from "@agentxm/extension-model/unstable/sources/sour
 import type { GitHostedSkillRef } from "@agentxm/extension-model/unstable/extensions/refs/skill";
 import { TreeIntegritySchema } from "../workspace-state/index.js";
 import { extensionName, handle } from "../workspace-state/testing.js";
-import { acceptedResolutionFor } from "./accepted-resolution.js";
+import { acceptedResolutionFor } from "./index.js";
 
 const sourceHash = Schema.decodeUnknownSync(SourceHashSchema)("sha256-content");
 const treeIntegrity = Schema.decodeUnknownSync(TreeIntegritySchema)(

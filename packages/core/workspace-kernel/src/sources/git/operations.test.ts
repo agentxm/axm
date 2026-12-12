@@ -12,7 +12,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, beforeEach, describe, expect, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
-import { NetworkDisabled } from "@agentxm/host-primitives";
+import { NetworkDisabled, withoutLocalGitEnvironment } from "@agentxm/host-primitives";
 import {
   compareDirectoryToHead,
   getRemoteUrl,
@@ -23,7 +23,6 @@ import {
   shallowFetchCommit,
 } from "./operations.js";
 import { GitOperationFailed } from "../errors.js";
-import { isolatedGitEnv } from "../testing.js";
 
 describe("git", () => {
   let tempDir: string;
@@ -45,7 +44,7 @@ describe("git", () => {
   const createLocalRepo = async (repoPath: string, objectFormat = "sha1"): Promise<void> => {
     fs.mkdirSync(repoPath, { recursive: true });
     const { execSync } = await import("node:child_process");
-    const gitOptions = { cwd: repoPath, env: isolatedGitEnv(process.env), stdio: "pipe" } as const;
+    const gitOptions = { cwd: repoPath, env: withoutLocalGitEnvironment(process.env), stdio: "pipe" } as const;
     execSync(`git init --object-format=${objectFormat}`, gitOptions);
     execSync("git config user.email 'test@test.com'", gitOptions);
     execSync("git config user.name 'Test'", gitOptions);
@@ -64,7 +63,7 @@ describe("git", () => {
         const destination = path.join(tempDir, "destination");
         yield* Effect.promise(() => createLocalRepo(sentinel));
         yield* Effect.promise(() => createLocalRepo(source));
-        const environment = isolatedGitEnv(process.env);
+        const environment = withoutLocalGitEnvironment(process.env);
         const git = (cwd: string, ...args: string[]) =>
           execFileSync("git", args, { cwd, env: environment, encoding: "utf8" }).trim();
         git(sentinel, "worktree", "add", "--detach", linked);
@@ -125,7 +124,7 @@ if (process.env.GIT_EDITOR !== "git-editor-sentinel" || process.env.git_pager !=
         execFileSync(process.execPath, ["--input-type=module", "-e", program, operationsUrl], {
           cwd: process.cwd(),
           env: {
-            ...isolatedGitEnv(process.env),
+            ...withoutLocalGitEnvironment(process.env),
             PATH: `${binDir}${path.delimiter}${process.env["PATH"] ?? ""}`,
             HTTPS_PROXY: "proxy-sentinel",
             SSH_AUTH_SOCK: "ssh-sentinel",
@@ -193,7 +192,7 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
         execFileSync(process.execPath, ["--input-type=module", "-e", program, operationsUrl], {
           cwd: process.cwd(),
           env: {
-            ...isolatedGitEnv(process.env),
+            ...withoutLocalGitEnvironment(process.env),
             PATH: `${binDir}${path.delimiter}${process.env["PATH"] ?? ""}`,
             AXM_GIT_PROBE_PID: pidPath,
           },
@@ -225,7 +224,7 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
         expect(treeSha).toBe(
           execFileSync("git", ["rev-parse", "HEAD^{tree}"], {
             cwd: repoPath,
-            env: isolatedGitEnv(process.env),
+            env: withoutLocalGitEnvironment(process.env),
             encoding: "utf8",
           }).trim(),
         );
@@ -242,7 +241,7 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
         const git = (args: string[]) =>
           execFileSync("git", args, {
             cwd: repo,
-            env: isolatedGitEnv(process.env),
+            env: withoutLocalGitEnvironment(process.env),
             encoding: "utf8",
           }).trim();
         git(["add", "."]);
@@ -263,7 +262,7 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
         fs.symlinkSync("payload", path.join(repoPath, "selected"));
         const gitOptions = {
           cwd: repoPath,
-          env: isolatedGitEnv(process.env),
+          env: withoutLocalGitEnvironment(process.env),
           stdio: "pipe",
         } as const;
         execFileSync("git", ["add", "."], gitOptions);
@@ -302,7 +301,7 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
         const { execSync } = yield* Effect.promise(() => import("node:child_process"));
         const gitOptions = {
           cwd: source,
-          env: isolatedGitEnv(process.env),
+          env: withoutLocalGitEnvironment(process.env),
           stdio: "pipe",
         } as const;
         const recorded = execSync("git rev-parse HEAD", {
@@ -314,7 +313,7 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
         execSync("git commit -m 'Advance branch'", gitOptions);
         execSync(`git clone --bare "${source}" "${remote}"`, {
           cwd: tempDir,
-          env: isolatedGitEnv(process.env),
+          env: withoutLocalGitEnvironment(process.env),
           stdio: "pipe",
         });
         fs.mkdirSync(checkout);
@@ -334,17 +333,17 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
         const { execSync } = yield* Effect.promise(() => import("node:child_process"));
         execSync("git tag v1.0.0", {
           cwd: source,
-          env: isolatedGitEnv(process.env),
+          env: withoutLocalGitEnvironment(process.env),
           stdio: "pipe",
         });
         execSync("git tag v2.0.0", {
           cwd: source,
-          env: isolatedGitEnv(process.env),
+          env: withoutLocalGitEnvironment(process.env),
           stdio: "pipe",
         });
         execSync(`git clone --bare "${source}" "${remote}"`, {
           cwd: tempDir,
-          env: isolatedGitEnv(process.env),
+          env: withoutLocalGitEnvironment(process.env),
           stdio: "pipe",
         });
 
@@ -371,7 +370,7 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
         const { execSync } = yield* Effect.promise(() => import("node:child_process"));
         const gitOptions = {
           cwd: repoPath,
-          env: isolatedGitEnv(process.env),
+          env: withoutLocalGitEnvironment(process.env),
           stdio: "pipe",
         } as const;
         execSync("git add .", gitOptions);
@@ -415,7 +414,7 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
           fs.symlinkSync("a", path.join(repoPath, "b"));
           const options = {
             cwd: repoPath,
-            env: isolatedGitEnv(process.env),
+            env: withoutLocalGitEnvironment(process.env),
             stdio: "pipe",
           } as const;
           execFileSync("git", ["add", "."], options);
@@ -453,7 +452,7 @@ if (failure.operation !== "list-remote-refs" || !failure.detail.includes("deadli
         const { execSync } = yield* Effect.promise(() => import("node:child_process"));
         execSync("git init", {
           cwd: repoPath,
-          env: isolatedGitEnv(process.env),
+          env: withoutLocalGitEnvironment(process.env),
           stdio: "pipe",
         });
         fs.writeFileSync(path.join(repoPath, "skill.json"), "uncommitted\n");

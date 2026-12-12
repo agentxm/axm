@@ -1,3 +1,4 @@
+import * as Schema from "effect/Schema";
 import ignore from "ignore";
 
 /** Paths are source-root-relative POSIX paths, without a trailing slash. */
@@ -6,13 +7,20 @@ export interface SelectionPath {
   readonly kind: "file" | "directory" | "symlink";
 }
 
-export type SelectionRuleOrigin =
-  | { readonly kind: "gitignore"; readonly file: string; readonly line: number }
-  | { readonly kind: "manifest"; readonly field: "include" | "exclude"; readonly index: number }
-  | {
-      readonly kind: "builtin";
-      readonly rule: "git-administration" | "required-manifest" | "publication-control";
-    };
+/** Provenance of a package selection decision, also carried by publication reports. */
+export const SelectionRuleOriginSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("gitignore"), file: Schema.String, line: Schema.Number }),
+  Schema.Struct({
+    kind: Schema.Literal("manifest"),
+    field: Schema.Literals(["include", "exclude"]),
+    index: Schema.Number,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("builtin"),
+    rule: Schema.Literals(["git-administration", "required-manifest", "publication-control"]),
+  }),
+]);
+export type SelectionRuleOrigin = typeof SelectionRuleOriginSchema.Type;
 
 export interface SelectionRule {
   readonly pattern: string;

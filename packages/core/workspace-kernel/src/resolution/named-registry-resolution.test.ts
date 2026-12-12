@@ -15,7 +15,7 @@ import {
   decideNamedRegistryVersion,
   namedRegistryCandidates,
 } from "./named-registry-resolution.js";
-import { exactVersion, extensionName, handle } from "./test-helpers.js";
+import { exactVersion, extensionName, handle } from "../workspace-state/testing.js";
 
 const makeVersionEntry = (overrides?: {
   readonly version?: string;

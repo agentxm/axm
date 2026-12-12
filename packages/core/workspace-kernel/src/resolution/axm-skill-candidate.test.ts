@@ -8,7 +8,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { exactVersion, extensionName, handle } from "./test-helpers.js";
+import { exactVersion, extensionName, handle } from "../workspace-state/testing.js";
 import { makeAxmSkillCompatibilityPolicyLayer } from "@agentxm/cli-maintenance/official-skill/composition";
 import {
   validateAxmSkillCandidate,

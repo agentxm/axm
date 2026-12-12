@@ -30,7 +30,8 @@ import type {
   InstallMaterialization,
   ManagerRequirements,
 } from "../../materialization/index.js";
-import { exactVersion, extensionName, handle, recipeWorkspace } from "../test-helpers.js";
+import { exactVersion, extensionName, handle } from "../../workspace-state/testing.js";
+import { recipeWorkspace } from "../test-helpers.js";
 import { buildInstallOperation, type CallerStepFailure } from "./operations.js";
 
 let root: string;

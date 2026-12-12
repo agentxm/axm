@@ -23,11 +23,10 @@ import { RegistryTransportTest } from "@agentxm/registry-client/testing";
 
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import type { FindOptions } from "@agentxm/extension-model/unstable/sources/source-host-provider";
-import { ArtifactHttpClient } from "./index.js";
-import { handle, makeTestAxmSkillGate, makeTestWorkspaceCatalog } from "./test-helpers.js";
-import { RegistryResolutionPolicyTest } from "./testing.js";
+import { ArtifactHttpClient, SourceHostProviders } from "./index.js";
+import { handle } from "../workspace-state/testing.js";
+import { RegistryResolutionPolicyTest, AxmSkillCandidateGateTest, WorkspaceCatalogTest } from "./testing.js";
 import { SourceHostProvidersLive } from "./live.js";
-import { SourceHostProviders } from "./service.js";
 
 const defaultFindOptions: FindOptions = {
   names: [],
@@ -48,8 +47,8 @@ const runWithService = <A, E>(
   const spLayer = SourceHostProvidersLive.pipe(
     Layer.provide(
       Layer.mergeAll(
-        makeTestWorkspaceCatalog({ sources: [], workspaceRoot }),
-        makeTestAxmSkillGate(),
+        WorkspaceCatalogTest({ sources: [], workspaceRoot }),
+        AxmSkillCandidateGateTest(),
         RegistryResolutionPolicyTest,
         Layer.succeed(
           ArtifactHttpClient,

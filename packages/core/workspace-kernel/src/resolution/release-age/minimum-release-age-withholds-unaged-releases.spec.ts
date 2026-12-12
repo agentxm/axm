@@ -28,14 +28,13 @@ import type {
   VersionEntry,
 } from "@agentxm/registry-protocol/unstable/registry/schema";
 import { intersectVersionConstraints } from "@agentxm/extension-model/unstable/version-constraints";
-import { WorkspaceStateTest } from "../../workspace-state/testing.js";
+import { WorkspaceStateTest, exactVersion, extensionName, handle } from "../../workspace-state/testing.js";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { makeConfiguredReleaseAgeEvaluation } from "../configured-entry-resolution.js";
 import { decideNamedRegistryVersion } from "../named-registry-resolution.js";
 import { ReleaseAgePosture, type ReleaseAgePostureValue } from "../release-age-posture.js";
-import { exactVersion, extensionName, handle } from "../test-helpers.js";
 
 export const specification = defineSpecification({
   requirement: "source-resolution/minimum-release-age-withholds-unaged-releases",

@@ -13,7 +13,8 @@ import type {
   RegistrySkillRef,
 } from "@agentxm/extension-model/unstable/extensions/refs/skill";
 import type { SourceHostProvidersService } from "../sources/index.js";
-import { exactVersion, extensionName, handle, versionRange } from "./test-helpers.js";
+import { exactVersion, extensionName, handle } from "../workspace-state/testing.js";
+import { decodeVersionRangeSync } from "@agentxm/extension-model/unstable/version-constraints";
 import type {
   LocalPackRef,
   RegistryPackRef,
@@ -69,7 +70,7 @@ const packRef = (dependencies: Readonly<Record<string, string>>): RegistryPackRe
   pack: {
     name: extensionName("toolkit"),
     dependencies: Object.fromEntries(
-      Object.entries(dependencies).map(([fqn, constraint]) => [fqn, versionRange(constraint)]),
+      Object.entries(dependencies).map(([fqn, constraint]) => [fqn, decodeVersionRangeSync(constraint)]),
     ),
   },
   source: registrySource,
@@ -166,7 +167,7 @@ describe("Pack member resolution without Registry release dates", () => {
               type: "registry",
               url: decodeRegistryEndpointSync("https://registry.agentxm.ai"),
             },
-            versionRange: versionRange("^2.0.0"),
+            versionRange: decodeVersionRangeSync("^2.0.0"),
           },
         }),
         providers({ resolveNamedRegistry }),

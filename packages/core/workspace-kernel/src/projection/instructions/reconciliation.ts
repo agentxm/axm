@@ -287,6 +287,22 @@ type ReconcileFailure =
  * row edits are staged before the read-back. A superseded configuration's
  * aliases are removed between the gates and the transition, observed afresh
  * with the symlink capability the preflight probed.
+ *
+ * Run within an accepted-resolution batch. Unsafe targets fail before the
+ * transition. Its result is returned as `transition` and its failures propagate.
+ * Replacing a prior configuration requires a transition and workspace settings.
+ *
+ * @example
+ * ```ts
+ * import { reconcileInstructions } from "@agentxm/workspace-kernel/projection"
+ *
+ * const refresh = reconcileInstructions({
+ *   workspaceRoot: "/workspace",
+ *   scope: "project",
+ *   configuredAgents: [],
+ *   config: { fileName: "AGENTS.md", gitignoreAliases: true }
+ * })
+ * ```
  */
 export function reconcileInstructions<A, E, R>(
   args: ReconcileInstructionsArgs & {

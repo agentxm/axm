@@ -15,7 +15,6 @@ import * as Result from "effect/Result";
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
 import { NativePlatformTest } from "../../../locations/testing.js";
 import { WorkspaceFileWriteLocksLive } from "../../../settlement/live.js";
-import { WorkspaceStateTest } from "../../../workspace-state/testing.js";
 import { CurrentOperationUnit } from "../../../operations/index.js";
 import { prepareWorkspaceRead } from "../../../workspace-state/index.js";
 import { makePlanningPackageReader } from "./prepared-package.js";
@@ -51,8 +50,8 @@ import type { RegistrySource } from "@agentxm/extension-model/unstable/sources/t
 import type { AxmSkillCandidateGate } from "../../axm-skill-gate.js";
 import type { RegistryResolutionPolicy } from "../../registry-resolution-policy.js";
 import { createLocalRegistrySourceHostProvider } from "./host-provider.js";
-import { extensionName, exactVersion, handle, makeTestAxmSkillGate } from "../../test-helpers.js";
-import { RegistryResolutionPolicyTest } from "../../testing.js";
+import { extensionName, exactVersion, handle, WorkspaceStateTest } from "../../../workspace-state/testing.js";
+import { AxmSkillCandidateGateTest, RegistryResolutionPolicyTest } from "../../testing.js";
 
 const runEffect = <A, E>(
   effect: Effect.Effect<
@@ -68,7 +67,7 @@ const runEffect = <A, E>(
   effect.pipe(
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(NodeServices.layer, makeTestAxmSkillGate(), RegistryResolutionPolicyTest),
+      Layer.mergeAll(NodeServices.layer, AxmSkillCandidateGateTest(), RegistryResolutionPolicyTest),
     ),
   );
 

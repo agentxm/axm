@@ -10,8 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
-import { ArtifactHttpClient, httpArtifactDigest } from "../http-download.js";
-import { WELL_KNOWN_SCHEMA } from "../well-known-index.js";
+import { ArtifactHttpClient, httpArtifactDigest, WELL_KNOWN_SCHEMA } from "../index.js";
 import { createHttpSourceHostProvider } from "./http.js";
 
 const options = {

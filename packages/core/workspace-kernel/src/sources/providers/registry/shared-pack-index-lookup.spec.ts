@@ -16,8 +16,8 @@ import { OfflineHttpClient, RegistryClientFactoryTest } from "@agentxm/registry-
 import type { ExtensionIndex } from "@agentxm/registry-protocol/unstable/registry/schema";
 import type { RegistrySource } from "@agentxm/extension-model/unstable/sources/types";
 
-import { extensionName, exactVersion, handle, makeTestAxmSkillGate } from "../../test-helpers.js";
-import { RegistryResolutionPolicyTest } from "../../testing.js";
+import { extensionName, exactVersion, handle } from "../../../workspace-state/testing.js";
+import { AxmSkillCandidateGateTest, RegistryResolutionPolicyTest } from "../../testing.js";
 import { createRemoteRegistrySourceHostProvider } from "./host-provider.js";
 import { makeRegistryReadPhase } from "@agentxm/registry-client/testing";
 
@@ -128,7 +128,7 @@ describe("Shared Registry index for pack planning", () => {
       Effect.provide(
         Layer.mergeAll(
           Layer.provideMerge(RegistryClientFactoryTest(OfflineHttpClient), NodeServices.layer),
-          makeTestAxmSkillGate(),
+          AxmSkillCandidateGateTest(),
           RegistryResolutionPolicyTest,
         ),
       ),

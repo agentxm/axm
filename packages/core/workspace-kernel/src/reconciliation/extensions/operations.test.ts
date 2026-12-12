@@ -33,10 +33,8 @@ import { StepFailure, type ScaffoldedExtensionUnresolved } from "../../operation
 import {
   recipeWorkspace,
   type RecipeWriteFaults,
-  exactVersion,
-  extensionName,
-  handle,
 } from "../test-helpers.js";
+import { exactVersion, extensionName, handle } from "../../workspace-state/testing.js";
 import type { ExtensionManagerFailure, ManagerRequirements } from "../../materialization/index.js";
 import {
   type AuthorMaterialization,

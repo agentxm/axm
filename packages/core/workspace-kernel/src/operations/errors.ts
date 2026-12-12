@@ -48,7 +48,7 @@ export const ErrorCodeSchema = Schema.Literals(OPERATION_ERROR_CATEGORIES).annot
   description: "Error category shared by plan failures and CLI envelopes.",
 });
 
-export type ErrorCode = (typeof OPERATION_ERROR_CATEGORIES)[number];
+export type ErrorCode = typeof ErrorCodeSchema.Type;
 
 const DefaultDetailByCategory: Readonly<Record<ErrorCode, string>> = {
   auth: "Credentials were rejected, are invalid, or expired.",

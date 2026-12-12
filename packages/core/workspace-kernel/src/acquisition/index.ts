@@ -61,6 +61,7 @@ export {
   type ResolvedFileSelection,
   type SelectionDecision,
   type SelectionRule,
+  SelectionRuleOriginSchema,
   type SelectionRuleOrigin,
 } from "./file-selection.js";
 

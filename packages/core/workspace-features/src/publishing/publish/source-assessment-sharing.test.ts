@@ -16,7 +16,7 @@ import {
   type GitDirectoryComparisonService,
 } from "@agentxm/workspace-kernel/sources";
 import { GitDirectoryComparisonLive } from "@agentxm/workspace-kernel/sources/live";
-import { isolatedGitEnv } from "@agentxm/workspace-kernel/sources/testing";
+import { withoutLocalGitEnvironment } from "@agentxm/host-primitives";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
@@ -25,7 +25,7 @@ import { assessPublishSourceState } from "../source-state.js";
 import { PublishExtensions } from "../index.js";
 
 const git = (cwd: string, ...args: ReadonlyArray<string>) =>
-  execFileSync("git", args, { cwd, env: isolatedGitEnv(process.env), stdio: "pipe" });
+  execFileSync("git", args, { cwd, env: withoutLocalGitEnvironment(process.env), stdio: "pipe" });
 
 const commitAll = (cwd: string) => {
   git(cwd, "add", ".");

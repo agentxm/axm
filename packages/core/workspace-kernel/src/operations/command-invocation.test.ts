@@ -6,7 +6,7 @@ import {
   recoveryPositional,
   recoverySwitch,
   renderCommandInvocation,
-} from "./command-invocation.js";
+} from "./index.js";
 
 describe("safe invocation rendering", () => {
   it("preserves policy-neutral switches and quotes each argument", () => {

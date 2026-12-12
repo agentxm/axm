@@ -7,17 +7,40 @@ import * as Option from "effect/Option";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { RegistryTransportTest } from "@agentxm/registry-client/testing";
 
-import { sourceResolutionFailureCategory } from "./errors.js";
-import { resolveIdentifier } from "./resolve-identifier.js";
-import {
-  desiredNode,
-  makeTestWorkspaceCatalog,
-  type TestWorkspaceCatalogOptions,
-} from "./test-helpers.js";
+import { sourceResolutionFailureCategory, resolveIdentifier } from "./index.js";
+import { WorkspaceCatalogTest, type WorkspaceCatalogTestOptions } from "./testing.js";
+import type { DesiredExtensionNodeView } from "./workspace-catalog.js";
+import { parseSourceQualifiedRegistrySourcePatternParts, type ExtensionType } from "@agentxm/extension-model/unstable/extensions";
+
+/**
+ * One desired-graph node as the workspace layer synthesizes it from a
+ * configured entry: the identity is the source-qualified registry pattern's
+ * FQN when the source parses as one, otherwise the raw source string.
+ */
+const desiredNode = (
+  type: ExtensionType,
+  name: string,
+  source: string,
+): DesiredExtensionNodeView => {
+  const parsed = parseSourceQualifiedRegistrySourcePatternParts(source);
+  return {
+    type,
+    name,
+    identity:
+      parsed === undefined
+        ? { authority: "git", locator: source }
+        : {
+            authority: "registry",
+            fqn: `${parsed.owner}/${parsed.type}/${parsed.name}`,
+            registry: { sourceName: undefined, endpoint: undefined },
+          },
+    source,
+  };
+};
 
 const resolveInstalled = (
   input: string,
-  nodes: NonNullable<TestWorkspaceCatalogOptions["desiredExtensionGraph"]>,
+  nodes: NonNullable<WorkspaceCatalogTestOptions["desiredExtensionGraph"]>,
 ) =>
   resolveIdentifier({
     input,
@@ -27,7 +50,7 @@ const resolveInstalled = (
   }).pipe(
     Effect.provide(
       Layer.mergeAll(
-        makeTestWorkspaceCatalog({
+        WorkspaceCatalogTest({
           desiredExtensionGraph: nodes,
           registrySources: [
             {

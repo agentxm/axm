@@ -47,13 +47,13 @@ import {
 export { desiredConstraintOf, configuredRow, type WorkspaceReadTestFacts, WorkspaceReadTest, TEST_TREE_INTEGRITY, makeRegistrySkillLockEntry, makeRegistryMcpServerLockEntry, makeRegistryPackLockEntry, AcceptedResolutionWriterTest, ProjectionRowsTest } from "./workspace/test-stubs.js";
 export { SHARED_MEMBER, SHARED_MEMBER_PACKS, SHARED_MEMBER_PIN, DISABLED_MCP, sharedMemberBody, publishSharedMemberScenario, sharedMemberSettings, sharedMemberOutsidePinFact, SHARED_SUBAGENT, SHARED_SUBAGENT_PACKS, publishSharedSubagentScenario, sharedSubagentSettings, sharedMemberGraph } from "./workspace/test-scenarios.js";
 
-/** Decode a handle literal a test names. */
+/** Decode a fixture handle. Invalid literals throw. */
 export const handle = (value: string): Handle => decodeHandleSync(value);
 
-/** Decode an extension name literal a test names. */
+/** Decode a fixture extension name. Invalid literals throw. */
 export const extensionName = (value: string): ExtensionName => decodeExtensionNameSync(value);
 
-/** Decode an exact version literal a test names. */
+/** Decode an exact fixture version. Ranges and invalid versions throw. */
 export const exactVersion = (value: string): Version => decodeVersionSync(value);
 
 /**
@@ -218,7 +218,7 @@ export const treeIntegrityOf = (
     Effect.provide(Layer.merge(SyncNodeFileSystem, Path.layer)),
   );
 
-/** Synchronous fixture setup using the production tree-integrity algorithm. */
+/** Hash a fixture synchronously. Unreadable or invalid trees throw during setup. */
 export const treeIntegrityOfSync = (root: string): TreeIntegrity =>
   // eslint-disable-next-line no-restricted-syntax -- fixture setup outside any Effect: tests record a package's integrity while writing its lock entry
   Effect.runSync(treeIntegrityOf(root));

@@ -52,12 +52,6 @@ interface AcquiredContentIdentity {
   readonly workspaceRelativeLocalSourcePath: Option.Option<string>;
 }
 
-/** The lock entry an install records under the extension's configured name. */
-interface AcceptedResolution<TEntry> {
-  readonly key: string;
-  readonly entry: TEntry;
-}
-
 type AcquirableRef =
   | SkillExtensionRef
   | SubagentExtensionRef
@@ -74,7 +68,7 @@ interface AcceptedResolutionInput<TRef extends AcquirableRef> {
 }
 
 type AcceptedResolutionEffect<TEntry> = Effect.Effect<
-  Option.Option<AcceptedResolution<TEntry>>,
+  Option.Option<{ readonly key: string; readonly entry: TEntry }>,
   InstallStateMissing | LockfileResolvedVersionInvalid
 >;
 
@@ -162,6 +156,17 @@ const lockEntry = (ref: AcquiredRef, acquired: AcquiredContentIdentity): SkillLo
  * Each overload returns the entry type its lock collection records; the
  * implementation is typed by the widest of them, the skill entry, whose
  * owner is optional.
+ *
+ * @example
+ * ```ts
+ * import type { WorkspaceSkillRef } from "@agentxm/extension-model/unstable/extensions/refs/skill"
+ * import { acceptedResolutionFor } from "@agentxm/workspace-kernel/materialization"
+ * import * as Option from "effect/Option"
+ *
+ * // A workspace skill has no acquired tree and needs no lock entry.
+ * const workspaceEntry = (ref: WorkspaceSkillRef) =>
+ *   acceptedResolutionFor({ ref, acquired: Option.none() })
+ * ```
  */
 export function acceptedResolutionFor(
   input: AcceptedResolutionInput<SkillExtensionRef>,

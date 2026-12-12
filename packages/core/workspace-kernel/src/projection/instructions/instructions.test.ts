@@ -30,7 +30,7 @@ import {
   syncInstructions,
   type ResolvedInstructionsConfig,
 } from "./instructions.js";
-import { reconcileInstructions } from "./reconciliation.js";
+import { reconcileInstructions } from "../index.js";
 import { ProjectionRowsTest, WorkspaceReadTest } from "../../workspace-state/testing.js";
 import {
   AcceptedResolutionWriter,

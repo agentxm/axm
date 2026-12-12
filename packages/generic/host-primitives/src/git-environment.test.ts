@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { withoutLocalGitEnvironment } from "./git-environment.js";
+import { withoutLocalGitEnvironment } from "./index.js";
 
 describe("Git child environment", () => {
   const selectors = [

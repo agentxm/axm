@@ -1,7 +1,7 @@
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
-import { fromFileLocation, toFileLocation } from "./file-location.js";
+import { fromFileLocation, toFileLocation } from "./index.js";
 
 describe("file locations", () => {
   it("round-trips a path with spaces, #, and %", () => {

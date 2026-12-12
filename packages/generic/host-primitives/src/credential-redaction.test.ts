@@ -4,7 +4,7 @@ import {
   collectSensitiveStrings,
   redactCredentialText,
   redactCredentialValue,
-} from "./credential-redaction.js";
+} from "./index.js";
 
 describe("redactCredentialText", () => {
   it("redacts a bearer credential quoted back in a problem detail", () => {

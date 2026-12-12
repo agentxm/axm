@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "@effect/vitest";
-import { sha512Integrity } from "./integrity.js";
+import { sha512Integrity } from "./index.js";
 
 describe("SHA-512 integrity", () => {
   it("computes SRI format from bytes", () => {

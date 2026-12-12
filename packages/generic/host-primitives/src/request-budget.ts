@@ -27,6 +27,10 @@ export class OperationRequestBudget extends ServiceMap.Service<
   OperationRequestBudgetService
 >()("@agentxm/host-primitives/OperationRequestBudget") {}
 
+/**
+ * Limit concurrent requests within the current scope, both globally and per
+ * origin. Each limit must be a positive safe integer or the effect dies.
+ */
 export const makeOperationRequestBudget = (limits: {
   readonly invocation: number;
   readonly origin: number;

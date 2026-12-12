@@ -63,6 +63,10 @@ const redactCredentialShapes = (input: string): string =>
     .replaceAll(/\baxm[stwr]_[A-Za-z0-9]{20,}/g, REDACTED_SECRET)
     .replaceAll(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, REDACTED_SECRET);
 
+interface RedactionOptions {
+  readonly secrets?: ReadonlyArray<string> | undefined;
+}
+
 const redactKnownSecret = (text: string, secret: string): string =>
   secret.length < MIN_SECRET_LENGTH ? text : text.replaceAll(secret, REDACTED_SECRET);
 
@@ -73,7 +77,7 @@ const redactKnownSecret = (text: string, secret: string): string =>
  */
 export const redactCredentialText = (
   input: string,
-  options: { readonly secrets?: ReadonlyArray<string> } = {},
+  options: RedactionOptions = {},
 ): string => {
   let output = redactCredentialShapes(input);
   for (const secret of options.secrets ?? []) {
@@ -155,5 +159,5 @@ const redactValue = (
  */
 export const redactCredentialValue = (
   value: unknown,
-  options: { readonly secrets?: ReadonlyArray<string> } = {},
+  options: RedactionOptions = {},
 ): unknown => redactValue(value, options.secrets ?? collectSensitiveStrings(value), new WeakSet());

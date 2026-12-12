@@ -26,7 +26,7 @@ import {
   writeFilePreservingIdentity,
   type AtomicWriteFailure,
   type FilePublication,
-} from "./atomic-write.js";
+} from "./index.js";
 
 const withContext = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(Effect.provide(NodeServices.layer));

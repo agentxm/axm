@@ -10,7 +10,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { computeIntegrity } from "@agentxm/host-primitives";
+import { sha512Integrity } from "@agentxm/host-primitives";
 import { makeArchiveCache } from "./archive-cache.js";
 
 const withCache = <A, E>(
@@ -32,7 +32,7 @@ describe("ArchiveCache", () => {
         const path = yield* Path.Path;
         const cache = yield* makeArchiveCache(fs, path, cacheRoot);
         const archive = new Uint8Array([8, 7, 6]);
-        const integrity = yield* computeIntegrity(archive);
+        const integrity = sha512Integrity(archive);
         const started = yield* Deferred.make<void>();
         const release = yield* Deferred.make<void>();
         const fetches = yield* Ref.make(0);
@@ -72,7 +72,7 @@ describe("ArchiveCache", () => {
         const path = yield* Path.Path;
         const cache = yield* makeArchiveCache(fs, path, cacheRoot);
         const archive = new Uint8Array([8, 7, 6]);
-        const integrity = yield* computeIntegrity(archive);
+        const integrity = sha512Integrity(archive);
         const started = yield* Deferred.make<void>();
         const finalizing = yield* Deferred.make<void>();
         const finishFinalizer = yield* Deferred.make<void>();
@@ -117,7 +117,7 @@ describe("ArchiveCache", () => {
           new Uint8Array([3, 3, 3]),
           new Uint8Array([4, 4, 4]),
         ];
-        const integrities = yield* Effect.forEach(archives, computeIntegrity);
+        const integrities = archives.map(sha512Integrity);
         const activeArchive = archives[0];
         const activeIntegrity = integrities[0];
         if (activeArchive === undefined || activeIntegrity === undefined) {

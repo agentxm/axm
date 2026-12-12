@@ -6,7 +6,7 @@
 
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { computeIntegrity } from "@agentxm/host-primitives";
+import { sha512Integrity } from "@agentxm/host-primitives";
 import { withWork } from "@agentxm/host-primitives/work-observation";
 
 /**
@@ -35,8 +35,8 @@ export class VerifiedArchive {
 
   /** Hash `bytes` and return evidence only when the digest equals `expected`. */
   static check(bytes: Uint8Array, expected: string): Effect.Effect<Option.Option<VerifiedArchive>> {
-    return withWork(Effect.map(computeIntegrity(bytes), (actual) =>
-        actual === expected ? Option.some(new VerifiedArchive(bytes, expected)) : Option.none(),
+    return withWork(Effect.sync(() =>
+        sha512Integrity(bytes) === expected ? Option.some(new VerifiedArchive(bytes, expected)) : Option.none(),
       ), "axm.archive.integrity", {
         attributes: {
           "axm.archive.bytes": bytes.byteLength,

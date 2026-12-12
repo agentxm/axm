@@ -2,7 +2,7 @@ import * as NodePath from "@effect/platform-node/NodePath";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
-import { isLexicallyWithin, isRelativeWithin } from "./path-containment.js";
+import { isLexicallyWithin, isRelativeWithin } from "./index.js";
 
 describe("lexical path containment", () => {
   it.effect("keeps children and rejects climbs on POSIX", () =>

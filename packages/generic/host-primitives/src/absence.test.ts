@@ -2,7 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import { isNotFound, readFileStringIfPresent } from "./absence.js";
+import { isNotFound, readFileStringIfPresent } from "./index.js";
 
 describe("filesystem absence", () => {
   it.effect("keeps failures other than absence typed", () =>

@@ -6,20 +6,19 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import { configuredUserHome, osHomeDirectory } from "./user-home.js";
 
-export interface AxmCacheEnvironment {
-  readonly axmUserHome?: string;
-  readonly localAppData?: string;
-  readonly xdgCacheHome?: string;
-}
-
 const nonEmpty = (value: string | undefined): string | undefined =>
   value === undefined || value.length === 0 ? undefined : value;
 
+/** Choose a cache path for the supplied host. A home override takes priority over native cache variables. */
 export const resolveAxmCacheRootPure = (
   pathJoin: (...segments: ReadonlyArray<string>) => string,
   platform: string,
   homeDir: string,
-  environment: AxmCacheEnvironment,
+  environment: {
+  readonly axmUserHome?: string | undefined;
+  readonly localAppData?: string | undefined;
+  readonly xdgCacheHome?: string | undefined;
+},
 ): string => {
   const overriddenHome = nonEmpty(environment.axmUserHome);
   const home = overriddenHome ?? homeDir;
@@ -46,16 +45,14 @@ const cacheEnvironmentConfig = Config.all({
   xdgCacheHome: Config.option(Config.String("XDG_CACHE_HOME")),
 });
 
+/** Read host cache settings with the active provider, propagating configuration failures. */
 export const resolveAxmCacheRoot = (): Effect.Effect<string, Config.ConfigError, Path.Path> =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const environment = yield* cacheEnvironmentConfig;
-    const axmUserHome = Option.getOrUndefined(yield* configuredUserHome);
-    const localAppData = Option.getOrUndefined(environment.localAppData);
-    const xdgCacheHome = Option.getOrUndefined(environment.xdgCacheHome);
     return resolveAxmCacheRootPure(path.join, process.platform, yield* osHomeDirectory, {
-      ...(axmUserHome === undefined ? {} : { axmUserHome }),
-      ...(localAppData === undefined ? {} : { localAppData }),
-      ...(xdgCacheHome === undefined ? {} : { xdgCacheHome }),
+      axmUserHome: Option.getOrUndefined(yield* configuredUserHome),
+      localAppData: Option.getOrUndefined(environment.localAppData),
+      xdgCacheHome: Option.getOrUndefined(environment.xdgCacheHome),
     });
   });

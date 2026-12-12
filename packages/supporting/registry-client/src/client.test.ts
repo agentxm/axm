@@ -17,7 +17,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { describe, expect, layer } from "@effect/vitest";
 
-import { computeIntegrity } from "@agentxm/host-primitives";
+import { sha512Integrity } from "@agentxm/host-primitives";
 import type {
   ExtensionIndex,
   VersionEntry,
@@ -176,7 +176,7 @@ layer(NodeServices.layer, { excludeTestServices: true })((it) => {
             ...makeIndexArgs("my-skill"),
             exact: {
               version: exactVersion("1.0.0"),
-              integrity: yield* computeIntegrity(archive),
+              integrity: sha512Integrity(archive),
               publisherBindingId: "hbnd_test",
               lifecycleWarnings: ["Previously selected version is deprecated"],
             },
@@ -207,11 +207,11 @@ layer(NodeServices.layer, { excludeTestServices: true })((it) => {
               versions: [
                 makeVersionEntry({
                   version: "0.2.0",
-                  integrity: yield* computeIntegrity(archiveV020),
+                  integrity: sha512Integrity(archiveV020),
                 }),
                 makeVersionEntry({
                   version: "0.1.5",
-                  integrity: yield* computeIntegrity(archiveV015),
+                  integrity: sha512Integrity(archiveV015),
                 }),
               ],
             }),
@@ -374,7 +374,7 @@ layer(NodeServices.layer, { excludeTestServices: true })((it) => {
 
       return Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        const integrity = yield* computeIntegrity(archive);
+        const integrity = sha512Integrity(archive);
         const entry = makeVersionEntry({ integrity });
         const client = yield* makeLocalClient(registryRoot);
         const previewResponse = yield* client.previewExtensionPublishes({
@@ -426,11 +426,11 @@ layer(NodeServices.layer, { excludeTestServices: true })((it) => {
         const fs = yield* FileSystem.FileSystem;
         const v1Entry = makeVersionEntry({
           version: "1.0.0",
-          integrity: yield* computeIntegrity(v1Archive),
+          integrity: sha512Integrity(v1Archive),
         });
         const v2Entry = makeVersionEntry({
           version: "2.0.0",
-          integrity: yield* computeIntegrity(v2Archive),
+          integrity: sha512Integrity(v2Archive),
         });
         yield* fs.makeDirectory(skillDir, { recursive: true });
         yield* fs.writeFileString(
@@ -460,9 +460,9 @@ layer(NodeServices.layer, { excludeTestServices: true })((it) => {
 
       return Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        const v1Integrity = yield* computeIntegrity(v1Archive);
+        const v1Integrity = sha512Integrity(v1Archive);
         const v1Entry = makeVersionEntry({ version: "1.0.0", integrity: v1Integrity });
-        const v2Integrity = yield* computeIntegrity(v2Archive);
+        const v2Integrity = sha512Integrity(v2Archive);
         const v2Entry = makeVersionEntry({ version: "2.0.0", integrity: v2Integrity });
 
         yield* fs.makeDirectory(skillDir, { recursive: true });
@@ -495,9 +495,9 @@ layer(NodeServices.layer, { excludeTestServices: true })((it) => {
       const archive2 = createTestZip("SKILL.md", "content2");
 
       return Effect.gen(function* () {
-        const integrity1 = yield* computeIntegrity(archive1);
+        const integrity1 = sha512Integrity(archive1);
         const entry1 = makeVersionEntry({ integrity: integrity1 });
-        const integrity2 = yield* computeIntegrity(archive2);
+        const integrity2 = sha512Integrity(archive2);
         const entry2 = makeVersionEntry({ integrity: integrity2 });
 
         const client = yield* makeLocalClient(registryRoot);

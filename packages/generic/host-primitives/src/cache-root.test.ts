@@ -1,7 +1,7 @@
 import * as nodePath from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 
-import { resolveAxmCacheRootPure } from "./cache-root.js";
+import { resolveAxmCacheRootPure } from "./index.js";
 
 describe("resolveAxmCacheRootPure", () => {
   it("resolves the platform-native cache root", () => {

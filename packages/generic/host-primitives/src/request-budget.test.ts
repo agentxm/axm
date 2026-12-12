@@ -6,7 +6,7 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Ref from "effect/Ref";
 
-import { makeOperationRequestBudget } from "./request-budget.js";
+import { makeOperationRequestBudget } from "./index.js";
 import { CurrentWorkObserver } from "./work-observation.js";
 
 describe("OperationRequestBudget", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
-import { envOption, envWithDefault, isCI } from "./environment.js";
+import { envOption, envWithDefault, isCI } from "./index.js";
 
 describe("host environment configuration", () => {
   it.effect.each([

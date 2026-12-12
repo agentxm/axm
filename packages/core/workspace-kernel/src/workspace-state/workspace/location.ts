@@ -41,7 +41,6 @@ import { LockfileVersionUnsupported } from "../desired/lockfile/errors.js";
 import { WorkspaceNotInitialized, WorkspaceLayoutError } from "./errors.js";
 import {
   resolveProjectWorkspaceLayout,
-  configuredAuthoredDirectory,
   resolveAuthoredDirectories,
   resolveProjectWorkspaceStatePaths,
   resolveUserWorkspaceLayout,
@@ -322,9 +321,7 @@ export const makeWorkspaceLocation = (
             projectSettings,
             initial ? yield* initial.selectAuthoredDirectories(projectRoot) : undefined,
           )
-        : yield* resolveAuthoredDirectories(path, projectRoot, (type) =>
-            configuredAuthoredDirectory(projectSettings, type),
-          ).pipe(Effect.andThen(resolveUserWorkspaceLayout(userHome, userSettings)));
+        : yield* resolveAuthoredDirectories(path, projectRoot, projectSettings).pipe(Effect.andThen(resolveUserWorkspaceLayout(userHome, userSettings)));
     const layout = yield* Ref.make<WorkspaceLayout>(selectedLayout);
 
     return {

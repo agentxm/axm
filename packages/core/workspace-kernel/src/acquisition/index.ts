@@ -62,7 +62,6 @@ export {
   type SelectionDecision,
   type SelectionRule,
   SelectionRuleOriginSchema,
-  type SelectionRuleOrigin,
 } from "./file-selection.js";
 
 // The inherited Git transport context

@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { fc as FastCheck, it as fastCheckIt } from "@fast-check/vitest";
 import * as Effect from "effect/Effect";
 
-import { updateHooksJson } from "./managed-groups.js";
+import { updateHooksJson } from "../index.js";
 
 describe("updateHooksJson", () => {
   it.effect.each([" && echo other", "\n echo other", ' "$(echo other)"'])(
@@ -21,7 +21,7 @@ describe("updateHooksJson", () => {
           },
         });
         expect(
-          (yield* updateHooksJson("settings.json", "hooks", raw, {}, [declaration]).pipe(
+          (yield* updateHooksJson({ configPath: "settings.json", settingsKey: "hooks", raw, renderedHooks: {}, declarations: [declaration] }).pipe(
             Effect.result,
           ))._tag,
         ).toBe("Failure");
@@ -49,23 +49,19 @@ describe("updateHooksJson", () => {
               },
             ],
           };
-          const rendered = { PreToolUse: [group] };
-          const once = yield* updateHooksJson("settings.json", "hooks", "{}\n", rendered, [
-            {
+          const update = {
+            configPath: "settings.json",
+            settingsKey: "hooks",
+            renderedHooks: { PreToolUse: [group] },
+            declarations: [{
               name: "property",
               ref: "@test/hooks/property",
               scope: "project",
               root: "/hooks/property",
-            },
-          ]);
-          const twice = yield* updateHooksJson("settings.json", "hooks", once, rendered, [
-            {
-              name: "property",
-              ref: "@test/hooks/property",
-              scope: "project",
-              root: "/hooks/property",
-            },
-          ]);
+            }],
+          } as const;
+          const once = yield* updateHooksJson({ ...update, raw: "{}\n" });
+          const twice = yield* updateHooksJson({ ...update, raw: once });
           expect(twice).toBe(once);
         }),
       ),

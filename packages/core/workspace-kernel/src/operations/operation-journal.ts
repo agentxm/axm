@@ -117,12 +117,14 @@ export const appendResolvedUnit = (
 ): Effect.Effect<void, never, OperationJournal> =>
   updateOperationJournal((state) => ({ ...state, resolved: [...state.resolved, step] }));
 
+/** Read the current journal state, or None before the operation has recorded its first state. */
 export const getOperationJournal: Effect.Effect<
   Option.Option<OperationJournalState>,
   never,
   OperationJournal
 > = Effect.flatMap(OperationJournal, (service) => Ref.get(service.ref));
 
+/** Allocate an independent journal with no recorded operation. */
 export const makeOperationJournal: Effect.Effect<OperationJournalService> = Ref.make(
   Option.none<OperationJournalState>(),
 ).pipe(Effect.map((ref) => ({ ref })));

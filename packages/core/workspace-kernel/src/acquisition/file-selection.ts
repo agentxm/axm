@@ -20,13 +20,12 @@ export const SelectionRuleOriginSchema = Schema.Union([
     rule: Schema.Literals(["git-administration", "required-manifest", "publication-control"]),
   }),
 ]);
-export type SelectionRuleOrigin = typeof SelectionRuleOriginSchema.Type;
 
 export interface SelectionRule {
   readonly pattern: string;
   /** Directory relative to the discovery boundary, not the package root. */
   readonly baseDirectory: string;
-  readonly origin: SelectionRuleOrigin;
+  readonly origin: typeof SelectionRuleOriginSchema.Type;
 }
 
 export interface SelectionDecision {

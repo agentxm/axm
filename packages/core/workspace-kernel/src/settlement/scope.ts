@@ -107,6 +107,7 @@ export const selectedWorkspaceNativeRoots = (
     scope._tag === "Some" ? scope.value.selectedNativeRoots(...args) : Effect.succeed(undefined),
   );
 
+/** List the directories created by this transaction. Without a transaction the list is empty. */
 export const createdWorkspaceDirectories: Effect.Effect<ReadonlyArray<ContainerIdentity>> =
   Effect.flatMap(Effect.serviceOption(WorkspaceTransactionScope), (scope) =>
     scope._tag === "Some" ? scope.value.createdDirectories : Effect.succeed([]),

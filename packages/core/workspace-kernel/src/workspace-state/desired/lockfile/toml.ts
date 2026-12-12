@@ -221,7 +221,18 @@ const sortedKeys = (table: Readonly<Record<string, unknown>>): ReadonlyArray<str
 
 const BINDING_TABLE_NAMES = ["subagents", "rules", "hooks", "knowledge", "packs"] as const;
 
-/** Emit a stored lockfile document as canonical `axm.lock` text. */
+/**
+ * Emit a stored lockfile document as canonical `axm.lock` text. Pass the encoded
+ * document and typed tool tables separately. Embedded tool tables, malformed
+ * records and values without a TOML representation throw.
+ *
+ * @example
+ * ```ts
+ * import { emitLockfileToml, LOCKFILE_VERSION } from "@agentxm/workspace-kernel/workspace-state"
+ *
+ * const emptyLockfile = emitLockfileToml({ version: LOCKFILE_VERSION })
+ * ```
+ */
 export const emitLockfileToml = (
   document: Omit<StoredLockfileDocument, "tool">,
   tool?: ToolTables,

@@ -198,16 +198,24 @@ const declaredHookUnits = (
   );
 };
 
+interface HookSettingsInput {
+  readonly configPath: string;
+  readonly settingsKey: string;
+  readonly raw: string;
+  readonly declarations: ReadonlyArray<HookNativeDeclaration>;
+}
+
 /**
  * The declared units of one hook settings text, and whether its settings key
- * holds any registration at all, from one parse of that text.
+ * holds any registration at all, from one parse of that text. Malformed
+ * settings fail with HookConfigInvalid.
  */
-export const readHookSettingsObservation = (
-  configPath: string,
-  settingsKey: string,
-  raw: string,
-  declarations: ReadonlyArray<HookNativeDeclaration>,
-) =>
+export const readHookSettingsObservation = ({
+  configPath,
+  settingsKey,
+  raw,
+  declarations,
+}: HookSettingsInput) =>
   Effect.gen(function* () {
     const parsed = yield* parseJsonConfig(configPath, raw);
     yield* validateHooksShape(configPath, settingsKey, parsed);
@@ -225,15 +233,8 @@ export const readHookSettingsObservation = (
  * Read individual declared hooks from native settings. Invalid JSON or hook shapes fail with
  * HookConfigInvalid.
  */
-export const readDeclaredHookUnits = (
-  configPath: string,
-  settingsKey: string,
-  raw: string,
-  declarations: ReadonlyArray<HookNativeDeclaration>,
-) =>
-  readHookSettingsObservation(configPath, settingsKey, raw, declarations).pipe(
-    Effect.map(({ units }) => units),
-  );
+export const readDeclaredHookUnits = (input: HookSettingsInput) =>
+  readHookSettingsObservation(input).pipe(Effect.map(({ units }) => units));
 
 const selectDeclaredHookGroups = (
   hooks: unknown,
@@ -261,12 +262,12 @@ const selectDeclaredHookGroups = (
  * Select the native groups containing declared hooks, failing with HookConfigInvalid on
  * malformed settings.
  */
-export const readDeclaredHookGroups = (
-  configPath: string,
-  settingsKey: string,
-  raw: string,
-  declarations: ReadonlyArray<HookNativeDeclaration>,
-) =>
+export const readDeclaredHookGroups = ({
+  configPath,
+  settingsKey,
+  raw,
+  declarations,
+}: HookSettingsInput) =>
   Effect.gen(function* () {
     const parsed = yield* parseJsonConfig(configPath, raw);
     yield* validateHooksShape(configPath, settingsKey, parsed);
@@ -287,44 +288,50 @@ const structurallyEqual = (left: unknown, right: unknown): boolean => {
   );
 };
 
-/** Replace only the explicitly selected package registrations; absence selects nothing. */
+interface HookSettingsUpdate extends HookSettingsInput {
+  readonly renderedHooks: Readonly<Record<string, unknown>>;
+  readonly format?: "json" | "jsonc" | undefined;
+  readonly configVersion?: 1 | undefined;
+}
+
+/**
+ * Replace registrations for the declared packages, preserving unrelated hooks.
+ * The default format is JSONC. Invalid settings, ambiguous ownership, or conflicting
+ * commands fail with HookConfigInvalid. This operation performs no writes.
+ *
+ * @example
+ * ```ts
+ * import { updateHooksJson } from "@agentxm/workspace-kernel/agent-adapters"
+ *
+ * // An empty selection leaves all existing registrations in place.
+ * const unchanged = updateHooksJson({
+ *   configPath: "settings.json",
+ *   settingsKey: "hooks",
+ *   raw: '{"hooks": {}}',
+ *   renderedHooks: {},
+ *   declarations: [],
+ *   format: "json"
+ * })
+ * ```
+ */
 export const updateHooksJson = (
-  configPath: string,
-  settingsKey: string,
-  raw: string,
-  renderedHooks: Record<string, unknown>,
-  declarations: ReadonlyArray<HookNativeDeclaration>,
-  format: "json" | "jsonc" = "jsonc",
-  configVersion?: 1,
+  input: HookSettingsUpdate,
 ): Effect.Effect<string, HookConfigInvalid> =>
   Effect.suspend(() => {
     // One native document render, counted by the structured edits it applies.
     let applications = 0;
-    return renderHooksJson(
-      configPath,
-      settingsKey,
-      raw,
-      renderedHooks,
-      declarations,
-      format,
-      configVersion,
-      () => {
-        applications++;
-      },
-    ).pipe(
+    const format = input.format ?? "jsonc";
+    return renderHooksJson(input, format, () => {
+      applications++;
+    }).pipe(
       Effect.ensuring(Effect.suspend(() => annotateWork({ "axm.work.count": applications }))),
       withWork("axm.render.native", { attributes: { "axm.format": format } }),
     );
   });
 
 const renderHooksJson = (
-  configPath: string,
-  settingsKey: string,
-  raw: string,
-  renderedHooks: Record<string, unknown>,
-  declarations: ReadonlyArray<HookNativeDeclaration>,
+  {configPath, settingsKey, raw, renderedHooks, declarations, configVersion}: HookSettingsUpdate,
   format: "json" | "jsonc",
-  configVersion: 1 | undefined,
   onEdit: () => void,
 ): Effect.Effect<string, HookConfigInvalid> =>
   Effect.gen(function* () {

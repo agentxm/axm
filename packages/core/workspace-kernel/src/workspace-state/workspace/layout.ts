@@ -12,7 +12,7 @@ import {
 import { ACQUIRED_EXTENSIONS_DIR, LOCK_FILENAME, USER_WORKSPACE_DIRECTORY } from "./constants.js";
 import { AXM_DIR_NAME, isLexicallyWithin, isNotFound } from "@agentxm/host-primitives";
 import type { Handle } from "@agentxm/extension-model/unstable/extensions/handle";
-import type { Settings } from "../desired/settings/schema.js";
+import { SETTINGS_ENTRY_KEYS, type Settings } from "../desired/settings/schema.js";
 import { makeAbsolutePath, type AbsolutePath } from "@agentxm/extension-model/unstable/path-types";
 import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-files";
 
@@ -64,24 +64,13 @@ export const resolveProjectWorkspaceStatePaths = (path: Path.Path, projectRoot: 
   acquiredRoot: makeAbsolutePath(path, path.join(projectRoot, ACQUIRED_EXTENSIONS_DIR)),
 });
 
-export const configuredAuthoredDirectory = (settings: Settings, type: ExtensionType): string => {
-  switch (type) {
-    case "skill":
-      return settings.skillsConfig?.dir ?? DEFAULT_AUTHORED_DIRECTORIES.skill;
-    case "mcp-server":
-      return settings.mcpServersConfig?.dir ?? DEFAULT_AUTHORED_DIRECTORIES["mcp-server"];
-    case "subagent":
-      return settings.subagentsConfig?.dir ?? DEFAULT_AUTHORED_DIRECTORIES.subagent;
-    case "rule":
-      return settings.rulesConfig?.dir ?? DEFAULT_AUTHORED_DIRECTORIES.rule;
-    case "hook":
-      return settings.hooksConfig?.dir ?? DEFAULT_AUTHORED_DIRECTORIES.hook;
-    case "knowledge":
-      return settings.knowledgeConfig?.dir ?? DEFAULT_AUTHORED_DIRECTORIES.knowledge;
-    case "pack":
-      return settings.packsConfig?.dir ?? DEFAULT_AUTHORED_DIRECTORIES.pack;
-  }
-};
+/** Source discovery can supply just the directory overrides from another workspace. */
+type AuthoredDirectorySettings = Pick<Settings, `${(typeof SETTINGS_ENTRY_KEYS)[ExtensionType]}Config`>;
+
+export const configuredAuthoredDirectory = (
+  settings: AuthoredDirectorySettings,
+  type: ExtensionType,
+): string => settings[`${SETTINGS_ENTRY_KEYS[type]}Config`]?.dir ?? DEFAULT_AUTHORED_DIRECTORIES[type];
 
 const layoutError = (detail: string, cause?: unknown): WorkspaceLayoutError =>
   new WorkspaceLayoutError({ detail, ...(cause === undefined ? {} : { cause }) });
@@ -206,7 +195,7 @@ const validateExistingAuthoredRoot = (
 export const resolveAuthoredDirectories = (
   path: Path.Path,
   projectRoot: AbsolutePath,
-  configured: (type: ExtensionType) => string,
+  settings: AuthoredDirectorySettings,
 ): Effect.Effect<ReadonlyMap<ExtensionType, AbsolutePath>, WorkspaceLayoutError> =>
   Effect.gen(function* () {
     const { runtimeDir, acquiredRoot } = resolveProjectWorkspaceStatePaths(path, projectRoot);
@@ -221,7 +210,7 @@ export const resolveAuthoredDirectories = (
         path,
         projectRoot,
         extensionType,
-        configured(extensionType),
+        configuredAuthoredDirectory(settings, extensionType),
         reservedRoots,
       );
       for (const [otherType, otherRoot] of roots) {
@@ -254,9 +243,7 @@ export const resolveProjectWorkspaceLayout = (
     const path = yield* Path.Path;
     const statePaths = resolveProjectWorkspaceStatePaths(path, projectRoot);
     const { runtimeDir, acquiredRoot } = statePaths;
-    const roots = yield* resolveAuthoredDirectories(path, projectRoot, (type) =>
-      configuredAuthoredDirectory(settings, type),
-    );
+    const roots = yield* resolveAuthoredDirectories(path, projectRoot, settings);
     // Every existing root of this call compares against one project real path,
     // resolved at the first root that needs it; each root's own real path stays fresh.
     const realProjectRoot = yield* Effect.cached(

@@ -3,9 +3,10 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
+import * as Path from "effect/Path";
 import * as FileSystem from "effect/FileSystem";
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
-import { resolveProjectWorkspaceLayout } from "./layout.js";
+import { resolveAuthoredDirectories, resolveProjectWorkspaceLayout } from "../index.js";
 
 const projectRoot = decodeAbsolutePathSync("/tmp/axm-project");
 
@@ -15,6 +16,18 @@ const realTempProject = Effect.gen(function* () {
 });
 
 describe("WorkspaceLayout", () => {
+  it.effect("uses settings keys for authored roots and plural directories for omitted overrides", () =>
+    Effect.gen(function* () {
+      const roots = yield* resolveAuthoredDirectories(yield* Path.Path, projectRoot, {
+        mcpServersConfig: { dir: "services" },
+        skillsConfig: { dir: "extensions/skills" },
+      });
+      expect(roots.get("mcp-server")).toBe(path.join(projectRoot, "services"));
+      expect(roots.get("skill")).toBe(path.join(projectRoot, "extensions", "skills"));
+      expect(roots.get("pack")).toBe(path.join(projectRoot, "packs"));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect(
     "rejects symbolic-link roots and direct packages, including dangling package links",
     () =>

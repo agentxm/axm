@@ -165,6 +165,7 @@ export const isWorkspaceFootprint =
         : observation.path,
     );
 
+/** Allocate an empty recorder so each operation collects its own filesystem observations. */
 export const makeFootprintRecorder: Effect.Effect<
   ServiceMap.Service.Shape<typeof FootprintRecorder>
 > = Ref.make<ReadonlyArray<FootprintObservation>>([]).pipe(Effect.map((ref) => ({ ref })));

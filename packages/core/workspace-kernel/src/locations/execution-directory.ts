@@ -24,6 +24,7 @@ const ExecutionRoot = Context.Reference<ExecutionDirectory | undefined>(
   { defaultValue: () => undefined },
 );
 
+/** Return the selected root only while the filesystem, spelling and resolution context still match. */
 export const selectedExecutionDirectory = Effect.gen(function* () {
   const selected = yield* ExecutionRoot;
   if (

@@ -162,17 +162,12 @@ const observeRetention = (
     if (unit.address.kind === "key-path") {
       content = yield* keyContent(unit, yield* readText(address.referentPath), path, context);
     } else if (unit.address.kind === "hook-registrations") {
-      content = yield* readDeclaredHookGroups(
-        unit.address.path,
-        unit.address.settingsKey,
-        yield* readText(address.referentPath),
-        unit.address.scriptRoots.map((root) => ({
+      content = yield* readDeclaredHookGroups({ configPath: unit.address.path, settingsKey: unit.address.settingsKey, raw: yield* readText(address.referentPath), declarations: unit.address.scriptRoots.map((root) => ({
           name: root,
           ref: "retention",
           scope: unit.scope,
           root,
-        })),
-      );
+        })) });
     } else if (unit.address.kind === "region") {
       content = yield* nativeManagedRegionContent({
         targetPath: unit.address.path,

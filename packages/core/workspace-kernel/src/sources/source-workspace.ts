@@ -24,7 +24,6 @@ import { SETTINGS_FILENAME } from "@agentxm/extension-model/unstable/workspace-f
 
 import {
   ACQUIRED_EXTENSIONS_DIR,
-  DEFAULT_AUTHORED_DIRECTORIES,
   resolveAuthoredDirectories,
   SETTINGS_ENTRY_KEYS,
 } from "../workspace-state/index.js";
@@ -85,25 +84,6 @@ const invalid = (detail: string, cause?: unknown): SourceNotResolvable =>
     detail,
     ...(cause === undefined ? {} : { cause }),
   });
-
-const configuredDirectory = (settings: SourceSettingsDocument, type: ExtensionType): string => {
-  switch (type) {
-    case "skill":
-      return settings.skillsConfig?.dir ?? DEFAULT_AUTHORED_DIRECTORIES.skill;
-    case "mcp-server":
-      return settings.mcpServersConfig?.dir ?? DEFAULT_AUTHORED_DIRECTORIES["mcp-server"];
-    case "subagent":
-      return settings.subagentsConfig?.dir ?? DEFAULT_AUTHORED_DIRECTORIES.subagent;
-    case "rule":
-      return settings.rulesConfig?.dir ?? DEFAULT_AUTHORED_DIRECTORIES.rule;
-    case "hook":
-      return settings.hooksConfig?.dir ?? DEFAULT_AUTHORED_DIRECTORIES.hook;
-    case "knowledge":
-      return settings.knowledgeConfig?.dir ?? DEFAULT_AUTHORED_DIRECTORIES.knowledge;
-    case "pack":
-      return settings.packsConfig?.dir ?? DEFAULT_AUTHORED_DIRECTORIES.pack;
-  }
-};
 
 const distributionOptOutsOf = (settings: SourceSettingsDocument): ReadonlySet<string> => {
   const optOuts = new Set<string>();
@@ -174,7 +154,7 @@ export const readSourceWorkspace = (
     const directories = yield* resolveAuthoredDirectories(
       path,
       makeAbsolutePath(path, root),
-      (type) => configuredDirectory(settings, type),
+      settings,
     ).pipe(
       Effect.mapError((cause) =>
         invalid(

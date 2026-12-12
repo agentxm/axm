@@ -19,6 +19,7 @@ export const CurrentContentRequest = Context.Reference<ContentRequest | undefine
   { defaultValue: () => undefined },
 );
 
+/** List the paths that changed during this content request. Outside a request the list is empty. */
 export const changedWorkspaceContent = Effect.map(CurrentContentRequest, (request) => [
   ...(request?.changed ?? []),
 ]);

@@ -92,7 +92,10 @@ export const withTestRegistryDefault = <Settings extends Readonly<object>>(
     : settings;
 };
 
-/** A byte-preserving snapshot of a fixture tree, including empty directories and links. */
+/**
+ * Snapshot fixture bytes, including empty directories and links. Returns an
+ * empty record for an absent root. Reading an inaccessible entry throws.
+ */
 export const snapshotTree = (root: string): Readonly<Record<string, string>> => {
   if (!fs.existsSync(root)) return {};
   const entries: Array<readonly [string, string]> = [];
@@ -114,7 +117,7 @@ export const snapshotTree = (root: string): Readonly<Record<string, string>> => 
   return Object.fromEntries(entries.sort(([left], [right]) => left.localeCompare(right, "en")));
 };
 
-/** The same encoding for one fixture path; an absent path has no snapshot. */
+/** Snapshot one fixture path. Absence returns an empty record. Other filesystem errors throw. */
 export const snapshotPath = (absolute: string): Readonly<Record<string, string>> => {
   let stat: fs.Stats;
   try {

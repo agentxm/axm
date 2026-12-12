@@ -56,23 +56,16 @@ describe("native Hook declarations", () => {
           ],
         };
         const raw = `{ "hooks": {${foreign}, "PreToolUse": [${JSON.stringify(old)}]} }`;
-        const next = yield* updateHooksJson(
-          "native.jsonc",
-          "hooks",
-          raw,
-          groups(),
-          [declaration],
-          "jsonc",
-        );
+        const next = yield* updateHooksJson({ configPath: "native.jsonc", settingsKey: "hooks", raw, renderedHooks: groups(), declarations: [declaration], format: "jsonc" });
         expect(next).toContain(foreign);
         expect(next).toContain("echo unrelated");
         expect(next).not.toContain("--old");
         expect(next).not.toContain("x-axm");
         expect(next.match(/--new/gu)).toHaveLength(1);
         expect(
-          yield* updateHooksJson("native.jsonc", "hooks", next, groups(), [declaration], "jsonc"),
+          yield* updateHooksJson({ configPath: "native.jsonc", settingsKey: "hooks", raw: next, renderedHooks: groups(), declarations: [declaration], format: "jsonc" }),
         ).toBe(next);
-        expect(yield* readDeclaredHookUnits("native.jsonc", "hooks", next, [declaration])).toEqual([
+        expect(yield* readDeclaredHookUnits({ configPath: "native.jsonc", settingsKey: "hooks", raw: next, declarations: [declaration] })).toEqual([
           { name: "audit", command: `${command} --new` },
         ]);
       }),
@@ -83,15 +76,8 @@ describe("native Hook declarations", () => {
     () =>
       Effect.gen(function* () {
         const raw = JSON.stringify({ hooks: groups() });
-        expect(yield* updateHooksJson("native.json", "hooks", raw, {}, [], "json")).toBe(raw);
-        const removed = yield* updateHooksJson(
-          "native.json",
-          "hooks",
-          raw,
-          {},
-          [declaration],
-          "json",
-        );
+        expect(yield* updateHooksJson({ configPath: "native.json", settingsKey: "hooks", raw, renderedHooks: {}, declarations: [], format: "json" })).toBe(raw);
+        const removed = yield* updateHooksJson({ configPath: "native.json", settingsKey: "hooks", raw, renderedHooks: {}, declarations: [declaration], format: "json" });
         expect(removed).not.toContain("handler.js");
       }),
   );
@@ -106,14 +92,7 @@ describe("native Hook declarations", () => {
       const raw = JSON.stringify({
         hooks: { PreToolUse: [{ hooks: [{ type: "command", command: foreign }] }] },
       });
-      const next = yield* updateHooksJson(
-        "native.json",
-        "hooks",
-        raw,
-        groups(),
-        [declaration],
-        "json",
-      );
+      const next = yield* updateHooksJson({ configPath: "native.json", settingsKey: "hooks", raw, renderedHooks: groups(), declarations: [declaration], format: "json" });
       expect(next).toContain(foreign);
     }),
   );
@@ -149,17 +128,10 @@ describe("native Hook declarations", () => {
             },
           ],
         };
-        const next = yield* updateHooksJson(
-          "native.json",
-          "hooks",
-          JSON.stringify({ hooks: old }),
-          desired,
-          [owner],
-          "json",
-        );
+        const next = yield* updateHooksJson({ configPath: "native.json", settingsKey: "hooks", raw: JSON.stringify({ hooks: old }), renderedHooks: desired, declarations: [owner], format: "json" });
         expect(next).not.toContain("old.js");
         expect(next.match(/new.js/gu)).toHaveLength(1);
-        expect(yield* updateHooksJson("native.json", "hooks", next, desired, [owner], "json")).toBe(
+        expect(yield* updateHooksJson({ configPath: "native.json", settingsKey: "hooks", raw: next, renderedHooks: desired, declarations: [owner], format: "json" })).toBe(
           next,
         );
       }),
@@ -168,24 +140,10 @@ describe("native Hook declarations", () => {
   it.effect("rejects overlapping declarations and strict-reader grammar conflicts", () =>
     Effect.gen(function* () {
       expect(
-        (yield* updateHooksJson(
-          "native.json",
-          "hooks",
-          "{}",
-          groups(),
-          [declaration, { ...declaration, name: "other" }],
-          "json",
-        ).pipe(Effect.result))._tag,
+        (yield* updateHooksJson({ configPath: "native.json", settingsKey: "hooks", raw: "{}", renderedHooks: groups(), declarations: [declaration, { ...declaration, name: "other" }], format: "json" }).pipe(Effect.result))._tag,
       ).toBe("Failure");
       expect(
-        (yield* updateHooksJson(
-          "native.json",
-          "hooks",
-          "{// comment\n}",
-          groups(),
-          [declaration],
-          "json",
-        ).pipe(Effect.result))._tag,
+        (yield* updateHooksJson({ configPath: "native.json", settingsKey: "hooks", raw: "{// comment\n}", renderedHooks: groups(), declarations: [declaration], format: "json" }).pipe(Effect.result))._tag,
       ).toBe("Failure");
     }),
   );

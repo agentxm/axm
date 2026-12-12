@@ -160,14 +160,11 @@ const ScannableManifestIdentitySchema = Schema.Struct({
   name: ExtensionNameSchema,
 });
 
-interface ScannableManifestIdentity {
-  readonly owner: Handle | null;
-  readonly type: ExtensionType;
-  readonly name: ReturnType<typeof decodeExtensionNameSync>;
-}
+type ManifestIdentity = typeof ScannableManifestIdentitySchema.Type;
 
 interface NativeIdentityObservation {
-  readonly identity: ScannableManifestIdentity;
+  /** The filename and directory supply a fallback identity when the manifest is unreadable. */
+  readonly identity: ManifestIdentity | (Omit<ManifestIdentity, "owner"> & { readonly owner: null });
   /** Whether the manifest's text was read, whether or not it decoded. */
   readonly manifestRead: boolean;
 }

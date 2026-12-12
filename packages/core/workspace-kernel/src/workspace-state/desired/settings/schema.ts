@@ -30,7 +30,7 @@ import { HookConfigurationValuesSchema } from "@agentxm/extension-model/unstable
 import { LintConfigSchema } from "@agentxm/extension-content/lint";
 import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
 import { parseInputPattern } from "@agentxm/extension-model/unstable/sources/parser";
-import { decodeVersionRangeSync } from "@agentxm/extension-model/unstable/version-constraints";
+import { decodeVersionRangeOption } from "@agentxm/extension-model/unstable/version-constraints";
 
 // -----------------------------------------------------------------------------
 // Source Host Config (array-based, discriminated on `type` field)
@@ -120,71 +120,6 @@ const SourceHostConfigSchema = RegistrySourceHostConfigSchema.annotate({
  */
 export type SourceHostConfig = Schema.Schema.Type<typeof SourceHostConfigSchema>;
 
-type SourceEntryObject = {
-  readonly source?: string;
-};
-
-type SourceEntry = {
-  readonly source: string;
-};
-
-type EnabledEntryObject = SourceEntryObject & {
-  readonly enabled?: boolean;
-  readonly distribute?: boolean;
-};
-
-/** The authored shape of an entry that always declares acquisition. */
-type SourcedEntryObject = SourceEntry & {
-  readonly enabled?: boolean;
-  readonly distribute?: boolean;
-};
-
-/**
- * A Pack-member configuration entry: an object with no acquisition definition.
- *
- * It carries preferences for a member some installed Pack already supplies. It
- * declares no source, contributes no version constraint, and never becomes a
- * dependency root — `kind` is the internal discriminator only, never authored
- * in the settings document.
- */
-type MemberConfigurationEntry = {
-  readonly kind: "configuration";
-  readonly source?: undefined;
-  readonly distribute?: undefined;
-  readonly enabled?: boolean;
-};
-
-type CanonicalSourcedEnabledEntry = SourceEntry & {
-  readonly kind?: "sourced" | undefined;
-  readonly enabled: boolean;
-  readonly distribute?: boolean;
-};
-
-type EnabledEntry = CanonicalSourcedEnabledEntry | MemberConfigurationEntry;
-
-type KnowledgeEntryObject = EnabledEntryObject & {
-  readonly instructionEntry?: boolean;
-};
-
-type CanonicalSourcedKnowledgeEntry = CanonicalSourcedEnabledEntry & {
-  readonly instructionEntry?: boolean | undefined;
-};
-
-type CanonicalKnowledgeEntry =
-  | CanonicalSourcedKnowledgeEntry
-  | (MemberConfigurationEntry & { readonly instructionEntry?: boolean });
-
-type SkillEntryObject = {
-  readonly source?: string;
-  readonly enabled?: boolean;
-  readonly distribute?: boolean;
-  readonly origin?: "bundled";
-};
-
-type CanonicalSkillEntry =
-  | (CanonicalSourcedEnabledEntry & { readonly origin?: "bundled" })
-  | (MemberConfigurationEntry & { readonly origin?: undefined });
-
 const ExtensionMapKeySchema = Schema.String.check(
   Schema.isPattern(EXTENSION_NAME_PATTERN, {
     message:
@@ -212,12 +147,9 @@ const sourceGrammarIssue = (label: string, fqnType: string, source: string) => {
   if (source === "workspace") return undefined;
   const parsed = parseInputPattern(source);
   if (Option.isNone(parsed)) {
-    try {
-      decodeVersionRangeSync(source);
-      return undefined;
-    } catch {
-      return `${label} source uses unsupported source syntax`;
-    }
+    return Option.isSome(decodeVersionRangeOption(source))
+      ? undefined
+      : `${label} source uses unsupported source syntax`;
   }
   switch (parsed.value.pattern.pattern) {
     case "glob-input":
@@ -394,6 +326,14 @@ const SourcedEnabledEntryCanonicalSchema = Schema.Struct({
 
 const absentFieldSchema = Schema.optional(Schema.Never);
 
+/**
+ * A Pack-member configuration entry: an object with no acquisition definition.
+ *
+ * It carries preferences for a member some installed Pack already supplies. It
+ * declares no source, contributes no version constraint, and never becomes a
+ * dependency root — `kind` is the internal discriminator only, never authored
+ * in the settings document.
+ */
 const MemberConfigurationCanonicalSchema = Schema.Struct({
   kind: configurationKindFieldSchema,
   source: configurationSourceFieldSchema,
@@ -405,6 +345,11 @@ const EnabledEntryCanonicalSchema = Schema.Union([
   SourcedEnabledEntryCanonicalSchema,
   MemberConfigurationCanonicalSchema,
 ]);
+
+type EnabledEntryObject = ReturnType<typeof memberEntryObjectSchema>["Type"];
+type SourcedEntryObject = typeof PackEntryObjectSchema.Type;
+type CanonicalSourcedEnabledEntry = typeof SourcedEnabledEntryCanonicalSchema.Type;
+type EnabledEntry = typeof EnabledEntryCanonicalSchema.Type;
 
 /** A sourced entry with nothing but its source left to say encodes compactly. */
 const encodeSourcedEnabledEntry = (
@@ -500,15 +445,13 @@ const memberEntryObjectSchema = (
     enabled: enabledFieldSchema,
     distribute: distributeFieldSchema,
   })
-    .pipe(
-      Schema.check(
-        Schema.makeFilter((entry: EnabledEntryObject) =>
+    .check(
+    Schema.makeFilter((entry) =>
           entry.source === undefined
             ? memberConfigurationIssue(label, entry, ["enabled"])
             : undefined,
-        ),
-      ),
-    )
+    ),
+  )
     .annotate(annotations);
 
 /**
@@ -527,13 +470,11 @@ const SkillEntryObjectSchema = Schema.Struct({
     }),
   ),
 })
-  .pipe(
-    Schema.check(
-      Schema.makeFilter((entry: SkillEntryObject) =>
+  .check(
+    Schema.makeFilter((entry) =>
         entry.source === undefined
           ? memberConfigurationIssue("skill", entry, ["enabled"])
           : undefined,
-      ),
     ),
   )
   .annotate({
@@ -558,6 +499,9 @@ const SkillEntryCanonicalSchema = Schema.Union([
     enabled: configurationEnabledFieldSchema,
   }),
 ]);
+
+type SkillEntryObject = typeof SkillEntryObjectSchema.Type;
+type CanonicalSkillEntry = typeof SkillEntryCanonicalSchema.Type;
 
 const decodeSkillEntry = (entry: string | SkillEntryObject): CanonicalSkillEntry =>
   typeof entry === "string"
@@ -803,13 +747,11 @@ const KnowledgeEntryObjectSchema = Schema.Struct({
     }),
   ),
 })
-  .pipe(
-    Schema.check(
-      Schema.makeFilter((entry: KnowledgeEntryObject) =>
+  .check(
+    Schema.makeFilter((entry) =>
         entry.source === undefined
           ? memberConfigurationIssue("knowledge bundle", entry, ["enabled", "instructionEntry"])
           : undefined,
-      ),
     ),
   )
   .annotate({
@@ -834,6 +776,9 @@ const KnowledgeEntryCanonicalSchema = Schema.Union([
     instructionEntry: Schema.optionalKey(Schema.Boolean),
   }),
 ]);
+
+type KnowledgeEntryObject = typeof KnowledgeEntryObjectSchema.Type;
+type CanonicalKnowledgeEntry = typeof KnowledgeEntryCanonicalSchema.Type;
 
 const decodeKnowledgeEntry = (entry: string | KnowledgeEntryObject): CanonicalKnowledgeEntry =>
   typeof entry === "string"
@@ -1504,15 +1449,10 @@ export const SettingsSchema = Schema.StructWithRest(SettingsBaseSchema, [
   title: "AXM Settings",
   description:
     "Your workspace configuration — owner, sources, installed extensions, feature config, and lint config.",
-  // Examples are emitted verbatim into the generated JSON Schema. We declare
-  // them in the encoded (compact) form so agents see the preferred shape:
-  // plain source strings, with the object form reserved for non-default flags.
-  // Assertion needed: `.annotate()` types examples against the decoded
-  // canonical shape (where `enabled` is a required boolean), but
-  // emitting that shape would teach agents to write the very defaults we want
-  // them to omit.
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-  examples: [
+}).pipe(
+  // Teach the compact wire format so callers omit defaults when authoring settings.
+  Schema.annotateEncoded({
+      examples: [
     {
       agents: ["claude-code", "codex"],
       skills: {
@@ -1525,8 +1465,9 @@ export const SettingsSchema = Schema.StructWithRest(SettingsBaseSchema, [
         },
       },
     },
-  ] as unknown as never,
-});
+  ],
+  }),
+);
 
 /**
  * Inferred type for Settings schema.

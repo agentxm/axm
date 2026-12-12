@@ -125,6 +125,7 @@ const compatibleObservationPhase = (mode: "observations" | "documents" = "observ
     return phase.isActive() ? { phase } : phase.successor?.();
   });
 
+/** Check whether the current read can share a compatible observation phase. */
 export const hasWorkspaceObservation = Effect.map(
   compatibleObservationPhase(),
   (phase) => phase !== undefined,

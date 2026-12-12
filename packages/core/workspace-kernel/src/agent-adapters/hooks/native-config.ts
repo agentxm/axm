@@ -131,15 +131,7 @@ export const reconcileNativeHookConfig = (args: NativeHookConfigArgs) =>
       );
       const raw = Option.getOrElse(before, () => "");
       // Whole-file parsing and complete desired content are validated before any unit writes.
-      const planned = yield* updateHooksJson(
-        physical,
-        args.settingsKey,
-        raw,
-        { ...args.rendered },
-        args.declarations,
-        args.format,
-        args.configVersion,
-      );
+      const planned = yield* updateHooksJson({ configPath: physical, settingsKey: args.settingsKey, raw, renderedHooks: args.rendered, declarations: args.declarations, format: args.format, configVersion: args.configVersion });
       const readers = yield* preflightNativeConfigReaders({
         workspaceRoot: args.workspaceRoot,
         scope: args.scope,
@@ -158,12 +150,7 @@ export const reconcileNativeHookConfig = (args: NativeHookConfigArgs) =>
             }),
         ),
       );
-      const observed = yield* readDeclaredHookUnits(
-        physical,
-        args.settingsKey,
-        raw,
-        args.declarations,
-      );
+      const observed = yield* readDeclaredHookUnits({ configPath: physical, settingsKey: args.settingsKey, raw, declarations: args.declarations });
       const foreignOnly =
         observed.length === 0 &&
         (yield* parseNativeConfigRoot({
@@ -184,15 +171,7 @@ export const reconcileNativeHookConfig = (args: NativeHookConfigArgs) =>
       for (const owner of args.dryRun === true ? expected : []) {
         if (
           observed.some((unit) => unit.name === owner.name) &&
-          (yield* updateHooksJson(
-            physical,
-            args.settingsKey,
-            raw,
-            hooksForOwner(args.rendered, owner),
-            [owner],
-            args.format,
-            args.configVersion,
-          )) === raw
+          (yield* updateHooksJson({ configPath: physical, settingsKey: args.settingsKey, raw, renderedHooks: hooksForOwner(args.rendered, owner), declarations: [owner], format: args.format, configVersion: args.configVersion })) === raw
         ) {
           observedNames.push(owner.name);
         }

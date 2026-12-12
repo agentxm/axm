@@ -32,6 +32,7 @@ import { makeSyncFixture, syncRequest, type SyncFixture } from "../testing/sync-
 import {
   writeLocalHookPackage,
   writeLocalSkillPackage,
+  writeLocalSubagentPackage,
   writeMinimalPackage,
 } from "../testing/local-packages.js";
 
@@ -366,6 +367,55 @@ describe("Post-write verification outcomes", () => {
       expect(Option.isSome(yield* captureCopiedDirectory(copy, source))).toBe(true);
       yield* workspace.provide(observation.observed(check));
     }).pipe(provideObserved(observation));
+  });
+
+  it.effect("verifies restored Subagents without opening unrelated package manifests", () => {
+    const workspace = makeSyncFixture({
+      settings: {
+        owner: "@acme",
+        agents: ["claude-code"],
+        subagents: { reviewer: "./vendor/reviewer", planner: "workspace" },
+      },
+    });
+    cleanups.push(workspace.cleanup);
+    writeLocalSubagentPackage(workspace.root, { name: "reviewer" });
+    writeMinimalPackage(nodePath.join(workspace.root, "subagents/planner"), "subagent", {
+      name: "planner",
+    });
+    const unrelated = writeMinimalPackage(
+      nodePath.join(workspace.root, "agent_extensions/unrelated"),
+      "skill",
+      { name: "unrelated" },
+    );
+    const observation = makeObservation();
+    const reads: string[] = [];
+    observation.hooks.onRead = (file, span) => {
+      for (let at: Tracer.AnySpan | undefined = span; at !== undefined; at = parentOf(at)) {
+        if (at._tag === "Span" && at.name === "axm.verify.required-native-outputs")
+          reads.push(file);
+      }
+    };
+    return workspace
+      .provide(
+        observation.observed(
+          Effect.gen(function* () {
+            const candidate = yield* SyncWorkspace.prepare(syncRequest());
+            if (candidate._tag === "AlreadyReconciled") throw new Error("Expected a restore plan");
+            const result = yield* SyncWorkspace.previewOrApply(candidate, preapprovedPlanExecution);
+            for (const name of ["planner", "reviewer"]) {
+              expect(result.units.find((unit) => unit.id === `subagent:${name}`)?.state).toBe(
+                "committed",
+              );
+              expect(workspace.exists(`.claude/agents/${name}.md`)).toBe(true);
+              expect(
+                reads.some((file) => file.endsWith(nodePath.join(name, "src", `${name}.md`))),
+              ).toBe(true);
+            }
+            expect(reads).not.toContain(nodePath.join(unrelated, "skill.json"));
+          }),
+        ),
+      )
+      .pipe(provideObserved(observation));
   });
 
   it.effect("refuses an edit to a selected input during sync preflight verification", () => {

@@ -22,6 +22,7 @@ import {
 } from "@agentxm/workspace-kernel/locations";
 import {
   AcceptedResolutionWriter,
+  DesiredStateReader,
   LockfileReader,
   SettingsReader,
   observeWorkspaceSubagentPackage,
@@ -1228,9 +1229,16 @@ export const SubagentManagerLive = Layer.effect(
       listMaterializable: () =>
         Effect.gen(function* () {
           const phase = yield* workspaceReadPhaseFor(location);
+          const desired = phase?.readers.desired ?? (yield* DesiredStateReader);
+          const { inputs } = yield* desired.evaluate();
+          // Keep configured row order without scanning installed packages during each readback.
+          const entries = Object.entries(inputs.settings.subagents ?? {}).sort(([a], [b]) =>
+            a.localeCompare(b),
+          );
           return yield* listMaterializableFromDisk({
             type: "subagent",
             records: phase?.records ?? records,
+            configured: Object.fromEntries(entries),
             env: {
               fs: phase?.fileSystem ?? fs,
               path,

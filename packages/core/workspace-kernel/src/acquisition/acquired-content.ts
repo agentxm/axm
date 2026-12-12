@@ -1,7 +1,7 @@
 /** Verified source trees retained for one workspace transition. */
 
 import { fromFileLocation } from "@agentxm/host-primitives";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
@@ -139,7 +139,7 @@ export interface AcquiredContentService {
 }
 
 /** Present only while a candidate consumes the trees acquired for that candidate. */
-export class AcquiredContent extends ServiceMap.Service<AcquiredContent, AcquiredContentService>()(
+export class AcquiredContent extends Context.Service<AcquiredContent, AcquiredContentService>()(
   "@agentxm/workspace-kernel/acquisition/acquired-content/AcquiredContent",
 ) {}
 

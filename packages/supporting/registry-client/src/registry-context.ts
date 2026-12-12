@@ -12,7 +12,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -86,7 +86,7 @@ export interface RegistryContextService {
   ) => Effect.Effect<BoundRegistry, RegistrySelectionFailure>;
 }
 
-export class RegistryContext extends ServiceMap.Service<RegistryContext, RegistryContextService>()(
+export class RegistryContext extends Context.Service<RegistryContext, RegistryContextService>()(
   "@agentxm/registry-client/registry-context/RegistryContext",
 ) {}
 

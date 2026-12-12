@@ -1,8 +1,8 @@
 ---
 status: active
-last-reviewed: 2026-10-29
-version: 0.4.0
-description: Consult before writing Effect code in AXM. Routes portable Effect v4 topics to the installed skill and Knowledge bundle and records AXM-only policy.
+last-reviewed: 2026-12-12
+version: 0.5.0
+description: Consult before writing Effect code in AXM. Find the Effect v4 checklists and the local rules for services, resources, diagnostics, and concurrency.
 depends-on:
   - ./effect-errors.md
   - ./effect-layers.md
@@ -22,7 +22,7 @@ runtime logging and telemetry to
 and outbound registry transport policy to
 [HTTP client](../../agent_extensions/registry.agentxm.ai/@craigsmitham/knowledge/effect/src/http-client.md).
 
-> [Effect](../../AGENTS.md#effect) — required repository policy
+> [Use Effect](../../AGENTS.md#use-effect) defines the repository policy.
 
 ## Local policy
 
@@ -33,8 +33,8 @@ and outbound registry transport policy to
 - Let Effect infer `Effect<A, E, R>` for internal functions. Add explicit
   return types only at published package boundaries, for recursion, or when
   TypeScript requires one.
-- Alias `effect/Context` as `ServiceMap` where the existing AXM code does so;
-  upstream `Context.Service` and local `ServiceMap.Service` name the same API.
+- Import `effect/Context` as `Context`. Give each service the deterministic key
+  reported by the Effect language service for its package, module, and name.
 - Keep expected operational failures in the typed error channel. Treat a
   failure as a defect only when the surrounding composition proves it cannot
   occur without an invariant violation.
@@ -47,7 +47,10 @@ and outbound registry transport policy to
   `Effect.acquireUseRelease`. Use `Ref`, `Deferred`, `Queue`, `Semaphore`, and
   other Effect primitives when coordination is the domain need. A cache or
   keyed resource table must have an explicit owner, eviction/release policy,
-  and bounded lifetime.
+  and bounded lifetime. When a helper runs caller-supplied work, scope only
+  the resources the helper owns. For example, [workspace write locks](../../packages/core/workspace-kernel/src/settlement/file-write-locks.ts)
+  use `Effect.scopedWith` to give the keyed lease its own scope. Resources
+  created by the protected work stay in the caller’s scope.
 - Follow [Effect Errors](./effect-errors.md) for AXM's `AppError` and
   cancellation boundary.
 - Follow [Effect Layers](./effect-layers.md) for AXM CLI composition and
@@ -70,6 +73,12 @@ Pass secret-bearing browser URLs and hook environment references as native
 `Redacted` process words. Keep argument-array execution, scoped child ownership,
 and concurrent draining of stdout, stderr, and exit status. Use
 `CommandLine.display` for diagnostic command text, not shell interpolation.
+
+[Performance measurements](../../quality/performance.md) time the native
+launch and exit events. The [benchmark adapter](../../benchmarks/measure-process.ts)
+also records when the output pipes close. It keeps filesystem validation
+and scheduler delays outside the CLI latency score. Use the platform spawner
+for ordinary commands.
 
 The Registry contract sync tool provides native `Digest.layerWebCrypto` at its
 process boundary and records the same SHA-256 hex format. Crypto families are

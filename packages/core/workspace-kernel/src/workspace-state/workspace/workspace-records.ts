@@ -7,7 +7,7 @@ import type {
   WorkspaceRecordsService,
 } from "./read-contracts.js";
 export type { WorkspaceRecordsService } from "./read-contracts.js";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -40,10 +40,9 @@ import {
 } from "./configured-agent-outcomes-provider.js";
 import { readModelFor } from "./state-cells.js";
 
-export class WorkspaceRecords extends ServiceMap.Service<
-  WorkspaceRecords,
-  WorkspaceRecordsService
->()("@agentxm/workspace-kernel/workspace-state/workspace/workspace-records/WorkspaceRecords") {}
+export class WorkspaceRecords extends Context.Service<WorkspaceRecords, WorkspaceRecordsService>()(
+  "@agentxm/workspace-kernel/workspace-state/workspace/workspace-records/WorkspaceRecords",
+) {}
 
 export const makeWorkspaceRecords = (
   location: WorkspaceLocationService,

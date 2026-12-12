@@ -12,7 +12,7 @@ export type { WorkspaceReadViewReaders } from "./read-contracts.js";
 
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import type * as Option from "effect/Option";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions/common";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
@@ -59,7 +59,7 @@ export interface ConfiguredAgentOutcomesProviderService {
   >;
 }
 
-export class ConfiguredAgentOutcomesProvider extends ServiceMap.Service<
+export class ConfiguredAgentOutcomesProvider extends Context.Service<
   ConfiguredAgentOutcomesProvider,
   ConfiguredAgentOutcomesProviderService
 >()(

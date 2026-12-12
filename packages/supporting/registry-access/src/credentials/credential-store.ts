@@ -12,7 +12,7 @@
 
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Data from "effect/Data";
@@ -94,7 +94,7 @@ export interface CredentialStoreService {
   readonly allowsPersistedCredentials: boolean;
 }
 
-export class CredentialStore extends ServiceMap.Service<CredentialStore, CredentialStoreService>()(
+export class CredentialStore extends Context.Service<CredentialStore, CredentialStoreService>()(
   "@agentxm/registry-access/credentials/credential-store/CredentialStore",
 ) {}
 
@@ -186,7 +186,7 @@ const nativeKeyringEntry = Effect.tryPromise({
 });
 
 /** Native-module boundary for the owning adapter's deterministic tests. */
-export const KeyringEntryLoader = ServiceMap.Reference<
+export const KeyringEntryLoader = Context.Reference<
   Effect.Effect<KeyringEntryConstructor, KeyringUnavailable>
 >("@agentxm/registry-access/KeyringEntryLoader", { defaultValue: () => nativeKeyringEntry });
 

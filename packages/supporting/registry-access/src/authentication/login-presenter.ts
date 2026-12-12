@@ -12,7 +12,7 @@
 
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 
 import type { DeviceLoginPendingResult } from "./device-login.js";
 import { AuthInteractionAbandoned, type RegistryAccessFailed } from "./errors.js";
@@ -122,7 +122,7 @@ export interface AuthLoginPresenterService {
   >;
 }
 
-export class AuthLoginPresenter extends ServiceMap.Service<
+export class AuthLoginPresenter extends Context.Service<
   AuthLoginPresenter,
   AuthLoginPresenterService
 >()("@agentxm/registry-access/authentication/login-presenter/AuthLoginPresenter") {}

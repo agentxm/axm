@@ -13,7 +13,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type { StepFailure } from "../operations/index.js";
 import type { KernelFailure } from "./failure-rendering.js";
@@ -23,7 +23,7 @@ export interface StepFailureConversionService {
   readonly toStepFailure: (failure: KernelFailure) => StepFailure;
 }
 
-export class StepFailureConversion extends ServiceMap.Service<
+export class StepFailureConversion extends Context.Service<
   StepFailureConversion,
   StepFailureConversionService
 >()("@agentxm/workspace-kernel/reconciliation/step-failure-conversion/StepFailureConversion") {}

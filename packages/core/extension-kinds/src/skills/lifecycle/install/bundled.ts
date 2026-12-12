@@ -27,7 +27,7 @@ import {
   type WorkspaceLayout,
   sanitizeName,
 } from "@agentxm/workspace-kernel/workspace-state";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
 
@@ -94,7 +94,7 @@ export interface BundledAxmSkillAssetService {
   readonly runningCliVersion: string;
 }
 
-export class BundledAxmSkillAsset extends ServiceMap.Service<
+export class BundledAxmSkillAsset extends Context.Service<
   BundledAxmSkillAsset,
   BundledAxmSkillAssetService
 >()("@agentxm/extension-kinds/skills/lifecycle/install/bundled/BundledAxmSkillAsset") {}

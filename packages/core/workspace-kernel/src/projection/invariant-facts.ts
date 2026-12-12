@@ -21,7 +21,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import * as Ref from "effect/Ref";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import { RegistryClientFactory } from "@agentxm/registry-client";
 import { makeWorkspaceObservation, observationInputIdentity } from "../operations/index.js";
 import { observeProjectionPlans } from "./planning.js";
@@ -262,7 +262,7 @@ export const freezeProjectionFacts = (
   return facts;
 };
 
-export class WorkspaceInvariantFacts extends ServiceMap.Service<
+export class WorkspaceInvariantFacts extends Context.Service<
   WorkspaceInvariantFacts,
   WorkspaceInvariantFactsService
 >()("@agentxm/workspace-kernel/projection/invariant-facts/WorkspaceInvariantFacts") {

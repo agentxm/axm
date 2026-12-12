@@ -15,7 +15,7 @@
  *
  * @experimental This API is unstable and may change without notice.
  */
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 
 export interface ProjectionOutputPostureValue {
   /** Overwrite a differing file at a planned path that AXM has no record of writing. */
@@ -24,7 +24,7 @@ export interface ProjectionOutputPostureValue {
   readonly discardModified?: boolean;
 }
 
-export const ProjectionOutputPosture = ServiceMap.Reference<ProjectionOutputPostureValue>(
+export const ProjectionOutputPosture = Context.Reference<ProjectionOutputPostureValue>(
   "@agentxm/workspace-kernel/projection/ProjectionOutputPosture",
   { defaultValue: () => ({}) },
 );

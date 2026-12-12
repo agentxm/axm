@@ -1,4 +1,4 @@
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Semaphore from "effect/Semaphore";
@@ -16,7 +16,7 @@ export interface OperationBufferedArchiveBudgetService {
 }
 
 /** Shared by Registry archive consumers in one CLI operation. */
-export class OperationBufferedArchiveBudget extends ServiceMap.Service<
+export class OperationBufferedArchiveBudget extends Context.Service<
   OperationBufferedArchiveBudget,
   OperationBufferedArchiveBudgetService
 >()("@agentxm/registry-client/buffered-archive-budget/OperationBufferedArchiveBudget") {}

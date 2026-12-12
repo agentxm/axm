@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as Scope from "effect/Scope";
@@ -84,7 +84,7 @@ export interface SourceHostProvidersService {
  *
  * @experimental This API is unstable and may change without notice.
  */
-export class SourceHostProviders extends ServiceMap.Service<
+export class SourceHostProviders extends Context.Service<
   SourceHostProviders,
   SourceHostProvidersService
 >()("@agentxm/workspace-kernel/sources/service/SourceHostProviders") {}

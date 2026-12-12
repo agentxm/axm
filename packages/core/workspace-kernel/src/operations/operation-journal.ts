@@ -19,7 +19,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 
 import type { CompletedJobStep, OperationPresentation, PlanRiskCondition } from "./plan.js";
 import type { ReleaseAgeOperationEvidence } from "./evidence.js";
@@ -63,10 +63,9 @@ export interface OperationJournalService {
   readonly ref: Ref.Ref<Option.Option<OperationJournalState>>;
 }
 
-export class OperationJournal extends ServiceMap.Service<
-  OperationJournal,
-  OperationJournalService
->()("@agentxm/workspace-kernel/operations/operation-journal/OperationJournal") {}
+export class OperationJournal extends Context.Service<OperationJournal, OperationJournalService>()(
+  "@agentxm/workspace-kernel/operations/operation-journal/OperationJournal",
+) {}
 
 /** Record the operation's frozen facts. */
 export const recordOperationJournal = Effect.fnUntraced(function* (

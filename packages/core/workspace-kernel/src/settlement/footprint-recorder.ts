@@ -17,7 +17,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as FileSystem from "effect/FileSystem";
 import * as Ref from "effect/Ref";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import { isRelativeWithin, type FilePublication } from "@agentxm/host-primitives";
 import {
   CurrentWorkspaceTransaction,
@@ -35,7 +35,7 @@ export interface FootprintObservation {
   readonly change: "created" | "modified" | "removed" | "restored";
 }
 
-export class FootprintRecorder extends ServiceMap.Service<
+export class FootprintRecorder extends Context.Service<
   FootprintRecorder,
   { readonly ref: Ref.Ref<ReadonlyArray<FootprintObservation>> }
 >()("@agentxm/workspace-kernel/settlement/footprint-recorder/FootprintRecorder") {}
@@ -166,6 +166,5 @@ export const isWorkspaceFootprint =
     );
 
 /** Allocate an empty recorder so each operation collects its own filesystem observations. */
-export const makeFootprintRecorder: Effect.Effect<
-  ServiceMap.Service.Shape<typeof FootprintRecorder>
-> = Ref.make<ReadonlyArray<FootprintObservation>>([]).pipe(Effect.map((ref) => ({ ref })));
+export const makeFootprintRecorder: Effect.Effect<Context.Service.Shape<typeof FootprintRecorder>> =
+  Ref.make<ReadonlyArray<FootprintObservation>>([]).pipe(Effect.map((ref) => ({ ref })));

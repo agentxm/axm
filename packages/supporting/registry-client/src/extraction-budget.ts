@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import { observeAdmission } from "@agentxm/host-primitives/work-observation";
 
 export interface OperationExtractionBudgetService {
@@ -8,7 +8,7 @@ export interface OperationExtractionBudgetService {
 }
 
 /** Shared by archive extractions in one CLI operation. */
-export class OperationExtractionBudget extends ServiceMap.Service<
+export class OperationExtractionBudget extends Context.Service<
   OperationExtractionBudget,
   OperationExtractionBudgetService
 >()("@agentxm/registry-client/extraction-budget/OperationExtractionBudget") {}

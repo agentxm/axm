@@ -11,7 +11,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -69,7 +69,7 @@ export interface WorkspaceTransactionContext {
 }
 
 /** The active transaction, when one is running on this fiber's context. */
-export const CurrentWorkspaceTransaction = ServiceMap.Reference<
+export const CurrentWorkspaceTransaction = Context.Reference<
   Option.Option<WorkspaceTransactionContext>
 >("@agentxm/workspace-kernel/settlement/CurrentWorkspaceTransaction", {
   defaultValue: () => Option.none(),
@@ -82,7 +82,7 @@ export const CurrentWorkspaceTransaction = ServiceMap.Reference<
  * taken outside any closure belong to the operation closure and are restored
  * by the transaction's own failure handling.
  */
-export const CurrentWorkspaceClosure = ServiceMap.Reference<string | undefined>(
+export const CurrentWorkspaceClosure = Context.Reference<string | undefined>(
   "@agentxm/workspace-kernel/settlement/CurrentWorkspaceClosure",
   { defaultValue: () => undefined },
 );
@@ -789,7 +789,7 @@ export const protectSelectedWorkspaceEntry = Effect.fnUntraced(function* (
   return true;
 });
 
-const currentFileGrant = ServiceMap.Reference<
+const currentFileGrant = Context.Reference<
   | {
       readonly owner: WorkspaceTransactionContext;
       open: boolean;

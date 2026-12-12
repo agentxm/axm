@@ -16,7 +16,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 
 import { UpgradeFailed } from "../../../application/index.js";
 import {
@@ -81,7 +81,7 @@ export interface InstallMetaService {
  *
  * @experimental This API is unstable and may change without notice.
  */
-export class InstallMeta extends ServiceMap.Service<InstallMeta, InstallMetaService>()(
+export class InstallMeta extends Context.Service<InstallMeta, InstallMetaService>()(
   "@agentxm/cli-maintenance/self-update/adapters/native/install-meta/install-meta/InstallMeta",
 ) {}
 

@@ -24,7 +24,7 @@ import type {
 
 import type * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 
 import type {
   CanonicalMaterializationRequirements,
@@ -180,7 +180,7 @@ export interface SkillManagerService
   }) => Effect.Effect<SkillMaterializationFacts, ExtensionManagerFailure, ManagerRequirements>;
 }
 
-export class SkillManager extends ServiceMap.Service<SkillManager, SkillManagerService>()(
+export class SkillManager extends Context.Service<SkillManager, SkillManagerService>()(
   "@agentxm/workspace-kernel/materialization/managers/SkillManager",
 ) {}
 
@@ -312,10 +312,9 @@ export interface McpServerManagerService
   ) => Effect.Effect<JobStepResult, ExtensionManagerFailure, McpConnectionInstallRequirements>;
 }
 
-export class McpServerManager extends ServiceMap.Service<
-  McpServerManager,
-  McpServerManagerService
->()("@agentxm/workspace-kernel/materialization/managers/McpServerManager") {}
+export class McpServerManager extends Context.Service<McpServerManager, McpServerManagerService>()(
+  "@agentxm/workspace-kernel/materialization/managers/McpServerManager",
+) {}
 
 export interface SubagentManagerService
   extends
@@ -386,7 +385,7 @@ export interface SubagentManagerService
   >;
 }
 
-export class SubagentManager extends ServiceMap.Service<SubagentManager, SubagentManagerService>()(
+export class SubagentManager extends Context.Service<SubagentManager, SubagentManagerService>()(
   "@agentxm/workspace-kernel/materialization/managers/SubagentManager",
 ) {}
 
@@ -475,7 +474,7 @@ export interface RuleManagerService
   >;
 }
 
-export class RuleManager extends ServiceMap.Service<RuleManager, RuleManagerService>()(
+export class RuleManager extends Context.Service<RuleManager, RuleManagerService>()(
   "@agentxm/workspace-kernel/materialization/managers/RuleManager",
 ) {}
 
@@ -597,7 +596,7 @@ export interface HookManagerService
   >;
 }
 
-export class HookManager extends ServiceMap.Service<HookManager, HookManagerService>()(
+export class HookManager extends Context.Service<HookManager, HookManagerService>()(
   "@agentxm/workspace-kernel/materialization/managers/HookManager",
 ) {}
 
@@ -698,10 +697,9 @@ export interface KnowledgeManagerService
   >;
 }
 
-export class KnowledgeManager extends ServiceMap.Service<
-  KnowledgeManager,
-  KnowledgeManagerService
->()("@agentxm/workspace-kernel/materialization/managers/KnowledgeManager") {}
+export class KnowledgeManager extends Context.Service<KnowledgeManager, KnowledgeManagerService>()(
+  "@agentxm/workspace-kernel/materialization/managers/KnowledgeManager",
+) {}
 
 export interface PackManagerService
   extends
@@ -730,6 +728,6 @@ export interface PackManagerService
       CanonicalMaterializationRequirements
     > {}
 
-export class PackManager extends ServiceMap.Service<PackManager, PackManagerService>()(
+export class PackManager extends Context.Service<PackManager, PackManagerService>()(
   "@agentxm/workspace-kernel/materialization/managers/PackManager",
 ) {}

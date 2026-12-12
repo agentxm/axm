@@ -13,7 +13,7 @@
 
 import { workspaceReadPhaseFor } from "./read-phase.js";
 import { WorkspaceReads } from "./workspace-operations.js";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -85,7 +85,7 @@ export interface WorkspaceLocationService extends StateCellPaths {
   readonly builtInSources: ReadonlyArray<SourceHostConfig>;
 }
 
-export class WorkspaceLocation extends ServiceMap.Service<
+export class WorkspaceLocation extends Context.Service<
   WorkspaceLocation,
   WorkspaceLocationService
 >()("@agentxm/workspace-kernel/workspace-state/workspace/location/WorkspaceLocation") {}

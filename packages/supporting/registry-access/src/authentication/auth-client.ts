@@ -17,7 +17,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as Data from "effect/Data";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Clock from "effect/Clock";
 import * as Exit from "effect/Exit";
@@ -223,7 +223,7 @@ export interface AuthClientService {
   ) => Effect.Effect<void, AuthError>;
 }
 
-export class AuthClient extends ServiceMap.Service<AuthClient, AuthClientService>()(
+export class AuthClient extends Context.Service<AuthClient, AuthClientService>()(
   "@agentxm/registry-access/authentication/auth-client/AuthClient",
 ) {}
 
@@ -270,7 +270,7 @@ interface WorkloadTokenGrant {
   readonly expires_at: DateTime.Utc;
 }
 
-export class TokenExchange extends ServiceMap.Service<TokenExchange, TokenExchangeService>()(
+export class TokenExchange extends Context.Service<TokenExchange, TokenExchangeService>()(
   "@agentxm/registry-access/authentication/auth-client/TokenExchange",
 ) {}
 

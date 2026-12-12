@@ -14,7 +14,7 @@ import {
   sameRegistryEndpoint,
   type RegistryEndpoint,
 } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -102,10 +102,12 @@ export interface DesiredStateWriterService {
   readonly undeclare: (type: InstallableExtensionType, name: string) => Write;
 }
 
-export class DesiredStateWriter extends ServiceMap.Service<
+export class DesiredStateWriter extends Context.Service<
   DesiredStateWriter,
   DesiredStateWriterService
->()("@agentxm/workspace-kernel/workspace-state/workspace/desired-state-writer/DesiredStateWriter") {}
+>()(
+  "@agentxm/workspace-kernel/workspace-state/workspace/desired-state-writer/DesiredStateWriter",
+) {}
 
 /** The settings source locator a Registry resolution is declared under. */
 const registryLocator = (

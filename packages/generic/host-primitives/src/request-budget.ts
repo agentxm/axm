@@ -1,6 +1,6 @@
 /** Per-operation admission for outbound network requests. */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as RcMap from "effect/RcMap";
 import * as Semaphore from "effect/Semaphore";
@@ -20,7 +20,7 @@ interface OperationRequestBudgetService {
  * Registry reads and downloads and Git transfers — bounded per invocation and
  * per origin.
  */
-export class OperationRequestBudget extends ServiceMap.Service<
+export class OperationRequestBudget extends Context.Service<
   OperationRequestBudget,
   OperationRequestBudgetService
 >()("@agentxm/host-primitives/request-budget/OperationRequestBudget") {}

@@ -1,4 +1,4 @@
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -37,7 +37,7 @@ export interface GitDirectoryComparisonService {
   ) => Effect.Effect<Option.Option<GitDirectoryComparisonResult>, GitOperationFailed>;
 }
 
-export class GitDirectoryComparison extends ServiceMap.Service<
+export class GitDirectoryComparison extends Context.Service<
   GitDirectoryComparison,
   GitDirectoryComparisonService
 >()("@agentxm/workspace-kernel/sources/git/directory-comparison/GitDirectoryComparison") {}

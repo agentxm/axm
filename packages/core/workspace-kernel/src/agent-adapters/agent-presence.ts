@@ -15,7 +15,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import type { ConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 import { detectAgentsForScope } from "./detection.js";
@@ -35,7 +35,7 @@ export interface AgentPresenceProbeService {
   >;
 }
 
-export class AgentPresenceProbe extends ServiceMap.Service<
+export class AgentPresenceProbe extends Context.Service<
   AgentPresenceProbe,
   AgentPresenceProbeService
 >()("@agentxm/workspace-kernel/agent-adapters/agent-presence/AgentPresenceProbe") {}

@@ -11,7 +11,7 @@
  * @packageDocumentation
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 
 import type {
   NamedRegistryCandidate,
@@ -41,7 +41,7 @@ export interface RegistryResolutionPolicyService {
 /**
  * @experimental This API is unstable and may change without notice.
  */
-export class RegistryResolutionPolicy extends ServiceMap.Service<
+export class RegistryResolutionPolicy extends Context.Service<
   RegistryResolutionPolicy,
   RegistryResolutionPolicyService
 >()("@agentxm/workspace-kernel/sources/registry-resolution-policy/RegistryResolutionPolicy") {}

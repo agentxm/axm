@@ -14,7 +14,7 @@ import * as Path from "effect/Path";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import { envOption, osHomeDirectory } from "@agentxm/host-primitives";
 import { AgentDetectionFailed } from "./errors.js";
 import { getConfigHome } from "./constants.js";
@@ -38,13 +38,13 @@ export interface AgentExecutableResolverService {
   readonly exists: (name: string) => Effect.Effect<boolean, ConfigError>;
 }
 
-export class AgentExecutableResolver extends ServiceMap.Service<
+export class AgentExecutableResolver extends Context.Service<
   AgentExecutableResolver,
   AgentExecutableResolverService
 >()("@agentxm/workspace-kernel/agent-adapters/detection/AgentExecutableResolver") {}
 
 /** Workstation roots observed by detection, independent of AXM's storage home. */
-export class AgentDetectionRoots extends ServiceMap.Service<
+export class AgentDetectionRoots extends Context.Service<
   AgentDetectionRoots,
   { readonly home: string; readonly configHome: string }
 >()("@agentxm/workspace-kernel/agent-adapters/detection/AgentDetectionRoots") {}

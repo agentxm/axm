@@ -24,7 +24,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 
 import * as Config from "effect/Config";
 
@@ -50,7 +50,7 @@ export interface InstallMethodService {
   readonly detect: () => Effect.Effect<InstallMethodType>;
 }
 
-export class InstallMethod extends ServiceMap.Service<InstallMethod, InstallMethodService>()(
+export class InstallMethod extends Context.Service<InstallMethod, InstallMethodService>()(
   "@agentxm/cli-maintenance/self-update/adapters/native/install-method/install-method/InstallMethod",
 ) {}
 

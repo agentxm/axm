@@ -19,7 +19,7 @@ import { freezeWorkspaceValue } from "../desired/freeze-value.js";
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -56,7 +56,7 @@ export const bindRegistrySource = (
   defaultRegistry: string,
 ): string => Option.getOrElse(sourceName, () => defaultRegistry);
 
-export class SettingsReader extends ServiceMap.Service<SettingsReader, SettingsReaderService>()(
+export class SettingsReader extends Context.Service<SettingsReader, SettingsReaderService>()(
   "@agentxm/workspace-kernel/workspace-state/workspace/settings-reader/SettingsReader",
 ) {
   /**

@@ -20,7 +20,7 @@ import type * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Option from "effect/Option";
 import type * as Path from "effect/Path";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import type { RegistryClientFactory } from "@agentxm/registry-client";
 import type { NativeWriteAuthority } from "../agent-adapters/index.js";
 import type { ConfiguredAgentOutcome, JobStepArtifactTarget } from "../operations/index.js";
@@ -118,7 +118,7 @@ export interface ProjectionParticipantsService {
   readonly subagents: Option.Option<SubagentProjectionObserver>;
 }
 
-export class ProjectionParticipants extends ServiceMap.Service<
+export class ProjectionParticipants extends Context.Service<
   ProjectionParticipants,
   ProjectionParticipantsService
 >()("@agentxm/workspace-kernel/projection/participants/ProjectionParticipants") {}

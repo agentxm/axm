@@ -1,6 +1,6 @@
 /** Workspace transaction and admission operations, independent of their storage adapter. */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
 import type * as Scope from "effect/Scope";
@@ -94,7 +94,7 @@ export interface WorkspaceTransactionScopeService {
   ) => Effect.Effect<A, WorkspaceTransactionFailure | WorkspaceRestorationIncomplete | E, R>;
 }
 
-export class WorkspaceTransactionScope extends ServiceMap.Service<
+export class WorkspaceTransactionScope extends Context.Service<
   WorkspaceTransactionScope,
   WorkspaceTransactionScopeService
 >()("@agentxm/workspace-kernel/settlement/scope/WorkspaceTransactionScope") {}
@@ -114,7 +114,7 @@ export const createdWorkspaceDirectories: Effect.Effect<ReadonlyArray<ContainerI
   );
 
 /** Creates an invocation-owned scope when an application selects a workspace at runtime. */
-export class WorkspaceTransactionScopes extends ServiceMap.Service<
+export class WorkspaceTransactionScopes extends Context.Service<
   WorkspaceTransactionScopes,
   {
     readonly forWorkspace: (

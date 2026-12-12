@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Data from "effect/Data";
 import * as Result from "effect/Result";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
 import { createHash } from "node:crypto";
 import {
@@ -544,6 +544,6 @@ export interface KnowledgeIndexService {
   ) => Effect.Effect<KnowledgeQueryPage, KnowledgeCursorInvalidError>;
 }
 
-export class KnowledgeIndex extends ServiceMap.Service<KnowledgeIndex, KnowledgeIndexService>()(
+export class KnowledgeIndex extends Context.Service<KnowledgeIndex, KnowledgeIndexService>()(
   "@agentxm/workspace-features/knowledge-query/knowledge-index/KnowledgeIndex",
 ) {}

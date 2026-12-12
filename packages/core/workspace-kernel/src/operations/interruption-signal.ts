@@ -8,7 +8,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -16,7 +16,7 @@ export interface InterruptionSignalSourceService {
   readonly requestedSignal: () => "SIGINT" | "SIGTERM" | undefined;
 }
 
-export class InterruptionSignalSource extends ServiceMap.Service<
+export class InterruptionSignalSource extends Context.Service<
   InterruptionSignalSource,
   InterruptionSignalSourceService
 >()("@agentxm/workspace-kernel/operations/interruption-signal/InterruptionSignalSource") {}

@@ -16,7 +16,7 @@ import type * as Config from "effect/Config";
 import type { DesiredNodeIdentity, DesiredPackMembership } from "../workspace-state/index.js";
 import type * as Effect from "effect/Effect";
 import * as Data from "effect/Data";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions";
 import type { RegistrySourceHost } from "@agentxm/extension-model/unstable/sources/types";
 import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
@@ -77,7 +77,6 @@ export interface WorkspaceCatalogService {
   >;
 }
 
-export class WorkspaceCatalog extends ServiceMap.Service<
-  WorkspaceCatalog,
-  WorkspaceCatalogService
->()("@agentxm/workspace-kernel/sources/workspace-catalog/WorkspaceCatalog") {}
+export class WorkspaceCatalog extends Context.Service<WorkspaceCatalog, WorkspaceCatalogService>()(
+  "@agentxm/workspace-kernel/sources/workspace-catalog/WorkspaceCatalog",
+) {}

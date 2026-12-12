@@ -10,7 +10,7 @@
  * its diagnostics buffer.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -36,10 +36,9 @@ export interface AgentRootResolverShape {
 }
 
 /** Service tag for the cross-scope agent-root resolver. */
-export class AgentRootResolver extends ServiceMap.Service<
-  AgentRootResolver,
-  AgentRootResolverShape
->()("@agentxm/workspace-kernel/workspace-state/observed/agent-root-resolver/AgentRootResolver") {}
+export class AgentRootResolver extends Context.Service<AgentRootResolver, AgentRootResolverShape>()(
+  "@agentxm/workspace-kernel/workspace-state/observed/agent-root-resolver/AgentRootResolver",
+) {}
 
 /**
  * Live layer for {@link AgentRootResolver}. Allocates the shared state and

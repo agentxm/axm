@@ -9,7 +9,7 @@ export type { LockfileReaderService } from "./read-contracts.js";
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -23,7 +23,7 @@ import { WorkspaceLocation } from "./location.js";
 import { WorkspaceReads } from "./workspace-operations.js";
 import { WorkspaceDocuments, type WorkspaceDocumentsService } from "./documents.js";
 
-export class LockfileReader extends ServiceMap.Service<LockfileReader, LockfileReaderService>()(
+export class LockfileReader extends Context.Service<LockfileReader, LockfileReaderService>()(
   "@agentxm/workspace-kernel/workspace-state/workspace/lockfile-reader/LockfileReader",
 ) {
   /**

@@ -12,7 +12,7 @@
  */
 
 import type * as Effect from "effect/Effect";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import type { PlanInteractionFailed } from "./errors.js";
 import type { CommandInvocation } from "./command-invocation.js";
 import type { Plan } from "./plan.js";
@@ -42,7 +42,7 @@ export interface ResolvePlanInteractionService {
   ) => Effect.Effect<void, PlanInteractionFailed>;
 }
 
-export class ResolvePlanInteraction extends ServiceMap.Service<
+export class ResolvePlanInteraction extends Context.Service<
   ResolvePlanInteraction,
   ResolvePlanInteractionService
 >()("@agentxm/workspace-kernel/operations/resolve-plan-interaction/ResolvePlanInteraction") {}

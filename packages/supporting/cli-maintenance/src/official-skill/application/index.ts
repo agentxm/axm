@@ -1,4 +1,4 @@
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import type { AxmSkillCompatibility, AxmSkillCompatibilityCandidate } from "../domain/index.js";
 
@@ -11,7 +11,7 @@ export interface AxmSkillCompatibilityPolicyService {
   readonly evaluate: (input: AxmSkillCompatibilityPolicyInput) => AxmSkillCompatibility | null;
 }
 
-export class AxmSkillCompatibilityPolicy extends ServiceMap.Service<
+export class AxmSkillCompatibilityPolicy extends Context.Service<
   AxmSkillCompatibilityPolicy,
   AxmSkillCompatibilityPolicyService
 >()("@agentxm/cli-maintenance/official-skill/application/AxmSkillCompatibilityPolicy") {}

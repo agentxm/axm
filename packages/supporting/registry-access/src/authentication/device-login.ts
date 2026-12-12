@@ -10,7 +10,7 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Layer from "effect/Layer";
 
 import { normalizeHandle } from "@agentxm/extension-model/unstable/extensions/handle";
@@ -42,7 +42,7 @@ export interface DeviceLoginInteractionService {
   readonly copyToClipboard: (text: string) => Effect.Effect<boolean>;
 }
 
-export class DeviceLoginInteraction extends ServiceMap.Service<
+export class DeviceLoginInteraction extends Context.Service<
   DeviceLoginInteraction,
   DeviceLoginInteractionService
 >()("@agentxm/registry-access/authentication/device-login/DeviceLoginInteraction") {}

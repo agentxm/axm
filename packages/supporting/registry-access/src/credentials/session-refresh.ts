@@ -11,7 +11,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -58,10 +58,9 @@ export interface SessionRefresherService {
   ) => Effect.Effect<CredentialStoreTokenSource, SessionRefreshError>;
 }
 
-export class SessionRefresher extends ServiceMap.Service<
-  SessionRefresher,
-  SessionRefresherService
->()("@agentxm/registry-access/credentials/session-refresh/SessionRefresher") {}
+export class SessionRefresher extends Context.Service<SessionRefresher, SessionRefresherService>()(
+  "@agentxm/registry-access/credentials/session-refresh/SessionRefresher",
+) {}
 
 const asTokenSource = (
   endpoint: HttpRegistryEndpoint,

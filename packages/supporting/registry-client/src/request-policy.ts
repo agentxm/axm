@@ -12,7 +12,7 @@ import type * as Tracer from "effect/Tracer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 
 import { isAnyRegistryClientError, isTransientTransportError } from "./error-mapping.js";
 import {
@@ -60,7 +60,7 @@ export interface RegistryRetryWait {
 }
 
 /** Optional operation-scoped observation for all policy-governed Registry requests. */
-export class RegistryRetryObservation extends ServiceMap.Service<
+export class RegistryRetryObservation extends Context.Service<
   RegistryRetryObservation,
   {
     readonly waiting: (retry: RegistryRetryWait) => Effect.Effect<void>;

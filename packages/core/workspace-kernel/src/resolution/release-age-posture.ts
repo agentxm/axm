@@ -10,7 +10,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 
 /**
  * `"enforce"` withholds a candidate that has not reached the configured
@@ -19,7 +19,6 @@ import * as ServiceMap from "effect/Context";
  */
 export type ReleaseAgePostureValue = "enforce" | "ignore";
 
-export class ReleaseAgePosture extends ServiceMap.Service<
-  ReleaseAgePosture,
-  ReleaseAgePostureValue
->()("@agentxm/workspace-kernel/resolution/release-age-posture/ReleaseAgePosture") {}
+export class ReleaseAgePosture extends Context.Service<ReleaseAgePosture, ReleaseAgePostureValue>()(
+  "@agentxm/workspace-kernel/resolution/release-age-posture/ReleaseAgePosture",
+) {}

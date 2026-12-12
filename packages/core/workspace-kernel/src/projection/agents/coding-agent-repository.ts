@@ -15,7 +15,7 @@
  */
 
 import type * as Effect from "effect/Effect";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import type { CodingAgent } from "../../agent-adapters/index.js";
 import type { ConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import type { SettingsReader, WorkspaceSettingsReadFailure } from "../../workspace-state/index.js";
@@ -41,7 +41,7 @@ export interface CodingAgentRepositoryService {
   >;
 }
 
-export class CodingAgentRepository extends ServiceMap.Service<
+export class CodingAgentRepository extends Context.Service<
   CodingAgentRepository,
   CodingAgentRepositoryService
 >()("@agentxm/workspace-kernel/projection/agents/coding-agent-repository/CodingAgentRepository") {

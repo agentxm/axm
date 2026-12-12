@@ -8,7 +8,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -70,7 +70,7 @@ export interface SettingsWriterService {
   readonly removeEntry: (type: InstallableExtensionType, name: string) => Write;
 }
 
-export class SettingsWriter extends ServiceMap.Service<SettingsWriter, SettingsWriterService>()(
+export class SettingsWriter extends Context.Service<SettingsWriter, SettingsWriterService>()(
   "@agentxm/workspace-kernel/workspace-state/workspace/settings-writer/SettingsWriter",
 ) {}
 

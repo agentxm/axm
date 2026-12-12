@@ -21,7 +21,7 @@ import { copyProspectivePack } from "./desired-evaluation-inputs.js";
 
 import { defaultRegistrySelection, mergeSources } from "./registry-selection.js";
 import type { RegistryEndpoint } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -53,7 +53,7 @@ import { WorkspaceLocation, type WorkspaceLocationService } from "./location.js"
 import { computePackManifestContentIdentity } from "./pack-manifest-content-identity.js";
 import { PackManifests, type PackManifestsPort } from "./pack-manifests.js";
 
-export class DesiredStateReader extends ServiceMap.Service<
+export class DesiredStateReader extends Context.Service<
   DesiredStateReader,
   DesiredStateReaderService
 >()("@agentxm/workspace-kernel/workspace-state/workspace/desired-state-reader/DesiredStateReader") {

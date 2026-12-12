@@ -16,7 +16,7 @@ import type * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
 import * as Data from "effect/Data";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import type { SkillExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/skill";
 import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
 import type { ErrorCode } from "../operations/index.js";
@@ -66,7 +66,7 @@ export interface AxmSkillCandidateGateService {
   >;
 }
 
-export class AxmSkillCandidateGate extends ServiceMap.Service<
+export class AxmSkillCandidateGate extends Context.Service<
   AxmSkillCandidateGate,
   AxmSkillCandidateGateService
 >()("@agentxm/workspace-kernel/sources/axm-skill-gate/AxmSkillCandidateGate") {}

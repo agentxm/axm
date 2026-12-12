@@ -13,7 +13,7 @@ import {
 /** Per-scope read-only workspace model factory and configuration. */
 
 import * as Brand from "effect/Brand";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -84,7 +84,7 @@ export interface WorkspaceReadModelConfigService {
 }
 
 /** Service tag for the {@link WorkspaceReadModelConfigService} the factory requires. */
-export class WorkspaceReadModelConfig extends ServiceMap.Service<
+export class WorkspaceReadModelConfig extends Context.Service<
   WorkspaceReadModelConfig,
   WorkspaceReadModelConfigService
 >()("@agentxm/workspace-kernel/workspace-state/observed/service/WorkspaceReadModelConfig") {}

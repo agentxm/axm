@@ -33,7 +33,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Scope from "effect/Scope";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Stream from "effect/Stream";
 
 import { BlockingClassSchema } from "./plan.js";
@@ -227,7 +227,7 @@ export interface OperationLifecycleService {
   readonly registerLossless: Effect.Effect<void, never, Scope.Scope>;
 }
 
-export class OperationLifecycle extends ServiceMap.Service<
+export class OperationLifecycle extends Context.Service<
   OperationLifecycle,
   OperationLifecycleService
 >()("@agentxm/workspace-kernel/operations/operation-events/OperationLifecycle") {}
@@ -340,7 +340,7 @@ export const publishWaitEnded = (subject: string): Effect.Effect<void> =>
  * The unit whose run is in progress, so nested producers (a download inside a
  * step) can attribute continuous progress without threading identifiers.
  */
-export class CurrentOperationUnit extends ServiceMap.Service<
+export class CurrentOperationUnit extends Context.Service<
   CurrentOperationUnit,
   { readonly unitId: string }
 >()("@agentxm/workspace-kernel/operations/operation-events/CurrentOperationUnit") {}

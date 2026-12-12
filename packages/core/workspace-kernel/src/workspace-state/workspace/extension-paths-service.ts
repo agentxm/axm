@@ -8,7 +8,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -42,7 +42,7 @@ export interface ExtensionPathsService {
   >;
 }
 
-export class ExtensionPaths extends ServiceMap.Service<ExtensionPaths, ExtensionPathsService>()(
+export class ExtensionPaths extends Context.Service<ExtensionPaths, ExtensionPathsService>()(
   "@agentxm/workspace-kernel/workspace-state/workspace/extension-paths-service/ExtensionPaths",
 ) {}
 

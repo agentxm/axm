@@ -7,7 +7,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -79,10 +79,12 @@ export interface AcceptedResolutionWriterService {
   readonly stageProjections: (changes: ReadonlyArray<ProjectionRowChange>) => Write;
 }
 
-export class AcceptedResolutionWriter extends ServiceMap.Service<
+export class AcceptedResolutionWriter extends Context.Service<
   AcceptedResolutionWriter,
   AcceptedResolutionWriterService
->()("@agentxm/workspace-kernel/workspace-state/workspace/accepted-resolution-writer/AcceptedResolutionWriter") {}
+>()(
+  "@agentxm/workspace-kernel/workspace-state/workspace/accepted-resolution-writer/AcceptedResolutionWriter",
+) {}
 
 const normalizeForStableCompare = (value: unknown): unknown => {
   if (DateTime.isDateTime(value)) return DateTime.formatIso(value);

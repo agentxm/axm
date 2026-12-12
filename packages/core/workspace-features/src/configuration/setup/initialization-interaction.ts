@@ -2,7 +2,7 @@ import * as Data from "effect/Data";
 import * as Schema from "effect/Schema";
 import type { ArtifactChange, OperationRefused } from "@agentxm/workspace-kernel/operations";
 import * as Effect from "effect/Effect";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import type { AgentDescriptor } from "@agentxm/extension-model/unstable/agents/types";
 
 /**
@@ -133,7 +133,7 @@ export interface WorkspaceInitializationInteractionService {
   ) => Effect.Effect<void, OperationRefused>;
 }
 
-export class WorkspaceInitializationInteraction extends ServiceMap.Service<
+export class WorkspaceInitializationInteraction extends Context.Service<
   WorkspaceInitializationInteraction,
   WorkspaceInitializationInteractionService
 >()(

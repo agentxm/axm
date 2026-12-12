@@ -11,7 +11,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
@@ -30,7 +30,7 @@ import { RegistryRequestFailed } from "./errors.js";
  * so a redirect answer reaches {@link refuseRegistryRedirects} as a 3xx
  * response instead of being followed underneath it.
  */
-export class RegistryHttpClient extends ServiceMap.Service<
+export class RegistryHttpClient extends Context.Service<
   RegistryHttpClient,
   HttpClient.HttpClient
 >()("@agentxm/registry-client/registry-transport/RegistryHttpClient") {}
@@ -56,7 +56,7 @@ export interface RegistryRequestAuthorizationService {
   ) => HttpClient.HttpClient;
 }
 
-export class RegistryRequestAuthorization extends ServiceMap.Service<
+export class RegistryRequestAuthorization extends Context.Service<
   RegistryRequestAuthorization,
   RegistryRequestAuthorizationService
 >()("@agentxm/registry-client/registry-transport/RegistryRequestAuthorization") {}

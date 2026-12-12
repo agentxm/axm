@@ -1,4 +1,4 @@
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Clock from "effect/Clock";
 import * as Data from "effect/Data";
 import * as Deferred from "effect/Deferred";
@@ -31,7 +31,7 @@ export interface OperationScratchBudgetService {
 }
 
 /** Shared by all source acquisitions in one CLI operation. */
-export class OperationScratchBudget extends ServiceMap.Service<
+export class OperationScratchBudget extends Context.Service<
   OperationScratchBudget,
   OperationScratchBudgetService
 >()("@agentxm/workspace-kernel/acquisition/scratch-budget/OperationScratchBudget") {}

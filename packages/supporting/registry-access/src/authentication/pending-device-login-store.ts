@@ -6,7 +6,7 @@
 
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -46,7 +46,7 @@ export interface PendingDeviceLoginStoreService {
   readonly clear: () => Effect.Effect<void, RegistryAccessFailed>;
 }
 
-export class PendingDeviceLoginStore extends ServiceMap.Service<
+export class PendingDeviceLoginStore extends Context.Service<
   PendingDeviceLoginStore,
   PendingDeviceLoginStoreService
 >()("@agentxm/registry-access/authentication/pending-device-login-store/PendingDeviceLoginStore") {}

@@ -15,7 +15,7 @@ import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Option from "effect/Option";
 import {
   resolveNativeEntry,
@@ -103,9 +103,13 @@ export const prepareNativeParentDirectories = (
             )).entryPath,
           );
     const capture = yield* authority.captureCreatedDirectories({ ...args, unit });
-    return yield* authority.createParentDirectories(args.path).pipe(
-      Effect.map((createdDirectories) => authority.recordCreatedDirectories({ capture, createdDirectories })),
-    );
+    return yield* authority
+      .createParentDirectories(args.path)
+      .pipe(
+        Effect.map((createdDirectories) =>
+          authority.recordCreatedDirectories({ capture, createdDirectories }),
+        ),
+      );
   });
 
 /** Journal the selected file, then let the directory creator protect each directory it creates. */
@@ -227,7 +231,7 @@ export interface NativeWriteAuthorityService {
   ) => Effect.Effect<void, NativeWriteRefused>;
 }
 
-export class NativeWriteAuthority extends ServiceMap.Service<
+export class NativeWriteAuthority extends Context.Service<
   NativeWriteAuthority,
   NativeWriteAuthorityService
 >()("@agentxm/workspace-kernel/agent-adapters/native-write-authority/NativeWriteAuthority") {}

@@ -15,7 +15,7 @@ import { axmBooleanEnabled } from "@agentxm/host-primitives";
  */
 
 import * as Cache from "effect/Cache";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -98,7 +98,7 @@ export interface WorkloadCredentialsService {
   ) => Effect.Effect<Option.Option<WorkloadTokenSource>>;
 }
 
-export class WorkloadCredentials extends ServiceMap.Service<
+export class WorkloadCredentials extends Context.Service<
   WorkloadCredentials,
   WorkloadCredentialsService
 >()("@agentxm/registry-access/credentials/workload-credentials/WorkloadCredentials") {}

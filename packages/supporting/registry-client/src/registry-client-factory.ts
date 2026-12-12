@@ -19,7 +19,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import type * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -116,7 +116,7 @@ export interface RegistryClientFactoryService {
   >;
 }
 
-export class RegistryClientFactory extends ServiceMap.Service<
+export class RegistryClientFactory extends Context.Service<
   RegistryClientFactory,
   RegistryClientFactoryService
 >()("@agentxm/registry-client/registry-client-factory/RegistryClientFactory") {
@@ -199,7 +199,7 @@ export const makeRegistryClientFactory = Effect.fn("RegistryClientFactory.make")
       readonly invalidate: Effect.Effect<void>;
       readonly isOpen: Effect.Effect<boolean>;
     };
-    const owner = ServiceMap.Reference<
+    const owner = Context.Reference<
       | {
           readonly current: () => MetadataGeneration;
           readonly resume: Effect.Effect<void>;

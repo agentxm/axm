@@ -6,13 +6,13 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 
 export interface UpgradeWorkingDirectoryService {
   readonly path: string;
 }
 
-export class UpgradeWorkingDirectory extends ServiceMap.Service<
+export class UpgradeWorkingDirectory extends Context.Service<
   UpgradeWorkingDirectory,
   UpgradeWorkingDirectoryService
 >()("@agentxm/cli-maintenance/self-update/application/working-directory/UpgradeWorkingDirectory") {}

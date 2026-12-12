@@ -7,7 +7,7 @@ import {
 } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import * as Cache from "effect/Cache";
 import type * as Config from "effect/Config";
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -30,7 +30,7 @@ import * as Option from "effect/Option";
 const MAX_METADATA_ENTRIES = 256;
 
 /** Diagnostic state belongs to the requester that actually starts a cache lookup. */
-const CurrentRegistryIndexRequest = ServiceMap.Reference<{ executed: boolean } | undefined>(
+const CurrentRegistryIndexRequest = Context.Reference<{ executed: boolean } | undefined>(
   "@agentxm/registry-client/read-phase/CurrentRegistryIndexRequest",
   { defaultValue: () => undefined },
 );
@@ -89,8 +89,8 @@ export const makeRegistryReadPhase = <R>(
   Cache.makeWith(
     (key: RegistryIndexKey) => {
       const work = lookup(key);
-      return Effect.contextWith((context: ServiceMap.Context<never>) => {
-        const request = ServiceMap.get(context, CurrentRegistryIndexRequest);
+      return Effect.contextWith((context: Context.Context<never>) => {
+        const request = Context.get(context, CurrentRegistryIndexRequest);
         if (request !== undefined) request.executed = true;
         return work;
       });

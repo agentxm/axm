@@ -3,7 +3,7 @@
  * the in-process mutation mutex every writer serializes on. Provided by the live composition; not part of the public API.
  */
 
-import * as ServiceMap from "effect/Context";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
 import { beginWorkspaceDocumentWrite, type WorkspaceDocumentsService } from "./documents.js";
@@ -16,7 +16,7 @@ export interface WorkspaceStateSharedService {
   readonly mutex: Semaphore.Semaphore;
 }
 
-export class WorkspaceStateShared extends ServiceMap.Service<
+export class WorkspaceStateShared extends Context.Service<
   WorkspaceStateShared,
   WorkspaceStateSharedService
 >()("@agentxm/workspace-kernel/workspace-state/workspace/shared/WorkspaceStateShared") {}

@@ -16,6 +16,7 @@ import {
   usableAcceptedCanonicalFrom,
   type DesiredExtensionNode,
 } from "../workspace-state/index.js";
+import { acquiredDirectoryForRef } from "../acquisition/index.js";
 import { SourceHostProviders } from "../sources/index.js";
 import { ExtensionResolutionFailed } from "./errors.js";
 import type { ResolvedConfiguredEntry } from "./configured-entry.js";
@@ -90,9 +91,8 @@ export const acceptedConfiguredResolution = (args: {
           );
         ref = { ...ref, location: toFileLocation(files.directory) };
       } else if (ref.refType === "local") {
-        const integrity = yield* computeMaterializedTreeIntegrity(
-          fromFileLocation(ref.location),
-        ).pipe(
+        const integrity = yield* acquiredDirectoryForRef(ref, fromFileLocation(ref.location)).pipe(
+          Effect.flatMap((directory) => computeMaterializedTreeIntegrity(directory)),
           Effect.mapError((cause) => refusal("its recorded local source is unavailable", cause)),
         );
         if (integrity !== canonical.accepted.treeIntegrity) {

@@ -3,8 +3,9 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Path from "effect/Path";
+import { fromFileLocation } from "@agentxm/host-primitives";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
-import { sourceRefContentKey } from "@agentxm/workspace-kernel/acquisition";
+import { acquiredDirectoryForRef, sourceRefContentKey } from "@agentxm/workspace-kernel/acquisition";
 import {
   installRefused,
   type Plan,
@@ -189,7 +190,13 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
                   continue;
                 }
                 const verified = yield* Effect.result(
-                  verifyPackageRemoval(prior.value.path, prior.value.entry),
+                  verifyPackageRemoval(
+                    prior.value.path,
+                    prior.value.entry,
+                    selected.refType === "local"
+                      ? yield* acquiredDirectoryForRef(selected, fromFileLocation(selected.location)).pipe(Effect.mapError(unreadable))
+                      : undefined,
+                  ),
                 );
                 if (Result.isFailure(verified)) {
                   const failure = kernelFailureToStepFailure(verified.failure);

@@ -18,6 +18,7 @@ import { applySync } from "../../../testing/sync-fixture.js";
 import { applyActivation } from "../../activation/test-helpers.js";
 import {
   applyUpdateAcceptingExecutionChanges,
+  expectResolved,
   configuredUpdateRequest,
 } from "../../update/test-helpers.js";
 import * as fs from "node:fs";
@@ -102,6 +103,17 @@ describe("Plugin package context", () => {
           false,
         );
       }
+      // The lock covers the complete plugin, even when one component is selected.
+      const lock = world.workspace.readFile("axm.lock");
+      const reinstalled = yield* world.workspace.provide(
+        applyUpdateAcceptingExecutionChanges(
+          configuredUpdateRequest({ type: "skill", nameFilters: ["review"], reinstall: true }),
+        ),
+      );
+      const outcome = expectResolved(reinstalled);
+      expect(outcome.blocking).toBeUndefined();
+      expect(outcome.failure).toBeUndefined();
+      expect(world.workspace.readFile("axm.lock")).toBe(lock);
       const retainedBefore = path.resolve(
         fs.realpathSync(path.join(world.workspace.root, ".claude/skills/review")),
         "../..",

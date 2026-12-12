@@ -174,7 +174,7 @@ export const appErrorDoc = (
     error.code === "internal" &&
     error.cause instanceof Error &&
     error.detail === error.cause.message;
-  if (unexpected && !options.debug) {
+  if (unexpected && !detailed) {
     children.push(
       textFormat.paragraph({
         text: "AXM stopped unexpectedly. Use --debug for technical details.",

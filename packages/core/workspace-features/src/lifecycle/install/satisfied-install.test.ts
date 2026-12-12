@@ -17,6 +17,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
+import { RegistryClientFactory } from "@agentxm/registry-client";
 import { SkillManager } from "@agentxm/workspace-kernel/materialization";
 import {
   applyInstall,
@@ -45,6 +46,7 @@ describe("satisfied install execution", () => {
             const manager = yield* SkillManager;
             const settings = yield* SettingsWriter;
             const accepted = yield* AcceptedResolutionWriter;
+            let lookups = 0;
             let declarations = 0;
             let recordings = 0;
             let materializations = 0;
@@ -60,6 +62,19 @@ describe("satisfied install execution", () => {
                 },
               }),
             ).pipe(
+              Effect.updateService(RegistryClientFactory, (factory) => ({
+                ...factory,
+                forEndpoint: (...args) =>
+                  factory.forEndpoint(...args).pipe(
+                    Effect.map((client): typeof client => ({
+                      ...client,
+                      extensionExists: (lookup) => {
+                        lookups += 1;
+                        return client.extensionExists(lookup);
+                      },
+                    })),
+                  ),
+              })),
               Effect.provideService(SettingsWriter, {
                 ...settings,
                 setEntry: (type, name, entry, options) => {
@@ -86,6 +101,7 @@ describe("satisfied install execution", () => {
             expect(deriveOperationOutcome(result), JSON.stringify(result)).toBe(
               work ? "applied" : "no-op",
             );
+            expect(lookups).toBe(state === "changed-constraint" ? 1 : 0);
             expect(materializations).toBe(work);
             expect(declarations).toBe(work);
             expect(recordings).toBe(work);
@@ -94,6 +110,48 @@ describe("satisfied install execution", () => {
         .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(world.cleanup)));
     },
   );
+
+  it.effect("a missing locator still refuses before selection or a local conflict", () => {
+    const world = makeInstallWorld();
+    world.registry.writeSkill("review", [{ version: "1.0.0", body: "Review carefully." }]);
+    return world.workspace
+      .provide(
+        Effect.gen(function* () {
+          const source = "@acme/skills/review@1.0.0";
+          yield* applyInstall(installRequest({ subject: { kind: "source", source } }));
+          const missing = (locator: string, names: ReadonlyArray<string>) =>
+            applyInstall(
+              installRequest({
+                type: "skill",
+                subject: { kind: "source", source: locator },
+                names,
+              }),
+            ).pipe(Effect.flip);
+          const before = world.workspace.snapshot();
+          for (const names of [[], ["review"]]) {
+            expect(yield* missing("@acme/skills/absent@1.0.0", names)).toMatchObject({
+              category: "not_found",
+              detail: 'Skill "@acme/skills/absent" was not found in configured registries',
+            });
+          }
+          expect(world.workspace.snapshot()).toEqual(before);
+          world.registry.cleanup();
+          fs.writeFileSync(
+            path.join(
+              world.workspace.root,
+              fileRegistryPackagePath(world.registry, "skills", "review"),
+              "drift.txt",
+            ),
+            "Changed locally.",
+          );
+          expect(yield* missing(source, [])).toMatchObject({
+            category: "not_found",
+            detail: 'Skill "@acme/skills/review" was not found in configured registries',
+          });
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(world.cleanup)));
+  });
 
   it.effect("a Subagent observer observes live content past an earlier phase's observation", () => {
     const world = makeInstallWorld();

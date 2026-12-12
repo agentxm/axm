@@ -11,6 +11,7 @@ import {
   mergeRetainedSourceRefs,
 } from "./retained-source-components.js";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import type * as Config from "effect/Config";
 import * as DateTime from "effect/DateTime";
 import {
@@ -39,6 +40,7 @@ import {
   type SourceResolutionFailure,
 } from "@agentxm/workspace-kernel/sources";
 import { installRefused, type OperationRefused } from "@agentxm/workspace-kernel/operations";
+import type { BoundRegistryLookup } from "./registry-source-resolution.js";
 import { resolveInstallSource, type LocatorInstallType } from "./source-routing.js";
 import {
   sourceResolutionFailureDetail,
@@ -62,6 +64,7 @@ export interface ParsedInstallRequest {
   readonly owner: Option.Option<Handle>;
   readonly versionRange: Option.Option<VersionRange>;
   readonly resolutionProbes: ReadonlyArray<RegistryLookupProbe>;
+  readonly probe?: BoundRegistryLookup["probe"];
 }
 
 type CandidateRequest = Omit<ParsedInstallRequest, "resolutionProbes"> & {
@@ -267,7 +270,7 @@ export const parseLocatorInstallRequest = (
     }
     const parsed = parsedOption.value;
     const resolutionProbes: Array<RegistryLookupProbe> = [];
-    const source = yield* resolveInstallSource(type, parsed, {
+    const resolved = yield* resolveInstallSource(type, parsed, {
       onRegistryProbe: (probe) => {
         resolutionProbes.push(probe);
       },
@@ -278,6 +281,12 @@ export const parseLocatorInstallRequest = (
           : sourceResolutionRefused(cause),
       ),
     );
+    // Explicit selectors can name a different package from the locator.
+    const route = !("probe" in resolved)
+      ? { source: resolved }
+      : args.names.length === 0
+        ? resolved
+        : { source: yield* resolved.probe };
     const names =
       args.names.length > 0
         ? args.names
@@ -290,11 +299,11 @@ export const parseLocatorInstallRequest = (
     const owner =
       parsed.pattern.pattern === "registry-pattern-input"
         ? Option.some(parsed.pattern.owner)
-        : source.type === "registry"
-          ? source.owner
+        : route.source.type === "registry"
+          ? route.source.owner
           : Option.none<Handle>();
     return {
-      source,
+      ...route,
       names,
       owner,
       versionRange:
@@ -322,8 +331,12 @@ export const openInstallCandidates = <T extends InstallableExtensionType>(
   Effect.gen(function* () {
     const { type } = selection;
     const matches = isExtensionRefOfType(type);
-    const repeated = (yield* acceptedInstallRequestRefs({ ...request, type })).filter(matches);
+    const repeat = yield* Effect.result(acceptedInstallRequestRefs({ ...request, type }));
+    const repeated = Result.isSuccess(repeat) ? repeat.success.filter(matches) : [];
     const accepted = repeated.length > 0;
+    // Keep the original locator refusal ahead of a conflicting local package.
+    if (!accepted && request.probe !== undefined) yield* request.probe;
+    if (Result.isFailure(repeat)) return yield* Effect.fail(repeat.failure);
     const resolve = (names: ReadonlyArray<string>) =>
       resolveRegistryInstallRefs(type, request, names, selectionRange);
     const registry = !accepted && selectsRegistryRelease(request);

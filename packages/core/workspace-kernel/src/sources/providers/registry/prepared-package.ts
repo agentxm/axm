@@ -6,13 +6,19 @@ import {
   type GetExtensionPackageArgs,
 } from "@agentxm/registry-client";
 import { NetworkDisabled } from "@agentxm/host-primitives";
-import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
+import {
+  extensionRefName,
+  type ExtensionRef,
+} from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { extractExternalArchive, sourceRefContentKey } from "../../../acquisition/index.js";
-import { observationInputIdentity } from "../../../operations/index.js";
+import {
+  observationInputIdentity,
+  type AcceptedContentObservation,
+} from "../../../operations/index.js";
 import {
   currentWorkspaceReadPhase,
   makePreparationResource,
@@ -67,6 +73,7 @@ export const registryPackageDirectory = Effect.fnUntraced(function* (
   client: RegistryClient,
   ref: Extract<ExtensionRef, { refType: "registry" }>,
   args: GetExtensionPackageArgs,
+  accepted?: ReadonlyArray<AcceptedContentObservation>,
 ) {
   const admitted = yield* Effect.serviceOption(RegistryContentAccess);
   const read = Effect.gen(function* () {
@@ -98,26 +105,33 @@ export const registryPackageDirectory = Effect.fnUntraced(function* (
   const endpoint = ref.source.location;
   const factory = Option.getOrUndefined(yield* Effect.serviceOption(RegistryClientFactory));
   const authority = factory && (yield* factory.authorityContext(endpoint));
+  const contentKey = sourceRefContentKey(ref);
+  const retained = accepted?.find(
+    ({ type, name, usable }) =>
+      type === ref.type && name === extensionRefName(ref) && usable?.contentKey === contentKey,
+  )?.usable?.path;
   const key = JSON.stringify([
     observationInputIdentity(yield* FileSystem.FileSystem),
     observationInputIdentity(factory ?? client),
     authority?.id,
     authority?.generation,
-    sourceRefContentKey(ref),
+    contentKey,
   ]);
   const lookup = Effect.gen(function* () {
     let acquired = false;
-    const directory = yield* shared.extractOnce(
-      key,
-      fetch.pipe(
-        Effect.withSpan("Registry.acquirePlanningPackage"),
-        Effect.tap(() =>
-          Effect.sync(() => {
-            acquired = true;
-          }),
+    const directory =
+      retained ??
+      (yield* shared.extractOnce(
+        key,
+        fetch.pipe(
+          Effect.withSpan("Registry.acquirePlanningPackage"),
+          Effect.tap(() =>
+            Effect.sync(() => {
+              acquired = true;
+            }),
+          ),
         ),
-      ),
-    );
+      ));
     if (!acquired) {
       const results = yield* client
         .validateExtensionAccessBatch([args])
@@ -135,7 +149,8 @@ export const registryPackageDirectory = Effect.fnUntraced(function* (
   const directory =
     Option.isSome(admitted) || (ref.lifecycleWarnings?.length ?? 0) > 0
       ? yield* shared.extractOnce(key, extractRegistryArchive(yield* read))
-      : phase?.isActive()
+      : // A workspace root must never enter either private archive table.
+        retained === undefined && phase?.isActive()
         ? yield* shared.inspectOnce(
             JSON.stringify([observationInputIdentity(phase), key]),
             lookup,

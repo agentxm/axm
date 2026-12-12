@@ -30,6 +30,7 @@ import {
 } from "@agentxm/extension-model/unstable/extensions";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
+import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { PackRef } from "@agentxm/extension-model/unstable/extensions/refs/pack";
 import type { McpServerExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/mcp-server";
 import type { SkillExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/skill";
@@ -69,6 +70,20 @@ export const isRegistryLockEntry = <E extends LockEntry>(
   entry: E,
 ): entry is Extract<E, { readonly source: { readonly type: "registry" } }> =>
   entry.source.type === "registry";
+
+/** Exact Registry identity within the selected kind. Compare the Registry name, even for aliases. */
+export const registryEntrySelects = (
+  entry: LockEntry,
+  ref: Extract<ExtensionRef, { readonly refType: "registry" }>,
+): boolean =>
+  isRegistryLockEntry(entry) &&
+  entry.source.url.href === ref.source.location.href &&
+  entry.identity.owner === ref.owner &&
+  entry.identity.name === ref.name &&
+  entry.resolved.publisherBindingId === ref.publisherBindingId &&
+  entry.resolved.version === ref.version &&
+  entry.resolved.integrity === Option.getOrUndefined(ref.integrity);
+
 export const isGitLockEntry = <E extends LockEntry>(
   entry: E,
 ): entry is Extract<E, { readonly source: { readonly type: "git" } }> =>

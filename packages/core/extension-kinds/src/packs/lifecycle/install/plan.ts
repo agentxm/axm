@@ -44,7 +44,6 @@ import {
   acceptedLockedCanonicalPath,
   acceptedLockedResolutionRef,
   desiredReachability,
-  usableAcceptedCanonical,
   capturedManifestFor,
   acceptedCanonicalOwnership,
   desiredMcpSourceKey,
@@ -118,7 +117,10 @@ import {
   type PackGraphSelectionRequest,
   type ScannedMemberManifest,
 } from "../../install/graph-selection.js";
-import { observeSourceRefContentKey } from "@agentxm/workspace-kernel/acquisition";
+import {
+  observeSourceRefContentKey,
+  observeAcceptedContent,
+} from "@agentxm/workspace-kernel/acquisition";
 
 /** One pack graph transition and the policy that governs it. */
 export interface PackInstallIntent extends PackGraphSelectionRequest {
@@ -866,9 +868,46 @@ export const planPackInstall: (
     const hook = projection("hook");
     const rule = projection("rule");
     const knowledge = projection("knowledge");
+    const inspectMembers = Effect.fnUntraced(function* (
+      members: ReadonlyArray<ExtensionRef>,
+      hooks: ReadonlyArray<AcceptedContentObservation> = [],
+    ) {
+      const acquisitionRefs: ExtensionRef[] = [];
+      const acceptedContent: AcceptedContentObservation[] = [];
+      const retained: AcceptedContentObservation[] = [];
+      for (const ref of members) {
+        if (intent.forceCanonical === true || ref.type === "pack" || ref.refType === "workspace") {
+          acquisitionRefs.push(ref);
+          continue;
+        }
+        const target = { type: ref.type, name: extensionRefName(ref) };
+        const observed =
+          hooks.find(({ type, name }) => type === target.type && name === target.name) ??
+          (yield* observeAcceptedContent(target).pipe(
+            Effect.mapError((cause) =>
+              installRefused({
+                category: "internal",
+                detail: `Accepted canonical content for ${target.name} could not be inspected`,
+                cause,
+              }),
+            ),
+          )).observed;
+        if (
+          observed.usable &&
+          observed.usable.contentKey === (yield* observeSourceRefContentKey(ref))
+        ) {
+          retained.push(observed);
+        } else {
+          acquisitionRefs.push(ref);
+          acceptedContent.push(observed);
+        }
+      }
+      return { acquisitionRefs, acceptedContent: Object.freeze(acceptedContent), retained };
+    });
     const prepareProjections = Effect.fnUntraced(function* (
       types: ReadonlySet<ExtensionRef["type"]>,
       desiredGraph: DesiredStateGraph,
+      members: ReadonlyArray<ExtensionRef> = [],
     ) {
       const preparedHook = types.has("hook")
         ? yield* prepareHookProjection(
@@ -885,12 +924,16 @@ export const planPackInstall: (
           : yield* Effect.fromResult(preparedHook.exposure).pipe(
               Effect.mapError(projectionRefusal),
             );
-      const hookAcceptedContent = preparedHook?.acceptedContent;
+      // Keep inspection failures behind the existing projection and member refusals.
+      const inspection = yield* Effect.result(
+        inspectMembers(members, preparedHook?.acceptedContent),
+      );
+      const acceptedContent = Result.isSuccess(inspection) ? inspection.success.retained : [];
       const ruleExposures = types.has("rule")
         ? yield* prepareInstructionProjection(
             ruleManager,
             rule.contributors,
-            { ...rule.preflight, desiredGraph },
+            { ...rule.preflight, desiredGraph, acceptedContent },
             desiredGraph,
             proposedRefs,
           ).pipe(
@@ -902,7 +945,7 @@ export const planPackInstall: (
         ? yield* prepareInstructionProjection(
             knowledgeManager,
             knowledge.contributors,
-            { ...knowledge.preflight, desiredGraph },
+            { ...knowledge.preflight, desiredGraph, acceptedContent },
             desiredGraph,
             proposedRefs,
           ).pipe(
@@ -911,15 +954,12 @@ export const planPackInstall: (
           )
         : [];
       return {
-        hookAcceptedContent,
+        inspection,
         exposures: [...hookExposures, ...ruleExposures, ...knowledgeExposures],
       };
     });
     const selectedTypes = new Set(refs.map((ref) => ref.type));
-    const { hookAcceptedContent, exposures } = yield* prepareProjections(
-      selectedTypes,
-      proposedGraph,
-    );
+    const { inspection, exposures } = yield* prepareProjections(selectedTypes, proposedGraph, refs);
     const currentPackNode = graph.nodes.find(
       (node) => node.type === "pack" && node.name === intent.packToInstall.pack.name,
     );
@@ -976,54 +1016,7 @@ export const planPackInstall: (
       { concurrency: 1 },
     );
 
-    // Each member's accepted package is observed once in this call: the Hook
-    // preparation above already observed its Registry Hooks with the same
-    // arguments, and acquisition settlement takes what this decision observed.
-    const acquisitionDecisions = yield* Effect.forEach(refs, (ref) =>
-      Effect.gen(function* () {
-        if (intent.forceCanonical === true || ref.type === "pack" || ref.refType === "workspace")
-          return { ref, observed: undefined };
-        const target = { type: ref.type, name: targetFromRef(ref).name };
-        const observed =
-          hookAcceptedContent?.find(
-            ({ type, name }) => type === target.type && name === target.name,
-          ) ??
-          (yield* usableAcceptedCanonical(target).pipe(
-            Effect.mapError((cause) =>
-              installRefused({
-                category: "internal",
-                detail: `Accepted canonical content for ${targetFromRef(ref).name} could not be inspected`,
-                cause,
-              }),
-            ),
-            Effect.flatMap((canonical) =>
-              Effect.gen(function* (): Effect.fn.Return<AcceptedContentObservation> {
-                return Object.freeze({
-                  ...target,
-                  ...(Option.isSome(canonical)
-                    ? {
-                        usable: Object.freeze({
-                          path: canonical.value.observation.path,
-                          contentKey: yield* observeSourceRefContentKey(canonical.value.ref),
-                        }),
-                      }
-                    : {}),
-                });
-              }),
-            ),
-          ));
-        return observed.usable !== undefined &&
-          observed.usable.contentKey === (yield* observeSourceRefContentKey(ref))
-          ? { ref: undefined, observed }
-          : { ref, observed };
-      }),
-    );
-    const acquisitionRefs = acquisitionDecisions.map(({ ref }) => ref);
-    const acceptedContent = Object.freeze(
-      acquisitionDecisions.flatMap(({ ref, observed }) =>
-        ref === undefined || observed === undefined ? [] : [observed],
-      ),
-    );
+    const { acquisitionRefs, acceptedContent } = yield* Effect.fromResult(inspection);
 
     const { previousMembers, dropped: unresolvedDroppedTargets } = yield* packMemberWithdrawals({
       pack: intent.packToInstall,
@@ -1258,7 +1251,7 @@ export const planPackInstall: (
             {
               ...graphStep,
               subjects: [{ type: "pack", name: intent.packToInstall.pack.name }],
-              acquisitionRefs: acquisitionRefs.filter((ref) => ref !== undefined),
+              acquisitionRefs,
               ...(acceptedContent.length === 0 ? {} : { acceptedContent }),
               exposureRefs: [
                 ...refs.filter(

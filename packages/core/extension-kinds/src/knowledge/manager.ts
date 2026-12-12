@@ -914,7 +914,7 @@ export const KnowledgeManagerLive = Layer.effect(
               Effect.gen(function* () {
                 const source =
                   ref.refType === "registry"
-                    ? (yield* sources.fetch(ref)).directory
+                    ? (yield* sources.fetch(ref, options?.acceptedContent)).directory
                     : ref.refType === "http"
                       ? (yield* sources.acquireForTransition(ref)).directory
                       : fromFileLocation(ref.location);

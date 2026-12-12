@@ -13,6 +13,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
+import { OperationExtractionBudget } from "@agentxm/registry-client";
 import { makeFileRegistry, type FileRegistry } from "@agentxm/registry-client/testing";
 import { extensionRefName } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import {
@@ -50,7 +51,7 @@ export const specification = defineSpecification({
   requirement: "cli/update/settles-current-packs-as-one-unit",
   title: "Update judges a Pack and its members as a unit",
   statement:
-    "When a selected Pack and its members retain their accepted identity, constraints, bindings and membership, including MCP connections, update and preview shall report one unchanged resolution with applicable warnings and release-age evidence without acquiring, exposing or inspecting installed outputs. A change to any member, manifest, withdrawal or relevant graph problem shall require planning with the affected owners. Preserve source authority, direct and shared dependencies and independent successes.",
+    "When a selected Pack and its members retain their accepted identity, constraints, bindings and membership, including MCP connections, update and preview shall report one unchanged resolution with applicable warnings and release-age evidence without acquiring, exposing or inspecting installed outputs. A change to any member, manifest, withdrawal or relevant graph problem shall require planning with the affected owners. When a Registry Pack alone advances and live authorization suffices, planning shall reuse its intact, exactly matched Rule and Knowledge packages without extracting them again. The installed tree and shared output shall reflect the selected archive even when its version is unchanged. Preserve source authority, direct and shared dependencies and independent successes.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "workspace-intent-fidelity"],
@@ -319,6 +320,117 @@ it.effect.each([
             ["rule:policy", false],
           ]);
           expect(acquired).toEqual([]);
+          expect(workspace.snapshot()).toEqual(before);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
+  },
+  120_000,
+);
+
+const advanceToolkit = (registry: FileRegistry, dependencies = MEMBERS) =>
+  registry.writePack("toolkit", [
+    { version: "1.0.0", dependencies },
+    { version: "1.1.0", dependencies },
+  ]);
+
+it.effect(
+  "advances only the Pack without extracting accepted Rule and Knowledge contributors",
+  () => {
+    const { workspace, registry, cleanup } = installedToolkit();
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          const dependencies = { ...MEMBERS, "@acme/knowledge/policy": "^1.0.0" };
+          registry.writeKnowledge("policy", ACCEPTED);
+          registry.writePack("toolkit", [{ version: "1.0.0", dependencies }]);
+          yield* installPack(PACK);
+          advanceToolkit(registry, dependencies);
+          const request = targetedUpdateRequest({ source: PACK });
+          const members = () =>
+            storedLockfile(workspace.root).package?.filter(
+              (entry) => !entry.id.endsWith("/packs/toolkit"),
+            );
+          const before = members();
+          const prior = workspace.readFile("AGENTS.md");
+          let extractions = 0;
+          const count = Effect.provideService(OperationExtractionBudget, {
+            withExtraction: (run) =>
+              Effect.sync(() => {
+                extractions += 1;
+              }).pipe(Effect.andThen(run)),
+          });
+          expect((yield* preview(request).pipe(count))._tag).toBe("Success");
+          const previewExtractions = extractions;
+          const { resolution, acquired } = yield* apply(request).pipe(count);
+          expect(deriveOperationOutcome(resolution)).toBe("applied");
+          expect(acquired).toEqual(["toolkit"]);
+          const after = storedLockfile(workspace.root);
+          expect(
+            after.package?.find((entry) => entry.id === after.packs?.["toolkit"]?.package),
+          ).toMatchObject({ version: "1.1.0" });
+          expect(members()).toEqual(before);
+          expect(workspace.readFile("AGENTS.md")).toEqual(prior);
+          expect([previewExtractions, extractions - previewExtractions]).toEqual([0, 1]);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
+  },
+  120_000,
+);
+
+it.effect(
+  "keeps the new archive, installed Rule and native output together on a same-version change",
+  () => {
+    const { workspace, registry, cleanup } = installedToolkit();
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          yield* installPack(PACK);
+          const policy = () =>
+            storedLockfile(workspace.root).package?.find((entry) =>
+              entry.id.endsWith("/rules/policy"),
+            );
+          const before = policy();
+          registry.writeRule("policy", [{ version: "1.0.0", body: "Rewritten guidance." }]);
+          advanceToolkit(registry);
+          const { resolution, acquired } = yield* apply(targetedUpdateRequest({ source: PACK }));
+          expect(deriveOperationOutcome(resolution)).toBe("applied");
+          expect(acquired).toEqual(["toolkit", "policy"]);
+          const after = policy();
+          if (!before || !after || !("archive" in before) || !("archive" in after))
+            throw new Error("Missing Registry policy");
+          expect(after.archive).not.toBe(before.archive);
+          expect(after.tree).not.toBe(before.tree);
+          const rule = Object.keys(workspace.snapshot()).find((path) => path.endsWith("RULE.md"));
+          if (!rule) throw new Error("Missing installed Rule");
+          expect(workspace.readFile(rule)).toContain("Rewritten guidance.");
+          expect(workspace.readFile("AGENTS.md")).toContain("Rewritten guidance.");
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
+  },
+  120_000,
+);
+
+it.effect(
+  "refuses a Pack advance when its retained Rule loses Registry access",
+  () => {
+    const { workspace, registry, cleanup } = installedToolkit();
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          yield* installPack(PACK);
+          advanceToolkit(registry);
+          const archive = registry
+            .storedFiles()
+            .find((file) => file.includes("/rules/policy/") && file.endsWith(".zip"));
+          if (!archive) throw new Error("Missing retained Rule archive");
+          fs.rmSync(nodePath.join(registry.root, archive));
+          const before = workspace.snapshot();
+          expect(outcome(yield* preview(targetedUpdateRequest({ source: PACK })))).toEqual(
+            "Accepted local Registry archive is unavailable.",
+          );
           expect(workspace.snapshot()).toEqual(before);
         }),
       )

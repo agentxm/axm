@@ -14,6 +14,7 @@ import * as Option from "effect/Option";
 import type * as Scope from "effect/Scope";
 
 import { parseRegistrySourcePatternParts } from "@agentxm/extension-model/unstable/extensions";
+import type { AcceptedContentObservation } from "../operations/index.js";
 import type { SourceResolutionFailure } from "./errors.js";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type {
@@ -66,6 +67,7 @@ export interface SourceHostProvidersService {
   /** Fetch extension files for read-only consumption. Pinned Registry trees can be shared within one operation. */
   readonly fetch: (
     ref: ExtensionRef,
+    accepted?: ReadonlyArray<AcceptedContentObservation>,
   ) => Effect.Effect<ExtensionFiles, SourceResolutionFailure, Scope.Scope>;
   /** Acquire an immutable tree for a workspace transition before its lock. */
   readonly acquireForTransition: (
@@ -137,7 +139,7 @@ export const getOriginFromSource = (source: Source): string => {
 // -----------------------------------------------------------------------------
 
 /**
- * Creates a registry meta-provider that delegates find/fetch to the
+ * Creates a registry meta-provider that delegates discovery to the
  * resolved registry host encoded in the provided `RegistrySource`.
  *
  * @internal
@@ -174,9 +176,4 @@ export const createRegistryMetaProvider = () => ({
       const registrySource: RegistrySource = { ...source, owner: Option.some(options.owner) };
       return yield* provider.resolveNamed(registrySource, options);
     }),
-
-  fetch: (source: RegistrySource, ref: ExtensionRef) =>
-    Effect.flatMap(createRegistrySourceHostProviderFromHost(source), (provider) =>
-      provider.fetch(source, ref),
-    ),
 });

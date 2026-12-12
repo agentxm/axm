@@ -5,7 +5,7 @@ import {
 import { makeWorkspaceObservation, observationInputIdentity } from "../../operations/index.js";
 import type { HttpArtifactSnapshot } from "@agentxm/extension-model/unstable/sources/http-artifact";
 import { isNotFound } from "@agentxm/host-primitives";
-import { isHttpLockEntry } from "./lock-entry.js";
+import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -31,6 +31,8 @@ import { printSourceParams } from "@agentxm/extension-model/unstable/sources/pri
 import {
   extensionPathSourceFromLockEntry,
   isRegistryLockEntry,
+  isHttpLockEntry,
+  registryEntrySelects,
   lockEntryMatchesSourceLocator,
   lockEntryToSourceParams,
   type LockEntry,
@@ -40,7 +42,6 @@ import type { WorkspaceLayout } from "./layout.js";
 import { bundledSkillCanonicalRoot, computeExtensionPathsForLayout } from "./extension-paths.js";
 import { McpSourceKey } from "./mcp-source-identity.js";
 import { desiredPackageKey, sameSourceIdentity, desiredMcpSourceKey } from "./desired-identity.js";
-import { acceptedRegistryVersionForRef } from "../desired/lockfile/accepted-registry-version.js";
 import { freezeWorkspaceValue } from "../desired/freeze-value.js";
 import { isPathSafe } from "@agentxm/extension-model/unstable/path-types";
 import {
@@ -295,13 +296,7 @@ export const observedTreeMatchesAccepted = (
 
 /** The ref an acquisition is about to materialize, as far as reuse judges it. */
 export type RequestedCanonicalRef =
-  | {
-      readonly refType: "registry";
-      readonly owner: string;
-      readonly name: string;
-      readonly version: string;
-      readonly publisherBindingId: string;
-    }
+  | Extract<ExtensionRef, { readonly refType: "registry" }>
   | {
       readonly refType: "http";
       readonly owner?: string | undefined;
@@ -333,9 +328,7 @@ const reuseCandidate = (args: AcceptedCanonicalReuseArgs): Option.Option<LockEnt
   if (args.force || Option.isNone(args.accepted)) return Option.none();
   const accepted = args.accepted.value;
   if (args.requested.refType === "registry") {
-    if (acceptedRegistryVersionForRef(args.accepted, args.requested) !== args.requested.version) {
-      return Option.none();
-    }
+    if (!registryEntrySelects(accepted, args.requested)) return Option.none();
   } else if (
     isRegistryLockEntry(accepted) ||
     accepted.identity.name !== args.requested.name ||

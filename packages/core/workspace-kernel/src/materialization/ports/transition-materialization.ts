@@ -15,6 +15,7 @@ import type {
 } from "../../workspace-state/index.js";
 import type { ObservedProjectionPlans, AgentOutputAuthority } from "../../projection/index.js";
 
+import type { AcceptedContentObservation } from "../../operations/index.js";
 import type { HookNativeDeclaration } from "../../agent-adapters/index.js";
 
 export interface NativeProjectionOptions {
@@ -25,6 +26,8 @@ export interface NativeProjectionOptions {
   readonly nativeInsertionEligibleAgentIds?: ReadonlySet<string>;
   readonly configuredAgents?: ReadonlyArray<string>;
   readonly desiredGraph?: DesiredStateGraph;
+  /** Accepted package observations from this preflight only. */
+  readonly acceptedContent?: ReadonlyArray<AcceptedContentObservation>;
   /** Prospective values validated and rendered before settings are committed. */
   readonly hookConfigurations?: ReadonlyMap<string, HookConfigurationValues>;
   /**

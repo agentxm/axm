@@ -73,7 +73,6 @@ export {
   LockfileWriteError,
 } from "./desired/lockfile/errors.js";
 export { validateExactResolvedVersion } from "./desired/lockfile/resolved-version.js";
-export { acceptedRegistryVersionForRef } from "./desired/lockfile/accepted-registry-version.js";
 
 // Knowledge discovery configuration
 export { type ResolvedKnowledgeDiscoveryConfig } from "./desired/discovery-config.js";
@@ -342,6 +341,7 @@ export {
   lockEntryToSourceParams,
   lockEntryVersion,
   isRegistryLockEntry,
+  registryEntrySelects,
   type LockEntry,
 } from "./workspace/lock-entry.js";
 export { McpSourceIdentity, McpSourceKey } from "./workspace/mcp-source-identity.js";

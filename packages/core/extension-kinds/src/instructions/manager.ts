@@ -618,7 +618,7 @@ export const RuleManagerLive = Layer.effect(
               Effect.gen(function* () {
                 const source =
                   ref.refType === "registry"
-                    ? (yield* sources.fetch(ref)).directory
+                    ? (yield* sources.fetch(ref, options?.acceptedContent)).directory
                     : fromFileLocation(ref.location);
                 const nativeTarget = yield* target;
                 yield* assertNoPhysicalOverlap(source, nativeTarget.target.absolute).pipe(

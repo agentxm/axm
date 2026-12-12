@@ -19,6 +19,7 @@ export {
   acquiredFilesForRef,
   sourceRefContentKey,
   observeSourceRefContentKey,
+  observeAcceptedContent,
   recordMaterializedPackage,
 } from "./acquired-content.js";
 export { observeAcquisitionQueue } from "./acquisition-queue.js";

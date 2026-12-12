@@ -32,7 +32,7 @@ import { CodingAgentRepository } from "@agentxm/workspace-kernel/projection";
 import {
   desiredReachability,
   prepareWorkspaceRead,
-  acceptedRegistryVersionForRef,
+  registryEntrySelects,
   AcceptedResolutionWriter,
   MaterializedTreeInvalid,
   DesiredStateReader,
@@ -270,8 +270,6 @@ export const installMcpServer: (
     const existingClosure = desiredGraph.mcpSourceClosures.find((closure) =>
       McpSourceKey.equals(closure.key, sourceKey),
     );
-    const lockedVersion =
-      ref.refType === "registry" ? acceptedRegistryVersionForRef(acceptedEntry, ref) : undefined;
     const facts = yield* manager.materializeInstall({
       ref,
       force: op.args.force,
@@ -366,7 +364,9 @@ export const installMcpServer: (
     }
     const projectionNames =
       nativeComponent !== undefined ||
-      (ref.refType === "registry" && lockedVersion !== undefined && lockedVersion !== ref.version)
+      (ref.refType === "registry" &&
+        Option.isSome(acceptedEntry) &&
+        !registryEntrySelects(acceptedEntry.value, ref))
         ? [...new Set([...(existingClosure?.localNames ?? []), localName])].sort()
         : [localName];
     // A shared source update must remain valid for every alias before any declaration changes.

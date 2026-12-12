@@ -1,8 +1,11 @@
 import { expect, layer } from "@effect/vitest";
+import { expectTypeOf } from "vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import {
+  type AbsolutePath,
+  type RelativePath,
   decodeAbsolutePathSync,
   decodeRelativePathSync,
   makeAbsolutePath,
@@ -14,6 +17,8 @@ import {
 
 layer(Path.layer, { excludeTestServices: true })("path-types", (it) => {
   it("rejects absolute paths at the relative schema boundary", () => {
+    expectTypeOf<AbsolutePath>().not.toExtend<RelativePath>();
+    expectTypeOf<RelativePath>().not.toExtend<AbsolutePath>();
     expect(() => decodeRelativePathSync("/tmp/file.md")).toThrow();
   });
 
@@ -27,6 +32,16 @@ layer(Path.layer, { excludeTestServices: true })("path-types", (it) => {
       expect(makeAbsolutePath(path, "/workspace/a/../b")).toBe("/workspace/b");
       expect(makeRelativePath(path, "a/../b")).toEqual(Option.some("b"));
       expect(makeRelativePath(path, "a/../../b")).toEqual(Option.none());
+    }),
+  );
+
+  it.effect("reports foreign absolute prefixes as absent relative paths", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      for (const value of ["C:/outside/file.md", "\\\\server\\share\\file.md"]) {
+        expect(makeRelativePath(path, value)).toEqual(Option.none());
+        expect(makeWorkspaceRelativePath(path, "/workspace", value)).toEqual(Option.none());
+      }
     }),
   );
 

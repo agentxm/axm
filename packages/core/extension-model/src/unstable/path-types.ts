@@ -41,6 +41,7 @@ export type RelativePath = Schema.Schema.Type<typeof RelativePathSchema>;
 
 const decodeAbsolutePath = Schema.decodeUnknownSync(AbsolutePathSchema);
 const decodeRelativePath = Schema.decodeUnknownSync(RelativePathSchema);
+const relativePathOption = Schema.decodeUnknownOption(RelativePathSchema);
 
 /**
  * Brand an already normalized absolute path. Throws when the path lacks an absolute prefix.
@@ -81,9 +82,8 @@ export const makeAbsolutePath = (path: Path.Path, value: string): AbsolutePath =
   decodeAbsolutePath(path.resolve(value));
 
 /**
- * Normalize a native path. Absolute paths and paths escaping the root return None. A foreign
- * absolute prefix that the native service treats as relative can fail schema validation and
- * throw.
+ * Normalize a native path. Return None for absolute paths, foreign absolute prefixes and
+ * paths escaping the root.
  *
  * @example
  * ```ts
@@ -95,9 +95,7 @@ export const makeAbsolutePath = (path: Path.Path, value: string): AbsolutePath =
  */
 export const makeRelativePath = (path: Path.Path, value: string): Option.Option<RelativePath> => {
   if (path.isAbsolute(value)) return Option.none();
-  const normalized = path.normalize(value);
-  if (looksEscapingRelativePath(normalized)) return Option.none();
-  return Option.some(decodeRelativePath(normalized));
+  return relativePathOption(path.normalize(value));
 };
 
 const relativeToWorkspace = (path: Path.Path, workspaceRoot: string, target: string): string => {
@@ -109,8 +107,8 @@ const relativeToWorkspace = (path: Path.Path, workspaceRoot: string, target: str
 };
 
 /**
- * Resolve a native path relative to the workspace, returning None for targets outside it. Use
- * paths in the supplied service’s syntax to avoid foreign-prefix validation errors.
+ * Resolve a native path relative to the workspace. Return None for targets outside it or
+ * results with a foreign absolute prefix.
  *
  * @example
  * ```ts

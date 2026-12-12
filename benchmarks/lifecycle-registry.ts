@@ -1,5 +1,9 @@
+import * as Clock from "effect/Clock";
+import * as FiberSet from "effect/FiberSet";
 /** Loopback Registry backed by the deterministic file Registry fixture. */
 
+import { httpFixture } from "@agentxm/client-e2e-utils/http-fixture";
+import { fixtureFailure } from "./observability-contract.js";
 import * as fs from "node:fs";
 import * as http from "node:http";
 import * as path from "node:path";
@@ -39,7 +43,6 @@ export interface LifecycleRegistry {
   readonly reset: (record: boolean) => void;
   readonly metrics: () => RequestMetrics | null;
   readonly timeline: () => ReadonlyArray<RequestRecord>;
-  readonly close: () => Promise<void>;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -95,14 +98,16 @@ const indexBody = (file: string): unknown => {
   };
 };
 
-export const startLifecycleRegistry = async (
+export const startLifecycleRegistry = Effect.fnUntraced(function* (
   fixtureRoot: string,
   archiveBodyDelayMs: number,
-): Promise<LifecycleRegistry> => {
+) {
   let recording = false;
   let records: Array<RequestRecord> = [];
   let activeArchiveBodies = 0;
   let peakActiveArchiveBodies = 0;
+  const clock = yield* Clock.Clock;
+  const serve = yield* FiberSet.makeRuntime();
   const server = http.createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://benchmark.test");
     const segments = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
@@ -145,7 +150,8 @@ export const startLifecycleRegistry = async (
       });
       if (archiveBody && method === "GET" && archiveBodyDelayMs > 0) {
         response.flushHeaders();
-        setTimeout(() => response.end(body), archiveBodyDelayMs);
+        const timer = setTimeout(() => response.end(body), archiveBodyDelayMs);
+        response.once("close", () => clearTimeout(timer));
       } else {
         response.end(method === "HEAD" ? undefined : body);
       }
@@ -158,86 +164,106 @@ export const startLifecycleRegistry = async (
       );
     };
     if (method === "POST" && url.pathname === "/v1/resolutions") {
-      void Effect.runPromise(readResolutionRequest(request))
-        .then((body) => {
-          // Different batches share a route, but are not duplicate requests.
-          requestKey += ` ${JSON.stringify(body)}`;
-          const observedAt = new Date().toISOString();
-          const results = body.items.map((item) => {
-            const plural = toExtensionTypePlural(item.identity.type);
-            const indexPath = path.join(
-              fixtureRoot,
-              "extensions",
-              item.identity.owner,
-              plural,
-              item.identity.name,
-              "index.json",
-            );
-            if (!fs.existsSync(indexPath)) return { key: item.key, outcome: "unavailable" };
-            const index = indexBody(indexPath);
-            if (!isRecord(index) || !Array.isArray(index["versions"]))
-              throw new Error("Invalid fixture index.");
-            const publisherBindingId = index["publisherBindingId"];
-            if (
-              item.expectedPublisherBinding !== undefined &&
-              item.expectedPublisherBinding !== publisherBindingId
-            ) {
-              return { key: item.key, outcome: "binding-conflict", publisherBindingId };
-            }
-            if (body.purpose === "authorize-exact") {
-              if (!("accepted" in item)) throw new Error("Missing exact fixture identity");
-              const accepted = item.accepted;
-              const exact = index["versions"].find(
-                (version: unknown) => isRecord(version) && version["version"] === accepted.version,
-              );
-              if (!isRecord(exact))
-                return { key: item.key, outcome: "exact-conflict", reason: "version-unavailable" };
-              if (exact["integrity"] !== accepted.integrity)
-                return { key: item.key, outcome: "exact-conflict", reason: "integrity-mismatch" };
-              return {
-                key: item.key,
-                outcome: "allowed",
-                identity: item.identity,
-                publisherBindingId,
-                accepted,
-                yanked: exact["yankedAt"] !== undefined && exact["yankedAt"] !== null,
-                observedAt,
-              };
-            }
-            if (index["versions"].length > 100)
-              throw new Error("Benchmark fixture requires version pagination.");
-            const revision = createHash("sha256").update(JSON.stringify(index)).digest("hex");
-            const current = {
-              publisherBindingId,
-              visibility: "public",
-              archival: index["archival"],
-              deprecation: index["deprecation"],
-              revision,
-              observedAt,
-              validUntil: new Date(Date.parse(observedAt) + 30_000).toISOString(),
-            };
-            return "knownRevision" in item && item.knownRevision === revision
-              ? { key: item.key, outcome: "unchanged", ...current }
-              : {
-                  key: item.key,
-                  outcome: "metadata",
-                  page: { ...current, versions: index["versions"], continuation: null },
-                };
-          });
-          response.setHeader("cache-control", "private, no-store");
-          send(
-            200,
-            JSON.stringify({
-              schemaVersion: 2,
-              purpose: body.purpose,
-              ...(body.purpose === "select" ? { selectionPolicyVersion: "1" } : {}),
-              observedAt,
-              results: results.reverse(),
+      serve(
+        readResolutionRequest(request).pipe(
+          Effect.flatMap((body) =>
+            Effect.try({
+              try: () => {
+                // Different batches share a route, but are not duplicate requests.
+                requestKey += ` ${JSON.stringify(body)}`;
+                const now = clock.currentTimeMillisUnsafe();
+                const observedAt = new Date(now).toISOString();
+                const results = body.items.map((item) => {
+                  const plural = toExtensionTypePlural(item.identity.type);
+                  const indexPath = path.join(
+                    fixtureRoot,
+                    "extensions",
+                    item.identity.owner,
+                    plural,
+                    item.identity.name,
+                    "index.json",
+                  );
+                  if (!fs.existsSync(indexPath)) return { key: item.key, outcome: "unavailable" };
+                  const index = indexBody(indexPath);
+                  if (!isRecord(index) || !Array.isArray(index["versions"]))
+                    throw new Error("Invalid fixture index.");
+                  const publisherBindingId = index["publisherBindingId"];
+                  if (
+                    item.expectedPublisherBinding !== undefined &&
+                    item.expectedPublisherBinding !== publisherBindingId
+                  ) {
+                    return { key: item.key, outcome: "binding-conflict", publisherBindingId };
+                  }
+                  if (body.purpose === "authorize-exact") {
+                    if (!("accepted" in item)) throw new Error("Missing exact fixture identity");
+                    const accepted = item.accepted;
+                    const exact = index["versions"].find(
+                      (version: unknown) =>
+                        isRecord(version) && version["version"] === accepted.version,
+                    );
+                    if (!isRecord(exact))
+                      return {
+                        key: item.key,
+                        outcome: "exact-conflict",
+                        reason: "version-unavailable",
+                      };
+                    if (exact["integrity"] !== accepted.integrity)
+                      return {
+                        key: item.key,
+                        outcome: "exact-conflict",
+                        reason: "integrity-mismatch",
+                      };
+                    return {
+                      key: item.key,
+                      outcome: "allowed",
+                      identity: item.identity,
+                      publisherBindingId,
+                      accepted,
+                      yanked: exact["yankedAt"] !== undefined && exact["yankedAt"] !== null,
+                      observedAt,
+                    };
+                  }
+                  if (index["versions"].length > 100)
+                    throw new Error("Benchmark fixture requires version pagination.");
+                  const revision = createHash("sha256").update(JSON.stringify(index)).digest("hex");
+                  const current = {
+                    publisherBindingId,
+                    visibility: "public",
+                    archival: index["archival"],
+                    deprecation: index["deprecation"],
+                    revision,
+                    observedAt,
+                    validUntil: new Date(now + 30_000).toISOString(),
+                  };
+                  return "knownRevision" in item && item.knownRevision === revision
+                    ? { key: item.key, outcome: "unchanged", ...current }
+                    : {
+                        key: item.key,
+                        outcome: "metadata",
+                        page: { ...current, versions: index["versions"], continuation: null },
+                      };
+                });
+                response.setHeader("cache-control", "private, no-store");
+                send(
+                  200,
+                  JSON.stringify({
+                    schemaVersion: 2,
+                    purpose: body.purpose,
+                    ...(body.purpose === "select" ? { selectionPolicyVersion: "1" } : {}),
+                    observedAt,
+                    results: results.reverse(),
+                  }),
+                  "application/json",
+                );
+              },
+              catch: (cause) => new ResolutionRequestFailed({ cause }),
             }),
-            "application/json",
-          );
-        })
-        .catch(() => sendProblem(500, "Fixture failure", "fixture_failure"));
+          ),
+          Effect.catch(() =>
+            Effect.sync(() => sendProblem(500, "Fixture failure", "fixture_failure")),
+          ),
+        ),
+      );
       return;
     }
     if (method !== "GET" && method !== "HEAD") {
@@ -313,16 +339,11 @@ export const startLifecycleRegistry = async (
       sendProblem(500, "Fixture failure", "fixture_failure");
     }
   });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "::1", resolve);
-  });
-  const address = server.address();
-  if (address === null || typeof address === "string") {
-    throw new Error("Could not determine benchmark Registry address.");
-  }
+  const url = yield* httpFixture(server, "::1").pipe(
+    Effect.mapError((error) => fixtureFailure(error.message)),
+  );
   return {
-    url: `http://[::1]:${address.port}`,
+    url,
     reset: (record) => {
       recording = record;
       records = [];
@@ -361,9 +382,5 @@ export const startLifecycleRegistry = async (
         ),
       };
     },
-    close: () =>
-      new Promise<void>((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve())),
-      ),
-  };
-};
+  } satisfies LifecycleRegistry;
+});

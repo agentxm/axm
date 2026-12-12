@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { createHash } from "node:crypto";
@@ -46,14 +47,14 @@ function warmArchives(
   }
 }
 
-export async function resetForTrial(
+export const resetForTrial = Effect.fnUntraced(function* <E>(
   sample: Workspace,
   seed: string,
   registryRoot: string,
   f: MixedFixture,
   size: number,
   s: Scenario,
-  prepare: (args: readonly string[]) => Promise<void>,
+  prepare: (args: readonly string[]) => Effect.Effect<void, E>,
 ) {
   emptySample(sample);
   if (s.start === "warm-restore" || s.start === "cold-restore") {
@@ -62,7 +63,7 @@ export async function resetForTrial(
   } else copy(path.join(seed, "workspace"), sample.workspace);
   copy(path.join(seed, "home"), sample.home);
   f.selectRelease("current");
-  if (s.start === "disabled" && s.subject) await prepare(["disable", s.subject]);
+  if (s.start === "disabled" && s.subject) yield* prepare(["disable", s.subject]);
   if (s.start === "missing-projection")
     fs.unlinkSync(
       path.join(sample.workspace, ".claude/skills", path.basename(f.actionTarget.skills)),
@@ -70,4 +71,4 @@ export async function resetForTrial(
   f.selectRelease(s.release ?? "current");
   if (s.start === "cold-restore") fs.rmSync(archiveCache(sample), { force: true, recursive: true });
   else warmArchives(sample, registryRoot, f, size, s.release ?? "current");
-}
+});

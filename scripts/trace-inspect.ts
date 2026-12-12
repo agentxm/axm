@@ -12,6 +12,7 @@ import {
 } from "axm.sh/runtime";
 import * as Console from "effect/Console";
 import * as Data from "effect/Data";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -22,7 +23,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { readCommandText } from "./command-output.js";
 
-class TraceInspectionFailed extends Data.TaggedError("TraceInspectionFailed")<{
+export class TraceInspectionFailed extends Data.TaggedError("TraceInspectionFailed")<{
   readonly code:
     | "invalid-arguments"
     | "input-unavailable"
@@ -73,11 +74,12 @@ const readJson = Effect.fnUntraced(function* (path: string) {
   return yield* json(contents);
 });
 
-const runSeq = Effect.fnUntraced(
-  function* (
-    args: ReadonlyArray<string>,
-    environment: Readonly<Record<string, string | undefined>>,
-  ) {
+export const runSeq = (
+  args: ReadonlyArray<string>,
+  environment: Readonly<Record<string, string | undefined>>,
+  timeout: Duration.Input = "15 seconds",
+) =>
+  Effect.gen(function* () {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const child = yield* spawner.spawn(
       ChildProcess.make("mise", ["exec", "--", "seqcli", ...args], {
@@ -88,7 +90,7 @@ const runSeq = Effect.fnUntraced(
         forceKillAfter: "1 second",
       }),
     );
-    const [stdout, stderr, code] = yield* Effect.all(
+    const [stdout, stderr, status] = yield* Effect.all(
       [
         readCommandText(child.stdout, "stdout", 64 * 1024 * 1024).pipe(
           Effect.catchTag("CommandOutputTooLarge", () =>
@@ -118,17 +120,18 @@ const runSeq = Effect.fnUntraced(
             };
           },
         ),
-        child.exitCode,
+        child.exitStatus,
       ],
       { concurrency: 3 },
     );
-    if (code !== 0) {
+    if (status._tag === "Signaled" || status.code !== 0) {
       const traceId =
         args[0] === "trace" ? /^--id=([0-9a-f]{32})$/.exec(args[1] ?? "")?.[1] : undefined;
       // The pinned client prints exactly this message for an empty trace result.
       // Never forward stderr or infer absence from unrelated/partial error text.
       if (
-        code === 1 &&
+        status._tag === "Exited" &&
+        status.code === 1 &&
         traceId !== undefined &&
         stdout.length === 0 &&
         !stderr.truncated &&
@@ -145,18 +148,18 @@ const runSeq = Effect.fnUntraced(
       });
     }
     return stdout;
-  },
-  Effect.scoped,
-  Effect.timeout("15 seconds"),
-  Effect.mapError((error) =>
-    error instanceof TraceInspectionFailed
-      ? error
-      : new TraceInspectionFailed({
-          code: "seq-unavailable",
-          message: "The pinned Seq client could not complete its request.",
-        }),
-  ),
-);
+  }).pipe(
+    Effect.scoped,
+    Effect.timeout(timeout),
+    Effect.mapError((error) =>
+      error instanceof TraceInspectionFailed
+        ? error
+        : new TraceInspectionFailed({
+            code: "seq-unavailable",
+            message: "The pinned Seq client could not complete its request.",
+          }),
+    ),
+  );
 
 export const runTraceInspection = Effect.fnUntraced(function* (
   args: ReadonlyArray<string>,

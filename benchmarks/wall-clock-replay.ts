@@ -1,3 +1,7 @@
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Clock from "effect/Clock";
+import { fixtureFailure } from "./observability-contract.js";
 /** Repeat outliers from a full instrumented campaign using the same fixture, with probes disabled. */
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -65,7 +69,7 @@ const prepare: PrepareInvocation = (fixture, args, options) =>
         ? v.code === 0
         : v.code !== (options?.expectedExitCode ?? 0)
     )
-      throw new Error(
+      return yield* fixtureFailure(
         "Preparation failed: " +
           args.join(" ") +
           " " +
@@ -297,9 +301,9 @@ const exercise = Effect.gen(function* () {
                 ? { receipt: path.join(directory, "receipt.json"), revision: revision.sha }
                 : undefined;
             s.registry?.reset(Boolean(trace));
-            const startedAtMillis = Date.now();
+            const startedAtMillis = yield* Clock.currentTimeMillis;
             const v = yield* runSource(revision.checkout, f, s.args, cache, trace, s);
-            const endedAtMillis = Date.now();
+            const endedAtMillis = yield* Clock.currentTimeMillis;
             const network = trace ? s.registry?.metrics() : undefined;
             s.registry?.reset(false);
             fs.writeFileSync(path.join(directory, "stdout"), v.stdout);
@@ -357,9 +361,7 @@ const exercise = Effect.gen(function* () {
               );
             assertions.set(s.id, semantic);
             const result = { id: s.id, sha: revision.sha, round, ms: v.ms };
-            const accounting = trace
-              ? yield* Effect.promise(() => readTimingTrace(trace.receipt, v.ms))
-              : undefined;
+            const accounting = trace ? yield* readTimingTrace(trace.receipt, v.ms) : undefined;
             jsonFile(path.join(directory, "result.json"), {
               ...result,
               outcome: wire?.outcome ?? null,
@@ -398,6 +400,7 @@ const exercise = Effect.gen(function* () {
         );
         if (attempt._tag === "Failure") {
           s.registry?.reset(false);
+          if (Cause.hasInterrupts(attempt.failure)) return yield* Effect.failCause(attempt.failure);
           const reason = Cause.pretty(attempt.failure);
           failures.push({ id: s.id, sha: revision.sha, round, reason });
           console.error("Failed replay", s.id, reason);
@@ -433,4 +436,6 @@ const exercise = Effect.gen(function* () {
     samples: samples.length,
   });
 });
-await Effect.runPromise(Effect.scoped(exercise).pipe(Effect.provide(FetchHttpClient.layer)));
+NodeRuntime.runMain(
+  Effect.scoped(exercise).pipe(Effect.provide([NodeServices.layer, FetchHttpClient.layer])),
+);

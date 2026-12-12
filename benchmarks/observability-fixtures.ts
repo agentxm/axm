@@ -869,7 +869,7 @@ export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
   if (options !== "direct")
     yield* Effect.addFinalizer(() =>
       controlNetwork({ action: "stop", worktree: proxyOwner, api: options.proxyApi }).pipe(
-        Effect.ignore,
+        Effect.orDie,
       ),
     );
 
@@ -883,13 +883,13 @@ export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
   ]);
   for (const count of [1, 10, 50]) {
     const fixture = yield* Effect.acquireRelease(
-      Effect.sync(() => makeFileRegistry()),
+      Effect.try({
+        try: () => makeFileRegistry(),
+        catch: (cause) => fixtureFailure(String(cause)),
+      }),
       (registry) => Effect.sync(() => registry.cleanup()),
     );
-    const registry = yield* Effect.acquireRelease(
-      Effect.promise(() => startLifecycleRegistry(fixture.root, 100)),
-      (server) => Effect.promise(() => server.close()),
-    );
+    const registry = yield* startLifecycleRegistry(fixture.root, 100);
     registryOrigin = options === "direct" ? registry.url : "http://[::1]:" + options.proxyPort;
     yield* selectProfile(registry.url, "baseline");
     const names = Array.from(
@@ -1417,10 +1417,7 @@ export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
 
   const gitRoot = path.join(root, "git");
   fs.mkdirSync(gitRoot);
-  const git = yield* Effect.acquireRelease(
-    Effect.promise(() => startLifecycleGitSource(gitRoot)),
-    (source) => Effect.promise(() => source.close()),
-  );
+  const git = yield* startLifecycleGitSource(gitRoot);
   const gitConfigured = copyTemplate(local, path.join(root, "git-configured"));
   settings(gitConfigured, {
     owner: "@acme",
@@ -1431,7 +1428,7 @@ export const prepareObservabilityFixtures = Effect.fnUntraced(function* (
   yield* invoke(gitInstalled, ["sync"]);
   const gitRestore = copyTemplate(gitInstalled, path.join(root, "git-restore"));
   fs.rmSync(path.join(gitRestore.workspace, "agent_extensions"), { recursive: true, force: true });
-  git.advance();
+  yield* git.advance;
   for (const [name, template, command] of [
     ["cold-sync", gitConfigured, "sync"],
     ["exact-restore", gitRestore, "sync"],

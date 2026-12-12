@@ -1,3 +1,5 @@
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   retirementChallengeStages,
   retirementStat,
@@ -106,7 +108,7 @@ const probeResult = Schema.fromJsonString(
     visits: Schema.Array(Schema.Literals(["unlocked", "locked"])),
   }),
 );
-await Effect.runPromise(
+NodeRuntime.runMain(
   Effect.scoped(
     Effect.gen(function* () {
       const beforeSource = captureEvidenceInputs(repo, {
@@ -1119,5 +1121,5 @@ await Effect.runPromise(
         `Executed ${observations.length} scenarios across ${tree.length} command nodes. Report: ${path.join(run, "report.json")}`,
       );
     }),
-  ).pipe(Effect.provide(FetchHttpClient.layer)),
+  ).pipe(Effect.provide([NodeServices.layer, FetchHttpClient.layer])),
 );

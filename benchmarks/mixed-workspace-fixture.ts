@@ -2,6 +2,8 @@
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import * as Effect from "effect/Effect";
+import { fixtureFailure } from "./observability-contract.js";
 import * as EffectRecord from "effect/Record";
 import { makeFileRegistry, type FileRegistry } from "@agentxm/registry-client/testing";
 import { startLifecycleRegistry } from "./lifecycle-registry.js";
@@ -163,33 +165,45 @@ const mcpDeclaration = ({ fqn, name }: Identity) => ({
   bindings: [],
 });
 
-export const startMixedWorkspaceFixture = async (
+export const startMixedWorkspaceFixture = Effect.fnUntraced(function* (
   root: string,
   size: 25 | 50,
   archiveBodyDelayMs: number,
-) => {
-  const source = makeFileRegistry({ root: path.join(root, "registry-" + String(size)) });
-  const installed = Array.from({ length: size - 2 }, (_, index) => {
-    const kind = leafKinds[index % leafKinds.length];
-    if (kind === undefined) throw new Error("No fixture kind at index " + String(index));
-    return identity(kind, index + 1);
-  }).concat(packA, packB);
-  const transitive = [...new Set([...membersA, ...membersB].map((member) => member.fqn))];
-  const direct = installed.filter((item) => !transitive.includes(item.fqn));
-  const catalog = [...installed, ...Object.values(additions), newPack, mostlyPresent, added];
-  for (const entry of catalog) publish(source, entry, [accepted]);
-  const packages = catalog.map(({ fqn }) => {
-    const archive = fs.readFileSync(path.join(source.root, "extensions", fqn, accepted + ".zip"));
-    return {
-      fqn,
-      archiveBytes: archive.byteLength,
-      sha256: createHash("sha256").update(archive).digest("hex"),
-    };
-  });
-  const memberIdentities = Object.fromEntries(
-    Object.entries(packMembers).map(([fqn, entries]) => [fqn, entries.map((item) => item.fqn)]),
-  );
-  const registry = await startLifecycleRegistry(source.root, archiveBodyDelayMs);
+) {
+  const { source, installed, direct, packages, memberIdentities, catalog, transitive } =
+    yield* Effect.try({
+      try: () => {
+        const source = makeFileRegistry({ root: path.join(root, "registry-" + String(size)) });
+        const installed = Array.from({ length: size - 2 }, (_, index) => {
+          const kind = leafKinds[index % leafKinds.length];
+          if (kind === undefined) throw new Error("No fixture kind at index " + String(index));
+          return identity(kind, index + 1);
+        }).concat(packA, packB);
+        const transitive = [...new Set([...membersA, ...membersB].map((member) => member.fqn))];
+        const direct = installed.filter((item) => !transitive.includes(item.fqn));
+        const catalog = [...installed, ...Object.values(additions), newPack, mostlyPresent, added];
+        for (const entry of catalog) publish(source, entry, [accepted]);
+        const packages = catalog.map(({ fqn }) => {
+          const archive = fs.readFileSync(
+            path.join(source.root, "extensions", fqn, accepted + ".zip"),
+          );
+          return {
+            fqn,
+            archiveBytes: archive.byteLength,
+            sha256: createHash("sha256").update(archive).digest("hex"),
+          };
+        });
+        const memberIdentities = Object.fromEntries(
+          Object.entries(packMembers).map(([fqn, entries]) => [
+            fqn,
+            entries.map((item) => item.fqn),
+          ]),
+        );
+        return { source, installed, direct, packages, memberIdentities, catalog, transitive };
+      },
+      catch: (cause) => fixtureFailure(String(cause)),
+    });
+  const registry = yield* startLifecycleRegistry(source.root, archiveBodyDelayMs);
   let previous: MixedRelease = "current";
   return {
     registry,
@@ -266,4 +280,4 @@ export const startMixedWorkspaceFixture = async (
       packMostlyPresent: mostlyPresent.fqn,
     },
   };
-};
+});

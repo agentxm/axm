@@ -1,7 +1,9 @@
+import * as Effect from "effect/Effect";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as FileSystem from "effect/FileSystem";
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
-import { expect, it } from "vitest";
+import { expect, it } from "@effect/vitest";
 import { startMixedWorkspaceFixture } from "../benchmarks/mixed-workspace-fixture.js";
 import {
   requireCleanProjections,
@@ -10,10 +12,12 @@ import {
   type Scenario,
 } from "../benchmarks/mixed-workspace-scenarios.js";
 
-it("rejects an omitted shared Skill, a false settled report and an echoed Show request", async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "axm-benchmark-outcome-"));
-  const full = await startMixedWorkspaceFixture(root, 25, 0);
-  try {
+it.live("rejects an omitted shared Skill, a false settled report and an echoed Show request", () =>
+  Effect.gen(function* () {
+    const root = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped({
+      prefix: "axm-benchmark-outcome-",
+    });
+    const full = yield* startMixedWorkspaceFixture(root, 25, 0);
     const fqn = full.actionTarget.skills;
     const name = path.basename(fqn);
     const fixture = { ...full, direct: [fqn], manifest: { ...full.manifest, installed: [fqn] } };
@@ -102,8 +106,5 @@ it("rejects an omitted shared Skill, a false settled report and an echoed Show r
     expect(workspaceState(fixture, workspace, "outcome").danglingSkillLinks).toEqual([
       path.join(".claude/skills", name),
     ]);
-  } finally {
-    await full.registry.close();
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-});
+  }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
+);

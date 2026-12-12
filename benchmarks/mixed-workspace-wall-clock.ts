@@ -1,3 +1,7 @@
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Cause from "effect/Cause";
+import { fixtureFailure } from "./observability-contract.js";
 /** Start-to-exit latency in settled mixed workspaces. All fixture preparation and outcome checks run outside the child. */
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -72,7 +76,7 @@ console.log("Mixed workspace campaign directory", output);
 const prepare = Effect.fnUntraced(function* (args: readonly string[]) {
   const result = yield* runSource(candidate, sample, args, transpiler);
   if (result.code !== 0)
-    throw new Error(
+    return yield* fixtureFailure(
       "Fixture setup failed for " +
         args.join(" ") +
         "\n" +
@@ -81,7 +85,7 @@ const prepare = Effect.fnUntraced(function* (args: readonly string[]) {
         result.stderr.slice(-1500),
     );
 });
-async function main() {
+const main = Effect.gen(function* () {
   const datasets = new Map<number, MixedFixture>();
   type Outcome = ReturnType<typeof verifyOutcome>;
   const initialStates = new Map<string, string>();
@@ -97,75 +101,75 @@ async function main() {
     outcome: Outcome;
     initialStateSha256: string;
   }[] = [];
-  try {
-    for (const size of sizes) {
-      const f = await startMixedWorkspaceFixture(registryRoot, size, delay);
-      datasets.set(size, f);
-      for (const p of f.manifest.packages) {
-        const previous = payloads.get(p.fqn + "@" + f.manifest.accepted);
-        if (previous !== undefined && p.sha256 !== previous)
-          throw new Error("Payload changed with workspace size: " + p.fqn);
-        payloads.set(p.fqn + "@" + f.manifest.accepted, p.sha256);
-      }
-      emptySample(sample);
-      f.writeSettings(sample.workspace);
-      await Effect.runPromise(prepare(["sync", "--accept-execution-changes"]));
-      await Effect.runPromise(prepare(["update", "--accept-execution-changes"]));
-      const state = workspaceState(f, sample.workspace);
-      const actual = Object.keys(state.packages).sort();
+  for (const size of sizes) {
+    const f = yield* startMixedWorkspaceFixture(registryRoot, size, delay);
+    datasets.set(size, f);
+    for (const p of f.manifest.packages) {
+      const previous = payloads.get(p.fqn + "@" + f.manifest.accepted);
+      if (previous !== undefined && p.sha256 !== previous)
+        throw new Error("Payload changed with workspace size: " + p.fqn);
+      payloads.set(p.fqn + "@" + f.manifest.accepted, p.sha256);
+    }
+    emptySample(sample);
+    f.writeSettings(sample.workspace);
+    yield* prepare(["sync", "--accept-execution-changes"]);
+    yield* prepare(["update", "--accept-execution-changes"]);
+    const state = workspaceState(f, sample.workspace);
+    const actual = Object.keys(state.packages).sort();
+    if (
+      JSON.stringify(actual) !== JSON.stringify([...f.manifest.installed].sort()) ||
+      Object.values(state.packages).some((p) => !p.materialized)
+    )
+      return yield* fixtureFailure("Fixture bootstrap did not realize expected identities");
+    const dir = path.join(templates, String(size));
+    fs.mkdirSync(dir, { recursive: true });
+    copy(sample.workspace, path.join(dir, "workspace"));
+    copy(sample.home, path.join(dir, "home"));
+    jsonFile(path.join(output, "fixture-" + String(size) + ".json"), f.manifest);
+  }
+  for (const revision of revisions)
+    yield* runSource(revision.checkout, sample, ["--version"], transpiler);
+  const cases: { size: 25 | 50; fixture: MixedFixture; scenario: Scenario }[] = [];
+  for (const size of sizes) {
+    const f = datasets.get(size);
+    if (!f) throw new Error("Fixture disappeared");
+    for (const scenario of scenarios(f))
       if (
-        JSON.stringify(actual) !== JSON.stringify([...f.manifest.installed].sort()) ||
-        Object.values(state.packages).some((p) => !p.materialized)
+        (mode !== "trace" || scenario.id !== "startup") &&
+        (!selected || selected.includes(scenario.id))
       )
-        throw new Error("Fixture bootstrap did not realize expected identities");
-      const dir = path.join(templates, String(size));
-      fs.mkdirSync(dir, { recursive: true });
-      copy(sample.workspace, path.join(dir, "workspace"));
-      copy(sample.home, path.join(dir, "home"));
-      jsonFile(path.join(output, "fixture-" + String(size) + ".json"), f.manifest);
-    }
-    for (const revision of revisions)
-      await Effect.runPromise(runSource(revision.checkout, sample, ["--version"], transpiler));
-    const cases: { size: 25 | 50; fixture: MixedFixture; scenario: Scenario }[] = [];
-    for (const size of sizes) {
-      const f = datasets.get(size);
-      if (!f) throw new Error("Fixture disappeared");
-      for (const scenario of scenarios(f))
-        if (
-          (mode !== "trace" || scenario.id !== "startup") &&
-          (!selected || selected.includes(scenario.id))
-        )
-          cases.push({ size, fixture: f, scenario });
-    }
-    if (selected?.some((id) => !cases.some((c) => c.scenario.id === id)) || !cases.length)
-      throw new Error("Unknown or empty scenario selection");
-    cases.sort((a, b) => a.scenario.id.localeCompare(b.scenario.id) || a.size - b.size);
-    jsonFile(
-      path.join(output, "schedule.json"),
-      cases.map(({ size, scenario }) => ({ size, ...scenario })),
+        cases.push({ size, fixture: f, scenario });
+  }
+  if (selected?.some((id) => !cases.some((c) => c.scenario.id === id)) || !cases.length)
+    throw new Error("Unknown or empty scenario selection");
+  cases.sort((a, b) => a.scenario.id.localeCompare(b.scenario.id) || a.size - b.size);
+  jsonFile(
+    path.join(output, "schedule.json"),
+    cases.map(({ size, scenario }) => ({ size, ...scenario })),
+  );
+  for (let round = 1; round <= rounds; round++) {
+    const roundCases = [...cases].sort(
+      (a, b) =>
+        a.scenario.id.localeCompare(b.scenario.id) ||
+        (round % 2 ? a.size - b.size : b.size - a.size),
     );
-    for (let round = 1; round <= rounds; round++) {
-      const roundCases = [...cases].sort(
-        (a, b) =>
-          a.scenario.id.localeCompare(b.scenario.id) ||
-          (round % 2 ? a.size - b.size : b.size - a.size),
-      );
-      for (const { size, fixture: f, scenario: s } of roundCases) {
-        const index = cases.findIndex((c) => c.size === size && c.scenario.id === s.id);
-        const ordered = s.paired && mode === "timing" ? [...revisions] : revisions.slice(0, 1);
-        if ((round + index) % 2 === 0) ordered.reverse();
-        for (const revision of ordered) {
-          const dir = path.join(output, mode, String(size), s.id, revision.label, String(round));
-          fs.mkdirSync(dir, { recursive: true });
-          try {
-            await resetForTrial(
+    for (const { size, fixture: f, scenario: s } of roundCases) {
+      const index = cases.findIndex((c) => c.size === size && c.scenario.id === s.id);
+      const ordered = s.paired && mode === "timing" ? [...revisions] : revisions.slice(0, 1);
+      if ((round + index) % 2 === 0) ordered.reverse();
+      for (const revision of ordered) {
+        const dir = path.join(output, mode, String(size), s.id, revision.label, String(round));
+        fs.mkdirSync(dir, { recursive: true });
+        const attempt = yield* Effect.result(
+          Effect.gen(function* () {
+            yield* resetForTrial(
               sample,
               path.join(templates, String(size)),
               registryRoot,
               f,
               size,
               s,
-              (args) => Effect.runPromise(prepare(args)),
+              prepare,
             );
             const before = workspaceState(f, sample.workspace);
             const initialStateSha256 = createHash("sha256")
@@ -194,9 +198,7 @@ async function main() {
                 ? { receipt: path.join(dir, "receipt.json"), revision: revision.sha }
                 : undefined;
             f.registry.reset(mode === "trace");
-            const child = await Effect.runPromise(
-              runSource(revision.checkout, sample, s.args, transpiler, trace),
-            );
+            const child = yield* runSource(revision.checkout, sample, s.args, transpiler, trace);
             const network = f.registry.metrics();
             f.registry.reset(false);
             fs.writeFileSync(path.join(dir, "stdout"), child.stdout);
@@ -244,7 +246,7 @@ async function main() {
                 throw new Error(
                   "Unexpected archive transfer count for " + s.id + ": " + JSON.stringify(network),
                 );
-              const accounting = await readTimingTrace(trace.receipt, child.ms);
+              const accounting = yield* readTimingTrace(trace.receipt, child.ms);
               jsonFile(path.join(dir, "accounting.json"), { ...result, accounting, network });
               fs.appendFileSync(
                 path.join(output, "traces.jsonl"),
@@ -264,62 +266,64 @@ async function main() {
               "ms",
               outcome.outcome,
             );
-          } catch (cause) {
-            f.registry.reset(false);
-            if (mode === "smoke") throw cause;
-            const failure = {
-              size,
-              id: s.id,
-              sha: revision.sha,
-              round,
-              message: cause instanceof Error ? cause.message : String(cause),
-            };
-            failures.push(failure);
-            jsonFile(path.join(dir, "failure.json"), failure);
-            console.error("Failed scenario", size, s.id, revision.label, round, failure.message);
-          }
+          }).pipe(Effect.sandbox),
+        );
+        if (attempt._tag === "Failure") {
+          const cause = attempt.failure;
+          f.registry.reset(false);
+          if (mode === "smoke" || Cause.hasInterrupts(cause)) return yield* Effect.failCause(cause);
+          const failure = {
+            size,
+            id: s.id,
+            sha: revision.sha,
+            round,
+            message: Cause.pretty(cause),
+          };
+          failures.push(failure);
+          jsonFile(path.join(dir, "failure.json"), failure);
+          console.error("Failed scenario", size, s.id, revision.label, round, failure.message);
         }
       }
     }
-    const grouped = new Map<string, typeof samples>();
-    for (const s of samples) {
-      const key = [s.sha, s.size, s.id].join(" ");
-      const group = grouped.get(key) ?? [];
-      group.push(s);
-      grouped.set(key, group);
-    }
-    jsonFile(
-      path.join(output, "summary.json"),
-      [...grouped.values()].map((rows) => {
-        const first = rows[0];
-        if (!first) throw new Error("Missing sample");
-        const values = rows.map((s) => s.ms);
-        return {
-          size: first.size,
-          id: first.id,
-          sha: first.sha,
-          n: values.length,
-          medianMs: median(values),
-          minMs: Math.min(...values),
-          maxMs: Math.max(...values),
-          outcome: first.outcome,
-        };
-      }),
-    );
-    for (const r of revisions)
-      if (gitRevision(r.checkout) !== r.sha)
-        throw new Error("Source revision moved during timing: " + r.label);
-    if (failures.length) {
-      jsonFile(path.join(output, "failures.json"), failures);
-      throw new Error(failures.length + " scenario trials failed; partial measurements retained");
-    }
-    jsonFile(path.join(output, "complete.json"), {
-      mode,
-      scenarios: cases.length,
-      samples: samples.length,
-    });
-  } finally {
-    for (const f of datasets.values()) await f.registry.close();
   }
-}
-await main();
+  const grouped = new Map<string, typeof samples>();
+  for (const s of samples) {
+    const key = [s.sha, s.size, s.id].join(" ");
+    const group = grouped.get(key) ?? [];
+    group.push(s);
+    grouped.set(key, group);
+  }
+  jsonFile(
+    path.join(output, "summary.json"),
+    [...grouped.values()].map((rows) => {
+      const first = rows[0];
+      if (!first) throw new Error("Missing sample");
+      const values = rows.map((s) => s.ms);
+      return {
+        size: first.size,
+        id: first.id,
+        sha: first.sha,
+        n: values.length,
+        medianMs: median(values),
+        minMs: Math.min(...values),
+        maxMs: Math.max(...values),
+        outcome: first.outcome,
+      };
+    }),
+  );
+  for (const r of revisions)
+    if (gitRevision(r.checkout) !== r.sha)
+      return yield* fixtureFailure("Source revision moved during timing: " + r.label);
+  if (failures.length) {
+    jsonFile(path.join(output, "failures.json"), failures);
+    return yield* fixtureFailure(
+      failures.length + " scenario trials failed; partial measurements retained",
+    );
+  }
+  jsonFile(path.join(output, "complete.json"), {
+    mode,
+    scenarios: cases.length,
+    samples: samples.length,
+  });
+});
+NodeRuntime.runMain(main.pipe(Effect.scoped, Effect.provide(NodeServices.layer)));

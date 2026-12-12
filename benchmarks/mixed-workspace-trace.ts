@@ -1,6 +1,7 @@
-import { execFileSync } from "node:child_process";
+import { runSeq } from "../scripts/trace-inspect.js";
+import { fixtureFailure } from "./observability-contract.js";
 import * as Effect from "effect/Effect";
-import * as fs from "node:fs";
+import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import * as Schedule from "effect/Schedule";
 import {
@@ -36,26 +37,21 @@ function category(name: string, phase: string | null): Category | undefined {
 }
 
 /** Attribute every interval once. Provider windows within a phase count toward the provider. */
-export async function readTimingTrace(file: string, processMillis: number) {
+export const readTimingTrace = Effect.fnUntraced(function* (file: string, processMillis: number) {
   const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
-  const { receipt, spans, summaries } = await Effect.runPromise(
-    Effect.gen(function* () {
-      const input = yield* decode(fs.readFileSync(file, "utf8"));
-      const receipt = yield* readCompletedTraceReceipt(input, { allowProducerLoss: true });
-      const retrieval = yield* traceRetrievalPlan(receipt);
-      return yield* Effect.try(() =>
-        execFileSync("mise", ["exec", "--", "seqcli", ...retrieval.args], {
-          encoding: "utf8",
-          timeout: 25_000,
-          maxBuffer: 64 * 1024 * 1024,
-        }),
-      ).pipe(
-        Effect.flatMap(decode),
-        Effect.flatMap((data) => decodeTraceRetrieval(receipt, data)),
-        Effect.flatMap((tree) => readTraceTimeline(receipt, tree)),
-        Effect.retry({ times: 5, schedule: Schedule.spaced("800 millis") }),
-      );
-    }),
+  const fs = yield* FileSystem.FileSystem;
+  const input = yield* decode(yield* fs.readFileString(file));
+  const completed = yield* readCompletedTraceReceipt(input, { allowProducerLoss: true });
+  const retrieval = yield* traceRetrievalPlan(completed);
+  const { receipt, spans, summaries } = yield* runSeq(
+    retrieval.args,
+    process.env,
+    "25 seconds",
+  ).pipe(
+    Effect.flatMap(decode),
+    Effect.flatMap((data) => decodeTraceRetrieval(completed, data)),
+    Effect.flatMap((tree) => readTraceTimeline(completed, tree)),
+    Effect.retry({ times: 5, schedule: Schedule.spaced("800 millis") }),
   );
   const walks = summaries.work?.filter((row) => row.kind === "axm.observation.instruction-tree");
   const instructionWalks = {
@@ -70,7 +66,7 @@ export async function readTimingTrace(file: string, processMillis: number) {
       : null,
   };
   const root = spans.find((span) => span.id === receipt.spanId);
-  if (!root) throw new Error("Invocation root was not delivered");
+  if (!root) return yield* fixtureFailure("Invocation root was not delivered");
   const intervals: Interval[] = [];
   for (const { name, startTicks, elapsedMs, phase } of spans) {
     const kind = category(name, phase);
@@ -123,4 +119,4 @@ export async function readTimingTrace(file: string, processMillis: number) {
     unrecognizedSpans: receipt.unrecognizedSpanCount,
     unrecognizedAttributes: receipt.unrecognizedAttributeCount,
   };
-}
+});

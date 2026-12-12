@@ -1,3 +1,4 @@
+import type * as Effect from "effect/Effect";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { createHash } from "node:crypto";
@@ -6,7 +7,7 @@ import * as Schema from "effect/Schema";
 import { mixedNativeProjections } from "./mixed-workspace-native.js";
 import type { MixedRelease, startMixedWorkspaceFixture } from "./mixed-workspace-fixture.js";
 
-export type MixedFixture = Awaited<ReturnType<typeof startMixedWorkspaceFixture>>;
+export type MixedFixture = Effect.Success<ReturnType<typeof startMixedWorkspaceFixture>>;
 const kinds = ["skills", "mcps", "subagents", "rules", "hooks", "knowledge", "packs"] as const;
 const discoveryId = (kind: (typeof kinds)[number]) =>
   kind === "skills" ? "update/discover-one" : "update/discover-one-" + kind;

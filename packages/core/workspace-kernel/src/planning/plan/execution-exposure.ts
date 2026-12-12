@@ -28,7 +28,6 @@ import {
 import {
   CurrentOperationUnit,
   makeWorkspaceObservation,
-  observationInputIdentity,
   StepFailure,
   type ExecutionChange,
   type Plan,
@@ -51,6 +50,8 @@ import {
   freezeWorkspaceValue,
   WorkspaceOperations,
   type TreeIntegrity,
+  type WorkspaceLockfileReadFailure,
+  type ConfiguredExtensionObservation,
 } from "../../workspace-state/index.js";
 import {
   describeExecutionSource,
@@ -121,8 +122,6 @@ export const executionExposureRisks = Effect.fn("executionExposureRisks")(functi
   return yield* prepareWorkspaceRead(reviewExposure(plan), "live-source");
 });
 
-const observeVerifiedTargets = makeWorkspaceObservation<ReadonlyArray<string>, never>();
-
 const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>) {
   const changes: ExecutionChange[] = [];
   const seenChanges = new Set<string>();
@@ -135,8 +134,19 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
   const path = yield* Path.Path;
   // A review fetch can publish download progress only under an operation unit.
   const outsideOperationUnit = Option.isNone(yield* Effect.serviceOption(CurrentOperationUnit));
-  for (const step of plan.jobs.flatMap((job) => job.steps)) {
-    if (step.readiness === "error") continue;
+  const steps = plan.jobs.flatMap((job) => job.steps).filter((step) => step.readiness !== "error");
+  const exposedHooks = new Set<string>(
+    steps.flatMap((step) =>
+      (step.exposureRefs ?? []).flatMap((ref) =>
+        ref.type === "hook" && ref.refType !== "workspace" ? [ref.hook.name] : [],
+      ),
+    ),
+  );
+  const observeCurrent = makeWorkspaceObservation<
+    Option.Option<ReadonlyMap<string, ConfiguredExtensionObservation>>,
+    WorkspaceLockfileReadFailure
+  >();
+  for (const step of steps) {
     yield* Effect.scoped(
       Effect.gen(function* () {
         const reviewedRefs = new Set<string>();
@@ -182,35 +192,58 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
                 (node) => node.type === ref.type && node.name === name,
               );
               const verifiedTargets = yield* Effect.gen(function* () {
-                if (Option.isNone(observer) || priorNode?.enabled !== true) return [];
+                if (
+                  Option.isNone(observer) ||
+                  priorGraph === undefined ||
+                  priorNode?.enabled !== true
+                )
+                  return [];
+                // Hooks share a native region. Observe the prior projection once for each
+                // exact reader set. MCP connections have independent failure boundaries.
                 const key = configurationJson([
-                  observationInputIdentity(observer.value),
-                  observationInputIdentity(priorGraph),
-                  location.scope,
                   ref.type,
-                  name,
                   targets,
-                  Option.isSome(prior),
+                  ref.type === "hook" ? null : name,
                 ]);
-                return yield* observeVerifiedTargets(
+                const current = yield* observeCurrent(
                   key,
                   Effect.gen(function* () {
-                    const current = yield* resolveConfiguredExtensionObservations(observer.value, {
+                    const accepted = ref.type === "hook" ? yield* lock.entries("hook") : undefined;
+                    const rows =
+                      accepted === undefined
+                        ? [
+                            {
+                              name,
+                              targetState: "enabled" as const,
+                              installed: Option.isSome(prior),
+                            },
+                          ]
+                        : priorGraph.nodes
+                            .filter(
+                              (node) =>
+                                node.type === "hook" && node.enabled && exposedHooks.has(node.name),
+                            )
+                            .map(({ name }) => ({
+                              name,
+                              targetState: "enabled" as const,
+                              installed: accepted[name] !== undefined,
+                            }));
+                    return yield* resolveConfiguredExtensionObservations(observer.value, {
                       type: ref.type,
                       state: "current",
                       scope: location.scope,
                       agentIds: targets,
-                      ...(priorGraph === undefined ? {} : { desiredGraph: priorGraph }),
-                      rows: [{ name, targetState: "enabled", installed: Option.isSome(prior) }],
+                      desiredGraph: priorGraph,
+                      rows,
                     }).pipe(Effect.option);
-                    const verified = Option.isSome(current)
-                      ? (current.value
-                          .get(name)
-                          ?.agentOutcomes.filter((outcome) => outcome.outcome === "current")
-                          .map((outcome) => outcome.agentId) ?? [])
-                      : [];
-                    return Object.freeze(verified);
                   }),
+                );
+                if (Option.isNone(current)) return [];
+                return (
+                  current.value
+                    .get(name)
+                    ?.agentOutcomes.filter((outcome) => outcome.outcome === "current")
+                    .map((outcome) => outcome.agentId) ?? []
                 );
               });
 

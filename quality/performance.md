@@ -16,7 +16,7 @@ row, which ends when the first prompt accepts input.
 | Inspect installed extensions | Local `list` and single-item `show`, scored separately                                                      | **0.50 s** each                                                              |
 | Change one named extension   | Warm single install and targeted update, scored separately for each of the seven kinds                      | **0.90 s** direct, **1.50 s** with moderate Registry latency                 |
 | Preview local sync           | Local `sync --preview` on a settled workspace                                                               | **1.00 s**                                                                   |
-| Check for updates            | Whole-workspace `update --preview` and `update` with all extensions current under moderate Registry latency | **1.00 s** for preview, **1.80 s** for apply                                 |
+| Check for updates            | Whole-workspace `update --preview` and `update` with all extensions current under moderate Registry latency | **0.90 s** for preview, **1.00 s** for apply                                 |
 | Restore a locked workspace   | Direct loopback, starting with settings and lock only                                                       | **2.00 s** with a warm archive cache, **2.25 s** with an empty archive cache |
 
 **Healthy-neighbor limit.** For each warm single install and targeted update, adding
@@ -45,7 +45,8 @@ when both designs meet the elapsed-time target.
 - Warm and empty refer to AXM's archive cache. Seed the exact verified archive bytes for
   warm acquisition and restore. Leave host filesystem caches unrestricted. Restore the
   same starting workspace for each trial. For the interactive case, use a scripted
-  terminal to verify that the displayed prompt accepts the expected input.
+  terminal to verify that the displayed prompt accepts the expected input. In setup,
+  press Space on the first choice and verify the selection changes before cancelling.
 - Run at least three fresh processes per case on the same idle reference machine.
   Record host, OS, binary digest, revision, fixture, cache state, profile, and individual
   times. Report the median and range. Alternate revision order for comparisons and repeat

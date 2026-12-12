@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -7,6 +8,7 @@ import {
   operationPresentation,
   type JobStepArtifact,
   type Plan,
+  type OperationWarning,
 } from "@agentxm/workspace-kernel/operations";
 
 import { operationDoc, planDoc } from "./operation-view.js";
@@ -77,7 +79,7 @@ describe("modified since last write", () => {
 });
 
 describe("a preview of current units", () => {
-  const step = (name: string, change: JobStepArtifact["change"], warning?: string) => {
+  const step = (name: string, change: JobStepArtifact["change"], warning?: OperationWarning) => {
     const artifact: JobStepArtifact = {
       path: `agent_extensions/${name}`,
       scope: "project",
@@ -91,7 +93,7 @@ describe("a preview of current units", () => {
           key: `skill:${name}`,
           label: name,
           readiness: "warn" as const,
-          warnMessage: warning,
+          warnings: [warning],
           artifact,
           run,
         };
@@ -128,6 +130,30 @@ describe("a preview of current units", () => {
     expect(text).toContain("@acme/skills/retiring is deprecated: No longer maintained.");
     expect(text).not.toMatch(/steady/u);
     expect(text).toMatch(/1 extension already current/u);
+  });
+
+  it("keeps each migration command intact in a narrow preview", () => {
+    const steps = ["packs", "skills", "knowledge"].map((kind) =>
+      step(kind, "unchanged", {
+        extensionRef: `@acme/${kind}/legacy`,
+        deprecation: {
+          deprecatedAt: DateTime.makeUnsafe("2026-09-18T12:00:00Z"),
+          reason: "superseded",
+          replacement: { status: "available", fqn: `@acme/${kind}/current` },
+        },
+      }),
+    );
+    const text = paint(
+      planDoc(
+        { ...plan, jobs: [{ concurrency: 1, steps }] },
+        { mode: "preview", verbosity: "normal" },
+      ),
+      40,
+    );
+    expect(text).toContain("3 deprecated extensions");
+    for (const kind of ["packs", "skills", "knowledge"]) {
+      expect(text).toContain(`axm migrate @acme/${kind}/legacy --preview`);
+    }
   });
 
   it("keeps that row in the plan shown before a confirmation gate", () => {

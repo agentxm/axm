@@ -1,4 +1,4 @@
-Install  in platform-services · agents: claude-code, codex
+Install  in platform-services, agents: claude-code, codex
 
      Extension                     Status
  ✖   @acme/packs/review-kit        failed
@@ -6,7 +6,7 @@ Install  in platform-services · agents: claude-code, codex
      could not be fetched: the registry has no content for it that this account
      can read.
 
-Nothing installed  all changes rolled back · 1 failed · exit 3
+Nothing installed  all changes rolled back, 1 failed, exit 3
 
 Next
      axm whoami

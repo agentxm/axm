@@ -1,8 +1,8 @@
 import { LearnMore, formatLearnMore } from "../../formatter.js";
-import { withParameterDescription } from "../../cli-parameters.js";
+
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Command, Flag } from "effect/cli";
+import { Param, Command, Flag } from "effect/cli";
 
 import { DEFAULT_WORKSPACE_SCOPE } from "@agentxm/extension-model/unstable/workspace-scope";
 import {
@@ -24,9 +24,7 @@ import { shareDoc } from "./view.js";
 const shareConfig = {
   ecosystem: Flag.Literals("ecosystem", packageMetadataEcosystems).pipe(
     Flag.optional,
-    withParameterDescription(
-      "Emit package metadata with the Git source locator for the tag at HEAD",
-    ),
+    Param.withDescription("Emit package metadata with the Git source locator for the tag at HEAD"),
   ),
 };
 

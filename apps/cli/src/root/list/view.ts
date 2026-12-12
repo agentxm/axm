@@ -4,8 +4,10 @@ import type {
   ExtensionListDocument,
   ExtensionListFilter,
 } from "@agentxm/workspace-features/inspection";
-import { formatDeprecationWarning } from "@agentxm/workspace-kernel/resolution";
-import type { FailureSuggestedAction } from "@agentxm/workspace-kernel/operations";
+import {
+  formatDeprecationWarning,
+  type FailureSuggestedAction,
+} from "@agentxm/workspace-kernel/operations";
 
 import {
   ABSENT,
@@ -13,8 +15,8 @@ import {
   count,
   day,
   inventoryDoc,
-  type CalloutNode,
-  type Doc,
+  type FormatLine,
+  type Lines,
   type EmptyResult,
   type Span,
   type Text,
@@ -273,8 +275,8 @@ export const listDoc = (options: {
   readonly coverage?: ExtensionListDocument["coverage"];
   readonly emptyState?: EmptyInventory;
   /** Conditions about the inventory, such as observations it could not make. */
-  readonly conditions?: ReadonlyArray<CalloutNode>;
-}): Doc => {
+  readonly conditions?: ReadonlyArray<FormatLine>;
+}): Lines => {
   const rows = options.items.map(toRow);
   const coverage = options.coverage;
   const empty =

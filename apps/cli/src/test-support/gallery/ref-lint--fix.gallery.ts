@@ -20,7 +20,6 @@ const refLintFix = lintFrame([missingDescription, floatingMember], {
 });
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-lint--fix",
   doc: refLintFix,
 });

@@ -412,7 +412,7 @@ const buildMcpServerSyncOperation = ({
     },
     ...(lifecycleWarnings.length === 0
       ? { readiness: "ready" as const }
-      : { readiness: "warn" as const, warnMessage: lifecycleWarnings.join("; ") }),
+      : { readiness: "warn" as const, warnings: lifecycleWarnings }),
     ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
     ...(ref.refType === "workspace" || !force ? {} : { acquisitionRefs: [ref] }),
     run: manager

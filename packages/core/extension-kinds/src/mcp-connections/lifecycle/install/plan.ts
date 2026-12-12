@@ -819,7 +819,7 @@ export const planMcpServerInstall: (
             label: intent.localName,
             ...(lifecycleWarnings.length === 0
               ? { readiness: "ready" as const }
-              : { readiness: "warn" as const, warnMessage: lifecycleWarnings.join("; ") }),
+              : { readiness: "warn" as const, warnings: lifecycleWarnings }),
             sourceBinding,
             executionPreferences,
             exposureRefs,

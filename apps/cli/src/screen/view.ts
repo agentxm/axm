@@ -1,9 +1,10 @@
+import * as textFormat from "./paint-text.js";
 import type { FailureSuggestedAction } from "@agentxm/workspace-kernel/operations";
 
 import {
   plain,
-  type CalloutNode,
-  type Doc,
+  type FormatLine,
+  type Lines,
   type Status,
   type TableColumnPriority,
   type Text,
@@ -41,13 +42,12 @@ export const tableDoc = <T>(
   rows: ReadonlyArray<T>,
   columns: ReadonlyArray<ViewColumn<T>>,
   options?: { readonly caption?: Text; readonly mark?: ViewRowMark<T> },
-): Doc =>
+): Lines =>
   // A table with no rows has nothing to compare: its headers alone say nothing.
   rows.length === 0
     ? []
     : [
-        {
-          _tag: "table",
+        textFormat.table({
           columns: columns.map((column) => ({
             header: column.header,
             ...(column.role === undefined ? {} : { role: column.role }),
@@ -64,18 +64,17 @@ export const tableDoc = <T>(
             };
           }),
           ...(options?.caption === undefined ? {} : { caption: options.caption }),
-        },
+        }),
       ];
 
-export const fieldsDoc = <T>(row: T, fields: ReadonlyArray<ViewField<T>>): Doc => [
-  {
-    _tag: "fields",
+export const fieldsDoc = <T>(row: T, fields: ReadonlyArray<ViewField<T>>): Lines => [
+  textFormat.fields({
     fields: fields.map((field) => ({ label: field.label, value: field.value(row) })),
-  },
+  }),
 ];
 
-const summaryDoc = (summary: ReadonlyArray<Text>): Doc =>
-  summary.length === 0 ? [] : [{ _tag: "summary", parts: summary.map((text) => ({ text })) }];
+const summaryDoc = (summary: ReadonlyArray<Text>): Lines =>
+  summary.length === 0 ? [] : [textFormat.summary({ parts: summary.map((text) => ({ text })) })];
 
 /** A column with a stated uniform form whose rows, two or more, all hold one value. */
 const isUniform = <T>(column: ViewColumn<T>, rows: ReadonlyArray<T>): boolean => {
@@ -101,10 +100,10 @@ export const inventoryDoc = <T>(options: {
   readonly summaryTail?: ReadonlyArray<Text>;
   readonly mark?: ViewRowMark<T>;
   /** Conditions about the inventory, such as observations it could not make. */
-  readonly conditions?: ReadonlyArray<CalloutNode>;
+  readonly conditions?: ReadonlyArray<FormatLine>;
   readonly next?: ReadonlyArray<FailureSuggestedAction>;
   readonly empty: EmptyResult;
-}): Doc => {
+}): Lines => {
   const [first] = options.rows;
   if (first === undefined) return [...emptyDoc(options.empty), ...(options.conditions ?? [])];
   const uniform = options.columns.filter((column) => isUniform(column, options.rows));

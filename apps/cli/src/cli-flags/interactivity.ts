@@ -5,9 +5,8 @@
  * `--non-interactive` flag wins over `CI` and stdin detection in both
  * directions — and machine output is off. Machine output is an absolute
  * prohibition: a JSON invocation never prompts even from a terminal or with
- * an explicit interaction flag. The Screen combines this resolution with its
- * frame's ability to paint a prompt into `Screen.canAsk`, the one decision
- * planning, command handlers, and the screen itself read.
+ * an explicit interaction flag. The CLI also checks the terminal that
+ * will display the question before offering an interactive choice.
  */
 
 import * as Effect from "effect/Effect";

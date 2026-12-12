@@ -1,6 +1,5 @@
-import { withParameterDescription } from "../../cli-parameters.js";
 import * as Effect from "effect/Effect";
-import { Argument, Command } from "effect/cli";
+import { Param, Argument, Command } from "effect/cli";
 import { resolveRootUninstallIntent } from "@agentxm/workspace-features/lifecycle";
 
 import { withArgvTracking } from "../../cli-runtime/index.js";
@@ -18,7 +17,7 @@ import { handleUninstall } from "./handler.js";
 
 const uninstallConfig = {
   source: Argument.String("extension").pipe(
-    withParameterDescription("Unversioned extension FQN in @owner/<plural-type>/<name> form"),
+    Param.withDescription("Unversioned extension FQN in @owner/<plural-type>/<name> form"),
   ),
   scope: scopeFlag,
   preview: previewCapabilityFlag(),

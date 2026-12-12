@@ -1,7 +1,6 @@
-import { withParameterDefault, withParameterDescription } from "../../../cli-parameters.js";
 import { withLiveOperation } from "../../../operation-lifecycle.js";
 import * as Effect from "effect/Effect";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 
 import { publicRecoveryValue, recoveryPositional } from "@agentxm/workspace-kernel/operations";
 
@@ -11,7 +10,7 @@ import {
 } from "@agentxm/workspace-features/knowledge-query";
 
 import { ExitCode, makeAppError } from "../../../app-error/index.js";
-import { ABSENT, emitResult, rawDoc, tableDoc, type ViewColumn } from "../../../screen/index.js";
+import { ABSENT, emitResult, tableDoc, type ViewColumn } from "../../../screen/index.js";
 import { processOutcome, withArgvTracking } from "../../../cli-runtime/index.js";
 import {
   readOnlyCapabilities,
@@ -81,9 +80,7 @@ export const handleKnowledgeConceptResolve = Effect.fnUntraced(function* (
     KnowledgeConceptResolveOutputSchema,
     () => {
       if (output.outcome === "resolved" && output.candidate !== undefined) {
-        return rawDoc(
-          `${sanitizeKnowledgeTerminalText(`${output.candidate.ref.bundle}#${output.candidate.ref.conceptId}`)}\n`,
-        );
+        return `${sanitizeKnowledgeTerminalText(`${output.candidate.ref.bundle}#${output.candidate.ref.conceptId}`)}\n`;
       } else if (output.outcome === "ambiguous" && output.candidates !== undefined) {
         return tableDoc(
           output.candidates.map(({ ref, title, reason }) => ({
@@ -113,11 +110,11 @@ export const handleKnowledgeConceptResolve = Effect.fnUntraced(function* (
 
 const resolveConfig = {
   input: Argument.String("input").pipe(
-    withParameterDescription("Compact or canonical HTTPS concept reference"),
+    Param.withDescription("Compact or canonical HTTPS concept reference"),
   ),
   fuzzy: Flag.Boolean("fuzzy").pipe(
-    withParameterDescription("Opt into bounded concept ID and title candidate matching"),
-    withParameterDefault(false),
+    Param.withDescription("Opt into bounded concept ID and title candidate matching"),
+    Param.withDefault(false),
   ),
   ...scopeConfig,
 } as const;

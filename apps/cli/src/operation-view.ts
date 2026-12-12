@@ -1,39 +1,11 @@
+import * as textFormat from "./screen/paint-text.js";
 import {
-  renderCommandInvocation,
-  countUnitStates,
-  operationNativeLocations,
-  defaultOperationPresentation,
-  deriveOperationOutcome,
-  presentationOf,
-  unitIdOf,
-  type JobStepArtifact,
-  type JobStepArtifactReference,
-  type OperationPresentation,
-  type OperationResolution,
-  type Plan,
-  type PlannedJobStep,
-  type ResolvedUnit,
-  type UnitState,
-} from "@agentxm/workspace-kernel/operations";
-import { redactCredentialText } from "@agentxm/host-primitives";
-import { extensionFromStepKey } from "@agentxm/workspace-kernel/reconciliation";
-import * as Option from "effect/Option";
-import * as Effect from "effect/Effect";
-
-import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
-
-import {
-  combineNativeLocationOutcomes,
-  type NativeLocationOutcome,
-} from "@agentxm/workspace-kernel/locations";
-
-import { Verbosity, type VerbosityLevel } from "./cli-flags/index.js";
-import {
+  writeNote,
   ABSENT,
   INTERRUPTED_IN_FLIGHT,
   NOT_TRIED,
   PENDING_VERSION,
-  Screen,
+  Output,
   UNREPORTED_REASON,
   VERBOSE_DETAILS_HINT,
   VERBOSE_LIST_HINT,
@@ -69,7 +41,7 @@ import {
   NO_CHANGES_MADE,
   operationResultDoc,
   titleDoc,
-  type CalloutNode,
+  type FormatLine,
   sharedDispositionStatement,
   verdictFacts,
   type VerdictPhrase,
@@ -78,12 +50,44 @@ import {
   unitState,
   PROSE_SEPARATOR,
   unitStateChange,
-  type Doc,
+  type Lines,
   type LedgerColumn,
   type LedgerFold,
   type LedgerRow,
   type Tone,
 } from "./screen/index.js";
+import {
+  renderCommandInvocation,
+  countUnitStates,
+  operationNativeLocations,
+  defaultOperationPresentation,
+  deriveOperationOutcome,
+  presentationOf,
+  type JobStepArtifact,
+  type JobStepArtifactReference,
+  type OperationPresentation,
+  type OperationWarning,
+  type OperationResolution,
+  type Plan,
+  type PlannedJobStep,
+  type ResolvedUnit,
+  type UnitState,
+} from "@agentxm/workspace-kernel/operations";
+
+import { redactCredentialText } from "@agentxm/host-primitives";
+import { extensionFromStepKey } from "@agentxm/workspace-kernel/reconciliation";
+import * as Option from "effect/Option";
+import * as Effect from "effect/Effect";
+
+import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
+
+import {
+  combineNativeLocationOutcomes,
+  type NativeLocationOutcome,
+} from "@agentxm/workspace-kernel/locations";
+
+import { Verbosity, type VerbosityLevel } from "./cli-flags/index.js";
+
 import { operationExitCode } from "./operation-exit-code.js";
 import { NO_SCOPED_ROUTES, commandForScope } from "./root/shared/scoped-command.js";
 
@@ -92,7 +96,7 @@ import { NO_SCOPED_ROUTES, commandForScope } from "./root/shared/scoped-command.
  * glyph, which a view cannot reach and must not spell, so a cell that carries
  * several facts joins them as prose instead.
  */
-const artifactPaths = (artifact: JobStepArtifact, saidOnce: SaidOnce): string =>
+const artifactPaths = (artifact: JobStepArtifact, saidOnce: (path: string) => boolean): string =>
   artifact.targets === undefined || artifact.targets.length === 0
     ? saidOnce(artifact.path)
       ? ""
@@ -124,7 +128,7 @@ const regionModified = (artifact: JobStepArtifact, path: string): boolean =>
   });
 
 /** Whether a path is named once for the whole operation rather than on each row. */
-type SaidOnce = (path: string) => boolean;
+type SaidOnce = ((path: string) => boolean) | "omit";
 
 const onEveryRow: SaidOnce = () => false;
 
@@ -140,7 +144,7 @@ const artifactTargetPaths = (artifact: JobStepArtifact): ReadonlyArray<string> =
  * workspace and a location spells it in full, so the row's is the tail.
  */
 const nativeLocationPath =
-  (locations: ReadonlyArray<NativeLocationOutcome>): SaidOnce =>
+  (locations: ReadonlyArray<NativeLocationOutcome>): ((path: string) => boolean) =>
   (path) =>
     locations.some(
       (location) => location.address.path === path || location.address.path.endsWith(`/${path}`),
@@ -156,11 +160,13 @@ const detailCell = (
   extra: ReadonlyArray<string | undefined>,
   saidOnce: SaidOnce = onEveryRow,
 ): string =>
-  joined([
-    artifact?.fileCount === undefined ? undefined : count(artifact.fileCount, "file"),
-    ...extra,
-    artifact === undefined ? undefined : artifactPaths(artifact, saidOnce),
-  ]);
+  saidOnce === "omit"
+    ? joined(extra)
+    : joined([
+        artifact?.fileCount === undefined ? undefined : count(artifact.fileCount, "file"),
+        ...extra,
+        artifact === undefined ? undefined : artifactPaths(artifact, saidOnce),
+      ]);
 
 /**
  * What a location policy means to a reader. A policy this view has no words
@@ -175,7 +181,8 @@ const nativeLocationsDoc = (
   detailed: boolean,
   planned: boolean,
   named: ReadonlyArray<string> = [],
-): Doc => {
+  detail: "full" | "summary" | "exceptions" = "full",
+): Lines => {
   if (locations.length === 0) return [];
   const physical = new Set(
     locations.map((location) => JSON.stringify([location.scope, location.address.path])),
@@ -183,22 +190,23 @@ const nativeLocationsDoc = (
   const consumers = new Set(locations.flatMap((location) => location.configuredConsumers)).size;
   const policies = [...new Set(locations.flatMap((location) => location.policyReasons))];
   return [
-    {
-      _tag: "paragraph",
-      tone: "dim",
-      text: `${planned ? "Will make available" : "Available"} to ${count(consumers, "configured agent")} in ${count(physical, "location")}.`,
-    },
+    ...(detail === "exceptions"
+      ? []
+      : [
+          textFormat.paragraph({
+            tone: "dim",
+            text: `${planned ? "Will make available" : "Available"} to ${count(consumers, "configured agent")} in ${count(physical, "location")}.`,
+          }),
+        ]),
     // The destinations the rows above would each have repeated, named once.
     ...(named.length === 0
       ? []
-      : [{ _tag: "paragraph", tone: "dim", text: named.join(PROSE_SEPARATOR) } as const]),
-    ...policies.map(
-      (reason) =>
-        ({
-          _tag: "paragraph",
-          tone: "dim",
-          text: LOCATION_POLICIES[reason] ?? redactCredentialText(reason),
-        }) as const,
+      : [textFormat.paragraph({ tone: "dim", text: named.join(PROSE_SEPARATOR) })]),
+    ...(detail === "full" ? policies : []).map((reason) =>
+      textFormat.paragraph({
+        tone: "dim",
+        text: LOCATION_POLICIES[reason] ?? redactCredentialText(reason),
+      }),
     ),
     ...locations
       .filter(
@@ -226,13 +234,12 @@ const nativeLocationsDoc = (
               .filter((reason) => reason !== undefined),
           ),
         ];
-        return {
-          _tag: "paragraph",
+        return textFormat.paragraph({
           tone: location.state === "blocked" ? "warn" : "dim",
           text: redactCredentialText(
             `${address}: ${location.state}${location.reason === undefined ? "" : `; ${location.reason}`}${detailed && aliases.length > 0 ? `; aliases ${aliases.join(", ")}` : ""}${detailed && availability.length > 0 ? `; ${availability.join("; ")}` : ""}`,
           ),
-        } as const;
+        });
       }),
   ];
 };
@@ -277,11 +284,10 @@ const MEMBER_COLUMNS: ReadonlyArray<LedgerColumn> = [
   { header: "", role: "fixed", priority: "required" },
 ];
 
-const membershipChildren = (artifact: JobStepArtifact | undefined): Doc => {
+const membershipChildren = (artifact: JobStepArtifact | undefined): Lines => {
   if (artifact?.packMembership === undefined) return [];
   return [
-    {
-      _tag: "ledger",
+    textFormat.ledger({
       columns: MEMBER_COLUMNS,
       rows: artifact.packMembership.members.map((member) => ({
         mark: member.before === null ? "create" : member.after === null ? "remove" : "update",
@@ -294,11 +300,11 @@ const membershipChildren = (artifact: JobStepArtifact | undefined): Doc => {
               : `${member.before} to ${member.after}`,
         ],
       })),
-    },
+    }),
   ];
 };
 
-const sourceSwitchChildren = (artifact: JobStepArtifact | undefined): Doc => {
+const sourceSwitchChildren = (artifact: JobStepArtifact | undefined): Lines => {
   const sourceSwitch = artifact?.sourceSwitch;
   if (sourceSwitch === undefined) return [];
   const dependencyChanges = [
@@ -306,43 +312,37 @@ const sourceSwitchChildren = (artifact: JobStepArtifact | undefined): Doc => {
     ...sourceSwitch.dependencies.removed.map((member) => `removed ${member}`),
     ...sourceSwitch.dependencies.changed.map((member) => `changed ${member}`),
   ];
-  const packMemberChanges: Doc = (sourceSwitch.packMembers ?? []).map((member) => {
+  const packMemberChanges: Lines = (sourceSwitch.packMembers ?? []).map((member) => {
     const describe = (endpoint: (typeof member)["before"] | (typeof member)["after"]): string =>
       endpoint === undefined
         ? "absent"
         : `${endpoint.family} ${redactCredentialText(endpoint.locator)} (${endpoint.resolution})`;
-    return {
-      _tag: "paragraph",
+    return textFormat.paragraph({
       tone: "dim",
       text: `Pack member ${member.disposition}: ${member.member}; prior ${describe(member.before)}; target ${describe(member.after)}`,
-    };
+    });
   });
   return [
-    {
-      _tag: "paragraph",
+    textFormat.paragraph({
       tone: "dim",
       text: `Source: ${sourceSwitch.before.family} ${redactCredentialText(sourceSwitch.before.locator)} to ${sourceSwitch.after.family} ${redactCredentialText(sourceSwitch.after.locator)}`,
-    },
-    {
-      _tag: "paragraph",
+    }),
+    textFormat.paragraph({
       tone: "dim",
       text: `Content: ${sourceSwitch.content} (${sourceSwitch.before.treeIntegrity} to ${sourceSwitch.after.treeIntegrity})`,
-    },
-    {
-      _tag: "paragraph",
+    }),
+    textFormat.paragraph({
       tone: "dim",
       text: `Dependencies: ${sourceSwitch.dependencies.effect}${dependencyChanges.length === 0 ? "" : ` (${dependencyChanges.join(", ")})`}`,
-    },
-    {
-      _tag: "paragraph",
+    }),
+    textFormat.paragraph({
       tone: "dim",
       text: `Projections: ${sourceSwitch.projections.detail}`,
-    },
-    {
-      _tag: "paragraph",
+    }),
+    textFormat.paragraph({
       tone: "dim",
       text: `Guarantees: gained ${sourceSwitch.guarantees.gained.join(", ") || "none"}; lost ${sourceSwitch.guarantees.lost.join(", ") || "none"}`,
-    },
+    }),
     ...packMemberChanges,
   ];
 };
@@ -359,14 +359,13 @@ const rowChildren = (
     readonly agentOutcomes?: ResolvedUnit<unknown>["agentOutcomes"];
   },
   detailed: boolean,
-): Doc => {
+): Lines => {
   const outcomes = (unit.agentOutcomes ?? unit.artifact?.agentOutcomes ?? []).filter(
     (outcome) => detailed || outcome.outcome === "failed" || outcome.outcome === "blocked",
   );
   return [
-    ...(unit.artifact?.executionChanges ?? []).flatMap((change): Doc => [
-      {
-        _tag: "fields",
+    ...(unit.artifact?.executionChanges ?? []).flatMap((change): Lines => [
+      textFormat.fields({
         fields: [
           { label: change.name, value: change.source },
           {
@@ -384,20 +383,16 @@ const rowChildren = (
                 : "unknown, previous input requests unavailable",
           },
         ],
-      },
-      ...change.details.map(
-        (detail) => ({ _tag: "paragraph", tone: "dim", text: detail }) as const,
-      ),
+      }),
+      ...change.details.map((detail) => textFormat.paragraph({ tone: "dim", text: detail })),
     ]),
     ...sourceSwitchChildren(unit.artifact),
     ...membershipChildren(unit.artifact),
-    ...outcomes.map(
-      (outcome) =>
-        ({
-          _tag: "paragraph",
-          tone: outcome.outcome === "failed" || outcome.outcome === "blocked" ? "warn" : "dim",
-          text: `${outcome.agentId}: ${agentOutcome(outcome.outcome)}${outcome.path === undefined ? "" : ` at ${outcome.path}`}${outcome.reason === undefined || outcome.outcome === "projected" || outcome.outcome === "current" ? "" : ` (${cellReason(outcome.reason)})`}`,
-        }) as const,
+    ...outcomes.map((outcome) =>
+      textFormat.paragraph({
+        tone: outcome.outcome === "failed" || outcome.outcome === "blocked" ? "warn" : "dim",
+        text: `${outcome.agentId}: ${agentOutcome(outcome.outcome)}${outcome.path === undefined ? "" : ` at ${outcome.path}`}${outcome.reason === undefined || outcome.outcome === "projected" || outcome.outcome === "current" ? "" : ` (${cellReason(outcome.reason)})`}`,
+      }),
     ),
   ];
 };
@@ -405,7 +400,7 @@ const rowChildren = (
 /** A producer's sentence set inside another line, without its closing stop. */
 const cellReason = (reason: string): string => reason.trimEnd().replace(/\.$/, "");
 
-const withChildren = (row: LedgerRow, children: Doc): LedgerRow =>
+const withChildren = (row: LedgerRow, children: Lines): LedgerRow =>
   children.length === 0 ? row : { ...row, children };
 
 /**
@@ -480,7 +475,7 @@ const selfReferenced = (reason: string, label: string, noun: string): string => 
 const sharedReasons = (
   rows: ReadonlyArray<LedgerRow>,
   presentation: OperationPresentation,
-): { readonly rows: ReadonlyArray<LedgerRow>; readonly conditions: ReadonlyArray<CalloutNode> } => {
+): { readonly rows: ReadonlyArray<LedgerRow>; readonly conditions: ReadonlyArray<FormatLine> } => {
   const grouped = new Map<string, Array<LedgerRow>>();
   for (const row of rows) {
     if (typeof row.reason !== "string" || (row.mark !== "failed" && row.mark !== "blocked"))
@@ -540,7 +535,8 @@ const reasonOf = (
             unit.label,
             presentation.subject.singular,
           );
-  if (saidOnce || unit.disposition === undefined) return reason;
+  if (saidOnce || unit.disposition === undefined || reason.endsWith(disposition(unit.disposition)))
+    return reason;
   // A producer's sentence already ends where it means to, so the settlement
   // follows it as a sentence of its own rather than as another clause.
   return SENTENCE_END.test(reason.trimEnd())
@@ -618,7 +614,6 @@ const memberRows = (
     const change = member.changed ? member.artifact.change : "unchanged";
     return [
       {
-        id: member.id,
         depth: 1,
         mark: artifactChangeMark(change),
         cells: [
@@ -725,7 +720,7 @@ const resultRow = (
   })();
   const reason = reasonOf(unit, settlement, presentation, dispositionSaidOnce);
   return withChildren(
-    { id: unitIdOf(unit), ...row, ...(reason === undefined ? {} : { reason }) },
+    { ...row, ...(reason === undefined ? {} : { reason }) },
     rowChildren(unit, detailed),
   );
 };
@@ -737,7 +732,6 @@ const planRow = (
 ): LedgerRow =>
   withChildren(
     {
-      id: unitIdOf(step),
       mark:
         step.readiness === "error"
           ? "blocked"
@@ -752,7 +746,7 @@ const planRow = (
           : step.artifact.change === "created" && presentation.verb.create !== undefined
             ? presentation.verb.create
             : plannedArtifactChange(step.artifact.change),
-        detailCell(step.artifact, [step.readiness === "warn" ? step.warnMessage : undefined]),
+        detailCell(step.artifact, []),
       ],
       // A step the plan cannot run states why beneath its row, where no width
       // can take the reason away.
@@ -823,11 +817,10 @@ const foldedLedger = (
   columns: ReadonlyArray<LedgerColumn>,
   rows: ReadonlyArray<LedgerRow>,
   folds: ReadonlyArray<FoldGroup>,
-): Doc => {
+): Lines => {
   if (rows.length === 0 && folds.length === 0) return [];
   return [
-    {
-      _tag: "ledger",
+    textFormat.ledger({
       columns,
       rows,
       ...(folds.length === 0
@@ -835,7 +828,7 @@ const foldedLedger = (
         : {
             folds: folds.map((fold): LedgerFold => ({ ...fold, hint: FOLD_HINT })),
           }),
-    },
+    }),
   ];
 };
 
@@ -905,27 +898,58 @@ const headlineTone = (outcome: ReturnType<typeof deriveOperationOutcome>): Tone 
  * happen reads as a claim about work that did.
  */
 const groupedWarnings = (
-  units: ReadonlyArray<ResolvedUnit<unknown>>,
-  mode: OperationResolution<unknown>["mode"],
-): ReadonlyArray<CalloutNode> => {
+  units: ReadonlyArray<{
+    readonly label: string;
+    readonly warnings?: ReadonlyArray<OperationWarning> | undefined;
+  }>,
+): ReadonlyArray<FormatLine> => {
+  const deprecated = new Map<string, Exclude<OperationWarning, string>>();
   const groups = new Map<string, Array<string>>();
   for (const unit of units) {
-    if (owesReason(settlementOf(unit, mode))) continue;
     for (const warning of unit.warnings ?? []) {
+      if (typeof warning !== "string") {
+        deprecated.set(warning.extensionRef, warning);
+        continue;
+      }
       const labels = groups.get(warning) ?? [];
       labels.push(unit.label);
       groups.set(warning, labels);
     }
   }
-  return [...groups].map(
-    ([warning, labels]) =>
-      ({
-        _tag: "callout",
+  const warnings: Array<FormatLine> = [];
+  if (deprecated.size > 0) {
+    warnings.push(
+      conditionDoc({
         tone: "warn",
-        title: warning,
-        children: [{ _tag: "paragraph", tone: "dim", text: labels.join(", ") }],
-      }) as const,
-  );
+        title: count(deprecated.size, "deprecated extension"),
+        children: [...deprecated.values()].flatMap(({ extensionRef, deprecation }): Lines => {
+          const replacement = deprecation.replacement;
+          const available = replacement?.status === "available";
+          const migrate =
+            deprecation.reason === "obsolete" || (deprecation.reason === "superseded" && available);
+          const target = available
+            ? `use ${replacement.fqn}`
+            : replacement === undefined
+              ? deprecation.reason
+              : `replacement ${replacement.fqn ?? ""} unavailable`.replace("  ", " ");
+          const action = migrate
+            ? `axm migrate ${extensionRef} --preview`
+            : `axm view ${extensionRef}`;
+          return [
+            textFormat.paragraph({ text: `${extensionRef}, ${target}` }),
+            ...(deprecation.message === undefined
+              ? []
+              : [textFormat.paragraph({ text: deprecation.message })]),
+            textFormat.paragraph({ text: invocation(action) }),
+          ];
+        }),
+      }),
+    );
+  }
+  for (const [warning, labels] of groups) {
+    warnings.push(conditionDoc({ tone: "warn", title: warning, body: [labels.join(", ")] }));
+  }
+  return warnings;
 };
 
 const referenceOf = (unit: ResolvedUnit<unknown>): ReadonlyArray<JobStepArtifactReference> =>
@@ -940,29 +964,23 @@ const untouchedPaths = (
   units: ReadonlyArray<ResolvedUnit<unknown>>,
   mode: "preview" | "apply",
   home?: string,
-): ReadonlyArray<CalloutNode> => {
+): ReadonlyArray<FormatLine> => {
   const references = units.flatMap(referenceOf);
   if (references.length === 0) return [];
   return [
-    {
-      _tag: "callout",
+    textFormat.callout({
       tone: "warn",
       title:
         mode === "preview"
           ? `AXM would leave ${count(references.length, "existing item")} unchanged`
           : `${count(references.length, "existing item")} ${references.length === 1 ? "was" : "were"} left unchanged`,
-      children: references.map(
-        (reference) =>
-          ({
-            _tag: "paragraph",
-            tone: "dim",
-            text: [
-              pathSpan(reference.path, home),
-              { text: `${PROSE_SEPARATOR}${reference.reason}` },
-            ],
-          }) as const,
+      children: references.map((reference) =>
+        textFormat.paragraph({
+          tone: "dim",
+          text: [pathSpan(reference.path, home), { text: `${PROSE_SEPARATOR}${reference.reason}` }],
+        }),
       ),
-    },
+    }),
   ];
 };
 
@@ -1152,7 +1170,7 @@ export interface OperationDocOptions {
    * decision. They stand between the rows and the verdict, so `Next` is the
    * last thing a reader sees.
    */
-  readonly callouts?: ReadonlyArray<CalloutNode>;
+  readonly callouts?: ReadonlyArray<FormatLine>;
   /** The project directory's name, which the title line says the command acted in. */
   readonly project?: string;
   /** The user's home directory, under which paths read from `~`. */
@@ -1162,11 +1180,11 @@ export interface OperationDocOptions {
 export const operationDoc = (
   resolution: OperationResolution<unknown>,
   options: OperationDocOptions,
-): Doc => {
+): Lines => {
   const outcome = deriveOperationOutcome(resolution);
   if (outcome === "previewed" && resolution.divergence !== true) {
     return resolution.units.length === 0 && options.message !== undefined
-      ? [{ _tag: "headline", tone: "info", text: fragment(options.message) }]
+      ? [textFormat.headline({ tone: "info", text: fragment(options.message) })]
       : [];
   }
   const counts = countUnitStates(resolution.units);
@@ -1193,6 +1211,10 @@ export const operationDoc = (
                   committed: counts.committed + nestedChanges(resolution.units, resolution.mode),
                 });
   const { detailed, quiet } = ledgerViewPolicy(options.verbosity);
+  const compact =
+    !detailed &&
+    presentation.verb.imperative === "update" &&
+    (outcome === "applied" || outcome === "no-op");
   const visible = resolution.units.filter(
     (unit) =>
       detailed ||
@@ -1231,17 +1253,21 @@ export const operationDoc = (
   const nativeLocations = operationNativeLocations(resolution);
   // A reader who asked for detail gets every location with its state on a
   // line of its own, so only the plain view gathers destinations off the rows.
-  const saidOnce = detailed ? onEveryRow : nativeLocationPath(nativeLocations);
-  const destinations = [
-    ...new Set(
-      visible.flatMap((unit) => {
-        const settlement = settlementOf(unit, resolution.mode);
-        return settlement._tag === "changed"
-          ? artifactTargetPaths(settlement.artifact).filter(saidOnce)
-          : [];
-      }),
-    ),
-  ];
+  const saidOnce =
+    compact || quiet ? "omit" : detailed ? onEveryRow : nativeLocationPath(nativeLocations);
+  const destinations =
+    saidOnce === "omit" || detailed
+      ? []
+      : [
+          ...new Set(
+            visible.flatMap((unit) => {
+              const settlement = settlementOf(unit, resolution.mode);
+              return settlement._tag === "changed"
+                ? artifactTargetPaths(settlement.artifact).filter(saidOnce)
+                : [];
+            }),
+          ),
+        ];
   // Where a row already says what stopped the operation, or the operation was
   // interrupted, the units it never reached are counted rather than listed.
   const stopExplained =
@@ -1268,14 +1294,17 @@ export const operationDoc = (
   });
   const ledger = foldedLedger(settled.columns, settled.rows, [
     ...(untried.length === 0 ? [] : [untriedFold(presentation, untried.length)]),
-    ...(detailed || quiet
+    ...(detailed || quiet || compact
       ? []
       : foldGroups(presentation, [
           { count: counts.unchanged, state: "unchanged" },
           { count: counts.skipped, state: "skipped" },
         ])),
   ]);
-  const next = options.suggestions ?? [];
+  const next = (options.suggestions ?? []).filter((action) => {
+    if (compact && action.cmd === "axm list") return false;
+    return !quiet || outcome !== "applied" || action.cmd !== "axm lint";
+  });
   const aside = verdictAside(
     resolution.units,
     resolution.mode,
@@ -1284,7 +1313,7 @@ export const operationDoc = (
   );
 
   const title =
-    ledger.length > 0 && !quiet
+    ledger.length > 0 && !quiet && !compact
       ? titleDoc(
           resolution.mode === "preview"
             ? operationTitle(presentation, resolution.mode)
@@ -1303,11 +1332,19 @@ export const operationDoc = (
     title,
     body: [
       ...ledger,
-      ...nativeLocationsDoc(nativeLocations, detailed, resolution.mode === "preview", destinations),
+      ...nativeLocationsDoc(
+        nativeLocations,
+        detailed,
+        resolution.mode === "preview",
+        destinations,
+        quiet || (compact && outcome === "no-op") ? "exceptions" : compact ? "summary" : "full",
+      ),
     ],
     conditions: [
       ...shared.conditions,
-      ...groupedWarnings(resolution.units, resolution.mode),
+      ...groupedWarnings(
+        resolution.units.filter((unit) => !owesReason(settlementOf(unit, resolution.mode))),
+      ),
       ...untouchedPaths(resolution.units, resolution.mode, options.home),
       ...(options.callouts ?? []),
       ...(recoveries.length === 0
@@ -1317,13 +1354,12 @@ export const operationDoc = (
               tone: "warn",
               title: `AXM preserved ${count(recoveries.length, "original file")}`,
               children: [
-                {
-                  _tag: "fields",
+                textFormat.fields({
                   fields: recoveries.map((entry) => ({
                     label: [pathSpan(redactCredentialText(entry.originalPath), options.home)],
                     value: [pathSpan(redactCredentialText(entry.recoveryPath), options.home)],
                   })),
-                },
+                }),
               ],
             }),
           ]),
@@ -1397,36 +1433,34 @@ export const verdictDoc = (verdict: {
   readonly aside: ReadonlyArray<string>;
   readonly reason?: string;
   readonly blocked?: true;
-}): Doc => {
+}): Lines => {
   if (verdict.blocked === true || (!verdict.ledger && verdict.reason !== undefined)) {
     return [
-      {
-        _tag: "callout",
+      textFormat.callout({
         tone: verdict.tone,
         title: emphatic(verdict.verdict),
         ...(verdict.aside.length === 0 ? {} : { aside: factParts(verdict.aside) }),
         ...(verdict.reason === undefined
           ? {}
-          : { children: [{ _tag: "paragraph", text: verdict.reason }] }),
-      },
+          : { children: [textFormat.paragraph({ text: verdict.reason })] }),
+      }),
     ];
   }
   return [
-    {
-      _tag: "headline",
+    textFormat.headline({
       tone: verdict.tone,
       text: emphatic(verdict.verdict),
       ...(verdict.ledger ? { verdict: true } : {}),
       ...(verdict.aside.length === 0 ? {} : { aside: factParts(verdict.aside) }),
-    },
-    ...(verdict.reason === undefined ? [] : [{ _tag: "paragraph", text: verdict.reason } as const]),
+    }),
+    ...(verdict.reason === undefined ? [] : [textFormat.paragraph({ text: verdict.reason })]),
   ];
 };
 
 export const planDoc = (
   plan: Plan<unknown, unknown>,
   options: { readonly mode: "preview" | "apply"; readonly verbosity: VerbosityLevel },
-): Doc => {
+): Lines => {
   const steps = plan.jobs.flatMap((job) => [...job.steps]);
   if (steps.length === 0) return [];
   const presentation = presentationOf(plan);
@@ -1437,13 +1471,12 @@ export const planDoc = (
   const plannedChanges = steps.filter((step) => step.artifact?.change !== "unchanged");
   const changing = plannedChanges.filter((step) => step.readiness !== "error");
   const unchanged = steps.filter((step) => step.artifact?.change === "unchanged").length;
-  // A current unit that carries a warning keeps its row: a forecast, whether
-  // a preview or the plan shown before a confirmation gate, states the
-  // warning nowhere else. The ledger printed after an apply is not a forecast.
+  // Keep warnings and blocked rows visible even for an unchanged artifact.
   const listed = steps.filter(
-    (step) => step.artifact?.change !== "unchanged" || step.readiness === "warn",
+    (step) => step.artifact?.change !== "unchanged" || step.readiness !== "ready",
   );
-  const warnings = steps.filter((step) => step.readiness === "warn").length + risks.length;
+  const warned = steps.filter((step) => step.readiness === "warn");
+  const warnings = warned.reduce((total, step) => total + step.warnings.length, risks.length);
   const errors = steps.filter((step) => step.readiness === "error").length;
   const aside = factParts([
     unchanged === 0 ? undefined : `${String(unchanged)} ${unitState("unchanged")}`,
@@ -1471,8 +1504,8 @@ export const planDoc = (
           }),
     body: [
       ...Option.match(plan.description, {
-        onNone: (): Doc => [],
-        onSome: (description): Doc => [{ _tag: "paragraph", text: description }],
+        onNone: (): Lines => [],
+        onSome: (description): Lines => [textFormat.paragraph({ text: description })],
       }),
       ...ledger,
       ...nativeLocationsDoc(
@@ -1483,22 +1516,24 @@ export const planDoc = (
         true,
       ),
     ],
-    conditions: risks.map((risk) => conditionDoc({ tone: "warn", title: risk.detail })),
+    conditions: [
+      ...groupedWarnings(warned),
+      ...risks.map((risk) => conditionDoc({ tone: "warn", title: risk.detail })),
+    ],
     verdict: [
-      {
-        _tag: "headline",
+      textFormat.headline({
         tone: "neutral",
         verdict: true,
         text: emphatic(planVerdict(presentation, options.mode, changing.length)),
         ...(aside.length === 0 ? {} : { aside }),
-      },
+      }),
     ],
     // Where no gate opens there is nothing to answer, so the hint is the only
     // way a reader learns the details are one flag away.
     after:
       gated || detailed || unchanged > 0 || !detailAwaitsVerbose(steps)
         ? []
-        : [{ _tag: "paragraph", tone: "dim", text: DETAIL_HINT }],
+        : [textFormat.paragraph({ tone: "dim", text: DETAIL_HINT })],
   });
 };
 
@@ -1508,11 +1543,11 @@ export const presentPlan = (
   options?: { readonly mode?: "preview" | "apply" },
 ) =>
   Effect.gen(function* () {
-    const screen = yield* Screen;
+    const screen = yield* Output;
     const verbosity = yield* Verbosity;
     const doc = planDoc(plan, {
       mode: options?.mode ?? "preview",
       verbosity: verbosity.level,
     });
-    if (doc.length > 0) yield* screen.note(doc);
+    if (doc.length > 0) yield* writeNote(screen, doc);
   });

@@ -1,3 +1,6 @@
+// @effect-diagnostics unstableApiUsage:off — Substituting the standard output sink tests failed delivery.
+import * as Stdio from "effect/Stdio";
+import { outputSink } from "../../screen/streams.js";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -13,7 +16,7 @@ import {
 } from "@agentxm/registry-access/authentication";
 import { CredentialStore, credentialKey } from "@agentxm/registry-access/credentials";
 import { decodeHttpRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
-import { Screen, OutputWriteFailed } from "../../screen/index.js";
+import { Output, OutputWriteFailed } from "../../screen/index.js";
 import { makeLoginSpecContext, LOGIN_REGISTRY_URL } from "../../test-support/login-harness.js";
 import { writeExpectedCliError } from "../../cli-runtime/runtime-envelope.js";
 import { handleLogin } from "./login.js";
@@ -30,7 +33,7 @@ export const specification = defineSpecification({
   derivedFrom: ["apps/cli/src/root/auth/login.ts", "apps/cli/src/operation-lifecycle.ts"],
   supersedes: [],
   assumptions: [
-    "The Screen service records writer invocation; independent OS pipe scheduling is not an ordering assertion.",
+    "The Output service records writer invocation; independent OS pipe scheduling is not an ordering assertion.",
   ],
   openQuestions: [],
 });
@@ -50,7 +53,7 @@ describe("Login terminal delivery", () => {
         validSession: scenario === "retained",
       });
       return Effect.gen(function* () {
-        const screen = yield* Screen;
+        const screen = yield* Output;
         const auth = yield* AuthClient;
         const presenter = yield* AuthLoginPresenter;
         const writes: Array<number> = [];
@@ -61,10 +64,8 @@ describe("Login terminal delivery", () => {
         });
         const recordingScreen = {
           ...screen,
-          document: (data, schema, options) =>
-            beforeWrite.pipe(Effect.andThen(screen.document(data, schema, options))),
-          result: (doc) => beforeWrite.pipe(Effect.andThen(screen.result(doc))),
-        } satisfies typeof Screen.Service;
+          stdio: Stdio.make({ ...screen.stdio, stdout: () => outputSink(() => beforeWrite) }),
+        };
         const invocation = handleLogin({
           yes: false,
           deviceCode: true,
@@ -90,7 +91,7 @@ describe("Login terminal delivery", () => {
               : presenter,
           ),
           Effect.catchTag("AppError", (error) => writeExpectedCliError(error, "json")),
-          Effect.provideService(Screen, recordingScreen),
+          Effect.provideService(Output, recordingScreen),
         );
         if (scenario === "elapsed") {
           const waiting = yield* invocation.pipe(Effect.forkChild);
@@ -112,14 +113,20 @@ describe("Login terminal delivery", () => {
       () => {
         const context = makeLoginSpecContext({ machine: true });
         return Effect.gen(function* () {
-          const screen = yield* Screen;
+          const screen = yield* Output;
           const cause = new OutputWriteFailed({ channel: "stdout", reason: "EPIPE" });
           const failure = yield* handleLogin({
             yes: false,
             deviceCode: true,
             ...(approved ? { waitForHumanSeconds: 1 } : {}),
           }).pipe(
-            Effect.provideService(Screen, { ...screen, document: () => Effect.fail(cause) }),
+            Effect.provideService(Output, {
+              ...screen,
+              stdio: Stdio.make({
+                ...screen.stdio,
+                stdout: () => outputSink(() => Effect.fail(cause)),
+              }),
+            }),
             Effect.flip,
           );
           expect(failure).toBe(cause);

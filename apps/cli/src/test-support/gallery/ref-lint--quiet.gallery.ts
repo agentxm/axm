@@ -19,7 +19,6 @@ const refLintQuiet = lintFrame([staleLockfile, missingDescription, floatingMembe
 });
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-lint--quiet",
   doc: refLintQuiet,
 });

@@ -1,3 +1,4 @@
+import { emitDocument, writeResult, Output } from "../../screen/index.js";
 /**
  * `axm lint` rendering.
  *
@@ -23,7 +24,7 @@ import {
 } from "@agentxm/workspace-features/linting";
 
 import { ExitCode } from "../../app-error/index.js";
-import { Screen } from "../../screen/index.js";
+
 import { Verbosity } from "../../cli-flags/index.js";
 import { processOutcome } from "../../cli-runtime/index.js";
 import { lintFailureToAppError } from "../../feature-errors.js";
@@ -45,8 +46,8 @@ export interface HandleLintArgs {
 
 const emitJsonDocument = (doc: LintJsonDocument, completion: ResultCompletion) =>
   Effect.gen(function* () {
-    const screen = yield* Screen;
-    return yield* screen.document({ result: doc }, LintResultDocumentSchema, { completion });
+    const screen = yield* Output;
+    return yield* emitDocument(screen, { result: doc }, LintResultDocumentSchema, { completion });
   });
 
 /** Findings are lint's primary result, so the ledger goes to stdout whole. */
@@ -56,10 +57,11 @@ const emitHumanOutput = (args: {
   readonly exitCode: number;
 }) =>
   Effect.gen(function* () {
-    const screen = yield* Screen;
+    const screen = yield* Output;
     const verbosity = yield* Verbosity;
     const { summary, repaired } = args.result;
-    yield* screen.result(
+    yield* writeResult(
+      screen,
       lintDoc({
         findings: toLintHumanFindings(summary.findings),
         repaired: toLintHumanFindings(repaired),

@@ -25,12 +25,12 @@ import {
   runUnderPty,
 } from "@agentxm/test-support/pty";
 
-import type { TerminalSize } from "../../src/screen/scene.js";
+import type { TerminalSize } from "@agentxm/test-support/key-steps";
 
 import { userError } from "./shared.js";
 
 /** The source CLI launcher the repository's own `pnpm axm` runs. */
-const sourceCli = {
+export const sourceCli = {
   runtime: "bun-script",
   path: fileURLToPath(new URL("../../../../scripts/axm-local.ts", import.meta.url)),
 } as const;
@@ -67,7 +67,7 @@ export const runUnderTerminal = (options: RunOptions) =>
         cwd: path.resolve(workspace),
         actions: options.steps.map(ptyActionOf),
         // A run is read at its last step; it does not wait for the command to end.
-        exitTimeout: 1_000,
+        exitTimeout: options.steps.length === 0 ? 15_000 : 1_500,
         env: {
           ...definedEntries(parentEnv),
           HOME: path.resolve(home),
@@ -75,6 +75,7 @@ export const runUnderTerminal = (options: RunOptions) =>
           CI: "",
           NO_COLOR: "1",
           AXM_TELEMETRY: "0",
+          AXM_NO_UPDATE_CHECK: "1",
           TERM: "xterm-256color",
         },
       }),
@@ -88,8 +89,12 @@ export const runUnderTerminal = (options: RunOptions) =>
         yield* Console.log(frames.afterActions[index] ?? "");
         yield* Console.log("");
       }
-    } else {
-      yield* Console.log(frames.afterActions.at(-1) ?? frames.final);
+    }
+    if (!options.frames || (!result.timedOut && frames.final !== frames.afterActions.at(-1))) {
+      if (options.frames) yield* Console.log("── final");
+      yield* Console.log(
+        result.timedOut ? (frames.afterActions.at(-1) ?? frames.final) : frames.final,
+      );
     }
     const unmatched = result.actions.findIndex((step) => !step.matched);
     const neverShown = options.steps[unmatched];

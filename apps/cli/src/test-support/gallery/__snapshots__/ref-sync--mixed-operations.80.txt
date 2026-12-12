@@ -12,4 +12,4 @@ Previewing sync  in this project
                                                               changelog
  =   12 extensions already current  --verbose to list
 
-Would sync 4 extensions  12 already current · no changes made
+Would sync 4 extensions  12 already current, no changes made

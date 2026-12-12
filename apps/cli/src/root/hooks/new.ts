@@ -1,12 +1,11 @@
 import * as Option from "effect/Option";
-import { Flag } from "effect/cli";
+import { Param, Flag } from "effect/cli";
 
 import type {
   HookImplementation,
   HookRuntime,
 } from "@agentxm/extension-model/unstable/hooks/manifest-schema";
 
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
 import {
   makePerTypeNewCommand,
   runCreateExtensionCommand,
@@ -45,19 +44,19 @@ export const newCommand = makePerTypeNewCommand("hook", {
   description: "Create an inactive hook extension with example fixtures in the project-workspace",
   extraConfig: {
     runtime: Flag.Literals("runtime", HOOK_RUNTIMES).pipe(
-      withParameterDescription("Interpreter family for the entrypoint"),
-      withParameterDefault("node" as const),
+      Param.withDescription("Interpreter family for the entrypoint"),
+      Param.withDefault("node" as const),
     ),
     protocol: Flag.Literals("protocol", HOOK_PROTOCOLS).pipe(
-      withParameterDescription("Native host protocol implemented by this example"),
-      withParameterDefault("claude-code" as const),
+      Param.withDescription("Native host protocol implemented by this example"),
+      Param.withDefault("claude-code" as const),
     ),
     event: Flag.String("event").pipe(
-      withParameterDescription("Exact native event name, such as SessionStart or sessionStart"),
-      withParameterDefault("SessionStart"),
+      Param.withDescription("Exact native event name, such as SessionStart or sessionStart"),
+      Param.withDefault("SessionStart"),
     ),
     matcher: Flag.String("matcher").pipe(
-      withParameterDescription("Native matcher supported by the selected protocol and event"),
+      Param.withDescription("Native matcher supported by the selected protocol and event"),
       Flag.optional,
     ),
   },

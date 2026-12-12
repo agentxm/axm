@@ -7,8 +7,7 @@ import { Command } from "effect/cli";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { HELP_TOPIC_DESCRIPTIONS } from "./root/help/help-topic-descriptions.js";
 import { handleHelpPath, ORDERED_TOPIC_NAMES } from "./root/help/command.js";
-import { makeTestScreen, tables } from "./test-support/test-screen.js";
-import { paintText } from "./screen/index.js";
+import { makeTestScreen, rendered } from "./test-support/test-screen.js";
 
 export const specification = defineSpecification({
   requirement: "cli/help/topic-links-preserve-context",
@@ -27,7 +26,7 @@ export const specification = defineSpecification({
 
 import { captureHelpDoc, collectHelpFiles } from "./test-support/command-tree-test-helpers.js";
 import { HELP_TOPIC_NAMES } from "./__generated__/help-topics.js";
-import { LearnMore, learnMoreRows } from "./formatter.js";
+import { LearnMore } from "./formatter.js";
 
 /**
  * Guards the LEARN MORE footer: an extension group's footer is where a reader
@@ -56,35 +55,16 @@ describe("LEARN MORE footers", () => {
     Effect.gen(function* () {
       const renderer = makeTestScreen();
       yield* handleHelpPath([], Command.make("axm")).pipe(Effect.provide(renderer.layer));
-      expect(
-        paintText(
-          [
-            {
-              _tag: "next",
-              actions: [{ cmd: "axm help skills", description: "Read about skills" }],
-            },
-          ],
-          { width: "unbounded", colors: false },
-        )[0],
-      ).toBe("Next");
-      expect(tables(renderer.state)[0]?.rows).toEqual(
-        ORDERED_TOPIC_NAMES.map((topic) => ({
-          Topic: topic,
-          Description: HELP_TOPIC_DESCRIPTIONS[topic],
-        })),
-      );
+      const output = rendered(renderer.state);
+      for (const topic of ORDERED_TOPIC_NAMES) {
+        expect(output).toContain(topic);
+        expect(output).toContain(HELP_TOPIC_DESCRIPTIONS[topic]);
+      }
       for (const description of Object.values(HELP_TOPIC_DESCRIPTIONS))
         expect(description).not.toMatch(/\.$/u);
-      const query = learnMoreRows(
-        learnMoreOf(yield* captureHelpDoc(["knowledge", "concepts", "query"])),
-      );
-      expect(query.rows).toContainEqual([
-        "axm help knowledge",
-        "Read query syntax and supported fields",
-      ]);
-      expect(query.rows.find(([command]) => command === "axm help knowledge")?.[1]).not.toBe(
-        HELP_TOPIC_DESCRIPTIONS.knowledge,
-      );
+      const query = learnMoreOf(yield* captureHelpDoc(["knowledge", "concepts", "query"]));
+      expect(query).toMatch(/axm help knowledge +Read query syntax and supported fields/u);
+      expect(query).not.toContain(HELP_TOPIC_DESCRIPTIONS.knowledge);
     }),
   );
 

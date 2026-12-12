@@ -62,7 +62,7 @@ describe("axm verify handler", () => {
       const selection = yield* referencesOf("@acme/skills/private@1.0.0");
       const outcome = yield* handleVerify({ registry: Option.none(), selection });
       expect(outcome.exitCode).toBe(1);
-      const document = decodeDocument(context.rendererState.results[0]?.data);
+      const document = decodeDocument(context.rendererState.results[0]?.result);
       expect(document.verdict.ok).toBe(false);
       expect(document.releases[0]?.presence.finding).toBe("extension-unavailable");
     }).pipe(Effect.provide(context.baseLayer));

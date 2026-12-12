@@ -1,6 +1,6 @@
 Verify
   on agentxm
-  (https://registry.agentxm.ai) ·
+  (https://registry.agentxm.ai) ,
   selected by --registry
 
      Release
@@ -18,5 +18,5 @@ Verify
      expected integrity was supplied.
 
 Verified the selected 2 releases
-  2 requested · 2 distinct · no changes
+  2 requested , 2 distinct , no changes
   made

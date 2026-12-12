@@ -83,7 +83,7 @@ export class TelemetryClient extends ServiceMap.Service<TelemetryClient, Telemet
 /**
  * The output format of the stream a preview line joins. A command runtime
  * provides the format it resolved from the parsed command line, so a line
- * written while it runs matches its Screen's stderr; elsewhere the reporter's
+ * written while it runs matches its Output's stderr; elsewhere the reporter's
  * own `previewFormat` applies.
  */
 export class TelemetryPreviewFraming extends ServiceMap.Service<

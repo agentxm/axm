@@ -1,3 +1,16 @@
+import {
+  ask,
+  waitForHandoff,
+  writeInstruction,
+  writeNote,
+  Output,
+  paragraphDoc,
+  WaitAbandoned,
+  OutputWriteFailed,
+  askFailureFields,
+  type AskFailure,
+  type AskFailureWording,
+} from "./screen/index.js";
 /**
  * CLI implementation of the auth login presentation seam.
  *
@@ -5,6 +18,7 @@
  * handoff guidance for the device and loopback sign-in flows.
  */
 
+import { Prompt } from "effect/cli";
 import { ConfigError } from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -19,18 +33,8 @@ import {
   type AuthLoginPresenterService,
   type AuthLoginProgress,
   type HumanHandoff,
-  type SessionReplacementDecision,
 } from "@agentxm/registry-access/authentication";
-import {
-  Screen,
-  paragraphDoc,
-  WaitAbandoned,
-  OutputWriteFailed,
-  askFailureFields,
-  type AskFailure,
-  type AskFailureWording,
-  type ConfirmAsk,
-} from "./screen/index.js";
+
 import {
   authProgressLabel,
   authProgressUnitId,
@@ -47,15 +51,7 @@ import {
 const isWaitAbandoned = (error: unknown): error is WaitAbandoned => error instanceof WaitAbandoned;
 
 /** Replacing a live session is the risk here, so the default is to keep it. */
-const sessionReplacementAsk: ConfirmAsk<SessionReplacementDecision> = {
-  _tag: "Confirm",
-  question: "Log in with a different account?",
-  label: "Replace session",
-  choices: [
-    { key: "n", word: "no", value: "keep" },
-    { key: "y", word: "yes", value: "replace" },
-  ],
-};
+const replaceSession = "Log in with a different account?";
 
 const authWording: AskFailureWording = {
   configuration: "Authentication interaction configuration could not be read.",
@@ -69,7 +65,7 @@ const deliveryFailure = (cause: AskFailure) =>
 export const AuthLoginPresenterLive = Layer.effect(
   AuthLoginPresenter,
   Effect.gen(function* () {
-    const screen = yield* Screen;
+    const screen = yield* Output;
     const required = <A, E, R>(effect: Effect.Effect<A, E | OutputWriteFailed | ConfigError, R>) =>
       effect.pipe(
         Effect.catchIf(
@@ -93,62 +89,76 @@ export const AuthLoginPresenterLive = Layer.effect(
           const view = handoffWaitView(handoff);
           // The wait is the unit: its lifecycle remains paused for
           // as long as a person has not finished elsewhere.
-          return yield* screen
-            .wait(view, observeChildUnit({ id: view.subject, label: view.label }, awaited), {
+          return yield* waitForHandoff(
+            screen,
+            view,
+            observeChildUnit({ id: view.subject, label: view.label }, awaited),
+            {
               open: interaction.openBrowser(handoffUrl(handoff)),
               copy: interaction.copyToClipboard(handoffUrl(handoff)),
-            })
-            .pipe(
-              // Stopping a wait is the capability's own abandonment, so nothing
-              // below this port ever sees a terminal concept.
-              Effect.catchIf(isWaitAbandoned, (stopped) =>
-                Effect.fail(new AuthInteractionAbandoned({ message: stopped.message })),
-              ),
-            );
+            },
+          ).pipe(
+            // Stopping a wait is the capability's own abandonment, so nothing
+            // below this port ever sees a terminal concept.
+            Effect.catchIf(isWaitAbandoned, (stopped) =>
+              Effect.fail(new AuthInteractionAbandoned({ message: stopped.message })),
+            ),
+          );
         }).pipe(required),
-      notePendingApproval: (result) => required(screen.instruction(pendingHandoffBrief(result))),
+      notePendingApproval: (result) =>
+        required(writeInstruction(screen, pendingHandoffBrief(result))),
       presentLoopbackStart: (start) =>
         Effect.forEach(
           loopbackStartView(start),
           (entry) =>
-            entry.instruction === true ? screen.instruction(entry.doc) : screen.note(entry.doc),
+            entry.instruction === true
+              ? writeInstruction(screen, entry.doc)
+              : writeNote(screen, entry.doc),
           { discard: true },
         ).pipe(required),
       noteLoopbackBrowserOutcome: (opened) => {
         const entry = loopbackBrowserOutcomeView(opened);
         return required(
-          entry.instruction === true ? screen.instruction(entry.doc) : screen.note(entry.doc),
+          entry.instruction === true
+            ? writeInstruction(screen, entry.doc)
+            : writeNote(screen, entry.doc),
         );
       },
       noteDeviceCodeReplaced: () =>
-        required(screen.instruction(paragraphDoc("That code expired. Here's a new one."))),
+        required(writeInstruction(screen, paragraphDoc("That code expired. Here's a new one."))),
       noteBrowserSignInRestarted: () =>
-        required(screen.instruction(paragraphDoc("Browser sign-in timed out. Opening it again."))),
+        required(
+          writeInstruction(screen, paragraphDoc("Browser sign-in timed out. Opening it again.")),
+        ),
       noteNewAccountDeviceSignIn: () =>
         required(
-          screen.instruction(
+          writeInstruction(
+            screen,
             paragraphDoc("Use Sign up on the sign-in page to create your account."),
           ),
         ),
-      noteExistingSession: (handle) => required(screen.note(existingSessionNote(handle).doc)),
-      noteRejectedStoredCredentials: required(screen.note(rejectedStoredCredentialsNote.doc)),
+      noteExistingSession: (handle) => required(writeNote(screen, existingSessionNote(handle).doc)),
+      noteRejectedStoredCredentials: required(writeNote(screen, rejectedStoredCredentialsNote.doc)),
       noteDeviceCodeFallback: (reason) => {
         const entry = deviceCodeFallbackNote(reason);
         return required(
-          entry.instruction === true ? screen.instruction(entry.doc) : screen.note(entry.doc),
+          entry.instruction === true
+            ? writeInstruction(screen, entry.doc)
+            : writeNote(screen, entry.doc),
         );
       },
       // A cancellation is the person's own abandonment, never a failure.
       confirmSessionReplacement: () =>
-        screen
-          .ask(sessionReplacementAsk)
-          .pipe(
-            Effect.mapError((error) =>
-              error._tag === "QuestionCancelled"
-                ? new AuthInteractionAbandoned({ message: error.message })
-                : deliveryFailure(error),
-            ),
+        ask(screen, Prompt.Confirm({ message: replaceSession, initial: false }), {
+          message: replaceSession,
+        }).pipe(
+          Effect.map((yes) => (yes ? ("replace" as const) : ("keep" as const))),
+          Effect.mapError((error) =>
+            error._tag === "QuestionCancelled"
+              ? new AuthInteractionAbandoned({ message: error.message })
+              : deliveryFailure(error),
           ),
+        ),
     } satisfies AuthLoginPresenterService;
   }),
 );

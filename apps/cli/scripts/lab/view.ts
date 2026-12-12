@@ -18,7 +18,7 @@ import * as Stream from "effect/Stream";
 import * as Terminal from "effect/Terminal";
 
 import { asciiGlyphs, unicodeGlyphs } from "../../src/screen/glyphs.js";
-import { OutputStreams } from "../../src/screen/streams.js";
+import * as Stdio from "effect/Stdio";
 import { padDisplay, truncateLine } from "../../src/screen/width.js";
 import {
   galleryWidths,
@@ -87,10 +87,8 @@ const frame = (
     { colors: state.colors, glyphs: state.ascii ? asciiGlyphs : unicodeGlyphs },
   );
   const fitted = Option.isNone(state.width);
-  const size =
-    fixture._tag === "document" ? `${String(width)}` : `${String(width)}x${String(bodyRows)}`;
   const header = truncateLine(
-    ` ${fixture.name}  ${fixture._tag} · ${size}${fitted ? " (fit)" : ""} · ${state.ascii ? "ascii" : "unicode"} · ${state.colors ? "colour" : "plain"}  ${String(state.index + 1)}/${String(fixtures.length)} `,
+    ` ${fixture.name}  ${String(width)} columns${fitted ? " (fit)" : ""}  ${state.ascii ? "ascii" : "unicode"}  ${state.colors ? "colour" : "plain"}  ${String(state.index + 1)}/${String(fixtures.length)} `,
     terminal.columns,
   );
   const scroll = Math.min(state.scroll, Math.max(0, lines.length - bodyRows));
@@ -104,7 +102,7 @@ const frame = (
   );
   const position =
     lines.length > bodyRows
-      ? `lines ${String(scroll + 1)}–${String(scroll + shown.length)} of ${String(lines.length)} · `
+      ? `lines ${String(scroll + 1)}–${String(scroll + shown.length)} of ${String(lines.length)}  `
       : "";
   const footer = truncateLine(
     ` ${position}←→ width  ↑↓ scroll  n/p fixture  a ascii  c colour  q back`,
@@ -169,9 +167,8 @@ export const viewFixtures = (
   Effect.scoped(
     Effect.gen(function* () {
       const terminal = yield* Terminal.Terminal;
-      const streams = yield* OutputStreams;
-      const facts = yield* streams.facts;
-      if (!facts.stdoutIsTTY)
+      const stdio = yield* Stdio.Stdio;
+      if (!(yield* stdio.stdoutIsTerminal))
         return yield* userError("The viewer needs a terminal; paint fixtures with `lab gallery`.");
       const events = yield* Queue.unbounded<ViewEvent>();
       const input = yield* terminal.readInput;
@@ -179,12 +176,12 @@ export const viewFixtures = (
         Stream.runForEach((key) => Queue.offer(events, { _tag: "Key", input: key })),
         Effect.forkScoped,
       );
-      yield* streams.resize.pipe(
+      yield* Stream.fromQueue(yield* terminal.size).pipe(
         Stream.runForEach(() => Queue.offer(events, { _tag: "Resize" })),
         Effect.forkScoped,
       );
-      yield* Effect.acquireRelease(streams.stdout(ENTER_ALTERNATE), () =>
-        Effect.ignore(streams.stdout(LEAVE_ALTERNATE)),
+      yield* Effect.acquireRelease(terminal.display(ENTER_ALTERNATE), () =>
+        Effect.ignore(terminal.display(LEAVE_ALTERNATE)),
       );
       const state = yield* Ref.make<ViewState>({
         index,
@@ -206,7 +203,7 @@ export const viewFixtures = (
           // Keep the scroll within what the painting has, so a key past the end does nothing.
           const limit = Math.max(0, painted.lineCount - painted.bodyRows);
           if (current.scroll > limit) yield* Ref.set(state, { ...current, scroll: limit });
-          yield* streams.stdout(`${cleared ? CLEAR_SCREEN : ""}${painted.screen}`);
+          yield* terminal.display(`${cleared ? CLEAR_SCREEN : ""}${painted.screen}`);
           return painted.bodyRows;
         });
       let page = yield* repaint(true);

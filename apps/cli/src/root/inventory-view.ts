@@ -3,7 +3,7 @@ import type { InstallableExtensionType } from "@agentxm/extension-model/unstable
 import {
   ABSENT,
   conditionDoc,
-  type CalloutNode,
+  type FormatLine,
   agentOutcome,
   count,
   type Text,
@@ -138,7 +138,7 @@ export const inventorySummary = (
  */
 export const inventoryDiagnosticsDoc = (
   inventory: Pick<ExtensionInventoryDocument, "observationDiagnostics" | "items">,
-): ReadonlyArray<CalloutNode> => {
+): ReadonlyArray<FormatLine> => {
   const messages = [
     ...new Set([
       ...(inventory.observationDiagnostics ?? [])

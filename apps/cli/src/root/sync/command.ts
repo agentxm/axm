@@ -1,5 +1,4 @@
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import {
@@ -25,21 +24,21 @@ import { handleSync } from "./handler.js";
 
 const syncConfig = {
   target: Argument.String("extension").pipe(
-    withParameterDescription("Optional extension or pack root to reconcile"),
+    Param.withDescription("Optional extension or pack root to reconcile"),
     Argument.optional,
   ),
   // Pack is a container, not a directly materialized extension. Explicit pack
   // roots expand to their member closure; type-filtered sync dispatches only
   // the non-container types derived from the canonical capability table.
   type: Flag.Literals("type", [...CATALOG_EXTENSION_TYPES]).pipe(
-    withParameterDescription("Restrict to this extension type"),
+    Param.withDescription("Restrict to this extension type"),
     Flag.atLeast(0),
   ),
   scope: scopeFlag,
   preview: previewCapabilityFlag(),
   failOnChange: Flag.Boolean("fail-on-change").pipe(
-    withParameterDescription("Exit 1 when preview finds reconciliation work"),
-    withParameterDefault(false),
+    Param.withDescription("Exit 1 when preview finds reconciliation work"),
+    Param.withDefault(false),
   ),
   ignoreReleaseAge: ignoreReleaseAgeFlag,
   replaceUnrecorded: replaceUnrecordedFlag,

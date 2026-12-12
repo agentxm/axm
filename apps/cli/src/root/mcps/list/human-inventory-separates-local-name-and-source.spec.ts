@@ -10,7 +10,7 @@ import { makeFileRegistry } from "@agentxm/registry-client/testing";
 import { acceptExecutionChangesFlag } from "../../../cli-flags/index.js";
 import { handleInstall } from "../../install/handler.js";
 import { handleList } from "../list.js";
-import { tables } from "../../../test-support/test-screen.js";
+import { rendered } from "../../../test-support/test-screen.js";
 
 export const specification = defineSpecification({
   requirement: "cli/mcps/list/human-inventory-separates-local-name-and-source",
@@ -68,20 +68,13 @@ describe("List locally named MCP connections for a person", () => {
 
       yield* handleList().pipe(Effect.provide(workspace.layer));
 
-      expect(tables(workspace.rendererState)[0]?.rows).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            "Local name": "work-context",
-            Source: "test:@acme/mcps/context",
-            Version: "1.0.0",
-          }),
-          expect.objectContaining({
-            "Local name": "personal-context",
-            Source: "test:@acme/mcps/context",
-            Version: "1.0.0",
-          }),
-        ]),
-      );
+      const text = rendered(workspace.rendererState);
+      expect(text).toMatch(/Local name.*Source.*Version/u);
+      for (const local of ["work-context", "personal-context"]) {
+        const line = text.split("\n").find((line) => line.includes(local));
+        expect(line).toContain("test:@acme/mcps/context");
+        expect(line).toContain("1.0.0");
+      }
     }),
   );
 });

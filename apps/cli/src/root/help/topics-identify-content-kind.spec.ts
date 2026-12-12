@@ -25,20 +25,20 @@ export const specification = defineSpecification({
 describe("Machine topic content", () => {
   it.effect("every discovered topic returns the advertised representation", () =>
     Effect.gen(function* () {
-      const renderer = makeTestScreen();
+      const renderer = makeTestScreen({ machine: true });
       yield* handleHelpPath([], rootCommand).pipe(Effect.provide(renderer.layer));
       const index = yield* Schema.decodeUnknownEffect(HelpIndexResultSchema)(
-        renderer.state.results[0]?.data,
+        renderer.state.results[0]?.result,
       );
       expect(index.topics.length).toBeGreaterThan(0);
       expect(new Set(index.topics.map((topic) => topic.kind))).toEqual(
         new Set(["markdown", "json-schema"]),
       );
       for (const topic of index.topics) {
-        const output = makeTestScreen();
+        const output = makeTestScreen({ machine: true });
         yield* handleHelpPath([topic.name], rootCommand).pipe(Effect.provide(output.layer));
         const result = yield* Schema.decodeUnknownEffect(HelpTopicResultSchema)(
-          output.state.results[0]?.data,
+          output.state.results[0]?.result,
         );
         expect(result.topic).toBe(topic.name);
         expect(result.kind).toBe(topic.kind);

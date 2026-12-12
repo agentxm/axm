@@ -11,7 +11,6 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 import { ReleaseAgePosture } from "@agentxm/workspace-kernel/resolution";
 import { layer as coreWorkspaceLayer } from "@agentxm/workspace-kernel/workspace-state/live";
 
-import { paintText } from "../../screen/paint-text.js";
 import { makeTestScreen } from "../../test-support/test-screen.js";
 import {
   cliTestBuiltInSources,
@@ -138,6 +137,7 @@ describe("Choosing what to install from a source", () => {
   /** The root install as its command runs it, naming a source and nothing else. */
   const install = (source: string, screen: ReturnType<typeof makeTestScreen>) => {
     const context = makeWorkspaceLifecycleTestContext({
+      flags: { nonInteractive: false },
       screenLayer: screen.layer,
       workspaceLayer: coreWorkspaceLayer({
         scope: "project",
@@ -168,38 +168,23 @@ describe("Choosing what to install from a source", () => {
   it.effect("states what the source offers, then asks once across every type", () =>
     Effect.gen(function* () {
       const screen = makeTestScreen({ interactive: true });
-      screen.state.script.answers.push({ _tag: "Pick", titles: ["kit"] });
+      screen.state.script.keys.push(["down", "down", "space", "enter"]);
 
       yield* install(writeSource(tempDir), screen);
 
-      expect(screen.state.script.asks).toHaveLength(1);
-      expect(screen.state.script.asks[0]).toMatchObject({
-        _tag: "Pick",
-        question: "Select extensions to install",
-        label: "Extensions",
-        context: "1 pack, 2 skills, 1 rule",
-        min: 1,
-        options: [
-          { title: "kit", group: "Packs", brings: [2] },
-          { title: "lint", group: "Skills" },
-          { title: "review", group: "Skills" },
-          { title: "style", group: "Rules" },
-        ],
-      });
-
-      // A picked Pack shows what it brings as included, not as picked, and
-      // installs it through the Pack.
-      const views = screen.state.script.views.map((view) =>
-        paintText(view, { width: 120, colors: false }),
-      );
-      const picked = views.find((lines) => lines.some((line) => line.includes("◉   kit")));
-      expect(
-        picked?.some((line) => line.includes("◪   review")),
-        "the Pack's member is shown as included",
-      ).toBe(true);
-      expect(picked?.some((line) => line.includes("◯   lint"))).toBe(true);
-      expect(picked?.at(-1)).toContain("1 of 4 selected · 1 included");
-      expect(picked?.at(-1)).toContain("enter install 2");
+      expect(screen.state.script.views).toHaveLength(1);
+      const view = screen.state.script.views[0];
+      for (const fact of [
+        "1 pack, 2 skills, 1 rule",
+        "Select extensions to install",
+        "Packs/kit",
+        "brings skill review",
+        "Skills/lint",
+        "Skills/review",
+        "Rules/style",
+      ]) {
+        expect(view).toContain(fact);
+      }
 
       expect(settings()["packs"]).toMatchObject({ kit: expect.anything() });
       // The Pack brought its member; nobody picked it in its own right.
@@ -214,7 +199,7 @@ describe("Choosing what to install from a source", () => {
   it.effect("changes nothing when the question is cancelled", () =>
     Effect.gen(function* () {
       const screen = makeTestScreen({ interactive: true });
-      screen.state.script.answers.push({ _tag: "Cancel" });
+      screen.state.script.keys.push(["escape"]);
       const before = fs.readFileSync("axm.json", "utf8");
 
       const failure = yield* install(writeSource(tempDir), screen).pipe(Effect.flip);

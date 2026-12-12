@@ -1,3 +1,4 @@
+import { canPrompt, Output } from "../../screen/index.js";
 /** The one install handler behind root and generated per-type commands. */
 
 import * as Effect from "effect/Effect";
@@ -24,7 +25,7 @@ import {
 } from "@agentxm/workspace-kernel/operations";
 
 import { makeAppError } from "../../app-error/index.js";
-import { Screen } from "../../screen/index.js";
+
 import { extensionTypePresentation } from "../extension-type-presentation.js";
 import { runInstallCommand, type FirstInstall } from "../shared/install-command.js";
 
@@ -136,7 +137,7 @@ export const handleInstall = <R = never>(
       return yield* makeAppError({ code: "usage", detail: "An install source is required" });
     }
 
-    const nonInteractive = !(yield* (yield* Screen).canAsk);
+    const nonInteractive = !(yield* canPrompt(yield* Output));
     const ignoreReleaseAge = (yield* ReleaseAgePosture) === "ignore";
     const source = args.source.value;
     const selected = selectedEntries(args.selectors);

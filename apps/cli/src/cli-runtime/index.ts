@@ -5,10 +5,7 @@ export {
   JsonHelpDocSchema,
   JsonVersionDocSchema,
   toJsonHelpDoc,
-  type JsonArgDoc,
-  type JsonFlagDoc,
   type JsonHelpDoc,
-  type JsonSubcommandDoc,
 } from "./json-help-doc.js";
 export { processOutcome, type ProcessOutcome } from "./process-outcome.js";
 export { hasExplicitJsonFlag, hasPlainFlag, resolveFormatFromArgv } from "./resolve-format.js";

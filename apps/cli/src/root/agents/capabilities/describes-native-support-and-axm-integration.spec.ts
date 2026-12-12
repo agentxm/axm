@@ -20,7 +20,7 @@ export const specification = defineSpecification({
   goals: ["agent-interoperability", "actionable-diagnostics"],
   boundary: "memory",
   boundaryRationale:
-    "The report is assembled from the shipped capability catalog and emitted through the machine Screen; it reads no workspace, so the handler over a captured Screen is the whole subject.",
+    "The report is assembled from the shipped capability catalog and emitted through the machine Output; it reads no workspace, so the handler over a captured Output is the whole subject.",
   methods: ["example"],
   derivedFrom: [
     "apps/cli/src/root/agents/capabilities.test.ts",
@@ -55,7 +55,7 @@ const reportFor = (agentId: string) =>
       Effect.provide(Layer.mergeAll(NodeServices.layer, renderer.layer, TestFlagsLayer())),
     );
     return yield* Schema.decodeUnknownEffect(AgentCapabilitiesOutputSchema)(
-      renderer.state.results.at(-1)?.data,
+      renderer.state.results.at(-1)?.result,
     );
   });
 

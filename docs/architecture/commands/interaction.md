@@ -25,18 +25,11 @@ command carries, the flags that declaration may expose, the conditions under
 which a prompt may open, the meaning of `--preview`, `--yes`, and
 `--non-interactive`, the distinction between conditions that can be approved
 in advance and conditions that require an interactive answer, the shape of a
-refused approval's recovery, and how prompts and waits for a person take part
-in the live scene.
+refused approval's recovery, and the outcome of each interaction.
 
-## Non-responsibilities
-
-It does not own how a prompt or wait looks, the risk conditions a given planner
-attaches, or the effect of any one command; [Terminal
-design](terminal-design.md), the `Screen`'s prompt reducers and views, command
-definitions, and each planner own those. The obligations it explains belong to
-the executable specifications named below, indexed by the [specification
-catalog](../../../specifications/catalog.md), and are not restated here as
-rules.
+[Terminal design](terminal-design.md) owns presentation. Planners determine
+risk conditions and commands decide what an answer means. Executable
+specifications are indexed by the [catalog](../../../specifications/catalog.md).
 
 ## Capability declarations
 
@@ -107,14 +100,11 @@ reports them, so what is previewed is what `--yes` would apply
 
 ## Effective interactivity
 
-A prompt may open only when the invocation is interactive and machine output
-is off. The CLI is non-interactive when `--non-interactive` is given, and
-otherwise when `CI` is set or standard input is not a terminal; the explicit
-flag wins over environment detection in both directions. Machine output is an
-absolute prohibition: a `--json` invocation never prompts, even from a
-terminal (`cli/machine-mode-never-prompts`). Planning, approval, and the
-screen read one resolution of these inputs, so they agree on whether a
-question can be asked.
+Machine mode and `--non-interactive` prohibit prompts. CI defaults to
+non-interactive. Effect terminal capabilities must allow input with stdin
+and stderr connected to a usable terminal. AXM requires at least 20 columns
+and four rows before starting a question. Redirecting stdout alone still
+allows a question. See `cli/machine-mode-never-prompts`.
 
 A prompt that cannot open does not silently choose. A missing selection ends
 the command with a usage failure naming the flag that supplies the answer. A
@@ -213,52 +203,28 @@ and no command is rendered. Machine output carries the same blocked resolution
 and the same recovery as suggestions. A declined approval resolves as
 cancelled with no changes applied.
 
-## Prompts and the live frame
+## Questions and external waits
 
-Prompts and waits are part of the live scene, not widgets that take the
-terminal from it. A view describes a question as data and the `Screen` runs
-it in the active region after committing its context to the transcript. A
-review candidate and its material risks remain readable above the question. The `Screen` applies the interactivity resolution above before a
-prompt opens; in machine mode asking always fails with the usage error and its
-recovery, so no prompt reaches the terminal by construction. When a prompt is
-answered its controls leave the active region and exactly one labeled answer
-joins the transcript. Cancellation appends its own disposition. Filtering,
-validation corrections, and requesting details are controls rather than
-accepted decisions. Screen serializes input ownership across questions and
-waits. A terminal smaller than the usable interaction area refuses or cancels
-the question with guidance instead of waiting for an invisible answer.
+The CLI prints the candidate and its material risks before an approval.
+Effect runs the prompt on stderr and restores input on completion or
+cancellation. The input permit covers one question or external wait at a
+time. A selection uses arrow keys and Enter. In a multi-select, Space toggles
+the focused option and Enter submits. Effect supplies Select All and Inverse
+Selection. Text input validates before submission.
 
-An approval gate is a confirmation with three choices: no, yes, and `d` for
-details. No is first and is what `enter` chooses because every plan that reaches
-the gate carries a confirmable condition. Details shows the plan at verbose
-level and asks again without adding an answer line or retaining the details
-choice. Setup's separate `Apply setup?` confirmation is yes-first because it
-confirms the inputs the person just selected. `Use a different account?` is
-no-first because keeping the current session is the safe default.
+Enter declines an approval gate. Use `--preview --verbose` for the full
+candidate before acting. Setup's final confirmation defaults to accepting
+the inputs just selected. Replacing an existing login defaults to keeping
+the current session. Quiet mode retains required review and risk information.
 
-Gates are rare, because only a plan that carries a confirmable condition
-opens one. `axm publish` never gates: its plan carries no confirmable
-condition, and the browser review of the exact publication set is the
-approval, so publish presents its plan and goes straight to the wait for that
-review. Ungated apply does not dump a full candidate by default. `--verbose`
-adds candidate details, and `--preview --verbose` shows them before acting.
-Quiet mode retains any candidate and risks required for approval.
-
-A wait parks the terminal while a person acts elsewhere: signing in, entering a
-device code, or authorizing a publication. It
-first commits its instructions, code, link, and expiry. Its changing status
-and controls take the active region and race the awaited result against keys: `o` opens the browser, `c` copies the one-time
-code for device login and the link for every other wait, and `esc` abandons the
-wait. A failed open or copy remains on the wait line so the person can recover.
-Abandoning is not a failure of the underlying request; the command ends with
-its pending outcome and names the exact route that resumes it, such as `axm
-login --device-code --wait-for-human 300` for a pending device sign-in.
-Publication does not expose an authorization-resume route. When the wait completes it
-appends a truthful disposition; generic wait completion does not claim that
-authorization or publication succeeded. The domain result supplies that fact.
-Without animation the same instructions print once and the command waits.
-Stopping, interruption, expiry, rejection, and failure preserve their
-available distinctions without erasing the instructions.
+External sign-in and publication review print their instructions, available
+code, URL and expiry once. Interactive controls can open the browser with
+`o`, copy the code or URL with `c`, or stop waiting with Escape. Quiet
+and unattended waits retain the instructions without key controls. A failed
+open or copy leaves the instructions available. The feature result determines
+whether the action succeeded, remains pending, expired or was rejected.
+A pending device sign-in can name its resume command. Publication has no
+authorization-resume route.
 
 Interaction endings retain their established command semantics:
 

@@ -21,16 +21,7 @@ response.
   publication-readiness boundaries for workspace-authored extensions
 - [Publish](publish.md) — validation and distribution of authored extensions
 - [Packs](packs.md) — commands that edit authored pack membership
-- [CLI help](help.md) — help surfaces, resolution, authority, discoverability,
-  and verification
-- [CLI output](output.md) — human and machine surfaces, channel boundaries, and
-  contract authority
-- [Terminal design](terminal-design.md) — the gutter and value column,
-  document vocabulary usage, tone and glyph semantics, per-stream color policy,
-  responsive layout, the active region, design review through the gallery,
-  renderer conformance, and the lab, pseudo-terminal evidence, supported
-  terminals, and the time-to-first-output budget
-- [Interaction](interaction.md) — how every command declares its interaction
-  capabilities, when AXM may prompt, what preview and pre-approval mean, which
-  conditions are approved in advance and which only interactively, and how a
-  refused approval names its recovery
+- [CLI help](help.md) — CLI help surfaces, resolution, authority, discoverability, and verification.
+- [CLI output](output.md) — Human and machine output responsibilities, channel boundaries, and contract authority.
+- [Terminal design](terminal-design.md) — How AXM presents human results, progress and prompts, adapts to different terminals, and verifies terminal behavior.
+- [Interaction](interaction.md) — How every command declares its interaction capabilities, when AXM may prompt, what preview and pre-approval mean, which conditions can be approved in advance and which only interactively, and how a refused approval names its recovery.

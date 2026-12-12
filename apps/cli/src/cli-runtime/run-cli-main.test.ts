@@ -46,7 +46,7 @@ describe("runCliMain", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders bootstrap failures through a machine Screen", async () => {
+  it("renders bootstrap failures through a machine Output", async () => {
     await expect(
       runCliMain(
         () => Effect.fail(makeAppError({ code: "usage", detail: "Missing required flag" })),

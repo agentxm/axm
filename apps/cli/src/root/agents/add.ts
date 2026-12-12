@@ -1,11 +1,12 @@
+import { writeWarnings, Output } from "../../screen/index.js";
 import {
   publicRecoveryValue,
   recoveryPositional,
   deriveOperationOutcome,
   observeUnit,
 } from "@agentxm/workspace-kernel/operations";
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
-import { Argument, Command, Flag } from "effect/cli";
+
+import { Param, Argument, Command, Flag } from "effect/cli";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { ConfigureAgents } from "@agentxm/workspace-features/configuration";
@@ -15,7 +16,6 @@ import {
   replaceUnrecordedFlag,
 } from "../../cli-flags/index.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
-import { Screen, conditionDoc } from "../../screen/index.js";
 
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import {
@@ -52,16 +52,15 @@ export const handleAgentsAdd = (args: AgentsAddArgs) =>
   );
 
 const handleAgentsAddBody = Effect.fn("Agents.add")(function* (args: AgentsAddArgs) {
-  const screen = yield* Screen;
+  const screen = yield* Output;
   const candidate = yield* ConfigureAgents.add
     .prepare({ ids: args.ids, detected: args.detected, acceptWarnings: args.force })
     .pipe(Effect.mapError(failureToAppError));
 
   if (candidate.retiredDetected.length > 0) {
-    yield* screen.note(
-      candidate.retiredDetected.map((notice) =>
-        conditionDoc({ tone: "warn", title: notice.detail }),
-      ),
+    yield* writeWarnings(
+      screen,
+      candidate.retiredDetected.map((notice) => notice.detail),
     );
   }
 
@@ -86,9 +85,7 @@ const handleAgentsAddBody = Effect.fn("Agents.add")(function* (args: AgentsAddAr
   }
 
   if (candidate.lifecycleWarnings.length > 0) {
-    yield* screen.note(
-      candidate.lifecycleWarnings.map((warning) => conditionDoc({ tone: "warn", title: warning })),
-    );
+    yield* writeWarnings(screen, candidate.lifecycleWarnings);
   }
 
   // The reconciliation feature plans the steps that realize installed
@@ -123,13 +120,13 @@ const handleAgentsAddBody = Effect.fn("Agents.add")(function* (args: AgentsAddAr
 
 const addConfig = {
   ids: Argument.String("id").pipe(
-    withParameterDescription("Coding-agent IDs to configure, such as claude-code or cursor"),
+    Param.withDescription("Coding-agent IDs to configure, such as claude-code or cursor"),
     Argument.atLeast(0),
   ),
   scope: scopeFlag,
   detected: Flag.Boolean("detected").pipe(
-    withParameterDescription("Add detected agents"),
-    withParameterDefault(false),
+    Param.withDescription("Add detected agents"),
+    Param.withDefault(false),
   ),
   force: acceptWarningsFlag,
   preview: previewCapabilityFlag(),

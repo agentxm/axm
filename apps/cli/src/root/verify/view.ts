@@ -1,3 +1,4 @@
+import * as textFormat from "../../screen/paint-text.js";
 import type { ReleaseVerificationDocument } from "@agentxm/workspace-features/publishing";
 import type { FailureSuggestedAction } from "@agentxm/workspace-kernel/operations";
 
@@ -9,8 +10,8 @@ import {
   operationResultDoc,
   tableDoc,
   titleDoc,
-  type Doc,
-  type DocNode,
+  type Lines,
+  type FormatLine,
 } from "../../screen/index.js";
 
 type Release = ReleaseVerificationDocument["releases"][number];
@@ -58,12 +59,11 @@ const needsAttention = (release: Release): boolean =>
     return assessment.conclusion === "attention-required" || assessment.conclusion === "unknown";
   });
 
-const verdict = (document: ReleaseVerificationDocument): DocNode => {
+const verdict = (document: ReleaseVerificationDocument): FormatLine => {
   const count = document.releases.length;
   const subject = count === 1 ? "release" : `${String(count)} releases`;
   const attention = document.verdict.reasons.some((reason) => reason.code === "attention-required");
-  return {
-    _tag: "headline",
+  return textFormat.headline({
     verdict: true,
     tone: document.verdict.ok ? "ok" : "warn",
     text: document.verdict.ok
@@ -76,7 +76,7 @@ const verdict = (document: ReleaseVerificationDocument): DocNode => {
       { text: `${String(document.releases.length)} distinct` },
       { text: NO_CHANGES_MADE },
     ],
-  };
+  });
 };
 
 /** What a finding means, stated with the facts that decided it. */
@@ -215,7 +215,7 @@ const notes = (releases: ReadonlyArray<Release>): ReadonlyArray<string> => {
 export const releaseVerificationDoc = (
   document: ReleaseVerificationDocument,
   suggestions: ReadonlyArray<FailureSuggestedAction> = [],
-): Doc => {
+): Lines => {
   const explained = notes(document.releases);
   return operationResultDoc({
     title: titleDoc("Verify", {

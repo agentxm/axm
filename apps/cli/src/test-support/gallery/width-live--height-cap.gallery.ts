@@ -1,7 +1,6 @@
-import type { Doc } from "../../screen/doc.js";
 import { progressActivity } from "../../screen/progress-view.js";
 import { initialProgress, reduceProgress, type ProgressState } from "../../screen/progress.js";
-import type { TerminalSize } from "../../screen/scene.js";
+
 import type { OperationEvent } from "@agentxm/workspace-kernel/operations";
 import { galleryModule } from "./fixture.js";
 
@@ -98,12 +97,7 @@ const publishLog: ReadonlyArray<OperationEvent> = [
 ];
 
 const state: ProgressState = publishLog.reduce(reduceProgress, initialProgress);
-
-const widthLiveHeightCap = (terminal: TerminalSize): Doc =>
-  progressActivity(state)({ ...terminal, nowMs: NOW, spinner: "◒" });
-
 export default galleryModule({
-  _tag: "scene",
   name: "width-live--height-cap",
-  scene: widthLiveHeightCap,
+  doc: progressActivity(state, NOW),
 });

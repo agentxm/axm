@@ -1,13 +1,14 @@
+import { writeResult, Output, cliOutput } from "../../screen/index.js";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 
 import { HELP_TOPICS } from "../../__generated__/help-topics.js";
 import { makeAppError } from "../../app-error/index.js";
 import { quietFlag } from "../../cli-flags/index.js";
-import { withParameterDescription } from "../../cli-parameters.js";
+
 import {
   resolveCliFormat,
   withArgvTracking,
@@ -15,15 +16,7 @@ import {
 } from "../../cli-runtime/index.js";
 import { OutputContractSummarySchema } from "../../output-discovery.js";
 import { MACHINE_OUTPUT_CONTRACT_ROWS } from "../../machine-output-contracts.js";
-import {
-  Screen,
-  // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Passive schema discovery owns its pre-runtime Screen.
-  InteractiveScreen,
-  // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Passive schema discovery owns its pre-runtime Screen.
-  MachineScreen,
-  rawDoc,
-  resolveCliOutputPolicy,
-} from "../../screen/index.js";
+
 import { readOnlyCapabilities, withCommandCapabilities } from "../shared/command-capabilities.js";
 import {
   declaredFields,
@@ -45,13 +38,11 @@ const bundledSchemas = (): SchemaObject => {
 
 const schemaConfig = {
   path: Argument.String("command-path").pipe(
-    withParameterDescription("Command path to explain, such as publish or skills show"),
+    Param.withDescription("Command path to explain, such as publish or skills show"),
     Argument.variadic(),
   ),
   field: Flag.String("field").pipe(
-    withParameterDescription(
-      "Declared stdout field path; use dotted names and [] for array elements",
-    ),
+    Param.withDescription("Declared stdout field path; use dotted names and [] for array elements"),
     Flag.optional,
   ),
 };
@@ -60,10 +51,7 @@ const schemaRendererLayer = Layer.unwrap(
   Effect.gen(function* () {
     const format = yield* resolveCliFormat;
     const quiet = yield* quietFlag;
-    const outputPolicy = resolveCliOutputPolicy({ quiet });
-    return format === "json"
-      ? MachineScreen({ quiet: outputPolicy.quiet })
-      : InteractiveScreen({ outputPolicy });
+    return cliOutput(format === "json", quiet);
   }),
 );
 
@@ -132,7 +120,7 @@ export const handleSchemaPath = (
           : `${command} writes ${family.externalSchema}. Its external schema is not bundled; discovery never fetches it from the network.`;
       if (json || field !== undefined)
         return yield* Effect.fail(makeAppError({ code: "usage", detail }));
-      yield* (yield* Screen).result(rawDoc(boundedLines([...heading, detail], 8192)));
+      yield* writeResult(yield* Output, boundedLines([...heading, detail], 8192));
       return;
     }
     const routes = schemaObject(document["x-axm-routes"]);
@@ -185,7 +173,7 @@ export const handleSchemaPath = (
         "x-axm-validates": field === undefined ? "stdout" : "field-value",
         ...fieldMetadata,
       });
-      yield* (yield* Screen).result(rawDoc(`${JSON.stringify(output)}\n`));
+      yield* writeResult(yield* Output, `${JSON.stringify(output)}\n`);
       return;
     }
     const fields = declaredFields(selected, document);
@@ -228,10 +216,9 @@ export const handleSchemaPath = (
       `Export: ${schemaInvocation(command)}${field === undefined ? "" : ` --field '${field}'`} --json`,
       "",
     ].join("\n");
-    yield* (yield* Screen).result(
-      rawDoc(
-        `${boundedLines(lines, (field === undefined ? 8192 : 4096) - new TextEncoder().encode(footer).length)}${footer}`,
-      ),
+    yield* writeResult(
+      yield* Output,
+      `${boundedLines(lines, (field === undefined ? 8192 : 4096) - new TextEncoder().encode(footer).length)}${footer}`,
     );
   });
 

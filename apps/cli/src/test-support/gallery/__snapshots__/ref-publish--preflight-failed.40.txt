@@ -1,5 +1,4 @@
-Previewing publish
-  as @acme · to agentxm
+Previewing publish  as @acme, to agentxm
 
      Extension          Version   Plan
  ✖   @ac…/code-review   1.4.0     failed
@@ -8,5 +7,5 @@ Previewing publish
      version.
 
 Failed to publish 1 extension
-  no changes made · 1 failed · exit 1
+  no changes made , 1 failed , exit 1
 --verbose for details

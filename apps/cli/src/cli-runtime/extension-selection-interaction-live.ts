@@ -1,3 +1,10 @@
+import {
+  ask,
+  Output,
+  askFailureFields,
+  type AskFailure,
+  type AskFailureWording,
+} from "../screen/index.js";
 /**
  * Asking a person which of a source's extensions to install.
  *
@@ -9,6 +16,7 @@
  */
 
 import * as Effect from "effect/Effect";
+import { Prompt } from "effect/cli";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
@@ -27,14 +35,6 @@ import {
 
 import { makeAppError } from "../app-error/index.js";
 import { extensionTypePresentation } from "../root/extension-type-presentation.js";
-import {
-  Screen,
-  askFailureFields,
-  pickAsk,
-  type AskFailure,
-  type AskFailureWording,
-  type PickOption,
-} from "../screen/index.js";
 
 const selectionWording: AskFailureWording = {
   configuration: "Interaction configuration could not be read.",
@@ -92,7 +92,7 @@ const membership = (
  */
 const candidateOption =
   (candidates: ReadonlyArray<InstallSelectionCandidate>, byType: boolean) =>
-  (candidate: InstallSelectionCandidate): PickOption<InstallSelectionCandidate> => {
+  (candidate: InstallSelectionCandidate): Prompt.SelectChoice<InstallSelectionCandidate> => {
     const details = [
       ...membership(candidate, candidates),
       ...Option.toArray(candidate.description),
@@ -100,16 +100,10 @@ const candidateOption =
     const group = byType
       ? Option.some(extensionTypePluralLabels[extensionTypeToPlural[candidate.type]])
       : candidate.group;
-    const brings = candidate.brings.flatMap((member) => {
-      const index = candidates.findIndex(sameCandidate(member));
-      return index < 0 ? [] : [index];
-    });
     return {
-      title: candidate.name,
+      title: Option.isSome(group) ? `${group.value}/${candidate.name}` : candidate.name,
       value: candidate,
-      ...(details.length === 0 ? {} : { details }),
-      ...(Option.isSome(group) ? { group: group.value } : {}),
-      ...(brings.length === 0 ? {} : { brings }),
+      description: details.join(", "),
     };
   };
 
@@ -169,37 +163,32 @@ const selectionSubject = (candidates: ReadonlyArray<InstallSelectionCandidate>) 
   };
 };
 
+export const extensionSelectionPrompt = (candidates: ReadonlyArray<InstallSelectionCandidate>) =>
+  Prompt.MultiSelect({
+    message: `${offered(candidates)}\nSelect ${selectionSubject(candidates).noun.other} to install (space to toggle, enter to continue)`,
+    min: 1,
+    maxPerPage: 8,
+    choices: candidates.map(candidateOption(candidates, typesOf(candidates).length > 1)),
+  });
+
 /** The terminal's one selection interaction, shared by every installable type. */
 export const InstallSelectionLive = Layer.effect(InstallSelectionInteraction)(
   Effect.gen(function* () {
-    const screen = yield* Screen;
+    const screen = yield* Output;
     return {
       select: (candidates: ReadonlyArray<InstallSelectionCandidate>) => {
         const subject = selectionSubject(candidates);
         const question = `Select ${subject.noun.other} to install`;
-        return screen
-          .ask(
-            pickAsk({
-              question,
-              context: offered(candidates),
-              label: subject.label,
-              noun: subject.noun,
-              verb: "install",
-              min: 1,
-              options: candidates.map(candidateOption(candidates, typesOf(candidates).length > 1)),
-            }),
-            {
-              message: question,
-              guidance: `Name the ${subject.noun.other} with ${subject.flag}, take them all with --all, or rerun without --json.`,
-            },
-          )
-          .pipe(
-            Effect.mapError((error) =>
-              error._tag === "QuestionCancelled"
-                ? new InstallSelectionCancelled({ message: error.message })
-                : new InstallSelectionUnavailable({ cause: selectionUnavailable(error) }),
-            ),
-          );
+        return ask(screen, extensionSelectionPrompt(candidates), {
+          message: question,
+          guidance: `Name the ${subject.noun.other} with ${subject.flag}, take them all with --all, or rerun without --json.`,
+        }).pipe(
+          Effect.mapError((error) =>
+            error._tag === "QuestionCancelled"
+              ? new InstallSelectionCancelled({ message: error.message })
+              : new InstallSelectionUnavailable({ cause: selectionUnavailable(error) }),
+          ),
+        );
       },
     };
   }),

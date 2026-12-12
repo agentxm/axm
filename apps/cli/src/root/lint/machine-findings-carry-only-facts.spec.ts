@@ -16,7 +16,7 @@ import {
 import { NoProjectionParticipants } from "@agentxm/workspace-kernel/projection/testing";
 
 import { TestFlagsLayer } from "../../cli-flags/index.js";
-import { makeTestScreen, callouts } from "../../test-support/test-screen.js";
+import { makeTestScreen, rendered } from "../../test-support/test-screen.js";
 import { handleLint } from "./handler.js";
 
 export const specification = defineSpecification({
@@ -29,7 +29,7 @@ export const specification = defineSpecification({
   goals: ["machine-automation"],
   boundary: "platform",
   boundaryRationale:
-    "Machine output mode and its channels are adapter concepts, so the lint adapter over a captured Screen is the lowest layer that exercises both clauses; no process is needed to observe what it emitted.",
+    "Machine output mode and its channels are adapter concepts, so the lint adapter over a captured Output is the lowest layer that exercises both clauses; no process is needed to observe what it emitted.",
   methods: ["contract"],
   derivedFrom: ["cli/lint/findings-name-the-violated-invariant"],
   supersedes: [],
@@ -89,7 +89,7 @@ describe("Machine lint output", () => {
 
     return Effect.gen(function* () {
       const suggestionsBefore = renderer.state.suggestions.length;
-      const notesBefore = callouts(renderer.state).length;
+      const notesBefore = rendered(renderer.state).length;
 
       yield* Effect.exit(
         handleLint({
@@ -107,7 +107,7 @@ describe("Machine lint output", () => {
 
       const entry = renderer.state.results.at(-1);
       expect(entry?.ok).toBe(false);
-      const findings = rawFindings(entry?.data);
+      const findings = rawFindings(entry);
       expect(findings.length).toBeGreaterThanOrEqual(1);
       for (const finding of findings) {
         for (const key of Object.keys(finding)) {
@@ -117,7 +117,7 @@ describe("Machine lint output", () => {
       // Machine mode emits no advice on any channel: neither the stdout
       // envelope's suggestions nor a note on the diagnostic stream.
       expect(renderer.state.suggestions.length).toBe(suggestionsBefore);
-      expect(callouts(renderer.state).length).toBe(notesBefore);
+      expect(rendered(renderer.state).length).toBe(notesBefore);
       expect(renderer.state.docs).toEqual([]);
     }).pipe(
       Effect.provide(

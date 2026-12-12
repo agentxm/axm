@@ -1,7 +1,10 @@
  ✖   Invalid skill name
-                    validation · exit 9
+                    validation , exit 9
+
      Name           "Code Review!"
+
      --debug shows the cause.
+
 Next
      Choose a name of lowercase letters,
      numbers, and hyphens that does not
@@ -9,15 +12,17 @@ Next
      chars)
 
  ✖   Unrecognized flag --staged
-                    usage · exit 2
+                    usage , exit 2
+
 Next
      axm list --help
        See the flags the command takes
 
- ✖   Internal error   internal · exit 10
+ ✖   Internal error   internal, exit 10
      Cannot read properties of undefined
      (reading 'agents')
      --debug shows the cause.
+
 Next
      https://github.com/agentxm/axm/issues/new/choose
        Report this bug, with the

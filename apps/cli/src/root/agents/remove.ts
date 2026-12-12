@@ -1,5 +1,4 @@
-import { withParameterDescription } from "../../cli-parameters.js";
-import { Argument, Command } from "effect/cli";
+import { Param, Argument, Command } from "effect/cli";
 import * as Effect from "effect/Effect";
 import { ConfigureAgents } from "@agentxm/workspace-features/configuration";
 import { SyncWorkspace } from "@agentxm/workspace-features/sync";
@@ -73,7 +72,7 @@ const handleAgentsRemoveBody = Effect.fn("Agents.remove")(function* (args: Agent
 
 const removeConfig = {
   ids: Argument.String("id").pipe(
-    withParameterDescription("Configured coding-agent IDs to remove"),
+    Param.withDescription("Configured coding-agent IDs to remove"),
     Argument.atLeast(1),
   ),
   scope: scopeFlag,

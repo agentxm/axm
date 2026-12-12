@@ -169,7 +169,7 @@ describe("buildInstallOperation", () => {
 
     expect(operation).toMatchObject({
       readiness: "warn",
-      warnMessage: "@acme/skills/review@1.0.0 is yanked",
+      warnings: ["@acme/skills/review@1.0.0 is yanked"],
     });
   });
 
@@ -310,7 +310,7 @@ describe("buildSettledInstallStep", () => {
         key: install.key,
         label: install.label,
         readiness: "warn",
-        warnMessage: "@acme/skills/review@1.0.0 is yanked",
+        warnings: ["@acme/skills/review@1.0.0 is yanked"],
         settled: true,
       });
       expect(step).not.toHaveProperty("sourceBinding");

@@ -24,12 +24,6 @@ export const joined = (parts: ReadonlyArray<string | undefined>): string =>
     .filter((part): part is string => part !== undefined && part.trim().length > 0)
     .join(PROSE_SEPARATOR);
 
-/**
- * A command name as help lists one: the command tint, but free to share its
- * line, because a name in a list is read rather than copied.
- */
-export const commandSpan = (value: string): Span => ({ text: value, tint: "cyan" });
-
 /** A command a person runs, as prose, records, and `Next` show one. */
 export const invocation = (value: string): ReadonlyArray<Span> => [
   { text: value, kind: "command" },

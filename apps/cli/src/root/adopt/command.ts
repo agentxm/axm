@@ -1,10 +1,10 @@
-import { withParameterDescription } from "../../cli-parameters.js";
+import { canPrompt, Output } from "../../screen/index.js";
+
 import * as Effect from "effect/Effect";
-import { Argument, Command } from "effect/cli";
+import { Param, Argument, Command } from "effect/cli";
 
 import { AdoptExtension, adoptExtensionPlanName } from "@agentxm/workspace-features/authoring";
 
-import { Screen } from "../../screen/index.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
 import { emitOperationResolution } from "../../operation-output.js";
@@ -32,7 +32,7 @@ const handleAdopt = (args: AdoptHandlerArgs) =>
   );
 
 const handleAdoptBody = Effect.fn("Adopt.handle")(function* (args: AdoptHandlerArgs) {
-  const nonInteractive = !(yield* (yield* Screen).canAsk);
+  const nonInteractive = !(yield* canPrompt(yield* Output));
   const candidate = yield* AdoptExtension.prepare({ fqn: args.fqn, nonInteractive }).pipe(
     Effect.mapError(failureToAppError),
   );
@@ -48,7 +48,7 @@ const handleAdoptBody = Effect.fn("Adopt.handle")(function* (args: AdoptHandlerA
 
 const config = {
   fqn: Argument.String("extension").pipe(
-    withParameterDescription("Extension FQN in @owner/<plural-type>/<name> form"),
+    Param.withDescription("Extension FQN in @owner/<plural-type>/<name> form"),
   ),
   preview: previewCapabilityFlag(),
 } as const;

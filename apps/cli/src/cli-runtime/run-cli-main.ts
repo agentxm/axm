@@ -15,8 +15,8 @@ import { annotateInvocationTrace } from "./trace-invocation.js";
 import { appErrorCodeForExit } from "../app-error/index.js";
 
 /**
- * Run one CLI invocation. Runtime output is owned by Screen; this process
- * adapter only selects the fallback Screen used when bootstrap itself fails.
+ * Run one CLI invocation. Runtime output is owned by Output; this process
+ * adapter only selects the fallback Output used when bootstrap itself fails.
  */
 export const runCliMain = async (
   execute: (args: ReadonlyArray<string>) => Effect.Effect<unknown, unknown, never>,

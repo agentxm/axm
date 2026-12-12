@@ -1,3 +1,4 @@
+import * as textFormat from "../screen/paint-text.js";
 import {
   collectSensitiveStrings,
   redactCredentialText,
@@ -9,8 +10,8 @@ import {
   exitPhrase,
   factParts,
   paintText,
-  type Doc,
-  type DocNode,
+  type Lines,
+  type FormatLine,
   type Field,
   type SummaryPart,
   type Text,
@@ -76,32 +77,32 @@ const formatResponseBody = (
 const suggestionsNode = (
   suggestions: ReadonlyArray<FailureSuggestedAction>,
   secrets: ReadonlyArray<string>,
-): DocNode | undefined =>
+): FormatLine | undefined =>
   suggestions.length === 0
     ? undefined
-    : {
-        _tag: "next",
+    : textFormat.next({
         actions: suggestions.map((suggestion) => redactSuggestedAction(suggestion, secrets)),
-      };
+      });
 
 const formatCause = (
   cause: unknown,
   options: { readonly verbose: boolean; readonly debug: boolean },
   secrets: ReadonlyArray<string>,
-): Doc => {
+): Lines => {
   const chain = serializeErrorCauseChain(cause, { debug: options.debug, secrets });
   return chain.flatMap((item) => {
     const code = item.code === undefined ? "" : ` (${item.code})`;
-    const lines: Doc = [{ _tag: "paragraph", text: `Cause: ${item._tag}: ${item.message}${code}` }];
+    const lines: Lines = [
+      textFormat.paragraph({ text: `Cause: ${item._tag}: ${item.message}${code}` }),
+    ];
     if (options.debug && item.stack !== undefined) {
       return [
         ...lines,
         ...item.stack.split("\n").map(
           (line) =>
-            ({
-              _tag: "paragraph",
+            textFormat.paragraph({
               text: `Stack: ${line.trim()}`,
-            }) satisfies DocNode,
+            }) satisfies FormatLine,
         ),
       ];
     }
@@ -134,7 +135,7 @@ const reasonText = (error: AppError, secrets: ReadonlyArray<string>): Text => {
 export const appErrorDoc = (
   error: AppError,
   options: { readonly verbose: boolean; readonly debug: boolean } = defaultRenderOptions,
-): Doc => {
+): Lines => {
   const secrets = collectSensitiveStrings(error.metadata);
   const requestId = getRequestId(error);
   const registryUrl = getRegistryUrl(error);
@@ -144,7 +145,7 @@ export const appErrorDoc = (
     label: redactCredentialText(input.label, { secrets }),
     value: redactCredentialText(input.value, { secrets }),
   }));
-  const children: Array<DocNode> = [];
+  const children: Array<FormatLine> = [];
   if (error.diagnosticId !== undefined)
     fields.push({
       label: "Diagnostic ID",
@@ -172,33 +173,35 @@ export const appErrorDoc = (
   // A failure about its inputs states them as fields, which say more than
   // the sentence its detail spells for the machine envelope.
   if (error.inputs === undefined && redactCredentialText(error.detail, { secrets }) !== title) {
-    children.push({ _tag: "paragraph", text: reasonText(error, secrets) });
+    children.push(textFormat.paragraph({ text: reasonText(error, secrets) }));
   }
-  if (fields.length > 0) children.push({ _tag: "fields", fields });
+  if (fields.length > 0) children.push(textFormat.fields({ fields }));
 
   if (detailed) {
     const responseBody = error.metadata?.response?.body;
     if (responseBody !== undefined) {
-      children.push({
-        _tag: "section",
-        title: "Response",
-        children: [{ _tag: "raw", content: formatResponseBody(responseBody, secrets).join("\n") }],
-      });
+      children.push(
+        textFormat.section({
+          title: "Response",
+          children: [
+            textFormat.raw({ content: formatResponseBody(responseBody, secrets).join("\n") }),
+          ],
+        }),
+      );
     }
     children.push(...formatCause(error.cause, options, secrets));
   } else if (error.cause !== undefined && error.cause !== null) {
-    children.push({ _tag: "paragraph", tone: "dim", text: "--debug shows the cause." });
+    children.push(textFormat.paragraph({ tone: "dim", text: "--debug shows the cause." }));
   }
 
   const next = suggestionsNode(effectiveSuggestionsFor(error), secrets);
   return [
-    {
-      _tag: "callout",
+    textFormat.callout({
       tone: "error",
       title,
       aside: problemAside(error.code),
       ...(children.length === 0 ? {} : { children }),
-    },
+    }),
     ...(next === undefined ? [] : [next]),
   ];
 };

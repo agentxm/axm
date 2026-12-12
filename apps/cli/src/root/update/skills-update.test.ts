@@ -78,7 +78,7 @@ describe("skills update route", () => {
 
       yield* skillsUpdate({ names: [REVIEW], preview: true }).pipe(Effect.provide(workspace.layer));
 
-      const result = expectPreviewedPlanResult(workspace.rendererState.results[0]?.data, {
+      const result = expectPreviewedPlanResult(workspace.rendererState.results[0], {
         planName: "Update skills",
         totalSteps: 1,
       });

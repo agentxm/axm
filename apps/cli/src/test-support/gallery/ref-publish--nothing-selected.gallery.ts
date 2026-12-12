@@ -5,7 +5,6 @@ import { galleryModule } from "./fixture.js";
 const refPublishNothingSelected = publishFrame({ mode: "apply", results: [] });
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-publish--nothing-selected",
   doc: refPublishNothingSelected,
 });

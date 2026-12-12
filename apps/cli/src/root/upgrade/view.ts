@@ -3,6 +3,7 @@
  * the typed `upgrade-assessment-v1` result; the wording is the CLI's.
  */
 
+import * as textFormat from "../../screen/paint-text.js";
 import type { FailureSuggestedAction } from "@agentxm/workspace-kernel/operations";
 
 import type { VerbosityLevel } from "../../cli-flags/index.js";
@@ -12,8 +13,8 @@ import {
   invocation,
   pathSpan,
   recordDoc,
-  type CalloutNode,
-  type Doc,
+  type FormatLine,
+  type Lines,
   type Field,
   type Tone,
 } from "../../screen/index.js";
@@ -71,7 +72,7 @@ const outputTail = (output: string): string | null => {
  * message require rerunning a mutating command. It is the command's own
  * output, so it passes through untouched.
  */
-const failureEvidence = (upgrade: UpgradeAssessmentResult): ReadonlyArray<CalloutNode> => {
+const failureEvidence = (upgrade: UpgradeAssessmentResult): ReadonlyArray<FormatLine> => {
   if (!TERMINAL_FAILURES.has(upgrade.disposition)) return [];
   const failing = [...upgrade.commands]
     .reverse()
@@ -83,7 +84,7 @@ const failureEvidence = (upgrade: UpgradeAssessmentResult): ReadonlyArray<Callou
     conditionDoc({
       tone: "warn",
       title: [{ text: "Output from " }, ...invocation(failing.display)],
-      children: [{ _tag: "raw", content: tail }],
+      children: [textFormat.raw({ content: tail })],
     }),
   ];
 };
@@ -117,9 +118,8 @@ const resolvedFields = (upgrade: UpgradeAssessmentResult): ReadonlyArray<Field> 
 ];
 
 /** The audit trail a reader asked for: how ownership was decided and what every command did. */
-const auditSection = (upgrade: UpgradeAssessmentResult): Doc => [
-  {
-    _tag: "fields",
+const auditSection = (upgrade: UpgradeAssessmentResult): Lines => [
+  textFormat.fields({
     fields: [
       {
         label: "Detection",
@@ -147,10 +147,10 @@ const auditSection = (upgrade: UpgradeAssessmentResult): Doc => [
         ? [{ label: "Install metadata", value: "persisted" }]
         : []),
     ],
-  },
-  ...upgrade.commands.flatMap((command): Doc => [
-    ...(command.stdout.length === 0 ? [] : [{ _tag: "raw", content: command.stdout } as const]),
-    ...(command.stderr.length === 0 ? [] : [{ _tag: "raw", content: command.stderr } as const]),
+  }),
+  ...upgrade.commands.flatMap((command): Lines => [
+    ...(command.stdout.length === 0 ? [] : [textFormat.raw({ content: command.stdout })]),
+    ...(command.stderr.length === 0 ? [] : [textFormat.raw({ content: command.stderr })]),
   ]),
 ];
 
@@ -163,7 +163,7 @@ export const upgradeView = (
   upgrade: UpgradeAssessmentResult,
   verbosity: VerbosityLevel,
   next: ReadonlyArray<FailureSuggestedAction>,
-): Doc => {
+): Lines => {
   const quiet = verbosity === "quiet";
   const detailed = verbosity === "verbose" || verbosity === "debug";
   return recordDoc({

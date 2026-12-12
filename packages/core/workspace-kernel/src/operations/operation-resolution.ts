@@ -25,6 +25,7 @@ import type {
   ExecutedPlan,
   Job,
   JobStepArtifact,
+  OperationWarning,
   OperationPrecondition,
   OperationPresentation,
   PlanRiskCondition,
@@ -166,7 +167,7 @@ export interface ResolvedUnit<Output = never> {
   readonly blocking?: OperationBlock;
   readonly message?: string;
   /** Annotations on the state, never a state of their own. */
-  readonly warnings?: ReadonlyArray<string>;
+  readonly warnings?: ReadonlyArray<OperationWarning>;
   readonly error?: StepFailure;
   readonly artifact?: JobStepArtifact;
   readonly agentOutcomes?: ReadonlyArray<ConfiguredAgentOutcome>;
@@ -399,7 +400,7 @@ export const plannedUnits = <Requirements, Output>(
               : { message: step.message }),
           };
         case "warn":
-          return { ...base, state: "ready", warnings: [step.warnMessage] };
+          return { ...base, state: "ready", warnings: step.warnings };
         case "error":
           return {
             ...base,

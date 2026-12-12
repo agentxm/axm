@@ -1,7 +1,6 @@
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Command, Flag } from "effect/cli";
+import { Param, Command, Flag } from "effect/cli";
 import { HandoffSkills, type HandoffRequest } from "@agentxm/workspace-features/lifecycle";
 import {
   protectedRecoveryValue,
@@ -55,19 +54,19 @@ export const handleHandoff = (
 
 const config = {
   skill: Flag.String("skill").pipe(
-    withParameterDescription("Select an installed Skills-manager entry by exact name"),
+    Param.withDescription("Select an installed Skills-manager entry by exact name"),
     Flag.atLeast(0),
   ),
   all: Flag.Boolean("all").pipe(
-    withParameterDescription("Select every verified entry in the selected manager lock"),
-    withParameterDefault(false),
+    Param.withDescription("Select every verified entry in the selected manager lock"),
+    Param.withDefault(false),
   ),
   lock: Flag.String("lock").pipe(
-    withParameterDescription("Skills manager lock path; defaults to the selected scope's lock"),
+    Param.withDescription("Skills manager lock path; defaults to the selected scope's lock"),
     Flag.optional,
   ),
   scope: scopeFlag,
-  agent: agentFlag.pipe(withParameterDescription("Configure this coding agent on first handoff")),
+  agent: agentFlag.pipe(Param.withDescription("Configure this coding agent on first handoff")),
   preview: previewCapabilityFlag(),
 } as const;
 

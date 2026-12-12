@@ -1,3 +1,4 @@
+import { warningText } from "@agentxm/workspace-kernel/operations";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
@@ -144,9 +145,11 @@ it.effect(
               .flatMap((job) => job.steps)
               .find((step) => step.key === "skill:deprecated");
             expect(deprecated?.settled).toBeDefined();
-            expect(deprecated?.readiness === "warn" ? deprecated.warnMessage : "").toContain(
-              "@acme/skills/deprecated is deprecated",
-            );
+            expect(
+              deprecated?.readiness === "warn"
+                ? deprecated.warnings.map(warningText).join("; ")
+                : "",
+            ).toContain("@acme/skills/deprecated is deprecated");
             // A current entry is planned with nothing to acquire and nothing to expose.
             for (const step of previewed.execution.plan.jobs.flatMap((job) => job.steps))
               if (STEADY.includes(step.key ?? ""))
@@ -305,7 +308,7 @@ it.effect.each(REFUSALS)(
               [
                 unit?.blocking?.detail ?? "",
                 unit?.error?.detail ?? "",
-                ...(unit?.warnings ?? []),
+                ...(unit?.warnings?.map(warningText) ?? []),
               ].some((reportedText) => reportedText.includes(text)),
             ).toBe(true);
           }

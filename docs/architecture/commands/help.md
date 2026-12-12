@@ -131,11 +131,13 @@ a user or agent can choose an ordinary operation.
 
 ## Human and machine help
 
-Human and machine modes expose the same command identity, usage, arguments,
-flags, subcommands, examples, and navigation targets when those elements are
-present. Human output may optimize layout for scanning, while machine output
-uses the formatter and renderer contracts defined by
-[CLI output](output.md).
+Effect CLI builds the command help document and its default formatter lays
+out human help with a summary of global flags. Command metadata supplies
+parameter constraints and descriptions. AXM adds output policy, schema
+discovery and related topics where available.
+
+`toJsonHelpDoc` projects the same command information into AXM's published
+machine help shape. Human layout changes leave that contract independent.
 
 Help resolution itself does not depend on workspace validity, registry
 authentication, or network access. A user must be able to understand an

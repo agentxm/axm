@@ -54,7 +54,7 @@ const appendReadinessWarning = <Output>(
 
   return {
     ...result,
-    warnings: [...(result.warnings ?? []), step.warnMessage],
+    warnings: [...(result.warnings ?? []), ...step.warnings],
   };
 };
 

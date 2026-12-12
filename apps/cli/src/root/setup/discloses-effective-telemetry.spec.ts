@@ -6,6 +6,7 @@ import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { afterEach } from "vitest";
+import { TestFlagsLayer } from "../../cli-flags/index.js";
 import { makeTestScreen } from "../../test-support/test-screen.js";
 import { makeSetupSpecContext } from "../../test-support/setup-harness.js";
 import { WorkspaceInitializationInteractionLive } from "../../workspace-initialization-interaction-live.js";
@@ -74,10 +75,14 @@ describe("Early telemetry disclosure", () => {
     return Effect.gen(function* () {
       const interaction = yield* WorkspaceInitializationInteraction;
       yield* interaction.confirmSetupPlan();
-      expect(renderer.state.script.asks[0]?.note).toContain(notice);
+      expect(renderer.state.script.views[0]).toContain(notice);
     }).pipe(
       Effect.provide(
-        Layer.merge(layer, ConfigProvider.layer(ConfigProvider.fromEnvRecord(environment))),
+        Layer.mergeAll(
+          layer,
+          TestFlagsLayer({ nonInteractive: false }),
+          ConfigProvider.layer(ConfigProvider.fromEnvRecord(environment)),
+        ),
       ),
     );
   });

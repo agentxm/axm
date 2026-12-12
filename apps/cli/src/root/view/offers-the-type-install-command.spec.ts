@@ -65,7 +65,7 @@ describe("Install guidance for inspected extensions", () => {
         Effect.gen(function* () {
           yield* handleView({ handle: fqn, field: Option.none(), registry: Option.none() });
 
-          expect(workspace.rendererState.results[0]?.data).toMatchObject({
+          expect(workspace.rendererState.results[0]?.result).toMatchObject({
             fqn,
             install: `axm ${row.plural} install ${fqn}`,
           });

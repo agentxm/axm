@@ -5,6 +5,7 @@ import { ShareWorkspaceDocumentSchema } from "@agentxm/workspace-features/sharin
 import { galleryModule } from "../../test-support/gallery/fixture.js";
 import { shareDoc } from "./view.js";
 
+const metadata = '"agentExtensions": [\n  { "ref": "github:acme/platform-services" }\n]';
 const shared = Schema.decodeUnknownSync(ShareWorkspaceDocumentSchema)({
   command: "share",
   origin: "https://github.com/acme/platform-services",
@@ -19,7 +20,7 @@ const shared = Schema.decodeUnknownSync(ShareWorkspaceDocumentSchema)({
     ecosystem: "npm",
     location: "package.json",
     tag: "agentExtensions",
-    content: '"agentExtensions": [\n  { "ref": "github:acme/platform-services" }\n]',
+    content: metadata,
   },
 });
 
@@ -28,4 +29,8 @@ const shared = Schema.decodeUnknownSync(ShareWorkspaceDocumentSchema)({
  * metadata to commit as a pass-through section, and the install command as
  * the next step.
  */
-export default galleryModule({ _tag: "document", name: "record--share", doc: shareDoc(shared) });
+export default galleryModule({
+  name: "record--share",
+  doc: shareDoc(shared),
+  verbatim: metadata,
+});

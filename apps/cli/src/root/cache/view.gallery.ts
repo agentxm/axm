@@ -1,3 +1,4 @@
+import * as textFormat from "../../screen/paint-text.js";
 import { galleryModule } from "../../test-support/gallery/fixture.js";
 import { cachePruneDoc, cacheStatusDoc, cacheVerifyDoc } from "./view.js";
 
@@ -7,7 +8,6 @@ import { cachePruneDoc, cacheStatusDoc, cacheVerifyDoc } from "./view.js";
  */
 export default galleryModule(
   {
-    _tag: "document",
     name: "record--cache-status",
     doc: cacheStatusDoc({
       entries: 42,
@@ -17,19 +17,17 @@ export default galleryModule(
     }),
   },
   {
-    _tag: "document",
     name: "record--cache-maintenance",
     doc: [
-      { _tag: "section", children: cacheVerifyDoc({ checked: 42, corruptRemoved: 1 }) },
-      {
-        _tag: "section",
+      textFormat.section({ children: cacheVerifyDoc({ checked: 42, corruptRemoved: 1 }) }),
+      textFormat.section({
         children: cachePruneDoc({
           removed: 7,
           bytesFreed: 3_200_000,
           remaining: 34,
           remainingBytes: 15_200_000,
         }),
-      },
+      }),
     ],
   },
 );

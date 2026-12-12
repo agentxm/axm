@@ -1,3 +1,5 @@
+import * as textFormat from "./paint-text.js";
+import { checkDelivery, writeNote, writeResult, displayWidth, Output } from "./index.js";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -5,7 +7,6 @@ import { describe, expect, it } from "@effect/vitest";
 import { CliError } from "effect/cli";
 import { afterEach } from "vitest";
 
-import { displayWidth, Screen } from "./index.js";
 import { runCommand } from "../app.js";
 import { classifyError } from "../cli-runtime/handle-error.js";
 import { toJsonHelpDoc } from "../cli-runtime/index.js";
@@ -113,9 +114,9 @@ describe("Non-terminal human output", () => {
 
   /**
    * One real invocation of the command tree with the production formatter and
-   * Screen, so built-in help and the parser's usage errors are painted exactly
+   * Output, so built-in help and the parser's usage errors are painted exactly
    * as the process paints them. A help request ends as the parser's own
-   * failure after the Screen has written it.
+   * failure after the Output has written it.
    */
   const invoke = (argv: ReadonlyArray<string>, streams: RecordingStreams) =>
     runCommand(argv, false).pipe(
@@ -124,7 +125,7 @@ describe("Non-terminal human output", () => {
         const classified = classifyError(error, "text");
         return classified.stderrDoc === undefined
           ? Effect.void
-          : Effect.flatMap(Screen, (screen) => screen.note(classified.stderrDoc ?? []));
+          : Effect.flatMap(Output, (screen) => writeNote(screen, classified.stderrDoc ?? []));
       }),
       Effect.provide(Layer.mergeAll(baseLayer, humanScreenLayer(streams), TelemetryClientTest)),
     );
@@ -149,10 +150,9 @@ describe("Non-terminal human output", () => {
         expect(stdout.join("\n")).not.toContain(ESCAPE);
         for (const line of stdout) expect(line, line).not.toMatch(/\s$/u);
         // Every described flag is on one line: nothing was wrapped to a column.
-        // Root help names its global flags without describing them.
+        // Effect summarizes global flags on every command.
         const doc = toJsonHelpDoc(yield* captureHelpDoc(path));
-        const described =
-          path.length === 0 ? doc.flags : [...doc.flags, ...(doc.globalFlags ?? [])];
+        const described = doc.flags;
         for (const flag of described) {
           const description = flag.description ?? "";
           if (description.length === 0) continue;
@@ -209,9 +209,9 @@ describe("Non-terminal human output", () => {
     });
     const text = "This result uses the stdout terminal width independently of narration.";
     return Effect.gen(function* () {
-      const screen = yield* Screen;
-      yield* screen.result([{ _tag: "paragraph", text }]);
-      yield* screen.note([{ _tag: "paragraph", text }]);
+      const screen = yield* Output;
+      yield* writeResult(screen, [textFormat.paragraph({ text })]);
+      yield* writeNote(screen, [textFormat.paragraph({ text })]);
       expect(streams.lines("stdout")).toEqual([text]);
       const narration = streams.lines("stderr");
       expect(narration.length).toBeGreaterThan(1);
@@ -230,26 +230,24 @@ describe("Non-terminal human output", () => {
       const value = longNames[0] + "-complete-unwrapped-value";
       expect(value.length).toBeGreaterThan(COLUMNS);
       return Effect.gen(function* () {
-        const screen = yield* Screen;
+        const screen = yield* Output;
         // These are styled, hyperlink-bearing documents, not pre-rendered text.
-        // The production Screen and painter decide what each stream receives.
-        yield* screen.result([
-          {
-            _tag: "paragraph",
+        // The production Output and painter decide what each stream receives.
+        yield* writeResult(screen, [
+          textFormat.paragraph({
             text: [
               { text: value, tone: "info", bold: true, link: "https://example.test/extension" },
             ],
-          },
+          }),
         ]);
-        yield* screen.note([
-          {
-            _tag: "paragraph",
+        yield* writeNote(screen, [
+          textFormat.paragraph({
             text: [
               { text: value, tone: "warn", bold: true, link: "https://example.test/extension" },
             ],
-          },
+          }),
         ]);
-        yield* screen.settle;
+        yield* checkDelivery(screen);
 
         for (const target of [
           { channel: "stdout", terminal: row.stdoutIsTTY },

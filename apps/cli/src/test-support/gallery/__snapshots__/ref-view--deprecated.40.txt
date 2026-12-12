@@ -1,5 +1,5 @@
 @legacy/skills/changelog
-  skill · public · deprecated
+  skill , public , deprecated
 
  ▲   Deprecated on 2 Aug 2026
      Superseded by release notes that

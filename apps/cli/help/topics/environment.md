@@ -178,23 +178,21 @@ available cause details, and `--debug` for available stack details.
 levels. Credential values remain redacted at every level. With JSON output,
 quiet mode suppresses progress while preserving results and other diagnostics.
 
-Human output styles a stream only when that stream is itself a capable TTY:
-a piped stdout stays plain even while stderr is attached to a terminal, and
-the live progress frame animates only on a TTY stderr. `NO_COLOR`,
-`FORCE_COLOR=0`, and `TERM=dumb` each force plain output without ANSI
-styling or terminal hyperlinks on both streams. `FORCE_COLOR` does not turn a
-pipe into a terminal or enable animation. A stream that is not a TTY is never
-wrapped, truncated, or padded to a terminal width.
+AXM checks each stream separately. Piping stdout keeps results plain even
+when stderr can still show a question. `NO_COLOR`, `FORCE_COLOR=0`, and
+`TERM=dumb` disable colors and hyperlinks. Forcing color never adds escape
+sequences to a pipe. A prompt can still underline the focused choice on a
+monochrome terminal. A dumb terminal cannot open a prompt.
 
-Human output draws status symbols, change markers, tree connectors, and
-separators with Unicode characters. Set `AXM_ASCII=1` to use ASCII symbols;
-`AXM_ASCII=true` requests the same mode. `TERM=dumb` also selects ASCII,
-as do declared `LC_ALL`, `LC_CTYPE`, and `LANG` values that consistently name
-non-UTF-8 locales. Content such as extension names keeps its original
-characters. Set `AXM_NO_ANIMATION=1` for less motion, such as with a screen
-reader: progress then prints as static milestones with no spinner or
-repainting, while questions stay operable. These display controls do not
-change JSON documents.
+Set `AXM_ASCII=1` or `AXM_ASCII=true` for ASCII display symbols. AXM also
+uses them with `TERM=dumb` or consistently non-UTF-8 locale settings
+(`LC_ALL`, `LC_CTYPE`, `LANG`). Extension names keep their original characters.
+
+Progress uses static lines. Short operations usually show only the result.
+Use `--verbose` to see each phase and the work it performed. `--quiet` keeps
+warnings, required actions and failures visible. These display settings leave
+JSON unchanged. You can remove `AXM_NO_ANIMATION` from your environment
+because progress is always static.
 
 ## Variable reference
 
@@ -217,7 +215,6 @@ shown below. Standard environment inputs retain their own conventions.
 | `AXM_VERBOSE`                              | stable automation | On/off; disabled by default                                                                                                          | Enables verbose diagnostics unless quiet mode is selected. Debug mode takes precedence.                                                                                                                                                                                                           |
 | `AXM_DEBUG`                                | stable automation | On/off; disabled by default                                                                                                          | Enables debug diagnostics unless quiet mode is selected; takes precedence over verbose mode.                                                                                                                                                                                                      |
 | `AXM_ASCII`                                | stable automation | On/off; disabled by default                                                                                                          | Selects ASCII display symbols in human output while preserving content; JSON mode is unaffected. See locale and terminal inputs above.                                                                                                                                                            |
-| `AXM_NO_ANIMATION`                         | stable automation | On/off; disabled by default                                                                                                          | Prints progress as static milestones without a spinner or repainting; questions stay operable. JSON mode is unaffected.                                                                                                                                                                           |
 | `CI`                                       | standard input    | Nonempty except `0` or case-insensitive `false`; off when unset                                                                      | Disables prompts by default, suppresses progress animation, and affects color and startup update checks. Explicit interactivity flags can override prompt posture.                                                                                                                                |
 | `NO_COLOR`                                 | standard input    | Any nonempty value; unset                                                                                                            | Disables color, hyperlinks, and animation on both streams.                                                                                                                                                                                                                                        |
 | `FORCE_COLOR`                              | standard input    | Empty or `0` disables; other nonempty values request color                                                                           | Overrides CI color suppression on TTY streams; never colors a pipe or enables animation. `NO_COLOR` and `TERM=dumb` still win.                                                                                                                                                                    |

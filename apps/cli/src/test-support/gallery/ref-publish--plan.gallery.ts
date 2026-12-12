@@ -26,7 +26,6 @@ const refPublishPlan = publishFrame({
 });
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-publish--plan",
   doc: refPublishPlan,
 });

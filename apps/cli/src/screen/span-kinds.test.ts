@@ -1,3 +1,4 @@
+import * as textFormat from "./paint-text.js";
 import { describe, expect, it } from "vitest";
 
 import type { Text } from "./doc.js";
@@ -5,7 +6,7 @@ import { paintText } from "./paint-text.js";
 import { invocation } from "./presenter-helpers.js";
 
 const paint = (text: Text, width: number) =>
-  paintText([{ _tag: "paragraph", text }], { width, colors: false }).join("\n");
+  paintText([textFormat.paragraph({ text })], { width, colors: false }).join("\n");
 
 describe("span kinds", () => {
   it("never breaks a command a person copies", () => {

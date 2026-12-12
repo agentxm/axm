@@ -97,9 +97,11 @@ describe("Token inventory", () => {
       const seen: string[] = [];
       let cursor: string | undefined;
       for (const pageNumber of [0, 1, 2]) {
-        yield* handleListTokens({ limit: 2, ...(cursor === undefined ? {} : { cursor }) });
-        const document = Schema.encodeUnknownSync(TokenListDocumentSchema)(
-          renderer.state.results.at(-1)?.data,
+        yield* handleListTokens({ limit: 2, ...(cursor === undefined ? {} : { cursor }) }).pipe(
+          Effect.provide(Layer.provideMerge(AuthLoginPresenterLive, ports)),
+        );
+        const document = Schema.decodeUnknownSync(Schema.toEncoded(TokenListDocumentSchema))(
+          renderer.state.results.at(-1)?.result,
         );
         expect(document.hasMore).toBe(pageNumber < 2);
         expect(document.cursor).toBe(["after-2", "after-4", null][pageNumber]);
@@ -115,7 +117,7 @@ describe("Token inventory", () => {
       expect(seen).toEqual(inventory.map(({ id }) => id));
       expect(new Set(seen).size).toBe(inventory.length);
       expect(renderer.state.results).toHaveLength(3);
-    }).pipe(Effect.provide(Layer.provideMerge(AuthLoginPresenterLive, ports)));
+    });
   });
 
   // A human continuation is offered only for an incomplete page and preserves
@@ -191,21 +193,21 @@ describe("Token inventory", () => {
             selected ? { limit: 7, cursor: "selected-page" } : { limit: 50 },
           ]);
           if (!machine) {
-            expect(renderer.state.suggestions).toEqual(
-              empty
-                ? []
-                : [
-                    {
-                      description: "List the next page of tokens",
-                      cmd: `axm token list --registry ${registry} --limit ${selected ? 7 : 50} --cursor next-page`,
-                    },
-                  ],
-            );
+            const text = renderer.state.docs.map((entry) => entry.doc).join("");
+            expect(
+              text.includes(
+                `axm token list --registry ${registry} --limit ${selected ? 7 : 50} --cursor next-page`,
+              ),
+            ).toBe(!empty);
+            expect(text).not.toContain("fixture-hidden-secret");
+            expect(text).not.toContain("fixture-stored-access");
+            return;
           }
-
           const output = renderer.state.results;
           expect(output).toHaveLength(1);
-          expect(Schema.encodeUnknownSync(TokenListDocumentSchema)(output[0]?.data)).toMatchObject({
+          expect(
+            Schema.decodeUnknownSync(Schema.toEncoded(TokenListDocumentSchema))(output[0]?.result),
+          ).toMatchObject({
             items: empty
               ? []
               : [

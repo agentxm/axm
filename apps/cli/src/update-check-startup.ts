@@ -1,4 +1,6 @@
-import { NetworkDisabled } from "@agentxm/host-primitives";
+import * as textFormat from "./screen/paint-text.js";
+import { writeNote, Output } from "./screen/index.js";
+import { NetworkDisabled, axmBooleanEnabled, ciEnabled } from "@agentxm/host-primitives";
 import { booleanOptionFromArgv } from "./cli-flags/argv-boolean.js";
 import type { OutputWriteFailed } from "./screen/streams.js";
 /**
@@ -25,8 +27,6 @@ import {
 import type { AvailableUpdate } from "@agentxm/cli-maintenance/self-update/domain";
 
 import { isAgentSession } from "./cli-flags/index.js";
-import { Screen } from "./screen/index.js";
-import { axmBooleanEnabled, ciEnabled } from "@agentxm/host-primitives";
 
 // -----------------------------------------------------------------------------
 // Skip detection from argv
@@ -113,7 +113,7 @@ export const withUpdateCheck = <A, E, R>(
     readonly inputs: UpdateCheckContextInputs;
     readonly printNotification?: NotificationPrinter | undefined;
   },
-): Effect.Effect<A, E | OutputWriteFailed, R | UpdateCheckCache | LatestReleaseCheck | Screen> =>
+): Effect.Effect<A, E | OutputWriteFailed, R | UpdateCheckCache | LatestReleaseCheck | Output> =>
   Effect.scoped(
     Effect.gen(function* () {
       if (yield* NetworkDisabled) return yield* program;
@@ -128,16 +128,15 @@ export const withUpdateCheck = <A, E, R>(
 
       const notification = outcome.notification.value;
       const audience = context.isAgentSession ? "agent" : "human";
-      const screen = yield* Screen;
+      const screen = yield* Output;
       const print =
         options.printNotification ??
         ((message: string) =>
-          screen.note([
-            {
-              _tag: "paragraph",
+          writeNote(screen, [
+            textFormat.paragraph({
               text: message,
               ...(audience === "human" ? { tone: "dim" } : {}),
-            },
+            }),
           ]));
       const printed = print(notificationMessage(notification, audience));
 

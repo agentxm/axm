@@ -1,29 +1,30 @@
+import {
+  ask,
+  canPrompt,
+  writeNote,
+  writeResult,
+  Output,
+  askFailureFields,
+  type AskFailureWording,
+} from "../screen/index.js";
 /**
  * CLI implementation of the plan-resolution interaction port.
  *
  * Owns the apply confirmation and the plan display gate for
  * `resolveExecutionCandidate`. Progress is not an interaction: the kernel publishes
- * lifecycle events that the Screen observes.
+ * lifecycle events that the Output observes.
  */
 
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Ref from "effect/Ref";
+import { Prompt } from "effect/cli";
 import { Verbosity } from "../cli-flags/index.js";
 import { planDoc } from "../operation-view.js";
-import {
-  Screen,
-  askFailureFields,
-  type AskFailureWording,
-  type ConfirmAsk,
-  type ConfirmChoice,
-} from "../screen/index.js";
+
 import {
   PlanInteractionFailed,
   confirmationRecoverySuggestions,
   ResolvePlanInteraction,
-  type ApplyConfirmation,
-  type Plan,
   type ResolvePlanInteractionService,
 } from "@agentxm/workspace-kernel/operations";
 
@@ -34,52 +35,23 @@ const confirmationWording: AskFailureWording = {
   output: "The confirmation could not be displayed.",
 };
 
-/**
- * The gate. Every plan that reaches it carries a confirmable condition, so the
- * safe choice comes first and `enter` declines.
- */
-const gateChoices: readonly [ConfirmChoice<ApplyConfirmation>, ConfirmChoice<ApplyConfirmation>] = [
-  { key: "n", word: "no", value: "declined" },
-  { key: "y", word: "yes", value: "approved" },
-];
-
-const applyChangesAsk: ConfirmAsk<ApplyConfirmation> = {
-  _tag: "Confirm",
-  question: confirmApplyChangesMessage,
-  label: "Apply changes",
-  choices: gateChoices,
-};
-
-/**
- * The same gate the first time round, where the plan can still be shown in
- * full. Once it has been, there is nothing further to show and the choice goes.
- */
-const applyChangesWithDetailsAsk: ConfirmAsk<ApplyConfirmation | "details"> = {
-  ...applyChangesAsk,
-  choices: [...gateChoices, { key: "d", word: "details", value: "details", transcript: false }],
-};
+/** A risk always needs an explicit yes, even when the user presses Enter. */
+export const applyChangesPrompt = Prompt.Confirm({
+  message: confirmApplyChangesMessage,
+  initial: false,
+});
 
 export const ResolvePlanInteractionLive = Layer.effect(
   ResolvePlanInteraction,
   Effect.gen(function* () {
-    const screen = yield* Screen;
+    const screen = yield* Output;
     const verbosity = yield* Verbosity;
-    // The candidate this interaction last presented, so the gate's details
-    // answer can show it again without the kernel handing it over twice.
-    const presented = yield* Ref.make<Plan<unknown, unknown> | undefined>(undefined);
-
-    const showDetails = Effect.flatMap(Ref.get(presented), (plan) =>
-      plan === undefined
-        ? Effect.void
-        : screen.note(planDoc(plan, { mode: "apply", verbosity: "verbose" })),
-    );
-
     return {
       // The screen's one decision feeds planning, so an unavailable
       // confirmation — machine output, a non-interactive invocation, or a
       // terminal that cannot paint a prompt — resolves as the operation's own
       // blocked outcome, never as a late prompt failure.
-      isConfirmationAvailable: screen.canAsk.pipe(
+      isConfirmationAvailable: canPrompt(screen).pipe(
         Effect.mapError(
           (cause) =>
             new PlanInteractionFailed({
@@ -95,10 +67,9 @@ export const ResolvePlanInteractionLive = Layer.effect(
             message: confirmApplyChangesMessage,
             suggestions: confirmationRecoverySuggestions(recovery, "interactive"),
           };
-          const answer = yield* screen.ask(applyChangesWithDetailsAsk, guard);
-          if (answer !== "details") return answer;
-          yield* showDetails;
-          return yield* screen.ask(applyChangesAsk, guard);
+          return (yield* ask(screen, applyChangesPrompt, guard))
+            ? ("approved" as const)
+            : ("declined" as const);
         }).pipe(
           Effect.catchTag("QuestionCancelled", () => Effect.succeed("cancelled" as const)),
           Effect.mapError(
@@ -109,9 +80,9 @@ export const ResolvePlanInteractionLive = Layer.effect(
       // preapproved apply needs only the final result; material risks remain visible.
       presentPlan: (plan, options) =>
         Effect.gen(function* () {
-          yield* Ref.set(presented, plan);
           if (options.mode === "preview") {
-            return yield* screen.result(
+            return yield* writeResult(
+              screen,
               planDoc(plan, { mode: "preview", verbosity: verbosity.level }),
             );
           }
@@ -120,7 +91,13 @@ export const ResolvePlanInteractionLive = Layer.effect(
           );
           if (!hasConfirmableRisk && verbosity.level !== "verbose" && verbosity.level !== "debug")
             return;
-          yield* screen.note(planDoc(plan, { mode: "apply", verbosity: verbosity.level }));
+          yield* writeNote(
+            screen,
+            planDoc(plan, {
+              mode: "apply",
+              verbosity: hasConfirmableRisk ? "verbose" : verbosity.level,
+            }),
+          );
         }).pipe(
           Effect.mapError(
             (cause) =>

@@ -230,6 +230,7 @@ export const planInstructionContributorInstall = <
         const firstLocation = nativeLocations[0];
         return buildInstallOperation(manager, {
           plannedArtifact: {
+            ...(ref.refType === "registry" ? { version: ref.version } : {}),
             path:
               firstLocation === undefined
                 ? name
@@ -246,9 +247,10 @@ export const planInstructionContributorInstall = <
           ...projection.member,
           ...(args.memberMessage === undefined ? {} : { message: args.memberMessage(name) }),
           buildArtifact: ({ change }) =>
-            Effect.map(installedProjection(manager), (observation) =>
-              args.buildArtifact({ ref, change, observation, scope: location.scope }),
-            ),
+            Effect.map(installedProjection(manager), (observation) => ({
+              ...(ref.refType === "registry" ? { version: ref.version } : {}),
+              ...args.buildArtifact({ ref, change, observation, scope: location.scope }),
+            })),
         });
       }),
     );

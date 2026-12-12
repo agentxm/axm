@@ -1,6 +1,5 @@
-import { withParameterDescription } from "../../cli-parameters.js";
 import * as Effect from "effect/Effect";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 import { ConfigureHook } from "@agentxm/workspace-features/configuration";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
@@ -43,10 +42,10 @@ const handleHookConfigure = (args: {
   );
 const config = {
   name: Argument.String("name").pipe(
-    withParameterDescription("Name of the hook extension to configure"),
+    Param.withDescription("Name of the hook extension to configure"),
   ),
   configuration: Flag.String("configuration").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Replace consumer values as a JSON object; {env: NAME} references a secret",
     ),
   ),

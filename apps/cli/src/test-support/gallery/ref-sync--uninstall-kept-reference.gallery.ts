@@ -18,7 +18,6 @@ const refSyncUninstallKeptReference = operationDoc(uninstallWithRetainedReferenc
 });
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-sync--uninstall-kept-reference",
   doc: refSyncUninstallKeptReference,
 });

@@ -9,7 +9,7 @@ import * as Stream from "effect/Stream";
 import * as Context from "effect/Context";
 
 import { verbosityToLogLevel, type VerbosityLevel } from "../cli-flags/index.js";
-import { Screen, type ScreenLogRecord } from "./screen.js";
+import { Output, writeLog, type LogRecord } from "./output.js";
 
 const messageText = (message: unknown): string => {
   const redacted = redactCredentialValue(message);
@@ -22,7 +22,7 @@ const messageText = (message: unknown): string => {
   return JSON.stringify(redacted) ?? String(redacted);
 };
 
-const level = (value: Logger.Options<unknown>["logLevel"]): ScreenLogRecord["level"] => {
+const level = (value: Logger.Options<unknown>["logLevel"]): LogRecord["level"] => {
   switch (value) {
     case "Trace":
       return "trace";
@@ -50,18 +50,18 @@ export class ScreenLogDrain extends Context.Service<
   }
 >()("axm.sh/screen/ScreenLogDrain") {}
 
-/** Install the Effect logger as a serialized producer into the Screen transcript. */
+/** Install the Effect logger as a serialized producer into the Output transcript. */
 export const ScreenLoggerLive = (
   verbosity: VerbosityLevel,
-): Layer.Layer<ScreenLogDrain, never, Screen> =>
+): Layer.Layer<ScreenLogDrain, never, Output> =>
   Layer.unwrap(
     Effect.gen(function* () {
-      const screen = yield* Screen;
-      const queue = yield* Queue.unbounded<ScreenLogRecord>();
+      const screen = yield* Output;
+      const queue = yield* Queue.unbounded<LogRecord>();
       const pending = MutableRef.make(0);
       yield* Stream.fromQueue(queue).pipe(
         Stream.runForEach((record) =>
-          screen.log(record).pipe(
+          writeLog(screen, record).pipe(
             // Delivery failure is retained by OutputStreams and checked after drain.
             Effect.ignore,
             Effect.ensuring(Effect.sync(() => void MutableRef.decrementAndGet(pending))),

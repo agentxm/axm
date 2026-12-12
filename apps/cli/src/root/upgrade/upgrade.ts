@@ -1,8 +1,8 @@
 import { LearnMore, formatLearnMore } from "../../formatter.js";
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
+
 import * as Effect from "effect/Effect";
 import { withArgvTracking } from "../../cli-runtime/index.js";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 import { selfUpdateLayer, withRuntime } from "../../runtime.js";
 import {
   previewCapabilityFlag,
@@ -14,12 +14,12 @@ import { handleUpgrade } from "./handler.js";
 
 const upgradeConfig = {
   version: Argument.String("version").pipe(
-    withParameterDescription("Exact stable version; omit to use the latest production release"),
+    Param.withDescription("Exact stable version; omit to use the latest production release"),
     Argument.optional,
   ),
   reinstall: Flag.Boolean("reinstall").pipe(
-    withParameterDescription("Reinstall an equal version; never permits a downgrade"),
-    withParameterDefault(false),
+    Param.withDescription("Reinstall an equal version; never permits a downgrade"),
+    Param.withDefault(false),
   ),
   preview: previewCapabilityFlag(),
 } as const;

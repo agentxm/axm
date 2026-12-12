@@ -1,3 +1,4 @@
+import { observeOperation, Output } from "./screen/index.js";
 /**
  * Plan<StepRequirements>-family operation lifecycle wrapper.
  *
@@ -73,7 +74,7 @@ import {
 } from "./cli-runtime/result-completion.js";
 import { observeLifecycleForTracing } from "./cli-runtime/lifecycle-tracing.js";
 import { annotateInvocationTrace } from "./cli-runtime/trace-invocation.js";
-import { CurrentScreenOperationId, Screen } from "./screen/index.js";
+
 import { WorkspaceLocation } from "@agentxm/workspace-kernel/workspace-state";
 
 import {
@@ -114,12 +115,11 @@ const settledOutcomeForExit = (
 
 /**
  * Run a body as one observed operation: create the lifecycle broadcast,
- * attach the Screen's observer and telemetry before anything publishes,
+ * attach the Output's observer and telemetry before anything publishes,
  * announce the start, and on every exit settle (unless the body already did)
  * and wait for lossless observers to drain, bounded so exit never hangs.
  *
- * Non-plan commands wrap their work — not their result rendering — so the
- * live frame collapses before the settled document prints.
+ * Non-plan commands render their result after all progress has drained.
  */
 export const withLiveOperation = <A, E, R>(
   args: LiveOperationArgs,
@@ -129,7 +129,7 @@ export const withLiveOperation = <A, E, R>(
   Effect.scoped(
     Effect.gen(function* () {
       yield* annotateInvocationTrace({ "axm.operation.mode": args.mode });
-      const screen = yield* Screen;
+      const screen = yield* Output;
       if (args.mode === "apply" && args.productActivity !== undefined) {
         yield* startProductActivity(args.productActivity);
       }
@@ -140,7 +140,7 @@ export const withLiveOperation = <A, E, R>(
         MAX_OPERATION_BUFFERED_ARCHIVE_BYTES,
       );
       const scratchBudget = yield* makeOperationScratchBudget(MAX_OPERATION_SCRATCH_BYTES);
-      yield* screen.observe(lifecycle);
+      yield* observeOperation(screen, lifecycle);
       yield* observeLifecycleForTelemetry(lifecycle);
       yield* observeLifecycleForTracing(lifecycle);
       yield* lifecycle.publish((seq, atMs) => ({
@@ -201,7 +201,6 @@ export const withLiveOperation = <A, E, R>(
           ended: (requestId) => publishWaitEnded(`registry-retry:${requestId}`),
         }),
         Effect.provideService(OperationLifecycle, lifecycle),
-        Effect.provideService(CurrentScreenOperationId, lifecycle.operationId),
         Effect.onExit((exit) =>
           lifecycle
             .settle(settledOutcomeForExit(exit, args.successOutcome ?? "completed"))

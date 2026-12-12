@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { withLiveOperation } from "../operation-lifecycle.js";
-import { emitResult, ScreenMachine } from "../screen/screen.js";
+import { emitResult, outputState } from "../screen/output.js";
 import { makeTestOutputStreams } from "../screen/streams.js";
 import { ProgressEventSchema } from "../screen/machine-events.js";
 import { JsonEnvelopeSchema } from "./json-envelope.js";
@@ -111,7 +111,7 @@ describe("Shared ordinary completion", () => {
       () => {
         const streams = makeTestOutputStreams();
         const layer = Layer.mergeAll(
-          Layer.provide(ScreenMachine(), streams.layer),
+          Layer.provide(outputState({ machine: true }), streams.layer),
           OperationExitLive,
           CommandSemanticPropertiesLive,
         );

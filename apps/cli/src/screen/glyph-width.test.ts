@@ -22,19 +22,8 @@ const eastAsianWidth = {
   "✔": "neutral", // ✔ HEAVY CHECK MARK
   "✖": "neutral", // ✖ HEAVY MULTIPLICATION X
   "↶": "neutral", // ↶ ANTICLOCKWISE TOP SEMICIRCLE ARROW
-  "❯": "neutral", // ❯ HEAVY RIGHT-POINTING ANGLE QUOTATION MARK ORNAMENT
-  "◒": "neutral", // ◒ CIRCLE WITH LOWER HALF BLACK
-  "◓": "neutral", // ◓ CIRCLE WITH UPPER HALF BLACK
-  "◉": "neutral", // ◉ FISHEYE
-  "◪": "neutral", // ◪ SQUARE WITH LOWER RIGHT DIAGONAL HALF BLACK
   "▲": "ambiguous", // ▲ BLACK UP-POINTING TRIANGLE
   "●": "ambiguous", // ● BLACK CIRCLE
-  "◯": "ambiguous", // ◯ LARGE CIRCLE
-  "·": "ambiguous-inline", // · MIDDLE DOT
-  "←": "ambiguous-inline", // ← LEFTWARDS ARROW
-  "→": "ambiguous-inline", // → RIGHTWARDS ARROW
-  "↑": "ambiguous-inline", // ↑ UPWARDS ARROW
-  "↓": "ambiguous-inline", // ↓ DOWNWARDS ARROW
   "…": "ambiguous-inline", // … HORIZONTAL ELLIPSIS
 } as const satisfies Readonly<Record<string, WidthClass>>;
 
@@ -56,19 +45,10 @@ const widthClass = (character: string): WidthClass | undefined =>
       : undefined;
 
 /** The marks a set paints in the gutter, where a wider render shifts only its own row. */
-const gutterMarks = (glyphs: Glyphs): ReadonlyArray<string> => [
-  ...Object.values(glyphs.outcomes),
-  ...Object.values(glyphs.marks),
-  ...glyphs.spinner,
-];
+const gutterMarks = (glyphs: Glyphs): ReadonlyArray<string> => [...Object.values(glyphs.outcomes)];
 
 /** The glyphs a set paints inside a line's content, beside text. */
-const inlineGlyphs = (glyphs: Glyphs): ReadonlyArray<string> => [
-  glyphs.separator,
-  glyphs.ellipsis,
-  ...Object.values(glyphs.arrows),
-  ...Object.values(glyphs.hintKeys),
-];
+const inlineGlyphs = (glyphs: Glyphs): ReadonlyArray<string> => [glyphs.separator, glyphs.ellipsis];
 
 describe("glyph width", () => {
   it("records a width class for every glyph", () => {

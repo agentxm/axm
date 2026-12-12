@@ -1,3 +1,0 @@
-Setting up AXM  in storefront
- ✔   Checked for coding agents     found 4 agents
- ▲   Cancelled                     no changes made

@@ -1,8 +1,7 @@
-import { withParameterDescription } from "../../cli-parameters.js";
 /** Shared list command shell; each type supplies its own rows and document. */
 
 import * as Effect from "effect/Effect";
-import { Command } from "effect/cli";
+import { Param, Command } from "effect/cli";
 
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import {
@@ -123,7 +122,7 @@ export const makePerTypeListCommand = <Row extends InventoryListRow, E extends E
   const config = {
     scope,
     agent: agentFlag.pipe(
-      withParameterDescription(
+      Param.withDescription(
         `Show only ${noun.plural} observed by or configured for any of these coding agents`,
       ),
     ),

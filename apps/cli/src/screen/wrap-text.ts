@@ -37,7 +37,6 @@ const attributesOf = (span: PaintSpan): Attributes => ({
   ...(span.link === undefined ? {} : { link: span.link }),
   ...(isCopyableSpan(span) ? { copyable: true as const } : {}),
   ...(span.kind === undefined ? {} : { kind: span.kind }),
-  ...(span.invert === undefined ? {} : { invert: span.invert }),
 });
 
 const sameAttributes = (left: Attributes, right: Attributes): boolean =>
@@ -46,8 +45,7 @@ const sameAttributes = (left: Attributes, right: Attributes): boolean =>
   left.bold === right.bold &&
   left.link === right.link &&
   left.copyable === right.copyable &&
-  left.kind === right.kind &&
-  left.invert === right.invert;
+  left.kind === right.kind;
 
 /** A copyable word is one unbreakable unit: it is never split, even at a space. */
 const isCopyable = (word: Word): boolean =>

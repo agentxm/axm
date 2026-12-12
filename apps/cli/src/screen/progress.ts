@@ -1,10 +1,9 @@
 /**
  * Progress state — the pure projection of an operation's lifecycle events.
  *
- * One projector folds the event stream into this state; the live frame reads
- * the latest state and never consumes raw events. The fold is a pure
- * function, so it is deterministic over a recorded event log and independent
- * of terminal width, mode, or renderer.
+ * The observer uses successive states for progress lines and samples the
+ * latest state for a long operation. Recorded events reproduce the same state
+ * independently of terminal width and output mode.
  */
 
 import type {

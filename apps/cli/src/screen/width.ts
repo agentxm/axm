@@ -1,3 +1,5 @@
+import { CliOutput } from "effect/cli";
+
 const terminalFormattingPattern =
   // eslint-disable-next-line no-control-regex -- width must ignore terminal CSI and OSC sequences.
   /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\))/gu;
@@ -8,60 +10,25 @@ const LINK_OPEN = `${ESCAPE}]8;;`;
 const LINK_CLOSE = `${LINK_OPEN}${ESCAPE}\\`;
 const DEFAULT_ELLIPSIS = "…";
 
-/** One painted token: a terminal sequence, which takes no cell, or one code point. */
-const tokenPattern = new RegExp(`${terminalFormattingPattern.source}|[\\s\\S]`, "gu");
-
 export const stripTerminalFormatting = (value: string): string =>
   value.replace(terminalFormattingPattern, "");
 
-const isWideCodePoint = (codePoint: number): boolean =>
-  codePoint >= 0x1100 &&
-  (codePoint <= 0x115f ||
-    codePoint === 0x2329 ||
-    codePoint === 0x232a ||
-    (codePoint >= 0x2e80 && codePoint <= 0xa4cf && codePoint !== 0x303f) ||
-    (codePoint >= 0xac00 && codePoint <= 0xd7a3) ||
-    (codePoint >= 0xf900 && codePoint <= 0xfaff) ||
-    (codePoint >= 0xfe10 && codePoint <= 0xfe19) ||
-    (codePoint >= 0xfe30 && codePoint <= 0xfe6f) ||
-    (codePoint >= 0xff00 && codePoint <= 0xff60) ||
-    (codePoint >= 0xffe0 && codePoint <= 0xffe6) ||
-    (codePoint >= 0x1f300 && codePoint <= 0x1faff) ||
-    (codePoint >= 0x20000 && codePoint <= 0x3fffd));
+// Effect understands grapheme widths and SGR. OSC 8 link targets occupy no cells.
+export const displayWidth = (value: string): number =>
+  CliOutput.displayWidth(stripTerminalFormatting(value));
 
-/** Cells one code point occupies: none for a joiner or combining mark, two when wide. */
-const codePointWidth = (codePoint: number): number => {
-  if (codePoint === 0 || codePoint === 0x200d || codePoint === 0xfe0e || codePoint === 0xfe0f)
-    return 0;
-  if (/^\p{Mark}$/u.test(String.fromCodePoint(codePoint))) return 0;
-  return isWideCodePoint(codePoint) ? 2 : 1;
-};
+const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const graphemes = (value: string) => Array.from(segmenter.segment(value), ({ segment }) => segment);
 
-const graphemeSegmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
-
-const graphemes = (value: string): ReadonlyArray<string> =>
-  [...graphemeSegmenter.segment(value)].map(({ segment }) => segment);
-
-const graphemeWidth = (grapheme: string): number => {
-  let width = 0;
-  let pictographic = false;
-  let emojiPresentation = false;
-  for (const character of grapheme) {
-    const codePoint = character.codePointAt(0);
-    if (codePoint === undefined) continue;
-    width += codePointWidth(codePoint);
-    pictographic ||= /^\p{Extended_Pictographic}$/u.test(character);
-    emojiPresentation ||= codePoint === 0xfe0f || codePoint === 0x200d || codePoint >= 0x1f300;
+function* tokens(value: string) {
+  let start = 0;
+  for (const match of value.matchAll(terminalFormattingPattern)) {
+    yield* graphemes(value.slice(start, match.index));
+    yield match[0];
+    start = match.index + match[0].length;
   }
-  return pictographic && emojiPresentation ? Math.max(2, width) : width;
-};
-
-export const displayWidth = (value: string): number => {
-  let width = 0;
-  for (const grapheme of graphemes(stripTerminalFormatting(value)))
-    width += graphemeWidth(grapheme);
-  return width;
-};
+  yield* graphemes(value.slice(start));
+}
 
 /**
  * Shorten a painted line to `width` cells, keeping its terminal formatting and
@@ -78,14 +45,14 @@ export const truncateLine = (value: string, width: number, ellipsis = DEFAULT_EL
   let used = 0;
   let styled = false;
   let linked = false;
-  for (const [token] of value.matchAll(tokenPattern)) {
+  for (const token of tokens(value)) {
     if (token.startsWith(ESCAPE)) {
       kept += token;
       if (token.startsWith(LINK_OPEN)) linked = token !== LINK_CLOSE;
       else styled = true;
       continue;
     }
-    const size = codePointWidth(token.codePointAt(0) ?? 0);
+    const size = CliOutput.displayWidth(token);
     if (used + size > limit) break;
     kept += token;
     used += size;
@@ -107,7 +74,7 @@ export const takeDisplayStart = (value: string, width: number): string => {
   let result = "";
   let used = 0;
   for (const grapheme of graphemes(stripTerminalFormatting(value))) {
-    const size = graphemeWidth(grapheme);
+    const size = CliOutput.displayWidth(grapheme);
     if (used + size > width) break;
     result += grapheme;
     used += size;
@@ -122,7 +89,7 @@ export const takeDisplayEnd = (value: string, width: number): string => {
   const clusters = graphemes(stripTerminalFormatting(value));
   for (let index = clusters.length - 1; index >= 0; index -= 1) {
     const grapheme = clusters[index] ?? "";
-    const size = graphemeWidth(grapheme);
+    const size = CliOutput.displayWidth(grapheme);
     if (used + size > width) break;
     result = `${grapheme}${result}`;
     used += size;

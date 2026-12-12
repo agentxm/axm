@@ -1,8 +1,7 @@
-import { withParameterDefault, withParameterDescription } from "../../../cli-parameters.js";
 import { withLiveOperation } from "../../../operation-lifecycle.js";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 
 import {
   KnowledgeConceptGetOutputSchema,
@@ -10,7 +9,7 @@ import {
 } from "@agentxm/workspace-features/knowledge-query";
 
 import { ExitCode } from "../../../app-error/index.js";
-import { emitResult, errorDoc, rawDoc } from "../../../screen/index.js";
+import { emitResult, errorDoc } from "../../../screen/index.js";
 import { processOutcome, withArgvTracking } from "../../../cli-runtime/index.js";
 import {
   readOnlyCapabilities,
@@ -59,28 +58,28 @@ export const handleKnowledgeConceptGet = Effect.fnUntraced(function* (
   yield* emitResult(result.document, KnowledgeConceptGetOutputSchema, () => {
     const concept = result.document.concept;
     const content = (options?.raw === true ? concept?.raw : concept?.body) ?? "";
-    return rawDoc(`${sanitizeKnowledgeTerminalText(content)}${content.endsWith("\n") ? "" : "\n"}`);
+    return `${sanitizeKnowledgeTerminalText(content)}${content.endsWith("\n") ? "" : "\n"}`;
   });
   return processOutcome(ExitCode.Success);
 });
 
 const getConfig = {
   reference: Argument.String("reference").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Reference: @owner/knowledge/name#concept-id or canonical HTTPS concept URL",
     ),
   ),
   ifRevision: Flag.String("if-revision").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Fail with a conflict unless contentRevision matches this value from an earlier --json",
     ),
     Flag.optional,
   ),
   raw: Flag.Boolean("raw").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Show the exact source with frontmatter instead of the body; JSON adds concept.raw",
     ),
-    withParameterDefault(false),
+    Param.withDefault(false),
   ),
   ...scopeConfig,
 } as const;

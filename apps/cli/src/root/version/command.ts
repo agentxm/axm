@@ -1,9 +1,8 @@
-import { withParameterDescription } from "../../cli-parameters.js";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { VersionSchema } from "@agentxm/extension-model/unstable/version-constraints";
 import * as Result from "effect/Result";
-import { Argument, Command } from "effect/cli";
+import { Param, Argument, Command } from "effect/cli";
 
 import {
   ChangeAuthoredVersion,
@@ -106,11 +105,11 @@ export const handleRootVersion = (args: RootVersionHandlerArgs) =>
 
 const rootVersionConfig = {
   handle: Argument.String("extension").pipe(
-    withParameterDescription("Extension FQN in @owner/<plural-type>/<name> form"),
+    Param.withDescription("Extension FQN in @owner/<plural-type>/<name> form"),
   ),
   bump: Argument.String("bump").pipe(
     Argument.withSchema(VersionBumpSchema),
-    withParameterDescription("major, minor, patch, prerelease, or an exact semver version"),
+    Param.withDescription("major, minor, patch, prerelease, or an exact semver version"),
   ),
   preview: previewCapabilityFlag(),
 } as const;

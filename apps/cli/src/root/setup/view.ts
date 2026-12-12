@@ -1,3 +1,4 @@
+import * as textFormat from "../../screen/paint-text.js";
 import type {
   SetupAgentScan,
   SetupArtifactTarget,
@@ -9,7 +10,7 @@ import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/sugges
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
 
 import type { VerbosityLevel } from "../../cli-flags/index.js";
-import type { Doc, LedgerColumn, LedgerRow, Mark } from "../../screen/index.js";
+import type { Lines, LedgerColumn, LedgerRow, Mark } from "../../screen/index.js";
 import {
   artifactChange,
   artifactChangeMark,
@@ -35,7 +36,7 @@ export const setupTitleDoc = (args: {
   /** The directory setup acts in; the title names a project by its last segment. */
   readonly where: string;
   readonly scope: WorkspaceScope;
-}): Doc => {
+}): Lines => {
   const project = args.scope === "project" ? projectDirectoryName(args.where) : undefined;
   return titleDoc(args.preview ? "Previewing setup" : "Setting up AXM", {
     scope: args.scope,
@@ -47,23 +48,20 @@ export const setupTitleDoc = (args: {
  * What the scan found, as the first line of the record: it reads like the
  * answers that follow it, with how much it found at the value column.
  */
-export const setupAgentScanDoc = (scan: SetupAgentScan): Doc => [
-  {
-    _tag: "headline",
+export const setupAgentScanDoc = (scan: SetupAgentScan): Lines => [
+  textFormat.headline({
     tone: "ok",
     text: "Checked for coding agents",
     aside: factParts([`found ${count(scan.detectedCount, "agent")}`]),
-  },
-  ...scan.retiredAgents.map(
-    (agent) =>
-      ({
-        _tag: "callout",
-        tone: "warn",
-        title: `${agent.name} is retired and was not selected automatically.`,
-        children: [
-          { _tag: "paragraph", text: `To opt in, run \`axm setup --agent ${agent.id}\`.` },
-        ],
-      }) as const,
+  }),
+  ...scan.retiredAgents.map((agent) =>
+    textFormat.callout({
+      tone: "warn",
+      title: `${agent.name} is retired and was not selected automatically.`,
+      children: [
+        textFormat.paragraph({ text: `To opt in, run \`axm setup --agent ${agent.id}\`.` }),
+      ],
+    }),
   ),
 ];
 
@@ -133,9 +131,8 @@ const planDetail = (detail: SetupPlanDetail): string => {
 };
 
 /** The plan ledger the apply gate asks about: one row per target setup would touch. */
-export const setupPlanDoc = (rows: ReadonlyArray<SetupPlanRow>): Doc => [
-  {
-    _tag: "ledger",
+export const setupPlanDoc = (rows: ReadonlyArray<SetupPlanRow>): Lines => [
+  textFormat.ledger({
     columns: planColumns,
     rows: rows.map((row) => {
       const action = planAction(row.action);
@@ -150,7 +147,7 @@ export const setupPlanDoc = (rows: ReadonlyArray<SetupPlanRow>): Doc => [
         ],
       };
     }),
-  },
+  }),
 ];
 
 const resultColumns: ReadonlyArray<LedgerColumn> = [
@@ -195,7 +192,7 @@ const changeTally = (rows: ReadonlyArray<LedgerRow>): ReadonlyArray<string> =>
  * every agent supports needs no mention, so only the limits are listed, one
  * aside to a line.
  */
-const scopeLimitsDoc = (result: SetupOutcome): Doc => {
+const scopeLimitsDoc = (result: SetupOutcome): Lines => {
   const limits = result.scopeSupport.flatMap((category) =>
     category.outcomes
       .filter((outcome) => outcome.status !== "supported")
@@ -204,14 +201,11 @@ const scopeLimitsDoc = (result: SetupOutcome): Doc => {
   return limits.length === 0
     ? []
     : [
-        {
-          _tag: "callout",
+        textFormat.callout({
           tone: "info",
           title: `Some extension types are limited ${result.scope === "project" ? "for this project" : "for this user"}`,
-          children: limits.map(
-            (limit) => ({ _tag: "paragraph", tone: "dim", text: limit }) as const,
-          ),
-        },
+          children: limits.map((limit) => textFormat.paragraph({ tone: "dim", text: limit })),
+        }),
       ];
 };
 
@@ -219,37 +213,33 @@ const scopeLimitsDoc = (result: SetupOutcome): Doc => {
 const existingSubagentsDoc = (
   result: SetupOutcome,
   displayDirectory: (directory: string) => string,
-): Doc => {
+): Lines => {
   const found = (result.subagentFiles ?? []).filter((summary) => summary.files.length > 0);
   return found.length === 0
     ? []
     : [
-        {
-          _tag: "callout",
+        textFormat.callout({
           tone: "info",
           title: "Existing subagent files were left as they are",
-          children: found.map(
-            (summary) =>
-              ({
-                _tag: "paragraph",
-                tone: "dim",
-                text: `${summary.agentName}: ${count(summary.files.length, "file")} in ${displayDirectory(summary.subagentDir)}`,
-              }) as const,
+          children: found.map((summary) =>
+            textFormat.paragraph({
+              tone: "dim",
+              text: `${summary.agentName}: ${count(summary.files.length, "file")} in ${displayDirectory(summary.subagentDir)}`,
+            }),
           ),
-        },
+        }),
       ];
 };
 
 /** Warnings the report carries, such as a workspace set up with no coding agents. */
-const warningsDoc = (result: SetupOutcome): Doc =>
+const warningsDoc = (result: SetupOutcome): Lines =>
   result.steps.flatMap((step) =>
     step.status === "warning" && step.message !== undefined
       ? [
-          {
-            _tag: "callout",
+          textFormat.callout({
             tone: "warn",
             title: `${step.nativeOutputIssue === undefined ? "" : `${step.label}: `}${step.message}${step.nativeOutputIssue === "broken-link" ? " Remove only this link if it is a leftover, or restore its target if intentional." : ""}`,
-          } as const,
+          }),
         ]
       : [],
   );
@@ -289,7 +279,7 @@ export interface SetupResultOptions {
  * Setup that needs a person's approval and has none: blocked, like any other
  * operation waiting on a person, with the attention mark and nothing changed.
  */
-export const setupApprovalRequiredDoc = (): Doc =>
+export const setupApprovalRequiredDoc = (): Lines =>
   verdictDoc({
     ledger: false,
     tone: "warn",
@@ -299,31 +289,29 @@ export const setupApprovalRequiredDoc = (): Doc =>
     blocked: true,
   });
 
-export const setupResultDoc = (result: SetupOutcome, options: SetupResultOptions): Doc => {
+export const setupResultDoc = (result: SetupOutcome, options: SetupResultOptions): Lines => {
   const { quiet } = ledgerViewPolicy(options.verbosity);
   const next = quiet ? [] : suggestionsDoc(options.suggestions);
   switch (result.status) {
     case "cancelled":
       return [
-        {
-          _tag: "headline",
+        textFormat.headline({
           tone: "warn",
           text: "Cancelled",
           aside: factParts([NO_CHANGES_MADE]),
-        },
+        }),
       ];
     case "approval-required":
       return [...setupApprovalRequiredDoc(), ...next];
     case "already-initialized":
-      return [{ _tag: "headline", tone: "ok", text: result.message ?? "" }, ...next];
+      return [textFormat.headline({ tone: "ok", text: result.message ?? "" }), ...next];
     case "preview":
       return [
-        {
-          _tag: "headline",
+        textFormat.headline({
           tone: "neutral",
           text: emphatic(`Would set up AXM ${agentsPhrase(result.agents.length)}`),
           aside: factParts([previewDefaultPhrase(result), NO_CHANGES_MADE]),
-        },
+        }),
         ...next,
       ];
     case "initialized": {
@@ -331,19 +319,18 @@ export const setupResultDoc = (result: SetupOutcome, options: SetupResultOptions
       return [
         ...(quiet || rows.length === 0
           ? []
-          : [{ _tag: "ledger", columns: resultColumns, rows } as const]),
+          : [textFormat.ledger({ columns: resultColumns, rows })]),
         ...warningsDoc(result),
         // Conditions stand between the rows and the verdict, so the verdict
         // and `Next` close the result as they close every other one.
         ...(quiet ? [] : scopeLimitsDoc(result)),
         ...(quiet ? [] : existingSubagentsDoc(result, options.displayDirectory)),
-        {
-          _tag: "headline",
+        textFormat.headline({
           tone: "ok",
           verdict: true,
           text: emphatic(`Set up AXM ${agentsPhrase(result.agents.length)}`),
           aside: factParts(changeTally(rows)),
-        },
+        }),
         ...next,
       ];
     }

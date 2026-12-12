@@ -83,7 +83,7 @@ export const makeKnowledgeSpecWorkspace = (
     sourcePath,
     readQueryPage: () =>
       Schema.decodeUnknownSync(KnowledgeConceptQueryPageSchema)(
-        workspace.rendererState.results.at(-1)?.data,
+        workspace.rendererState.results.at(-1)?.result,
       ),
   };
 };

@@ -4,13 +4,11 @@ import * as Effect from "effect/Effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
+import { previewPlanExecution, warningText } from "@agentxm/workspace-kernel/operations";
+import { InstallExtensions } from "../../index.js";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import {
-  installRequest,
-  makeInstallWorld,
-  previewInstall,
-} from "../../../testing/install-world.js";
+import { installRequest, makeInstallWorld } from "../../../testing/install-world.js";
 
 export const specification = defineSpecification({
   requirement: "cli/mcps/install/warns-when-deprecated",
@@ -59,15 +57,34 @@ describe("Deprecated Registry MCP connections", () => {
     return world.workspace
       .provide(
         Effect.gen(function* () {
-          const preview = yield* previewInstall(
+          const candidate = yield* InstallExtensions.prepare(
             installRequest({
               type: "mcp-server",
               subject: { kind: "source", source: "@acme/mcps/context" },
             }),
           );
-          expect(preview.units.flatMap((unit) => unit.warnings ?? []).join("\n")).toContain(
-            "@acme/mcps/context is deprecated",
+          const planned = candidate.execution.plan.jobs.flatMap((job) =>
+            job.steps.flatMap((step) => (step.readiness === "warn" ? step.warnings : [])),
           );
+          const { resolution } = yield* InstallExtensions.previewOrApply(
+            candidate,
+            previewPlanExecution,
+          );
+          const previewed = resolution.units.flatMap((unit) => unit.warnings ?? []);
+          for (const warnings of [planned, previewed]) {
+            expect(warnings).toContainEqual(
+              expect.objectContaining({
+                extensionRef: "@acme/mcps/context",
+                deprecation: expect.objectContaining({
+                  reason: "other",
+                  message: "Use a newer context server.",
+                }),
+              }),
+            );
+            expect(warnings.map(warningText)).toContainEqual(
+              expect.stringContaining("@acme/mcps/context is deprecated"),
+            );
+          }
         }),
       )
       .pipe(Effect.provide(NodeServices.layer));

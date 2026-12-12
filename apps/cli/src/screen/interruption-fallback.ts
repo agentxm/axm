@@ -1,7 +1,7 @@
 import { encodeMachineEvent, errorEvent } from "./machine-events.js";
 import { CURSOR_SHOW } from "./terminal-style.js";
 
-/** Bytes for the sanctioned second-signal fallback after the Screen cannot finish. */
+/** Bytes for the sanctioned second-signal fallback after the Output cannot finish. */
 export const interruptionFallback = (signal: "SIGINT" | "SIGTERM", machine: boolean): string => {
   const message = `Cancelled by ${signal}.`;
   return machine

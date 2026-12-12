@@ -7,7 +7,7 @@ import {
   reportKnowledgeDiscoveryCapabilities,
 } from "@agentxm/workspace-features/knowledge-query";
 
-import { emitResult, rawDoc } from "../../../screen/index.js";
+import { emitResult } from "../../../screen/index.js";
 import { processOutcome, withArgvTracking } from "../../../cli-runtime/index.js";
 import {
   readOnlyCapabilities,
@@ -34,10 +34,11 @@ const handleKnowledgeConceptCapabilities = Effect.fnUntraced(function* () {
   );
   if (result.outcome === "corpus-changing") return yield* failKnowledgeCorpusChanging();
   const output = result.document;
-  yield* emitResult(output, KnowledgeConceptCapabilitiesOutputSchema, () =>
-    rawDoc(
+  yield* emitResult(
+    output,
+    KnowledgeConceptCapabilitiesOutputSchema,
+    () =>
       `Knowledge discovery ${output.capabilities.contract}\nBundles  ${String(output.bundleCount)}\nConcepts ${String(output.conceptCount)}\nCorpus   ${output.corpusFingerprint}\n`,
-    ),
   );
   return processOutcome(0);
 });

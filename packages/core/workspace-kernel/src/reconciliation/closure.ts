@@ -188,7 +188,7 @@ export const buildReconciliationClosure = <E, R>(
     }
 
     const readinessWarnings = args.children.flatMap(({ step }) =>
-      step.readiness === "warn" ? [step.warnMessage] : [],
+      step.readiness === "warn" ? step.warnings : [],
     );
     const runnableChildren = args.children.filter(
       (
@@ -358,7 +358,7 @@ export const buildReconciliationClosure = <E, R>(
     };
     return readinessWarnings.length === 0
       ? { ...step, readiness: "ready" as const }
-      : { ...step, readiness: "warn" as const, warnMessage: readinessWarnings.join("; ") };
+      : { ...step, readiness: "warn" as const, warnings: readinessWarnings };
   });
 
 /** Both acquired and already present proposed components create dependencies.

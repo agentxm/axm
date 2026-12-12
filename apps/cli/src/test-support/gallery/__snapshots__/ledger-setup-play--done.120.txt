@@ -1,12 +1,3 @@
-Setting up AXM  in storefront
-
- ✔   Checked for coding agents     found 4 agents
-
- ✔   Agents                        AdaL, FX, Muse Code
- ✔   Sync instructions             yes
- ✔   Instructions source           AGENTS.md
- ✔   Apply setup                   yes
-
      Target                        Status            Detail
  +   axm.json                      created
  +   axm.lock                      created
@@ -22,7 +13,7 @@ Setting up AXM  in storefront
  ●   Some extension types are limited for this project
      Hook: AXM cannot write Cursor hooks yet.
 
-Set up AXM for 3 agents  8 created · 1 updated
+Set up AXM for 3 agents  8 created, 1 updated
 
 Next
      axm discover   Discover recommended extensions

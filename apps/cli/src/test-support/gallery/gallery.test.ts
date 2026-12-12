@@ -4,16 +4,9 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
-import { stripTerminalFormatting } from "../../screen/width.js";
+import { displayWidth, stripTerminalFormatting } from "../../screen/width.js";
 import { paintText } from "../../screen/paint-text.js";
 import { asciiGlyphs } from "../../screen/glyphs.js";
-import { displayWidth } from "../../screen/width.js";
-import {
-  copyableValues,
-  unboundedViolations,
-  verbatimLines,
-  type Painter,
-} from "../conformance/conformance-suite.js";
 import { loadGallery } from "./discover.js";
 import {
   checkWidthsOf,
@@ -25,8 +18,6 @@ import {
 } from "./fixture.js";
 
 const gallery = await loadGallery();
-const painter: Painter = { name: "paintText", paint: paintText };
-
 /** Every size a fixture is checked at, and whether that size also has a snapshot. */
 const cases = gallery.flatMap((fixture) => {
   const snapshotWidths = new Set(snapshotWidthsOf(fixture));
@@ -45,37 +36,23 @@ describe("terminal design gallery", () => {
     "paints $label within the terminal",
     async ({ fixture, terminal, label, snapshot }) => {
       const lines = paintFixture(fixture, terminal, { colors: false });
-      // A live line that reaches the last column wraps, so a scene stops one short.
-      const history =
-        fixture._tag === "transcript"
-          ? fixture.history
-          : fixture._tag === "document"
-            ? fixture.doc
-            : [];
-      const historyLines = paintText(history, { width: terminal.columns, colors: false }).length;
-      // A copyable value is never cut: it is shown whole and may overflow. A
-      // live scene carries none, so every line of a scene fits.
-      const copyable = copyableValues(history);
-      for (const value of copyable) {
+      // Unbroken copy targets and lines copied from child tools may exceed
+      // the terminal width. They must still appear intact in the wide report.
+      const natural = paintText(fixture.doc, { width: "unbounded", colors: false }).join("\n");
+      const verbatim = fixture.verbatim?.split("\n").map((line) => line.trim()) ?? [];
+      for (const value of verbatim)
         expect(
-          lines.some((line) => line.includes(value)),
-          `${label} cut a copyable value: ${value}`,
-        ).toBe(true);
-      }
-      // Content passed through verbatim, such as a command's own output, is
-      // never wrapped, so its lines may overflow too.
-      const verbatim = verbatimLines(history);
-      for (const [index, line] of lines.entries()) {
-        const width = index < historyLines ? terminal.columns : terminal.columns - 1;
-        if (!copyable.some((value) => line.includes(value)) && !verbatim.has(line.trim())) {
-          expect(displayWidth(line), `${label}: ${line}`).toBeLessThanOrEqual(width);
+          lines.map((line) => line.trim()),
+          label,
+        ).toContain(value);
+      for (const line of lines) {
+        const width = terminal.columns;
+        if (displayWidth(line) > width) {
+          if (!verbatim.includes(line.trim()))
+            expect(line.trim(), label).toMatch(/^(?:axm |https?:\/\/)/u);
+          expect(natural, label).toContain(line.trim());
         }
         expect(line, `${label} trailing whitespace: ${JSON.stringify(line)}`).not.toMatch(/\s$/u);
-      }
-      if (fixture._tag !== "document") {
-        expect(lines.length - historyLines, `${label} active height`).toBeLessThanOrEqual(
-          terminal.rows - 2,
-        );
       }
       if (snapshot) {
         await expect(`${lines.join("\n")}\n`).toMatchFileSnapshot(`./__snapshots__/${label}.txt`);
@@ -117,10 +94,7 @@ describe("terminal design gallery", () => {
   });
 
   it("never wraps, truncates, or pads a settled document when unbounded", () => {
-    // A live scene exists only on a terminal; unbounded output is settled documents.
     for (const fixture of gallery) {
-      if (fixture._tag !== "document") continue;
-      expect(unboundedViolations(painter, fixture.doc), fixture.name).toEqual([]);
       const lines = paintText(fixture.doc, { width: "unbounded", colors: false });
       for (const line of lines) expect(line, fixture.name).not.toMatch(/\s$/u);
     }

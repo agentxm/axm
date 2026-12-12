@@ -1,4 +1,4 @@
-@legacy/skills/changelog  skill · public · deprecated
+@legacy/skills/changelog  skill, public, deprecated
 
  ▲   Deprecated on 2 Aug 2026
      Superseded by release notes that read the pull requests, not the log.

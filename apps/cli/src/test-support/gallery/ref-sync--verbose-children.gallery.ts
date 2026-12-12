@@ -15,7 +15,6 @@ import { galleryModule } from "./fixture.js";
 const refSyncVerboseChildren = operationDoc(verboseUpdate, { verbosity: "verbose" });
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-sync--verbose-children",
   doc: refSyncVerboseChildren,
 });

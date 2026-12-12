@@ -114,7 +114,7 @@ describe("Override flags", () => {
       yield* handleUpdate({ source: Option.none(), reinstall: true, preview: false }).pipe(
         Effect.provide(workspace.layer),
       );
-      expect(workspace.rendererState.results.at(-1)?.data).toMatchObject({
+      expect(workspace.rendererState.results.at(-1)).toMatchObject({
         result: { holdbacks: [expect.objectContaining({ target: "@acme/skills/fresh" })] },
       });
       expectNothingInstalled(workspace, "fresh");

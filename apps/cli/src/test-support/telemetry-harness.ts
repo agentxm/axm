@@ -242,7 +242,7 @@ export const makeTelemetryOperation = () => {
         native: workspace.exists(".claude/skills/review/SKILL.md")
           ? workspace.readFile(".claude/skills/review/SKILL.md")
           : null,
-        results: workspace.rendererState.results.map(({ data, ok }) => ({ data, ok })),
+        results: workspace.rendererState.results.map(({ result, ok }) => ({ result, ok })),
       };
     });
   return {

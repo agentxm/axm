@@ -139,9 +139,9 @@ describe("Advance approval", () => {
           expect(workspace.resolvePlanState.confirmApplyChangesCalls).toEqual([]);
           const [entry] = workspace.rendererState.results;
           expect(entry?.ok).toBe(false);
-          expect(entry?.data).toMatchObject({
+          expect(entry).toMatchObject({
+            outcome: "blocked",
             result: {
-              outcome: "blocked",
               counts: { committed: 0 },
               blocking: {
                 class: "approval-required",
@@ -164,8 +164,9 @@ describe("Advance approval", () => {
 
         expect(workspace.resolvePlanState.confirmApplyChangesCalls).toEqual([]);
         const [entry] = workspace.rendererState.results;
-        expect(entry?.data).toMatchObject({
-          result: { outcome: "applied", counts: { committed: 1 } },
+        expect(entry).toMatchObject({
+          outcome: "applied",
+          result: { counts: { committed: 1 } },
         });
         expect(workspace.readSettings()).toMatchObject({ skills: { [SKILL]: `test:${FQN}` } });
         expect(workspace.readLockfileText()).toContain('version = "1.0.0"');
@@ -200,8 +201,9 @@ describe("Advance approval", () => {
           expect(exit).toEqual(Exit.succeed({ _tag: "ProcessOutcome", exitCode: 2 }));
           const entry = context.rendererState.results.at(-1);
           expect(entry?.ok).toBe(false);
-          expect(entry?.data).toMatchObject({
-            result: { outcome: "failed", status: "approval-required", changed: false },
+          expect(entry).toMatchObject({
+            outcome: "blocked",
+            result: { status: "approval-required", changed: false },
           });
           expect(context.promptState.selectAgentsCalls).toEqual([]);
           expect(context.promptState.confirmSetupPlanCalls).toEqual([]);
@@ -224,13 +226,9 @@ describe("Advance approval", () => {
             yes: true,
           }).pipe(Effect.provide(context.layer));
 
-          expect(context.rendererState.results[0]?.data).toMatchObject({
-            result: {
-              outcome: "applied",
-              status: "initialized",
-              changed: true,
-              agents: [{ id: "claude-code" }],
-            },
+          expect(context.rendererState.results[0]).toMatchObject({
+            outcome: "applied",
+            result: { status: "initialized", changed: true, agents: [{ id: "claude-code" }] },
           });
           expect(context.promptState.selectAgentsCalls).toEqual([]);
           expect(context.promptState.confirmSetupPlanCalls).toEqual([]);
@@ -256,7 +254,7 @@ describe("Advance approval", () => {
 
         expect(context.deviceFlowStarts).toEqual([]);
         expect(yield* context.storedAccessToken).toBe(EXISTING_ACCESS_TOKEN);
-        expect(context.rendererState.results.at(-1)?.data).toEqual({
+        expect(context.rendererState.results.at(-1)).toMatchObject({
           result: {
             status: "already-logged-in",
             registryHost: LOGIN_REGISTRY_HOST,
@@ -273,7 +271,7 @@ describe("Advance approval", () => {
         yield* handleLogin({ yes: true, deviceCode: true }).pipe(Effect.provide(context.layer));
 
         expect(context.deviceFlowStarts).toHaveLength(1);
-        expect(context.rendererState.results.at(-1)?.data).toMatchObject({
+        expect(context.rendererState.results.at(-1)).toMatchObject({
           result: { status: "pending-human", userCode: DEVICE_USER_CODE },
         });
       }),

@@ -4,7 +4,6 @@ import type { OperationEvent } from "@agentxm/workspace-kernel/operations";
 import { initialProgress, reduceProgress, type ProgressState } from "./progress.js";
 import { progressActivity, progressTransitionDoc } from "./progress-view.js";
 import { paintText } from "./paint-text.js";
-import { paintLivePart } from "./scene.js";
 
 export const specification = defineSpecification({
   requirement: "cli/activity-reports-observed-work",
@@ -45,7 +44,7 @@ const start: ReadonlyArray<OperationEvent> = [
   },
 ];
 const paint = (state: ProgressState) =>
-  paintText(progressActivity(state)({ columns: 160, rows: 4, nowMs: 1000, spinner: "*" }), {
+  paintText(progressActivity(state, 1000), {
     colors: false,
     width: "unbounded",
   }).join("\n");
@@ -54,8 +53,8 @@ describe("truthful operation activity", () => {
   it("keeps the current activity ahead of an operation name in a narrow pane", () => {
     const state = start.reduce(reduceProgress, initialProgress);
     const size = { columns: 19, rows: 2 };
-    const doc = progressActivity(state)({ ...size, nowMs: 1000, spinner: "*" });
-    const lines = paintLivePart(doc, size, { colors: false });
+    const doc = progressActivity(state, 1000);
+    const lines = paintText(doc, { width: size.columns, colors: false });
     expect(lines[0]).toContain("Acquiring");
   });
 
@@ -129,9 +128,10 @@ describe("truthful operation activity", () => {
       atMs: 6,
     });
     expect(
-      paintText(progressTransitionDoc(failed, next), { colors: false, width: "unbounded" }).join(
-        "\n",
-      ),
+      paintText(progressTransitionDoc(failed, next, { detailed: true }), {
+        colors: false,
+        width: "unbounded",
+      }).join("\n"),
     ).toContain("1 did not complete as planned");
   });
 
@@ -174,7 +174,8 @@ describe("truthful operation activity", () => {
         return lines.join("\n");
       };
       expect(narrate(10_000)).toBe(narrate(1));
-      expect(narrate(1)).toContain("Finished acquiring content");
+      expect(narrate(1).includes("Finished acquiring content")).toBe(detailed);
+      if (!detailed) expect(narrate(1)).toBe("");
       expect(narrate(1).includes("Finished Download review skill")).toBe(detailed);
     });
   }

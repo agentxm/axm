@@ -1,3 +1,4 @@
+import { writeNote, Output, conditionDoc, headlineDoc } from "../../screen/index.js";
 /**
  * The command shell every `axm install` route shares.
  *
@@ -40,7 +41,7 @@ import {
   operationResolutionSummary,
   retryCanHelp,
 } from "../../operation-output.js";
-import { Screen, conditionDoc, headlineDoc } from "../../screen/index.js";
+
 import {
   makeInstallPlanInvocation,
   withUnrecordedOutputRecovery,
@@ -83,9 +84,9 @@ export interface FirstInstall<R = never> {
 /** Print the resolution evidence and compatible packages a settling collected. */
 const showDiagnostics = (candidate: InstallExtensionsCandidate) =>
   Effect.gen(function* () {
-    const screen = yield* Screen;
+    const screen = yield* Output;
     if (candidate.diagnostics.companionPackages.length > 0) {
-      yield* screen.note([
+      yield* writeNote(screen, [
         conditionDoc({
           tone: "info",
           title: "Compatible packages",
@@ -100,7 +101,7 @@ const showDiagnostics = (candidate: InstallExtensionsCandidate) =>
     });
     if (!verbose) return;
     for (const line of candidate.diagnostics.resolutionLines) {
-      yield* screen.note(headlineDoc("info", line));
+      yield* writeNote(screen, headlineDoc("info", line));
     }
   });
 

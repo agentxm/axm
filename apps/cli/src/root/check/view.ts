@@ -1,3 +1,4 @@
+import * as textFormat from "../../screen/paint-text.js";
 import type { LocalCheckDocument } from "@agentxm/workspace-features/inspection";
 import {
   conditionDoc,
@@ -6,8 +7,8 @@ import {
   operationResultDoc,
   tableDoc,
   titleDoc,
-  type CalloutNode,
-  type Doc,
+  type FormatLine,
+  type Lines,
 } from "../../screen/index.js";
 
 /** One condition naming every line it covers, or nothing where there are none. */
@@ -15,7 +16,7 @@ const groupedCondition = (
   tone: "warn" | "error" | "info",
   title: string,
   lines: ReadonlyArray<string>,
-): ReadonlyArray<CalloutNode> =>
+): ReadonlyArray<FormatLine> =>
   lines.length === 0 ? [] : [conditionDoc({ tone, title, body: lines })];
 
 const coverageGaps = (result: LocalCheckDocument): ReadonlyArray<string> => {
@@ -69,7 +70,7 @@ const compatibilityIssues = (result: LocalCheckDocument): ReadonlyArray<string> 
  * concluded, the conditions that need attention grouped by kind, and the
  * verdict last, as every result closes.
  */
-export const localCheckDoc = (result: LocalCheckDocument): Doc =>
+export const localCheckDoc = (result: LocalCheckDocument): Lines =>
   operationResultDoc({
     title: titleDoc("Check", {
       facts: [count(result.scope.subjects.length, "local subject")],
@@ -114,12 +115,11 @@ export const localCheckDoc = (result: LocalCheckDocument): Doc =>
       ),
     ],
     verdict: [
-      {
-        _tag: "headline",
+      textFormat.headline({
         verdict: true,
         tone: result.verdict.ok ? "ok" : "warn",
         text: result.verdict.ok ? "Selected checks satisfied" : "Selected checks need attention",
         aside: [{ text: NO_CHANGES_MADE }],
-      },
+      }),
     ],
   });

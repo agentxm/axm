@@ -17,7 +17,17 @@ import { WorkspaceRecords } from "@agentxm/workspace-kernel/workspace-state";
 import { handleAgentsRemove } from "./remove.js";
 import { handleSync } from "../sync/handler.js";
 import { withProjectionOutputPosture } from "../../runtime.js";
+import type { TestScreenState } from "../../test-support/test-screen.js";
 import { PlanResolutionDocumentSchema } from "../../operation-output.js";
+
+const decodePlan = (envelope: TestScreenState["results"][number] | undefined) =>
+  Schema.decodeUnknownEffect(PlanResolutionDocumentSchema)({
+    result: {
+      ...(typeof envelope?.result === "object" ? envelope.result : {}),
+      mode: envelope?.mode,
+      outcome: envelope?.outcome,
+    },
+  });
 
 export const specification = defineSpecification({
   requirement: "cli/agents/remove/removes-membership-and-owned-outputs",
@@ -64,6 +74,7 @@ describe("Removing a coding agent", () => {
   /** A workspace with one enabled Skill realized for both configured agents. */
   const workspaceWithAgents = (second: string, secondSkillsDir: string): AgentMembershipFixture => {
     const fixture = makeAgentMembershipFixture({
+      machine: true,
       settings: {
         agents: ["claude-code", second],
         owner: "@acme",
@@ -151,7 +162,7 @@ describe("Removing a coding agent", () => {
         expect(fixture.readFile(nativePath)).toBe(content);
         expect(fixture.readFile(".claude/agents/planner.md")).toBe(content);
         expect(fixture.rendererState.results.at(-1)).not.toMatchObject({
-          data: { result: { outcome: "applied" } },
+          outcome: "applied",
         });
       });
     },
@@ -197,7 +208,7 @@ describe("Removing a coding agent", () => {
       expect(fixture.readFile(nativePath)).toBe(rewritten);
       expect(fixture.exists(".opencode/agents/planner.md")).toBe(false);
       expect(fixture.rendererState.results.at(-1)).toMatchObject({
-        data: { result: { outcome: "applied" } },
+        outcome: "applied",
       });
     });
   });
@@ -279,7 +290,7 @@ describe("Removing a coding agent", () => {
         expect(fixture.readFile(retainedPath)).toBe(foreign);
         expect(fixture.readFile(".opencode/agents/planner.md")).toBe(departingBefore);
         expect(fixture.rendererState.results.at(-1)).not.toMatchObject({
-          data: { result: { outcome: "applied" } },
+          outcome: "applied",
         });
       });
     },
@@ -348,9 +359,7 @@ describe("Removing a coding agent", () => {
       cleanups.push(fixture.cleanup);
       return Effect.gen(function* () {
         yield* fixture.provide(handleSync({ preview: false }));
-        const synced = yield* Schema.decodeUnknownEffect(PlanResolutionDocumentSchema)(
-          fixture.rendererState.results.at(-1)?.data,
-        );
+        const synced = yield* decodePlan(fixture.rendererState.results.at(-1));
         expect(synced.result.outcome).toBe("applied");
         const settingsBefore = fixture.readFile("axm.json");
         const retainedBefore = fixture.readFile("AGENTS.md");
@@ -360,9 +369,7 @@ describe("Removing a coding agent", () => {
         expect(foreign).not.toBe(retainedBefore);
         armed = true;
         yield* removeAgent(fixture, "claude-code");
-        const removed = yield* Schema.decodeUnknownEffect(PlanResolutionDocumentSchema)(
-          fixture.rendererState.results.at(-1)?.data,
-        );
+        const removed = yield* decodePlan(fixture.rendererState.results.at(-1));
         expect(changed).toBe(true);
         expect(removed.result.outcome).not.toBe("applied");
         expect(fixture.readFile("axm.json")).toBe(settingsBefore);
@@ -386,16 +393,12 @@ describe("Removing a coding agent", () => {
       cleanups.push(fixture.cleanup);
       return Effect.gen(function* () {
         yield* fixture.provide(handleSync({ preview: false }));
-        const synced = yield* Schema.decodeUnknownEffect(PlanResolutionDocumentSchema)(
-          fixture.rendererState.results.at(-1)?.data,
-        );
+        const synced = yield* decodePlan(fixture.rendererState.results.at(-1));
         expect(synced.result.outcome).toBe("applied");
         const retainedBefore = fixture.readFile("AGENTS.md");
         expect(fixture.readFile("CLAUDE.md")).toBe(retainedBefore);
         yield* removeAgent(fixture, "claude-code");
-        const removed = yield* Schema.decodeUnknownEffect(PlanResolutionDocumentSchema)(
-          fixture.rendererState.results.at(-1)?.data,
-        );
+        const removed = yield* decodePlan(fixture.rendererState.results.at(-1));
         expect(removed.result.outcome).toBe("applied");
         expect(fixture.readSettings()["agents"]).toEqual(["codex"]);
         expect(fixture.exists("CLAUDE.md")).toBe(false);
@@ -505,10 +508,7 @@ describe("Removing a coding agent", () => {
       },
     });
     cleanups.push(fixture.cleanup);
-    const decodeResult = () =>
-      Schema.decodeUnknownEffect(PlanResolutionDocumentSchema)(
-        fixture.rendererState.results.at(-1)?.data,
-      );
+    const decodeResult = () => decodePlan(fixture.rendererState.results.at(-1));
     return Effect.gen(function* () {
       yield* fixture.provide(handleSync({ preview: false }));
       const first = yield* decodeResult();
@@ -602,10 +602,7 @@ describe("Removing a coding agent", () => {
         },
       });
       cleanups.push(fixture.cleanup);
-      const decodeResult = () =>
-        Schema.decodeUnknownEffect(PlanResolutionDocumentSchema)(
-          fixture.rendererState.results.at(-1)?.data,
-        );
+      const decodeResult = () => decodePlan(fixture.rendererState.results.at(-1));
       return Effect.gen(function* () {
         yield* fixture.provide(handleSync({ preview: false }));
         const first = yield* decodeResult();

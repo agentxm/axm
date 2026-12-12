@@ -23,6 +23,7 @@ const command = (
   outputTruncated: false,
 });
 
+const installerError = "npm ERR! code EACCES\nnpm ERR! permission denied, mkdir '/usr/local/lib'";
 const assessment = (failed: boolean) =>
   Schema.decodeUnknownSync(UpgradeAssessmentResultSchema)({
     contract: "upgrade-assessment-v1",
@@ -87,7 +88,7 @@ const assessment = (failed: boolean) =>
         "npm",
         ["install", "-g", "axm.sh@0.54.0"],
         failed ? 1 : 0,
-        failed ? "npm ERR! code EACCES\nnpm ERR! permission denied, mkdir '/usr/local/lib'" : "",
+        failed ? installerError : "",
       ),
     ],
     details: { messages: [], homebrewFailure: null, observedFormulaVersion: null },
@@ -101,15 +102,14 @@ const assessment = (failed: boolean) =>
  */
 export default galleryModule(
   {
-    _tag: "document",
     name: "record--upgrade",
     doc: upgradeView(assessment(false), "normal", [
       { description: "Verify CLI and official-skill compatibility", cmd: "axm lint" },
     ]),
   },
   {
-    _tag: "document",
     name: "record--upgrade-failed",
+    verbatim: installerError,
     doc: upgradeView(assessment(true), "normal", [
       { description: "Run the installer yourself", cmd: "npm install -g axm.sh@0.54.0" },
     ]),

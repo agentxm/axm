@@ -44,7 +44,6 @@ const hooks: ReadonlyArray<SourcedListRow> = [
  * condition after it.
  */
 export default galleryModule({
-  _tag: "document",
   name: "a-read--type-inventory",
   doc: inventoryDoc({
     rows: hooks,

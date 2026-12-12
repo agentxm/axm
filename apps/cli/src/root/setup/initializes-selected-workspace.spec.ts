@@ -67,7 +67,7 @@ describe("Workspace initialization", () => {
           ),
         ).toBe(true);
         expect(snapshotTree(otherRoot)).toEqual(beforeOther);
-        expect(context.rendererState.results.at(-1)?.data).toMatchObject({
+        expect(context.rendererState.results.at(-1)).toMatchObject({
           result: { status: "initialized", changed: true, defaultSkillInstalled: true, scope },
         });
       }).pipe(Effect.provide(context.layer));

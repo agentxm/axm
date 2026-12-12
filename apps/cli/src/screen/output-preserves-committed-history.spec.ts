@@ -1,11 +1,12 @@
+import * as textFormat from "./paint-text.js";
+import { checkDelivery, observeOperation, writeNote } from "./index.js";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { makeOperationLifecycle, type OperationEvent } from "@agentxm/workspace-kernel/operations";
-import { FrameLive } from "./frame.js";
-import { Screen, ScreenLive } from "./screen.js";
+import { Output, outputState } from "./output.js";
 import { makeTestOutputStreams } from "./streams.js";
 import { progressTransitionDoc } from "./progress-view.js";
 import { initialProgress, reduceProgress } from "./progress.js";
@@ -77,7 +78,7 @@ const history: ReadonlyArray<OperationEvent> = [
 describe("Committed CLI history", () => {
   for (const columns of [20, 80, 200]) {
     it.effect(
-      `retains reasons, notes and phase history after a long operation at ${String(columns)} columns`,
+      `retains reasons and notes after a long operation at ${String(columns)} columns`,
       () => {
         const streams = makeTestOutputStreams({
           stdoutIsTTY: true,
@@ -86,33 +87,29 @@ describe("Committed CLI history", () => {
           rows: 4,
         });
         const layer = Layer.provide(
-          ScreenLive({ colors: { stdout: false, stderr: false }, animate: true }),
-          Layer.merge(
-            Layer.provide(FrameLive({ animate: true, quiet: false, colors: false }), streams.layer),
-            streams.layer,
-          ),
+          outputState({ colors: { stdout: false, stderr: false } }),
+          streams.layer,
         );
         return Effect.gen(function* () {
           const terminal = yield* makeTerminalReplay({ columns, rows: 4, convertEol: true });
-          const screen = yield* Screen;
+          const screen = yield* Output;
           const lifecycle = yield* makeOperationLifecycle({
             name: "Updating extensions",
             mode: "apply",
           });
-          yield* screen.observe(lifecycle);
-          yield* screen.note([{ _tag: "paragraph", text: "Review context remains" }]);
+          yield* observeOperation(screen, lifecycle);
+          yield* writeNote(screen, [textFormat.paragraph({ text: "Review context remains" })]);
           for (const event of history)
             yield* lifecycle.publish((seq, atMs) => ({ ...event, seq, atMs }));
           yield* lifecycle.settle("partial");
           yield* lifecycle.drained.await;
-          yield* screen.settle;
+          yield* checkDelivery(screen);
           yield* replayBytes(terminal, streams.state.stderr.join(""));
           const output = terminalTranscript(terminal).replace(/\s+/gu, " ");
           expect(output).toContain("Review context");
           expect(output).toContain("The registry refused");
-          expect(output).toContain("Finished applying");
+          expect(output).not.toContain("Finished applying");
           expect(output.indexOf("Review context")).toBeLessThan(output.indexOf("The registry"));
-          expect(output.indexOf("The registry")).toBeLessThan(output.indexOf("Finished applying"));
         }).pipe(Effect.provide(layer), Effect.scoped);
       },
     );
@@ -121,26 +118,23 @@ describe("Committed CLI history", () => {
   it.effect("keeps the same semantic milestones in pipes without control bytes", () => {
     const streams = makeTestOutputStreams();
     const layer = Layer.provide(
-      ScreenLive({ colors: { stdout: false, stderr: false }, animate: false }),
-      Layer.merge(
-        Layer.provide(FrameLive({ animate: false, quiet: false, colors: false }), streams.layer),
-        streams.layer,
-      ),
+      outputState({ colors: { stdout: false, stderr: false } }),
+      streams.layer,
     );
     return Effect.gen(function* () {
-      const screen = yield* Screen;
+      const screen = yield* Output;
       const lifecycle = yield* makeOperationLifecycle({
         name: "Updating extensions",
         mode: "apply",
       });
-      yield* screen.observe(lifecycle);
+      yield* observeOperation(screen, lifecycle);
       for (const event of history)
         yield* lifecycle.publish((seq, atMs) => ({ ...event, seq, atMs }));
       yield* lifecycle.settle("partial");
       yield* lifecycle.drained.await;
       const output = streams.state.stderr.join("");
       expect(output).toContain("The registry refused the request.");
-      expect(output).toContain("Finished applying");
+      expect(output).not.toContain("Finished applying");
       expect(output).not.toContain("\u001b[");
       expect(output).not.toContain("Working on unit");
     }).pipe(Effect.provide(layer), Effect.scoped);

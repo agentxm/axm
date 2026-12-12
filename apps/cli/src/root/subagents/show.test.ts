@@ -44,7 +44,7 @@ describe("subagents show --render", () => {
       Effect.gen(function* () {
         const outcome = yield* handleSubagentRender({ name: "review", agentId: "windsurf" });
         expect(outcome.exitCode).toBe(1);
-        expect(rendererState.results[0]?.data).toMatchObject({
+        expect(rendererState.results[0]?.result).toMatchObject({
           agentId: "windsurf",
           status: "unsupported",
         });

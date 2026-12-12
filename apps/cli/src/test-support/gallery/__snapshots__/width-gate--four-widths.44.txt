@@ -1,5 +1,5 @@
 Previewing install
-  into this project · for claude-code and
+  into this project , for claude-code and
   codex
 
      Extension             Version   Plan

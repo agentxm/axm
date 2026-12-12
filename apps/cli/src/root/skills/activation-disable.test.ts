@@ -29,7 +29,7 @@ describe("disable.handler", () => {
   });
 
   it.effect("disables a configured skill with no lockfile entry", () => {
-    const { provide, logs } = makeWorkspaceLifecycleTestContext();
+    const { provide, rendererState } = makeWorkspaceLifecycleTestContext();
     // Skill in settings as enabled (string form) but not in lockfile
     writeWorkspaceFiles(path.join(tempDir, ".axm"), {
       agents: ["claude-code"],
@@ -41,7 +41,7 @@ describe("disable.handler", () => {
       Effect.gen(function* () {
         yield* handleDisable("skill", { name: "my-skill", preview: false });
 
-        expect(logs.success.length).toBeGreaterThan(0);
+        expect(rendererState.docs.map((entry) => entry.doc).join("")).toMatch(/disabled/iu);
 
         // The declared source survives; only the activation moves.
         const settings = JSON.parse(fs.readFileSync(path.join(tempDir, "axm.json"), "utf-8"));

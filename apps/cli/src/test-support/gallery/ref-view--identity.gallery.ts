@@ -15,7 +15,6 @@ import { galleryModule } from "./fixture.js";
 const refViewIdentity = viewPageDoc(codeReview);
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-view--identity",
   doc: refViewIdentity,
 });

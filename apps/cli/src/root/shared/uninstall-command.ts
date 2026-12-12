@@ -1,4 +1,3 @@
-import { withParameterDescription } from "../../cli-parameters.js";
 /**
  * The command shell every `axm uninstall` route shares.
  *
@@ -12,7 +11,7 @@ import { withParameterDescription } from "../../cli-parameters.js";
 
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Argument, Command } from "effect/cli";
+import { Param, Argument, Command } from "effect/cli";
 
 import {
   UninstallExtensions,
@@ -25,8 +24,12 @@ import {
   operationPresentation,
 } from "@agentxm/workspace-kernel/operations";
 
-import { setCommandSemanticProperties, summarizeCommandOutcome } from "../../cli-runtime/index.js";
-import { withArgvTracking } from "../../cli-runtime/index.js";
+import {
+  setCommandSemanticProperties,
+  summarizeCommandOutcome,
+  withArgvTracking,
+} from "../../cli-runtime/index.js";
+
 import { discardModifiedFlag } from "../../cli-flags/index.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { failureToAppError } from "../../app-error/conversions.js";
@@ -54,7 +57,7 @@ export interface UninstallCommandArgs {
 }
 
 /**
- * What the live frame calls the operation before planning settles which
+ * What progress calls the operation before planning settles which
  * extensions the selector names. The root route accepts every type, so it
  * names the operation generically; the plan the feature settles carries its
  * own type-specific name, which is what the result document reports.
@@ -151,7 +154,7 @@ export const makePerTypeUninstallCommand = (type: InstallableExtensionType) => {
   const { route, noun, exampleName } = extensionTypePresentation(type);
   const config = {
     name: Argument.String("name").pipe(
-      withParameterDescription(`Name or glob of the ${noun.singular} to uninstall`),
+      Param.withDescription(`Name or glob of the ${noun.singular} to uninstall`),
     ),
     scope: scopeFlag,
     preview: previewCapabilityFlag(),

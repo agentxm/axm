@@ -48,7 +48,7 @@ export interface SpecWorkspaceOptions {
   /** Render through the machine (JSON) renderer instead of the human one. */
   readonly machine?: boolean;
   /**
-   * Render through the real `Screen` of the named mode over recording output
+   * Render through the real `Output` of the named mode over recording output
    * streams, so a specification can observe the bytes each stream receives.
    * The terminal facts default to two non-terminal streams at 80 columns.
    */
@@ -217,7 +217,7 @@ export const makeSpecWorkspace = (options: SpecWorkspaceOptions = {}) => {
     resolvePlanState: context.resolvePlanState,
     /** The recording output streams when `screen` was requested. */
     streams,
-    logs: context.logs,
+
     readSettings: (): unknown => JSON.parse(files.readFileString(path.join(root, "axm.json"))),
     readSettingsRecord: (): Readonly<Record<string, unknown>> => {
       const parsed: unknown = JSON.parse(files.readFileString(path.join(root, "axm.json")));

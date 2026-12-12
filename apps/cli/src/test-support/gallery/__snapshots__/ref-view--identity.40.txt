@@ -1,5 +1,5 @@
 @acme/skills/code-review
-  skill · public · active
+  skill , public , active
 Reviews a diff for correctness, missing
 tests and style before you open a pull
 request.

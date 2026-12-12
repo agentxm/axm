@@ -21,7 +21,6 @@ import { galleryModule } from "./fixture.js";
 const refLintDefault = lintFrame([staleLockfile, missingDescription, floatingMember]);
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-lint--default",
   doc: refLintDefault,
 });

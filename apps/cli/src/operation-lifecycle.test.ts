@@ -31,7 +31,7 @@ afterEach(() => {
 describe("withOperationLifecycle", () => {
   it.effect("an interrupted operation settles exactly once for every observer", () =>
     Effect.gen(function* () {
-      const renderer = makeTestScreen();
+      const renderer = makeTestScreen({ machine: true });
       const started = yield* Deferred.make<void>();
       const fiber = yield* withLiveOperation(
         { name: "Install skill", mode: "apply" },
@@ -57,7 +57,7 @@ describe("withOperationLifecycle", () => {
   it.effect("does not hold the workspace transition before the body confirms", () =>
     Effect.gen(function* () {
       const workspaceDir = nodePath.join(tempDir, ".axm");
-      const renderer = makeTestScreen();
+      const renderer = makeTestScreen({ machine: true });
       // Planning, registry acquisition, preview, and the confirmation
       // decision all run inside the body; holding the workspace transition
       // across them lets a slow download or an open prompt monopolize the

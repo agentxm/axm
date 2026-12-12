@@ -13,7 +13,6 @@ import { galleryModule } from "./fixture.js";
 const refViewDeprecated = viewPageDoc(changelog);
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-view--deprecated",
   doc: refViewDeprecated,
 });

@@ -6,7 +6,7 @@ import { OperationEventSchema, type OperationEvent } from "@agentxm/workspace-ke
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { progressActivity } from "./progress-view.js";
-import { plain } from "./doc.js";
+import { paintText } from "./paint-text.js";
 import { ProgressEventSchema, progressEvent } from "./machine-events.js";
 import { initialProgress, reduceProgress, type ProgressState } from "./progress.js";
 
@@ -86,8 +86,7 @@ const fold = (events: ReadonlyArray<OperationEvent>): ProgressState =>
   events.reduce(reduceProgress, initialProgress);
 
 const detail = (state: ProgressState): string => {
-  const node = progressActivity(state)({ columns: 80, rows: 24, nowMs: 2_000, spinner: "*" })[0];
-  return node?._tag === "wait" ? plain(node.detail ?? "") : "";
+  return paintText(progressActivity(state, 2000), { width: "unbounded", colors: false }).join("\n");
 };
 
 describe("A retried unit names the attempt in flight", () => {

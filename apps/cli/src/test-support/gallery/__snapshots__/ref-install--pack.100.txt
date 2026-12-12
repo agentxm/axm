@@ -1,4 +1,4 @@
-Install  in platform-services · agents: claude-code, codex
+Install  in platform-services, agents: claude-code, codex
 
      Extension                              Version   Status    Detail
  +   @acme/packs/review-kit                 2.1.0     created

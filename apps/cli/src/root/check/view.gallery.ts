@@ -10,6 +10,6 @@ import { localCheckDoc } from "./view.js";
  * the conditions that need attention grouped by kind, and the verdict last.
  */
 export default galleryModule(
-  { _tag: "document", name: "ref-check--satisfied", doc: localCheckDoc(satisfiedCheckSample) },
-  { _tag: "document", name: "ref-check--attention", doc: localCheckDoc(attentionCheckSample) },
+  { name: "ref-check--satisfied", doc: localCheckDoc(satisfiedCheckSample) },
+  { name: "ref-check--attention", doc: localCheckDoc(attentionCheckSample) },
 );

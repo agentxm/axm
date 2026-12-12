@@ -237,9 +237,9 @@ for (const [action, alreadyCurrentRows] of [
                 ),
               );
               expect(context.rendererState.results).toHaveLength(1);
-              const result = yield* Schema.encodeUnknownEffect(RegistryTransitionSchema)(
-                context.rendererState.results[0]?.data,
-              );
+              const result = yield* Schema.decodeUnknownEffect(
+                Schema.toEncoded(RegistryTransitionSchema),
+              )(context.rendererState.results[0]?.result);
               expect(result).toMatchObject({
                 contract: "registry-transition-v1",
                 action,
@@ -292,9 +292,9 @@ describe("all-available yank", () => {
           category: Option.none(),
           message: Option.none(),
         }).pipe(Effect.provide(context.baseLayer));
-        const result = yield* Schema.encodeUnknownEffect(RegistryTransitionSchema)(
-          context.rendererState.results[0]?.data,
-        );
+        const result = yield* Schema.decodeUnknownEffect(
+          Schema.toEncoded(RegistryTransitionSchema),
+        )(context.rendererState.results[0]?.result);
         expect(result).toMatchObject({
           contract: "registry-transition-v1",
           action: "yank",

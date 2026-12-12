@@ -1,3 +1,6 @@
+import * as textFormat from "../screen/paint-text.js";
+import { Param, Command, Flag } from "effect/cli";
+import { canPrompt, writeNote, emitResult, Output, suggestionsDoc } from "../screen/index.js";
 import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 import { withLiveOperation } from "../operation-lifecycle.js";
 import {
@@ -8,14 +11,13 @@ import {
   type FailureSuggestedAction,
 } from "@agentxm/workspace-kernel/operations";
 
-import { withParameterDescription } from "../cli-parameters.js";
 import {
   SetupOutcomeSchema,
   SetupWorkspace,
   type SetupOutcome,
 } from "@agentxm/workspace-features/configuration";
 import { agentFlag, jsonFlag, replaceUnrecordedFlag, Verbosity } from "../cli-flags/index.js";
-import { emitResult, Screen, suggestionsDoc } from "../screen/index.js";
+
 import { processOutcome, withArgvTracking } from "../cli-runtime/index.js";
 
 import type { TelemetryMode } from "../telemetry/index.js";
@@ -27,7 +29,6 @@ import { identity } from "effect/Function";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { Command, Flag } from "effect/cli";
 
 import { toAppError } from "../app-error/conversions.js";
 import { coerceConfigurationFailure } from "../feature-errors.js";
@@ -226,13 +227,13 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
   return yield* withLiveOperation(
     { name: "Set up AXM", mode: args.preview === true ? "preview" : "apply" },
     Effect.gen(function* () {
-      const screen = yield* Screen;
+      const screen = yield* Output;
       const path = yield* Path.Path;
       const executionDirectory = yield* ExecutionDirectory;
       const verbosity = yield* Verbosity;
       const json = yield* jsonFlag;
       const machineOutput = Option.getOrElse(json, () => false);
-      const nonInteractive = !(yield* screen.canAsk);
+      const nonInteractive = !(yield* canPrompt(screen));
       const telemetryMode = yield* setupTelemetryMode;
       const telemetryEnabled = telemetryMode !== "off";
 
@@ -288,7 +289,8 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
       // alone; a first setup opens its record with the title line, ahead of the
       // questions it asks.
       if (!prepared.settingsExist && !machineOutput && verbosity.level !== "quiet") {
-        yield* screen.note(
+        yield* writeNote(
+          screen,
           setupTitleDoc({
             preview: args.preview === true,
             where: formatDisplayPath(path, path.dirname(prepared.settingsPath)),
@@ -298,7 +300,9 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
       }
 
       if (args.preview === true && !machineOutput && verbosity.level !== "quiet") {
-        yield* screen.note([{ _tag: "paragraph", text: setupTelemetryNotice(telemetryMode) }]);
+        yield* writeNote(screen, [
+          textFormat.paragraph({ text: setupTelemetryNotice(telemetryMode) }),
+        ]);
       }
 
       // The bundled AXM skill is a lifecycle installation, not a configuration
@@ -390,16 +394,14 @@ export const handleSetup = Effect.fn("Setup.handle")(function* (args: HandleSetu
 
 const setupConfig = {
   scope: Flag.Literals("scope", ["project", "user"] as const).pipe(
-    withParameterDescription(
-      "Configuration scope; required when applying unattended setup defaults",
-    ),
+    Param.withDescription("Configuration scope; required when applying unattended setup defaults"),
     Flag.optional,
   ),
   agent: agentFlag.pipe(
-    withParameterDescription("Configure these coding agents instead of auto-detection"),
+    Param.withDescription("Configure these coding agents instead of auto-detection"),
   ),
   instructions: Flag.String("instructions").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Project instruction source filename, or off to leave instruction files alone",
     ),
     Flag.optional,

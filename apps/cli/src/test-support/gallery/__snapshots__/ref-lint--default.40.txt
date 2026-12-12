@@ -16,7 +16,7 @@ Lint  in this project
      (pack/member-pinned)
 
 2 errors and 1 warning
-  1 fixable · exit 1
+  1 fixable , exit 1
 
 Next
      axm lint --fix

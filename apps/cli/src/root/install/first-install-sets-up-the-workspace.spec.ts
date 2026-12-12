@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { useFirstInstallProject } from "../../test-support/first-install-harness.js";
+import { agentKeys } from "../../test-support/scripted-ask.js";
 import { makeTestScreen } from "../../test-support/test-screen.js";
 import { setUpFirstUse } from "../shared/first-use.js";
 
@@ -32,7 +33,7 @@ export const specification = defineSpecification({
   limitations: [
     {
       limitation:
-        "The questions are answered through the scripted terminal, which replays keys through the production reducer and view; the examples do not establish the rendering in a real terminal emulator.",
+        "The questions are answered through the scripted terminal, which replays keys through the production Effect prompts; the examples do not establish the rendering in a real terminal emulator.",
       retirementCondition:
         "Add process-boundary evidence when an interactive terminal harness is allocated to the install route.",
     },
@@ -56,22 +57,22 @@ describe("First install where a person can answer", () => {
     Effect.gen(function* () {
       fs.writeFileSync("CLAUDE.md", "# Team\n");
       const screen = makeTestScreen({ interactive: true });
-      screen.state.script.answers.push(
-        { _tag: "Pick", titles: ["review"] },
-        { _tag: "Pick", titles: ["Claude Code"] },
-        { _tag: "Confirm", key: "y" },
-        { _tag: "Choose", title: "AGENTS.md" },
-        { _tag: "Confirm", key: "y" },
+      screen.state.script.keys.push(
+        ["down", "down", "space", "enter"],
+        agentKeys("claude-code"),
+        ["y"],
+        ["enter"],
+        ["y"],
       );
 
       yield* setUpInstall(writeSource(["review", "triage"]), screen);
 
-      expect(screen.state.script.asks.map((ask) => ask.label ?? ask.question)).toEqual([
-        "Skills",
-        "Agents",
-        "Sync instructions",
-        "Instructions source",
-        "Apply setup",
+      expect(screen.state.script.views).toEqual([
+        expect.stringContaining("Select skills to install"),
+        expect.stringContaining("Select agents to configure"),
+        expect.stringContaining("Sync instructions to the selected agents?"),
+        expect.stringContaining("Instructions source"),
+        expect.stringContaining("Apply setup?"),
       ]);
       const settings: unknown = JSON.parse(fs.readFileSync("axm.json", "utf8"));
       expect(settings).toMatchObject({
@@ -89,11 +90,7 @@ describe("First install where a person can answer", () => {
   it.effect("skips agents the request named and records a declined instruction choice", () =>
     Effect.gen(function* () {
       const screen = makeTestScreen({ interactive: true });
-      screen.state.script.answers.push(
-        { _tag: "Pick", titles: ["review"] },
-        { _tag: "Confirm", key: "n" },
-        { _tag: "Confirm", key: "y" },
-      );
+      screen.state.script.keys.push(["down", "down", "space", "enter"], ["n"], ["y"]);
 
       yield* install(
         writeSource(["review"]),
@@ -101,10 +98,10 @@ describe("First install where a person can answer", () => {
         setUpFirstUse({ scope: "project", agents: ["codex"] }),
       );
 
-      expect(screen.state.script.asks.map((ask) => ask.label)).toEqual([
-        "Skills",
-        "Sync instructions",
-        "Apply setup",
+      expect(screen.state.script.views).toEqual([
+        expect.stringContaining("Select skills to install"),
+        expect.stringContaining("Sync instructions to the selected agents?"),
+        expect.stringContaining("Apply setup?"),
       ]);
       expect(JSON.parse(fs.readFileSync("axm.json", "utf8"))).toMatchObject({
         agents: ["codex"],
@@ -117,11 +114,11 @@ describe("First install where a person can answer", () => {
   it.effect("writes nothing when the setup plan is declined", () =>
     Effect.gen(function* () {
       const screen = makeTestScreen({ interactive: true });
-      screen.state.script.answers.push(
-        { _tag: "Pick", titles: ["review"] },
-        { _tag: "Pick", titles: ["Codex"] },
-        { _tag: "Confirm", key: "n" },
-        { _tag: "Confirm", key: "n" },
+      screen.state.script.keys.push(
+        ["down", "down", "space", "enter"],
+        agentKeys("codex"),
+        ["n"],
+        ["n"],
       );
 
       const failure = yield* setUpInstall(writeSource(["review"]), screen).pipe(Effect.flip);
@@ -134,14 +131,16 @@ describe("First install where a person can answer", () => {
   it.effect("never starts setup when the selection is cancelled", () =>
     Effect.gen(function* () {
       const screen = makeTestScreen({ interactive: true });
-      screen.state.script.answers.push({ _tag: "Cancel" });
+      screen.state.script.keys.push(["escape"]);
 
       const failure = yield* setUpInstall(writeSource(["review", "triage"]), screen).pipe(
         Effect.flip,
       );
 
       expect(failure).toMatchObject({ _tag: "InstallSelectionCancelled" });
-      expect(screen.state.script.asks.map((ask) => ask.label)).toEqual(["Skills"]);
+      expect(screen.state.script.views).toEqual([
+        expect.stringContaining("Select skills to install"),
+      ]);
       expect(fs.readdirSync(".")).toEqual([]);
     }),
   );

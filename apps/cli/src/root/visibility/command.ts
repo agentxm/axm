@@ -1,6 +1,6 @@
 import { registryFlag } from "../../cli-flags/index.js";
-import { withParameterDescription } from "../../cli-parameters.js";
-import { Argument, Command } from "effect/cli";
+
+import { Param, Argument, Command } from "effect/cli";
 
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { DEFAULT_WORKSPACE_SCOPE } from "@agentxm/extension-model/unstable/workspace-scope";
@@ -19,7 +19,7 @@ import {
 } from "./handler.js";
 
 const targetArgument = Argument.String("extension").pipe(
-  withParameterDescription("Extension FQN in @owner/<plural-type>/<name> form"),
+  Param.withDescription("Extension FQN in @owner/<plural-type>/<name> form"),
 );
 
 const statusConfig = { registry: registryFlag, fqn: targetArgument } as const;
@@ -46,7 +46,7 @@ const setConfig = {
   registry: registryFlag,
   fqn: targetArgument,
   visibility: Argument.Literals("visibility", ["public", "private"] as const).pipe(
-    withParameterDescription("Visibility to set"),
+    Param.withDescription("Visibility to set"),
   ),
 } as const;
 const setCommand = Command.make("set", setConfig, ({ fqn, visibility, registry }) =>

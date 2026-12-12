@@ -24,7 +24,6 @@ const refPublishVerbose = publishFrame(
 );
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-publish--verbose",
   doc: refPublishVerbose,
 });

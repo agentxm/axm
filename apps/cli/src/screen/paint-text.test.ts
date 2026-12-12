@@ -1,36 +1,34 @@
+import * as textFormat from "./paint-text.js";
 import { describe, expect, it } from "vitest";
 
-import type { Doc } from "./doc.js";
+import type { Lines } from "./doc.js";
 import { paintText, type PaintStyle } from "./paint-text.js";
 
-const plain = (doc: Doc, width: PaintStyle["width"]) => paintText(doc, { width, colors: false });
+const plain = (doc: Lines, width: PaintStyle["width"]) => paintText(doc, { width, colors: false });
 
 describe("paintText", () => {
   describe("vertical spacing", () => {
     it("sets sibling sections apart and keeps each group's lines together", () => {
-      const groups: Doc = [
-        {
-          _tag: "section",
+      const groups: Lines = [
+        textFormat.section({
           title: "USAGE",
-          children: [{ _tag: "paragraph", text: "axm install <source>" }],
-        },
-        {
-          _tag: "section",
+          children: [textFormat.paragraph({ text: "axm install <source>" })],
+        }),
+        textFormat.section({
           title: "EXAMPLES",
           children: [
-            {
-              _tag: "section",
+            textFormat.section({
               children: [
-                { _tag: "paragraph", tone: "dim", text: "# Install a skill" },
-                { _tag: "paragraph", text: "axm install @acme/skills/review" },
+                textFormat.paragraph({ tone: "dim", text: "# Install a skill" }),
+                textFormat.paragraph({ text: "axm install @acme/skills/review" }),
               ],
-            },
-            {
-              _tag: "section",
-              children: [{ _tag: "paragraph", text: "axm install --all github:acme/x" }],
-            },
+            }),
+            textFormat.blank,
+            textFormat.section({
+              children: [textFormat.paragraph({ text: "axm install --all github:acme/x" })],
+            }),
           ],
-        },
+        }),
       ];
       expect(plain(groups, 80)).toEqual([
         "USAGE",
@@ -45,11 +43,11 @@ describe("paintText", () => {
     });
 
     it("sets an inset value apart from its prose and the guidance's Next apart too", () => {
-      const guidance: Doc = [
-        { _tag: "paragraph", text: "Open this link:" },
-        { _tag: "paragraph", inset: true, text: "https://agentxm.ai/device" },
-        { _tag: "paragraph", text: "Check the code." },
-        { _tag: "next", actions: [{ description: "Resume", cmd: "axm login" }] },
+      const guidance: Lines = [
+        textFormat.paragraph({ text: "Open this link:" }),
+        textFormat.paragraph({ inset: true, text: "https://agentxm.ai/device" }),
+        textFormat.paragraph({ text: "Check the code." }),
+        textFormat.next({ actions: [{ description: "Resume", cmd: "axm login" }] }),
       ];
       expect(plain(guidance, 80)).toEqual([
         "Open this link:",
@@ -64,28 +62,26 @@ describe("paintText", () => {
     });
 
     it("sets apart whatever a view puts after Next", () => {
-      const trailing: Doc = [
-        { _tag: "next", actions: [{ description: "Inspect", cmd: "axm list" }] },
-        { _tag: "summary", parts: [{ text: "1 changed" }] },
+      const trailing: Lines = [
+        textFormat.next({ actions: [{ description: "Inspect", cmd: "axm list" }] }),
+        textFormat.summary({ parts: [{ text: "1 changed" }] }),
       ];
       expect(plain(trailing, 80)).toEqual(["Next", "     axm list   Inspect", "", "1 changed"]);
     });
 
     it("sets a titled section apart in a result but keeps an untitled one with its prose", () => {
-      const result: Doc = [
-        {
-          _tag: "table",
+      const result: Lines = [
+        textFormat.table({
           columns: [{ header: "Name" }],
           rows: [{ cells: ["alpha"] }],
-        },
-        { _tag: "summary", parts: [{ text: "1 member" }] },
-        {
-          _tag: "section",
+        }),
+        textFormat.summary({ parts: [{ text: "1 member" }] }),
+        textFormat.section({
           title: "Details",
-          children: [{ _tag: "paragraph", text: "Published 12 Sep" }],
-        },
-        { _tag: "paragraph", text: "Signed by @acme" },
-        { _tag: "section", children: [{ _tag: "paragraph", text: "Key 4F2A" }] },
+          children: [textFormat.paragraph({ text: "Published 12 Sep" })],
+        }),
+        textFormat.paragraph({ text: "Signed by @acme" }),
+        textFormat.section({ children: [textFormat.paragraph({ text: "Key 4F2A" })] }),
       ];
       expect(plain(result, 80)).toEqual([
         "     Name",
@@ -100,13 +96,14 @@ describe("paintText", () => {
       ]);
     });
 
-    it("keeps an empty state's prose and Next together", () => {
-      const empty: Doc = [
-        { _tag: "paragraph", text: "No extensions installed in this project." },
-        { _tag: "next", actions: [{ description: "Find extensions", cmd: "axm discover" }] },
+    it("separates guidance from an empty result", () => {
+      const empty: Lines = [
+        textFormat.paragraph({ text: "No extensions installed in this project." }),
+        textFormat.next({ actions: [{ description: "Find extensions", cmd: "axm discover" }] }),
       ];
       expect(plain(empty, 80)).toEqual([
         "No extensions installed in this project.",
+        "",
         "Next",
         "     axm discover   Find extensions",
       ]);
@@ -115,11 +112,10 @@ describe("paintText", () => {
 
   it("gives a next command a line of its own rather than cut it", () => {
     const command = "axm install @acme-enterprise/skills/soc2-evidence-review --yes";
-    const doc: Doc = [
-      {
-        _tag: "next",
+    const doc: Lines = [
+      textFormat.next({
         actions: [{ description: "Install the reviewed extension", cmd: command }],
-      },
+      }),
     ];
     expect(plain(doc, 60).map((line) => line.trim())).toContain(command);
   });

@@ -273,9 +273,9 @@ describe("A non-success result names a fitting recovery", () => {
     ]);
   });
 
-  it("keeps the inventory suggestion where every unit settled as planned", () => {
+  it("omits routine inventory advice when every unit settled as planned", () => {
     const resolution = resolutionOf([committedUnit("spot-spew")]);
     expect(unsettledUnits(resolution)).toEqual([]);
-    expect(nextLines(resolution, [INVENTORY]).join("\n")).toContain("axm list");
+    expect(nextLines(resolution, [INVENTORY]).join("\n")).not.toContain("axm list");
   });
 });

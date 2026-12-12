@@ -3,7 +3,7 @@ import {
   type VisibilityMutationResult,
 } from "@agentxm/registry-protocol/unstable/publish";
 
-import { conditionDoc, recordDoc, type Doc } from "../../screen/index.js";
+import { conditionDoc, recordDoc, type Lines } from "../../screen/index.js";
 
 /** How the visibility a workspace intends compares with what the Registry shows. */
 const comparisonPhrase = (
@@ -22,7 +22,9 @@ const comparisonPhrase = (
 };
 
 /** Where an extension's visibility stands: what was intended, what is, and what needs attention. */
-export const visibilityEvaluationDoc = (evaluation: typeof VisibilityEvaluationSchema.Type): Doc =>
+export const visibilityEvaluationDoc = (
+  evaluation: typeof VisibilityEvaluationSchema.Type,
+): Lines =>
   recordDoc({
     tone: "neutral",
     verdict: evaluation.target,
@@ -43,7 +45,7 @@ export const visibilityEvaluationDoc = (evaluation: typeof VisibilityEvaluationS
   });
 
 /** A visibility change the Registry settled, with the revision it settled at. */
-export const visibilityChangeDoc = (result: VisibilityMutationResult): Doc =>
+export const visibilityChangeDoc = (result: VisibilityMutationResult): Lines =>
   recordDoc({
     tone: "ok",
     verdict:

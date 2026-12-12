@@ -1,8 +1,9 @@
+import * as textFormat from "./paint-text.js";
 import { describe, expect, it } from "vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { plain, type Doc, type TableColumn, type TableRow } from "./doc.js";
+import { plain, type Lines, type TableColumn, type TableRow } from "./doc.js";
 import { paintText } from "./paint-text.js";
 
 export const specification = defineSpecification({
@@ -25,11 +26,11 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-const tableOf = (columns: ReadonlyArray<TableColumn>, rows: ReadonlyArray<TableRow>): Doc => [
-  { _tag: "table", columns, rows },
+const tableOf = (columns: ReadonlyArray<TableColumn>, rows: ReadonlyArray<TableRow>): Lines => [
+  textFormat.table({ columns, rows }),
 ];
 
-const paint = (doc: Doc, width: number): ReadonlyArray<string> =>
+const paint = (doc: Lines, width: number): ReadonlyArray<string> =>
   paintText(doc, { width, colors: false });
 
 const INVENTORY = tableOf(

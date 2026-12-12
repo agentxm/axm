@@ -55,7 +55,7 @@ describe("Usage error rendering", () => {
           expect(result.stderr).toContain(`axm ${command.join(" ")}`);
           expect(result.stderr.indexOf("USAGE")).toBeLessThan(result.stderr.indexOf("Usage error"));
           expect((result.stdout + result.stderr).match(/Usage error/gu)).toHaveLength(1);
-          expect(result.stderr).toMatch(/usage [·-] exit 2/u);
+          expect(result.stderr).toContain("usage, exit 2");
         }
       } finally {
         fixture.cleanup();

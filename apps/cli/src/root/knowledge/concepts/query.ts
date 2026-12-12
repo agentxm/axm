@@ -1,11 +1,7 @@
-import {
-  withParameterDefault,
-  withParameterDescription,
-  withParameterRange,
-} from "../../../cli-parameters.js";
+import { withParameterRange } from "../../../cli-parameters.js";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 
 import {
   KnowledgeConceptQueryPageSchema,
@@ -95,9 +91,9 @@ export const handleKnowledgeConceptQuery = Effect.fnUntraced(function* (
 });
 
 const optionalString = (name: string, description: string) =>
-  Flag.String(name).pipe(withParameterDescription(description), Flag.optional);
+  Flag.String(name).pipe(Param.withDescription(description), Flag.optional);
 const repeatedString = (name: string, description: string) =>
-  Flag.String(name).pipe(withParameterDescription(description), Flag.atLeast(0));
+  Flag.String(name).pipe(Param.withDescription(description), Flag.atLeast(0));
 const boundedInteger = (
   name: string,
   description: string,
@@ -106,15 +102,15 @@ const boundedInteger = (
   defaultValue: number,
 ) =>
   Flag.Int(name).pipe(
-    withParameterDescription(description),
+    Param.withDescription(description),
     withParameterRange(min, max),
-    withParameterDefault(defaultValue),
+    Param.withDefault(defaultValue),
     Flag.map(Option.some),
   );
 
 const queryConfig = {
   expression: Argument.String("expression").pipe(
-    withParameterDescription(
+    Param.withDescription(
       'Terms to find; "phrase" for contiguous tokens, literal:"text" for exact punctuation',
     ),
     Argument.optional,
@@ -135,7 +131,7 @@ const queryConfig = {
     "Require an exact Knowledge bundle FQN, as --metadata bundle=FQN",
   ),
   kind: Flag.Literals("kind", ["concept", "index", "log"] as const).pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Document kind, as --metadata kind=KIND; unset returns concept documents only",
     ),
     Flag.optional,

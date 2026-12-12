@@ -11,7 +11,7 @@ import {
   selectedRegistry,
   TokenPermissionsSchema,
 } from "@agentxm/registry-access/authentication";
-import { emitResult, rawDoc } from "../../screen/index.js";
+import { emitResult } from "../../screen/index.js";
 import { observeUnit } from "@agentxm/workspace-kernel/operations";
 import { withLiveOperation } from "../../operation-lifecycle.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
@@ -55,27 +55,25 @@ export const handleWhoami = Effect.fn("AuthWhoami.handle")(
               `Can do  ${describeTokenPermissions(identity.permissions)}`,
               `Extensions  ${restrictions === null ? "unrestricted" : restrictions.length === 0 ? "none" : restrictions.join(", ")}`,
             ];
-      return rawDoc(
-        [
-          `Authenticated as ${identity.user}`,
-          `Registry  ${identity.registry}`,
-          `Credential  ${identity.credentialType}`,
-          // A workload token acts for its owner under a trusted publisher's
-          // permissions; which publisher is what a CI log reader needs.
-          ...(identity.trustedPublisher === null
-            ? []
-            : [`Trusted publisher  ${identity.trustedPublisher.name}`]),
-          ...limits,
-          // Only a CLI session has an approving sign-in, and how recently that
-          // person authenticated is what stands behind this session's
-          // authority.
-          ...(identity.approvedAt === null
-            ? []
-            : [`Approved  ${DateTime.formatIso(identity.approvedAt)}`]),
-          `Expires  ${identity.expiresAt === null ? "unavailable" : DateTime.formatIso(identity.expiresAt)}`,
-          "",
-        ].join("\n"),
-      );
+      return [
+        `Authenticated as ${identity.user}`,
+        `Registry  ${identity.registry}`,
+        `Credential  ${identity.credentialType}`,
+        // A workload token acts for its owner under a trusted publisher's
+        // permissions; which publisher is what a CI log reader needs.
+        ...(identity.trustedPublisher === null
+          ? []
+          : [`Trusted publisher  ${identity.trustedPublisher.name}`]),
+        ...limits,
+        // Only a CLI session has an approving sign-in, and how recently that
+        // person authenticated is what stands behind this session's
+        // authority.
+        ...(identity.approvedAt === null
+          ? []
+          : [`Approved  ${DateTime.formatIso(identity.approvedAt)}`]),
+        `Expires  ${identity.expiresAt === null ? "unavailable" : DateTime.formatIso(identity.expiresAt)}`,
+        "",
+      ].join("\n");
     });
   },
   Effect.mapError(coerceAuthFailure),

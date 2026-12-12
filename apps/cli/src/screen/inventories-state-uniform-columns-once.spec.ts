@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { plain, type Doc } from "./doc.js";
+import type { Lines } from "./doc.js";
+import { paintText } from "./paint-text.js";
 import { inventoryDoc, type ViewColumn } from "./view.js";
 
 export const specification = defineSpecification({
@@ -39,7 +40,7 @@ const COLUMNS: ReadonlyArray<ViewColumn<Row>> = [
   },
 ];
 
-const inventory = (rows: ReadonlyArray<Row>): Doc =>
+const inventory = (rows: ReadonlyArray<Row>): Lines =>
   inventoryDoc({
     rows,
     columns: COLUMNS,
@@ -48,15 +49,17 @@ const inventory = (rows: ReadonlyArray<Row>): Doc =>
     empty: { statement: "No skills" },
   });
 
-const tableHeaders = (doc: Doc): ReadonlyArray<string> =>
-  doc.flatMap((node) =>
-    node._tag === "table" ? node.columns.map((column) => plain(column.header)) : [],
-  );
-
-const summaryParts = (doc: Doc): ReadonlyArray<string> =>
-  doc.flatMap((node) =>
-    node._tag === "summary" ? node.parts.map((part) => plain(part.text)) : [],
-  );
+const lines = (doc: Lines) => paintText(doc, { width: "unbounded", colors: false });
+const tableHeaders = (doc: Lines) =>
+  lines(doc)
+    .find((line) => line.includes("Name"))
+    ?.trim()
+    .split(/\s+/u);
+const summaryParts = (doc: Lines) =>
+  lines(doc)
+    .find((line) => line.includes("skills"))
+    ?.trim()
+    .split(", ");
 
 describe("Inventories state a shared value once", () => {
   it("moves a column every row shares into the summary, before what needs attention", () => {

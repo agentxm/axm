@@ -1,3 +1,13 @@
+import {
+  checkDelivery,
+  writeNote,
+  writeResult,
+  cliOutput,
+  Output,
+  errorEvent,
+  suggestionEvent,
+  type Lines,
+} from "../screen/index.js";
 import { collectSensitiveStrings, redactCredentialText } from "@agentxm/host-primitives";
 import { OutputWriteFailed } from "../screen/streams.js";
 import {
@@ -20,14 +30,6 @@ import { isWorkspaceFailure } from "../app-error/failure-catalog.js";
 import { failureToAppError, toAppError } from "../app-error/conversions.js";
 import type { OutputFormat } from "./output-mode.js";
 import { makeJsonErrorEnvelope, makeJsonErrorEnvelopeFromAppError } from "./json-envelope.js";
-import {
-  InteractiveScreen,
-  MachineScreen,
-  Screen,
-  errorEvent,
-  suggestionEvent,
-  type Doc,
-} from "../screen/index.js";
 
 const cliErrorMessage = (errors: ReadonlyArray<{ readonly message?: string }>): string =>
   errors.map((error) => error.message ?? String(error)).join("; ");
@@ -61,7 +63,7 @@ const cliUsageError = (error: CliError.CliError): AppError =>
 export interface ErrorClassification {
   readonly exitCode: number;
   readonly stderr?: ReadonlyArray<string>;
-  readonly stderrDoc?: Doc;
+  readonly stderrDoc?: Lines;
   readonly stdout?: string;
 }
 
@@ -88,7 +90,7 @@ export const renderAppErrorChannels = (
   },
 ): {
   readonly stderr: ReadonlyArray<string>;
-  readonly stderrDoc?: Doc;
+  readonly stderrDoc?: Lines;
   readonly stdout?: string;
 } => {
   if (format === "text") {
@@ -277,19 +279,19 @@ export const handleError = (
           }
       : classified;
   const output = Effect.gen(function* () {
-    const screen = yield* Screen;
+    const screen = yield* Output;
     if (stderrDoc !== undefined) {
-      yield* screen.note(stderrDoc);
+      yield* writeNote(screen, stderrDoc);
     } else {
       for (const line of stderr ?? []) {
-        yield* screen.note([{ _tag: "raw", content: line.endsWith("\n") ? line : `${line}\n` }]);
+        yield* writeNote(screen, line.endsWith("\n") ? line : `${line}\n`);
       }
     }
-    if (stdout !== undefined) yield* screen.result([{ _tag: "raw", content: stdout }]);
-    yield* screen.settle;
+    if (stdout !== undefined) yield* writeResult(screen, stdout);
+    yield* checkDelivery(screen);
   });
   return output.pipe(
-    Effect.provide(format === "json" ? MachineScreen() : InteractiveScreen()),
+    Effect.provide(cliOutput(format === "json")),
     Effect.catchTag("OutputWriteFailed", () => Effect.void),
     Effect.as(exitCode),
   );

@@ -1,6 +1,5 @@
-import { withParameterDescription } from "../../cli-parameters.js";
 import * as Effect from "effect/Effect";
-import { Argument, Command } from "effect/cli";
+import { Param, Argument, Command } from "effect/cli";
 
 import { MigrateDeprecated } from "@agentxm/workspace-features/lifecycle";
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
@@ -20,7 +19,7 @@ import { makePublicPositionalPlanInvocation } from "../shared/confirmation-recov
 
 const config = {
   fqn: Argument.String("extension").pipe(
-    withParameterDescription("Installed deprecated registry extension FQN"),
+    Param.withDescription("Installed deprecated registry extension FQN"),
   ),
   scope: scopeFlag,
   preview: previewFlag,

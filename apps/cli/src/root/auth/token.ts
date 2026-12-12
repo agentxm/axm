@@ -1,13 +1,20 @@
+import * as textFormat from "../../screen/paint-text.js";
+import { Param, Argument, Command, Flag } from "effect/cli";
 import {
-  withParameterDefault,
-  withParameterDescription,
-  withParameterRange,
-} from "../../cli-parameters.js";
+  canPrompt,
+  outputFacts,
+  writeCredential,
+  emitResult,
+  Output,
+  count,
+  inventoryDoc,
+  type ViewColumn,
+} from "../../screen/index.js";
+import { withParameterRange } from "../../cli-parameters.js";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Argument, Command, Flag } from "effect/cli";
 
 import {
   currentToken,
@@ -20,7 +27,7 @@ import {
 } from "@agentxm/registry-access/authentication";
 import { jsonFlag, registryFlag } from "../../cli-flags/index.js";
 import { DateTimeUtcSchema } from "@agentxm/extension-model/unstable/date-time";
-import { emitResult, Screen, count, inventoryDoc, type ViewColumn } from "../../screen/index.js";
+
 import { type SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { publicRecoveryValue, recoveryOption } from "@agentxm/workspace-kernel/operations";
@@ -89,18 +96,16 @@ export interface TokenHandlerArgs {
 }
 
 const plainFlag = Flag.Boolean("plain").pipe(
-  withParameterDescription(
-    "Write only the secret to stdout; required when stdout is not a terminal",
-  ),
-  withParameterDefault(false),
+  Param.withDescription("Write only the secret to stdout; required when stdout is not a terminal"),
+  Param.withDefault(false),
 );
 
 const resolveCredentialOutput = (requested: boolean | undefined) =>
   Effect.gen(function* () {
-    const screen = yield* Screen;
-    const facts = yield* screen.facts;
+    const screen = yield* Output;
+    const facts = yield* outputFacts(screen);
     const json = Option.getOrElse(yield* jsonFlag, () => false);
-    const nonInteractive = !(yield* screen.canAsk);
+    const nonInteractive = !(yield* canPrompt(screen));
 
     if (json) {
       return yield* makeAppError({
@@ -123,10 +128,10 @@ export const handleToken = Effect.fn("AuthToken.handle")(
   function* (args: TokenHandlerArgs) {
     yield* resolveCredentialOutput(args.plain);
     const registry = yield* selectedRegistry("Showing a token");
-    const screen = yield* Screen;
+    const screen = yield* Output;
 
     const token = yield* currentToken(registry);
-    yield* screen.credential(token + "\n");
+    yield* writeCredential(screen, token + "\n");
   },
   Effect.catchTag("CredentialDeliveryFailed", (error) =>
     Effect.fail(
@@ -202,7 +207,7 @@ export const handleListTokens = Effect.fn("AuthTokenList.handle")(
             summary: [count(rows.length, "token")],
             empty: { statement: "No tokens found" },
           }),
-          ...(continuation.length === 0 ? [] : [{ _tag: "next", actions: continuation } as const]),
+          ...(continuation.length === 0 ? [] : [textFormat.next({ actions: continuation })]),
         ];
       },
     );
@@ -223,12 +228,11 @@ const handleRevokeToken = Effect.fn("AuthTokenRevoke.handle")(
       { result: { status: "revoked", tokenId } },
       RevokeTokenDocumentSchema,
       () => [
-        {
-          _tag: "headline",
+        textFormat.headline({
           tone: "ok",
           text: `Revoked token ${tokenId}. It is refused on its next request.`,
-        },
-        { _tag: "next", actions: RevokeTokenSuggestions },
+        }),
+        textFormat.next({ actions: RevokeTokenSuggestions }),
       ],
       {
         suggestions: RevokeTokenSuggestions,
@@ -246,11 +250,11 @@ const listTokenConfig = {
   registry: registryFlag,
   limit: Flag.Int("limit").pipe(
     withParameterRange(1, 100),
-    withParameterDefault(50),
-    withParameterDescription("Tokens per page"),
+    Param.withDefault(50),
+    Param.withDescription("Tokens per page"),
   ),
   cursor: Flag.String("cursor").pipe(
-    withParameterDescription("Continue from the cursor returned by the previous page"),
+    Param.withDescription("Continue from the cursor returned by the previous page"),
     Flag.optional,
   ),
 } as const;
@@ -271,7 +275,7 @@ const listTokenCommand = Command.make("list", listTokenConfig, ({ registry, limi
 
 const revokeTokenConfig = {
   registry: registryFlag,
-  id: Argument.String("id").pipe(withParameterDescription("Token ID to revoke")),
+  id: Argument.String("id").pipe(Param.withDescription("Token ID to revoke")),
 } as const;
 
 const revokeTokenCommand = Command.make("revoke", revokeTokenConfig, ({ id, registry }) =>

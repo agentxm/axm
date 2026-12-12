@@ -1,9 +1,8 @@
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
 /** Root and per-type install commands over one shared grammar. */
 
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 
 import {
   installableExtensionTypes,
@@ -44,26 +43,26 @@ import {
 import type { FirstInstall } from "../shared/install-command.js";
 
 const sourceArgument = () =>
-  Argument.String("source").pipe(withParameterDescription("Registry FQN, Git locator, or path"));
+  Argument.String("source").pipe(Param.withDescription("Registry FQN, Git locator, or path"));
 
 const selectorFlag = (type: InstallableExtensionType) => {
   const { selectorFlag, noun } = extensionTypePresentation(type);
   return Flag.String(selectorFlag).pipe(
-    withParameterDescription(`Select ${noun.article} ${noun.singular} by name or glob`),
+    Param.withDescription(`Select ${noun.article} ${noun.singular} by name or glob`),
     Flag.atLeast(0),
   );
 };
 
 const allFlag = Flag.Boolean("all").pipe(
-  withParameterDescription("Select everything the source offers"),
-  withParameterDefault(false),
+  Param.withDescription("Select everything the source offers"),
+  Param.withDefault(false),
 );
 
 const commonConfig = () => ({
   source: sourceArgument(),
   scope: scopeFlag,
   agent: agentFlag.pipe(
-    withParameterDescription("Configure an agent on first install; repeat for each agent"),
+    Param.withDescription("Configure an agent on first install; repeat for each agent"),
   ),
   all: allFlag,
   preview: previewCapabilityFlag(),
@@ -73,25 +72,25 @@ const commonConfig = () => ({
 
 const mcpConfig = {
   bind: Flag.String("bind").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Bind one input as INPUT_ID=VALUE; repeating an INPUT_ID appends in order",
     ),
     Flag.atLeast(0),
   ),
   bindEnv: Flag.String("bind-env").pipe(
-    withParameterDescription("Bind selected INPUT_ID=ENV_NAME without reading the environment"),
+    Param.withDescription("Bind selected INPUT_ID=ENV_NAME without reading the environment"),
     Flag.atLeast(0),
   ),
   distribution: Flag.String("distribution").pipe(
-    withParameterDescription("Distribution ID to select when the manifest offers several"),
+    Param.withDescription("Distribution ID to select when the manifest offers several"),
     Flag.optional,
   ),
   nativeOauth: Flag.Boolean("native-oauth").pipe(
-    withParameterDescription("Use the native MCP host's OAuth; excludes an Authorization header"),
-    withParameterDefault(false),
+    Param.withDescription("Use the native MCP host's OAuth; excludes an Authorization header"),
+    Param.withDefault(false),
   ),
   as: Flag.String("as").pipe(
-    withParameterDescription("Install one MCP server using this local name"),
+    Param.withDescription("Install one MCP server using this local name"),
     Flag.optional,
   ),
 };
@@ -270,10 +269,8 @@ const makePerTypeInstallCommand = (type: InstallableExtensionType) => {
     case "skill": {
       const config = typedConfig(type, {
         bundled: Flag.Boolean("bundled").pipe(
-          withParameterDescription(
-            "Install the embedded official AXM skill without registry access",
-          ),
-          withParameterDefault(false),
+          Param.withDescription("Install the embedded official AXM skill without registry access"),
+          Param.withDefault(false),
         ),
       });
       return finishCommand(
@@ -287,7 +284,7 @@ const makePerTypeInstallCommand = (type: InstallableExtensionType) => {
       const config = typedConfig(type, {
         configuration: Flag.String("configuration").pipe(
           Flag.optional,
-          withParameterDescription(
+          Param.withDescription(
             "Consumer values as a JSON object; {env: NAME} references a secret",
           ),
         ),

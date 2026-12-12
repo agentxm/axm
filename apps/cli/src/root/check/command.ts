@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Command, Flag } from "effect/cli";
+import { Param, Command, Flag } from "effect/cli";
 import {
   installableExtensionTypes,
   type InstallableExtensionType,
@@ -13,7 +13,7 @@ import {
 } from "@agentxm/workspace-features/inspection";
 import { resolveUserHome } from "@agentxm/workspace-kernel/workspace-state";
 import { makeAppError } from "../../app-error/index.js";
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
+
 import { processOutcome, withArgvTracking } from "../../cli-runtime/index.js";
 import { inspectionFailureToAppError } from "../../feature-errors.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
@@ -49,19 +49,19 @@ export const makeLocalCheckCommand = (type?: InstallableExtensionType) => {
   const config = {
     ...localShowConfig,
     checks: Flag.String("checks").pipe(
-      withParameterDescription(
+      Param.withDescription(
         "Comma-separated assessments: compatibility,ownership,lint,convergence; default: all",
       ),
       Flag.optional,
     ),
     strict: Flag.Boolean("strict").pipe(
-      withParameterDescription("Fail the assessment on applicable warnings"),
-      withParameterDefault(false),
+      Param.withDescription("Fail the assessment on applicable warnings"),
+      Param.withDefault(false),
     ),
     ...(type === undefined
       ? {
           type: Flag.Literals("type", [...installableExtensionTypes]).pipe(
-            withParameterDescription("Restrict local candidates to this extension type"),
+            Param.withDescription("Restrict local candidates to this extension type"),
             Flag.atLeast(0),
           ),
         }

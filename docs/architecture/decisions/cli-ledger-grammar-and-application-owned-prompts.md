@@ -1,7 +1,7 @@
 ---
 type: Decision
 status: stable
-description: Shared document grammar and application-owned interactions accumulate a stable transcript while one active region owns terminal updates.
+description: Effect CLI owns prompts and help. Static progress and width-aware result lines preserve scrollback. The amendment supersedes the original application-owned interaction model.
 depends-on:
   - ./cli-output-view-model-and-terminal-ownership.md
   - ./cli-live-event-contract.md
@@ -10,6 +10,30 @@ depends-on:
 ---
 
 # CLI ledger grammar and application-owned prompts
+
+## Amendment, December 2026
+
+Use Effect CLI for command descriptions, help layout, terminal capabilities,
+display width and prompts. Use Effect Stdio and Terminal for output and input.
+Print progress as ordinary lines. Use the feature's typed result for a lazy
+human view or a schema-backed machine document.
+
+This change supersedes the custom document tree, Screen service, live frame
+and question reducers described below. They duplicated work the installed
+Effect release now handles. AXM retains its own result layouts, per-stream
+policy, acknowledged delivery, approval decisions and external waits. These
+concerns follow from the command and delivery contracts.
+
+For approvals, print the risks before a native confirmation. The safe default
+is decline. Detailed preview remains available before acting. Native selection
+and validation replace custom keys and menus. This gives up interactive
+filtering in multi-selects and an in-question details key. A future terminal
+UI would need a concrete interaction that ordinary prompts cannot express,
+along with evidence for scrollback, cancellation and stream separation.
+
+[Terminal design](../commands/terminal-design.md) and
+[Interaction](../commands/interaction.md) describe the current behavior.
+The original decision follows for context.
 
 ## Context and forces
 
@@ -148,12 +172,3 @@ The executable specification `cli/output-preserves-committed-history`
 supersedes `cli/live-progress-retains-settled-units`. Channel, machine,
 credential, review, failure, and recovery obligations retain their own
 specification authorities.
-
-## Supersession and reconsideration
-
-Reconsider application-owned prompts if a required interaction cannot be
-expressed as a reducer and a `Doc` view, or if key decoding cannot be made
-reliable on a supported terminal. Reconsider Ink under the clause of the view
-model decision, with this record's evidence as the baseline. Any superseding
-decision must keep machine output independent of the human document and must
-keep features free of terminal wording.

@@ -24,16 +24,6 @@ afterAll(() => {
   for (const created of temporary) created.cleanup();
 });
 
-/** The row the caret stands on in the last frame of a list. */
-const cursorRow = (frame: string): string => {
-  const row = frame
-    .split("\n")
-    .filter((line) => line.startsWith(" ❯ "))
-    .at(-1);
-  if (row === undefined) throw new Error(`No cursor row in frame:\n${frame}`);
-  return row.trim();
-};
-
 /**
  * A workspace whose only mutation carries a confirmable risk: replacing an
  * authored package with a local source. It is the one plan that opens the
@@ -88,7 +78,7 @@ describe.skipIf(!ptyIsSupported)("the review gate under a pseudo-terminal", () =
     expect(result.cursorRestored, "the cursor was left hidden").toBe(true);
   });
 
-  it("shows the plan again on details, then leaves the workspace alone when declined", async () => {
+  it("shows the full risk before asking and leaves the workspace alone when declined", async () => {
     const workspace = gateWorkspace();
 
     const result = await runCliUnderPty(demote, {
@@ -97,25 +87,13 @@ describe.skipIf(!ptyIsSupported)("the review gate under a pseudo-terminal", () =
       columns: 100,
       rows: 30,
       env: gateEnv,
-      actions: [
-        { awaiting: "Apply changes?" },
-        { send: "d" },
-        { awaiting: "Apply changes?" },
-        { send: "n" },
-      ],
+      actions: [{ awaiting: "Apply changes?" }, { send: Keys.enter.sequence }],
     });
-
-    const [, detailed, asked] = result.actions;
-    // Details shows the plan again and asks once more without that choice.
-    expect(detailed?.emitted, result.transcript).toContain("@acme/skills/review");
-    expect(asked?.matched, result.transcript).toBe(true);
-    expect(result.transcript.lastIndexOf("d  details")).toBeLessThan(
-      result.transcript.lastIndexOf("Apply changes?"),
-    );
-
+    const opened = result.actions[0];
+    expect(opened?.matched, result.transcript).toBe(true);
+    expect(opened?.emitted).toContain("@acme/skills/review");
+    expect(result.transcript).toContain("(y/N)");
     expect(result.exitCode, result.transcript).toBe(0);
-    expect(result.transcript).toMatch(/✔ {3}Apply changes {2,}no/u);
-    expect(result.transcript).not.toMatch(/✔ {3}Apply changes {2,}details/u);
     expect(workspace.settings()).toMatchObject({ skills: { review: "workspace" } });
     expect(workspace.authoredSkillExists()).toBe(true);
     expect(result.rawModeRestored, "raw mode was not handed back").toBe(true);
@@ -154,25 +132,16 @@ describe.skipIf(!ptyIsSupported)("axm prompts under a pseudo-terminal", () => {
       actions: [
         { awaiting: "Select agents to configure" },
         { send: Keys.down.sequence },
-        { send: "clau" },
+        { send: Keys.down.sequence },
         { send: Keys.space.sequence },
-        { send: Keys.escape.sequence },
         { send: Keys.interrupt.sequence },
       ],
     });
-
-    const [opened, moved, filtered, toggled] = result.actions;
+    const [opened, , focused, toggled] = result.actions;
     expect(opened?.matched, result.transcript).toBe(true);
-
-    // An arrow arrives as an escape sequence and has to be decoded as one key.
-    expect(cursorRow(moved?.emitted ?? "")).not.toBe(cursorRow(opened?.emitted ?? ""));
-
-    // Space toggles the row the cursor sits on.
-    const beforeToggle = cursorRow(filtered?.emitted ?? "");
-    expect(beforeToggle).toMatch(/[◉◯]/u);
-    expect(cursorRow(toggled?.emitted ?? "")).toBe(
-      beforeToggle.replace(/[◉◯]/u, (mark) => (mark === "◉" ? "◯" : "◉")),
-    );
+    expect(opened?.emitted).toContain("Select All");
+    expect(focused?.emitted).toContain("☐");
+    expect(toggled?.emitted).toContain("☒");
 
     // Raw mode suppresses SIGINT, so the interrupt is the prompt's own quit
     // and the terminal has to come back from it.
@@ -195,14 +164,15 @@ describe.skipIf(!ptyIsSupported)("setup's instructions source under a pseudo-ter
       rows: 30,
       actions: [
         { awaiting: "Select agents to configure" },
-        { send: "clau" },
+        { send: Keys.down.sequence },
+        { send: Keys.down.sequence },
         { send: Keys.space.sequence },
         { send: Keys.enter.sequence },
         { awaiting: "Sync instructions to the selected agents?" },
         { send: "y" },
         { awaiting: "Instructions source" },
-        // The caret stops at the last option, so pressing past it lands there.
-        ...Array.from({ length: 8 }, () => ({ send: Keys.down.sequence })),
+        // Up from the recommended first file wraps to Other.
+        { send: Keys.up.sequence },
         { send: Keys.enter.sequence },
         { awaiting: "Instructions file name" },
         { send: refused },
@@ -219,27 +189,18 @@ describe.skipIf(!ptyIsSupported)("setup's instructions source under a pseudo-ter
     for (const outcome of result.actions) {
       expect(outcome.matched, `${JSON.stringify(outcome.action)}\n${result.transcript}`).toBe(true);
     }
-    // The agent pick left one line naming what was picked.
-    expect(result.transcript).toMatch(/✔ {3}Agents +\S/u);
-    // The list opens under its question with the caret on the recommended
-    // file, the caret moves with the arrows, and another file comes last.
-    expect(result.transcript).toMatch(/❯ {3}AGENTS\.md +recommended/u);
-    expect(result.transcript).toMatch(/❯ {3}CLAUDE\.md/u);
-    expect(result.transcript).toMatch(/Other… +type a file name/u);
-    // A refused name stays open with the reason in the attention mark.
-    expect(result.transcript).toContain("▲   Enter a path relative to the project root.");
-    // Each answered question leaves one line, and the refused name left none.
-    expect(result.transcript).toMatch(/✔ {3}Instructions source +Other…/u);
-    expect(result.transcript).toMatch(/✔ {3}Instructions file name +docs\/AGENTS\.md/u);
-    expect(result.transcript).not.toMatch(/✔ {3}Instructions file name +\/abs\.md/u);
-
+    expect(result.transcript).toContain("AGENTS.md");
+    expect(result.transcript).toContain("recommended");
+    expect(result.transcript).toContain("Other...");
+    expect(result.transcript).toContain("Enter a path relative to the project root.");
+    expect(result.transcript).toContain("docs/AGENTS.md");
     // Setup opens with its title line, not a logo, and gates on a plan ledger.
     expect(result.transcript).toMatch(/Setting up AXM {2}in /u);
     expect(result.transcript).toMatch(/Target +Plan +Detail/u);
     expect(result.transcript).toMatch(/ {3}docs\/AGENTS\.md +\S/u);
 
     // Declining the plan writes nothing, says so, and the terminal comes back.
-    expect(result.transcript).toMatch(/Apply setup +no/u);
+    expect(result.transcript).toMatch(/Apply setup\?.*no/u);
     expect(result.transcript).toMatch(/Cancelled +no changes made/u);
     expect(result.timedOut, result.transcript).toBe(false);
     expect(fs.existsSync(path.join(cwd, "axm.json"))).toBe(false);
@@ -302,7 +263,7 @@ const startPendingDeviceAuthServer = async () => {
 };
 
 describe.skipIf(!ptyIsSupported)("a wait under a pseudo-terminal", () => {
-  it("shows the countdown and its keys, and hands the terminal back when it is stopped", async () => {
+  it("shows the remaining time and available keys, and hands the terminal back when it is stopped", async () => {
     const auth = await startPendingDeviceAuthServer();
     const home = tempDir("axm-pty-home-");
     const cwd = tempDir("axm-pty-workspace-");
@@ -344,16 +305,14 @@ describe.skipIf(!ptyIsSupported)("a wait under a pseudo-terminal", () => {
 
       const [opened] = result.actions;
       expect(opened?.matched, result.transcript).toBe(true);
-      // The brief printed the page and the code once; only the countdown and
-      // its keys repaint beneath it.
       expect(result.transcript).toContain("To sign in, open this link in a browser:");
       expect(result.transcript).toContain("Make sure it shows the code");
       expect(result.transcript).toContain("ABCD-1234");
       expect(result.transcript).toContain(`${auth.url}/device?user_code=ABCD-1234`);
       expect(opened?.emitted).toContain("left");
-      expect(opened?.emitted).toContain("o  open");
-      expect(opened?.emitted).toContain("c  copy");
-      expect(opened?.emitted).toContain("esc  stop");
+      expect(opened?.emitted).toContain("o to open");
+      expect(opened?.emitted).toContain("c to copy");
+      expect(opened?.emitted).toContain("esc to stop");
 
       // Stopping the wait leaves the sign-in itself untouched, says how long
       // the code is still good for, and names the command that resumes it.

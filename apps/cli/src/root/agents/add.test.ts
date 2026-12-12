@@ -1,4 +1,4 @@
-import { messages } from "../../test-support/test-screen.js";
+import { rendered } from "../../test-support/test-screen.js";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -190,9 +190,7 @@ describe("agents add.handler", () => {
 
         expect(readConfiguredAgents(homeDir)).toEqual([]);
         // The notice proves detection saw the retired agent and declined it.
-        expect(messages(rendererState)).toContainEqual(
-          expect.objectContaining({ _tag: "warn", message: expect.stringContaining("codemaker") }),
-        );
+        expect(rendered(rendererState)).toContain("codemaker");
       }),
     );
   });

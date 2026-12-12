@@ -771,7 +771,7 @@ export const buildInstallOperation = <
     : ({
         ...base,
         readiness: "warn",
-        warnMessage: lifecycleWarnings.join("; "),
+        warnings: lifecycleWarnings,
       } satisfies PlannedJobStep<R | RecipeRequirements>);
 };
 
@@ -830,7 +830,7 @@ export const buildSettledInstallStep = (args: {
     : ({
         ...base,
         readiness: "warn",
-        warnMessage: lifecycleWarnings.join("; "),
+        warnings: lifecycleWarnings,
       } satisfies PlannedJobStep);
 };
 
@@ -1120,7 +1120,7 @@ export const buildMaterializeOperation = <
     label: args.label ?? toLabelWithCompanions(target, companionPkgs),
     ...(lifecycleWarnings.length === 0
       ? { readiness: "ready" as const }
-      : { readiness: "warn" as const, warnMessage: lifecycleWarnings.join("; ") }),
+      : { readiness: "warn" as const, warnings: lifecycleWarnings }),
     materialPaths: sourceMaterialPaths(args.ref),
     ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
     ...(args.ref.refType === "workspace" || args.force !== true

@@ -1,3 +1,14 @@
+// @effect-diagnostics unstableApiUsage:off — Stdio.layerTest records both channels independently.
+import * as Stdio from "effect/Stdio";
+import { outputSink } from "../screen/streams.js";
+import {
+  writeResult,
+  OutputWriteFailed,
+  ProgressEventSchema,
+  QuestionCancelled,
+  Output,
+  outputState,
+} from "../screen/index.js";
 /**
  * Requirement: system/reliability/telemetry-reports-terminal-failures-once.
  *
@@ -25,7 +36,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
+
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import type * as HttpClient from "effect/http/HttpClient";
 
@@ -41,14 +52,7 @@ import { makeAppError } from "../app-error/index.js";
 import { TestFlagsLayer } from "../cli-flags/index.js";
 import { ExecutionDirectory } from "../execution-directory.js";
 import { baseLayer, withWorkspace, makeArtifactHttpClientLayer } from "../runtime.js";
-import {
-  OutputStreams,
-  OutputWriteFailed,
-  ProgressEventSchema,
-  QuestionCancelled,
-  Screen,
-  ScreenMachine,
-} from "../screen/index.js";
+
 import { TelemetryErrorReport, type TelemetryFailurePhase } from "../telemetry/index.js";
 import { captureTelemetry, telemetryReporterLayer } from "../test-support/telemetry-harness.js";
 import { classifyError, withCliErrorHandling, withProcessTelemetry } from "./index.js";
@@ -138,27 +142,12 @@ const normalizeOperationIds = (output: ReadonlyArray<RecordedWrite>) => {
 const recordingStreams = (brokenStdout: boolean, reason: OutputWriteFailed["reason"] = "EPIPE") => {
   const log: Array<RecordedWrite> = [];
   const closedPipe = new OutputWriteFailed({ channel: "stdout", reason });
-  let stdoutFailed = false;
+
   const record = (channel: RecordedWrite["channel"]) => (content: string) =>
     Effect.sync(() => void log.push({ channel, content }));
-  const layer = Layer.succeed(OutputStreams, {
-    stdout: (content) =>
-      brokenStdout
-        ? Effect.sync(() => {
-            stdoutFailed = true;
-          }).pipe(Effect.andThen(Effect.fail(closedPipe)))
-        : record("stdout")(content),
-    stderr: record("stderr"),
-    credential: record("stdout"),
-    facts: Effect.succeed({
-      columns: 80,
-      rows: 24,
-      stdoutColumns: 80,
-      stdoutIsTTY: false,
-      stderrIsTTY: false,
-    }),
-    check: Effect.suspend(() => (stdoutFailed ? Effect.fail(closedPipe) : Effect.void)),
-    resize: Stream.empty,
+  const layer = Stdio.layerTest({
+    stdout: () => outputSink(brokenStdout ? () => Effect.fail(closedPipe) : record("stdout")),
+    stderr: () => outputSink(record("stderr")),
   });
   return { log, layer };
 };
@@ -166,7 +155,7 @@ const recordingStreams = (brokenStdout: boolean, reason: OutputWriteFailed["reas
 /** The machine-output screen, flags, and platform one invocation runs with. */
 const invocationLayer = (streams: ReturnType<typeof recordingStreams>) =>
   Layer.mergeAll(
-    Layer.provide(ScreenMachine(), streams.layer),
+    Layer.provide(outputState({ machine: true }), streams.layer),
     TestFlagsLayer({ json: true }),
     Layer.provideMerge(WorkspaceFileWriteLocksLive, NativePlatformTest),
   );
@@ -270,9 +259,7 @@ const notFound = makeAppError({
   detail: "No installed extension is named review.",
 });
 
-const writeResult = Screen.use((screen) =>
-  screen.result([{ _tag: "raw", content: '{"ok":true}\n' }]),
-);
+const writeSuccess = Output.use((screen) => writeResult(screen, '{"ok":true}\n'));
 
 const temporaryDirectory = Effect.acquireRelease(
   Effect.sync(() => fs.mkdtempSync(nodePath.join(os.tmpdir(), "axm-terminal-failure-"))),
@@ -297,7 +284,7 @@ const inProjectWorkspace = <A, R>(
 describe("Terminal failure reporting", () => {
   it.effect("a closed output consumer cancels with exit 141 and reports no error", () =>
     Effect.gen(function* () {
-      const invocation = withCliErrorHandling(writeResult, envelope);
+      const invocation = withCliErrorHandling(writeSuccess, envelope);
       expect(yield* reportsOf(invocation, { brokenStdout: true })).toEqual([]);
       const observed = yield* observe(invocation, { mode: "all", brokenStdout: true });
       expect(observed.result).toEqual({ _tag: "ProcessOutcome", exitCode: 141 });
@@ -432,7 +419,7 @@ describe("Terminal failure reporting", () => {
           fs.writeFileSync(nodePath.join(root, "axm.json"), "{ not settings\n");
 
           const reports = yield* reportsOf(
-            withCliErrorHandling(inProjectWorkspace(root, writeResult), envelope),
+            withCliErrorHandling(inProjectWorkspace(root, writeSuccess), envelope),
           );
 
           expectOneReport(reports, {
@@ -522,7 +509,7 @@ describe("Terminal failure reporting", () => {
     "an output %s failure preserves its reason and reports once",
     (reason) =>
       Effect.gen(function* () {
-        const reports = yield* reportsOf(withCliErrorHandling(writeResult, envelope), {
+        const reports = yield* reportsOf(withCliErrorHandling(writeSuccess, envelope), {
           brokenStdout: true,
           outputReason: reason,
         });
@@ -534,7 +521,7 @@ describe("Terminal failure reporting", () => {
           handled: true,
           command: "list",
         });
-        const observed = yield* observe(withCliErrorHandling(writeResult, envelope), {
+        const observed = yield* observe(withCliErrorHandling(writeSuccess, envelope), {
           mode: "all",
           brokenStdout: true,
           outputReason: reason,
@@ -608,13 +595,13 @@ describe("Terminal failure reporting", () => {
 
   it.effect("a successful invocation reports nothing", () =>
     Effect.gen(function* () {
-      expect(yield* reportsOf(withCliErrorHandling(writeResult, envelope))).toEqual([]);
+      expect(yield* reportsOf(withCliErrorHandling(writeSuccess, envelope))).toEqual([]);
     }),
   );
 
   it.effect("a failure the command recovers from reports nothing", () =>
     Effect.gen(function* () {
-      const recovered = Effect.fail(notFound).pipe(Effect.catch(() => writeResult));
+      const recovered = Effect.fail(notFound).pipe(Effect.catch(() => writeSuccess));
       expect(yield* reportsOf(withCliErrorHandling(recovered, envelope))).toEqual([]);
     }),
   );

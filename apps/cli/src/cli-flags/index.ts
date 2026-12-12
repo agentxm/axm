@@ -1,7 +1,6 @@
-import { withParameterDefault, withParameterDescription } from "../cli-parameters.js";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import { Flag, GlobalFlag } from "effect/cli";
+import { Param, Flag, GlobalFlag } from "effect/cli";
 
 // ---------------------------------------------------------------------------
 // Global flag definitions (parsed by Effect CLI at the root command level)
@@ -16,41 +15,41 @@ import { jsonFlag } from "./json-flag.js";
 export const verboseFlag = GlobalFlag.Setting("axm-verbose")({
   flag: Flag.Boolean("verbose").pipe(
     Flag.withAlias("v"),
-    withParameterDescription(
+    Param.withDescription(
       "Show full detail: folded rows, plan and finding details, and redacted error diagnostics",
     ),
-    withParameterDefault(false),
+    Param.withDefault(false),
   ),
 });
 
 export const debugFlag = GlobalFlag.Setting("axm-debug")({
   flag: Flag.Boolean("debug").pipe(
-    withParameterDescription("Show redacted cause and stack details; implies --verbose"),
-    withParameterDefault(false),
+    Param.withDescription("Show redacted cause and stack details; implies --verbose"),
+    Param.withDefault(false),
   ),
 });
 
 export const quietFlag = GlobalFlag.Setting("axm-quiet")({
   flag: Flag.Boolean("quiet").pipe(
     Flag.withAlias("q"),
-    withParameterDescription("Show only final outcomes, errors, and required actions"),
-    withParameterDefault(false),
+    Param.withDescription("Show only final outcomes, errors, and required actions"),
+    Param.withDefault(false),
   ),
 });
 
 export const offlineFlag = GlobalFlag.Setting("axm-offline")({
   flag: Flag.Boolean("offline").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Prohibit network access and external commands without network isolation",
     ),
-    withParameterDefault(false),
+    Param.withDefault(false),
   ),
 });
 
 export const directoryFlag = GlobalFlag.Setting("axm-directory")({
   flag: Flag.Directory("directory", { mustExist: true }).pipe(
     Flag.withAlias("C"),
-    withParameterDescription(
+    Param.withDescription(
       "Run as if AXM was started in this directory (relative paths resolve from there)",
     ),
     Flag.optional,
@@ -85,8 +84,8 @@ export {
  */
 export const yesFlag = Flag.Boolean("yes").pipe(
   Flag.withAlias("y"),
-  withParameterDescription("Approve the documented confirmation in advance"),
-  withParameterDefault(false),
+  Param.withDescription("Approve the documented confirmation in advance"),
+  Param.withDefault(false),
 );
 
 /**
@@ -139,8 +138,8 @@ export const NAMED_OVERRIDE_POLICIES: Readonly<Record<string, string>> = Object.
 
 const makeOverrideFlag = (name: OverrideFlagName) =>
   Flag.Boolean(name).pipe(
-    withParameterDescription(OVERRIDE_FLAG_DECLARATIONS[name].description),
-    withParameterDefault(false),
+    Param.withDescription(OVERRIDE_FLAG_DECLARATIONS[name].description),
+    Param.withDefault(false),
   );
 
 export const reinstallFlag = makeOverrideFlag("reinstall");
@@ -174,8 +173,8 @@ export const discardModifiedFlag = makeOverrideFlag("discard-modified");
  * assessment any other way.
  */
 export const previewFlag = Flag.Boolean("preview").pipe(
-  withParameterDescription("Show what would change without applying it"),
-  withParameterDefault(false),
+  Param.withDescription("Show what would change without applying it"),
+  Param.withDefault(false),
 );
 
 export { agentFlag } from "./agent-flag.js";
@@ -220,13 +219,13 @@ export const TestFlagsLayer = (overrides?: {
 
 /** Listing and search summary for every authored extension type. */
 export const descriptionFlag = Flag.String("description").pipe(
-  withParameterDescription("Short registry-facing summary shown in listings and search results"),
+  Param.withDescription("Short registry-facing summary shown in listings and search results"),
   Flag.optional,
 );
 
 /** One Registry selector, resolved before transport and credentials are composed. */
 export const registryFlag = Flag.String("registry").pipe(
-  withParameterDescription("Registry name or absolute URL; defaults to axm.json defaultRegistry"),
+  Param.withDescription("Registry name or absolute URL; defaults to axm.json defaultRegistry"),
   Flag.optional,
 );
 

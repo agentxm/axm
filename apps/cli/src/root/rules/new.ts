@@ -1,7 +1,6 @@
 import * as Option from "effect/Option";
-import { Flag } from "effect/cli";
+import { Param, Flag } from "effect/cli";
 
-import { withParameterDescription } from "../../cli-parameters.js";
 import {
   makePerTypeNewCommand,
   runCreateExtensionCommand,
@@ -27,7 +26,7 @@ export const newCommand = makePerTypeNewCommand("rule", {
   description: "Create a new rule in the project-workspace authoring root",
   extraConfig: {
     title: Flag.String("title").pipe(
-      withParameterDescription("Display title for the rule"),
+      Param.withDescription("Display title for the rule"),
       Flag.optional,
     ),
   },

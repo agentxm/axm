@@ -44,9 +44,10 @@ import {
   CredentialStoreTest,
   WorkloadCredentialsTest,
 } from "@agentxm/registry-access/testing";
+import { AgentExecutableResolver } from "@agentxm/workspace-kernel/agent-adapters";
 import { TestFlagsLayer } from "../cli-flags/index.js";
-import { type Screen } from "../screen/index.js";
-import { makeTestScreen, logsByTag } from "./test-screen.js";
+import { type Output } from "../screen/index.js";
+import { makeTestScreen } from "./test-screen.js";
 import { presentPlan } from "../operation-view.js";
 import {
   PlanInvocationTest,
@@ -286,9 +287,9 @@ export const expectAppliedPlanResult = (
   const result = expectRecord(property(payload, "result"));
   const total = options.totalSteps ?? 1;
   expectPlanContract(result);
-  if (property(result, "outcome") !== "applied") {
+  if (property(payload, "outcome") !== "applied") {
     throw new Error(
-      `Expected plan result outcome to be applied; received ${String(property(result, "outcome"))}: ${JSON.stringify(result["failure"])}`,
+      `Expected plan result outcome to be applied; received ${String(property(payload, "outcome"))}: ${JSON.stringify(result["failure"])}`,
     );
   }
   if (property(result, "planName") !== options.planName) {
@@ -317,7 +318,7 @@ export const expectPreviewedPlanResult = (
   const result = expectRecord(property(payload, "result"));
   const ready = options.readyCount ?? options.totalSteps;
   expectPlanContract(result);
-  if (property(result, "outcome") !== "previewed") {
+  if (property(payload, "outcome") !== "previewed") {
     throw new Error(`Expected plan result outcome to be previewed`);
   }
   if (property(result, "planName") !== options.planName) {
@@ -366,11 +367,11 @@ export const makeCliTestContext = (opts?: {
   readonly machine?: boolean | undefined;
   readonly httpClient?: HttpClient.HttpClient | undefined;
   /**
-   * A real `Screen` layer (over recording output streams) used in place of
+   * A real `Output` layer (over recording output streams) used in place of
    * the captured test renderer, so a specification can observe the bytes the
    * application writes to each stream. `rendererState` stays empty.
    */
-  readonly screenLayer?: Layer.Layer<Screen> | undefined;
+  readonly screenLayer?: Layer.Layer<Output> | undefined;
   /** Observe every mutating file-system call the application makes. */
   readonly onFileSystemWrite?: ((event: FileSystemWriteEvent) => void) | undefined;
   /** Override filesystem operations before workspace services capture the platform. */
@@ -459,6 +460,7 @@ export const makeCliTestContext = (opts?: {
   );
   const baseLayer = Layer.mergeAll(
     platformLayer,
+    Layer.succeed(AgentExecutableResolver, { exists: () => Effect.succeed(false) }),
     Layer.provide(WorkspaceFileWriteLocksLive, platformLayer),
     Layer.provide(WorkspaceTransactionScopesLive, platformLayer),
     Layer.succeed(ArtifactHttpClient, opts?.httpClient ?? testHttpClient),
@@ -486,7 +488,7 @@ export const makeCliTestContext = (opts?: {
     boundaryClaimsDirectory,
     authLoginPresenterState: authLoginPresenterTest.state,
     baseLayer,
-    logs: logsByTag(rendererState),
+
     promptState,
     rendererState,
     resolvePlanState: resolvePlanTest.state,
@@ -540,7 +542,7 @@ export const makeWorkspaceHandlerTestContext = (opts?: {
     | undefined;
   readonly machine?: boolean | undefined;
   readonly httpClient?: HttpClient.HttpClient | undefined;
-  readonly screenLayer?: Layer.Layer<Screen> | undefined;
+  readonly screenLayer?: Layer.Layer<Output> | undefined;
   /** Select source adapters before plan capabilities capture them. */
   readonly sourceHostProviders?: SourceHostProvidersService | undefined;
   readonly onFileSystemWrite?: ((event: FileSystemWriteEvent) => void) | undefined;

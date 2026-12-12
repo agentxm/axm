@@ -1,3 +1,4 @@
+import { canPrompt, writeNote, Output, headlineDoc } from "../../screen/index.js";
 /**
  * What a command that can establish a workspace does when its scope has no
  * settings yet.
@@ -38,7 +39,7 @@ import type { ExpectedCliError } from "../../cli-runtime/index.js";
 import { ExecutionDirectory } from "../../execution-directory.js";
 import { coerceConfigurationFailure } from "../../feature-errors.js";
 import { setupWorkspaceLayer, withWorkspace } from "../../runtime.js";
-import { Screen, headlineDoc } from "../../screen/index.js";
+
 import { setupTitleDoc } from "../setup/view.js";
 import { formatDisplayPath } from "./display-path.js";
 
@@ -60,10 +61,10 @@ export const undetectedAgentsRefusal = (selectionOpen = false) =>
 
 /** Whether this invocation can open the question a first install asks about agents. */
 export const canAskUndetectedAgents = Effect.gen(function* () {
-  const screen = yield* Effect.serviceOption(Screen);
+  const screen = yield* Effect.serviceOption(Output);
   const interaction = yield* Effect.serviceOption(WorkspaceInitializationInteraction);
   if (Option.isNone(screen) || Option.isNone(interaction)) return false;
-  return yield* screen.value.canAsk.pipe(
+  return yield* canPrompt(screen.value).pipe(
     Effect.mapError((cause) =>
       makeAppError({
         code: "internal",
@@ -84,12 +85,15 @@ const configurableAgents = (ids: ReadonlyArray<string>) =>
  */
 export const chooseUndetectedAgents = (detections: ReadonlyArray<AgentScopeDetection>) =>
   Effect.gen(function* () {
-    const screen = yield* Effect.serviceOption(Screen);
+    const screen = yield* Effect.serviceOption(Output);
     const interaction = yield* Effect.serviceOption(WorkspaceInitializationInteraction);
     if (Option.isNone(screen) || Option.isNone(interaction) || !(yield* canAskUndetectedAgents)) {
       return yield* undetectedAgentsRefusal();
     }
-    yield* screen.value.note(headlineDoc("info", "No coding agents were detected in this project"));
+    yield* writeNote(
+      screen.value,
+      headlineDoc("info", "No coding agents were detected in this project"),
+    );
     const agents = configurableAgents(
       yield* interaction.value.selectAgents(undetectedAgentOffer(detections)),
     );
@@ -168,7 +172,7 @@ export const setUpFirstUse = (args: {
   readonly observedSettingsAbsentAt?: string;
 }) =>
   Effect.gen(function* () {
-    const screen = yield* Screen;
+    const screen = yield* Output;
     const path = yield* Path.Path;
     const executionDirectory = yield* ExecutionDirectory;
     const prepared = yield* SetupWorkspace.prepare({
@@ -189,15 +193,14 @@ export const setUpFirstUse = (args: {
         detail: "Interactive first-use setup was refused as unattended",
       });
     }
-    yield* screen
-      .note(
-        setupTitleDoc({
-          preview: false,
-          where: formatDisplayPath(path, path.dirname(prepared.settingsPath)),
-          scope: args.scope,
-        }),
-      )
-      .pipe(Effect.mapError(screenFailure));
+    yield* writeNote(
+      screen,
+      setupTitleDoc({
+        preview: false,
+        where: formatDisplayPath(path, path.dirname(prepared.settingsPath)),
+        scope: args.scope,
+      }),
+    ).pipe(Effect.mapError(screenFailure));
     const transition = yield* SetupWorkspace.previewOrApply(prepared).pipe(
       Effect.provide(
         setupWorkspaceLayer({ scope: args.scope, projectRoot: executionDirectory.path }),
@@ -207,7 +210,7 @@ export const setUpFirstUse = (args: {
     if (transition.cancelled) {
       return yield* new WorkspaceInitializationCancelled({ message: "Setup cancelled" });
     }
-    yield* screen.note(headlineDoc("ok", "Set up AXM")).pipe(Effect.mapError(screenFailure));
+    yield* writeNote(screen, headlineDoc("ok", "Set up AXM")).pipe(Effect.mapError(screenFailure));
     const setUp: FirstUse = { _tag: "SetUp" };
     return setUp;
   });

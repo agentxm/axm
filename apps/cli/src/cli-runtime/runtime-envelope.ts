@@ -1,3 +1,12 @@
+import {
+  checkDelivery,
+  writeNote,
+  writeResult,
+  cliOutput,
+  type QuestionCancelled,
+  OutputWriteFailed,
+  Output,
+} from "../screen/index.js";
 import { appErrorWithDiagnostic } from "./terminal-diagnostics.js";
 import { FailureOperation, type ErrorCode } from "@agentxm/workspace-kernel/operations";
 import * as Context from "effect/Context";
@@ -9,7 +18,16 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import { jsonFlag, debugFlag, verboseFlag, quietFlag } from "../cli-flags/index.js";
+import {
+  jsonFlag,
+  debugFlag,
+  verboseFlag,
+  quietFlag,
+  makeVerbosityLayer,
+  resolveVerbosityLevel,
+  Verbosity,
+  type VerbosityLevel,
+} from "../cli-flags/index.js";
 import type { OutputFormat } from "./output-mode.js";
 
 import { AppError, ExitCode, exitCodeFor, appErrorCodeForExit } from "../app-error/index.js";
@@ -53,20 +71,6 @@ import {
 import { CommandArgv, serializeArgv } from "./command-argv.js";
 import { TelemetryPreviewFraming } from "../telemetry/index.js";
 
-import {
-  InteractiveScreen,
-  MachineScreen,
-  resolveCliOutputPolicy,
-  type QuestionCancelled,
-  OutputWriteFailed,
-} from "../screen/index.js";
-import {
-  makeVerbosityLayer,
-  resolveVerbosityLevel,
-  Verbosity,
-  type VerbosityLevel,
-} from "../cli-flags/index.js";
-import { Screen } from "../screen/index.js";
 import { ScreenLogDrain } from "../screen/logger.js";
 import {
   CLOSED_PIPE_EXIT_CODE,
@@ -148,17 +152,17 @@ export const writeExpectedCliError = (error: ExpectedCliError, format: OutputFor
       verbose,
       debug,
     });
-    const screen = yield* Screen;
+    const screen = yield* Output;
 
     if (stderrDoc !== undefined) {
-      yield* screen.note(stderrDoc);
+      yield* writeNote(screen, stderrDoc);
     } else {
       for (const line of stderr) {
-        yield* screen.note([{ _tag: "raw", content: line.endsWith("\n") ? line : `${line}\n` }]);
+        yield* writeNote(screen, line.endsWith("\n") ? line : `${line}\n`);
       }
     }
     if (stdout !== undefined) {
-      yield* screen.result([{ _tag: "raw", content: stdout }]);
+      yield* writeResult(screen, stdout);
     }
   });
 
@@ -167,7 +171,7 @@ export const writeExpectedCliError = (error: ExpectedCliError, format: OutputFor
 // ---------------------------------------------------------------------------
 
 /**
- * Build the foundation layer: Screen + Verbosity.
+ * Build the foundation layer: Output + Verbosity.
  *
  * The returned layer requires the global verbosity flag settings in its
  * context when no explicit verbosity level is supplied.
@@ -186,11 +190,7 @@ export const makeFoundationLayer = (
         options?.verbosityLevel === undefined
           ? yield* quietFlag
           : options.verbosityLevel === "quiet";
-      if (format !== "text") {
-        return MachineScreen({ quiet });
-      }
-      const outputPolicy = resolveCliOutputPolicy({ quiet });
-      return InteractiveScreen({ outputPolicy });
+      return cliOutput(format !== "text", quiet);
     }),
   );
 
@@ -278,8 +278,8 @@ export const withCliErrorHandling = <A, R>(
     const settleOutput = Effect.gen(function* () {
       const logDrain = yield* Effect.serviceOption(ScreenLogDrain);
       if (Option.isSome(logDrain)) yield* logDrain.value.drain;
-      const screen = yield* Screen;
-      yield* screen.settle;
+      const screen = yield* Output;
+      yield* checkDelivery(screen);
     });
 
     // A closed consumer cancels delivery. Other output failures retain their
@@ -303,12 +303,12 @@ export const withCliErrorHandling = <A, R>(
         );
         if (error.channel === "stdout") {
           const channels = renderAppErrorChannels(rendered, options.format);
-          const screen = yield* Screen;
+          const screen = yield* Output;
           yield* Effect.gen(function* () {
-            if (channels.stderrDoc !== undefined) yield* screen.note(channels.stderrDoc);
+            if (channels.stderrDoc !== undefined) yield* writeNote(screen, channels.stderrDoc);
             else
               for (const line of channels.stderr) {
-                yield* screen.note([{ _tag: "raw", content: `${line}\n` }]);
+                yield* writeNote(screen, `${line}\n`);
               }
           }).pipe(Effect.catchTag("OutputWriteFailed", () => Effect.void));
         }
@@ -457,7 +457,7 @@ export const withCliErrorHandling = <A, R>(
     const outcome = yield* enrichedProgram.pipe(
       Effect.provide(Layer.mergeAll(CommandSemanticPropertiesLive, ProductActivityLive)),
       Effect.provideService(OperationExit, operationExit),
-      // Telemetry previewed while the command runs joins its Screen's stderr.
+      // Telemetry previewed while the command runs joins its Output's stderr.
       Effect.provideService(TelemetryPreviewFraming, options.format),
     );
     // Command.runWith discards the handler's return value. Preserve even a

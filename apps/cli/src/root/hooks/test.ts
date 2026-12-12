@@ -1,6 +1,5 @@
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
 import * as Effect from "effect/Effect";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 import { TestHook } from "@agentxm/workspace-features/authoring";
 import { HookTestResultSchema, observeUnit } from "@agentxm/workspace-kernel/operations";
 import { withLiveOperation } from "../../operation-lifecycle.js";
@@ -68,19 +67,15 @@ const handleHookTest = Effect.fn("Hooks.test")(function* (args: {
 });
 const config = {
   directory: Argument.String("directory").pipe(
-    withParameterDescription(
-      "Hook extension directory containing hook.json; executes package code",
-    ),
+    Param.withDescription("Hook extension directory containing hook.json; executes package code"),
   ),
   configuration: Flag.String("configuration").pipe(
-    withParameterDefault("{}"),
-    withParameterDescription(
-      "Test consumer values as a JSON object; {env: NAME} references a secret",
-    ),
+    Param.withDefault("{}"),
+    Param.withDescription("Test consumer values as a JSON object; {env: NAME} references a secret"),
   ),
   fixture: Flag.String("fixture").pipe(
     Flag.atLeast(0),
-    withParameterDescription("Run only named fixtures"),
+    Param.withDescription("Run only named fixtures"),
   ),
   scope: scopeFlag,
 } as const;

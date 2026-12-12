@@ -1,3 +1,4 @@
+import * as textFormat from "../../screen/paint-text.js";
 import type {
   AuthLoginProgress,
   DeviceLoginPendingResult,
@@ -5,11 +6,11 @@ import type {
 } from "@agentxm/registry-access/authentication";
 import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
 
-import type { Doc, WaitView } from "../../screen/index.js";
+import type { Lines, WaitView } from "../../screen/index.js";
 import { headlineDoc, paragraphDoc, successDoc, urlSpan } from "../../screen/index.js";
 
 export interface AuthViewEntry {
-  readonly doc: Doc;
+  readonly doc: Lines;
   readonly instruction?: boolean;
 }
 
@@ -83,16 +84,15 @@ const deviceCodeAction: SuggestedAction = {
 const browserSignInBrief = (handoff: {
   readonly authorizeUrl: string;
   readonly browserOpened?: boolean;
-}): Doc => [
-  {
-    _tag: "paragraph",
+}): Lines => [
+  textFormat.paragraph({
     text:
       handoff.browserOpened === true
         ? "To sign in, finish in the browser that opened, or open this link:"
         : "To sign in, open this link in a browser:",
-  },
-  { _tag: "paragraph", inset: true, text: [urlSpan(handoff.authorizeUrl)] },
-  { _tag: "next", actions: [deviceCodeAction] },
+  }),
+  textFormat.paragraph({ inset: true, text: [urlSpan(handoff.authorizeUrl)] }),
+  textFormat.next({ actions: [deviceCodeAction] }),
 ];
 
 /** The page that carries the code already: the one a person is asked to open. */
@@ -142,22 +142,20 @@ const terminalSignInBrief = (handoff: {
   readonly verificationUriComplete: string;
   readonly verificationUri: string;
   readonly userCode: string;
-}): Doc => [
-  { _tag: "paragraph", text: "To sign in, open this link in a browser:" },
-  {
-    _tag: "paragraph",
+}): Lines => [
+  textFormat.paragraph({ text: "To sign in, open this link in a browser:" }),
+  textFormat.paragraph({
     inset: true,
     text: [urlSpan(handoff.verificationUriComplete)],
-  },
-  {
-    _tag: "paragraph",
+  }),
+  textFormat.paragraph({
     text: [
       { text: "Make sure it shows the code " },
       { text: handoff.userCode, kind: "identifier", bold: true },
       { text: "." },
     ],
-  },
-  { _tag: "next", actions: [codeEntryPageAction(handoff)] },
+  }),
+  textFormat.next({ actions: [codeEntryPageAction(handoff)] }),
 ];
 
 /**
@@ -165,7 +163,7 @@ const terminalSignInBrief = (handoff: {
  * person has to do, and the values they copy to do it. It is printed once,
  * never repainted, so nothing here is subject to the live region's width.
  */
-const handoffBrief = (handoff: HumanHandoff): Doc => {
+const handoffBrief = (handoff: HumanHandoff): Lines => {
   switch (handoff._tag) {
     case "DeviceLogin":
       return terminalSignInBrief(handoff);
@@ -174,7 +172,7 @@ const handoffBrief = (handoff: HumanHandoff): Doc => {
   }
 };
 
-/** What the live line says the terminal is parked on. */
+/** Initial status for an interactive wait. */
 const handoffStatus = (handoff: HumanHandoff): string => {
   switch (handoff._tag) {
     case "DeviceLogin":
@@ -217,7 +215,7 @@ const handoffSubject = (handoff: HumanHandoff): string => {
   }
 };
 
-/** One handoff as the `Screen` runs it: the brief, the live line, the settled line. */
+/** Instructions, initial status and completion label for one handoff. */
 export const handoffWaitView = (handoff: HumanHandoff): WaitView => ({
   subject: handoffSubject(handoff),
   detail: handoffDetail(handoff),
@@ -231,16 +229,16 @@ export const handoffWaitView = (handoff: HumanHandoff): WaitView => ({
  * The guidance a sign-in nothing will wait on still owes a person: the same
  * code and links the wait would have shown.
  */
-export const pendingHandoffBrief = (result: DeviceLoginPendingResult): Doc =>
+export const pendingHandoffBrief = (result: DeviceLoginPendingResult): Lines =>
   terminalSignInBrief(result);
 
 /**
  * The outcome that sign-in settled on, and the command that resumes it. The
  * pages to open came with the guidance above it, so only the resume is left.
  */
-export const pendingApprovalDoc = (result: DeviceLoginPendingResult): Doc => [
-  { _tag: "headline", tone: "warn", text: "Sign-in is waiting for you in the browser" },
-  { _tag: "next", actions: [resumeAction(result)] },
+export const pendingApprovalDoc = (result: DeviceLoginPendingResult): Lines => [
+  textFormat.headline({ tone: "warn", text: "Sign-in is waiting for you in the browser" }),
+  textFormat.next({ actions: [resumeAction(result)] }),
 ];
 
 /**
@@ -259,7 +257,7 @@ export const loginSuccessDoc = (
     readonly email?: string | undefined;
   },
   webOrigin: string,
-): Doc => {
+): Lines => {
   const account = signedInAs(result);
   return successDoc(
     account === undefined

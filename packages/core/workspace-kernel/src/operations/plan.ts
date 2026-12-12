@@ -252,6 +252,10 @@ interface JobStepArtifactSource {
   readonly gitTreeHash?: string;
 }
 
+/** A migration has an identity and a safe next step even inside a Pack. */
+export type OperationWarning =
+  string | { readonly extensionRef: string; readonly deprecation: DeprecationView };
+
 export interface RegistryLifecycleEvidence {
   readonly archival?: ArchivalView;
   readonly deprecation?: DeprecationView;
@@ -310,7 +314,7 @@ export type JobStepResult<Output = never> =
       readonly message: string;
       /** `skipped`: deliberately not attempted per policy; `unchanged`: evaluated, nothing to do. */
       readonly disposition?: "skipped" | "unchanged";
-      readonly warnings?: ReadonlyArray<string>;
+      readonly warnings?: ReadonlyArray<OperationWarning>;
       readonly links?: { readonly html: string };
       readonly artifact?: JobStepArtifact;
       readonly output?: Output;
@@ -388,7 +392,7 @@ export interface ReadyJobStep<Requirements = never, Output = never> extends Plan
 
 export interface WarnJobStep<Requirements = never, Output = never> extends PlannedStepCommon {
   readonly readiness: "warn";
-  readonly warnMessage: string;
+  readonly warnings: ReadonlyArray<OperationWarning>;
   readonly run: Effect.Effect<JobStepResult<Output>, StepFailure, Requirements>;
 }
 

@@ -112,10 +112,10 @@ const stepWithTransitionWarning = <R, O>(
   switch (step.readiness) {
     case "ready": {
       const { message: _message, ...rest } = step;
-      return { ...rest, readiness: "warn", warnMessage: warning };
+      return { ...rest, readiness: "warn", warnings: [warning] };
     }
     case "warn":
-      return { ...step, warnMessage: `${step.warnMessage}; ${warning}` };
+      return { ...step, warnings: [...step.warnings, warning] };
     case "error":
       return step;
   }

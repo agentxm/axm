@@ -1,3 +1,4 @@
+import * as textFormat from "../../screen/paint-text.js";
 import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
 import type {
   PublishResult,
@@ -18,12 +19,11 @@ import {
   joined,
   ledgerViewPolicy,
   resultLedgerColumns,
-  type Doc,
-  type DocNode,
+  type Lines,
+  type FormatLine,
   type LedgerColumn,
   type LedgerRow,
   type Mark,
-  type CalloutNode,
   conditionDoc,
   operationResultDoc,
   titleDoc,
@@ -170,7 +170,7 @@ const detailOf = (
   }
 };
 
-const dim = (text: string): DocNode => ({ _tag: "paragraph", tone: "dim", text });
+const dim = (text: string): FormatLine => textFormat.paragraph({ tone: "dim", text });
 
 /**
  * The evidence behind one row, shown at verbose level: how it settled, where
@@ -181,7 +181,7 @@ const evidenceOf = (
   item: PublishResultItem,
   standing: Standing,
   setItem: SetItem | undefined,
-): Doc => {
+): Lines => {
   const source = item.sourceState;
   const archive = item.archive;
   return [
@@ -297,13 +297,12 @@ const placedRow = (placed: Placed, mode: PublishResult["mode"], detailed: boolea
   // Why an extension failed is what a reader acts on, so it takes the row's
   // own reason slot, which every ledger paints beneath its row at every width.
   const reason = message === undefined || !UNSETTLED.has(placed.standing) ? undefined : message;
-  const children: Doc = detailed
+  const children: Lines = detailed
     ? evidenceOf(placed.item, placed.standing, placed.setItem)
     : UNSETTLED.has(placed.standing) && placed.item.cause?.requestId !== undefined
       ? [dim(`request ${placed.item.cause.requestId}`)]
       : [];
   return {
-    id: identity(placed.item),
     mark: markOf(placed.standing),
     cells: [
       identity(placed.item),
@@ -322,7 +321,6 @@ const placedRow = (placed: Placed, mode: PublishResult["mode"], detailed: boolea
  * only so verbose output accounts for every extension the selection saw.
  */
 const decisionRow = (decision: PublishSelectionDecision): LedgerRow => ({
-  id: decision.id,
   mark: "unchanged",
   cells: [
     decision.id,
@@ -347,7 +345,7 @@ const publishLedger = (
   omitted: ReadonlyArray<PublishSelectionDecision>,
   mode: PublishResult["mode"],
   detailed: boolean,
-): Doc => {
+): Lines => {
   const taken = placed.filter((entry) => entry.standing !== "skipped");
   const skipped = placed.filter((entry) => entry.standing === "skipped");
   const left = skipped.length + omitted.length;
@@ -359,8 +357,7 @@ const publishLedger = (
   ];
   if (rows.length === 0) return [];
   return [
-    {
-      _tag: "ledger",
+    textFormat.ledger({
       columns: ledgerColumns(mode),
       rows,
       ...(detailed || left === 0
@@ -375,7 +372,7 @@ const publishLedger = (
               },
             ],
           }),
-    },
+    }),
   ];
 };
 
@@ -384,7 +381,7 @@ const publishLedger = (
  * every row: which visibility each new extension gets and where that came
  * from, and how the source compares with Git HEAD.
  */
-const planFields = (placed: ReadonlyArray<Placed>): Doc => {
+const planFields = (placed: ReadonlyArray<Placed>): Lines => {
   const uploading = placed.filter((entry) => entry.standing === "to-publish");
   const visibility = distinct(
     uploading.flatMap(({ item }) =>
@@ -421,7 +418,7 @@ const planFields = (placed: ReadonlyArray<Placed>): Doc => {
       : [{ label: "Visibility", value: visibility.join(PROSE_SEPARATOR) }]),
     ...(source === undefined ? [] : [{ label: "Source", value: source }]),
   ];
-  return fields.length === 0 ? [] : [{ _tag: "fields", fields }];
+  return fields.length === 0 ? [] : [textFormat.fields({ fields })];
 };
 
 /**
@@ -429,7 +426,7 @@ const planFields = (placed: ReadonlyArray<Placed>): Doc => {
  * preconditions, advisory findings, and archive warnings, each stated once
  * with the extensions it concerns.
  */
-const attentionDoc = (result: PublishResult): ReadonlyArray<CalloutNode> => {
+const attentionDoc = (result: PublishResult): ReadonlyArray<FormatLine> => {
   const warnings = new Map<string, Array<string>>();
   const note = (message: string, subject: string | undefined) => {
     const subjects = warnings.get(message) ?? [];
@@ -498,7 +495,7 @@ const ownersOf = (result: PublishResult): ReadonlyArray<string> =>
  * which registry. A settled publish names the command in the imperative,
  * as every settled result does.
  */
-const publishTitleDoc = (result: PublishResult): Doc => {
+const publishTitleDoc = (result: PublishResult): Lines => {
   const owners = ownersOf(result);
   return titleDoc(result.mode === "preview" ? "Previewing publish" : "Publish", {
     facts: [
@@ -525,7 +522,7 @@ export interface PublishDocOptions {
  * apply's is what happened. The evidence behind each row is its children, shown
  * at verbose level.
  */
-export const publishDoc = (result: PublishResult, options: PublishDocOptions): Doc => {
+export const publishDoc = (result: PublishResult, options: PublishDocOptions): Lines => {
   const { detailed, quiet } = ledgerViewPolicy(options.verbosity);
   const setItems = new Map(result.publicationSet.items.map((item) => [item.id, item] as const));
   const placed: ReadonlyArray<Placed> = result.execution.outcomes
@@ -581,35 +578,34 @@ export const publishDoc = (result: PublishResult, options: PublishDocOptions): D
     return noChange && !needsAttention
       ? []
       : [
-          ...unresolved.map((entry): DocNode => ({
-            _tag: "callout",
-            tone: entry.standing === "failed" ? "error" : "warn",
-            title: [
-              { text: identity(entry.item), kind: "identifier" },
-              { text: `: ${wordOf(entry.standing, result.mode)}` },
-            ],
-            children: [
-              {
-                _tag: "paragraph",
-                text:
-                  entry.item.message ??
-                  entry.item.cause?.message ??
-                  detailOf(entry.item, entry.standing, result.mode, entry.setItem),
-              },
-              ...(entry.item.cause?.requestId === undefined
-                ? []
-                : [
-                    {
-                      _tag: "paragraph",
-                      tone: "dim",
-                      text: [
-                        { text: "request " },
-                        { text: entry.item.cause.requestId, kind: "identifier" },
-                      ],
-                    } as const,
-                  ]),
-            ],
-          })),
+          ...unresolved.map((entry): FormatLine =>
+            textFormat.callout({
+              tone: entry.standing === "failed" ? "error" : "warn",
+              title: [
+                { text: identity(entry.item), kind: "identifier" },
+                { text: `: ${wordOf(entry.standing, result.mode)}` },
+              ],
+              children: [
+                textFormat.paragraph({
+                  text:
+                    entry.item.message ??
+                    entry.item.cause?.message ??
+                    detailOf(entry.item, entry.standing, result.mode, entry.setItem),
+                }),
+                ...(entry.item.cause?.requestId === undefined
+                  ? []
+                  : [
+                      textFormat.paragraph({
+                        tone: "dim",
+                        text: [
+                          { text: "request " },
+                          { text: entry.item.cause.requestId, kind: "identifier" },
+                        ],
+                      }),
+                    ]),
+              ],
+            }),
+          ),
           ...(needsAttention ? attentionDoc(result) : []),
           ...settled,
           ...(needsAttention ? next : []),

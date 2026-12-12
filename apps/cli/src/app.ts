@@ -18,13 +18,7 @@ import * as Option from "effect/Option";
 import { CliConfig, CliError, CliOutput, Command, GlobalFlag } from "effect/cli";
 
 import { AppError, makeAppError } from "./app-error/index.js";
-import {
-  InteractiveScreen,
-  MachineScreen,
-  type OutputWriteFailed,
-  resolveCliOutputPolicy,
-  stderrIsTTY,
-} from "./screen/index.js";
+import { cliOutput, type OutputWriteFailed, stderrIsTTY } from "./screen/index.js";
 import { axmGlobalFlags, resolveVerbosityFromArgv } from "./cli-flags/index.js";
 import {
   hasExplicitJsonFlag,
@@ -233,7 +227,7 @@ const rejectsTokenOutputAtStartup = (args: ReadonlyArray<string>): AppError | un
 };
 
 /**
- * Route native CLI presenter events through Screen after parsing completes.
+ * Route native CLI presenter events through Output after parsing completes.
  * The process boundary owns usage errors and output-write failures.
  * @internal Exported for real-invocation output specifications.
  */
@@ -341,14 +335,7 @@ export const run = async (args: ReadonlyArray<string> = process.argv.slice(2)): 
                 }),
               )
             : runCommand(argv, isJson).pipe(Effect.mapError((error): CommandProgramError => error));
-      const outputPolicy = resolveCliOutputPolicy({
-        quiet: resolveVerbosityFromArgv(argv) === "quiet",
-        stderrIsTTY: stderrIsTTY(),
-      });
-
-      const rendererLayer = isJson
-        ? MachineScreen({ quiet: outputPolicy.quiet })
-        : InteractiveScreen({ outputPolicy });
+      const rendererLayer = cliOutput(isJson, resolveVerbosityFromArgv(argv) === "quiet");
 
       return withUpdateCheck(commandProgram, {
         localVersion: version,

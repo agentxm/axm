@@ -12,8 +12,8 @@ import {
   conditionDoc,
   count,
   inventoryDoc,
-  type CalloutNode,
-  type Doc,
+  type FormatLine,
+  type Lines,
   type EmptyResult,
   type Text,
   type ViewColumn,
@@ -123,7 +123,7 @@ const toDiscoverTableRows = (result: DiscoverExtensionsResult): ReadonlyArray<Di
   );
 
 /** A Registry that did not answer leaves its recommendations unresolved. */
-const registryUnavailable = (result: DiscoverExtensionsResult): ReadonlyArray<CalloutNode> =>
+const registryUnavailable = (result: DiscoverExtensionsResult): ReadonlyArray<FormatLine> =>
   result.registryAvailable
     ? []
     : [
@@ -154,7 +154,7 @@ const emptyDiscover = (result: DiscoverExtensionsResult): EmptyResult => ({
  * their type and trust, the summary after it, and how to see one in detail —
  * or what was looked at when nothing was found.
  */
-export const discoverDoc = (result: DiscoverExtensionsResult): Doc => {
+export const discoverDoc = (result: DiscoverExtensionsResult): Lines => {
   const rows = toDiscoverTableRows(result);
   return inventoryDoc({
     rows,

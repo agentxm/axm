@@ -24,7 +24,11 @@ import {
   PendingDeviceLoginStoreTest,
 } from "@agentxm/registry-access/testing";
 import { normalizeHandle } from "@agentxm/extension-model/unstable/extensions";
-import { AuthLoginPresenter, type MeResponse } from "@agentxm/registry-access/authentication";
+import {
+  AuthLoginPresenter,
+  type MeResponse,
+  type SessionReplacementDecision,
+} from "@agentxm/registry-access/authentication";
 import { CredentialStore } from "@agentxm/registry-access/credentials";
 import { AuthLoginPresenterLive } from "../auth-login-presenter.js";
 import { TestFlagsLayer } from "../cli-flags/index.js";
@@ -50,7 +54,7 @@ export interface LoginSpecContextOptions {
    * How the person answers the one question a still-valid session raises.
    * Omit it when the specification asserts that nothing was asked.
    */
-  readonly sessionReplacement?: "replace" | "keep";
+  readonly sessionReplacement?: SessionReplacementDecision;
 }
 
 export const makeLoginSpecContext = (options: LoginSpecContextOptions = {}) => {

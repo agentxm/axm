@@ -10,8 +10,8 @@
      State, Version, Source. A wider
      terminal shows them.
 
-6 extensions · 3 enabled · no agents
-configured · 1 needs attention
+6 extensions , 3 enabled , no agents
+configured , 1 needs attention
 
 Next
      axm lint

@@ -1,3 +1,4 @@
+import * as textFormat from "../../screen/paint-text.js";
 import * as Schema from "effect/Schema";
 
 import { PackageUrlSchema } from "@agentxm/extension-model/unstable/packaging/package-url";
@@ -5,7 +6,7 @@ import { AgentExtensionSourceSchema } from "@agentxm/extension-model/unstable/re
 import { DiscoveryResolvedExtensionSchema } from "@agentxm/registry-client";
 import type { DiscoverExtensionsResult } from "@agentxm/workspace-features/discovery";
 
-import type { Doc } from "../../screen/doc.js";
+import type { Lines } from "../../screen/doc.js";
 import { discoverDoc } from "../../root/discover/view.js";
 import { galleryModule, galleryWidths } from "./fixture.js";
 
@@ -103,10 +104,9 @@ const none = {
  * discover` takes no query, so where the canvas names one the empty state
  * names what was scanned instead.
  */
-const refSmallDiscover: Doc = [...discoverDoc(found), { _tag: "blank" }, ...discoverDoc(none)];
+const refSmallDiscover: Lines = [...discoverDoc(found), textFormat.blank, ...discoverDoc(none)];
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-small--discover",
   doc: refSmallDiscover,
   // Its 200-column painting differs from its 120-column one.

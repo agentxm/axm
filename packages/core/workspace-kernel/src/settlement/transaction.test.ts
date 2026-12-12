@@ -1062,6 +1062,53 @@ describe("runWorkspaceTransaction", () => {
   // target and then fails to copy has destroyed the only durable copy of the
   // failure-time state. A failed staging leaves the target exactly as the
   // failure left it.
+  it.effect(
+    "a denied snapshot link read retains recovery evidence without copying its referent",
+    () =>
+      withContext(
+        Effect.gen(function* () {
+          const host = yield* FileSystem.FileSystem;
+          const link = nodePath.join(canonicalPath, "link");
+          yield* host.symlink("content.txt", link);
+          const denied = PlatformError.systemError({
+            module: "FileSystem",
+            method: "readLink",
+            _tag: "PermissionDenied",
+          });
+          const changed = "changed before rollback";
+          const failure = yield* runWorkspaceTransaction({
+            workspaceDir,
+            targets: [canonicalPath],
+            transition: Effect.gen(function* () {
+              yield* host.remove(link);
+              yield* host.writeFileString(link, changed);
+              yield* recordFootprint({ path: canonicalPath, change: "modified" });
+              return yield* new StepFailure({ category: "test", detail: "rollback" });
+            }),
+            validate: () => Effect.void,
+          }).pipe(
+            Effect.provideService(FileSystem.FileSystem, {
+              ...host,
+              readLink: (file) =>
+                file.includes("axm-rollback-") && nodePath.basename(file) === "link"
+                  ? Effect.fail(denied)
+                  : host.readLink(file),
+            }),
+            Effect.flip,
+          );
+          expect(failure._tag).toBe("WorkspaceRestorationIncomplete");
+          if (failure._tag !== "WorkspaceRestorationIncomplete") return;
+          const snapshotDir = failure.snapshotDir;
+          if (snapshotDir !== undefined)
+            yield* Effect.addFinalizer(() =>
+              host.remove(snapshotDir, { recursive: true, force: true }).pipe(Effect.orDie),
+            );
+          expect(snapshotDir).toBeDefined();
+          expect(yield* host.readFileString(link)).toBe(changed);
+        }).pipe(Effect.scoped),
+      ),
+  );
+
   it.effect("a failed restoration copy leaves the target as the failure left it", () => {
     const restoreCopyFailingServices = Layer.effect(
       FileSystem.FileSystem,

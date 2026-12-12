@@ -29,7 +29,7 @@ import {
   sameRootEntry,
 } from "./path-state.js";
 import { resolveNativeEntry, resolveNativeReferent } from "../locations/index.js";
-import { isRelativeWithin } from "@agentxm/host-primitives";
+import { isNotFound, isRelativeWithin } from "@agentxm/host-primitives";
 
 /** Distinct, resolved targets with any target nested under another dropped. */
 export const normalizedTargets = (
@@ -62,15 +62,12 @@ export const workspaceRelative = (
 const bytesEqual = (left: Uint8Array, right: Uint8Array): boolean =>
   left.byteLength === right.byteLength && Buffer.compare(left, right) === 0;
 
-/** Whether anything occupies the path: a file, directory, or (broken) symlink. */
-const pathPresent = (
-  fs: FileSystem.FileSystem,
-  target: string,
-): Effect.Effect<boolean, PlatformError> =>
-  fs.readLink(target).pipe(
-    Effect.map(() => true),
-    Effect.catch(() => fs.exists(target)),
-  );
+/** Missing entries are expected during rollback. An unreadable entry must stop publication. */
+const entryIfPresent = (fs: FileSystem.FileSystem, target: string) =>
+  fs.lstat(target).pipe(Effect.catchIf(isNotFound, () => Effect.succeed(undefined)));
+
+const pathPresent = (fs: FileSystem.FileSystem, target: string) =>
+  Effect.map(entryIfPresent(fs, target), (info) => info !== undefined);
 
 /** Restore bytes around retained originals without replacing their identities. */
 const reconcilePreimage = Effect.fnUntraced(function* (
@@ -79,20 +76,17 @@ const reconcilePreimage = Effect.fnUntraced(function* (
   source: string,
   target: string,
 ): Effect.fn.Return<void, PlatformError> {
-  const sourceLink = yield* fs.readLink(source).pipe(Effect.option);
-  const targetLink = yield* fs.readLink(target).pipe(Effect.option);
-  if (Option.isSome(sourceLink)) {
-    if (Option.isSome(targetLink) && sourceLink.value === targetLink.value) return;
+  const sourceInfo = yield* fs.lstat(source);
+  const targetInfo = yield* entryIfPresent(fs, target);
+  if (sourceInfo.type === "SymbolicLink") {
+    const original = yield* fs.readLink(source);
+    if (targetInfo?.type === "SymbolicLink" && (yield* fs.readLink(target)) === original) return;
     yield* fs.remove(target, { recursive: true, force: true });
-    yield* fs.symlink(sourceLink.value, target);
+    yield* fs.symlink(original, target);
     return;
   }
-  const sourceInfo = yield* fs.stat(source);
-  const targetInfo = Option.isSome(targetLink)
-    ? Option.none<FileSystem.File.Info>()
-    : yield* fs.stat(target).pipe(Effect.option);
   if (sourceInfo.type === "Directory") {
-    if (!Option.exists(targetInfo, (info) => info.type === "Directory")) {
+    if (targetInfo?.type !== "Directory") {
       yield* fs.remove(target, { recursive: true, force: true });
       yield* fs.makeDirectory(target, { recursive: true });
     }
@@ -104,11 +98,10 @@ const reconcilePreimage = Effect.fnUntraced(function* (
     for (const entry of entries)
       yield* reconcilePreimage(fs, path, path.join(source, entry), path.join(target, entry));
   } else {
-    if (Option.isSome(targetLink) || Option.exists(targetInfo, (info) => info.type !== "File"))
+    if (targetInfo !== undefined && targetInfo.type !== "File")
       yield* fs.remove(target, { recursive: true, force: true });
     const bytes = yield* fs.readFile(source);
-    const current = yield* fs.readFile(target).pipe(Effect.option);
-    if (Option.isNone(current) || !bytesEqual(current.value, bytes))
+    if (targetInfo?.type !== "File" || !bytesEqual(yield* fs.readFile(target), bytes))
       yield* fs.writeFile(target, bytes);
   }
   yield* fs.chmod(target, sourceInfo.mode);
@@ -272,12 +265,9 @@ const restoreSnapshot = Effect.fnUntraced(function* (
         });
       }
     }
-    const targetLink = yield* fs.readLink(snapshot.target).pipe(Effect.option);
-    const targetInfo = Option.isSome(targetLink)
-      ? Option.none<FileSystem.File.Info>()
-      : yield* fs.stat(snapshot.target).pipe(Effect.option);
-    const targetPresent = Option.isSome(targetLink) || Option.isSome(targetInfo);
-    const targetIsDirectory = Option.exists(targetInfo, (info) => info.type === "Directory");
+    const targetInfo = yield* entryIfPresent(fs, snapshot.target);
+    const targetPresent = targetInfo !== undefined;
+    const targetIsDirectory = targetInfo?.type === "Directory";
     const stagedIsDirectory =
       snapshot.state === "copied" && (yield* fs.stat(staging)).type === "Directory";
     if (!targetPresent || (!targetIsDirectory && !stagedIsDirectory)) {
@@ -416,8 +406,7 @@ export const verifySnapshots = (
             return !(yield* pathPresent(fs, snapshot.target));
           }
           if (snapshot.state === "symlink") {
-            const link = yield* fs.readLink(snapshot.target).pipe(Effect.option);
-            return Option.exists(link, (value) => value === snapshot.linkTarget);
+            return (yield* fs.readLink(snapshot.target)) === snapshot.linkTarget;
           }
           return yield* matchesRestorationSource(
             fs,

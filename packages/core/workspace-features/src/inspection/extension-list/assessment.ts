@@ -9,14 +9,11 @@ import * as Schema from "effect/Schema";
 import * as semver from "semver";
 
 import * as Result from "effect/Result";
-import {
-  extensionTypeToPlural,
-  parseExtensionFqnParts,
-} from "@agentxm/extension-model/unstable/extensions";
-import { type InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
+import { extensionTypeToPlural } from "@agentxm/extension-model/unstable/extensions";
+import type { ExtensionInventoryDocument, InventoryEntry } from "../inventory-document.js";
 import { RegistryClientFactory, type RegistryClientFailure } from "@agentxm/registry-client";
-import type { DeprecationView } from "@agentxm/extension-model/unstable/extensions/deprecation";
-import type { ArchivalView } from "@agentxm/extension-model/unstable/extensions/archival";
+import { DeprecationViewSchema } from "@agentxm/extension-model/unstable/extensions/deprecation";
+import { ArchivalViewSchema } from "@agentxm/extension-model/unstable/extensions/archival";
 import {
   resolveSource,
   SourceHostProviders,
@@ -26,13 +23,10 @@ import { printSourceParams } from "@agentxm/extension-model/unstable/sources/pri
 import {
   lockEntryToSourceParams,
   type LockEntry,
-  type ExtensionInventoryLifecycle,
   type ExtensionInventoryRow,
-  type ExtensionInventory,
   DesiredStateReader,
   desiredStateProblemText,
   effectiveDesiredConstraint,
-  LockfileReader,
   type DesiredStateGraph,
 } from "@agentxm/workspace-kernel/workspace-state";
 import { isWorkspaceSourceLocator } from "@agentxm/extension-model/unstable/sources/workspace";
@@ -41,112 +35,42 @@ import { checkCurrency } from "../version-currency/check-currency.js";
 import { WorkspaceInspectionFailed } from "../errors.js";
 import { kernelFailureToStepFailure } from "@agentxm/workspace-kernel/reconciliation";
 
-export type ExtensionListFilter = "all" | "outdated" | "deprecated" | "archived" | "lifecycle";
+export type ExtensionListFilter = ExtensionInventoryDocument["filter"];
 
-type ExtensionAssessmentState =
-  | "not-checked"
-  | "current"
-  | "available"
-  | "changed"
-  | "active"
-  | "deprecated"
-  | "archived"
-  | "unknown"
-  | "not-applicable";
+const AssessmentStateSchema = Schema.Literals([
+  "not-checked",
+  "current",
+  "available",
+  "changed",
+  "active",
+  "deprecated",
+  "archived",
+  "unknown",
+  "not-applicable",
+] as const);
 
-/** @public Inferred types in this package name it in emitted declarations. */
-export interface ExtensionAssessment {
-  readonly state: ExtensionAssessmentState;
-  readonly reason?: string;
-  readonly installedVersion?: string;
-  readonly constraint?: string;
-  readonly latestMatching?: string;
-  readonly latestAvailable?: string;
-  readonly installedRevision?: string;
-  readonly currentRevision?: string;
-  readonly deprecation?: DeprecationView;
-  readonly archival?: ArchivalView;
-}
+export const ExtensionAssessmentSchema = Schema.Struct({
+  state: AssessmentStateSchema,
+  reason: Schema.optional(Schema.String),
+  installedVersion: Schema.optional(Schema.String),
+  constraint: Schema.optional(Schema.String),
+  latestMatching: Schema.optional(Schema.String),
+  latestAvailable: Schema.optional(Schema.String),
+  installedRevision: Schema.optional(Schema.String),
+  currentRevision: Schema.optional(Schema.String),
+  deprecation: Schema.optional(DeprecationViewSchema),
+  archival: Schema.optional(ArchivalViewSchema),
+});
 
-export interface AssessedExtensionListItem {
-  readonly ref: string;
-  readonly type: InstallableExtensionType;
-  readonly name: string;
-  readonly management: ExtensionInventoryLifecycle;
-  readonly installed: boolean | null;
-  readonly enabled: boolean | null;
-  readonly version?: string;
-  readonly source?: string;
-  readonly assessment: ExtensionAssessment;
-  readonly nativeLocations?: NonNullable<ExtensionInventoryRow["nativeLocations"]>;
-  readonly agentOutcomes?: ExtensionInventoryRow["agentOutcomes"];
-  readonly duplicateDiscoveries?: NonNullable<ExtensionInventoryRow["duplicateDiscoveries"]>;
-}
+export type ExtensionAssessment = typeof ExtensionAssessmentSchema.Type;
 
-type AcceptedEntry = LockEntry;
+type RegistryAcceptedEntry = Extract<LockEntry, { readonly source: { readonly type: "registry" } }>;
+type GitAcceptedEntry = Extract<LockEntry, { readonly source: { readonly type: "git" } }>;
 
-type RegistryAcceptedEntry = Extract<
-  AcceptedEntry,
-  { readonly source: { readonly type: "registry" } }
->;
-type GitAcceptedEntry = Extract<AcceptedEntry, { readonly source: { readonly type: "git" } }>;
-
-const isRegistryAcceptedEntry = (entry: AcceptedEntry): entry is RegistryAcceptedEntry =>
+const isRegistryAcceptedEntry = (entry: LockEntry): entry is RegistryAcceptedEntry =>
   entry.source.type === "registry";
-const isGitAcceptedEntry = (entry: AcceptedEntry): entry is GitAcceptedEntry =>
+const isGitAcceptedEntry = (entry: LockEntry): entry is GitAcceptedEntry =>
   entry.source.type === "git";
-
-export const collectExtensionListItems = Effect.fn("Workspace.collectExtensionListItems")(
-  function* (inventory: ExtensionInventory) {
-    const lockfile = yield* LockfileReader;
-    const acceptedByRow = yield* Effect.forEach(inventory.items, (row) =>
-      lockfile.acceptedEntry(row.type, row.name).pipe(Effect.map(Option.getOrUndefined)),
-    );
-
-    return inventory.items.map((row, index): AssessedExtensionListItem => {
-      const locked = acceptedByRow[index];
-      const configuredSource = row.source;
-      const lockedSource =
-        locked === undefined ? undefined : printSourceParams(lockEntryToSourceParams(locked));
-      const source = configuredSource ?? lockedSource;
-      const identitySource =
-        locked !== undefined && isRegistryAcceptedEntry(locked)
-          ? `${locked.identity.owner}/${extensionTypeToPlural[row.type]}/${locked.identity.name}`
-          : (configuredSource ?? lockedSource);
-      const fqnSource =
-        identitySource !== undefined && isWorkspaceSourceLocator(identitySource)
-          ? identitySource.slice("workspace:".length)
-          : identitySource;
-      const parsed = fqnSource === undefined ? undefined : parseExtensionFqnParts(fqnSource);
-      const ref =
-        parsed === undefined
-          ? `${extensionTypeToPlural[row.type]}/${row.name}`
-          : `${parsed.owner}/${extensionTypeToPlural[parsed.type]}/${parsed.name}`;
-      return {
-        ref,
-        type: row.type,
-        name: row.name,
-        management: row.classification.lifecycle,
-        installed: row.installed,
-        enabled: row.enabled,
-        ...(locked !== undefined && isRegistryAcceptedEntry(locked)
-          ? { version: locked.resolved.version }
-          : {}),
-        ...(source === undefined ? {} : { source }),
-        assessment: { state: "not-checked" },
-        agentOutcomes: row.agentOutcomes,
-        ...(row.nativeLocations === undefined
-          ? {}
-          : {
-              nativeLocations: row.nativeLocations,
-              ...(row.duplicateDiscoveries === undefined
-                ? {}
-                : { duplicateDiscoveries: row.duplicateDiscoveries }),
-            }),
-      };
-    });
-  },
-);
 
 const decodeInstalledVersion = (value: string, ref: string) =>
   Schema.decodeUnknownEffect(VersionSchema)(value).pipe(
@@ -165,7 +89,7 @@ type RegistryMetadataResult = Result.Result<
 >;
 
 const registryAssessment = Effect.fn("Workspace.registryExtensionAssessment")(function* (
-  item: AssessedExtensionListItem,
+  item: ExtensionInventoryRow,
   filter: Exclude<ExtensionListFilter, "all">,
   record: RegistryAcceptedEntry,
   graph: DesiredStateGraph,
@@ -191,7 +115,10 @@ const registryAssessment = Effect.fn("Workspace.registryExtensionAssessment")(fu
       ...(deprecation === null ? {} : { deprecation }),
     } satisfies ExtensionAssessment;
   }
-  const installedVersion = yield* decodeInstalledVersion(record.resolved.version, item.ref);
+  const installedVersion = yield* decodeInstalledVersion(
+    record.resolved.version,
+    `${record.identity.owner}/${extensionTypeToPlural[item.type]}/${record.identity.name}`,
+  );
   // Currency is judged within the range the desired-state graph owns for the
   // extension: every direct declaration and Pack that constrains it, never
   // the range one declaring route happens to carry.
@@ -224,7 +151,7 @@ const registryAssessment = Effect.fn("Workspace.registryExtensionAssessment")(fu
 });
 
 const gitAssessment = Effect.fn("Workspace.gitExtensionAssessment")(function* (
-  item: AssessedExtensionListItem,
+  item: ExtensionInventoryRow,
   record: GitAcceptedEntry,
 ) {
   const providers = yield* SourceHostProviders;
@@ -271,8 +198,8 @@ const gitAssessment = Effect.fn("Workspace.gitExtensionAssessment")(function* (
 });
 
 const localAssessment = (
-  item: AssessedExtensionListItem,
-  record: AcceptedEntry | undefined,
+  item: ExtensionInventoryRow,
+  record: LockEntry | undefined,
   graph: DesiredStateGraph,
 ): ExtensionAssessment | undefined => {
   if (
@@ -291,13 +218,13 @@ const localAssessment = (
     } satisfies ExtensionAssessment;
   if (!item.installed) return { state: "not-applicable" } satisfies ExtensionAssessment;
   // Desired state does not reach these packages, so no accepted source applies.
-  if (item.management === "leftover") {
+  if (item.classification.lifecycle === "leftover") {
     return {
       state: "not-applicable",
       reason: "Installed package is not configured",
     } satisfies ExtensionAssessment;
   }
-  if (item.management === "undeclared") {
+  if (item.classification.lifecycle === "undeclared") {
     return {
       state: "not-applicable",
       reason: "Authored package is not declared",
@@ -316,27 +243,23 @@ const localAssessment = (
 };
 
 const assessItems = Effect.fn("Workspace.assessExtensionListItems")(function* (
-  items: ReadonlyArray<AssessedExtensionListItem>,
+  entries: ReadonlyArray<InventoryEntry>,
   filter: Exclude<ExtensionListFilter, "all">,
 ) {
-  const lockfile = yield* LockfileReader;
   const graph = yield* (yield* DesiredStateReader).graph();
-  const observations = yield* Effect.forEach(items, (item, position) =>
-    lockfile
-      .acceptedEntry(item.type, item.name)
-      .pipe(
-        Effect.map((accepted) => ({ item, position, record: Option.getOrUndefined(accepted) })),
-      ),
-  );
+  const observations = entries.map(({ item, record }, position) => ({
+    item,
+    record,
+    position,
+    local: localAssessment(item, record, graph),
+  }));
   const factory = yield* RegistryClientFactory;
-  const assess = ({ item, record }: (typeof observations)[number]) =>
-    Effect.gen(function* () {
-      const local = localAssessment(item, record, graph);
-      if (local !== undefined) return local;
-      if (filter === "outdated" && record !== undefined && isGitAcceptedEntry(record))
-        return yield* gitAssessment(item, record);
-      return { state: "not-applicable" } satisfies ExtensionAssessment;
-    });
+  const assess = ({ item, record, local }: (typeof observations)[number]) => {
+    if (local !== undefined) return Effect.succeed(local);
+    if (filter === "outdated" && record !== undefined && isGitAcceptedEntry(record))
+      return gitAssessment(item, record);
+    return Effect.succeed<ExtensionAssessment>({ state: "not-applicable" });
+  };
   const results = yield* Effect.forEach(chunksOf(observations, MAX_RESOLUTION_ITEMS), (batch) =>
     Effect.gen(function* () {
       type Observation = (typeof observations)[number];
@@ -346,9 +269,9 @@ const assessItems = Effect.fn("Workspace.assessExtensionListItems")(function* (
       >();
       const other: Observation[] = [];
       for (const observation of batch) {
-        const { record, item } = observation;
+        const { record } = observation;
         if (
-          localAssessment(item, record, graph) !== undefined ||
+          observation.local !== undefined ||
           record === undefined ||
           !isRegistryAcceptedEntry(record)
         ) {
@@ -386,10 +309,9 @@ const assessItems = Effect.fn("Workspace.assessExtensionListItems")(function* (
                   return yield* Effect.die("Registry selection omitted an assessment identity");
                 return {
                   position,
-                  item: {
-                    ...item,
-                    assessment: yield* registryAssessment(item, filter, record, graph, observed),
-                  },
+                  item,
+                  record,
+                  assessment: yield* registryAssessment(item, filter, record, graph, observed),
                 };
               }),
             );
@@ -399,21 +321,16 @@ const assessItems = Effect.fn("Workspace.assessExtensionListItems")(function* (
       const independent = yield* Effect.forEach(
         other,
         (observation) =>
-          assess(observation).pipe(
-            Effect.map((assessment) => ({
-              position: observation.position,
-              item: { ...observation.item, assessment },
-            })),
-          ),
+          Effect.gen(function* () {
+            const { position, item, record } = observation;
+            return { position, item, record, assessment: yield* assess(observation) };
+          }),
         { concurrency: 6 },
       );
       return [...registry.flat(), ...independent];
     }),
   );
-  return results
-    .flat()
-    .sort((left, right) => left.position - right.position)
-    .map(({ item }): AssessedExtensionListItem => item);
+  return results.flat().sort((left, right) => left.position - right.position);
 });
 
 /**
@@ -421,6 +338,6 @@ const assessItems = Effect.fn("Workspace.assessExtensionListItems")(function* (
  * and revision are compared against one shared discovery checkout.
  */
 export const assessExtensionListItems = (
-  items: ReadonlyArray<AssessedExtensionListItem>,
+  items: ReadonlyArray<InventoryEntry>,
   filter: Exclude<ExtensionListFilter, "all">,
 ) => withSharedGitDiscoveryCheckouts(assessItems(items, filter));

@@ -12,11 +12,7 @@ import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import { decodeExtensionNameSync } from "@agentxm/extension-model/unstable/extensions";
-import {
-  TreeIntegritySchema,
-  LOCKFILE_VERSION,
-  type LockEntry,
-} from "@agentxm/workspace-kernel/workspace-state";
+import { TreeIntegritySchema, type LockEntry } from "@agentxm/workspace-kernel/workspace-state";
 import { WorkspaceReadTest } from "@agentxm/workspace-kernel/workspace-state/testing";
 import { CodingAgentRepositoryLive } from "@agentxm/workspace-kernel/projection/live";
 import { ArtifactHttpClient } from "@agentxm/workspace-kernel/sources";
@@ -31,7 +27,8 @@ import {
 import { serveBareRepository } from "../../testing/git-repositories.js";
 import { writeLocalSkillPackage } from "../../testing/local-packages.js";
 import { handle, RegistryClientFactoryTestLive } from "../test-helpers.js";
-import { assessExtensionListItems, type AssessedExtensionListItem } from "./assessment.js";
+import type { InventoryEntry } from "../inventory-document.js";
+import { assessExtensionListItems } from "./assessment.js";
 
 const treeIntegrity = Schema.decodeUnknownSync(TreeIntegritySchema)(
   `sha256-tree-v2:${"0".repeat(64)}`,
@@ -133,15 +130,6 @@ const assessGitSkills = (entries: Readonly<Record<string, AcceptedGitSkill>>) =>
           baseDir: "/tmp",
           runtimeDir: "/tmp/.axm",
           settings: { agents: ["claude-code"] },
-          lockfile: {
-            lockfileVersion: LOCKFILE_VERSION,
-            skills: Object.fromEntries(
-              Object.entries(entries).map(([installed, accepted]) => [
-                installed,
-                acceptedEntry(repository, accepted),
-              ]),
-            ),
-          },
         }),
       ),
       Layer.provideMerge(RegistryClientFactoryTestLive()),
@@ -162,14 +150,20 @@ const assessGitSkills = (entries: Readonly<Record<string, AcceptedGitSkill>>) =>
         ),
       ),
     );
-    const items = Object.keys(entries).map((installed): AssessedExtensionListItem => ({
-      ref: `skills/${installed}`,
-      type: "skill",
-      name: installed,
-      management: "configured",
-      installed: true,
-      enabled: true,
-      assessment: { state: "not-checked" },
+    const items = Object.entries(entries).map(([name, accepted]): InventoryEntry => ({
+      item: {
+        scope: "project",
+        type: "skill",
+        name,
+        classification: { kind: "lifecycle", lifecycle: "configured" },
+        installed: true,
+        enabled: true,
+        agents: [],
+        origins: [],
+        paths: [],
+        agentOutcomes: [],
+      },
+      record: acceptedEntry(repository, accepted),
     }));
     const assessed = yield* Effect.scoped(assessExtensionListItems(items, "outdated")).pipe(
       Effect.provideService(FileSystem.FileSystem, measured),
@@ -179,11 +173,11 @@ const assessGitSkills = (entries: Readonly<Record<string, AcceptedGitSkill>>) =>
       checkouts: checkouts.length,
       retained: checkouts.filter((directory) => fs.existsSync(directory)),
       states: Object.fromEntries(
-        assessed.map((item) => [
+        assessed.map(({ item, assessment }) => [
           item.name,
-          item.assessment.reason === undefined
-            ? item.assessment.state
-            : `${item.assessment.state}: ${item.assessment.reason}`,
+          assessment.reason === undefined
+            ? assessment.state
+            : `${assessment.state}: ${assessment.reason}`,
         ]),
       ),
     };

@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions/handle";
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
+import { LockfileReader, workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 import { makeRegistrySkillLockEntry } from "@agentxm/workspace-kernel/workspace-state/testing";
 import {
   inspectionRegistryUrl,
@@ -55,22 +56,43 @@ describe("Registry assessment batching", () => {
     });
     return fixture
       .provide(
-        Effect.gen(function* () {
-          const result = yield* ListExtensions.query({ filter: "outdated" });
-          expect(result.document.count).toBe(count);
-          expect(result.document.coverage).toMatchObject({ checked: count, unknown: 0 });
-          // Records real client requests at the controlled HTTP port, not wire traffic.
-          expect(fixture.requests.map((request) => request.selection?.items.length)).toEqual([
-            100, 1,
-          ]);
-          expect(
-            fixture.requests
-              .flatMap(
-                (request) => request.selection?.items.map((item) => item.identity.name) ?? [],
-              )
-              .sort(),
-          ).toEqual(names);
-        }),
+        workspaceQuery(
+          Effect.gen(function* () {
+            const reader = yield* LockfileReader;
+            const lookups: string[] = [];
+            const list = (filter: "all" | "outdated") =>
+              ListExtensions.query({ filter }).pipe(
+                Effect.provideService(LockfileReader, {
+                  ...reader,
+                  acceptedEntry: (type, name, options) => {
+                    lookups.push(name);
+                    return reader.acceptedEntry(type, name, options);
+                  },
+                }),
+              );
+            const ordinary = yield* list("all");
+            expect(ordinary.document.count).toBe(count);
+            expect(fixture.requests).toHaveLength(0);
+            const ordinaryReads = lookups.splice(0);
+            const result = yield* list("outdated");
+            expect([ordinaryReads.length, lookups.length]).toEqual([count, count]);
+            expect(ordinaryReads.sort()).toEqual(names);
+            expect(lookups.sort()).toEqual(names);
+            expect(result.document.count).toBe(count);
+            expect(result.document.coverage).toMatchObject({ checked: count, unknown: 0 });
+            // Records real client requests at the controlled HTTP port, not wire traffic.
+            expect(fixture.requests.map((request) => request.selection?.items.length)).toEqual([
+              100, 1,
+            ]);
+            expect(
+              fixture.requests
+                .flatMap(
+                  (request) => request.selection?.items.map((item) => item.identity.name) ?? [],
+                )
+                .sort(),
+            ).toEqual(names);
+          }),
+        ),
       )
       .pipe(Effect.provide(NativePlatformTest), Effect.ensuring(Effect.sync(fixture.cleanup)));
   });

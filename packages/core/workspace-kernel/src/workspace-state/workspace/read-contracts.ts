@@ -37,7 +37,7 @@ import type { DesiredStateGraph, ProspectivePackRef } from "./desired-state-grap
 
 type SettingsRead<A> = Effect.Effect<A, WorkspaceSettingsReadFailure>;
 type LockfileRead<A> = Effect.Effect<A, WorkspaceLockfileReadFailure>;
-type RecordsRead<A> = Effect.Effect<
+export type RecordsRead<A> = Effect.Effect<
   A,
   WorkspaceStateReadFailure,
   FileSystem.FileSystem | Path.Path

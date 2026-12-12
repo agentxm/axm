@@ -24,14 +24,20 @@
  * the evidence.
  */
 
-import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import type { KeyStep } from "./key-steps.js";
 import {
+  PtyDriverError,
   decodePtyDriverResult,
+  encodePtyDriverRequest,
+  maxReportBytes,
+  settleCapMs,
   visibleText,
   type PtyAction,
   type PtyDriverRequest,
@@ -94,61 +100,88 @@ const definedEntries = (
 
 const driverPath = fileURLToPath(new URL("./pty-driver.ts", import.meta.url));
 
-const runDriver = (request: PtyDriverRequest): Promise<PtyDriverResult> =>
-  new Promise((resolve, reject) => {
-    // The driver runs in the parent toolchain; only the subject's environment
-    // is isolated, and it travels inside the request.
-    const driver = spawn("bun", ["run", driverPath], { stdio: ["pipe", "pipe", "pipe"] });
+export { PtyDriverError };
 
-    let stdout = "";
-    let stderr = "";
-    driver.stdout.setEncoding("utf8");
-    driver.stderr.setEncoding("utf8");
-    driver.stdout.on("data", (chunk: string) => {
-      stdout += chunk;
-    });
-    driver.stderr.on("data", (chunk: string) => {
-      stderr += chunk;
-    });
-    driver.on("error", reject);
-    driver.on("close", (code) => {
-      if (code !== 0) {
-        reject(new Error(`The PTY driver exited with ${String(code)}.\n${stderr}`));
-        return;
-      }
-      try {
-        resolve(decodePtyDriverResult(JSON.parse(stdout)));
-      } catch (cause) {
-        reject(
-          new Error(`The PTY driver did not report a result.\n${stdout}\n${stderr}`, { cause }),
-        );
-      }
-    });
+const readPipe = <E>(stream: Stream.Stream<Uint8Array, E>, limit: number) =>
+  stream.pipe(
+    Stream.mapAccumEffect(
+      () => limit,
+      (remaining, chunk) =>
+        chunk.byteLength > remaining
+          ? Effect.fail(new PtyDriverError({ message: "PTY driver output exceeded its limit." }))
+          : Effect.succeed([remaining - chunk.byteLength, [chunk]] as const),
+    ),
+    Stream.decodeText(),
+    Stream.mkString,
+  );
 
-    driver.stdin.end(JSON.stringify(request));
-  });
+const runDriver = Effect.fnUntraced(function* (request: PtyDriverRequest) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  // Only the subject receives the isolated environment. Never echo that
+  // environment or the raw transcript in an error about the wire format.
+  const requestText = yield* encodePtyDriverRequest(request).pipe(
+    Effect.mapError(() => new PtyDriverError({ message: "Invalid PTY request." })),
+  );
+  const child = yield* spawner
+    .spawn(
+      ChildProcess.make("bun", ["run", driverPath], {
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
+        forceKillAfter: "2 seconds",
+      }),
+    )
+    .pipe(
+      Effect.mapError(() => new PtyDriverError({ message: "Could not start the Bun PTY driver." })),
+    );
+  const { stdout, stderr, status } = yield* Effect.all(
+    {
+      input: Stream.run(Stream.make(new TextEncoder().encode(requestText)), child.stdin),
+      stdout: readPipe(child.stdout, maxReportBytes),
+      stderr: readPipe(child.stderr, 64 * 1024),
+      status: child.exitStatus,
+    },
+    { concurrency: 4 },
+  ).pipe(
+    Effect.mapError((error) =>
+      error instanceof PtyDriverError
+        ? error
+        : new PtyDriverError({ message: "PTY driver I/O failed." }),
+    ),
+  );
+  if (status._tag === "Signaled")
+    return yield* new PtyDriverError({ message: `The PTY driver terminated by ${status.signal}.` });
+  if (status.code !== 0)
+    return yield* new PtyDriverError({
+      message: `The PTY driver exited with ${status.code}.\n${stderr}`,
+    });
+  return yield* decodePtyDriverResult(stdout).pipe(
+    Effect.mapError(
+      () => new PtyDriverError({ message: "The PTY driver did not report a valid result." }),
+    ),
+  );
+}, Effect.scoped);
 
 /**
- * Run an arbitrary command under a pseudo-terminal.
- * Requires Bun on macOS or Linux. Unsupported hosts, driver failures and invalid reports
- * reject the promise. Check the result for subject exit status and timeouts.
+ * Run under a real terminal, keeping the Bun driver scoped through all I/O.
+ * The subject reports its own exit timeout. A stuck driver is a harness failure.
  *
  * @example
  * ```ts
- * import { runUnderPty, ptyIsSupported } from "@agentxm/test-support/pty";
- * if (ptyIsSupported) {
- *   await runUnderPty({ runtime: "binary", path: process.execPath }, ["--version"], { env: process.env });
- * }
+ * import { runUnderPtyEffect } from "@agentxm/test-support/pty";
+ * const version = runUnderPtyEffect({ runtime: "binary", path: process.execPath }, ["--version"]);
  * ```
  */
-export const runUnderPty = async (
+export const runUnderPtyEffect = Effect.fn("Pty.run")(function* (
   subject: PtyDriverRequest["subject"],
   args: ReadonlyArray<string>,
   options: PtyRunOptions = {},
-): Promise<PtyRunResult> => {
-  if (!ptyIsSupported) throw new Error(`No pseudo-terminal is available on ${process.platform}.`);
-
-  const driverResult = await runDriver({
+): Effect.fn.Return<PtyRunResult, PtyDriverError, ChildProcessSpawner.ChildProcessSpawner> {
+  if (!ptyIsSupported)
+    return yield* new PtyDriverError({
+      message: `No pseudo-terminal is available on ${process.platform}.`,
+    });
+  const request: PtyDriverRequest = {
     subject,
     ...(options.firstInput ? { firstInput: options.firstInput } : {}),
     args,
@@ -159,11 +192,19 @@ export const runUnderPty = async (
     actions: options.actions ?? [],
     awaitTimeoutMs: options.awaitTimeout ?? 30_000,
     exitTimeoutMs: options.exitTimeout ?? 15_000,
-  });
-
-  const { localFlags, output, ...reported } = driverResult;
+  };
+  // The outer guard includes startup, per-action redraws, and report delivery.
+  const budget = request.actions.reduce(
+    (ms, action) => ms + settleCapMs + ("awaiting" in action ? request.awaitTimeoutMs : 0),
+    request.exitTimeoutMs + 10_000,
+  );
+  const { localFlags, output, ...reported } = yield* runDriver(request).pipe(
+    Effect.timeoutOrElse({
+      duration: budget,
+      orElse: () => Effect.fail(new PtyDriverError({ message: "The PTY driver timed out." })),
+    }),
+  );
   const hidden = output.lastIndexOf(HIDE_CURSOR);
-
   return {
     ...reported,
     output,
@@ -171,7 +212,7 @@ export const runUnderPty = async (
     rawModeRestored: (localFlags & ICANON) !== 0 && (localFlags & ECHO) !== 0,
     cursorRestored: hidden === -1 || output.lastIndexOf(SHOW_CURSOR) > hidden,
   };
-};
+});
 
 /**
  * The pseudo-terminal action one key step takes: its wait, the bytes its key sends, or its resize.

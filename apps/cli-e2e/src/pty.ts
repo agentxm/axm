@@ -6,7 +6,12 @@
  * and environment every other case gets.
  */
 
-import { runUnderPty, type PtyRunOptions, type PtyRunResult } from "@agentxm/test-support/pty";
+import { runInTestScope } from "./test-support/fixture-process.js";
+import {
+  runUnderPtyEffect,
+  type PtyRunOptions,
+  type PtyRunResult,
+} from "@agentxm/test-support/pty";
 
 import { cliArtifact } from "./cli-artifact.js";
 
@@ -25,19 +30,21 @@ export const runCliUnderPty = (
   // keeps NO_COLOR so a transcript assertion stays stable.
   const { FORCE_COLOR: _forceColor, ...parentEnv } = process.env;
 
-  return runUnderPty(cliArtifact, args, {
-    ...rest,
-    env: {
-      ...parentEnv,
-      HOME: home,
-      AXM_USER_HOME: home,
-      // A prompt opens only when the invocation is interactive; the PTY
-      // supplies the terminal and this clears an inherited CI marker.
-      CI: "",
-      NO_COLOR: "1",
-      AXM_TELEMETRY: "0",
-      TERM: "xterm-256color",
-      ...env,
-    },
-  });
+  return runInTestScope(
+    runUnderPtyEffect(cliArtifact, args, {
+      ...rest,
+      env: {
+        ...parentEnv,
+        HOME: home,
+        AXM_USER_HOME: home,
+        // A prompt opens only when the invocation is interactive; the PTY
+        // supplies the terminal and this clears an inherited CI marker.
+        CI: "",
+        NO_COLOR: "1",
+        AXM_TELEMETRY: "0",
+        TERM: "xterm-256color",
+        ...env,
+      },
+    }),
+  );
 };

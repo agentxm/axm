@@ -17,7 +17,12 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
 import { describeKeyStep, type KeyStep } from "@agentxm/test-support/key-steps";
-import { ptyActionOf, ptyIsSupported, replayPtyRun, runUnderPty } from "@agentxm/test-support/pty";
+import {
+  ptyActionOf,
+  ptyIsSupported,
+  replayPtyRun,
+  runUnderPtyEffect,
+} from "@agentxm/test-support/pty";
 
 import type { TerminalSize } from "@agentxm/test-support/key-steps";
 
@@ -52,26 +57,24 @@ export const runUnderTerminal = (options: {
       options.workspace ?? (yield* fs.makeTempDirectoryScoped({ prefix: "axm-lab-workspace-" }));
     // Bun warns when FORCE_COLOR and NO_COLOR are both present.
     const { FORCE_COLOR: _forceColor, ...parentEnv } = process.env;
-    const result = yield* Effect.tryPromise(() =>
-      runUnderPty(sourceCli, options.cliArguments, {
-        columns: options.size.columns,
-        rows: options.size.rows,
-        cwd: path.resolve(workspace),
-        actions: options.steps.map(ptyActionOf),
-        // A run is read at its last step; it does not wait for the command to end.
-        exitTimeout: options.steps.length === 0 ? 15_000 : 1_500,
-        env: {
-          ...parentEnv,
-          HOME: path.resolve(home),
-          AXM_USER_HOME: path.resolve(home),
-          CI: "",
-          NO_COLOR: "1",
-          AXM_TELEMETRY: "0",
-          AXM_NO_UPDATE_CHECK: "1",
-          TERM: "xterm-256color",
-        },
-      }),
-    );
+    const result = yield* runUnderPtyEffect(sourceCli, options.cliArguments, {
+      columns: options.size.columns,
+      rows: options.size.rows,
+      cwd: path.resolve(workspace),
+      actions: options.steps.map(ptyActionOf),
+      // A run is read at its last step; it does not wait for the command to end.
+      exitTimeout: options.steps.length === 0 ? 15_000 : 1_500,
+      env: {
+        ...parentEnv,
+        HOME: path.resolve(home),
+        AXM_USER_HOME: path.resolve(home),
+        CI: "",
+        NO_COLOR: "1",
+        AXM_TELEMETRY: "0",
+        AXM_NO_UPDATE_CHECK: "1",
+        TERM: "xterm-256color",
+      },
+    });
     const frames = yield* replayPtyRun(result, options.size.columns, options.size.rows);
     if (options.frames) {
       // Each step is one action, and the driver stops at the first wait that

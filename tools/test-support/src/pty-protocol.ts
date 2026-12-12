@@ -1,5 +1,16 @@
 /** Private wire format for a single Bun driver invocation and its captured terminal output. */
+import * as Data from "effect/Data";
 import * as Schema from "effect/Schema";
+
+export class PtyDriverError extends Data.TaggedError("PtyDriverError")<{
+  readonly message: string;
+}> {}
+
+// The terminal and the wire are bounded independently. JSON may repeat action
+// frames and expand each control character to an escape sequence.
+export const maxTerminalBytes = 4 * 1024 * 1024;
+export const maxReportBytes = 32 * 1024 * 1024;
+export const settleCapMs = 2_000;
 
 /** Wait until the visible transcript contains `awaiting`. */
 const PtyAwaitSchema = Schema.Struct({ awaiting: Schema.String });
@@ -60,8 +71,12 @@ const PtyDriverResultSchema = Schema.Struct({
 export type PtyDriverRequest = typeof PtyDriverRequestSchema.Type;
 export type PtyDriverResult = typeof PtyDriverResultSchema.Type;
 
-export const decodePtyDriverRequest = Schema.decodeUnknownSync(PtyDriverRequestSchema);
-export const decodePtyDriverResult = Schema.decodeUnknownSync(PtyDriverResultSchema);
+const RequestJson = Schema.fromJsonString(PtyDriverRequestSchema);
+const ResultJson = Schema.fromJsonString(PtyDriverResultSchema);
+export const encodePtyDriverRequest = Schema.encodeEffect(RequestJson);
+export const decodePtyDriverRequest = Schema.decodeUnknownEffect(RequestJson);
+export const encodePtyDriverResult = Schema.encodeEffect(ResultJson);
+export const decodePtyDriverResult = Schema.decodeUnknownEffect(ResultJson);
 
 // Enough of the escape grammar to reduce a terminal transcript to its visible
 // text. The pattern is built from strings so no line of this file carries a

@@ -1,8 +1,9 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
-import { ptyIsSupported, replayPtyRun, runUnderPty } from "@agentxm/test-support/pty";
+import { ptyIsSupported, replayPtyRun, runUnderPtyEffect } from "@agentxm/test-support/pty";
 
 const fixturePath = fileURLToPath(new URL("./fixtures/screen-log-frame.mjs", import.meta.url));
 const subject = { runtime: "bun-script", path: fixturePath } as const;
@@ -29,18 +30,16 @@ const expectHistory = (text: string) => {
 describe.skipIf(!ptyIsSupported)("screen history under a real pseudo-terminal", () => {
   it.effect("preserves history and hands back input on cancellation after resize", () =>
     Effect.gen(function* () {
-      const result = yield* Effect.promise(() =>
-        runUnderPty(subject, ["question"], {
-          columns: 100,
-          rows: 24,
-          env,
-          actions: [
-            { awaiting: "Keep these changes?" },
-            { resize: { columns: 60, rows: 20 } },
-            { send: "\u0003" },
-          ],
-        }),
-      );
+      const result = yield* runUnderPtyEffect(subject, ["question"], {
+        columns: 100,
+        rows: 24,
+        env,
+        actions: [
+          { awaiting: "Keep these changes?" },
+          { resize: { columns: 60, rows: 20 } },
+          { send: "\u0003" },
+        ],
+      });
       expect(
         result.actions.every((step) => step.matched),
         result.transcript,
@@ -52,6 +51,6 @@ describe.skipIf(!ptyIsSupported)("screen history under a real pseudo-terminal", 
       expectHistory(text);
       expect(text.replace(/\s+/gu, " ")).toContain("Keep these changes?");
       expect(text.replace(/\s+/gu, " ")).toContain("Cancelled.");
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

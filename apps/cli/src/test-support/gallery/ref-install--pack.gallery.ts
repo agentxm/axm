@@ -17,13 +17,11 @@ const doc = (verbosity: "normal" | "verbose") =>
 
 export default galleryModule(
   {
-    _tag: "document",
     name: "ref-install--pack",
     doc: doc("normal"),
     snapshotWidths: stressWidths,
   },
   {
-    _tag: "document",
     name: "ref-install--pack-verbose",
     doc: doc("verbose"),
     snapshotWidths: stressWidths,

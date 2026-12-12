@@ -35,12 +35,10 @@ const findings = Schema.decodeUnknownSync(KnowledgeLintQueryResultSchema)({
  */
 export default galleryModule(
   {
-    _tag: "document",
     name: "ref-knowledge-lint--findings",
     doc: knowledgeLintDoc(findings, { bundleCount: 3, errorCount: 1 }),
   },
   {
-    _tag: "document",
     name: "ref-knowledge-lint--clean",
     doc: knowledgeLintDoc({ valid: true, diagnostics: [] }, { bundleCount: 3, errorCount: 0 }),
   },

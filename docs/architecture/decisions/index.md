@@ -30,22 +30,13 @@ specifications, never in these records.
 - [Official AXM skill is opt-in](official-axm-skill-is-opt-in.md) — workspaces
   declare the official skill directly or through a Pack before compatibility
   applies; undeclared absence remains informational
-- [CLI output view model and terminal ownership](cli-output-view-model-and-terminal-ownership.md) —
-  human output crosses the application boundary as a typed document painted by
-  one terminal owner while machine output remains schema-backed
+- [CLI output view model and terminal ownership](cli-output-view-model-and-terminal-ownership.md) — Feature-owned human views and schema-backed machine output, amended to use Effect CLI and Stdio.
 - [CLI vocabulary and machine contracts](cli-vocabulary-and-machine-contracts.md) —
   shared language follows input roles and state ownership, with common parameter
   metadata, published schema families, and explicit exceptions
-- [CLI live-event contract](cli-live-event-contract.md) — long-running
-  operations publish one schema-backed lifecycle event stream that the live
-  frame, the machine event writer, and telemetry consume independently
-- [CLI ledger grammar and application-owned prompts](cli-ledger-grammar-and-application-owned-prompts.md) —
-  shared document grammar and application-owned interactions accumulate a
-  stable transcript while one active region owns terminal updates
-- [CLI result shapes and one grammar](cli-result-shapes-and-one-grammar.md) —
-  human results take typed shapes with a fixed part order, the painter owns
-  separators, one grammar owns general wording, every view is a pure module the
-  gallery paints, and each frame update is one synchronized write
+- [CLI live-event contract](cli-live-event-contract.md) — Long-running AXM operations publish one schema-backed lifecycle event stream that the human progress observer, the machine event writer, and telemetry consume independently.
+- [CLI ledger grammar and application-owned prompts](cli-ledger-grammar-and-application-owned-prompts.md) — Effect CLI owns prompts and help. Static progress and width-aware result lines preserve scrollback. The amendment supersedes the original application-owned interaction model.
+- [CLI result shapes and one grammar](cli-result-shapes-and-one-grammar.md) — Shared wording, predictable result shapes and pure feature views, amended to use ordinary lines and Effect prompts.
 - [MCP local names are connection identity, not source identity](mcp-local-connection-identity.md) —
   MCP local names identify connections and native projections, while source
   authority and published package identity define shared resolution.

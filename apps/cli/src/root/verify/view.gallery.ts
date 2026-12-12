@@ -63,12 +63,10 @@ const documentOf = (
  */
 export default galleryModule(
   {
-    _tag: "document",
     name: "ref-verify--verified",
     doc: releaseVerificationDoc(documentOf([release("review"), release("triage")])),
   },
   {
-    _tag: "document",
     name: "ref-verify--attention",
     doc: releaseVerificationDoc(
       documentOf([

@@ -9,17 +9,19 @@ import * as ServiceMap from "effect/Context";
 import {
   ParameterSchema,
   ParameterRecordsAnnotation,
+  commandSpec,
   toParameterReference,
 } from "../cli-parameters.js";
+import { Command } from "effect/cli";
 import { axmGlobalFlags } from "../cli-flags/index.js";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type { FlagDoc, HelpDoc } from "effect/cli/HelpDoc";
 
-export type JsonFlagDoc = ParameterRecord;
-export type JsonArgDoc = ParameterRecord;
+type JsonFlagDoc = ParameterRecord;
+type JsonArgDoc = ParameterRecord;
 
-export interface JsonSubcommandDoc {
+interface JsonSubcommandDoc {
   readonly name: string;
   readonly alias?: string | undefined;
   readonly shortDescription?: string | undefined;
@@ -103,7 +105,9 @@ export const toJsonHelpDoc = (
   options?: { readonly learnMore?: string | undefined },
 ): JsonHelpDoc => {
   const records = ServiceMap.get(doc.annotations, ParameterRecordsAnnotation);
-  const globalRecords = axmGlobalFlags.map(({ flag }) => toParameterReference(flag));
+  const globalRecords = commandSpec(
+    Command.make("axm").pipe(Command.withGlobalFlags(axmGlobalFlags)),
+  ).flags.map(toParameterReference);
   const flagRecord = (flag: FlagDoc): ParameterRecord =>
     records.find((row) => row.kind === "flag" && row.parameter.name === flag.name)?.parameter ??
     toJsonFlagDoc(flag);

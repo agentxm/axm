@@ -1,6 +1,6 @@
 import type { ExtensionListDocument } from "@agentxm/workspace-features/inspection";
 
-import type { Doc } from "../../screen/doc.js";
+import type { Lines } from "../../screen/doc.js";
 import { listDoc } from "../../root/list/view.js";
 import { galleryModule, galleryWidths } from "./fixture.js";
 
@@ -35,7 +35,7 @@ const item = (ref: string, type: ListItem["type"], facts: Partial<ListItem> = {}
  * and agent columns no row fills leave the table for the summary, which
  * counts what needs attention and names `axm lint`, which reports leftovers.
  */
-const aReadInventoryTable: Doc = listDoc({
+const aReadInventoryTable: Lines = listDoc({
   filter: "all",
   items: [
     item("@acme/skills/code-review", "skill", { version: "1.4.0" }),
@@ -52,7 +52,6 @@ const aReadInventoryTable: Doc = listDoc({
 });
 
 export default galleryModule({
-  _tag: "document",
   name: "a-read--inventory-table",
   doc: aReadInventoryTable,
   // Its 200-column painting differs from its 120-column one.

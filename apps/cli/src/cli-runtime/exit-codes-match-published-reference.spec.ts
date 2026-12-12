@@ -145,8 +145,9 @@ describe("Published exit-code reference", () => {
           return yield* getOperationExitCode;
         }).pipe(Effect.provide(Layer.mergeAll(workspace.layer, OperationExitLive)));
 
-        expect(workspace.rendererState.results[0]?.data).toMatchObject({
-          result: { outcome: "blocked", blocking: { class: "approval-required" } },
+        expect(workspace.rendererState.results[0]).toMatchObject({
+          outcome: "blocked",
+          result: { blocking: { class: "approval-required" } },
         });
         expect(Option.getOrUndefined(exitCode)).toBe(usageRow?.code);
       }),
@@ -170,10 +171,10 @@ describe("Published exit-code reference", () => {
 
   it.effect("the served exit-codes help topic states exactly the runtime exit codes", () =>
     Effect.gen(function* () {
-      const renderer = makeTestScreen();
+      const renderer = makeTestScreen({ machine: true });
       yield* handleHelpPath(["exit-codes"], rootCommand).pipe(Effect.provide(renderer.layer));
 
-      const topic = yield* decodeTopic(renderer.state.results[0]?.data);
+      const topic = yield* decodeTopic(renderer.state.results[0]?.result);
       expect(topic.topic).toBe("exit-codes");
       if (topic.kind !== "markdown")
         return yield* Effect.die("Exit-code reference must be Markdown");

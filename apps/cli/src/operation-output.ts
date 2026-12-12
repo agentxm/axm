@@ -1,4 +1,6 @@
+import * as textFormat from "./screen/paint-text.js";
 import {
+  warningText,
   renderSuggestedAction,
   ArtifactMechanismSchema,
   PackMembershipDeltaSchema,
@@ -95,7 +97,7 @@ import { CatalogExtensionTypeSchema } from "@agentxm/extension-model/unstable/ex
 import { operationDoc, resolutionAgentCoverage, unsettledUnits } from "./operation-view.js";
 import { currentProjectName } from "./project-name.js";
 import { resolveUserHome } from "@agentxm/workspace-kernel/workspace-state";
-import { emitResult, count, moment, type CalloutNode } from "./screen/index.js";
+import { emitResult, count, moment, type FormatLine } from "./screen/index.js";
 import { currentWorkspaceScoping, suggestionsForScope } from "./root/shared/scoped-command.js";
 
 export const PLAN_RESULT_CONTRACT = "plan-result-v4";
@@ -781,7 +783,11 @@ const unitForJson = (
       : { message: redactCredentialText(unit.message, { secrets }) }),
     ...(unit.warnings === undefined || unit.warnings.length === 0
       ? {}
-      : { warnings: unit.warnings.map((warning) => redactCredentialText(warning, { secrets })) }),
+      : {
+          warnings: unit.warnings.map((warning) =>
+            redactCredentialText(warningText(warning), { secrets }),
+          ),
+        }),
     ...(unit.error === undefined ? {} : { code: unit.error.category }),
     ...(unit.error !== undefined && includeErrorDetails
       ? { error: failureForJson(unit.error, options) }
@@ -965,10 +971,28 @@ const releaseAgeHoldbackLine = (record: ReleaseAgeRecordView): string => {
     : `${record.target}: using ${kept}; ${candidate} was published ${moment(record.publishedAt)} and becomes available ${moment(record.eligibleAt)}`;
 };
 
-const releaseAgeBypassLines = (record: ReleaseAgeRecordView): ReadonlyArray<string> => [
-  `${record.target} ${record.candidateVersion}${releaseAgeRequiredBy(record)} was published ${moment(record.publishedAt)}`,
-  `${releaseAgeExemption(record)}; otherwise held until ${moment(record.eligibleAt)}`,
-];
+/** Explain the exception once, keeping each release and its eligibility time together. */
+const releaseAgeBypassLines = (records: ReadonlyArray<ReleaseAgeRecordView>, detailed: boolean) => {
+  const groups = new Map<string, Array<ReleaseAgeRecordView>>();
+  for (const record of records) {
+    const reason = releaseAgeExemption(record);
+    const group = groups.get(reason) ?? [];
+    group.push(record);
+    groups.set(reason, group);
+  }
+  return [...groups].flatMap(([reason, releases]) => [
+    textFormat.paragraph({ text: reason }),
+    ...releases.map((release) => {
+      const name = `${release.target} ${release.candidateVersion}`;
+      const dependency = detailed ? releaseAgeRequiredBy(release) : "";
+      const timing =
+        detailed || records.length === 1
+          ? `published ${moment(release.publishedAt)}, otherwise held until ${moment(release.eligibleAt)}`
+          : `eligible ${moment(release.eligibleAt)}`;
+      return textFormat.paragraph({ text: `${name}${dependency}, ${timing}` });
+    }),
+  ]);
+};
 
 const RELEASE_AGE_OVERRIDE = "--ignore-release-age";
 
@@ -1022,8 +1046,8 @@ const targetName = (value: string): string => value.split("/").at(-1) ?? value;
 export const releaseAgeDoc = (
   recovery: CommandInvocation | undefined,
   result: Pick<PlanResolutionResult, "holdbacks" | "releaseAgeBypasses">,
-  settled?: { readonly unsettled: ReadonlySet<string> },
-): ReadonlyArray<CalloutNode> => {
+  settled?: { readonly unsettled: ReadonlySet<string>; readonly detailed?: boolean },
+): ReadonlyArray<FormatLine> => {
   const holdbacks = result.holdbacks ?? [];
   // A bypass says a newer release was let into the workspace. Where the unit
   // it names did not settle as planned, nothing was let in, and a callout
@@ -1036,42 +1060,29 @@ export const releaseAgeDoc = (
     ...(holdbacks.length === 0
       ? []
       : [
-          {
-            _tag: "callout",
+          textFormat.callout({
             tone: "warn",
             title: `${count(holdbacks.length, "newer release")} ${holdbacks.length === 1 ? "is" : "are"} still in the ${releaseAgeWaitingPeriodLabel(holdbacks)}`,
             children: [
-              ...holdbacks.map(
-                (holdback) =>
-                  ({
-                    _tag: "paragraph",
-                    text: releaseAgeHoldbackLine(holdback),
-                  }) as const,
+              ...holdbacks.map((holdback) =>
+                textFormat.paragraph({
+                  text: releaseAgeHoldbackLine(holdback),
+                }),
               ),
-              {
-                _tag: "paragraph",
+              textFormat.paragraph({
                 text: releaseAgeRecoveryText(recovery, holdbacks),
-              },
+              }),
             ],
-          } as const,
+          }),
         ]),
     ...(bypasses.length === 0
       ? []
       : [
-          {
-            _tag: "callout",
+          textFormat.callout({
             tone: "warn",
             title: `${count(bypasses.length, "release")} allowed before the ${releaseAgeWindowLabel(bypasses)}`,
-            children: bypasses.flatMap((bypass) =>
-              releaseAgeBypassLines(bypass).map(
-                (line) =>
-                  ({
-                    _tag: "paragraph",
-                    text: line,
-                  }) as const,
-              ),
-            ),
-          } as const,
+            children: releaseAgeBypassLines(bypasses, settled?.detailed === true),
+          }),
         ]),
   ];
 };
@@ -1311,7 +1322,10 @@ export const emitOperationResolution = (
           ...(options?.message === undefined ? {} : { message: options.message }),
           // A condition the operation reports stands with the ledger it is
           // about, so `Next` stays the last thing a reader sees.
-          callouts: releaseAgeDoc(options?.recovery, result, { unsettled }),
+          callouts: releaseAgeDoc(options?.recovery, result, {
+            unsettled,
+            detailed: verbosity.level === "verbose" || verbosity.level === "debug",
+          }),
           ...(project === undefined ? {} : { project }),
           ...(home === undefined ? {} : { home }),
         });

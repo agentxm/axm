@@ -1,7 +1,7 @@
 import type { LintHumanFinding } from "../../../root/lint/human-findings.js";
 
 import { lintDoc, type LintViewInput } from "../../../root/lint/view.js";
-import type { Doc } from "../../../screen/doc.js";
+import type { Lines } from "../../../screen/doc.js";
 
 type Severity = LintHumanFinding["severity"];
 
@@ -69,7 +69,7 @@ const counted = (findings: ReadonlyArray<LintHumanFinding>): LintViewInput["coun
 export const lintFrame = (
   findings: ReadonlyArray<LintHumanFinding>,
   options?: Partial<Pick<LintViewInput, "repaired" | "fix" | "driftBanner" | "verbosity">>,
-): Doc =>
+): Lines =>
   lintDoc({
     findings,
     repaired: options?.repaired ?? [],

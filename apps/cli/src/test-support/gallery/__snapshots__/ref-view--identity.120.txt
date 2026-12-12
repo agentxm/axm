@@ -1,4 +1,4 @@
-@acme/skills/code-review  skill · public · active
+@acme/skills/code-review  skill, public, active
 Reviews a diff for correctness, missing tests and style before you open a pull request.
 
      Owner                         @acme

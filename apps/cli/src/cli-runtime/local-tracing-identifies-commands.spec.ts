@@ -23,7 +23,7 @@ export const specification = defineSpecification({
   goals: ["actionable-diagnostics"],
   boundary: "platform",
   boundaryRationale:
-    "The production parser and dispatcher traverse the real command tree with production runtime services and a recording Screen; the tracer records emitted command facts without asserting OTLP delivery.",
+    "The production parser and dispatcher traverse the real command tree with production runtime services and a recording Output; the tracer records emitted command facts without asserting OTLP delivery.",
   methods: ["decision-table", "example"],
   derivedFrom: [],
   supersedes: [],

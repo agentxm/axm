@@ -1,3 +1,4 @@
+import { warningText } from "@agentxm/workspace-kernel/operations";
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
 
@@ -42,7 +43,7 @@ export const specification = defineSpecification({
 
 /** Every warning the units of a resolution carried. */
 const stepWarnings = (resolution: OperationResolution<unknown>): ReadonlyArray<string> =>
-  resolution.units.flatMap((unit) => unit.warnings ?? []);
+  resolution.units.flatMap((unit) => unit.warnings?.map(warningText) ?? []);
 
 describe("An unreadable Knowledge bundle", () => {
   const cleanups: Array<() => void> = [];

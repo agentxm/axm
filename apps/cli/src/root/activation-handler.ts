@@ -3,7 +3,7 @@ import {
   recoveryPositional,
   type FailureSuggestedAction,
 } from "@agentxm/workspace-kernel/operations";
-import { withParameterDescription } from "../cli-parameters.js";
+
 /**
  * The shared enable/disable command factory and handler for every installable
  * extension type. Each route settles activation through the lifecycle feature,
@@ -18,7 +18,7 @@ import { withParameterDescription } from "../cli-parameters.js";
  */
 
 import * as Effect from "effect/Effect";
-import { Argument, Command } from "effect/cli";
+import { Param, Argument, Command } from "effect/cli";
 
 import {
   resolveRootActivationIntent,
@@ -169,7 +169,7 @@ const makeActivationCommand = (type: InstallableExtensionType, enabled: boolean)
   const verbTitle = enabled ? "Enable" : "Disable";
   const config = {
     name: Argument.String("name").pipe(
-      withParameterDescription(`Name or FQN of the ${noun.singular} to ${verb}`),
+      Param.withDescription(`Name or FQN of the ${noun.singular} to ${verb}`),
     ),
     scope: scopeFlag,
     preview: previewCapabilityFlag(),
@@ -232,7 +232,7 @@ const makeRootActivationCommand = (enabled: boolean) => {
   const config = {
     extension: Argument.String("extension").pipe(
       Argument.withSchema(ExtensionFqnSchema),
-      withParameterDescription("Extension FQN in @owner/<plural-type>/<name> form"),
+      Param.withDescription("Extension FQN in @owner/<plural-type>/<name> form"),
     ),
     scope: scopeFlag,
     preview: previewCapabilityFlag(),

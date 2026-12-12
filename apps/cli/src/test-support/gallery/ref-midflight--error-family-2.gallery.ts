@@ -1,9 +1,10 @@
+import * as textFormat from "../../screen/paint-text.js";
 import { ScaffoldNameInvalid } from "@agentxm/workspace-features/authoring";
 
 import { makeAppError } from "../../app-error/index.js";
 import { appErrorDoc } from "../../app-error/view.js";
 import { failureToAppError, toAppError } from "../../app-error/conversions.js";
-import type { Doc } from "../../screen/doc.js";
+import type { Lines } from "../../screen/doc.js";
 import { galleryModule } from "./fixture.js";
 
 /**
@@ -15,7 +16,7 @@ import { galleryModule } from "./fixture.js";
  * restating it in a sentence; a usage problem points at help; and a defect
  * reads as an internal problem whose recovery is the report link.
  */
-const refMidflightErrorFamily2: Doc = [
+const refMidflightErrorFamily2: Lines = [
   ...appErrorDoc(
     toAppError(
       new ScaffoldNameInvalid({
@@ -25,7 +26,7 @@ const refMidflightErrorFamily2: Doc = [
       }),
     ),
   ),
-  { _tag: "blank" },
+  textFormat.blank,
   ...appErrorDoc(
     makeAppError({
       code: "usage",
@@ -35,14 +36,13 @@ const refMidflightErrorFamily2: Doc = [
       cmd: "axm list --help",
     }),
   ),
-  { _tag: "blank" },
+  textFormat.blank,
   ...appErrorDoc(
     failureToAppError(new Error("Cannot read properties of undefined (reading 'agents')")),
   ),
 ];
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-midflight--error-family-2",
   doc: refMidflightErrorFamily2,
 });

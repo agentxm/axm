@@ -38,7 +38,6 @@ const refUpdatePartial = operationDoc(partialUpdate, {
 });
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-update--partial",
   doc: refUpdatePartial,
   // The stress frames add the hundred columns a working terminal actually has.

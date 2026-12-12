@@ -1,3 +1,4 @@
+import * as textFormat from "../../screen/paint-text.js";
 import type { LocalInspectionDocument } from "@agentxm/workspace-features/inspection";
 import type { NativeLocationRecord } from "@agentxm/workspace-kernel/locations";
 import {
@@ -8,14 +9,13 @@ import {
   fieldsDoc,
   tableDoc,
   suggestionsDoc,
-  type CalloutNode,
-  type Doc,
-  type DocNode,
+  type FormatLine,
+  type Lines,
   type Text,
 } from "../../screen/index.js";
 
 /** A titled group of a detail page; the painter sets sibling groups apart. */
-const group = (title: Text, children: Doc): DocNode => ({ _tag: "section", title, children });
+const group = (title: Text, children: Lines): FormatLine => textFormat.section({ title, children });
 
 const nativeAddress = (location: NativeLocationRecord): string => {
   const address = location.address;
@@ -32,7 +32,7 @@ const nativeAddress = (location: NativeLocationRecord): string => {
   }
 };
 
-const nativeDoc = (result: LocalInspectionDocument): Doc => [
+const nativeDoc = (result: LocalInspectionDocument): Lines => [
   ...result.nativeReaderDeclarations.map((declaration) =>
     group(
       `Native reader declaration ${declaration.id}`,
@@ -90,7 +90,7 @@ const nativeDoc = (result: LocalInspectionDocument): Doc => [
 const packDoc = (
   item: LocalInspectionDocument["items"][number],
   result: LocalInspectionDocument,
-): Doc => {
+): Lines => {
   const pack = item.pack;
   if (pack === undefined) return [];
   const identities = new Map([
@@ -133,7 +133,7 @@ const packDoc = (
 };
 
 /** Requests that did not resolve and observations AXM could not make, as conditions. */
-const inspectionConditions = (result: LocalInspectionDocument): ReadonlyArray<CalloutNode> => {
+const inspectionConditions = (result: LocalInspectionDocument): ReadonlyArray<FormatLine> => {
   const unresolved = result.requests
     .filter((request) => request.code !== 0)
     .map((request) => `${request.input}: ${request.resolution}. ${request.reason ?? ""}`.trimEnd());
@@ -154,7 +154,7 @@ const inspectionConditions = (result: LocalInspectionDocument): ReadonlyArray<Ca
   ];
 };
 
-export const localInspectionDoc = (result: LocalInspectionDocument): Doc => {
+export const localInspectionDoc = (result: LocalInspectionDocument): Lines => {
   const next = suggestionsDoc(
     [...new Set(result.requests.flatMap((request) => request.navigation ?? []))].map((cmd) => ({
       description: "Inspect available local entries",
@@ -165,17 +165,16 @@ export const localInspectionDoc = (result: LocalInspectionDocument): Doc => {
   if (result.items.length === 0 && result.requests.every((request) => request.code === 0))
     return [...emptyDoc({ statement: "No local subjects found", facts: [coverage] }), ...next];
   return [
-    {
-      _tag: "summary",
+    textFormat.summary({
       parts: [{ text: count(result.items.length, "local subject") }, { text: coverage }],
-    },
+    }),
     ...localInspectionGroups(result),
     ...inspectionConditions(result),
     ...next,
   ];
 };
 
-const localInspectionGroups = (result: LocalInspectionDocument): Doc => [
+const localInspectionGroups = (result: LocalInspectionDocument): Lines => [
   ...result.items.map((item) =>
     group(item.identity.fqn ?? item.identity.name, [
       ...fieldsDoc(item, [

@@ -7,7 +7,7 @@ import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { TestFlagsLayer } from "../cli-flags/index.js";
 import { LogEventSchema, withCliErrorHandling } from "../cli-runtime/index.js";
-import { makeTestOutputStreams, ScreenMachine } from "../screen/index.js";
+import { makeTestOutputStreams, outputState } from "../screen/index.js";
 import { captureTelemetry, telemetryReporterLayer } from "../test-support/telemetry-harness.js";
 import {
   TelemetryClient,
@@ -200,7 +200,7 @@ describe("Telemetry preview", () => {
                   diagnostic: (line) => Effect.sync(() => void diagnostics.push(line)),
                 },
               }),
-              Layer.provide(ScreenMachine(), streams.layer),
+              Layer.provide(outputState({ machine: true }), streams.layer),
               TestFlagsLayer({ json: true }),
             ),
           ),

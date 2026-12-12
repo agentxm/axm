@@ -19,7 +19,6 @@ const refSyncMixedOperations = planDoc(mixedSyncPlan, {
 });
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-sync--mixed-operations",
   doc: refSyncMixedOperations,
 });

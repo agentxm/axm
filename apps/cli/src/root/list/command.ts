@@ -1,10 +1,11 @@
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
+import { emitDocument, writeResult, Output } from "../../screen/index.js";
+
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import { Command, Flag } from "effect/cli";
+import { Param, Command, Flag } from "effect/cli";
 
 import { makeAppError } from "../../app-error/index.js";
-import { Screen } from "../../screen/index.js";
+
 import { observeUnit } from "@agentxm/workspace-kernel/operations";
 import { withLiveOperation } from "../../operation-lifecycle.js";
 import { readOnlyCapabilities, withCommandCapabilities } from "../shared/command-capabilities.js";
@@ -52,7 +53,7 @@ export const handleList = Effect.fn("List.handle")(function* (args: ListHandlerA
       detail: "--outdated cannot be combined with --deprecated or --archived",
     });
   }
-  const screen = yield* Screen;
+  const screen = yield* Output;
   const filter = args.outdated
     ? "outdated"
     : args.deprecated && args.archived
@@ -79,11 +80,12 @@ export const handleList = Effect.fn("List.handle")(function* (args: ListHandlerA
     ),
   );
   const document: ExtensionListDocument = result.document;
-  if (yield* screen.document(document, ExtensionListDocumentSchema)) return;
+  if (yield* emitDocument(screen, document, ExtensionListDocumentSchema)) return;
   const coverage = document.coverage;
   const emptyState =
     result.items.length === 0 && filter === "all" ? yield* emptyInventory() : undefined;
-  yield* screen.result(
+  yield* writeResult(
+    screen,
     listDoc({
       items: result.items,
       filter,
@@ -97,22 +99,22 @@ export const handleList = Effect.fn("List.handle")(function* (args: ListHandlerA
 const listConfig = {
   scope: scopeFlag,
   type: Flag.Literals("type", [...installableExtensionTypes]).pipe(
-    withParameterDescription("Restrict to this extension type"),
+    Param.withDescription("Restrict to this extension type"),
     Flag.atLeast(0),
   ),
   outdated: Flag.Boolean("outdated").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "List available updates and installations whose update status is unknown",
     ),
-    withParameterDefault(false),
+    Param.withDefault(false),
   ),
   deprecated: Flag.Boolean("deprecated").pipe(
-    withParameterDescription("List deprecated installations; combines with --archived as a union"),
-    withParameterDefault(false),
+    Param.withDescription("List deprecated installations; combines with --archived as a union"),
+    Param.withDefault(false),
   ),
   archived: Flag.Boolean("archived").pipe(
-    withParameterDescription("List archived installations; combines with --deprecated as a union"),
-    withParameterDefault(false),
+    Param.withDescription("List archived installations; combines with --deprecated as a union"),
+    Param.withDefault(false),
   ),
 } as const;
 

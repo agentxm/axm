@@ -1,8 +1,8 @@
 import { LearnMore, formatLearnMore } from "../../formatter.js";
-import { withParameterDescription } from "../../cli-parameters.js";
+
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 import { failureToAppError } from "../../app-error/conversions.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import {
@@ -11,7 +11,7 @@ import {
   reviewLocalDiagnostic,
 } from "../../cli-runtime/diagnostic-record.js";
 import { withRuntime } from "../../runtime.js";
-import { emitResult, rawDoc, successDoc } from "../../screen/index.js";
+import { emitResult, successDoc } from "../../screen/index.js";
 import {
   directWriteCapabilities,
   groupCapabilities,
@@ -31,16 +31,16 @@ export const DiagnosticExportDocumentSchema = Schema.Struct({
 });
 const showConfig = {
   id: Argument.String("id").pipe(
-    withParameterDescription("Diagnostic ID (UUID) printed by the failed invocation"),
+    Param.withDescription("Diagnostic ID (UUID) printed by the failed invocation"),
   ),
 } as const;
 const exportConfig = {
   ...showConfig,
   reviewSha256: Flag.String("review-sha256").pipe(
-    withParameterDescription("SHA-256 of the exact record reviewed with diagnostics show"),
+    Param.withDescription("SHA-256 of the exact record reviewed with diagnostics show"),
   ),
   output: Argument.String("destination").pipe(
-    withParameterDescription("New local file for the reviewed record; never uploaded"),
+    Param.withDescription("New local file for the reviewed record; never uploaded"),
   ),
 } as const;
 
@@ -51,9 +51,7 @@ const showCommand = Command.make("show", showConfig, ({ id }) =>
       { diagnosticId: reviewed.diagnosticId, sha256: reviewed.sha256, record: reviewed.record },
       DiagnosticReviewDocumentSchema,
       () =>
-        rawDoc(
-          `Local diagnostic ${reviewed.diagnosticId}\nSHA-256 ${reviewed.sha256}\nReview messages, stacks and paths before sharing.\n\n${reviewed.content}`,
-        ),
+        `Local diagnostic ${reviewed.diagnosticId}\nSHA-256 ${reviewed.sha256}\nReview messages, stacks and paths before sharing.\n\n${reviewed.content}`,
     );
   }).pipe(Effect.mapError(failureToAppError), withRuntime()),
 ).pipe(

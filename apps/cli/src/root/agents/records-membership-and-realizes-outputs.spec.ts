@@ -129,7 +129,8 @@ describe("Adding a coding agent", () => {
 
         expect(fixture.rendererState.results.at(-1)).toMatchObject({
           ok: true,
-          data: { result: { outcome: "applied", counts: { failed: 0, blocked: 0 } } },
+          outcome: "applied",
+          result: { counts: { failed: 0, blocked: 0 } },
         });
         expect(fixture.readSettings()["agents"]).toEqual(["claude-code", "opencode"]);
         expect(declarations(fixture)).toEqual(declarationsBefore);
@@ -193,7 +194,7 @@ describe("Adding a coding agent", () => {
 
         expect(fixture.rendererState.results.at(-1)).toMatchObject({
           ok: false,
-          data: { result: { outcome: "failed" } },
+          outcome: "failed",
         });
         expect(fixture.readSettings()).toEqual(settingsBefore);
         expect(fixture.exists(".opencode/skills/code-review")).toBe(false);

@@ -25,19 +25,22 @@ import * as Effect from "effect/Effect";
 import * as Formatter from "effect/Formatter";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import { Argument, Command, Flag } from "effect/cli";
+import { asciiGlyphs } from "../../src/screen/glyphs.js";
+import { promptTheme } from "../../src/screen/ask/prompt.js";
+import { Argument, Command, Flag, Prompt } from "effect/cli";
 import { ChildProcess } from "effect/process";
 
 import { describeKeyStep, parseKeySteps } from "@agentxm/test-support/key-steps";
 
-import { InteractiveScreen } from "../../src/screen/interactive.js";
-import { OutputStreamsLive } from "../../src/screen/streams.js";
+import { cliOutput } from "../../src/screen/output.js";
+
 import { discoverGallery } from "../../src/test-support/gallery/discover.js";
 import { driveAsk } from "../../src/test-support/gallery/drive-ask.js";
 import { paintFixture } from "../../src/test-support/gallery/fixture.js";
 import { sampleAsks } from "../../src/test-support/gallery/samples/sample-asks.js";
 
 import { acceptFixtures } from "./accept.js";
+import { scenarioCommand } from "./scenarios.js";
 import { browseFixtures } from "./browse.js";
 import { newFixture } from "./new.js";
 import { playRecording, recordings } from "./play.js";
@@ -83,8 +86,8 @@ const viewCommand = Command.make(
   (flags) =>
     Effect.gen(function* () {
       const { gallery, index } = yield* fixtureNamed(flags.name);
-      yield* viewFixtures(gallery, index, paintStyle(flags));
-    }).pipe(Effect.provide(OutputStreamsLive)),
+      yield* viewFixtures(gallery, index, yield* paintStyle(flags));
+    }),
 ).pipe(
   Command.withDescription(
     "View one fixture at the terminal's size, repainted on resize; arrows change width and scroll, n and p move between fixtures, a and c toggle ASCII and colour",
@@ -113,12 +116,9 @@ const galleryCommand = Command.make(
         return yield* userError(
           `No fixture is named ${Option.getOrElse(flags.name, () => "")}. List them with \`pnpm lab list\`.`,
         );
-      const style = paintStyle(flags);
+      const style = yield* paintStyle(flags);
       for (const fixture of selected) {
-        const size =
-          fixture._tag === "document"
-            ? String(terminal.columns)
-            : `${String(terminal.columns)}x${String(terminal.rows)}`;
+        const size = String(terminal.columns);
         yield* Console.log(
           `── ${fixture.name} @ ${size} ${"─".repeat(Math.max(0, terminal.columns - fixture.name.length - 8 - size.length))}`,
         );
@@ -148,24 +148,32 @@ const askCommand = Command.make(
       const steps = parseKeySteps(flags.steps);
       if (Result.isFailure(steps)) return yield* userError(steps.failure);
       const terminal = yield* resolveSize(flags.size);
-      const run = driveAsk(sample.ask, steps.success, terminal, paintStyle(flags));
+      const style = yield* paintStyle(flags);
+      const theme = promptTheme(style.colors, style.glyphs === asciiGlyphs);
+      if (steps.success.length === 0) {
+        const answer = yield* Prompt.run(sample.ask).pipe(
+          Effect.provideService(Prompt.Theme, theme),
+          Effect.result,
+        );
+        return yield* Console.log(
+          Result.isSuccess(answer) ? Formatter.format(answer.success) : "Cancelled.",
+        );
+      }
+      const run = yield* driveAsk(sample.ask, steps.success, terminal).pipe(
+        Effect.provideService(Prompt.Theme, theme),
+      );
       if (Result.isFailure(run)) return yield* userError(run.failure);
-      const { frames, ending } = run.success;
-      const shown = flags.frames ? frames : frames.slice(-1);
-      for (const [index, frame] of shown.entries()) {
+      const { frames, result, cancelled } = run.success;
+      for (const frame of flags.frames ? frames : frames.slice(-1)) {
         if (flags.frames)
           yield* Console.log(
-            frame.after === undefined ? "── opened" : `── after ${describeKeyStep(frame.after)}`,
+            frame.after === undefined ? "-- opened" : `-- after ${describeKeyStep(frame.after)}`,
           );
-        yield* Console.log(frame.lines.join("\n"));
-        if (flags.frames && index < shown.length - 1) yield* Console.log("");
+        yield* Console.log(frame.text);
       }
-      if (ending._tag === "Submitted") {
-        yield* Console.log(`\n── submitted ${Formatter.format(ending.value)}`);
-        yield* Console.log(ending.answer.join("\n"));
-      } else if (ending._tag === "Cancelled") {
-        yield* Console.log("\n── cancelled");
-      }
+      if (Result.isSuccess(result))
+        yield* Console.log(`Submitted ${Formatter.format(result.success)}`);
+      else if (cancelled) yield* Console.log("Cancelled.");
     }),
 ).pipe(Command.withDescription("Drive a sample question through key steps in process"));
 
@@ -198,7 +206,7 @@ const playCommand = Command.make(
           `No recording is named ${flags.name.value}. Recordings: ${[...available.keys()].join(", ")}`,
         );
       yield* playRecording(flags.name.value, events, flags.speed).pipe(
-        Effect.provide(InteractiveScreen()),
+        Effect.provide(cliOutput(false)),
       );
     }),
 ).pipe(Command.withDescription("Replay a recorded operation through the real screen"));
@@ -288,7 +296,7 @@ const reviewCommand = Command.make(
   (flags) =>
     Effect.gen(function* () {
       const terminal = yield* resolveSize(flags.size);
-      yield* reviewSnapshots(flags.base, terminal.columns, paintStyle(flags));
+      yield* reviewSnapshots(flags.base, terminal.columns, yield* paintStyle(flags));
     }),
 ).pipe(
   Command.withDescription("Show each changed gallery snapshot before and after, side by side"),
@@ -297,13 +305,14 @@ const reviewCommand = Command.make(
 const lab = Command.make("lab", { ...styleFlags }, (flags) =>
   Effect.gen(function* () {
     const gallery = yield* discoverGallery;
-    yield* browseFixtures(gallery, paintStyle(flags)).pipe(Effect.provide(InteractiveScreen()));
+    yield* browseFixtures(gallery, yield* paintStyle(flags));
   }),
 ).pipe(
   Command.withDescription(
-    "Terminal design tools for the axm CLI, run from source. With no command, browse the gallery. --watch reruns any command when a source file it loaded changes.",
+    "Terminal design tools for the axm CLI, run from source. With no command, browse live scenarios, prompts and results. --watch reruns any command when a source file it loaded changes.",
   ),
   Command.withSubcommands([
+    scenarioCommand,
     listCommand,
     viewCommand,
     galleryCommand,

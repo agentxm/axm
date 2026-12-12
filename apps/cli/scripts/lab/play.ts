@@ -1,15 +1,10 @@
-/**
- * Recorded operations replayed through the real `Screen`, so the live region,
- * its spinner, and the transcript it leaves can be watched at any speed
- * instead of judged from still frames.
- *
- * A recording is a lifecycle event log. Each operation in it gets its own
- * lifecycle service, the screen observes it as it would a running operation,
- * and every event is published after the gap the log records, divided by the
- * speed. A log recorded in process carries no gaps, so its events are spaced
- * evenly instead.
- */
-
+import {
+  checkDelivery,
+  observeOperation,
+  paragraphDoc,
+  writeNote,
+} from "../../src/screen/index.js";
+/** Replay a recorded lifecycle through the CLI's progress observer. */
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -22,7 +17,7 @@ import {
   type OperationEvent,
 } from "@agentxm/workspace-kernel/operations";
 
-import { Screen } from "../../src/screen/screen.js";
+import { Output } from "../../src/screen/output.js";
 import { liveUpdateRecording } from "../../src/test-support/gallery/samples/operation-stress.js";
 
 /** The gap between events of a log that records none, at speed 1. */
@@ -80,7 +75,7 @@ const gapsOf = (events: ReadonlyArray<OperationEvent>): ReadonlyArray<number> =>
 /** Replay one recording through the screen at `speed`. */
 export const playRecording = (name: string, events: ReadonlyArray<OperationEvent>, speed: number) =>
   Effect.gen(function* () {
-    const screen = yield* Screen;
+    const screen = yield* Output;
     for (const operation of operationsOf(events)) {
       const started = operation.find((event) => event._tag === "OperationStarted");
       const lifecycle = yield* makeOperationLifecycle({
@@ -90,7 +85,7 @@ export const playRecording = (name: string, events: ReadonlyArray<OperationEvent
       const gaps = gapsOf(operation);
       yield* Effect.scoped(
         Effect.gen(function* () {
-          yield* screen.observe(lifecycle);
+          yield* observeOperation(screen, lifecycle);
           for (const [index, event] of operation.entries()) {
             yield* Effect.sleep(Duration.millis((gaps[index] ?? 0) / speed));
             if (event._tag === "OperationSettled") yield* lifecycle.settle(event.outcome);
@@ -102,8 +97,6 @@ export const playRecording = (name: string, events: ReadonlyArray<OperationEvent
         }),
       );
     }
-    yield* screen.settle;
-    yield* screen.note([
-      { _tag: "paragraph", tone: "dim", text: `── ${name} replayed at ${String(speed)}×` },
-    ]);
+    yield* checkDelivery(screen);
+    yield* writeNote(screen, paragraphDoc(`Replayed ${name} at ${String(speed)}x`));
   });

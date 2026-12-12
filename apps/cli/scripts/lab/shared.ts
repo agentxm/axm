@@ -10,9 +10,9 @@ import { CliError, Flag } from "effect/cli";
 
 import { parseTerminalSize } from "@agentxm/test-support/key-steps";
 
-import { asciiGlyphs, unicodeGlyphs, type Glyphs } from "../../src/screen/glyphs.js";
-import { resolveCliOutputPolicy } from "../../src/screen/output-policy.js";
-import type { TerminalSize } from "../../src/screen/scene.js";
+import { asciiGlyphs, type Glyphs } from "../../src/screen/glyphs.js";
+import { terminalPolicy } from "../../src/screen/output-policy.js";
+import type { TerminalSize } from "@agentxm/test-support/key-steps";
 
 /** The terminal this runs in, or 80 by 24 where the output is not a terminal. */
 const currentTerminal: Effect.Effect<TerminalSize, never, Terminal.Terminal> = Effect.gen(
@@ -75,16 +75,14 @@ export interface LabStyle {
 }
 
 /** The paint style the terminal's own policy chooses, less what the flags turn off. */
-export const paintStyle = (flags: {
-  readonly ascii: boolean;
-  readonly plain: boolean;
-}): LabStyle => {
-  const policy = resolveCliOutputPolicy();
-  return {
-    colors: policy.stdoutColors && !flags.plain,
-    glyphs: flags.ascii || policy.glyphs === "ascii" ? asciiGlyphs : unicodeGlyphs,
-  };
-};
+export const paintStyle = (flags: { readonly ascii: boolean; readonly plain: boolean }) =>
+  Effect.gen(function* () {
+    const policy = yield* terminalPolicy;
+    return {
+      colors: policy.colors.stdout && !flags.plain,
+      glyphs: flags.ascii ? asciiGlyphs : policy.glyphs,
+    };
+  });
 
 export const userError = (message: string) =>
   new CliError.UserError({ cause: new Error(message), userMessage: message });

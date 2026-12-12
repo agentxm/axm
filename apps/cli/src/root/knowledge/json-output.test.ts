@@ -64,7 +64,7 @@ describe("knowledge JSON output", () => {
 
         // The non-zero verdict is returned with the one rendered document.
         expect(rendererState.results).toHaveLength(1);
-        expect(rendererState.results[0]?.data).toMatchObject({ valid: false });
+        expect(rendererState.results[0]?.result).toMatchObject({ valid: false });
         expect(rendererState.results[0]?.ok).toBe(false);
         expect(exit).toEqual(Exit.succeed({ _tag: "ProcessOutcome", exitCode: 1 }));
       }),

@@ -1,3 +1,4 @@
+import * as textFormat from "../../screen/paint-text.js";
 import { registryFlag } from "../../cli-flags/index.js";
 import * as Effect from "effect/Effect";
 import { Command } from "effect/cli";
@@ -68,22 +69,19 @@ export const handleLogout = Effect.fn("AuthLogout.handle")(
         const identity = result.handle === undefined ? "" : ` as ${result.handle}`;
         if (status === "logged-out-local-only")
           return [
-            {
-              _tag: "headline",
+            textFormat.headline({
               tone: "ok",
               text: `Signed out of ${result.registryHost}${identity}`,
-            },
-            {
-              _tag: "callout",
+            }),
+            textFormat.callout({
               tone: "warn",
               title: "The registry did not revoke the token",
               children: [
-                {
-                  _tag: "paragraph",
+                textFormat.paragraph({
                   text: "AXM removed it from this machine; the registry still accepts it until it expires.",
-                },
+                }),
               ],
-            },
+            }),
             ...suggestionsDoc(suggestions),
           ];
         return successDoc(

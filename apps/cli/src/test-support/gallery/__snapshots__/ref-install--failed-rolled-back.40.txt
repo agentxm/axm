@@ -1,5 +1,5 @@
 Install
-  in platform-services · agents:
+  in platform-services , agents:
   claude-code, codex
 
      Extension                Status
@@ -11,7 +11,7 @@ Install
      that this account can read.
 
 Nothing installed
-  all changes rolled back · 1 failed ·
+  all changes rolled back , 1 failed ,
   exit 3
 
 Next

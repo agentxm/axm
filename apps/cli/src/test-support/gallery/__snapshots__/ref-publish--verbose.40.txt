@@ -1,5 +1,4 @@
-Previewing publish
-  as @acme · to agentxm
+Previewing publish  as @acme, to agentxm
 
      Extension         Version   Plan
  +   @a…/code-review   1.4.0     publish
@@ -46,4 +45,4 @@ Previewing publish
                     a1b2c3d
 
 Would publish 3 extensions
-  1 already published · no changes made
+  1 already published , no changes made

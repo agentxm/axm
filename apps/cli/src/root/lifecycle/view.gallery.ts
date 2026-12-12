@@ -34,6 +34,6 @@ const archival = Schema.decodeUnknownSync(ArchivalTransitionSchema)({
  * and the state move, revision, and guidance sit on the value column.
  */
 export default galleryModule(
-  { _tag: "document", name: "record--deprecate", doc: deprecationDoc(deprecation) },
-  { _tag: "document", name: "record--archive", doc: archivalDoc(archival) },
+  { name: "record--deprecate", doc: deprecationDoc(deprecation) },
+  { name: "record--archive", doc: archivalDoc(archival) },
 );

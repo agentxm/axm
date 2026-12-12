@@ -2,10 +2,10 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Result from "effect/Result";
+
 import { AGENT_DESCRIPTORS } from "@agentxm/extension-model/unstable/agents/registry";
 import { nonInteractiveFlag } from "./cli-flags/index.js";
-import { type Ask } from "./screen/index.js";
+
 import { makeTestScreen } from "./test-support/test-screen.js";
 import { WorkspaceInitializationInteraction } from "@agentxm/workspace-features/configuration";
 import { WorkspaceInitializationInteractionLive } from "./workspace-initialization-interaction-live.js";
@@ -35,10 +35,6 @@ const selectAgents = (options: {
       configuredIds: options.configuredIds ?? [],
     });
   });
-
-/** What an input question makes of a typed line. */
-const inputValidation = (asked: Ask<unknown> | undefined, raw: string) =>
-  asked?._tag === "Input" ? asked.validate(raw) : Result.fail("not an input");
 
 const selectSource = Effect.gen(function* () {
   const interaction = yield* WorkspaceInitializationInteraction;
@@ -91,20 +87,15 @@ describe("WorkspaceInitializationInteractionLive", () => {
   it.effect("refuses a source file name outside the project", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness;
-      harness.script.answers.push(
-        { _tag: "Choose", title: "Other…" },
-        { _tag: "Input", text: "docs/AGENTS.md" },
-      );
-      yield* selectSource.pipe(Effect.provide(harness.layer));
-
-      const refusal = (raw: string) =>
-        Result.match(inputValidation(harness.script.asks[1], raw), {
-          onSuccess: () => undefined,
-          onFailure: (problem) => problem,
+      for (const invalid of ["/etc/AGENTS.md", "C:\\AGENTS.md"]) {
+        harness.script.keys.push(["up", "enter"], [...invalid, "enter", "escape"]);
+        expect(yield* selectSource.pipe(Effect.provide(harness.layer), Effect.flip)).toMatchObject({
+          _tag: "WorkspaceInitializationCancelled",
         });
-      expect(refusal("/etc/AGENTS.md")).toBe("Enter a path relative to the project root.");
-      expect(refusal("C:\\AGENTS.md")).toBe("Enter a path relative to the project root.");
-      expect(refusal("docs/AGENTS.md")).toBeUndefined();
+        expect(harness.script.views.at(-1)).toContain("Enter a path relative to the project root.");
+      }
+      harness.script.keys.push(["up", "enter"], [..."docs/AGENTS.md", "enter"]);
+      expect(yield* selectSource.pipe(Effect.provide(harness.layer))).toBe("docs/AGENTS.md");
     }),
   );
 });

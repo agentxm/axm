@@ -1,49 +1,12 @@
 import type { SetupOutcome, SetupPlanRow } from "@agentxm/workspace-features/configuration";
 
-import { confirmAnswer } from "../../../screen/ask/confirm.js";
-import { chooseAnswer } from "../../../screen/ask/choose.js";
-import { pickAnswer } from "../../../screen/ask/pick.js";
-import type { Doc } from "../../../screen/doc.js";
+import type { Lines } from "../../../screen/doc.js";
 import { setupAgentScanDoc, setupTitleDoc } from "../../../root/setup/view.js";
-import { agentsSource, instructionSource } from "./instruction-source-asks.js";
-import { agentsPick } from "./pick-asks.js";
-import {
-  instructionSyncAsk,
-  setupPlanAsk,
-} from "../../../workspace-initialization-interaction-live.js";
-
-/**
- * The storefront the playable setup board runs against (canvas *Direction:
- * Ledger*, board `Ledger-setup-play`): four agents found, three of them
- * picked, and an existing AGENTS.md the instructions stay sourced from.
- */
 const WHERE = "~/code/storefront";
-
-const yes = { key: "y", word: "yes", value: true } as const;
-const no = { key: "n", word: "no", value: false } as const;
-
-export const syncAsk = instructionSyncAsk(true);
-
-/** The standard apply gate: nothing has been written yet, so it proceeds by default. */
-export const applyAsk = setupPlanAsk;
-
 /** The record as it opens: the title line and what the scan found. */
-export const setupOpening = (preview = false): Doc => [
+export const setupOpening = (preview = false): Lines => [
   ...setupTitleDoc({ preview, where: WHERE, scope: "project" }),
   ...setupAgentScanDoc({ detectedCount: 4, retiredAgents: [] }),
-];
-
-/** Each answered question leaves one line, and nothing between them. */
-export const agentsAnswered: Doc = [...setupOpening(), ...pickAnswer(agentsPick, [0, 1, 2])];
-
-export const syncAnswered = (sync: boolean): Doc => [
-  ...agentsAnswered,
-  ...confirmAnswer(syncAsk, sync ? yes : no),
-];
-
-export const sourceAnswered: Doc = [
-  ...syncAnswered(true),
-  ...chooseAnswer(instructionSource, agentsSource),
 ];
 
 const settings: SetupPlanRow = {
@@ -78,9 +41,6 @@ export const syncedPlan: ReadonlyArray<SetupPlanRow> = [
     detail: { _tag: "instructionTarget", agentName: "Cursor" },
   },
 ];
-
-/** A declined sync leaves every instruction file alone, so its plan names none. */
-export const unsyncedPlan: ReadonlyArray<SetupPlanRow> = [settings, gitignore];
 
 const agents = [
   { id: "claude-code", name: "Claude Code" },
@@ -184,14 +144,6 @@ export const initializedOutcome: SetupOutcome = {
       ],
     },
   ],
-};
-
-export const cancelledOutcome: SetupOutcome = {
-  ...outcomeBase,
-  outcome: "cancelled",
-  status: "cancelled",
-  agents: [],
-  message: "Setup cancelled; no changes made",
 };
 
 export const previewOutcome: SetupOutcome = {

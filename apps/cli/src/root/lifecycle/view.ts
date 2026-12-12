@@ -3,10 +3,10 @@ import type {
   DeprecationTransition,
 } from "@agentxm/registry-protocol/unstable/registry/schema";
 
-import { recordDoc, type Doc, type Field } from "../../screen/index.js";
+import { recordDoc, type Lines, type Field } from "../../screen/index.js";
 
 /** A deprecation's settled record: what changed, at which revision, and its guidance. */
-export const deprecationDoc = (transition: DeprecationTransition): Doc => {
+export const deprecationDoc = (transition: DeprecationTransition): Lines => {
   const verb =
     transition.disposition === "created"
       ? "Deprecated"
@@ -44,7 +44,7 @@ export const deprecationDoc = (transition: DeprecationTransition): Doc => {
 };
 
 /** An archival's settled record: what changed, at which revision, and its message. */
-export const archivalDoc = (transition: ArchivalTransition): Doc => {
+export const archivalDoc = (transition: ArchivalTransition): Lines => {
   const verb =
     transition.disposition === "created"
       ? "Archived"

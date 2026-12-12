@@ -1,8 +1,7 @@
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
@@ -28,26 +27,26 @@ import { lintFailureToAppError } from "../../feature-errors.js";
 
 const lintConfig = {
   path: Argument.String("workspace").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Exact workspace root to lint; omit to select from the working directory",
     ),
     Argument.optional,
   ),
   scope: scopeFlag,
   strict: Flag.Boolean("strict").pipe(
-    withParameterDescription("Treat warnings as failing for exit code."),
-    withParameterDefault(false),
+    Param.withDescription("Treat warnings as failing for exit code."),
+    Param.withDefault(false),
   ),
   fix: Flag.Boolean("fix").pipe(
-    withParameterDescription("Normalize local instruction aliases, then report remaining findings"),
-    withParameterDefault(false),
+    Param.withDescription("Normalize local instruction aliases, then report remaining findings"),
+    Param.withDefault(false),
   ),
   preview: previewFlag,
   staged: Flag.Boolean("staged").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Check the complete workspace from the Git index, including unchanged files",
     ),
-    withParameterDefault(false),
+    Param.withDefault(false),
   ),
 } as const;
 

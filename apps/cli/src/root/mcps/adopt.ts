@@ -4,9 +4,9 @@ import {
   recoveryOption,
   type OperationResolution,
 } from "@agentxm/workspace-kernel/operations";
-import { withParameterDescription } from "../../cli-parameters.js";
+
 import * as Effect from "effect/Effect";
-import { Command, Flag } from "effect/cli";
+import { Param, Command, Flag } from "effect/cli";
 
 import { AdoptMcpServers } from "@agentxm/workspace-features/configuration";
 
@@ -92,7 +92,7 @@ const handleMcpsAdoptBody = Effect.fn("Mcps.adopt")(function* (args: McpsAdoptAr
 const adoptConfig = {
   name: Flag.String("name").pipe(
     Flag.atLeast(0),
-    withParameterDescription(
+    Param.withDescription(
       "Select native names; any selected blocker prevents adoption of the batch",
     ),
   ),

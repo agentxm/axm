@@ -1,14 +1,14 @@
-Publish  as @acme · to agentxm
+Publish  as @acme, to agentxm
 
      Extension       Version   Status
  ▲   @acme/…review   1.4.0     blocked
      4 paths differ from HEAD
- ·   @ac…/reviewer   0.9.0     not tried
- ·   @…/review-kit   2.1.0     not tried
+ .   @ac…/reviewer   0.9.0     not tried
+ .   @…/review-kit   2.1.0     not tried
 
  ▲   Publish is blocked
-                    1 blocked · 2 not
-                    tried · exit 2
+                    1 blocked , 2 not
+                    tried , exit 2
      The archive for code-review is not
      fully represented by Git HEAD
      a1b2c3d.

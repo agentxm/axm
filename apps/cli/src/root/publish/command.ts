@@ -1,13 +1,13 @@
+import { canPrompt, OutputWriteFailed, Output } from "../../screen/index.js";
 import { LearnMore, formatLearnMore } from "../../formatter.js";
 import { ownerHandleFlag } from "../../cli-flags/owner-handle.js";
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
-import { OutputWriteFailed, Screen } from "../../screen/index.js";
+
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 import { ExecutionDirectory } from "../../execution-directory.js";
 import * as Option from "effect/Option";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 
 import { AppError } from "../../app-error/index.js";
 import { acceptWarningsFlag, registryFlag } from "../../cli-flags/index.js";
@@ -238,7 +238,7 @@ const withPublishPreviewOwnedByView = Effect.updateService(
 export const handleRootPublish = Effect.fn("Publish.handle")(
   function* (args: RootPublishHandlerArgs) {
     const startedAtMs = yield* Clock.currentTimeMillis;
-    const unattended = !(yield* (yield* Screen).canAsk);
+    const unattended = !(yield* canPrompt(yield* Output));
     return yield* withLiveOperation(
       {
         name: "Publish extensions",
@@ -289,54 +289,54 @@ export const handleRootPublish = Effect.fn("Publish.handle")(
 
 const publishConfig = {
   from: Flag.String("path").pipe(
-    withParameterDescription("Publish this existing directory without converting it"),
+    Param.withDescription("Publish this existing directory without converting it"),
     Flag.optional,
   ),
   packageVersion: Flag.String("package-version").pipe(
-    withParameterDescription("Exact publisher-envelope version; only with --path"),
+    Param.withDescription("Exact publisher-envelope version; only with --path"),
     Flag.optional,
   ),
   fileInclude: Flag.String("include-path").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Include a source-relative Git-style path pattern in order; only with --path",
     ),
     Flag.atLeast(0),
   ),
   fileExclude: Flag.String("exclude-path").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Exclude a source-relative Git-style path pattern in order; only with --path",
     ),
     Flag.atLeast(0),
   ),
   selectors: Argument.String("extension").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "FQN, <plural-type>/<name>, or a glob of either; omit for all workspace-authored",
     ),
     Argument.atLeast(0),
   ),
   owner: ownerHandleFlag.pipe(
-    withParameterDescription("Restrict to extensions of this owner handle"),
+    Param.withDescription("Restrict to extensions of this owner handle"),
     Flag.atLeast(0),
   ),
   type: Flag.Literals("type", selectableTypes).pipe(
-    withParameterDescription("Restrict to this extension type"),
+    Param.withDescription("Restrict to this extension type"),
     Flag.atLeast(0),
   ),
   exclude: Flag.String("exclude").pipe(
-    withParameterDescription("Exclude a matching FQN, <plural-type>/<name>, or glob"),
+    Param.withDescription("Exclude a matching FQN, <plural-type>/<name>, or glob"),
     Flag.atLeast(0),
   ),
   registry: registryFlag,
   backfill: backfillFlag,
   acceptWarnings: acceptWarningsFlag,
   visibility: Flag.Literals("visibility", ["public", "private"] as const).pipe(
-    withParameterDescription("Initial visibility for every new extension in the selection"),
+    Param.withDescription("Initial visibility for every new extension in the selection"),
     Flag.optional,
   ),
   preview: previewCapabilityFlag(),
   includeDependencies: Flag.Boolean("include-dependencies").pipe(
-    withParameterDescription("Include workspace-sourced dependencies of selected packs"),
-    withParameterDefault(false),
+    Param.withDescription("Include workspace-sourced dependencies of selected packs"),
+    Param.withDefault(false),
   ),
 } as const;
 

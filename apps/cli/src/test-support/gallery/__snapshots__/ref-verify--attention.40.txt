@@ -1,6 +1,6 @@
 Verify
   on agentxm
-  (https://registry.agentxm.ai) ·
+  (https://registry.agentxm.ai) ,
   selected by --registry
 
      Release
@@ -25,7 +25,7 @@ Verify
      listed.
 
 The selected 2 releases did not verify
-  2 requested · 2 distinct · no changes
+  2 requested , 2 distinct , no changes
   made
 
 Next

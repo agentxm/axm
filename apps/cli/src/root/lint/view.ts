@@ -1,3 +1,4 @@
+import * as textFormat from "../../screen/paint-text.js";
 import { recoverySwitch, type FailureSuggestedAction } from "@agentxm/workspace-kernel/operations";
 
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
@@ -6,15 +7,14 @@ import type { LintHumanFinding } from "./human-findings.js";
 
 import type { VerbosityLevel } from "../../cli-flags/index.js";
 import {
-  type Doc,
-  type DocNode,
+  type Lines,
+  type FormatLine,
   type LedgerColumn,
   type LedgerRow,
   type Mark,
   type Span,
   type Text,
   type Tone,
-  type CalloutNode,
   conditionDoc,
   count,
   exitPhrase,
@@ -76,14 +76,14 @@ const cellText = (sentence: string): string => sentence.replace(/\.$/, "");
 
 const fixCell = (fixable: boolean): Text => (fixable ? [{ text: "fixable", tone: "ok" }] : "");
 
-const childLine = (lead: string, rest: string | undefined): DocNode => ({
-  _tag: "paragraph",
-  tone: "dim",
-  text: rest === undefined ? lead : `${cellText(rest)} (${lead})`,
-});
+const childLine = (lead: string, rest: string | undefined): FormatLine =>
+  textFormat.paragraph({
+    tone: "dim",
+    text: rest === undefined ? lead : `${cellText(rest)} (${lead})`,
+  });
 
 /** The rule and the first thing it says beyond the title; verbose adds the rest. */
-const findingChildren = (finding: LintHumanFinding, detailed: boolean): Doc => {
+const findingChildren = (finding: LintHumanFinding, detailed: boolean): Lines => {
   const said = [...finding.details, ...finding.helps];
   const [first, ...rest] = said;
   return [
@@ -203,15 +203,14 @@ const fixSuggestion = (fixable: number): FailureSuggestedAction => ({
  * still need a person. Informational findings ask nothing of anyone, so they
  * stay in the ledger and out of the claim.
  */
-const fixVerdict = (input: LintViewInput): DocNode => {
+const fixVerdict = (input: LintViewInput): FormatLine => {
   const remaining = severityCounts(input.counts, { withInfos: false });
   const fixed =
     input.repaired.length === 0
       ? "Nothing was fixable"
       : `Fixed ${count(input.repaired.length, "finding")}`;
   const aside = exitPart(input.exitCode);
-  return {
-    _tag: "headline",
+  return textFormat.headline({
     verdict: true,
     tone: remaining.length === 0 ? "ok" : verdictTone({ ...input.counts, infos: 0 }),
     text: [
@@ -219,17 +218,17 @@ const fixVerdict = (input: LintViewInput): DocNode => {
       ...(remaining.length === 0 ? [] : [{ text: "; " }, ...remaining, { text: " remain" }]),
     ],
     ...(aside === undefined ? {} : { aside: factParts([aside]) }),
-  };
+  });
 };
 
-const driftCallout = (ruleIds: ReadonlyArray<string>): ReadonlyArray<CalloutNode> =>
+const driftCallout = (ruleIds: ReadonlyArray<string>): ReadonlyArray<FormatLine> =>
   ruleIds.length === 0
     ? []
     : [
         conditionDoc({
           tone: "warn",
           title: "The registry will still block publish on these rules",
-          children: ruleIds.map((id) => ({ _tag: "paragraph", tone: "dim", text: id }) as const),
+          children: ruleIds.map((id) => textFormat.paragraph({ tone: "dim", text: id })),
         }),
       ];
 
@@ -241,7 +240,7 @@ const driftCallout = (ruleIds: ReadonlyArray<string>): ReadonlyArray<CalloutNode
  * fixed rows, above what remains. The verdict carries the counts, how many
  * are fixable, and the exit code when the run fails.
  */
-export const lintDoc = (input: LintViewInput): Doc => {
+export const lintDoc = (input: LintViewInput): Lines => {
   const { detailed, quiet } = ledgerViewPolicy(input.verbosity);
   // Quiet keeps what a person must act on: the errors, with where they are.
   const shown = quiet
@@ -255,7 +254,7 @@ export const lintDoc = (input: LintViewInput): Doc => {
     ...(input.project === undefined ? {} : { project: input.project }),
   };
 
-  const conditions: ReadonlyArray<CalloutNode> = quiet
+  const conditions: ReadonlyArray<FormatLine> = quiet
     ? []
     : [
         ...(input.normalization === undefined
@@ -265,13 +264,12 @@ export const lintDoc = (input: LintViewInput): Doc => {
                 tone: "info",
                 title: `Would normalize ${count(input.normalization.length, "instruction alias", "instruction aliases")}`,
                 children: [
-                  {
-                    _tag: "fields",
+                  textFormat.fields({
                     fields: input.normalization.map((change) => ({
                       label: change.change,
                       value: change.path,
                     })),
-                  },
+                  }),
                 ],
               }),
             ]),
@@ -283,12 +281,11 @@ export const lintDoc = (input: LintViewInput): Doc => {
       body: [],
       conditions,
       verdict: [
-        {
-          _tag: "headline",
+        textFormat.headline({
           tone: "ok",
           text: input.driftBanner.length === 0 ? "No findings" : "No other findings",
           aside: factParts([scopePhrase(where.scope, where.project)]),
-        },
+        }),
       ],
     });
   }
@@ -298,22 +295,21 @@ export const lintDoc = (input: LintViewInput): Doc => {
     fixable === 0 || input.fix ? undefined : `${String(fixable)} fixable`,
     exitPart(input.exitCode),
   ]);
-  const verdict: DocNode = input.fix
+  const verdict: FormatLine = input.fix
     ? fixVerdict(input)
-    : {
-        _tag: "headline",
+    : textFormat.headline({
         verdict: true,
         tone: verdictTone(input.counts),
         text: severityCounts(input.counts),
         ...(aside.length === 0 ? {} : { aside }),
-      };
+      });
 
   return operationResultDoc({
     title: quiet ? [] : titleDoc(input.fix ? "Fix" : "Lint", where),
     body: [
-      { _tag: "ledger", columns, rows },
+      textFormat.ledger({ columns, rows }),
       ...(remaining.folded && !quiet
-        ? [{ _tag: "paragraph", tone: "dim", text: FOLD_HINT } as const]
+        ? [textFormat.paragraph({ tone: "dim", text: FOLD_HINT })]
         : []),
     ],
     conditions,

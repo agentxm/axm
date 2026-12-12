@@ -80,11 +80,11 @@ describe("Interruption recovery", () => {
           );
           yield* Deferred.await(started);
           yield* Fiber.interrupt(fiber);
-          expect(workspace.rendererState.suggestions).toContainEqual({
-            description: "Re-run the command to continue the remaining units.",
-            ...(row.expected === undefined ? {} : { cmd: row.expected }),
-          });
-          expect(JSON.stringify(workspace.rendererState.results)).not.toContain("private-value");
+          const output = workspace.rendererState.docs.map((entry) => entry.doc).join("");
+          expect(output).toContain("Re-run the command to continue the remaining units");
+          if (row.expected !== undefined) expect(output).toContain(row.expected);
+          else expect(output).not.toContain("axm install");
+          expect(output).not.toContain("private-value");
         }),
     );
   }

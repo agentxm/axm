@@ -7,4 +7,4 @@ Previewing sync  in this project
  -   @legacy/skills/changelog      0.3.0            remove    agent_extensions/changelog
  =   12 extensions unchanged  --verbose to list
 
-Would sync 4 extensions  12 unchanged · no changes made
+Would sync 4 extensions  12 unchanged, no changes made

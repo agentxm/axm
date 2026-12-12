@@ -1,4 +1,4 @@
-Previewing install  into this project · for claude-code and codex
+Previewing install  into this project, for claude-code and codex
 
      Extension                     Version   Plan      Detail
  +   @acme/skills/code-review      1.4.0     install   42 files, 380 KB

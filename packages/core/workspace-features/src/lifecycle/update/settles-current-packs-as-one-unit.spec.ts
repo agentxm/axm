@@ -1,3 +1,4 @@
+import { warningText } from "@agentxm/workspace-kernel/operations";
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
 import { zipSync } from "fflate";
@@ -297,7 +298,8 @@ it.effect.each([
             exposureRefs: [],
           });
           // The warnings the Pack and its members carry stay on the one unit.
-          const warning = step?.readiness === "warn" ? step.warnMessage : "";
+          const warning =
+            step?.readiness === "warn" ? step.warnings.map(warningText).join("; ") : "";
           expect(warning).toContain(`${PACK} is deprecated`);
           expect(warning).toContain("@acme/skills/review is deprecated");
           expect(forecast.units.map((unit) => [unit.id, unit.artifact?.change])).toEqual([

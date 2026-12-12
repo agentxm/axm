@@ -1,5 +1,4 @@
-import { withParameterDescription } from "../../cli-parameters.js";
-import { Argument, Command } from "effect/cli";
+import { Param, Argument, Command } from "effect/cli";
 
 import {
   discardModifiedFlag,
@@ -26,7 +25,7 @@ import { updateDescription } from "./per-type-command.js";
 
 const updateConfig = {
   source: Argument.String("extension").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Installed extension FQN; optional @version constrains registry sources only",
     ),
     Argument.optional,

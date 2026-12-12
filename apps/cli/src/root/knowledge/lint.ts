@@ -1,8 +1,7 @@
-import { withParameterDescription } from "../../cli-parameters.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 
 import {
   KnowledgeLintQueryResultSchema,
@@ -11,8 +10,8 @@ import {
 
 import { ExecutionDirectory, resolveExecutionPath } from "../../execution-directory.js";
 import * as Path from "effect/Path";
-import { makeAppError } from "../../app-error/index.js";
-import { ExitCode } from "../../app-error/index.js";
+import { makeAppError, ExitCode } from "../../app-error/index.js";
+
 import { emitResult } from "../../screen/index.js";
 import { knowledgeLintDoc } from "./lint-view.js";
 import { processOutcome, withArgvTracking } from "../../cli-runtime/index.js";
@@ -71,11 +70,11 @@ export const handleKnowledgeLint = Effect.fn("Knowledge.lint")(function* (
 
 const lintConfig = {
   bundle: Argument.String("name").pipe(
-    withParameterDescription("Installed bundle name; omit to validate all installed bundles"),
+    Param.withDescription("Installed bundle name; omit to validate all installed bundles"),
     Argument.optional,
   ),
   path: Flag.String("path").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Validate an authored knowledge package directory instead of installed bundles",
     ),
     Flag.optional,

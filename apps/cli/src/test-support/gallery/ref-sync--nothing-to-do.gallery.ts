@@ -23,7 +23,6 @@ const refSyncNothingToDo = [
 ];
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-sync--nothing-to-do",
   doc: refSyncNothingToDo,
 });

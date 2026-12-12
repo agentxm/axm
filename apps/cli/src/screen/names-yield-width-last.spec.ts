@@ -1,8 +1,9 @@
+import * as textFormat from "./paint-text.js";
 import { describe, expect, it } from "vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { plain, type Doc, type LedgerColumn, type LedgerRow } from "./doc.js";
+import { plain, type Lines, type LedgerColumn, type LedgerRow } from "./doc.js";
 import { paintText } from "./paint-text.js";
 import { truncateDisplay } from "./width.js";
 
@@ -34,13 +35,12 @@ const COLUMNS: ReadonlyArray<LedgerColumn> = [
 ];
 
 const row = (name: string, detail: string): LedgerRow => ({
-  id: name,
   mark: "update",
   cells: [name, "1.4.0", "updated", detail],
 });
 
-const ledgerOf = (rows: ReadonlyArray<LedgerRow>): Doc => [
-  { _tag: "ledger", columns: COLUMNS, rows },
+const ledgerOf = (rows: ReadonlyArray<LedgerRow>): Lines => [
+  textFormat.ledger({ columns: COLUMNS, rows }),
 ];
 
 const LONG = "@acme-enterprise/knowledge/effect-v4";

@@ -5,12 +5,12 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
+
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
 import { ResolvePlanInteractionLive, classifyError } from "./index.js";
-import { SetupDocumentSchema, handleSetup } from "../root/setup.js";
+import { handleSetup } from "../root/setup.js";
 import { getAppError, withCommandRoute } from "../test-support/test-helpers.js";
 import { handleDemote } from "../root/demote/command.js";
 import { handleInstall } from "../root/install/handler.js";
@@ -46,8 +46,6 @@ export const specification = defineSpecification({
     },
   ],
 });
-
-const decodeDocument = Schema.decodeUnknownEffect(SetupDocumentSchema);
 
 /** A local MCP server package declaring an input nothing supplies without a prompt. */
 const writeMcpSourceWithRequiredInput = (workspaceRoot: string): string => {
@@ -118,11 +116,10 @@ describe("Machine mode never prompts", () => {
 
         const entry = context.rendererState.results.at(-1);
         expect(entry?.ok).toBe(false);
-        const document = yield* decodeDocument(entry?.data);
-        expect(document.result.status).toBe("approval-required");
-        expect(document.result.outcome).toBe("failed");
-        expect(document.result.changed).toBe(false);
-
+        expect(entry).toMatchObject({
+          outcome: "blocked",
+          result: { status: "approval-required", changed: false },
+        });
         expect(context.exists("axm.json")).toBe(false);
         expect(context.exists(".axm")).toBe(false);
       }),
@@ -237,9 +234,9 @@ describe("Machine mode never prompts", () => {
         expect(workspace.promptState.confirmCalls).toEqual([]);
         const [entry] = workspace.rendererState.results;
         expect(entry?.ok).toBe(false);
-        expect(entry?.data).toMatchObject({
+        expect(entry).toMatchObject({
+          outcome: "blocked",
           result: {
-            outcome: "blocked",
             counts: { committed: 0 },
             blocking: {
               class: "approval-required",

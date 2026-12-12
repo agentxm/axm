@@ -1,8 +1,9 @@
+import * as textFormat from "./paint-text.js";
 import { describe, expect, it } from "vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { plain, type Doc, type LedgerColumn, type LedgerRow, type Text } from "./doc.js";
+import { plain, type Lines, type LedgerColumn, type LedgerRow, type Text } from "./doc.js";
 import { paintText, type PaintWidth } from "./paint-text.js";
 
 export const specification = defineSpecification({
@@ -40,7 +41,6 @@ const COLUMNS: ReadonlyArray<LedgerColumn> = [
 
 const ROWS: ReadonlyArray<LedgerRow> = [
   {
-    id: "@acme/skills/incident-review",
     mark: "update",
     cells: [
       "@acme/skills/incident-review",
@@ -50,7 +50,6 @@ const ROWS: ReadonlyArray<LedgerRow> = [
     ],
   },
   {
-    id: "@acme-enterprise/knowledge/effect-v4",
     mark: "failed",
     cells: [
       "@acme-enterprise/knowledge/effect-v4",
@@ -62,7 +61,7 @@ const ROWS: ReadonlyArray<LedgerRow> = [
   },
 ];
 
-const ledger: Doc = [{ _tag: "ledger", columns: COLUMNS, rows: ROWS }];
+const ledger: Lines = [textFormat.ledger({ columns: COLUMNS, rows: ROWS })];
 
 /**
  * The painted document with its whitespace removed. Where a value landed is
@@ -71,7 +70,7 @@ const ledger: Doc = [{ _tag: "ledger", columns: COLUMNS, rows: ROWS }];
  */
 const compact = (value: string): string => value.replaceAll(/\s+/gu, "");
 
-const paintedAt = (doc: Doc, width: PaintWidth): string =>
+const paintedAt = (doc: Lines, width: PaintWidth): string =>
   compact(paintText(doc, { width, colors: false }).join("\n"));
 
 /** Every cell a row carries except the protected name column's. */
@@ -106,13 +105,11 @@ describe("Width relocates a ledger value", () => {
   it("shows a value a person copies whole, on a line of its own", () => {
     const command =
       "axm update @acme-enterprise/knowledge/effect-v4 --reinstall --ignore-release-age";
-    const withCommand: Doc = [
-      {
-        _tag: "ledger",
+    const withCommand: Lines = [
+      textFormat.ledger({
         columns: COLUMNS,
         rows: [
           {
-            id: "@acme-enterprise/knowledge/effect-v4",
             mark: "failed",
             cells: [
               "@acme-enterprise/knowledge/effect-v4",
@@ -122,7 +119,7 @@ describe("Width relocates a ledger value", () => {
             ],
           },
         ],
-      },
+      }),
     ];
     for (const width of WIDTHS) {
       const lines = paintText(withCommand, { width, colors: false });

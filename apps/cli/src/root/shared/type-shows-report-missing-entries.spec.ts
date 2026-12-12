@@ -39,7 +39,7 @@ describe("Unknown local extension", () => {
           const outcome = yield* handleExtensionShow({ type, name: "absent" });
           expect(outcome.exitCode).toBe(3);
           const document = Schema.decodeUnknownSync(LocalInspectionDocumentSchema)(
-            workspace.rendererState.results[0]?.data,
+            workspace.rendererState.results[0]?.result,
           );
           expect(document.requests).toMatchObject([
             {

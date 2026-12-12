@@ -38,6 +38,6 @@ const change = Schema.decodeUnknownSync(VisibilityMutationResultSchema)({
  * a settled change as a verdict with the revision it settled at.
  */
 export default galleryModule(
-  { _tag: "document", name: "record--visibility-status", doc: visibilityEvaluationDoc(evaluation) },
-  { _tag: "document", name: "record--visibility-set", doc: visibilityChangeDoc(change) },
+  { name: "record--visibility-status", doc: visibilityEvaluationDoc(evaluation) },
+  { name: "record--visibility-set", doc: visibilityChangeDoc(change) },
 );

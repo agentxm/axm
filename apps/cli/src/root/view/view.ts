@@ -1,3 +1,4 @@
+import * as textFormat from "../../screen/paint-text.js";
 import {
   publicRecoveryValue,
   recoveryPositional,
@@ -15,7 +16,7 @@ import {
   day,
   factParts,
   suggestionsDoc,
-  type Doc,
+  type Lines,
   type Field,
   type Span,
   type SummaryPart,
@@ -97,7 +98,7 @@ const nextAction = (data: ViewDocument): FailureSuggestedAction => {
  * description, a deprecation notice when there is one, the facts as fields,
  * and the one command worth copying.
  */
-export const viewPageDoc = (data: ViewDocument): Doc => {
+export const viewPageDoc = (data: ViewDocument): Lines => {
   const archival = data.archival;
   const deprecation = data.deprecation;
   const replacement = deprecation === null ? undefined : replacementText(deprecation);
@@ -133,40 +134,37 @@ export const viewPageDoc = (data: ViewDocument): Doc => {
     ...(replacement === undefined ? [] : [{ label: "Replacement", value: replacement }]),
   ];
   return [
-    {
-      _tag: "headline",
+    textFormat.headline({
       tone: "neutral",
       text: [{ text: data.fqn, bold: true }],
       aside: identityAside(data),
-    },
+    }),
     ...(data.description === undefined || data.description.length === 0
       ? []
-      : [{ _tag: "paragraph", text: data.description } as const]),
+      : [textFormat.paragraph({ text: data.description })]),
     ...(archival === null
       ? []
       : [
-          {
-            _tag: "callout",
+          textFormat.callout({
             tone: "warn",
             title: archivedOn(archival),
             ...(archival.message === undefined
               ? {}
-              : { children: [{ _tag: "paragraph", text: archival.message } as const] }),
-          } as const,
+              : { children: [textFormat.paragraph({ text: archival.message })] }),
+          }),
         ]),
     ...(deprecation === null
       ? []
       : [
-          {
-            _tag: "callout",
+          textFormat.callout({
             tone: "warn",
             title: deprecatedOn(deprecation),
             ...(deprecation.message === undefined
               ? {}
-              : { children: [{ _tag: "paragraph", text: deprecation.message } as const] }),
-          } as const,
+              : { children: [textFormat.paragraph({ text: deprecation.message })] }),
+          }),
         ]),
-    { _tag: "fields", fields },
+    textFormat.fields({ fields }),
     ...suggestionsDoc([nextAction(data)]),
   ];
 };

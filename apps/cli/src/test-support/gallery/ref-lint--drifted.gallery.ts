@@ -15,7 +15,6 @@ const refLintDrifted = lintFrame([], {
 });
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-lint--drifted",
   doc: refLintDrifted,
 });

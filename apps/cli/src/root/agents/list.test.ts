@@ -80,9 +80,7 @@ describe("agents list.handler", () => {
       Effect.gen(function* () {
         yield* handleAgentsList({ detected: false, available: false });
 
-        expect(rendererState.suggestions).toEqual([
-          { description: "Set up AXM in this workspace", cmd: "axm setup" },
-        ]);
+        expect(rendererState.docs.map((entry) => entry.doc).join("")).toContain("axm setup");
       }),
     );
   });

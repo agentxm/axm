@@ -88,7 +88,6 @@ const refMidflightInterrupted = operationDoc(
 );
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-midflight--interrupted",
   doc: refMidflightInterrupted,
 });

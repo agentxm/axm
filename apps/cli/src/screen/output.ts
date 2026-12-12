@@ -1,5 +1,77 @@
+// @effect-diagnostics unstableApiUsage:off — The CLI uses the pinned Effect Stdio and Terminal services.
+import * as textFormat from "./paint-text.js";
+import { withWork } from "@agentxm/host-primitives/work-observation";
+import * as Stdio from "effect/Stdio";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
+import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
+import { Prompt } from "effect/cli";
+import { runPrompt } from "./ask/prompt.js";
+import { asciiGlyphs, unicodeGlyphs } from "./glyphs.js";
+
+import * as Context from "effect/Context";
+import * as Terminal from "effect/Terminal";
+
+import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
+import {
+  subscribeLossless,
+  type OperationLifecycleService,
+} from "@agentxm/workspace-kernel/operations";
+
+import { promptAvailability, Verbosity } from "../cli-flags/index.js";
+import { makeJsonSuccessEnvelope } from "../cli-runtime/json-envelope.js";
+import { resultCompletion } from "../cli-runtime/result-completion.js";
+import { promptRequired, type InteractiveGuard } from "./ask/ask.js";
+
+import { parkedOnWait, runWait, type WaitSurface } from "./wait/run.js";
+import type { WaitActions, WaitView } from "./wait/wait.js";
+import type { Lines } from "./doc.js";
+
+import * as Clock from "effect/Clock";
+import { progressActivity, progressTransitionDoc } from "./progress-view.js";
+
+import { encodeMachineEvent, instructionEvent, logEvent, progressEvent } from "./machine-events.js";
+
+import type { Glyphs } from "./glyphs.js";
+import { initialProgress, reduceProgress } from "./progress.js";
+import {
+  Dimensions,
+  acknowledgedStdio,
+  write,
+  checkDelivery,
+  type Channels,
+  CredentialDeliveryFailed,
+  type OutputWriteFailed,
+} from "./streams.js";
+import { terminalPolicy } from "./output-policy.js";
+
+import { ensureNewline, streamPaintWidth } from "./presenter-helpers.js";
+
 import type { FailureSuggestedAction } from "@agentxm/workspace-kernel/operations";
 import type { ResultCompletion } from "../cli-runtime/result-completion.js";
+
+export interface LogRecord {
+  readonly level: "trace" | "debug" | "info" | "warn" | "error" | "fatal";
+  readonly message: string;
+}
+
+const visibleSuggestions = (options: ResultOptions | undefined): ReadonlyArray<SuggestedAction> =>
+  options?.withoutSuggestions === true ? [] : (options?.suggestions ?? []);
+
+const encodeJson = <S extends Schema.Top>(data: Schema.Schema.Type<S>, schema: S) =>
+  // Machine results are constructed from the schema's Type. Failure proves a
+  // violated application invariant rather than a recoverable user error.
+  // eslint-disable-next-line no-restricted-syntax -- schema/type mismatch is a defect.
+  Schema.encodeEffect(schema)(data).pipe(Effect.orDie);
+
+const logLevel = (level: LogRecord["level"]): "info" | "warn" | "error" => {
+  if (level === "warn") return "warn";
+  if (level === "error" || level === "fatal") return "error";
+  return "info";
+};
 
 export interface SuggestionOptions {
   readonly suggestions?: ReadonlyArray<FailureSuggestedAction>;
@@ -14,3 +86,326 @@ export interface ResultOptions extends SuggestionOptions {
   readonly promotedResultFields?: ReadonlyArray<"mode" | "outcome">;
   readonly diagnosticId?: string;
 }
+
+/** Invocation state shared by commands, the logger and the operation observer.
+ * All input and output goes through Effect Terminal and Stdio.
+ */
+interface Destination extends Channels {
+  readonly machine: boolean;
+  readonly interactive: boolean;
+  readonly quiet: boolean;
+  readonly colors: { readonly stdout: boolean; readonly stderr: boolean };
+  readonly glyphs: Glyphs;
+  readonly terminal: Option.Option<Terminal.Terminal>;
+  readonly facts: Effect.Effect<{
+    readonly stdoutIsTTY: boolean;
+    readonly stderrIsTTY: boolean;
+    readonly stdoutColumns: number;
+    readonly columns: number;
+    readonly rows: number;
+  }>;
+  readonly written: Ref.Ref<boolean>;
+  readonly input: Semaphore.Semaphore;
+  readonly diagnostic: Semaphore.Semaphore;
+}
+
+export class Output extends Context.Service<Output, Destination>()("axm.sh/Output") {}
+
+export const outputState = (options: {
+  readonly machine?: boolean;
+  readonly interactive?: boolean;
+  readonly quiet?: boolean;
+  readonly colors?: Destination["colors"];
+  readonly glyphs?: Glyphs;
+}) =>
+  Layer.effect(
+    Output,
+    Effect.gen(function* () {
+      const stdio = yield* Stdio.Stdio;
+      const size = yield* Dimensions;
+      const machine = options.machine === true;
+      const stdoutIsTTY = !machine && (yield* stdio.stdoutIsTerminal);
+      const stderrIsTTY = !machine && (yield* stdio.stderrIsTerminal);
+      return {
+        stdio,
+        machine,
+        interactive: options.interactive ?? true,
+        quiet: options.quiet === true,
+        colors: options.colors ?? { stdout: false, stderr: false },
+        glyphs: options.glyphs ?? unicodeGlyphs,
+        terminal: yield* Effect.serviceOption(Terminal.Terminal),
+        facts: Effect.map(size, (dimensions) => ({ ...dimensions, stdoutIsTTY, stderrIsTTY })),
+        written: yield* Ref.make(false),
+        failures: yield* Ref.make<Partial<Record<"stdout" | "stderr", OutputWriteFailed>>>({}),
+        input: yield* Semaphore.make(1),
+        diagnostic: yield* Semaphore.make(1),
+      };
+    }),
+  );
+
+export const cliOutput = (machine: boolean, quiet = false) =>
+  Layer.provide(
+    Layer.unwrap(
+      Effect.map(terminalPolicy, (policy) => outputState({ machine, quiet, ...policy })),
+    ),
+    acknowledgedStdio,
+  );
+
+export const outputFacts = (out: Destination) =>
+  Effect.map(out.facts, (facts) => ({
+    columns: facts.stdoutColumns,
+    stdoutIsTTY: facts.stdoutIsTTY,
+    colors: out.colors.stdout,
+  }));
+
+export const canPrompt = (out: Destination) =>
+  Effect.gen(function* () {
+    if (
+      out.machine ||
+      !out.interactive ||
+      Option.isNone(out.terminal) ||
+      !(yield* promptAvailability)
+    )
+      return false;
+    const facts = yield* out.facts;
+    return facts.stderrIsTTY && facts.columns >= 20 && facts.rows >= 4;
+  });
+
+export const ask = <A>(out: Destination, prompt: Prompt.Prompt<A>, guard: InteractiveGuard) =>
+  out.input.withPermit(
+    Effect.gen(function* () {
+      if (!(yield* canPrompt(out)) || Option.isNone(out.terminal))
+        return yield* promptRequired(guard);
+      return yield* out.diagnostic.withPermit(
+        runPrompt(
+          prompt,
+          out.terminal.value,
+          out,
+          out.facts,
+          out.colors.stderr,
+          out.glyphs === asciiGlyphs,
+        ),
+      );
+    }),
+  );
+
+const emit = (out: Destination, event: Parameters<typeof encodeMachineEvent>[0]) =>
+  write(out, "stderr", encodeMachineEvent(event));
+
+const writeJson = (out: Destination, content: string) =>
+  Ref.getAndSet(out.written, true).pipe(
+    Effect.flatMap((written) =>
+      written
+        ? Effect.die(
+            new Error(
+              "Machine-output contract violation: stdout must contain at most one complete JSON document.",
+            ),
+          )
+        : write(out, "stdout", content),
+    ),
+  );
+
+const render = (out: Destination, doc: Lines, stream: "stdout" | "stderr") =>
+  Effect.map(out.facts, (facts) => {
+    const isTTY = stream === "stdout" ? facts.stdoutIsTTY : facts.stderrIsTTY;
+    return ensureNewline(
+      textFormat
+        .paintText(doc, {
+          width: streamPaintWidth(isTTY, stream === "stdout" ? facts.stdoutColumns : facts.columns),
+          colors: out.colors[stream],
+          glyphs: out.glyphs,
+        })
+        .join("\n"),
+    );
+  }).pipe((effect) =>
+    withWork("axm.cli.render", effect, {
+      attributes: {
+        "axm.output.channel": stream,
+        "axm.output.format": "text",
+        "axm.work.executed": 1,
+      },
+    }),
+  );
+
+export const writeResult = (
+  out: Destination,
+  content: Lines | string,
+): Effect.Effect<void, OutputWriteFailed> => {
+  if (typeof content === "string")
+    return out.machine ? writeJson(out, content) : write(out, "stdout", content);
+  if (out.machine) return Effect.void;
+  return Effect.flatMap(render(out, content, "stdout"), (text) => write(out, "stdout", text));
+};
+
+export const writeNote = (
+  out: Destination,
+  content: Lines | string,
+): Effect.Effect<void, OutputWriteFailed> => {
+  if (typeof content === "string") return out.diagnostic.withPermit(write(out, "stderr", content));
+  if (out.machine) return Effect.void;
+  return out.diagnostic.withPermit(
+    Effect.flatMap(render(out, content, "stderr"), (text) => write(out, "stderr", text)),
+  );
+};
+
+export const writeWarnings = (out: Destination, messages: ReadonlyArray<string>) =>
+  Effect.forEach(
+    messages,
+    (message) =>
+      out.machine
+        ? emit(out, logEvent("warn", message))
+        : writeNote(out, [textFormat.headline({ tone: "warn", text: message })]),
+    { discard: true },
+  );
+
+export const writeInstruction = (out: Destination, doc: Lines) =>
+  out.machine
+    ? emit(
+        out,
+        instructionEvent(
+          textFormat.paintText(doc, { width: "unbounded", colors: false }).join("\n"),
+        ),
+      )
+    : writeNote(out, doc);
+
+export const writeCredential = (out: Destination, content: string) =>
+  checkDelivery(out).pipe(
+    Effect.andThen(write(out, "stdout", content)),
+    Effect.mapError((cause) => new CredentialDeliveryFailed({ cause })),
+  );
+
+export const writeLog = (out: Destination, record: LogRecord) =>
+  out.machine
+    ? emit(out, logEvent(logLevel(record.level), record.message))
+    : writeNote(out, [textFormat.paragraph({ tone: "dim", text: record.message })]);
+
+export const waitForHandoff = <A, E, R>(
+  out: Destination,
+  view: WaitView,
+  awaited: Effect.Effect<A, E, R>,
+  actions: WaitActions = {},
+) => {
+  if (out.machine)
+    return parkedOnWait(view, writeInstruction(out, view.brief).pipe(Effect.andThen(awaited)));
+  const note: WaitSurface = (doc) => writeNote(out, doc);
+  return out.input.withPermit(
+    Effect.gen(function* () {
+      const interactive = !out.quiet && (yield* canPrompt(out));
+      return yield* parkedOnWait(
+        view,
+        runWait(
+          view,
+          awaited,
+          actions,
+          interactive ? Option.getOrUndefined(out.terminal) : undefined,
+          note,
+        ),
+      );
+    }),
+  );
+};
+
+export const observeOperation = (out: Destination, lifecycle: OperationLifecycleService) =>
+  Effect.gen(function* () {
+    if (out.machine)
+      return yield* subscribeLossless(lifecycle, (event) =>
+        out.quiet ? Effect.void : emit(out, progressEvent(event)).pipe(Effect.ignore),
+      );
+    const state = yield* Ref.make(initialProgress);
+    const verbosity = yield* Effect.serviceOption(Verbosity);
+    const detailed =
+      Option.isSome(verbosity) &&
+      (verbosity.value.level === "verbose" || verbosity.value.level === "debug");
+    yield* subscribeLossless(lifecycle, (event) =>
+      Effect.gen(function* () {
+        const previous = yield* Ref.get(state);
+        const next = reduceProgress(previous, event);
+        yield* Ref.set(state, next);
+        if (event._tag === "UnitProgress" && event.attempt === undefined) return;
+        const doc = progressTransitionDoc(previous, next, { detailed, quiet: out.quiet === true });
+        if (doc.length > 0) yield* writeNote(out, doc).pipe(Effect.ignore);
+      }),
+    );
+    // Short commands leave only the result. Sample long work once and
+    // never overwrite scrollback or the answer to a concurrent prompt.
+    if (!detailed && !out.quiet && (yield* out.facts).stderrIsTTY) {
+      yield* Effect.sleep("1500 millis").pipe(
+        Effect.andThen(
+          out.diagnostic.withPermit(
+            Effect.gen(function* () {
+              const current = yield* Ref.get(state);
+              if (current.waiting.length > 0 || current.settled !== undefined) return;
+              const doc = progressActivity(current, yield* Clock.currentTimeMillis);
+              if (doc.length > 0)
+                yield* Effect.flatMap(render(out, doc, "stderr"), (text) =>
+                  write(out, "stderr", text),
+                );
+            }),
+          ),
+        ),
+        Effect.ignore,
+        Effect.forkScoped,
+      );
+    }
+  });
+
+export const emitDocument = <S extends Schema.Top>(
+  out: Destination,
+  data: Schema.Schema.Type<S>,
+  schema: S,
+  resultOptions?: ResultOptions,
+): Effect.Effect<boolean, OutputWriteFailed, S["EncodingServices"]> => {
+  if (!out.machine) return resultCompletion(resultOptions?.completion).pipe(Effect.as(false));
+  return Effect.all({
+    encoded: encodeJson(data, schema),
+    completion: resultCompletion(resultOptions?.completion),
+  }).pipe(
+    Effect.map(
+      ({ encoded, completion }) =>
+        `${JSON.stringify(
+          makeJsonSuccessEnvelope({
+            completion,
+            payload: encoded,
+            ...(resultOptions?.promotedResultFields === undefined
+              ? {}
+              : { promotedResultFields: resultOptions.promotedResultFields }),
+            ...(resultOptions?.diagnosticId === undefined
+              ? {}
+              : { diagnosticId: resultOptions.diagnosticId }),
+            ...(resultOptions?.summary === undefined ? {} : { summary: resultOptions.summary }),
+            suggestions: visibleSuggestions(resultOptions),
+          }),
+        )}\n`,
+    ),
+    (effect) =>
+      withWork("axm.cli.render", effect, {
+        attributes: {
+          "axm.output.channel": "stdout",
+          "axm.output.format": "json",
+          "axm.work.executed": 1,
+        },
+      }),
+    Effect.flatMap((content) => writeJson(out, content)),
+    Effect.as(true),
+  );
+};
+
+/** Select the output projection once; machine mode never evaluates a human view. */
+export const emitResult = <S extends Schema.Top>(
+  data: Schema.Schema.Type<S>,
+  schema: S,
+  human: () => Lines | string,
+  options?: ResultOptions,
+): Effect.Effect<void, OutputWriteFailed, Output | S["EncodingServices"]> =>
+  Effect.gen(function* () {
+    const screen = yield* Output;
+    if (!(yield* emitDocument(screen, data, schema, options))) {
+      const document = human();
+      if (typeof document === "string" || options?.diagnosticId === undefined)
+        return yield* writeResult(screen, document);
+      yield* writeResult(screen, [
+        ...document,
+        textFormat.paragraph({ tone: "dim", text: `Diagnostic ID: ${options.diagnosticId}` }),
+      ]);
+    }
+  });

@@ -1,6 +1,5 @@
-import { withParameterDescription } from "../../cli-parameters.js";
 import * as Effect from "effect/Effect";
-import { Argument, Command } from "effect/cli";
+import { Param, Argument, Command } from "effect/cli";
 
 import { DemoteToExternalSource } from "@agentxm/workspace-features/lifecycle";
 import {
@@ -74,12 +73,10 @@ const handleDemoteBody = Effect.fn("Demote.handle")(function* (args: DemoteHandl
 
 const config = {
   fqn: Argument.String("extension").pipe(
-    withParameterDescription("Extension FQN in @owner/<plural-type>/<name> form"),
+    Param.withDescription("Extension FQN in @owner/<plural-type>/<name> form"),
   ),
   source: Argument.String("source").pipe(
-    withParameterDescription(
-      "Registry FQN, Git locator, or path that replaces workspace authorship",
-    ),
+    Param.withDescription("Registry FQN, Git locator, or path that replaces workspace authorship"),
   ),
   yes: preapprovalCapabilityFlag(demoteCapabilities),
   preview: previewCapabilityFlag(),

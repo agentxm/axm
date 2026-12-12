@@ -1,3 +1,4 @@
+import { warningText } from "@agentxm/workspace-kernel/operations";
 import { annotateWork, withWork } from "@agentxm/host-primitives/work-observation";
 import type { PlanSources } from "@agentxm/workspace-kernel/planning";
 /**
@@ -685,7 +686,7 @@ export const SyncWorkspace = {
               step.readiness === "error"
                 ? step.errorMessage
                 : step.readiness === "warn"
-                  ? step.warnMessage
+                  ? step.warnings.map(warningText).join("; ")
                   : step.message,
             transitions: step.transitions ?? [],
             nativeLocations: step.artifact?.nativeLocations ?? [],

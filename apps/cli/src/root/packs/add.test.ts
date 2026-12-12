@@ -27,7 +27,7 @@ import { getAppError, makeWorkspaceHandlerTestContext } from "../../test-support
 import { handlePacksAdd } from "./add.js";
 
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
-import { ledgerRows } from "../../test-support/test-screen.js";
+import { rendered } from "../../test-support/test-screen.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -151,7 +151,7 @@ describe("packs-add.handler", () => {
         });
 
         expect(fs.readFileSync(manifestPath, "utf-8")).toBe(manifestBefore);
-        expect(ledgerRows(rendererState).join("\n")).toContain(">=1.2.0");
+        expect(rendered(rendererState)).toContain(">=1.2.0");
       }),
     );
   });

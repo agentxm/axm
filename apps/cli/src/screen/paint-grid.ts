@@ -1,9 +1,9 @@
 import { plain } from "./doc.js";
 import type {
-  Doc,
+  Lines,
   LedgerColumn,
   LedgerFold,
-  LedgerNode,
+  LedgerOptions,
   LedgerRow,
   Mark,
   TableColumn,
@@ -419,15 +419,10 @@ const paintFold = (
  * moves what a ledger carries and never removes it.
  */
 export const paintLedger = (
-  node: LedgerNode,
+  node: LedgerOptions,
   style: ResolvedStyle,
   indent: number,
-  paintChildren: (
-    doc: Doc,
-    style: ResolvedStyle,
-    mark: number,
-    content: number,
-  ) => ReadonlyArray<string>,
+  paintChildren: (doc: Lines, style: ResolvedStyle, indent: number) => ReadonlyArray<string>,
 ): ReadonlyArray<string> => {
   const glyphs = style.glyphs;
   const nameLaneWidth = Math.max(1, style.valueColumn - indent - GUTTER_WIDTH - COLUMN_GAP);
@@ -452,9 +447,7 @@ export const paintLedger = (
   });
   const fold = (node.folds ?? []).flatMap((each) => paintFold(each, style, indent));
   const children = (row: LedgerRow): ReadonlyArray<string> =>
-    row.children === undefined
-      ? []
-      : paintChildren(row.children, style, indent + GUTTER_WIDTH, indent + GUTTER_WIDTH);
+    row.children === undefined ? [] : paintChildren(row.children, style, indent + GUTTER_WIDTH);
   if (layout._tag !== "grid") {
     // Stacked: the mark and the name on one line, the rest dim beneath it.
     return [

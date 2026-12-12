@@ -1,12 +1,8 @@
-import {
-  withParameterDefault,
-  withParameterDescription,
-  withParameterRange,
-} from "../../../cli-parameters.js";
+import { withParameterRange } from "../../../cli-parameters.js";
 import { withLiveOperation } from "../../../operation-lifecycle.js";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 
 import {
   KnowledgeConceptRelatedOutputSchema,
@@ -81,19 +77,19 @@ export const handleKnowledgeConceptRelated = Effect.fnUntraced(function* (
 
 const relatedConfig = {
   reference: Argument.String("reference").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Reference: @owner/knowledge/name#concept-id or canonical HTTPS concept URL",
     ),
   ),
   depth: Flag.Int("depth").pipe(
-    withParameterDescription("Maximum traversal depth"),
+    Param.withDescription("Maximum traversal depth"),
     withParameterRange(1, 3),
-    withParameterDefault(1),
+    Param.withDefault(1),
     Flag.map(Option.some),
   ),
   includeIndexBacklinks: Flag.Boolean("include-index-backlinks").pipe(
-    withParameterDescription("Include backlinks authored by reserved index documents"),
-    withParameterDefault(false),
+    Param.withDescription("Include backlinks authored by reserved index documents"),
+    Param.withDefault(false),
   ),
   ...scopeConfig,
 } as const;

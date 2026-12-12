@@ -1,6 +1,7 @@
+import * as textFormat from "../../screen/paint-text.js";
 import { makeAppError } from "../../app-error/index.js";
 import { appErrorDoc } from "../../app-error/view.js";
-import type { Doc } from "../../screen/doc.js";
+import type { Lines } from "../../screen/doc.js";
 import { galleryModule } from "./fixture.js";
 
 /**
@@ -13,7 +14,7 @@ import { galleryModule } from "./fixture.js";
  * follows, then identifiers as fields and the copyable recovery. A retry
  * policy that ran out says how many attempts it spent.
  */
-const refMidflightErrorFamily1: Doc = [
+const refMidflightErrorFamily1: Lines = [
   ...appErrorDoc(
     makeAppError({
       code: "auth",
@@ -23,7 +24,7 @@ const refMidflightErrorFamily1: Doc = [
       cmd: "axm login",
     }),
   ),
-  { _tag: "blank" },
+  textFormat.blank,
   ...appErrorDoc(
     makeAppError({
       code: "network",
@@ -51,7 +52,6 @@ const refMidflightErrorFamily1: Doc = [
 ];
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-midflight--error-family-1",
   doc: refMidflightErrorFamily1,
 });

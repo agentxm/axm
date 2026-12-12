@@ -31,6 +31,7 @@ export {
   ExecutionChangeSchema,
 } from "./plan.js";
 export type {
+  OperationWarning,
   AcceptedContentObservation,
   BlockingClass,
   CompletedJobStep,

@@ -99,4 +99,4 @@ export { heldBackReleaseWarnings } from "./update/held-back-releases.js";
 
 // The deprecation and lifecycle notices a registry ref carries, and the
 // deprecation guidance sentence they render.
-export { extensionRefLifecycleWarnings, formatDeprecationWarning } from "./lifecycle-warnings.js";
+export { extensionRefLifecycleWarnings } from "./lifecycle-warnings.js";

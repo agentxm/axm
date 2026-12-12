@@ -1,19 +1,9 @@
+// @effect-diagnostics unstableApiUsage:off — CommandSpec is verified against every shipped command and the published reference.
 /** Shared parser-derived parameter records for human help, machine help, and reference generation. */
 import * as ServiceMap from "effect/Context";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Command, Param } from "effect/cli";
-import * as Primitive from "effect/cli/Primitive";
-
-interface WalkedParam {
-  readonly single: Param.Single<Param.ParamKind, unknown>;
-  readonly optional: boolean;
-  readonly variadic?: {
-    readonly min?: number;
-    readonly max?: number;
-  };
-}
-
+import { Command, Param, CommandSpec } from "effect/cli";
 const ParameterChoiceSchema = Schema.Struct({
   value: Schema.String,
 });
@@ -37,65 +27,42 @@ export const ParameterSchema = Schema.Struct({
 });
 
 export type ParameterRecord = typeof ParameterSchema.Type;
-interface ParameterFacts {
-  readonly default?: string | number | boolean;
-  readonly range?: { readonly min: number; readonly max: number };
-}
-
-// Definitions live for the registered command tree's lifetime. Weak keys do
-// not retain temporary parser definitions built by tests or command factories.
-const facts = new WeakMap<Param.Any, ParameterFacts>();
-const parameterFacts = (param: Param.Any): ParameterFacts => {
-  const own = facts.get(param);
-  if (own !== undefined) return own;
-  return "param" in param && Param.isParam(param.param) ? parameterFacts(param.param) : {};
-};
-
-export const withParameterDefault =
-  <const D extends string | number | boolean>(value: D) =>
-  <Kind extends Param.ParamKind, A>(self: Param.Param<Kind, A>): Param.Param<Kind, A | D> => {
-    const next = Param.withDefault(self, value);
-    facts.set(next, { ...parameterFacts(self), default: value });
-    return next;
-  };
-
-/** Description changes preserve declared facts while Effect owns parsing. */
-export const withParameterDescription =
-  (description: string) =>
-  <Kind extends Param.ParamKind, A>(self: Param.Param<Kind, A>): Param.Param<Kind, A> => {
-    const next = Param.withDescription(self, description);
-    facts.set(next, parameterFacts(self));
-    return next;
-  };
+/** Numeric validation is opaque to CommandSpec, so annotate only its bounds. */
+const ParameterRange = ServiceMap.Reference<ParameterRecord["range"]>("axm/help-range", {
+  defaultValue: () => undefined,
+});
 
 export const withParameterRange =
   (min: number, max: number) =>
-  <Kind extends Param.ParamKind>(self: Param.Param<Kind, number>): Param.Param<Kind, number> => {
-    const next = Param.filter(
-      self,
-      (value) => value >= min && value <= max,
-      () => `Value must be between ${min} and ${max}`,
+  <Kind extends Param.ParamKind>(self: Param.Param<Kind, number>) =>
+    self.pipe(
+      Param.filter(
+        (value) => value >= min && value <= max,
+        () => `Value must be between ${min} and ${max}`,
+      ),
+      Param.annotate(ParameterRange, { min, max }),
     );
-    facts.set(next, { ...parameterFacts(self), range: { min, max } });
-    return next;
-  };
 
 export const ParameterRecordsAnnotation = ServiceMap.Reference<
   ReadonlyArray<{ readonly kind: Param.ParamKind; readonly parameter: ParameterRecord }>
 >("axm/help-parameters", { defaultValue: () => [] });
 
-export const withParameterRecords =
-  (config: Readonly<Record<string, unknown>>) =>
-  <Name extends string, Input, ContextInput, E, R>(
-    self: Command.Command<Name, Input, ContextInput, E, R>,
-  ) =>
-    Command.annotate(
-      self,
-      ParameterRecordsAnnotation,
-      Object.values(config)
-        .filter(Param.isParam)
-        .map((param) => ({ kind: param.kind, parameter: toParameterReference(param) })),
-    );
+/** Resolve the local surface only. Inherited and built-in flags belong to the enclosing command. */
+export const commandSpec = (command: Command.Command.Any) =>
+  Option.getOrThrow(CommandSpec.resolve(command, [command.name], { builtIns: [] }));
+
+export const withParameterRecords = <Name extends string, Input, ContextInput, E, R>(
+  self: Command.Command<Name, Input, ContextInput, E, R>,
+) => {
+  const spec = commandSpec(self);
+  return Command.annotate(self, ParameterRecordsAnnotation, [
+    ...spec.flags.map((flag) => ({ kind: "flag" as const, parameter: toParameterReference(flag) })),
+    ...spec.arguments.map((arg) => ({
+      kind: "argument" as const,
+      parameter: toParameterReference(arg),
+    })),
+  ]);
+};
 
 const largeChoiceReference = (name: string): string => {
   switch (name) {
@@ -127,88 +94,37 @@ export const parameterHelpLine = (parameter: ParameterRecord): string => {
   return `${parameter.description ?? ""}${facts.length === 0 ? "" : ` (${facts.join("; ")})`}`;
 };
 
-const optionToUndefined = <A>(value: Option.Option<A>): A | undefined =>
-  Option.getOrUndefined(value);
-const decodeChoiceKeys = Schema.decodeUnknownOption(Schema.Array(Schema.String));
-
-const isSingleParam = (param: Param.Any): param is Param.Single<Param.ParamKind, unknown> =>
-  param._tag === "Single" &&
-  "name" in param &&
-  typeof param.name === "string" &&
-  "aliases" in param &&
-  Array.isArray(param.aliases) &&
-  "primitiveType" in param;
-
-const isMappedParam = (
-  param: Param.Any,
-): param is
-  | Param.Map<Param.ParamKind, unknown, unknown>
-  | Param.Transform<Param.ParamKind, unknown, unknown> =>
-  (param._tag === "Map" || param._tag === "Transform") && "param" in param;
-
-const isOptionalParam = (param: Param.Any): param is Param.Optional<Param.ParamKind, unknown> =>
-  param._tag === "Optional" && "param" in param;
-
-const isVariadicParam = (param: Param.Any): param is Param.Variadic<Param.ParamKind, unknown> =>
-  param._tag === "Variadic" && "param" in param && "min" in param && "max" in param;
-
-const walkParam = (param: Param.Any): WalkedParam => {
-  if (isSingleParam(param)) return { single: param, optional: false };
-  if (isMappedParam(param)) return walkParam(param.param);
-  if (isOptionalParam(param)) {
-    const walked = walkParam(param.param);
-    return { ...walked, optional: true };
-  }
-  if (isVariadicParam(param)) {
-    const walked = walkParam(param.param);
-    const min = optionToUndefined(param.min);
-    const max = optionToUndefined(param.max);
-    return {
-      ...walked,
-      variadic: {
-        ...(min === undefined ? {} : { min }),
-        ...(max === undefined ? {} : { max }),
-      },
-    };
-  }
-  throw new Error(`Unsupported CLI parameter node: ${param._tag}`);
-};
-
-const getChoiceKeys = (
-  primitive: Primitive.Primitive<unknown>,
-): ReadonlyArray<string> | undefined => {
-  if (primitive._tag !== "Choice" || !("choiceKeys" in primitive)) return undefined;
-  return Option.getOrUndefined(decodeChoiceKeys(primitive.choiceKeys));
-};
-
-const isRequired = (walked: WalkedParam): boolean => {
-  if (
-    walked.single.kind === "flag" &&
-    Primitive.getTypeName(walked.single.primitiveType) === "boolean"
-  ) {
-    return false;
-  }
-  if (walked.optional) return false;
-  return walked.variadic === undefined ? true : (walked.variadic.min ?? 0) > 0;
-};
-
 const formatAlias = (alias: string): string => (alias.length === 1 ? `-${alias}` : `--${alias}`);
 
-export const toParameterReference = (param: Param.Any): ParameterRecord => {
-  const walked = walkParam(param);
-  const single = walked.single;
-  const description = optionToUndefined(single.description);
-  const valueName = single.typeName;
-  const choices = getChoiceKeys(single.primitiveType)?.map((value) => ({ value }));
+export const toParameterReference = (
+  param: CommandSpec.Flag | CommandSpec.Argument,
+): ParameterRecord => {
+  const range = ServiceMap.get(param.annotations, ParameterRange);
+  const fallback = param.fallbacks.find((entry) => entry._tag === "Default")?.value;
+  const bounds = param.variadic;
   return {
-    name: single.name,
-    aliases: single.aliases.map(formatAlias),
-    type: Primitive.getTypeName(single.primitiveType),
-    required: isRequired(walked),
-    ...parameterFacts(param),
-    ...(description === undefined ? {} : { description }),
-    ...(valueName === undefined ? {} : { valueName }),
-    ...(walked.variadic === undefined ? {} : { variadic: walked.variadic }),
-    ...(choices === undefined ? {} : { choices }),
+    name: param.name,
+    aliases: "aliases" in param ? param.aliases.map(formatAlias) : [],
+    type: param.typeName,
+    required: param.type._tag !== "Boolean" && param.required,
+    ...(param.description === undefined ? {} : { description: param.description }),
+    ...(param.metavar === undefined ? {} : { valueName: param.metavar }),
+    ...(bounds === undefined
+      ? {}
+      : {
+          variadic: {
+            ...(bounds.min === undefined ? {} : { min: bounds.min }),
+            ...(bounds.max === undefined ? {} : { max: bounds.max }),
+          },
+        }),
+    ...(param.type._tag === "Choice"
+      ? { choices: param.type.values.map((value) => ({ value })) }
+      : {}),
+    ...(typeof fallback === "boolean" ||
+    typeof fallback === "number" ||
+    typeof fallback === "string"
+      ? { default: fallback }
+      : {}),
+    ...(range === undefined ? {} : { range }),
   };
 };

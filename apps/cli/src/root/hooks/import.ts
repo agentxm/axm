@@ -1,7 +1,7 @@
 import { HOOK_PROTOCOLS } from "./protocols.js";
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
+
 import * as Effect from "effect/Effect";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 import {
   ImportNativeExtension,
   importNativeExtensionPlanName,
@@ -67,20 +67,20 @@ const handleHookImport = (args: {
   );
 
 const config = {
-  directory: Argument.String("directory").pipe(withParameterDescription("Native bundle directory")),
+  directory: Argument.String("directory").pipe(Param.withDescription("Native bundle directory")),
   target: Argument.String("extension").pipe(
-    withParameterDescription("New managed hook extension FQN"),
+    Param.withDescription("New managed hook extension FQN"),
   ),
   protocol: Flag.Literals("protocol", HOOK_PROTOCOLS).pipe(
-    withParameterDescription("Native protocol of the source definitions"),
+    Param.withDescription("Native protocol of the source definitions"),
   ),
   file: Flag.String("file").pipe(
-    withParameterDefault("hooks.json"),
-    withParameterDescription("JSON file relative to <directory>"),
+    Param.withDefault("hooks.json"),
+    Param.withDescription("JSON file relative to <directory>"),
   ),
   resource: Flag.String("resource").pipe(
     Flag.atLeast(0),
-    withParameterDescription("Additional package-relative resource file"),
+    Param.withDescription("Additional package-relative resource file"),
   ),
   preview: previewCapabilityFlag(),
 } as const;

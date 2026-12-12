@@ -1,6 +1,7 @@
+import * as textFormat from "./paint-text.js";
 import type { FailureSuggestedAction } from "@agentxm/workspace-kernel/operations";
 
-import type { CalloutNode, Doc, DocNode, Field, Text, Tone } from "./doc.js";
+import type { FormatLine, Lines, Field, Text, Tone } from "./doc.js";
 import { factParts } from "./docs.js";
 import { scopePhrase } from "./phrases.js";
 import { emphatic, normalizeSuggestions } from "./presenter-helpers.js";
@@ -25,7 +26,7 @@ export interface TitleWhere {
 }
 
 /** The title line that opens a result with a ledger: what it is doing, then where. */
-export const titleDoc = (title: string, where: TitleWhere = {}): Doc => {
+export const titleDoc = (title: string, where: TitleWhere = {}): Lines => {
   const aside = factParts([
     where.scope === undefined ? undefined : scopePhrase(where.scope, where.project),
     where.agents === undefined || where.agents.length === 0
@@ -34,21 +35,20 @@ export const titleDoc = (title: string, where: TitleWhere = {}): Doc => {
     ...(where.facts ?? []),
   ]);
   return [
-    {
-      _tag: "headline",
+    textFormat.headline({
       tone: "neutral",
       text: emphatic(title),
       ...(aside.length === 0 ? {} : { aside }),
-    },
+    }),
   ];
 };
 
 /** The actions `Next` offers; an invocation is rendered as the command a person runs. */
 type NextActions = ReadonlyArray<FailureSuggestedAction>;
 
-const nextDoc = (next: NextActions | undefined): Doc => {
+const nextDoc = (next: NextActions | undefined): Lines => {
   const actions = normalizeSuggestions(next);
-  return actions.length === 0 ? [] : [{ _tag: "next", actions }];
+  return actions.length === 0 ? [] : [textFormat.next({ actions })];
 };
 
 /**
@@ -58,17 +58,17 @@ const nextDoc = (next: NextActions | undefined): Doc => {
  */
 export interface OperationResult {
   /** Absent where there is no ledger, or quiet leaves the narration out. */
-  readonly title?: Doc;
-  readonly body: Doc;
+  readonly title?: Lines;
+  readonly body: Lines;
   /** Conditions about the units, always callouts, between the rows and the verdict. */
-  readonly conditions?: ReadonlyArray<CalloutNode>;
-  readonly verdict: Doc;
+  readonly conditions?: ReadonlyArray<FormatLine>;
+  readonly verdict: Lines;
   /** What follows the verdict before `Next`, such as the links a publish produced. */
-  readonly after?: Doc;
+  readonly after?: Lines;
   readonly next?: NextActions;
 }
 
-export const operationResultDoc = (result: OperationResult): Doc => [
+export const operationResultDoc = (result: OperationResult): Lines => [
   ...(result.title ?? []),
   ...result.body,
   ...(result.conditions ?? []),
@@ -92,15 +92,14 @@ export interface EmptyResult {
 
 const phrase = (statement: string): string => statement.trimEnd().replace(/\.$/u, "");
 
-export const emptyDoc = (result: EmptyResult): Doc => {
+export const emptyDoc = (result: EmptyResult): Lines => {
   const aside = factParts(result.facts ?? []);
   return [
-    {
-      _tag: "headline",
+    textFormat.headline({
       tone: result.tone ?? "neutral",
       text: phrase(result.statement),
       ...(aside.length === 0 ? {} : { aside }),
-    },
+    }),
     ...nextDoc(result.next),
   ];
 };
@@ -118,30 +117,30 @@ export interface RecordResult {
   readonly fields?: ReadonlyArray<Field | undefined>;
   /** Prose that explains the record, such as a reason, beneath the fields. */
   readonly notes?: ReadonlyArray<Text>;
-  readonly conditions?: ReadonlyArray<CalloutNode>;
+  readonly conditions?: ReadonlyArray<FormatLine>;
   /** Detail sections a reader asked for, such as the commands an upgrade ran. */
-  readonly sections?: ReadonlyArray<{ readonly title: Text; readonly children: Doc }>;
+  readonly sections?: ReadonlyArray<{ readonly title: Text; readonly children: Lines }>;
   readonly next?: NextActions;
 }
 
-export const recordDoc = (result: RecordResult): Doc => {
+export const recordDoc = (result: RecordResult): Lines => {
   const aside = factParts(result.facts ?? []);
   const fields = (result.fields ?? []).filter((field): field is Field => field !== undefined);
   return [
-    {
-      _tag: "headline",
+    textFormat.headline({
       tone: result.tone,
       text: phrase(result.verdict),
       ...(aside.length === 0 ? {} : { aside }),
-    },
-    ...(fields.length === 0 ? [] : [{ _tag: "fields", fields } as const]),
-    ...(result.notes ?? []).map((text): DocNode => ({ _tag: "paragraph", text })),
+    }),
+    ...(fields.length === 0 ? [] : [textFormat.fields({ fields })]),
+    ...(result.notes ?? []).map((text): FormatLine => textFormat.paragraph({ text })),
     ...(result.conditions ?? []),
-    ...(result.sections ?? []).map((section): DocNode => ({
-      _tag: "section",
-      title: section.title,
-      children: section.children,
-    })),
+    ...(result.sections ?? []).map((section): FormatLine =>
+      textFormat.section({
+        title: section.title,
+        children: section.children,
+      }),
+    ),
     ...nextDoc(result.next),
   ];
 };
@@ -155,18 +154,17 @@ export const conditionDoc = (condition: {
   readonly title: Text;
   readonly facts?: ReadonlyArray<Text | undefined>;
   readonly body?: ReadonlyArray<Text>;
-  readonly children?: Doc;
-}): CalloutNode => {
+  readonly children?: Lines;
+}): FormatLine => {
   const aside = factParts(condition.facts ?? []);
-  const children: Doc = [
-    ...(condition.body ?? []).map((text): DocNode => ({ _tag: "paragraph", text })),
+  const children: Lines = [
+    ...(condition.body ?? []).map((text): FormatLine => textFormat.paragraph({ text })),
     ...(condition.children ?? []),
   ];
-  return {
-    _tag: "callout",
+  return textFormat.callout({
     tone: condition.tone,
     title: condition.title,
     ...(aside.length === 0 ? {} : { aside }),
     ...(children.length === 0 ? {} : { children }),
-  };
+  });
 };

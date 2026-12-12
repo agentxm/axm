@@ -1,12 +1,13 @@
+import { writeResult, Output } from "../../screen/index.js";
 import * as Effect from "effect/Effect";
-import { Command, Flag } from "effect/cli";
+import { Param, Command, Flag } from "effect/cli";
 import { ExportLock } from "@agentxm/workspace-features/inspection";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
-import { withParameterDescription } from "../../cli-parameters.js";
+
 import { inspectionFailureToAppError } from "../../feature-errors.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
-import { Screen } from "../../screen/index.js";
+
 import {
   groupCapabilities,
   readOnlyCapabilities,
@@ -15,13 +16,13 @@ import {
 
 const handleLockExport = Effect.fn("Lock.export")(function* () {
   const content = yield* ExportLock.query().pipe(Effect.mapError(inspectionFailureToAppError));
-  yield* (yield* Screen).result([{ _tag: "raw", content }]);
+  yield* writeResult(yield* Output, content);
 });
 
 const exportConfig = {
   scope: scopeFlag,
   format: Flag.Literals("format", ["cyclonedx"]).pipe(
-    withParameterDescription("Export format (CycloneDX JSON 1.6)"),
+    Param.withDescription("Export format (CycloneDX JSON 1.6)"),
   ),
 };
 

@@ -1,4 +1,4 @@
-import type { Doc } from "../../screen/doc.js";
+import type { Lines } from "../../screen/doc.js";
 import { setupPlanDoc, setupResultDoc } from "../../root/setup/view.js";
 import { previewOutcome, setupOpening, syncedPlan } from "./samples/setup-records.js";
 import { galleryModule } from "./fixture.js";
@@ -8,7 +8,7 @@ import { galleryModule } from "./fixture.js";
  * gates on, with the defaults it took in the verdict's aside and the explicit
  * command that applies exactly this candidate.
  */
-const setupPreview: Doc = [
+const setupPreview: Lines = [
   ...setupOpening(true),
   ...setupPlanDoc(syncedPlan),
   ...setupResultDoc(previewOutcome, {
@@ -24,7 +24,6 @@ const setupPreview: Doc = [
 ];
 
 export default galleryModule({
-  _tag: "document",
   name: "setup-preview",
   doc: setupPreview,
 });

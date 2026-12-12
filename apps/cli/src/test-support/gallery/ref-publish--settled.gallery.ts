@@ -38,7 +38,6 @@ const refPublishSettled = publishFrame(
 );
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-publish--settled",
   doc: refPublishSettled,
 });

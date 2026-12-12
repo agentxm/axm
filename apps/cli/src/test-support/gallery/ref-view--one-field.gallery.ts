@@ -1,4 +1,5 @@
-import type { Doc } from "../../screen/doc.js";
+import * as textFormat from "../../screen/paint-text.js";
+import type { Lines } from "../../screen/doc.js";
 import { galleryModule } from "./fixture.js";
 
 /**
@@ -8,10 +9,9 @@ import { galleryModule } from "./fixture.js";
  * The value alone, with no label, gutter or page around it, so
  * `axm view <extension> latest` pipes into another command.
  */
-const refViewOneField: Doc = [{ _tag: "raw", content: "1.4.0" }];
+const refViewOneField: Lines = [textFormat.raw({ content: "1.4.0" })];
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-view--one-field",
   doc: refViewOneField,
 });

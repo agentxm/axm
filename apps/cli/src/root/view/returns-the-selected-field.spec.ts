@@ -94,7 +94,7 @@ describe("Selected metadata field", () => {
           });
 
           expect(workspace.rendererState.results).toHaveLength(1);
-          expect(workspace.rendererState.results[0]?.data).toEqual(selection.value);
+          expect(workspace.rendererState.results[0]?.result).toEqual(selection.value);
         }).pipe(Effect.ensuring(Effect.sync(workspace.cleanup))),
         (request) => ({ body: readMetadataResponse(request.body, readExtensionIndex) }),
       );
@@ -111,7 +111,7 @@ describe("Selected metadata field", () => {
         });
 
         expect(workspace.rendererState.results).toHaveLength(1);
-        expect(workspace.rendererState.results[0]?.data).toMatchObject({
+        expect(workspace.rendererState.results[0]?.result).toMatchObject({
           message: deprecation.message,
           replacement: deprecation.replacement,
         });

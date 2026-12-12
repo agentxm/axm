@@ -1,7 +1,8 @@
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
+import { canPrompt, Output } from "../../screen/index.js";
+
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 
 import {
   ImportNativeExtension,
@@ -19,7 +20,7 @@ import {
 } from "@agentxm/workspace-kernel/operations";
 
 import { prepareWorkspaceRead } from "@agentxm/workspace-kernel/workspace-state";
-import { Screen } from "../../screen/index.js";
+
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
 import { emitOperationResolution } from "../../operation-output.js";
@@ -70,7 +71,7 @@ const prepareImport = Effect.fnUntraced(function* (args: McpsImportArgs) {
   const discovered = yield* AdoptMcpServers.discover([args.name]).pipe(
     Effect.mapError(failureToAppError),
   );
-  const nonInteractive = !(yield* (yield* Screen).canAsk);
+  const nonInteractive = !(yield* canPrompt(yield* Output));
   return yield* ImportNativeExtension.prepare({
     type: "mcp-server",
     target: args.target,
@@ -97,13 +98,13 @@ const handleMcpsImportBody = Effect.fn("Mcps.import")(function* (args: McpsImpor
 });
 
 const importConfig = {
-  name: Argument.String("name").pipe(withParameterDescription("Native MCP server name to convert")),
+  name: Argument.String("name").pipe(Param.withDescription("Native MCP server name to convert")),
   target: Argument.String("extension").pipe(
-    withParameterDescription("Fully qualified extension name, such as @owner/mcps/name"),
+    Param.withDescription("Fully qualified extension name, such as @owner/mcps/name"),
   ),
   enable: Flag.Boolean("enable").pipe(
-    withParameterDescription("Enable and materialize the imported MCP package"),
-    withParameterDefault(false),
+    Param.withDescription("Enable and materialize the imported MCP package"),
+    Param.withDefault(false),
   ),
   preview: previewCapabilityFlag(),
 } as const;

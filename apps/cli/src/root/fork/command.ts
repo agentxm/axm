@@ -1,7 +1,8 @@
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
+import { canPrompt, Output } from "../../screen/index.js";
+
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 
 import { ForkExtension, forkExtensionPlanName } from "@agentxm/workspace-features/authoring";
 import {
@@ -12,7 +13,6 @@ import {
   recoverySwitch,
 } from "@agentxm/workspace-kernel/operations";
 
-import { Screen } from "../../screen/index.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
 import { emitOperationResolution } from "../../operation-output.js";
@@ -43,7 +43,7 @@ const handleFork = (args: ForkHandlerArgs) =>
   );
 
 const handleForkBody = Effect.fn("Fork.handle")(function* (args: ForkHandlerArgs) {
-  const nonInteractive = !(yield* (yield* Screen).canAsk);
+  const nonInteractive = !(yield* canPrompt(yield* Output));
   const candidate = yield* ForkExtension.prepare({
     source: args.source,
     target: args.target,
@@ -72,18 +72,18 @@ const handleForkBody = Effect.fn("Fork.handle")(function* (args: ForkHandlerArgs
 
 const config = {
   source: Argument.String("source").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "AXM package from a registry FQN, Git locator, path, or workspace source",
     ),
   ),
-  target: Argument.String("extension").pipe(withParameterDescription("New target FQN")),
+  target: Argument.String("extension").pipe(Param.withDescription("New target FQN")),
   from: Flag.String("package").pipe(
-    withParameterDescription("Package FQN to fork when the source contains several packages"),
+    Param.withDescription("Package FQN to fork when the source contains several packages"),
     Flag.optional,
   ),
   enable: Flag.Boolean("enable").pipe(
-    withParameterDescription("Enable and materialize a newly forked extension"),
-    withParameterDefault(false),
+    Param.withDescription("Enable and materialize a newly forked extension"),
+    Param.withDefault(false),
   ),
   preview: previewCapabilityFlag(),
 } as const;

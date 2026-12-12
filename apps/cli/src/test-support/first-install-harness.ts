@@ -70,6 +70,7 @@ export const useFirstInstallProject = () => {
     establish: FirstInstall<R>["establish"],
   ) => {
     const context = makeWorkspaceLifecycleTestContext({
+      flags: { nonInteractive: false },
       screenLayer: screen.layer,
       workspaceLayer: coreWorkspaceLayer({
         scope: "project",

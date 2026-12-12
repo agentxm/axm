@@ -1,8 +1,8 @@
 /** Generate the seven typed update routes over one configured workspace sweep. */
 import * as Option from "effect/Option";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 import type { WorkspaceUpdatableType } from "@agentxm/workspace-features/lifecycle";
-import { withParameterDescription } from "../../cli-parameters.js";
+
 import {
   discardModifiedFlag,
   ignoreReleaseAgeFlag,
@@ -32,13 +32,13 @@ export const makePerTypeUpdateCommand = (type: WorkspaceUpdatableType) => {
   const { route, noun, exampleName } = extensionTypePresentation(type);
   const config = {
     source: Flag.String("source").pipe(
-      withParameterDescription(
+      Param.withDescription(
         `Update only ${noun.plural} whose source is this registry FQN, Git locator, or path`,
       ),
       Flag.optional,
     ),
     name: Argument.String("name").pipe(
-      withParameterDescription("Installed name or glob; omit to update all"),
+      Param.withDescription("Installed name or glob; omit to update all"),
       Argument.atLeast(0),
     ),
     scope: scopeFlag,

@@ -1,8 +1,16 @@
+import {
+  checkDelivery,
+  writeLog,
+  writeNote,
+  encodeMachineEvent,
+  suggestionEvent,
+  Output,
+} from "./index.js";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
-import { Screen } from "./index.js";
+
 import { handleInstall } from "../root/install/handler.js";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { makeSpecWorkspace, writeLocalSkillPackage } from "../test-support/install-harness.js";
@@ -60,22 +68,17 @@ describe("Quiet machine diagnostics", () => {
         localName: Option.none(),
         bundled: false,
       });
-      const screen = yield* Screen;
-      yield* screen.log({ level: "info", message: "Useful information" });
-      yield* screen.log({ level: "warn", message: "Warning remains visible" });
-      yield* screen.log({ level: "error", message: "Error remains visible" });
-      yield* screen.note([
-        {
-          _tag: "next",
-          actions: [
-            {
-              description: "Inspect installed extensions",
-              cmd: "axm list",
-            },
-          ],
-        },
-      ]);
-      yield* screen.settle;
+      const screen = yield* Output;
+      yield* writeLog(screen, { level: "info", message: "Useful information" });
+      yield* writeLog(screen, { level: "warn", message: "Warning remains visible" });
+      yield* writeLog(screen, { level: "error", message: "Error remains visible" });
+      yield* writeNote(
+        screen,
+        encodeMachineEvent(
+          suggestionEvent({ description: "Inspect installed extensions", cmd: "axm list" }),
+        ),
+      );
+      yield* checkDelivery(screen);
       const streams = workspace.streams;
       if (streams === undefined) throw new Error("The example requires real recording streams");
       const events: unknown[] = streams.lines("stderr").map((line) => JSON.parse(line));

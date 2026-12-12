@@ -68,9 +68,9 @@ describe("root publish", () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  const makeContext = () => {
+  const makeContext = (machine = false) => {
     const context = makeWorkspaceHandlerTestContext({
-      machine: false,
+      machine,
       wsOptions: { projectRoot: tempDir },
     });
     return {
@@ -145,7 +145,7 @@ describe("root publish", () => {
   });
 
   it.effect("does not report a partly unconfirmed publication as a success", () => {
-    const { provide, rendererState } = makeContext();
+    const { provide, rendererState } = makeContext(true);
 
     return provide(
       Effect.gen(function* () {
@@ -181,10 +181,9 @@ describe("root publish", () => {
           {},
         );
 
-        expect(rendererState.results[0]?.completion).toMatchObject({
+        expect(rendererState.results[0]).toMatchObject({
           mode: "apply",
           outcome: "partial",
-          exitCode: 1,
         });
         expect(rendererState.results[0]?.ok).toBe(false);
       }),

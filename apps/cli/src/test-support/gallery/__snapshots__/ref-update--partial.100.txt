@@ -1,4 +1,4 @@
-Update  in platform-services · agents: claude-code, codex, grok-cli, opencode
+Update  in platform-services, agents: claude-code, codex, grok-cli, opencode
 
      Extension                          Version          Status    Detail
  ~   @acme/skills/improve-whatever      1.0.1 to 1.0.2   updated   6 files, agent_extensions/
@@ -43,7 +43,7 @@ Update  in platform-services · agents: claude-code, codex, grok-cli, opencode
      installed version is still in place.
      @acme/packs/field-notes, @acme-enterprise/knowledge/effect-v4
 
-Partially updated  5 updated · 7 failed · 1 unchanged · exit 1
+Partially updated  5 updated, 7 failed, 1 unchanged, exit 1
 Extensions that did not settle were restored.
 
 Next

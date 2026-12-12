@@ -1,4 +1,5 @@
-import type { Doc } from "../../screen/doc.js";
+import * as textFormat from "../../screen/paint-text.js";
+import type { Lines } from "../../screen/doc.js";
 import { emptyInventory } from "../../root/list/view.js";
 import { emptyDoc } from "../../screen/templates.js";
 import { galleryModule } from "./fixture.js";
@@ -13,13 +14,12 @@ import { galleryModule } from "./fixture.js";
  * reads a missing workspace as an empty inventory and succeeds, so it stays a
  * plain state.
  */
-const refSmallEmptyStates: Doc = [
-  { _tag: "section", children: emptyDoc(emptyInventory("empty-project")) },
-  { _tag: "section", children: emptyDoc(emptyInventory("no-workspace")) },
+const refSmallEmptyStates: Lines = [
+  textFormat.section({ children: emptyDoc(emptyInventory("empty-project")) }),
+  textFormat.section({ children: emptyDoc(emptyInventory("no-workspace")) }),
 ];
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-small--empty-states",
   doc: refSmallEmptyStates,
 });

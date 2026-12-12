@@ -1,6 +1,5 @@
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
-import { Command, Flag } from "effect/cli";
+import { Param, Command, Flag } from "effect/cli";
 import * as Effect from "effect/Effect";
 import {
   ConfigureAgents,
@@ -86,12 +85,12 @@ export const handleAgentsList = Effect.fn("Agents.list")(function* (args: Agents
 const listConfig = {
   scope: scopeFlag,
   detected: Flag.Boolean("detected").pipe(
-    withParameterDescription("Show detected agents only"),
-    withParameterDefault(false),
+    Param.withDescription("Show detected agents only"),
+    Param.withDefault(false),
   ),
   available: Flag.Boolean("available").pipe(
-    withParameterDescription("Show every catalog agent ID, including hosted agents"),
-    withParameterDefault(false),
+    Param.withDescription("Show every catalog agent ID, including hosted agents"),
+    Param.withDefault(false),
   ),
 } as const;
 

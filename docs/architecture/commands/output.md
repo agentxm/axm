@@ -32,30 +32,17 @@ surfaces use human and machine output channels, not how help requests resolve.
 [Terminal design](terminal-design.md) owns how the human document is chosen
 and painted, and [Interaction](interaction.md) owns when a prompt may open.
 
-## Two feature-to-output contracts
+## Results and progress
 
-Features reach output through exactly two typed contracts. The settled result
-crosses as a `Doc` tree, the typed document a feature-owned view builds from
-the operation result. Live progress crosses as the lifecycle event stream, a
-schema-backed sequence of operation, phase, unit, waiting, and settled events
-that every long-running operation publishes to an invocation-scoped broadcast
-([CLI live-event contract](../decisions/cli-live-event-contract.md)). Neither
-contract carries terminal escapes, padding, or wording; the painter and the
-phrase layer beside it own those.
+A feature supplies structured data and a lazy human view. Machine mode
+encodes that data directly through its schema. A human view composes text
+and width-aware lines. Effect CLI formats command help and runs questions.
 
-Human presentation is a growing transcript with one bounded active region.
-The Screen folds lifecycle events losslessly, appends meaningful phase
-conclusions and exceptions, and selects the current activity or interaction.
-The Frame serializes writes and owns only the geometry of that transient tail.
-It cannot fold or repaint committed history. Measurements update current
-activity without adding a line per tick. The authoritative result prints after
-every lossless subscriber has drained, so it follows the story already told.
-
-A ledger is useful for reviewing several proposed changes or comparing final
-outcomes. Progress does not require a ledger, and a scalar or single outcome
-need not be rendered as one. A plan and result may repeat identities because
-they answer different questions; prior stderr narration never suppresses a
-fact required to understand stdout.
+Long operations publish the [lifecycle stream](../decisions/cli-live-event-contract.md).
+The human observer selects meaningful transitions for stderr. Routine work
+can finish without progress output. A slow operation may print its current
+activity once. The authoritative result follows the lossless subscribers'
+drain and stands alone on stdout.
 
 ## Channel boundaries
 
@@ -93,15 +80,11 @@ obligations.
   this field to report the lockfile path, observed version, supported version,
   and `older` or `newer` direction.
 
-Handlers produce structured results before rendering. Feature-owned views turn
-those results into typed human documents, and the application-owned `Screen` is
-the sole writer after runtime startup. It serializes stdout and stderr,
-maintains the accumulating transcript, gives an open question or wait
-foreground ownership, and restores terminal state on shutdown. Nested
-operations have scoped owners; finishing one does not clear another's
-interaction.
-Views do not write directly to process streams or derive machine data by parsing
-terminal text.
+The invocation holds Effect Stdio, terminal capabilities and delivery state.
+Each destination has its own width and color policy. Stderr writes serialize
+with questions so a diagnostic cannot overwrite a choice. Acknowledged writes
+preserve delivery failures through process exit, including credential output.
+Views never write to process streams or reconstruct machine data from text.
 
 Ordinary results share one typed completion decision across the stdout envelope,
 lifecycle settlement, semantic telemetry, and exit. Operation mode and outcome
@@ -125,13 +108,10 @@ inspection and restoration. They are not truncation limits on exact authored
 content, full schemas, arbitrary selected sets, or archive paths. Output size,
 token counts, task success, and elapsed time are separate evidence dimensions.
 
-Interactive and plain modes paint the same human document. Interactive mode
-may add color and animate the live frame only when the target stream is a TTY;
-plain mode emits static text without cursor movement. Color capability and
-animation capability are separate so forced color does not imply a live
-terminal. A stream that is not a terminal receives no styling and is never
-wrapped, truncated, or padded to a terminal width; the executable
+A redirected stream receives plain text at natural width. The executable
 specification `cli/non-tty-output-is-plain-and-unpadded` owns that property.
+The terminal can add styling and interactive prompt controls. Progress and
+settled results use ordinary lines in either case.
 
 Workspace mutations report the plan and artifacts AXM applied locally. A
 Registry administration command instead reports the authoritative remote
@@ -228,14 +208,10 @@ installed. The typed domain result owns the verdict. Its completion adapter
 supplies the decision used by both lifecycle and result emission; presentation
 does not infer effects from labels, item success counts, or operation mode.
 
-Use `Screen.note` for durable context and diagnostics, `Screen.instruction`
-for required action, and `Screen.ask` or `Screen.wait` for interaction. Required
-action is explicit; it is never inferred by searching text for URLs or command
-names. Review content prints before the question and remains in history.
+Use `writeNote` for context and diagnostics and `writeInstruction` for
+required action. Use `ask` with an Effect prompt or `waitForHandoff` for an
+external action. Always print required review content before a question.
 
-Handlers do not import Frame, output streams, raw terminal input, or terminal
-control sequences. Runtime adapters own those mechanics, and lint enforces
-the boundary. Add a command's output and liveness decision to the existing
-register, connect representative scenarios to real tests, and use terminal
-replay when asserting that committed text survives repainting. A final string
-or ANSI-stripped log alone cannot prove that history remained visible.
+Keep process streams, raw terminal input and control sequences out of
+handlers. Register the command's output and lifecycle decisions, connect
+representative scenarios to tests and verify interactions in a pseudo-terminal.

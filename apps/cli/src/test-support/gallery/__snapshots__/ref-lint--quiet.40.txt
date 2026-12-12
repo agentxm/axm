@@ -9,4 +9,4 @@
      (skill/description-present)
 
 2 errors and 1 warning
-  1 fixable · exit 1
+  1 fixable , exit 1

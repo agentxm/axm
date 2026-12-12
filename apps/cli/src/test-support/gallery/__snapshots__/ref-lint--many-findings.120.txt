@@ -11,8 +11,7 @@ Lint  in this project
      packs/review-kit, packs/ops, and 1 more (pack/member-pinned)
 
 --verbose lists every location
-
-13 errors and 10 warnings  in 23 locations · 1 fixable · exit 1
+13 errors and 10 warnings  in 23 locations, 1 fixable, exit 1
 
 Next
      axm lint --fix   Apply the available automatic fix

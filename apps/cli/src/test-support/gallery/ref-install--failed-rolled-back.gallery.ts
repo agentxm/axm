@@ -22,7 +22,6 @@ const refInstallFailedRolledBack = operationDoc(failedRolledBackInstall, {
 });
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-install--failed-rolled-back",
   doc: refInstallFailedRolledBack,
   // The stress frames add the hundred columns a working terminal actually has.

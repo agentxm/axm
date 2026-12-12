@@ -13,7 +13,6 @@ const refPublishAlreadyPublished = publishFrame({
 });
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-publish--already-published",
   doc: refPublishAlreadyPublished,
 });

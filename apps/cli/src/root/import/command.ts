@@ -1,7 +1,6 @@
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 
 import {
   ImportNativeExtension,
@@ -80,12 +79,12 @@ const handleImportBody = Effect.fn("Import.handle")(function* (args: ImportHandl
 
 const config = {
   source: Argument.String("source").pipe(
-    withParameterDescription("Local or Git native extension source"),
+    Param.withDescription("Local or Git native extension source"),
   ),
-  target: Argument.String("extension").pipe(withParameterDescription("New managed target FQN")),
+  target: Argument.String("extension").pipe(Param.withDescription("New managed target FQN")),
   enable: Flag.Boolean("enable").pipe(
-    withParameterDescription("Enable and materialize a newly imported extension"),
-    withParameterDefault(false),
+    Param.withDescription("Enable and materialize a newly imported extension"),
+    Param.withDefault(false),
   ),
   preview: previewCapabilityFlag(),
 } as const;
@@ -116,7 +115,7 @@ export const skillsImportCommand = makeNativeImportCommand("skill");
 const subagentConfig = {
   ...config,
   sourceAgent: Flag.Literals("source-agent", CONFIGURABLE_AGENT_IDS).pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Runtime of the native definition; required when the source is ambiguous",
     ),
     Flag.optional,

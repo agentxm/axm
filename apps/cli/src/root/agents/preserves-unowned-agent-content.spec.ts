@@ -74,7 +74,7 @@ describe("Removing a coding agent preserves unowned content", () => {
         handleAgentsRemove({ ids: ["opencode"], force: false, preview: false }),
       );
 
-      expectAppliedPlanResult(fixture.rendererState.results[0]?.data, {
+      expectAppliedPlanResult(fixture.rendererState.results[0], {
         planName: "Remove coding agents",
         totalSteps: 2,
       });

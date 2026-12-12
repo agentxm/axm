@@ -11,7 +11,7 @@ import {
 } from "@agentxm/workspace-features/inspection";
 import { PublishResultSchema } from "@agentxm/workspace-features/publishing";
 import { PlanResolutionDocumentSchema, toPlanResolutionResult } from "./operation-output.js";
-import { emitResult, type Screen } from "./screen/screen.js";
+import { emitResult, type Output } from "./screen/output.js";
 import type { OutputWriteFailed } from "./screen/streams.js";
 import {
   humanScreenLayer,
@@ -40,7 +40,7 @@ export const specification = defineSpecification({
   supersedes: [],
   assumptions: [
     "The fixed fixtures use two native locations and forty declared readers per subject, up to three retention reasons, names below forty characters and paths below one hundred sixty characters.",
-    "This memory boundary measures real encoder and Screen output for declared representation fixtures; producer correctness, built-process behavior, before/after timing and agent task outcomes have separate evidence.",
+    "This memory boundary measures real encoder and Output output for declared representation fixtures; producer correctness, built-process behavior, before/after timing and agent task outcomes have separate evidence.",
     "Complete authored content, full schemas, arbitrary explicit selections and exact archive paths are not runtime truncation limits.",
   ],
   openQuestions: [],
@@ -49,7 +49,7 @@ export const specification = defineSpecification({
 const measure = <E>(
   name: string,
   budget: number,
-  action: Effect.Effect<void, E | OutputWriteFailed, Screen>,
+  action: Effect.Effect<void, E | OutputWriteFailed, Output>,
   human = false,
 ) =>
   Effect.gen(function* () {

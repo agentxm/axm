@@ -1,4 +1,5 @@
-import type { Doc } from "../../screen/doc.js";
+import * as textFormat from "../../screen/paint-text.js";
+import type { Lines } from "../../screen/doc.js";
 import { galleryModule } from "./fixture.js";
 
 /**
@@ -10,9 +11,8 @@ import { galleryModule } from "./fixture.js";
  * middle gives way: the scope a reader recognizes and the segment that tells
  * one extension from another both survive. A name that fits is untouched.
  */
-const widthKeepLongNames: Doc = [
-  {
-    _tag: "ledger",
+const widthKeepLongNames: Lines = [
+  textFormat.ledger({
     columns: [
       { header: "Extension", role: "name" },
       { header: "Version", role: "fixed", priority: "preferred" },
@@ -20,21 +20,18 @@ const widthKeepLongNames: Doc = [
     ],
     rows: [
       {
-        id: "@acme-enterprise/skills/audits/soc2-review",
         mark: "create",
         cells: ["@acme-enterprise/skills/audits/soc2-review", "1.4.0", "install"],
       },
       {
-        id: "@acme/skills/code-review",
         mark: "create",
         cells: ["@acme/skills/code-review", "1.4.0", "install"],
       },
     ],
-  },
+  }),
 ];
 
 export default galleryModule({
-  _tag: "document",
   name: "width-keep--long-names",
   doc: widthKeepLongNames,
   // The width the canvas draws this frame at.

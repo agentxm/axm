@@ -1,26 +1,23 @@
+import * as textFormat from "./paint-text.js";
+import { ask, checkDelivery, waitForHandoff, writeNote } from "./index.js";
+// @effect-diagnostics unstableApiUsage:off — TestTerminal scripts the pinned Effect prompts.
 import { describe, expect, it } from "@effect/vitest";
-import * as Cause from "effect/Cause";
+import { Prompt } from "effect/cli";
+import * as TestTerminal from "effect/testing/TestTerminal";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Queue from "effect/Queue";
-import * as Ref from "effect/Ref";
-import * as Result from "effect/Result";
+
 import * as Terminal from "effect/Terminal";
 import { defineSpecification } from "@agentxm/specification-metadata";
-import {
-  makeOperationLifecycle,
-  ResolvePlanInteraction,
-  type Plan,
-} from "@agentxm/workspace-kernel/operations";
+import { ResolvePlanInteraction, type Plan } from "@agentxm/workspace-kernel/operations";
 import { ResolvePlanInteractionLive } from "../cli-runtime/resolve-plan-interaction-live.js";
 
 import { TestFlagsLayer } from "../cli-flags/index.js";
-import { FrameLive } from "./frame.js";
-import { Screen, ScreenLive } from "./screen.js";
+import { Output, outputState } from "./output.js";
 import { makeTestOutputStreams } from "./streams.js";
-import { pickAsk, type Ask } from "./ask/ask.js";
+
 import {
   makeTerminalReplay,
   replayBytes,
@@ -42,32 +39,9 @@ export const specification = defineSpecification({
   openQuestions: [],
 });
 
-const press = (name: string): Terminal.UserInput => ({
-  input: name.length === 1 ? Option.some(name) : Option.none(),
-  key: { name, ctrl: false, meta: false, shift: false },
-});
-
 const harness = (quiet = false) =>
   Effect.gen(function* () {
-    const keys = yield* Queue.make<Terminal.UserInput, Cause.Done>();
-    const opened = yield* Queue.unbounded<void>();
-    const readers = yield* Ref.make(0);
-    const terminal = Terminal.make({
-      size: Queue.unbounded<Terminal.Size, Cause.Done>().pipe(
-        Effect.tap((queue) => Queue.offer(queue, { columns: 80, rows: 4 })),
-        Effect.map(Queue.asDequeue),
-      ),
-      columns: Effect.succeed(80),
-      rows: Effect.succeed(4),
-      readInput: Effect.gen(function* () {
-        yield* Ref.update(readers, (value) => value + 1);
-        yield* Effect.addFinalizer(() => Ref.update(readers, (value) => value - 1));
-        yield* Queue.offer(opened, undefined);
-        return Queue.asDequeue(keys);
-      }),
-      readLine: Effect.succeed(""),
-      display: () => Effect.void,
-    });
+    const terminal = yield* TestTerminal.make();
     const streams = makeTestOutputStreams({
       stdoutIsTTY: true,
       stderrIsTTY: true,
@@ -76,68 +50,15 @@ const harness = (quiet = false) =>
     });
     const dependencies = Layer.mergeAll(
       streams.layer,
-      Layer.provide(FrameLive({ animate: true, colors: false, quiet }), streams.layer),
       Layer.succeed(Terminal.Terminal, terminal),
       TestFlagsLayer({ nonInteractive: false, quiet }),
     );
     const layer = Layer.provideMerge(
-      ScreenLive({ animate: true, colors: { stdout: false, stderr: false }, quiet }),
+      outputState({ colors: { stdout: false, stderr: false }, quiet }),
       dependencies,
     );
-    return { layer, streams, keys, opened, readers };
+    return { layer, streams, terminal };
   });
-
-const questions: ReadonlyArray<{ ask: Ask<unknown>; keys: ReadonlyArray<string>; answer: string }> =
-  [
-    {
-      ask: {
-        _tag: "Confirm",
-        question: "Apply reviewed changes?",
-        label: "Decision",
-        choices: [
-          { key: "n", word: "no", value: false },
-          { key: "y", word: "yes", value: true },
-        ],
-      },
-      keys: ["y"],
-      answer: "Decision yes",
-    },
-    {
-      ask: {
-        _tag: "Choose",
-        question: "Choose an instructions source",
-        label: "Source",
-        options: [
-          { title: "AGENTS.md", value: "AGENTS.md" },
-          { title: "CLAUDE.md", value: "CLAUDE.md" },
-        ],
-      },
-      keys: ["down", "return"],
-      answer: "Source CLAUDE.md",
-    },
-    {
-      ask: {
-        _tag: "Input",
-        question: "Name the instructions file",
-        label: "File",
-        validate: (value) =>
-          value.length > 0 ? Result.succeed(value) : Result.fail("Enter a name"),
-      },
-      keys: ["return", "n", "e", "w", "return"],
-      answer: "File new",
-    },
-    {
-      ask: pickAsk({
-        question: "Select agents",
-        label: "Agents",
-        noun: { one: "agent", other: "agents" },
-        min: 1,
-        options: [{ title: "Codex", value: "codex" }],
-      }),
-      keys: ["space", "return"],
-      answer: "Agents Codex",
-    },
-  ];
 
 describe("durable interactions", () => {
   it.effect(
@@ -147,7 +68,7 @@ describe("durable interactions", () => {
         const h = yield* harness(true);
         const layer = Layer.provideMerge(ResolvePlanInteractionLive, h.layer);
         yield* Effect.gen(function* () {
-          const screen = yield* Screen;
+          const screen = yield* Output;
           const interaction = yield* ResolvePlanInteraction;
           const plan: Plan = {
             _tag: "Plan",
@@ -174,127 +95,64 @@ describe("durable interactions", () => {
             ],
           };
           yield* interaction.presentPlan(plan, { mode: "apply" });
-          const fiber = yield* interaction
-            .confirmApplyChanges({ command: ["sync"], arguments: [] })
-            .pipe(Effect.forkChild);
-          yield* Queue.take(h.opened);
-          const before = h.streams.state.stderr.join("");
-          expect(before).toContain("@acme/skills/review");
-          expect(before).toContain("The authored source will be replaced.");
-          expect(before.indexOf("@acme/skills/review")).toBeLessThan(
-            before.indexOf("Apply changes?"),
+          yield* h.terminal.inputKey("enter");
+          expect(yield* interaction.confirmApplyChanges({ command: ["sync"], arguments: [] })).toBe(
+            "declined",
           );
-          yield* Queue.offer(h.keys, press("d"));
-          yield* Queue.take(h.opened);
-          yield* Queue.offer(h.keys, press("n"));
-          expect(yield* Fiber.join(fiber)).toBe("declined");
-          yield* screen.settle;
+          yield* checkDelivery(screen);
           const terminal = yield* makeTerminalReplay({ rows: 4, convertEol: true });
           yield* replayBytes(terminal, h.streams.state.stderr.join(""));
           const text = terminalTranscript(terminal).replace(/\s+/gu, " ");
           expect(text).toContain("The authored source will be replaced.");
-          expect(text.split("Apply changes no")).toHaveLength(2);
+          expect(text.indexOf("@acme/skills/review")).toBeLessThan(text.indexOf("Apply changes?"));
+          expect(text).toMatch(/Apply changes\?.*no/iu);
           expect(text).not.toContain("Apply changes details");
         }).pipe(Effect.provide(layer), Effect.scoped);
       }),
   );
 
-  // Quiet takes the same interaction path; the quiet approval example above covers it.
-  for (const example of questions) {
-    it.effect(`${example.ask._tag} retains context and exactly one accepted answer`, () =>
+  for (const key of ["escape", "ctrl+c", "ctrl+d", "eof"]) {
+    it.effect(`restores the cursor and records cancellation on ${key}`, () =>
       Effect.gen(function* () {
         const h = yield* harness();
-        yield* Effect.gen(function* () {
-          const screen = yield* Screen;
-          const terminal = yield* makeTerminalReplay({ rows: 4, convertEol: true });
-          yield* screen.instruction([
-            { _tag: "paragraph", text: "Reviewed candidate: @acme/skills/review" },
-          ]);
-          const fiber = yield* screen.ask(example.ask).pipe(Effect.forkChild);
-          yield* Queue.take(h.opened);
-          for (const key of example.keys) yield* Queue.offer(h.keys, press(key));
-          yield* Fiber.join(fiber);
-          yield* screen.note([{ _tag: "paragraph", text: "Later work" }]);
-          yield* screen.settle;
-          yield* replayBytes(terminal, h.streams.state.stderr.join(""));
-          const text = terminalTranscript(terminal).replace(/\s+/gu, " ");
-          expect(text).toContain("Reviewed candidate: @acme/skills/review");
-          expect(text.split(example.answer)).toHaveLength(2);
-          expect(text.indexOf("Reviewed candidate")).toBeLessThan(text.indexOf(example.answer));
-          expect(text.indexOf(example.answer)).toBeLessThan(text.indexOf("Later work"));
-          expect(yield* Ref.get(h.readers)).toBe(0);
-        }).pipe(Effect.provide(h.layer), Effect.scoped);
+        if (key !== "eof")
+          yield* h.terminal.inputKey(key.replace("ctrl+", ""), { ctrl: key.startsWith("ctrl+") });
+        const error = yield* Effect.gen(function* () {
+          const screen = yield* Output;
+          return yield* ask(screen, Prompt.Confirm({ message: "Apply?", initial: false }), {
+            message: "Apply?",
+          });
+        }).pipe(Effect.flip, Effect.provide(h.layer));
+        expect(error._tag).toBe("QuestionCancelled");
+        const bytes = h.streams.state.stderr.join("");
+        expect(bytes).toContain("\u001b[?25h");
+        expect(bytes).toContain("Cancelled.");
+        expect(h.streams.state.stdout).toEqual([]);
       }),
     );
   }
 
-  it.effect(
-    "keeps a question foreground when a nested operation settles and serializes a second question",
-    () =>
-      Effect.gen(function* () {
-        const h = yield* harness();
-        yield* Effect.gen(function* () {
-          const screen = yield* Screen;
-          const parent = yield* makeOperationLifecycle({ name: "Setup workspace", mode: "apply" });
-          const child = yield* makeOperationLifecycle({ name: "Install skill", mode: "apply" });
-          for (const lifecycle of [parent, child]) {
-            yield* screen.observe(lifecycle);
-            yield* lifecycle.publish((seq, atMs) => ({
-              _tag: "OperationStarted",
-              seq,
-              atMs,
-              operationId: lifecycle.operationId,
-              name: lifecycle.name,
-              mode: "apply",
-            }));
-          }
-          const first = yield* screen
-            .ask({
-              _tag: "Confirm",
-              question: "First decision",
-              choices: [{ key: "y", word: "yes", value: true }],
-            })
-            .pipe(Effect.forkChild);
-          yield* Queue.take(h.opened);
-          const second = yield* screen
-            .ask({
-              _tag: "Confirm",
-              question: "Second decision",
-              choices: [{ key: "y", word: "yes", value: true }],
-            })
-            .pipe(Effect.forkChild);
-          yield* child.publish((seq, atMs) => ({
-            _tag: "UnitResolved",
-            unitId: "shared",
-            label: "Shared label",
-            state: "failed",
-            index: 0,
-            failure: { category: "validation", detail: "Child refused this work" },
-            seq,
-            atMs,
-          }));
-          yield* child.settle("partial");
-          yield* child.drained.await;
-          expect(yield* Ref.get(h.readers)).toBe(1);
-          expect(h.streams.state.stderr.join("")).not.toContain("Second decision");
-          yield* Queue.offer(h.keys, press("y"));
-          yield* Fiber.join(first);
-          yield* Queue.take(h.opened);
-          expect(yield* Ref.get(h.readers)).toBe(1);
-          yield* Queue.offer(h.keys, press("escape"));
-          yield* Fiber.await(second);
-          yield* parent.settle("completed");
-          yield* parent.drained.await;
-          const terminal = yield* makeTerminalReplay({ rows: 4, convertEol: true });
-          yield* screen.settle;
-          yield* replayBytes(terminal, h.streams.state.stderr.join(""));
-          const text = terminalTranscript(terminal).replace(/\s+/gu, " ");
-          expect(text).toContain("First decision yes");
-          expect(text).toContain("Second decision: cancelled");
-          expect(text).toContain("Install skill: Shared label: failed");
-          expect(yield* Ref.get(h.readers)).toBe(0);
-        }).pipe(Effect.provide(h.layer), Effect.scoped);
-      }),
+  it.effect("serializes concurrent questions and records both answers", () =>
+    Effect.gen(function* () {
+      const h = yield* harness();
+      yield* h.terminal.inputKey("y");
+      yield* h.terminal.inputKey("n");
+      yield* Effect.gen(function* () {
+        const screen = yield* Output;
+        const confirm = (message: string) =>
+          ask(screen, Prompt.Confirm({ message, initial: false }), { message });
+        const first = yield* confirm("First decision?").pipe(Effect.forkChild);
+        yield* Effect.yieldNow;
+        const second = yield* confirm("Second decision?").pipe(Effect.forkChild);
+        expect(yield* Fiber.join(first)).toBe(true);
+        expect(yield* Fiber.join(second)).toBe(false);
+      }).pipe(Effect.provide(h.layer));
+      const terminal = yield* makeTerminalReplay({ convertEol: true });
+      yield* replayBytes(terminal, h.streams.state.stderr.join(""));
+      expect(terminalTranscript(terminal)).toMatch(
+        /First decision.*yes[\s\S]*Second decision.*no/iu,
+      );
+    }).pipe(Effect.scoped),
   );
 
   for (const quiet of [false, true]) {
@@ -305,29 +163,29 @@ describe("durable interactions", () => {
           Effect.gen(function* () {
             const h = yield* harness(quiet);
             yield* Effect.gen(function* () {
-              const screen = yield* Screen;
+              const screen = yield* Output;
               yield* Effect.result(
-                screen.wait(
+                waitForHandoff(
+                  screen,
                   {
                     subject: "review",
                     label: "Browser review",
                     detail: "waiting on you",
                     status: "Waiting for browser review",
                     brief: [
-                      {
-                        _tag: "paragraph",
+                      textFormat.paragraph({
                         text: [
                           { text: "Open " },
                           { text: "https://review.example/request-123", copyable: true },
                         ],
-                      },
+                      }),
                     ],
                   },
                   fails ? Effect.fail("Review rejected") : Effect.succeed("Review resolved"),
                 ),
               );
-              yield* screen.note([{ _tag: "paragraph", text: "Next activity" }]);
-              yield* screen.settle;
+              yield* writeNote(screen, [textFormat.paragraph({ text: "Next activity" })]);
+              yield* checkDelivery(screen);
               const terminal = yield* makeTerminalReplay({ rows: 4, convertEol: true });
               yield* replayBytes(terminal, h.streams.state.stderr.join(""));
               const text = terminalTranscript(terminal).replace(/\s+/gu, " ");

@@ -7,7 +7,7 @@ import {
 
 import type { VerbosityLevel } from "../../../cli-flags/index.js";
 import { publishDoc } from "../../../root/publish/view.js";
-import type { Doc } from "../../../screen/doc.js";
+import type { Lines } from "../../../screen/doc.js";
 import { exactVersion, extensionName, handle } from "../../test-stubs.js";
 
 type Kind = "skill" | "subagent" | "pack";
@@ -120,7 +120,7 @@ export const publishFrame = (
     readonly elapsedMs?: number;
     readonly suggestions?: ReadonlyArray<SuggestedAction>;
   } = {},
-): Doc =>
+): Lines =>
   publishDoc(normalizePublishResult({ selection, ...input }), {
     verbosity: options.verbosity ?? "normal",
     exitCode: options.exitCode ?? 0,

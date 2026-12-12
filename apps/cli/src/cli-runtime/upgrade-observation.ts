@@ -1,3 +1,4 @@
+import { writeNote, Output, headlineDoc } from "../screen/index.js";
 import * as Layer from "effect/Layer";
 import {
   UpgradeExecutionObserver,
@@ -8,7 +9,7 @@ import {
 } from "@agentxm/cli-maintenance/self-update/application";
 import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
-import { Screen, headlineDoc } from "../screen/index.js";
+
 import { Verbosity } from "../cli-flags/index.js";
 import {
   makeThrottledUnitProgress,
@@ -25,12 +26,12 @@ import {
 export const makeCliUpgradeExecutionObserver = () =>
   Effect.gen(function* () {
     const commands = yield* Ref.make(0);
-    const screen = yield* Screen;
+    const screen = yield* Output;
     const verbosity = yield* Verbosity;
     const narrate = (message: string) =>
       verbosity.level === "quiet"
         ? Effect.void
-        : screen.note(headlineDoc("info", message)).pipe(Effect.ignore);
+        : writeNote(screen, headlineDoc("info", message)).pipe(Effect.ignore);
     return {
       during: (stage, execution) =>
         observeUnit(

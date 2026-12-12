@@ -1,17 +1,6 @@
-/**
- * The wait model the `Screen` runs.
- *
- * A wait parks the terminal while a person acts somewhere else: approving a
- * sign-in, entering a one-time code, or authorizing a publication. A view describes
- * it as data and the `Screen` commits its instructions, keeps
- * only its countdown live, and races the awaited result against the keys that
- * reopen, copy, and stop it. Nothing here paints or reads input, so the
- * reducer and the view are ordinary pure functions.
- */
-
 import type * as Effect from "effect/Effect";
 
-import type { Doc } from "../doc.js";
+import type { Lines } from "../doc.js";
 import { isQuitKey, type InteractionKey } from "../interaction.js";
 
 /** One handoff to a person, as the terminal shows it while it stands open. */
@@ -25,15 +14,11 @@ export interface WaitView {
   readonly detail: string;
   /** The label the settled line carries. */
   readonly label: string;
-  /** What the live line says while the wait stands open. */
+  /** Status printed when the wait starts. */
   readonly status: string;
-  /**
-   * Printed to the transcript once when the wait opens: what to do, and the
-   * link and code a person copies. Copyable values live here and never on the
-   * live line, which repaints and is truncated to the terminal width.
-   */
-  readonly brief: Doc;
-  /** Epoch milliseconds the handoff expires at; the live line counts down to it. */
+  /** Instructions and copyable values printed once before the wait. */
+  readonly brief: Lines;
+  /** Expiry time in epoch milliseconds, used to show the time left at the start. */
   readonly expiresAtMs?: number;
 }
 
@@ -45,7 +30,7 @@ export interface WaitActions {
   readonly copy?: Effect.Effect<unknown>;
 }
 
-/** Which keys one wait offers, which decides both its chips and its reducer. */
+/** Which keys one wait offers, which decides both its instructions and its key handler. */
 export interface WaitKeys {
   readonly open: boolean;
   readonly copy: boolean;

@@ -38,7 +38,7 @@ const axmPolicyPlugin = {
         schema: [],
         messages: {
           screen:
-            "Terminal controls belong to Screen; handlers emit semantic documents and interactions.",
+            "Use Effect Prompt for questions and the shared formatting functions for results.",
         },
       },
       create(context) {
@@ -216,9 +216,8 @@ const axmPolicyPlugin = {
         type: "problem",
         schema: [],
         messages: {
-          processStream:
-            "Route CLI output through Screen instead of writing process.{{stream}} directly.",
-          console: "Route CLI output through Screen instead of the global console.",
+          processStream: "Write to {{stream}} through the Effect Stdio sinks.",
+          console: "Write CLI output through the Effect Stdio sinks.",
         },
       },
       create(context) {
@@ -279,101 +278,6 @@ const axmPolicyPlugin = {
           },
           Property(node) {
             if (!node.computed) reportLiteralKey(node.key);
-          },
-        };
-      },
-    },
-    "no-effect-prompt": {
-      meta: {
-        type: "problem",
-        schema: [],
-        messages: {
-          screen:
-            "Ask through Screen.ask: Effect's Prompt widgets paint outside the painter and cannot take the gutter, the key hints, or the terminal's height.",
-        },
-      },
-      create(context) {
-        const CLI = "effect/cli";
-        const namespaces = new Set();
-        const isPromptModule = (source) => source?.value === `${CLI}/Prompt`;
-        const isCliModule = (source) => source?.value === CLI;
-        const isPromptKey = (node) =>
-          (node.type === "Identifier" && node.name === "Prompt") ||
-          (node.type === "Literal" && node.value === "Prompt");
-        const dynamicSource = (node) => {
-          const value = node?.type === "AwaitExpression" ? node.argument : node;
-          return value?.type === "ImportExpression" ? value.source : undefined;
-        };
-        const destructuresPrompt = (pattern) =>
-          pattern.type === "ObjectPattern" &&
-          pattern.properties.some(
-            (property) => property.type === "Property" && isPromptKey(property.key),
-          );
-        return {
-          ImportDeclaration(node) {
-            if (isPromptModule(node.source)) {
-              context.report({ node, messageId: "screen" });
-              return;
-            }
-            if (!isCliModule(node.source)) return;
-            for (const specifier of node.specifiers) {
-              if (specifier.type === "ImportNamespaceSpecifier") {
-                namespaces.add(specifier.local.name);
-              } else if (
-                specifier.type === "ImportSpecifier" &&
-                specifier.imported.type === "Identifier" &&
-                specifier.imported.name === "Prompt"
-              ) {
-                context.report({ node: specifier, messageId: "screen" });
-              }
-            }
-          },
-          MemberExpression(node) {
-            if (!isPromptKey(node.property)) return;
-            const source = dynamicSource(node.object);
-            if (
-              (node.object.type === "Identifier" && namespaces.has(node.object.name)) ||
-              isCliModule(source)
-            ) {
-              context.report({ node, messageId: "screen" });
-            }
-          },
-          ExportNamedDeclaration(node) {
-            if (isPromptModule(node.source)) {
-              context.report({ node, messageId: "screen" });
-              return;
-            }
-            if (
-              isCliModule(node.source) &&
-              node.specifiers.some((specifier) => isPromptKey(specifier.local))
-            ) {
-              context.report({ node, messageId: "screen" });
-            }
-          },
-          ExportAllDeclaration(node) {
-            if (isPromptModule(node.source)) context.report({ node, messageId: "screen" });
-          },
-          ImportExpression(node) {
-            if (isPromptModule(node.source)) context.report({ node, messageId: "screen" });
-          },
-          VariableDeclarator(node) {
-            const source = dynamicSource(node.init);
-            if (node.id.type === "Identifier" && isCliModule(source)) {
-              namespaces.add(node.id.name);
-              return;
-            }
-            if (!destructuresPrompt(node.id)) return;
-            if (
-              (node.init?.type === "Identifier" && namespaces.has(node.init.name)) ||
-              isCliModule(source)
-            ) {
-              context.report({ node, messageId: "screen" });
-            }
-          },
-          AssignmentExpression(node) {
-            if (node.left.type === "Identifier" && isCliModule(dynamicSource(node.right))) {
-              namespaces.add(node.left.name);
-            }
           },
         };
       },
@@ -671,43 +575,24 @@ const cliHandlerBoundaryExceptions = [
   "apps/cli/src/root/cache/**",
 ];
 
-// Screen is the terminal boundary for every handler, including cache commands.
+// Keep raw terminal input and process stream access out of command handlers.
 const cliTerminalImportPatterns = [
   {
     group: [
-      "**/screen/frame.js",
       "**/screen/streams.js",
       "**/screen/interaction.js",
-      "**/screen/ask/run.js",
       "**/screen/wait/run.js",
-      "**/screen/terminal-style.js",
-      "**/screen/scene.js",
       "effect/Terminal",
       "effect/Console",
       "node:tty",
       "node:readline",
     ],
-    message:
-      "Handlers use Screen and typed documents; terminal geometry, streams and input are owned by Screen.",
+    message: "Use Effect Prompt and the invocation output functions from handlers.",
   },
   {
     group: ["**/screen/index.js"],
-    importNames: [
-      "Frame",
-      "FrameLive",
-      "OutputStreams",
-      "OutputStreamsLive",
-      "makeTestOutputStreams",
-      "stderrIsTTY",
-      "paintScene",
-      "paintLivePart",
-      "runWait",
-      "runStaticWait",
-      "InteractiveScreen",
-      "MachineScreen",
-    ],
-    message:
-      "Handlers use Screen and emitResult; terminal composition belongs to runtime adapters.",
+    importNames: ["makeTestOutputStreams", "stderrIsTTY", "outputState"],
+    message: "Keep test streams and terminal setup outside command handlers.",
   },
 ];
 
@@ -1045,7 +930,6 @@ export default [
     rules: {
       "axm-policy/no-direct-process-output": "error",
       "axm-policy/no-result-stream": "error",
-      "axm-policy/no-effect-prompt": "error",
       "axm-policy/no-terminal-read-input": "error",
     },
   },
@@ -1058,7 +942,7 @@ export default [
   },
   {
     // A command may return a nonzero process outcome or a typed failure.
-    // Screen's duplicate-output guard is a true invariant outside this scope.
+    // The duplicate-output guard is a true invariant outside this scope.
     files: ["apps/cli/src/root/**/*.ts", "apps/cli/src/cli-runtime/**/*.ts"],
     ignores: ["**/*.test.ts", "**/*.spec.ts", "**/*.gallery.ts", "**/test-support/**"],
     plugins: {
@@ -1069,9 +953,7 @@ export default [
     },
   },
   {
-    // `Screen` is the sole writer after runtime startup
-    // (docs/architecture/commands/output.md); streams.ts is its process
-    // adapter and owns the process stream handles.
+    // Node delivery callbacks are confined to the Stdio sinks.
     files: ["apps/cli/src/screen/streams.ts"],
     rules: {
       "axm-policy/no-direct-process-output": "off",

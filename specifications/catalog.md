@@ -858,7 +858,7 @@ People and agents can understand invalid workspace state and recover it through 
 - Methods: decision-table, example
 - Derived from: `apps/cli/help/topics/environment.md`, `apps/cli/src/screen/output-policy.test.ts`, `apps/cli/src/screen/paint-text.test.ts`
 - Open questions: Which locale input controls glyph selection when LC_ALL, LC_CTYPE, and LANG disagree? Earlier environment prose described a non-UTF-8 input selecting ASCII, while the resolver and an internal example select Unicode if any input names UTF-8; this requirement does not decide mixed-locale precedence.
-- Limitation: Examples drive production policy, Screen, and painter over recording streams with supplied terminal facts. They cover status, change, live-progress, prompt, wait, answer, separator, truncation, content, and absent-value examples, not an actual terminal font, locale installation, or every authored document. Retires when: Add platform, progress, prompt, or new document evidence when its distinct display-symbol obligation is allocated.
+- Limitation: Examples drive production policy, Output, and painter over recording streams with supplied terminal facts. They cover status, change, progress, separator, truncation, content, and absent-value examples, not an actual terminal font, locale installation, or every authored document. Retires when: Add platform, progress, prompt, or new document evidence when its distinct display-symbol obligation is allocated.
 - Source: [`apps/cli/src/screen/ascii-human-output-preserves-content.spec.ts`](../apps/cli/src/screen/ascii-human-output-preserves-content.spec.ts)
 
 ##### Interactions retain their context and outcome
@@ -947,7 +947,7 @@ Configured extensions realize correctly and completely for every configured codi
 - Role: experience
 - Product goals: `agent-interoperability`, `actionable-diagnostics`
 - Boundary: memory; selection: per-change
-- Boundary rationale: The report is assembled from the shipped capability catalog and emitted through the machine Screen; it reads no workspace, so the handler over a captured Screen is the whole subject.
+- Boundary rationale: The report is assembled from the shipped capability catalog and emitted through the machine Output; it reads no workspace, so the handler over a captured Output is the whole subject.
 - Methods: example
 - Derived from: `apps/cli/src/root/agents/capabilities.test.ts`, `apps/cli/src/root/agents/capabilities.ts`
 - Assumptions: Claude Code models native Skill support that AXM integrates with, and a Hook surface AXM writes for it; Pi models natively-supported, plugin-only, and unresolved surfaces in one agent.
@@ -2805,7 +2805,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 - Boundary: memory; selection: per-change
 - Methods: example
 - Derived from: `apps/cli/src/root/auth/login.ts`, `apps/cli/src/operation-lifecycle.ts`
-- Assumptions: The Screen service records writer invocation; independent OS pipe scheduling is not an ordering assertion.
+- Assumptions: The Output service records writer invocation; independent OS pipe scheduling is not an ordering assertion.
 - Source: [`apps/cli/src/root/auth/login-settles-before-result.spec.ts`](../apps/cli/src/root/auth/login-settles-before-result.spec.ts)
 
 ##### Unattended device sign-in returns the human action
@@ -2931,7 +2931,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 - Boundary: memory; selection: per-change
 - Methods: benchmark, contract
 - Derived from: `workspace/native-documents/share-complete-evidence`
-- Assumptions: The fixed fixtures use two native locations and forty declared readers per subject, up to three retention reasons, names below forty characters and paths below one hundred sixty characters.; This memory boundary measures real encoder and Screen output for declared representation fixtures; producer correctness, built-process behavior, before/after timing and agent task outcomes have separate evidence.; Complete authored content, full schemas, arbitrary explicit selections and exact archive paths are not runtime truncation limits.
+- Assumptions: The fixed fixtures use two native locations and forty declared readers per subject, up to three retention reasons, names below forty characters and paths below one hundred sixty characters.; This memory boundary measures real encoder and Output output for declared representation fixtures; producer correctness, built-process behavior, before/after timing and agent task outcomes have separate evidence.; Complete authored content, full schemas, arbitrary explicit selections and exact archive paths are not runtime truncation limits.
 - Source: [`apps/cli/src/output-reference-budgets.spec.ts`](../apps/cli/src/output-reference-budgets.spec.ts)
 
 ### Goal: platform-reach
@@ -6232,7 +6232,7 @@ People and agents can understand invalid workspace state and recover it through 
 - Role: interface
 - Product goals: `actionable-diagnostics`
 - Boundary: platform; selection: per-change
-- Boundary rationale: The production parser and dispatcher traverse the real command tree with production runtime services and a recording Screen; the tracer records emitted command facts without asserting OTLP delivery.
+- Boundary rationale: The production parser and dispatcher traverse the real command tree with production runtime services and a recording Output; the tracer records emitted command facts without asserting OTLP delivery.
 - Methods: decision-table, example
 - Source: [`apps/cli/src/cli-runtime/local-tracing-identifies-commands.spec.ts`](../apps/cli/src/cli-runtime/local-tracing-identifies-commands.spec.ts)
 
@@ -7036,7 +7036,7 @@ Machine consumers can drive AgentXM surfaces non-interactively with complete, sc
 - Role: interface
 - Product goals: `machine-automation`
 - Boundary: platform; selection: per-change
-- Boundary rationale: Machine output mode and its channels are adapter concepts, so the lint adapter over a captured Screen is the lowest layer that exercises both clauses; no process is needed to observe what it emitted.
+- Boundary rationale: Machine output mode and its channels are adapter concepts, so the lint adapter over a captured Output is the lowest layer that exercises both clauses; no process is needed to observe what it emitted.
 - Methods: contract
 - Derived from: `cli/lint/findings-name-the-violated-invariant`
 - Source: [`apps/cli/src/root/lint/machine-findings-carry-only-facts.spec.ts`](../apps/cli/src/root/lint/machine-findings-carry-only-facts.spec.ts)

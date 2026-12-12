@@ -305,7 +305,7 @@ const settleDemotion = Effect.fn("Demote.prepare")(function* (request: DemoteReq
           ...operation,
           readiness: "warn",
           label: `Demote ${formatFqn(parsed)}`,
-          warnMessage: "Future updates may replace this package from its new source",
+          warnings: ["Future updates may replace this package from its new source"],
           run: Effect.gen(function* () {
             const result = yield* operation.run;
             if (wasDisabled) {

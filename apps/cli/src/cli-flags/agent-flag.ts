@@ -1,5 +1,4 @@
-import { withParameterDescription } from "../cli-parameters.js";
-import { Flag } from "effect/cli";
+import { Param, Flag } from "effect/cli";
 import { CONFIGURABLE_AGENT_IDS } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 
 /**
@@ -12,5 +11,5 @@ import { CONFIGURABLE_AGENT_IDS } from "@agentxm/extension-model/unstable/agent-
  */
 export const agentFlag = Flag.Literals("agent", CONFIGURABLE_AGENT_IDS).pipe(
   Flag.atLeast(0),
-  withParameterDescription("Coding agent identifier from the supported catalog"),
+  Param.withDescription("Coding agent identifier from the supported catalog"),
 );

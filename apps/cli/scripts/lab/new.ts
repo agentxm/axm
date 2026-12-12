@@ -22,16 +22,16 @@ const template = (spec: {
 }) => `// Paint ${spec.viewModule} with sample data: call one of its view functions
 // with records built from ${spec.toGallery}/samples/builders.js, and give the
 // fixture the name its snapshots will carry.
-import type { Doc } from "${spec.toScreen}/doc.js";
+import { headlineDoc, paragraphDoc, type Lines } from "${spec.toScreen}/index.js";
 import { galleryModule } from "${spec.toGallery}/fixture.js";
 
 /** What this scenario shows, and why a reader would look at it. */
-const doc: Doc = [
-  { _tag: "headline", tone: "warn", text: "${spec.fixtureName} is a placeholder" },
-  { _tag: "paragraph", text: "Replace this document with ${spec.viewModule} painting sample data." },
+const doc: Lines = [
+  ...headlineDoc("warn", "${spec.fixtureName} is a placeholder"),
+  ...paragraphDoc("Replace this document with ${spec.viewModule} painting sample data."),
 ];
 
-export default galleryModule({ _tag: "document", name: "${spec.fixtureName}", doc });
+export default galleryModule({ name: "${spec.fixtureName}", doc });
 `;
 
 /** Where a relative import from `from` reaches `to`, as an import specifier. */

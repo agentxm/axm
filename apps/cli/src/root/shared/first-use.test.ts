@@ -9,6 +9,7 @@ import { afterEach, beforeEach } from "vitest";
 
 import { SettingsReader } from "@agentxm/workspace-kernel/workspace-state";
 
+import { agentKeys } from "../../test-support/scripted-ask.js";
 import { makeTestScreen } from "../../test-support/test-screen.js";
 import { makeCliTestContext } from "../../test-support/test-helpers.js";
 import { WorkspaceInitializationInteractionLive } from "../../workspace-initialization-interaction-live.js";
@@ -52,8 +53,11 @@ describe("first use where only the agents are open", () => {
   it.effect("asks which agents to configure and installs for the ones picked", () =>
     Effect.gen(function* () {
       const screen = makeTestScreen({ interactive: true });
-      screen.state.script.answers.push({ _tag: "Pick", titles: ["Codex"] });
-      const testContext = makeCliTestContext({ screenLayer: screen.layer });
+      screen.state.script.keys.push(agentKeys("codex"));
+      const testContext = makeCliTestContext({
+        flags: { nonInteractive: false },
+        screenLayer: screen.layer,
+      });
 
       const agents = yield* firstInstall.pipe(
         Effect.provide(
@@ -65,15 +69,20 @@ describe("first use where only the agents are open", () => {
       );
 
       expect(agents).toEqual(["codex"]);
-      expect(screen.state.script.asks.map((ask) => ask.label)).toEqual(["Agents"]);
+      expect(screen.state.script.views).toEqual([
+        expect.stringContaining("Select agents to configure"),
+      ]);
     }),
   );
 
   it.effect("leaves no workspace behind when the question is cancelled", () =>
     Effect.gen(function* () {
       const screen = makeTestScreen({ interactive: true });
-      screen.state.script.answers.push({ _tag: "Cancel" });
-      const testContext = makeCliTestContext({ screenLayer: screen.layer });
+      screen.state.script.keys.push(["escape"]);
+      const testContext = makeCliTestContext({
+        flags: { nonInteractive: false },
+        screenLayer: screen.layer,
+      });
 
       const error = yield* firstInstall.pipe(
         Effect.provide(
@@ -144,7 +153,7 @@ describe("first use settings observed after an open question", () => {
         );
 
         expect(firstUse).toEqual({ _tag: "SetUp" });
-        expect(screen.state.script.asks).toEqual([]);
+        expect(screen.state.script.views).toEqual([]);
         // The settings that appeared complete setup and are left as written.
         expect(fs.readFileSync(settingsPath, "utf8")).toBe(foreign);
       }),

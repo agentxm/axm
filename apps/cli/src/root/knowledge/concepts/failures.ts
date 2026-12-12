@@ -7,7 +7,7 @@ import {
 } from "@agentxm/workspace-features/knowledge-query";
 
 import { ExitCode } from "../../../app-error/index.js";
-import { emitResult, type Screen, errorDoc } from "../../../screen/index.js";
+import { emitResult, type Output, errorDoc } from "../../../screen/index.js";
 import { type ProcessOutcome, processOutcome } from "../../../cli-runtime/index.js";
 
 const failWithConflict = Effect.fnUntraced(function* (output: {
@@ -35,11 +35,11 @@ const failWithConflict = Effect.fnUntraced(function* (output: {
 export const failKnowledgeCursorExpired = (): Effect.Effect<
   ProcessOutcome,
   OutputWriteFailed,
-  Screen
+  Output
 > => failWithConflict({ outcome: "failed", reason: "cursor-expired" });
 
 export const failKnowledgeCorpusChanging = (): Effect.Effect<
   ProcessOutcome,
   OutputWriteFailed,
-  Screen
+  Output
 > => failWithConflict({ outcome: "failed", reason: "corpus-changing" });

@@ -1,6 +1,6 @@
 import { withParameterRecords } from "../cli-parameters.js";
 import * as ServiceMap from "effect/Context";
-import { Command } from "effect/cli";
+import { Command, Param } from "effect/cli";
 
 // ---------------------------------------------------------------------------
 // Service
@@ -20,18 +20,12 @@ export class CommandArgv extends ServiceMap.Service<CommandArgv, CommandArgvServ
 // Config introspection
 // ---------------------------------------------------------------------------
 
-const isParam = (value: unknown): value is { readonly kind: "argument" | "flag" } =>
-  value != null &&
-  typeof value === "object" &&
-  "kind" in value &&
-  (value.kind === "argument" || value.kind === "flag");
-
 const extractParamKinds = (
   config: Record<string, unknown>,
 ): Record<string, "argument" | "flag"> => {
   const result: Record<string, "argument" | "flag"> = {};
   for (const [key, value] of Object.entries(config)) {
-    if (isParam(value)) {
+    if (Param.isParam(value)) {
       result[key] = value.kind;
     }
   }
@@ -50,7 +44,7 @@ export const withArgvTracking =
     Command.provideSync(CommandArgv, (input: Input) => ({
       value: input,
       paramKinds: extractParamKinds(config),
-    }))(self).pipe(withParameterRecords(config));
+    }))(self).pipe(withParameterRecords);
 
 // ---------------------------------------------------------------------------
 // Serialization

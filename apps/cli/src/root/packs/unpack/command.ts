@@ -1,5 +1,4 @@
-import { withParameterDescription } from "../../../cli-parameters.js";
-import { Argument, Command } from "effect/cli";
+import { Param, Argument, Command } from "effect/cli";
 
 import { withArgvTracking } from "../../../cli-runtime/index.js";
 import {
@@ -12,7 +11,7 @@ import { scopeFlag } from "../../../cli-flags/scope-flag.js";
 import { withRuntime, withWorkspace } from "../../../runtime.js";
 
 const unpackConfig = {
-  name: Argument.String("name").pipe(withParameterDescription("Name of the pack to unpack")),
+  name: Argument.String("name").pipe(Param.withDescription("Name of the pack to unpack")),
   scope: scopeFlag,
   preview: previewCapabilityFlag(),
 } as const;

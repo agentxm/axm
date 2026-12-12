@@ -1,4 +1,3 @@
-import { withParameterDescription } from "../cli-parameters.js";
 /**
  * The `--non-interactive` flag and the invocation posture it resolves to.
  *
@@ -11,14 +10,14 @@ import { withParameterDescription } from "../cli-parameters.js";
 import * as Effect from "effect/Effect";
 import type * as Config from "effect/Config";
 import * as Option from "effect/Option";
-import { Flag, GlobalFlag } from "effect/cli";
+import { Param, Flag, GlobalFlag } from "effect/cli";
 import { isCI } from "@agentxm/host-primitives";
 
 /** Raw --non-interactive global flag; {@link isNonInteractive} resolves it with the environment. */
 export const nonInteractiveFlag = GlobalFlag.Setting("axm-non-interactive")({
   flag: Flag.Boolean("non-interactive").pipe(
     Flag.optional,
-    withParameterDescription("Never prompt; fail with guidance when input is required"),
+    Param.withDescription("Never prompt; fail with guidance when input is required"),
   ),
 });
 

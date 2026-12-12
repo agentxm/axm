@@ -1,5 +1,4 @@
-import { withParameterDescription } from "../../cli-parameters.js";
-import { Argument, Command } from "effect/cli";
+import { Param, Argument, Command } from "effect/cli";
 
 import { DEFAULT_WORKSPACE_SCOPE } from "@agentxm/extension-model/unstable/workspace-scope";
 
@@ -26,10 +25,10 @@ export const handlePacksAdd = (args: PacksAddHandlerArgs) =>
 
 const addConfig = {
   pack: Argument.String("name").pipe(
-    withParameterDescription("Configured pack name or unique configured pack FQN"),
+    Param.withDescription("Configured pack name or unique configured pack FQN"),
   ),
   extension: Argument.String("extension").pipe(
-    withParameterDescription("Installed extension FQN, name, or glob over names"),
+    Param.withDescription("Installed extension FQN, name, or glob over names"),
   ),
   preview: previewCapabilityFlag(),
 } as const;

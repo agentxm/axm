@@ -10,7 +10,7 @@
      Not shown at this width: Locked, Agent outcomes. A wider terminal shows
      them.
 
-3 hooks · 1 managed by this workspace · 1 included by packs · 3 installed · 1
+3 hooks , 1 managed by this workspace , 1 included by packs , 3 installed , 1
 found outside AXM
 
  ▲   Part of this inventory could not be observed

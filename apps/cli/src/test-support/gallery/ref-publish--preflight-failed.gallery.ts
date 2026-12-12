@@ -22,7 +22,6 @@ const refPublishPreflightFailed = publishFrame(
 );
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-publish--preflight-failed",
   doc: refPublishPreflightFailed,
 });

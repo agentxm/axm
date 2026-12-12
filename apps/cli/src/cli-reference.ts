@@ -1,20 +1,7 @@
-import { ParameterSchema, toParameterReference } from "./cli-parameters.js";
+import { commandSpec, ParameterSchema, toParameterReference } from "./cli-parameters.js";
 import * as JsonSchema from "effect/JsonSchema";
 import * as Schema from "effect/Schema";
 import type * as CliCommand from "effect/cli/Command";
-import type * as GlobalFlag from "effect/cli/GlobalFlag";
-import * as Param from "effect/cli/Param";
-
-interface ConfigReference {
-  readonly arguments: ReadonlyArray<Param.AnyArgument>;
-  readonly flags: ReadonlyArray<Param.AnyFlag>;
-}
-
-interface RuntimeCommand extends CliCommand.Command.Any {
-  readonly config: ConfigReference;
-  readonly globalFlags?: ReadonlyArray<GlobalFlag.GlobalFlag<unknown>>;
-}
-
 const CliReferenceExampleSchema = Schema.Struct({
   command: Schema.String,
   description: Schema.optionalKey(Schema.String),
@@ -50,37 +37,23 @@ export const CliReferenceDocumentSchema = Schema.Struct({
 
 export type CliReferenceDocument = typeof CliReferenceDocumentSchema.Type;
 
-const hasRuntimeConfig = (command: CliCommand.Command.Any): command is RuntimeCommand => {
-  if (!("config" in command)) return false;
-  const config = command.config;
-  if (typeof config !== "object" || config === null) return false;
-  if (!("arguments" in config) || !Array.isArray(config.arguments)) return false;
-  if (!("flags" in config) || !Array.isArray(config.flags)) return false;
-  return true;
-};
-
-const getRuntimeCommand = (command: CliCommand.Command.Any): RuntimeCommand => {
-  if (!hasRuntimeConfig(command)) {
-    throw new Error(`Command ${command.name} does not expose runtime config`);
-  }
-  return command;
-};
-
 /** The registered names of a command's own flags. */
 export const commandFlagNames = (command: CliCommand.Command.Any): ReadonlyArray<string> =>
-  getRuntimeCommand(command).config.flags.map((flag) => toParameterReference(flag).name);
+  commandSpec(command)
+    .flags.filter((flag) => flag.scope._tag === "Local")
+    .map((flag) => flag.name);
 
 const buildCommandReference = (command: CliCommand.Command.Any): CliCommandReference => {
-  const runtimeCommand = getRuntimeCommand(command);
+  const spec = commandSpec(command);
   return {
     name: command.name,
     aliases: command.alias === undefined ? [] : [command.alias],
     description: command.description ?? "",
-    arguments: runtimeCommand.config.arguments.map(toParameterReference),
-    options: runtimeCommand.config.flags.map(toParameterReference),
-    globalOptions: (runtimeCommand.globalFlags ?? []).map((flag) =>
-      toParameterReference(flag.flag),
-    ),
+    arguments: spec.arguments.map(toParameterReference),
+    options: spec.flags.filter((flag) => flag.scope._tag === "Local").map(toParameterReference),
+    globalOptions: spec.flags
+      .filter((flag) => flag.scope._tag === "Global")
+      .map(toParameterReference),
     examples: command.examples.map((example) => ({
       command: example.command,
       ...(example.description === undefined ? {} : { description: example.description }),

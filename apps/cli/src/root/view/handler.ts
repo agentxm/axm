@@ -23,7 +23,7 @@ import type { IdentifierResourceType } from "@agentxm/workspace-kernel/sources";
 
 import { isSignedIn } from "@agentxm/registry-access/authentication";
 
-import { emitResult, rawDoc } from "../../screen/index.js";
+import { emitResult } from "../../screen/index.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
 import { publishedMetadataUnavailableToAppError } from "../inspection-errors.js";
 import { viewPageDoc } from "./view.js";
@@ -38,15 +38,13 @@ export interface ViewHandlerArgs {
 const emitFieldValue = (value: ViewFieldValue) =>
   Effect.gen(function* () {
     yield* emitResult(value, ViewFieldValueSchema, () =>
-      rawDoc(
-        typeof value === "string"
-          ? `${value}\n`
-          : Array.isArray(value)
-            ? `${value.join("\n")}\n`
-            : value === null
-              ? "active\n"
-              : `${JSON.stringify(value, null, 2)}\n`,
-      ),
+      typeof value === "string"
+        ? `${value}\n`
+        : Array.isArray(value)
+          ? `${value.join("\n")}\n`
+          : value === null
+            ? "active\n"
+            : `${JSON.stringify(value, null, 2)}\n`,
     );
   });
 

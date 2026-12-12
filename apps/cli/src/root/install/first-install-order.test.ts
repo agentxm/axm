@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect";
 
 import { chooseUndetectedAgents, observeFirstInstallAgents } from "../shared/first-use.js";
 import { useFirstInstallProject } from "../../test-support/first-install-harness.js";
+import { agentKeys } from "../../test-support/scripted-ask.js";
 import { makeTestScreen } from "../../test-support/test-screen.js";
 
 describe("first install without detected agents", () => {
@@ -36,14 +37,14 @@ describe("first install without detected agents", () => {
   it.effect("asks for agents after the selection and installs for the ones picked", () =>
     Effect.gen(function* () {
       const screen = makeTestScreen({ interactive: true });
-      screen.state.script.answers.push(
-        { _tag: "Pick", titles: ["review"] },
-        { _tag: "Pick", titles: ["Codex"] },
-      );
+      screen.state.script.keys.push(["down", "down", "space", "enter"], agentKeys("codex"));
 
       yield* firstInstall(writeSource(["review", "triage"]), screen);
 
-      expect(screen.state.script.asks.map((ask) => ask.label)).toEqual(["Skills", "Agents"]);
+      expect(screen.state.script.views).toEqual([
+        expect.stringContaining("Select skills to install"),
+        expect.stringContaining("Select agents to configure"),
+      ]);
       const settings: unknown = JSON.parse(fs.readFileSync("axm.json", "utf8"));
       expect(settings).toMatchObject({ agents: ["codex"] });
       expect(settings).not.toHaveProperty("instructionFiles");
@@ -55,14 +56,17 @@ describe("first install without detected agents", () => {
   it.effect("writes nothing when the agent question is cancelled", () =>
     Effect.gen(function* () {
       const screen = makeTestScreen({ interactive: true });
-      screen.state.script.answers.push({ _tag: "Pick", titles: ["review"] }, { _tag: "Cancel" });
+      screen.state.script.keys.push(["down", "down", "space", "enter"], ["escape"]);
 
       const failure = yield* firstInstall(writeSource(["review", "triage"]), screen).pipe(
         Effect.flip,
       );
 
       expect(failure).toMatchObject({ _tag: "WorkspaceInitializationCancelled" });
-      expect(screen.state.script.asks.map((ask) => ask.label)).toEqual(["Skills", "Agents"]);
+      expect(screen.state.script.views).toEqual([
+        expect.stringContaining("Select skills to install"),
+        expect.stringContaining("Select agents to configure"),
+      ]);
       expect(fs.existsSync("axm.json")).toBe(false);
     }),
   );

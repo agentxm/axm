@@ -1,8 +1,8 @@
 import { registryFlag } from "../../cli-flags/index.js";
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
+
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 
 import { emitResult, recordDoc } from "../../screen/index.js";
 import { archivalDoc, deprecationDoc } from "./view.js";
@@ -246,18 +246,18 @@ export const handleUnarchive = Effect.fn("Unarchive.handle")(
 const yankConfig = {
   registry: registryFlag,
   ref: Argument.String("extension").pipe(
-    withParameterDescription("Exact version ref, or an extension FQN with --all-versions"),
+    Param.withDescription("Exact version ref, or an extension FQN with --all-versions"),
   ),
   allVersions: Flag.Boolean("all-versions").pipe(
-    withParameterDescription("Atomically yank all versions currently available"),
-    withParameterDefault(false),
+    Param.withDescription("Atomically yank all versions currently available"),
+    Param.withDefault(false),
   ),
   category: Flag.Literals("category", categoryValues).pipe(
-    withParameterDescription("Public yank category"),
+    Param.withDescription("Public yank category"),
     Flag.optional,
   ),
   message: Flag.String("message").pipe(
-    withParameterDescription("Public yank message up to 500 characters"),
+    Param.withDescription("Public yank message up to 500 characters"),
     Flag.optional,
   ),
 } as const;
@@ -265,50 +265,50 @@ const yankConfig = {
 const exactRefConfig = {
   registry: registryFlag,
   ref: Argument.String("extension").pipe(
-    withParameterDescription("Extension FQN in @owner/<plural-type>/<name>@version form"),
+    Param.withDescription("Extension FQN in @owner/<plural-type>/<name>@version form"),
   ),
 } as const;
 
 const deprecateConfig = {
   registry: registryFlag,
   ref: Argument.String("extension").pipe(
-    withParameterDescription("Extension FQN in @owner/<plural-type>/<name> form"),
+    Param.withDescription("Extension FQN in @owner/<plural-type>/<name> form"),
   ),
   reason: Flag.Literals("reason", DeprecationReasons).pipe(
-    withParameterDescription("Why the extension is deprecated"),
+    Param.withDescription("Why the extension is deprecated"),
     Flag.optional,
   ),
   message: Flag.String("message").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Publisher notes up to 500 characters; required when --reason is obsolete or other",
     ),
     Flag.optional,
   ),
   replacement: Flag.String("replacement").pipe(
-    withParameterDescription("Replacement extension FQN"),
+    Param.withDescription("Replacement extension FQN"),
     Flag.optional,
   ),
   clearMessage: Flag.Boolean("clear-message").pipe(
-    withParameterDescription("Remove the current publisher message"),
-    withParameterDefault(false),
+    Param.withDescription("Remove the current publisher message"),
+    Param.withDefault(false),
   ),
   clearReplacement: Flag.Boolean("clear-replacement").pipe(
-    withParameterDescription("Remove the current replacement relationship"),
-    withParameterDefault(false),
+    Param.withDescription("Remove the current replacement relationship"),
+    Param.withDefault(false),
   ),
 } as const;
 
 const archiveConfig = {
   registry: registryFlag,
   clearMessage: Flag.Boolean("clear-message").pipe(
-    withParameterDescription("Remove the current publisher message"),
-    withParameterDefault(false),
+    Param.withDescription("Remove the current publisher message"),
+    Param.withDefault(false),
   ),
   ref: Argument.String("extension").pipe(
-    withParameterDescription("Extension FQN in @owner/<plural-type>/<name> form"),
+    Param.withDescription("Extension FQN in @owner/<plural-type>/<name> form"),
   ),
   message: Flag.String("message").pipe(
-    withParameterDescription("Public archival message up to 500 characters; omit to preserve it"),
+    Param.withDescription("Public archival message up to 500 characters; omit to preserve it"),
     Flag.optional,
   ),
 } as const;
@@ -316,7 +316,7 @@ const archiveConfig = {
 const extensionRefConfig = {
   registry: registryFlag,
   ref: Argument.String("extension").pipe(
-    withParameterDescription("Extension FQN in @owner/<plural-type>/<name> form"),
+    Param.withDescription("Extension FQN in @owner/<plural-type>/<name> form"),
   ),
 } as const;
 

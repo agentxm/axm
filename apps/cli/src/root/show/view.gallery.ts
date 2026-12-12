@@ -11,9 +11,8 @@ import { localInspectionDoc } from "./view.js";
  * resolve as a condition with the command that lists what is there.
  */
 export default galleryModule(
-  { _tag: "document", name: "detail--show", doc: localInspectionDoc(inspectionSample) },
+  { name: "detail--show", doc: localInspectionDoc(inspectionSample) },
   {
-    _tag: "document",
     name: "detail--show-unresolved",
     doc: localInspectionDoc(unresolvedInspectionSample),
   },

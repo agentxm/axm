@@ -1,11 +1,49 @@
-/** Present native Effect CLI events through AXM's Screen. */
-import * as Effect from "effect/Effect";
+import { writeNote, writeResult, Output, type OutputWriteFailed } from "./screen/index.js";
 import * as Context from "effect/Context";
-import type { CliError, CliOutput } from "effect/cli";
-import { toJsonHelpDoc, type OutputFormat } from "./cli-runtime/index.js";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import { CliOutput, type CliError, type HelpDoc } from "effect/cli";
+
+import { parameterHelpLine } from "./cli-parameters.js";
+import { toJsonHelpDoc, type JsonHelpDoc, type OutputFormat } from "./cli-runtime/index.js";
 import { LearnMore } from "./formatter.js";
-import { commandHelpDoc } from "./root/help/command-help-view.js";
-import { Screen, type OutputWriteFailed } from "./screen/index.js";
+
+/** Effect lays out the command tree. AXM contributes parameter constraints and output discovery. */
+const commandHelp = (native: HelpDoc.HelpDoc, help: JsonHelpDoc, colors: boolean): string => {
+  const formatter = CliOutput.defaultFormatter({ colors, globalFlags: "summary" });
+  const describe = <A extends HelpDoc.FlagDoc | HelpDoc.ArgDoc>(
+    entries: ReadonlyArray<A>,
+    facts: JsonHelpDoc["flags"] = [],
+  ) =>
+    entries.map((entry, index) => {
+      const parameter = facts[index];
+      return parameter === undefined
+        ? entry
+        : { ...entry, description: Option.some(parameterHelpLine(parameter)) };
+    });
+  const body = formatter.formatHelpDoc({
+    ...native,
+    usage: help.usage,
+    flags: describe(native.flags, help.flags),
+    ...(native.inheritedFlags && {
+      inheritedFlags: describe(native.inheritedFlags, help.inheritedFlags),
+    }),
+    ...(native.globalFlags && { globalFlags: describe(native.globalFlags, help.globalFlags) }),
+    ...(native.args && { args: describe(native.args, help.args) }),
+  });
+  const output = help.output;
+  const contract =
+    output === undefined
+      ? undefined
+      : [
+          "OUTPUT",
+          `  ${output.class} (${output.modes.join(", ") || "formatter-owned"})`,
+          `  ${output.effects}`,
+          `  ${output.meaning}`,
+          `  Schema: ${output.schemaCommand}`,
+        ].join("\n");
+  return [body, contract, help.learnMore].filter(Boolean).join("\n\n") + "\n";
+};
 
 export const presentBuiltInOutput = (
   event: CliOutput.Presenter.Event,
@@ -13,30 +51,30 @@ export const presentBuiltInOutput = (
     readonly helpRequest: CliError.ShowHelp | undefined;
     readonly format: OutputFormat;
   },
-): Effect.Effect<void, OutputWriteFailed, Screen> =>
+): Effect.Effect<void, OutputWriteFailed, Output> =>
   Effect.gen(function* () {
-    const screen = yield* Screen;
+    const screen = yield* Output;
     const usageError =
       event._tag === "InvalidInvocation" ||
       (options.helpRequest !== undefined && options.helpRequest.errors.length > 0);
-    const document =
-      event._tag === "Version"
-        ? { type: "version", name: event.name, version: event.version }
-        : toJsonHelpDoc(event.helpDoc, {
-            learnMore: Context.get(event.helpDoc.annotations, LearnMore),
-          });
+    if (event._tag === "Version") {
+      const value =
+        options.format === "json"
+          ? JSON.stringify({ type: "version", name: event.name, version: event.version }, null, 2)
+          : event.version;
+      return yield* writeResult(screen, value + "\n");
+    }
+    const document = toJsonHelpDoc(event.helpDoc, {
+      learnMore: Context.get(event.helpDoc.annotations, LearnMore),
+    });
     if (options.format === "json") {
-      if (!usageError)
-        yield* screen.result([{ _tag: "raw", content: `${JSON.stringify(document, null, 2)}\n` }]);
+      if (!usageError) yield* writeResult(screen, JSON.stringify(document, null, 2) + "\n");
       return;
     }
-    if (event._tag === "Version") {
-      return yield* screen.result([{ _tag: "raw", content: `${event.version}\n` }]);
-    }
-    const doc = commandHelpDoc(
-      toJsonHelpDoc(event.helpDoc, {
-        learnMore: Context.get(event.helpDoc.annotations, LearnMore),
-      }),
+    const content = commandHelp(
+      event.helpDoc,
+      document,
+      usageError ? screen.colors.stderr : screen.colors.stdout,
     );
-    yield* (usageError ? screen.note : screen.result)(doc);
+    yield* (usageError ? writeNote : writeResult)(screen, content);
   });

@@ -142,10 +142,11 @@ describe("Approval-required recovery", () => {
         );
 
         const [entry] = workspace.rendererState.results;
-        expect(entry?.data).toMatchObject({
-          result: { outcome: "blocked", blocking: { class: "approval-required" } },
+        expect(entry).toMatchObject({
+          outcome: "blocked",
+          result: { blocking: { class: "approval-required" } },
         });
-        const escape = escapeOf(entry?.data);
+        const escape = escapeOf(entry);
         expect(escape.cmd).toBeDefined();
         const argv = argvOf(escape.cmd ?? "");
         expect(argv).toContain("--yes");
@@ -202,13 +203,13 @@ describe("Approval-required recovery", () => {
         }).pipe(withCommandRoute("skills", "update"), Effect.provide(workspace.layer));
 
         const [entry] = workspace.rendererState.results;
-        expect(entry?.data).toMatchObject({
+        expect(entry).toMatchObject({
+          outcome: "blocked",
           result: {
-            outcome: "blocked",
             blocking: { class: "approval-required", subject: "publisher-ownership-change" },
           },
         });
-        const escape = escapeOf(entry?.data);
+        const escape = escapeOf(entry);
         expect(escape.description).toContain("Approve interactively");
         expect(escape.cmd).toBeDefined();
         const argv = argvOf(escape.cmd ?? "");
@@ -258,13 +259,13 @@ describe("Approval-required recovery", () => {
         );
 
         const [entry] = workspace.rendererState.results;
-        expect(entry?.data).toMatchObject({
+        expect(entry).toMatchObject({
+          outcome: "blocked",
           result: {
-            outcome: "blocked",
             blocking: { class: "approval-required", subject: "publisher-ownership-change" },
           },
         });
-        const escape = escapeOf(entry?.data);
+        const escape = escapeOf(entry);
         expect(escape.description).toContain("Approve interactively");
         const argv = argvOf(escape.cmd ?? "");
         expect(argv[0]).toBe("update");
@@ -370,14 +371,15 @@ describe("Approval-required recovery", () => {
         );
 
         const [entry] = workspace.rendererState.results;
-        expect(entry?.data).toMatchObject({
-          result: { outcome: "blocked", blocking: { class: "approval-required" } },
+        expect(entry).toMatchObject({
+          outcome: "blocked",
+          result: { blocking: { class: "approval-required" } },
         });
-        const escape = escapeOf(entry?.data);
+        const escape = escapeOf(entry);
         expect(escape.cmd).toBeUndefined();
         expect(escape.description).toContain("--yes");
         const rendered = JSON.stringify({
-          document: entry?.data,
+          document: entry,
           suggestions: workspace.rendererState.suggestions,
         });
         expect(rendered).not.toContain(SECRET);

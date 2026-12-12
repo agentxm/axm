@@ -13,11 +13,11 @@ Sync  in platform-services
      @acme-enterprise/knowledge/
      effect-v4, which is blocked by a
      version conflict.
- ·   1 extension not tried
+ .   1 extension not tried
      --verbose to list
 
 Nothing synced
-  2 blocked · 1 not tried · exit 1
+  2 blocked , 1 not tried , exit 1
 
 Next
      axm list

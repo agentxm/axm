@@ -1,14 +1,19 @@
+// @effect-diagnostics unstableApiUsage:off — The pinned Stdio service provides both production and test sinks.
 import { withWork, annotateWork } from "@agentxm/host-primitives/work-observation";
 import * as Effect from "effect/Effect";
 import * as Data from "effect/Data";
 import * as Layer from "effect/Layer";
+import * as NodeStdio from "@effect/platform-node/NodeStdio";
+import * as Stdio from "effect/Stdio";
+import * as Sink from "effect/Sink";
+import * as PlatformError from "effect/PlatformError";
+import * as Context from "effect/Context";
 import * as Ref from "effect/Ref";
-import * as Option from "effect/Option";
-import * as Queue from "effect/Queue";
-import * as ServiceMap from "effect/Context";
 import * as Stream from "effect/Stream";
-
-import type { TerminalSize } from "./scene.js";
+interface TerminalSize {
+  readonly columns: number;
+  readonly rows: number;
+}
 
 const DEFAULT_COLUMNS = 80;
 const DEFAULT_ROWS = 24;
@@ -107,110 +112,71 @@ export const writeOutput = (
       }),
   );
 
-interface OutputStreamFacts extends TerminalSize {
-  /** Result layout follows stdout even when it is a different terminal. */
-  readonly stdoutColumns: number;
-  readonly stdoutIsTTY: boolean;
-  readonly stderrIsTTY: boolean;
+/** Node's Terminal reports stdout dimensions. Prompts use stderr, which can be a different terminal. */
+export const Dimensions = Context.Reference<
+  Effect.Effect<TerminalSize & { readonly stdoutColumns: number }>
+>("axm.sh/Dimensions", {
+  defaultValue: () =>
+    Effect.sync(() => ({
+      stdoutColumns: Math.max(1, process.stdout.columns ?? DEFAULT_COLUMNS),
+      columns: Math.max(1, process.stderr.columns ?? DEFAULT_COLUMNS),
+      rows: Math.max(1, process.stderr.rows ?? DEFAULT_ROWS),
+    })),
+});
+
+/** Stdio sinks accept text or bytes. The CLI waits for delivery even when Node reports no backpressure. */
+export const outputSink = (send: (content: string) => Effect.Effect<void, OutputWriteFailed>) =>
+  Sink.forEach((chunk: string | Uint8Array) =>
+    send(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString()).pipe(
+      Effect.mapError((cause) =>
+        PlatformError.systemError({ _tag: "Unknown", module: "Stdio", method: "write", cause }),
+      ),
+    ),
+  );
+
+export const acknowledgedStdio = Layer.effect(
+  Stdio.Stdio,
+  Effect.map(Stdio.Stdio, (stdio) =>
+    Stdio.make({
+      ...stdio,
+      stdout: () => outputSink((content) => writeOutput(process.stdout, "stdout", content)),
+      stderr: () => outputSink((content) => writeOutput(process.stderr, "stderr", content)),
+    }),
+  ),
+).pipe(Layer.provide(NodeStdio.layer));
+
+export interface Channels {
+  readonly stdio: Stdio.Stdio;
+  readonly failures: Ref.Ref<Partial<Record<"stdout" | "stderr", OutputWriteFailed>>>;
 }
 
-export class OutputStreams extends ServiceMap.Service<
-  OutputStreams,
-  {
-    readonly stdout: (content: string) => Effect.Effect<void, OutputWriteFailed>;
-    readonly stderr: (content: string) => Effect.Effect<void, OutputWriteFailed>;
-    /** Write a credential and acknowledge the stream callback before succeeding. */
-    readonly credential: (content: string) => Effect.Effect<void, CredentialDeliveryFailed>;
-    readonly facts: Effect.Effect<OutputStreamFacts>;
-    /** Re-raise a failed channel before the invocation reports completion. */
-    readonly check: Effect.Effect<void, OutputWriteFailed>;
-    readonly resize: Stream.Stream<number>;
-  }
->()("axm.sh/screen/OutputStreams") {}
-
-const currentColumns = (): number => Math.max(1, process.stderr.columns ?? DEFAULT_COLUMNS);
-
-/** Preserve tiny viewport facts so unusable interaction can fail explicitly. */
-const currentRows = (): number => Math.max(1, process.stderr.rows ?? DEFAULT_ROWS);
-
-const resizeStream = Stream.callback<number>((queue) =>
-  Effect.acquireRelease(
-    Effect.sync(() => {
-      const handler = () => Queue.offerUnsafe(queue, currentColumns());
-      process.stderr.on("resize", handler);
-      process.stdout.on("resize", handler);
-      return handler;
-    }),
-    (handler) =>
-      Effect.sync(() => {
-        process.stderr.off("resize", handler);
-        process.stdout.off("resize", handler);
-      }),
-  ),
-);
-
-export const OutputStreamsLive: Layer.Layer<OutputStreams> = Layer.effect(
-  OutputStreams,
+export const write = (channels: Channels, channel: "stdout" | "stderr", content: string) =>
   Effect.gen(function* () {
-    const stdoutFailure = yield* Ref.make(Option.none<OutputWriteFailed>());
-    const stderrFailure = yield* Ref.make(Option.none<OutputWriteFailed>());
-    const writer =
-      (
-        stream: WritableOutput,
-        channel: "stdout" | "stderr",
-        failure: Ref.Ref<Option.Option<OutputWriteFailed>>,
-      ) =>
-      (content: string) =>
-        Effect.gen(function* () {
-          const failed = yield* Ref.get(failure);
-          if (Option.isSome(failed)) return yield* failed.value;
-          return yield* writeOutput(stream, channel, content).pipe(
-            Effect.tapError((error) => Ref.set(failure, Option.some(error))),
-          );
-        });
-    const stdout = writer(process.stdout, "stdout", stdoutFailure);
-    const stderr = writer(process.stderr, "stderr", stderrFailure);
-    return {
-      stdout,
-      stderr,
-      credential: (content) =>
-        stdout(content).pipe(Effect.mapError((cause) => new CredentialDeliveryFailed({ cause }))),
-      check: Effect.gen(function* () {
-        const failed = yield* Ref.get(stdoutFailure);
-        if (Option.isSome(failed)) return yield* failed.value;
-        const diagnosticFailure = yield* Ref.get(stderrFailure);
-        if (Option.isSome(diagnosticFailure)) return yield* diagnosticFailure.value;
-      }),
-      facts: Effect.sync(() => ({
-        stdoutColumns: Math.max(1, process.stdout.columns ?? DEFAULT_COLUMNS),
-        stdoutIsTTY: process.stdout.isTTY === true,
-        stderrIsTTY: process.stderr.isTTY === true,
-        columns: currentColumns(),
-        rows: currentRows(),
-      })),
-      resize: resizeStream,
-    };
-  }),
-);
+    const failed = (yield* Ref.get(channels.failures))[channel];
+    if (failed !== undefined) return yield* failed;
+    yield* Stream.make(content).pipe(
+      Stream.run(channels.stdio[channel]({ endOnDone: false })),
+      Effect.mapError((error) =>
+        error.reason.cause instanceof OutputWriteFailed
+          ? error.reason.cause
+          : writeFailure(channel, error.reason.cause),
+      ),
+      Effect.tapError((error) =>
+        Ref.update(channels.failures, (failures) => ({ ...failures, [channel]: error })),
+      ),
+    );
+  });
 
-/** Pre-runtime TTY fact for startup policy without exposing Node streams. */
+export const checkDelivery = (channels: Channels) =>
+  Ref.get(channels.failures).pipe(
+    Effect.map(({ stdout, stderr }) => stdout ?? stderr),
+    Effect.flatMap((failure) => (failure === undefined ? Effect.void : Effect.fail(failure))),
+  );
+
 export const stderrIsTTY = (): boolean => process.stderr.isTTY === true;
 
-/**
- * Write one diagnostic line to stderr outside the Screen, for process-level
- * observers that run before a Screen exists or after it settled. Like every
- * Screen write it owns the stream's failure, so a broken stderr fails the
- * write, typed, instead of the process.
- */
 export const writeDiagnosticLine = (line: string): Effect.Effect<void, OutputWriteFailed> =>
   writeOutput(process.stderr, "stderr", `${line}\n`);
-
-interface TestOutputStreamsState {
-  readonly stdout: Array<string>;
-  readonly stderr: Array<string>;
-  /** The terminal the streams report. A test narrows it, then offers a resize. */
-  size: TerminalSize;
-}
 
 export const makeTestOutputStreams = (options?: {
   readonly stdoutIsTTY?: boolean;
@@ -218,28 +184,26 @@ export const makeTestOutputStreams = (options?: {
   readonly columns?: number;
   readonly stdoutColumns?: number;
   readonly rows?: number;
-  readonly resize?: Stream.Stream<number>;
-}): { readonly layer: Layer.Layer<OutputStreams>; readonly state: TestOutputStreamsState } => {
-  const state: TestOutputStreamsState = {
-    stdout: [],
-    stderr: [],
-    size: { columns: options?.columns ?? DEFAULT_COLUMNS, rows: options?.rows ?? DEFAULT_ROWS },
-  };
+}) => {
+  const state: { stdout: string[]; stderr: string[] } = { stdout: [], stderr: [] };
+  const columns = options?.columns ?? DEFAULT_COLUMNS;
   return {
     state,
-    layer: Layer.succeed(OutputStreams, {
-      stdout: (content) => Effect.sync(() => void state.stdout.push(content)),
-      stderr: (content) => Effect.sync(() => void state.stderr.push(content)),
-      credential: (content) => Effect.sync(() => void state.stdout.push(content)),
-      check: Effect.void,
-      facts: Effect.sync(() => ({
-        stdoutColumns: options?.stdoutColumns ?? state.size.columns,
-        stdoutIsTTY: options?.stdoutIsTTY ?? false,
-        stderrIsTTY: options?.stderrIsTTY ?? false,
-        columns: state.size.columns,
-        rows: state.size.rows,
-      })),
-      resize: options?.resize ?? Stream.empty,
-    }),
+    layer: Layer.merge(
+      Layer.succeed(
+        Dimensions,
+        Effect.succeed({
+          columns,
+          stdoutColumns: options?.stdoutColumns ?? columns,
+          rows: options?.rows ?? DEFAULT_ROWS,
+        }),
+      ),
+      Stdio.layerTest({
+        stdoutIsTerminal: Effect.succeed(options?.stdoutIsTTY ?? false),
+        stderrIsTerminal: Effect.succeed(options?.stderrIsTTY ?? false),
+        stdout: () => outputSink((content) => Effect.sync(() => void state.stdout.push(content))),
+        stderr: () => outputSink((content) => Effect.sync(() => void state.stderr.push(content))),
+      }),
+    ),
   };
 };

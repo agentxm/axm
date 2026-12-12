@@ -1,7 +1,7 @@
 import { ownerHandleFlag } from "../../cli-flags/owner-handle.js";
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
+
 import * as Effect from "effect/Effect";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 
 import { acceptWarningsFlag, registryFlag } from "../../cli-flags/index.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
@@ -30,22 +30,22 @@ const makePerTypePublishCommand = (type: PublishableType) => {
   const { route } = extensionTypePresentation(type);
   const commonConfig = {
     extensions: Argument.String("name").pipe(
-      withParameterDescription("Name, glob, or FQN within this type"),
+      Param.withDescription("Name, glob, or FQN within this type"),
       Argument.atLeast(0),
     ),
     owner: ownerHandleFlag.pipe(
-      withParameterDescription("Restrict to extensions of this owner handle"),
+      Param.withDescription("Restrict to extensions of this owner handle"),
       Flag.atLeast(0),
     ),
     exclude: Flag.String("exclude").pipe(
-      withParameterDescription("Exclude a matching name, glob, or FQN within this type"),
+      Param.withDescription("Exclude a matching name, glob, or FQN within this type"),
       Flag.atLeast(0),
     ),
     registry: registryFlag,
     backfill: backfillFlag,
     acceptWarnings: acceptWarningsFlag,
     visibility: Flag.Literals("visibility", ["public", "private"] as const).pipe(
-      withParameterDescription("Initial visibility for every new extension in the selection"),
+      Param.withDescription("Initial visibility for every new extension in the selection"),
       Flag.optional,
     ),
     preview: previewCapabilityFlag(),
@@ -96,8 +96,8 @@ const makePerTypePublishCommand = (type: PublishableType) => {
     const config = {
       ...commonConfig,
       includeDependencies: Flag.Boolean("include-dependencies").pipe(
-        withParameterDescription("Include workspace-sourced dependencies of selected packs"),
-        withParameterDefault(false),
+        Param.withDescription("Include workspace-sourced dependencies of selected packs"),
+        Param.withDefault(false),
       ),
     } as const;
     return finish(

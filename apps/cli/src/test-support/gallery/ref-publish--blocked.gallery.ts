@@ -71,7 +71,6 @@ const refPublishBlocked = publishFrame(
 );
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-publish--blocked",
   doc: refPublishBlocked,
 });

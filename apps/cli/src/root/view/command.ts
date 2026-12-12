@@ -1,7 +1,7 @@
 import { registryFlag } from "../../cli-flags/index.js";
 import { VIEW_FIELDS } from "@agentxm/workspace-features/inspection";
-import { withParameterDescription } from "../../cli-parameters.js";
-import { Argument, Command, Flag } from "effect/cli";
+
+import { Param, Argument, Command, Flag } from "effect/cli";
 import * as Effect from "effect/Effect";
 import { makeAppError } from "../../app-error/index.js";
 import * as Option from "effect/Option";
@@ -17,17 +17,17 @@ import { handleQualifiedView, handleView } from "./handler.js";
 
 const viewConfig = {
   handle: Argument.String("extension").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Extension FQN in @owner/<plural-type>/<name> form, or a local name with --type",
     ),
   ),
   field: Argument.Literals("field", VIEW_FIELDS).pipe(
-    withParameterDescription("Field to print"),
+    Param.withDescription("Field to print"),
     Argument.optional,
   ),
   registry: registryFlag,
   type: Flag.Literals("type", [...installableExtensionTypes]).pipe(
-    withParameterDescription("Extension type of a bare name"),
+    Param.withDescription("Extension type of a bare name"),
     Flag.optional,
   ),
 } as const;

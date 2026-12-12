@@ -2,17 +2,16 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaRepresentation from "effect/SchemaRepresentation";
-import { makeTestScreen } from "../../test-support/test-screen.js";
+import * as Layer from "effect/Layer";
+import { outputState, makeTestOutputStreams } from "../../screen/index.js";
 import { handleSchemaPath } from "./command.js";
 
 const capture = (path: ReadonlyArray<string>, field?: string) =>
   Effect.gen(function* () {
-    const { layer, state } = makeTestScreen({ machine: true });
+    const streams = makeTestOutputStreams();
+    const layer = Layer.provide(outputState({ machine: true }), streams.layer);
     yield* handleSchemaPath(path, field, true).pipe(Effect.provide(layer));
-    return (
-      state.docs[0]?.doc.flatMap((node) => (node._tag === "raw" ? [node.content] : [])).join("") ??
-      ""
-    );
+    return streams.state.stdout.join("");
   });
 const decodeObject = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),

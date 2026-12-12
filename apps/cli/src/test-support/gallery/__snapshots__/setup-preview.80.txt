@@ -1,5 +1,4 @@
 Previewing setup  in storefront
-
  ✔   Checked for coding agents     found 4 agents
 
      Target                        Plan     Detail
@@ -11,7 +10,7 @@ Previewing setup  in storefront
  =   AGENTS.md                     keep     Codex
  +   .cursor/rules/agents.mdc      copy     Cursor
 
-Would set up AXM for 3 agents  using agents found here · no changes made
+Would set up AXM for 3 agents  using agents found here, no changes made
 
 Next
      axm setup --yes --scope project --agent claude-code --agent codex --agent cursor

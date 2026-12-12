@@ -1,4 +1,5 @@
  ✔   Deprecated @acme/skills/review
+
      State                         active to deprecated
      Revision                      rev-2026-09-19-01
      Reason                        superseded

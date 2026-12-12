@@ -1,7 +1,7 @@
+import { canPrompt, Output } from "../../screen/index.js";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { Screen } from "../../screen/index.js";
 import {
   makePerTypeNewCommand,
   runCreateExtensionCommand,
@@ -10,7 +10,7 @@ import {
 
 const handleMcpServersNew = (args: NewExtensionArgs) =>
   Effect.gen(function* () {
-    const nonInteractive = !(yield* (yield* Screen).canAsk);
+    const nonInteractive = !(yield* canPrompt(yield* Output));
     return yield* runCreateExtensionCommand({
       preview: args.preview,
       request: {

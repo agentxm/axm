@@ -19,8 +19,7 @@ const LEARN_MORE_ROW_INDENT = "  ";
  * command or a link and what it offers, with the inline command column padded
  * to a consistent width; a row too long to sit inline takes its own line and
  * sets no padding. Pass the result to `Command.annotate(LearnMore, ...)`. The
- * string is part of the machine help document; {@link learnMoreRows} reads it
- * back for the human view.
+ * same string is used in machine and human help.
  */
 export const formatLearnMore = (
   rows: ReadonlyArray<readonly [command: string, description: string]>,
@@ -36,31 +35,4 @@ export const formatLearnMore = (
       : [`${LEARN_MORE_ROW_INDENT}${command.padEnd(width)}  ${description}`],
   );
   return ["LEARN MORE", ...lines].join("\n");
-};
-
-export type LearnMoreRow = readonly [command: string, description: string];
-
-/**
- * The heading and rows of a learn-more footer, read back from the string
- * {@link formatLearnMore} built: the inverse of its two row forms, so the
- * human view lays the rows out itself instead of printing the padded text.
- */
-export const learnMoreRows = (
-  learnMore: string,
-): { readonly title: string; readonly rows: ReadonlyArray<LearnMoreRow> } => {
-  const [title = "", ...lines] = learnMore.split("\n");
-  const rows: Array<LearnMoreRow> = [];
-  for (const line of lines) {
-    const row = line.startsWith(LEARN_MORE_ROW_INDENT)
-      ? line.slice(LEARN_MORE_ROW_INDENT.length)
-      : line;
-    const previous = rows[rows.length - 1];
-    if (row.startsWith(LEARN_MORE_ROW_INDENT) && previous !== undefined && previous[1] === "") {
-      rows[rows.length - 1] = [previous[0], row.trimStart()];
-      continue;
-    }
-    const inline = /^(.*?\S) {2,}(\S.*)$/u.exec(row);
-    rows.push(inline === null ? [row, ""] : [inline[1] ?? "", inline[2] ?? ""]);
-  }
-  return { title, rows };
 };

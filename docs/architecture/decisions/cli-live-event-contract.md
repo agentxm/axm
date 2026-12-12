@@ -1,7 +1,7 @@
 ---
 type: Decision
 status: stable
-description: Long-running AXM operations publish one schema-backed lifecycle event stream that the live frame, the machine event writer, and telemetry consume independently.
+description: Long-running AXM operations publish one schema-backed lifecycle event stream that the human progress observer, the machine event writer, and telemetry consume independently.
 depends-on:
   - ./cli-output-view-model-and-terminal-ownership.md
   - ../commands/output.md
@@ -32,7 +32,7 @@ operation had to choose one of three mechanisms, and each choice coupled a
 feature to presentation timing.
 
 The live contract must keep core independent of the terminal, let a machine
-consumer observe everything a human observes, keep the frame cheap regardless
+consumer observe everything a human observes, keep presentation cheap regardless
 of event volume, guarantee that settled output never overtakes live output,
 and leave the painter replaceable.
 
@@ -64,30 +64,19 @@ The broadcast is unbounded. Three obligations make that safe:
 1. Lifecycle events are discrete state transitions, so their count is
    proportional to the planned units. Continuous measurements such as download
    bytes are throttled at the producer and never published per chunk.
-2. The human frame never consumes raw events. Screen folds the stream
-   losslessly, appends selected semantic milestones, and projects current
-   activity into the frame. Continuous measurements only change that latest
-   activity state, so repainting remains independent of event volume.
-3. Every operation ends with the terminal event, and settled output waits on
-   the drain latch that every lossless subscriber completes after observing
-   it.
+2. The human observer folds events in order. It prints selected transitions
+   and can sample current activity once for slow work on a terminal.
+   Frequent measurements update state without producing a line per tick.
+3. Every operation ends with a terminal event. Settled output waits for each
+   lossless subscriber to observe that event and complete its drain latch.
 
-Three subscribers exist. The frame projector and the machine event writer
-register as lossless. Telemetry buffers locally with a sliding window and does
-not register as lossless, so a slow telemetry sink can never stall an
-operation.
+The invocation registers the appropriate lossless consumer for the output
+mode. Human mode prints progress to stderr. Machine mode encodes lifecycle
+events on stderr unless quiet suppresses progress. Telemetry uses a local
+sliding window and stays independent of the drain latch.
 
-At `OperationSettled`, Screen appends eligible final phase narration and
-releases that operation's active owner. Prior history remains untouched and
-another operation or interaction may retain the foreground. The final `Doc`
-prints only after the drain latch opens. A machine consumer
-therefore receives every progress event before the result document and the
-exit code.
-
-Core never depends on the terminal owner. Events carry identifiers, labels,
-counts, and states; the phrase layer beside the painter owns every human
-wording. Machine progress on stderr is the encoded lifecycle event inside the
-existing progress envelope.
+At `OperationSettled`, the result waits for that latch before printing.
+Core owns identifiers, labels, counts and states. The CLI owns human wording.
 
 Accepting authority: maintainer approval in session. The executable
 specifications `cli/machine-progress-events-follow-the-lifecycle-schema`,
@@ -98,7 +87,7 @@ this record owns the choice and its rationale.
 ## Rationale
 
 One typed stream gives every consumer the same facts at the same resolution.
-The frame can show each unit with numeric progress, the machine writer can
+The CLI can summarize current work, the machine writer can
 forward exactly what core produced, and telemetry can count without any of
 them reaching into feature code. A schema-backed union makes the machine
 channel a published contract instead of an accident of spinner wording.

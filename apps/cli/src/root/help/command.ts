@@ -1,22 +1,15 @@
-import { withParameterDescription } from "../../cli-parameters.js";
 import type { OutputWriteFailed } from "../../screen/index.js";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { Argument, CliError, Command } from "effect/cli";
+import { Param, Argument, CliError, Command } from "effect/cli";
 
 import { type AppError, makeAppError } from "../../app-error/index.js";
 import { quietFlag } from "../../cli-flags/index.js";
 import {
   emitResult,
-  type Screen,
-  // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Pre-runtime help owns its Screen composition.
-  InteractiveScreen,
-  // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Pre-runtime help owns its Screen composition.
-  MachineScreen,
-  markdownDoc,
-  rawDoc,
-  resolveCliOutputPolicy,
+  type Output,
+  cliOutput,
   suggestionsDoc,
   tableDoc,
   type ViewColumn,
@@ -41,7 +34,7 @@ import { HELP_TOPIC_DESCRIPTIONS } from "./help-topic-descriptions.js";
 
 const helpConfig = {
   path: Argument.String("topic-or-command").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Help topic or command path, such as basic-usage, skills install, or agents add",
     ),
     Argument.variadic(),
@@ -100,11 +93,11 @@ const helpTopicColumns: ReadonlyArray<ViewColumn<HelpTopicRow>> = [
 const HELP_INDEX_SUGGESTIONS = [
   {
     description: "Read a help topic",
-    cmd: "axm help <topic>",
+    cmd: "axm help exit-codes",
   },
   {
     description: "Show command help",
-    cmd: "axm <command> --help",
+    cmd: "axm install --help",
   },
 ] as const satisfies ReadonlyArray<SuggestedAction>;
 
@@ -112,11 +105,8 @@ const helpRendererLayer = Layer.unwrap(
   Effect.gen(function* () {
     const format = yield* resolveCliFormat;
     const quiet = yield* quietFlag;
-    const outputPolicy = resolveCliOutputPolicy({ quiet });
 
-    return format === "json"
-      ? MachineScreen({ quiet: outputPolicy.quiet })
-      : InteractiveScreen({ outputPolicy });
+    return cliOutput(format === "json", quiet);
   }),
 );
 
@@ -157,9 +147,7 @@ const writeHelpTopic = (name: HelpTopicName) =>
             )(raw),
           }
         : { topic: name, kind: "markdown", content };
-    yield* emitResult(result, HelpTopicResultSchema, () =>
-      result.kind === "json-schema" ? rawDoc(content) : markdownDoc(content),
-    );
+    yield* emitResult(result, HelpTopicResultSchema, () => content);
   });
 
 const resolveCommandPath = (
@@ -185,7 +173,7 @@ const resolveCommandPath = (
 export const handleHelpPath = (
   path: ReadonlyArray<string>,
   root: Command.Command.Any,
-): Effect.Effect<void, AppError | CliError.ShowHelp | OutputWriteFailed, Screen> => {
+): Effect.Effect<void, AppError | CliError.ShowHelp | OutputWriteFailed, Output> => {
   if (path.length === 0) return writeHelpTopicIndex();
 
   const [singleTopic] = path;

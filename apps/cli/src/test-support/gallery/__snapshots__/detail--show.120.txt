@@ -1,5 +1,7 @@
-1 local subject · coverage complete
+1 local subject , coverage complete
+
 @acme/skills/code-review
+
      Local name                    code-review
      Type                          skill
      Scope                         project

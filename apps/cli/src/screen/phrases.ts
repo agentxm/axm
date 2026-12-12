@@ -20,20 +20,6 @@ const unreachable = (value: never): never => {
   throw new Error(`Unrecognized CLI vocabulary: ${String(value)}`);
 };
 
-/** The word one of an open wait's keys carries. */
-export const waitKeyWord = (action: "open" | "copy" | "stop"): string => {
-  switch (action) {
-    case "open":
-      return "open";
-    case "copy":
-      return "copy";
-    case "stop":
-      return "stop";
-    default:
-      return unreachable(action);
-  }
-};
-
 export const unitState = (state: UnitState): string => {
   switch (state) {
     case "planned":

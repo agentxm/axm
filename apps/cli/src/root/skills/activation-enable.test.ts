@@ -29,7 +29,7 @@ describe("enable.handler", () => {
   });
 
   it.effect("refuses to enable a configured-disabled skill without trusted content", () => {
-    const { provide, logs, rendererState } = makeWorkspaceLifecycleTestContext();
+    const { provide, rendererState } = makeWorkspaceLifecycleTestContext();
     // Skill in settings as disabled but not in lockfile
     writeWorkspaceFiles(path.join(tempDir, ".axm"), {
       agents: ["claude-code"],
@@ -41,16 +41,7 @@ describe("enable.handler", () => {
       Effect.gen(function* () {
         yield* handleEnable("skill", { name: extensionName("my-skill"), preview: false });
 
-        expect(logs.success).toEqual([]);
-        expect(rendererState.docs.flatMap((entry) => entry.doc)).toContainEqual(
-          expect.objectContaining({
-            _tag: "ledger",
-            rows: expect.arrayContaining([
-              expect.objectContaining({ id: "my-skill", mark: "failed" }),
-            ]),
-          }),
-        );
-
+        expect(rendererState.docs.map((entry) => entry.doc).join("")).toMatch(/my-skill.*failed/iu);
         // The refusal leaves the skill disabled.
         const settings = JSON.parse(fs.readFileSync(path.join(tempDir, "axm.json"), "utf-8"));
         expect(settings.skills?.["my-skill"]).toEqual({

@@ -1,4 +1,3 @@
-import { withParameterDescription } from "../../cli-parameters.js";
 /**
  * Command interaction capabilities.
  *
@@ -17,7 +16,7 @@ import { withParameterDescription } from "../../cli-parameters.js";
  */
 
 import * as ServiceMap from "effect/Context";
-import { Command } from "effect/cli";
+import { Param, Command } from "effect/cli";
 
 import { previewFlag, yesFlag } from "../../cli-flags/index.js";
 
@@ -147,8 +146,7 @@ export const previewCapabilityFlag = () => previewFlag;
  */
 export const preapprovalCapabilityFlag = (capabilities: {
   readonly preapproval: { readonly purpose: string };
-}) =>
-  yesFlag.pipe(withParameterDescription(`Approve ${capabilities.preapproval.purpose} in advance`));
+}) => yesFlag.pipe(Param.withDescription(`Approve ${capabilities.preapproval.purpose} in advance`));
 
 export interface RegisteredCommandCapabilities {
   readonly path: ReadonlyArray<string>;

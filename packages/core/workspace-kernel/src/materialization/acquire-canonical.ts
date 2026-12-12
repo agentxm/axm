@@ -32,6 +32,7 @@ import {
   retainedPackageKeyForRef,
   selectPublishedPackage,
 } from "../workspace-state/index.js";
+import { warningText } from "../operations/index.js";
 import { extensionRefLifecycleWarnings } from "../resolution/index.js";
 import {
   AcquiredContent,
@@ -253,7 +254,7 @@ export const acquireCanonicalForRef = <E = never>(
         version: ref.version,
         integrity: ref.integrity,
         publisherBindingId: ref.publisherBindingId,
-        lifecycleWarnings: extensionRefLifecycleWarnings(ref),
+        lifecycleWarnings: extensionRefLifecycleWarnings(ref).map(warningText),
         messages: {
           integrityMismatchDetail: `Integrity mismatch for ${ref.type}:${ref.name}@${ref.version}`,
         },

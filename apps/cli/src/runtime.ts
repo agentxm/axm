@@ -435,7 +435,7 @@ export const selfUpdateLayer = Layer.provideMerge(
   ),
 );
 
-/** Route Effect diagnostics through the Screen's serialized transcript writer. */
+/** Route Effect diagnostics through the Output's serialized transcript writer. */
 const makeCliLoggerLayer = (level: VerbosityLevel) => ScreenLoggerLive(level);
 
 const makeRuntimeLoggerLayer = Layer.unwrap(

@@ -1,6 +1,5 @@
-import { Flag } from "effect/cli";
+import { Param, Flag } from "effect/cli";
 import { normalizeHandle } from "@agentxm/extension-model/unstable/extensions";
-import { withParameterDescription } from "../cli-parameters.js";
 
 /** Owner identity has one grammar; the command supplies its selection or grant role. */
 export const ownerHandleFlag = Flag.String("owner").pipe(
@@ -12,7 +11,7 @@ export const ownerHandleFlag = Flag.String("owner").pipe(
 );
 
 export const creationOwnerFlag = ownerHandleFlag.pipe(
-  withParameterDescription(
+  Param.withDescription(
     "Owner to create under, such as @acme; else the workspace owner, which this sets if unset",
   ),
   Flag.optional,

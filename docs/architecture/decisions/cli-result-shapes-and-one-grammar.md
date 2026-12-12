@@ -1,7 +1,7 @@
 ---
 type: Decision
 status: stable
-description: AXM human results take typed shapes whose parts come in a fixed order, separators and general wording belong to the painter and one grammar module, every view is a pure module the gallery paints, and each frame update is one synchronized write.
+description: Shared wording, predictable result shapes and pure feature views, amended to use ordinary lines and Effect prompts.
 depends-on:
   - ./cli-output-view-model-and-terminal-ownership.md
   - ./cli-ledger-grammar-and-application-owned-prompts.md
@@ -10,6 +10,14 @@ depends-on:
 ---
 
 # CLI result shapes and one grammar
+
+## Amendment, December 2026
+
+The [Effect CLI amendment](cli-ledger-grammar-and-application-owned-prompts.md)
+supersedes the document tree, single painter, live frame and application-owned
+prompt mechanisms in this record. Feature-owned views, consistent wording,
+independent machine contracts and terminal review remain in force.
+The original rationale follows.
 
 ## Context and forces
 

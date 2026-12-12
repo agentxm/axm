@@ -27,9 +27,10 @@ describe("Explicit token output", () => {
       return Effect.gen(function* () {
         yield* handleToken(mode === "interactive terminal" ? {} : { plain: true });
 
-        expect(context.state.credentials).toEqual([`${SESSION_ACCESS_TOKEN}\n`]);
+        const stdout = context.state.docs.filter((e) => e.channel === "stdout").map((e) => e.doc);
+        expect([...context.state.credentials, ...stdout]).toEqual([`${SESSION_ACCESS_TOKEN}\n`]);
         expect(context.state.results).toEqual([]);
-        expect(context.state.docs.filter((entry) => entry.channel === "stdout")).toEqual([]);
+
         expect(context.stderr()).not.toContain(SESSION_ACCESS_TOKEN);
       }).pipe(Effect.provide(context.layer));
     });

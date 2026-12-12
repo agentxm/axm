@@ -1,6 +1,5 @@
-import { withParameterDescription } from "../../cli-parameters.js";
 import * as Effect from "effect/Effect";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 import { ExportHook } from "@agentxm/workspace-features/authoring";
 import {
   publicRecoveryValue,
@@ -45,14 +44,12 @@ const handleHookExport = (args: {
   );
 
 const config = {
-  directory: Argument.String("directory").pipe(
-    withParameterDescription("Hook extension directory"),
-  ),
+  directory: Argument.String("directory").pipe(Param.withDescription("Hook extension directory")),
   destination: Argument.String("destination").pipe(
-    withParameterDescription("New directory under an existing workspace parent"),
+    Param.withDescription("New directory under an existing workspace parent"),
   ),
   implementation: Flag.String("implementation").pipe(
-    withParameterDescription("Exact implementation ID to export"),
+    Param.withDescription("Exact implementation ID to export"),
   ),
   preview: previewCapabilityFlag(),
 } as const;

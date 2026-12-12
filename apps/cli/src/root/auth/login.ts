@@ -1,9 +1,16 @@
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
-import { registryFlag } from "../../cli-flags/index.js";
+import {
+  canPrompt,
+  emitResult,
+  Output,
+  successDoc,
+  QuestionCancelled,
+} from "../../screen/index.js";
+
+import { registryFlag, jsonFlag, nonInteractiveFlag } from "../../cli-flags/index.js";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Command, Flag } from "effect/cli";
+import { Param, Command, Flag } from "effect/cli";
 
 import {
   login,
@@ -13,8 +20,7 @@ import {
   LoginDocumentSchema,
   type LoginOutcome,
 } from "@agentxm/registry-access/authentication";
-import { emitResult, Screen, successDoc } from "../../screen/index.js";
-import { jsonFlag, nonInteractiveFlag } from "../../cli-flags/index.js";
+
 import { isCI } from "@agentxm/host-primitives";
 import { waitForHumanOption } from "./wait-for-human.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
@@ -24,7 +30,7 @@ import {
   type CommandCapabilities,
 } from "../shared/command-capabilities.js";
 import { type SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
-import { QuestionCancelled } from "../../screen/index.js";
+
 import { coerceAuthFailure } from "../../feature-errors.js";
 import { withRuntime } from "../../runtime.js";
 import {
@@ -130,7 +136,7 @@ export const handleLogin = Effect.fn("AuthLogin.handle")(
   }) {
     const registry = yield* selectedRegistry("Signing in");
     const machineOutput = Option.getOrElse(yield* jsonFlag, () => false);
-    const canAsk = yield* (yield* Screen).canAsk;
+    const canAsk = yield* canPrompt(yield* Output);
     const unattended =
       machineOutput || Option.getOrElse(yield* nonInteractiveFlag, () => false) || (yield* isCI);
 
@@ -168,19 +174,19 @@ const loginConfig = {
   registry: registryFlag,
   yes: preapprovalCapabilityFlag(loginCapabilities),
   deviceCode: Flag.Boolean("device-code").pipe(
-    withParameterDescription("Sign in with a code; recommended for SSH and headless environments"),
-    withParameterDefault(false),
+    Param.withDescription("Sign in with a code; recommended for SSH and headless environments"),
+    Param.withDefault(false),
   ),
   newAccount: Flag.Boolean("new-account").pipe(
-    withParameterDescription("Open account creation when signing in with a browser"),
-    withParameterDefault(false),
+    Param.withDescription("Open account creation when signing in with a browser"),
+    Param.withDefault(false),
   ),
   waitForHuman: waitForHumanOption,
   restart: Flag.Boolean("restart").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Replace an existing pending device sign-in intentionally; only with --device-code",
     ),
-    withParameterDefault(false),
+    Param.withDefault(false),
   ),
 } as const;
 

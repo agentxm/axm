@@ -1,5 +1,5 @@
 Previewing install
-  into this project · for claude-code and codex
+  into this project , for claude-code and codex
 
      Extension                Version   Plan      Detail
  +   @a…/skills/code-review   1.4.0     install   42 files,

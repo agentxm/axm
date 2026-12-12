@@ -1,15 +1,28 @@
-import { describe, expect, it } from "vitest";
+// @effect-diagnostics unstableApiUsage:off — Exercise the pinned Stdio test layer.
+import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Stdio from "effect/Stdio";
+import { outputPolicy } from "./output-policy.js";
 
-import { resolveCliOutputPolicy } from "./output-policy.js";
-
-describe("resolveCliOutputPolicy", () => {
-  it("keeps a terminal still when a person asks for less motion", () => {
-    const policy = resolveCliOutputPolicy({
-      stdoutIsTTY: true,
-      stderrIsTTY: true,
-      env: { AXM_NO_ANIMATION: "1" },
-    });
-    expect(policy.animate).toBe(false);
-    expect(policy.stderrColors).toBe(true);
-  });
+describe("terminal capabilities", () => {
+  it.effect.each([
+    { env: { TERM: "dumb" }, color: false, prompt: false },
+    { env: { NO_COLOR: "1", FORCE_COLOR: "1" }, color: false, prompt: true },
+    { env: { FORCE_COLOR: "1" }, color: true, prompt: true },
+    { env: { FORCE_COLOR: "0" }, color: false, prompt: true },
+  ])("detects each stream with $env", ({ env, color, prompt }) =>
+    Effect.gen(function* () {
+      const policy = yield* outputPolicy(env);
+      expect(policy.colors).toEqual({ stdout: false, stderr: color });
+      expect(policy.interactive).toBe(prompt);
+    }).pipe(
+      Effect.provide(
+        Stdio.layerTest({
+          stdinIsTerminal: Effect.succeed(true),
+          stdoutIsTerminal: Effect.succeed(false),
+          stderrIsTerminal: Effect.succeed(true),
+        }),
+      ),
+    ),
+  );
 });

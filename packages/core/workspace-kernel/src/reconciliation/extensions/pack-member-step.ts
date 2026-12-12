@@ -281,7 +281,7 @@ export const buildPackMemberStep: (
         : ({
             ...base,
             readiness: "warn",
-            warnMessage: warnings.join("; "),
+            warnings: warnings,
             ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
           } satisfies PlannedJobStep<PackMemberStepRequirements>);
     }

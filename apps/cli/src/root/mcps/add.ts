@@ -1,5 +1,4 @@
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
-import { Argument, Command, Flag } from "effect/cli";
+import { Param, Argument, Command, Flag } from "effect/cli";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { makeAppError } from "../../app-error/index.js";
@@ -85,48 +84,48 @@ const handleMcpsAddBody = Effect.fn("Mcps.add")(function* (args: McpsAddArgs) {
 });
 
 const addConfig = {
-  name: Argument.String("name").pipe(withParameterDescription("Name of the MCP server to add")),
+  name: Argument.String("name").pipe(Param.withDescription("Name of the MCP server to add")),
   scope: scopeFlag,
   connection: Flag.String("connection").pipe(
     Flag.optional,
-    withParameterDescription(
+    Param.withDescription(
       "JSON connection object with env and template values; excludes per-field connection flags",
     ),
   ),
   transport: Flag.Literals("transport", ["stdio", "streamable-http", "sse"]).pipe(
     Flag.optional,
-    withParameterDescription(
+    Param.withDescription(
       "Connection transport, inferred from --command or --url; required when the URL serves SSE",
     ),
   ),
   arg: Flag.String("arg").pipe(
     Flag.atLeast(0),
-    withParameterDescription("One literal process argument; repeat in invocation order"),
+    Param.withDescription("One literal process argument; repeat in invocation order"),
   ),
   cwd: Flag.String("cwd").pipe(
     Flag.optional,
-    withParameterDescription("Working directory; relative paths use the selected scope root"),
+    Param.withDescription("Working directory; relative paths use the selected scope root"),
   ),
   headerEnv: Flag.String("header-env").pipe(
     Flag.atLeast(0),
-    withParameterDescription("Native environment header binding NAME=ENV_NAME"),
+    Param.withDescription("Native environment header binding NAME=ENV_NAME"),
   ),
   nativeOauth: Flag.Boolean("native-oauth").pipe(
-    withParameterDefault(false),
-    withParameterDescription("Use the native MCP host's OAuth; excludes an Authorization header"),
+    Param.withDefault(false),
+    Param.withDescription("Use the native MCP host's OAuth; excludes an Authorization header"),
   ),
   command: Flag.optional(Flag.String("command")).pipe(
-    withParameterDescription("Single literal executable, such as npx"),
+    Param.withDescription("Single literal executable, such as npx"),
   ),
   url: Flag.optional(Flag.String("url")).pipe(
-    withParameterDescription("Inline remote MCP server URL"),
+    Param.withDescription("Inline remote MCP server URL"),
   ),
   env: Flag.String("env").pipe(
-    withParameterDescription("Host environment reference NAME, or literal KEY=VALUE"),
+    Param.withDescription("Host environment reference NAME, or literal KEY=VALUE"),
     Flag.atLeast(0),
   ),
   header: Flag.String("header").pipe(
-    withParameterDescription("Remote header as NAME=VALUE"),
+    Param.withDescription("Remote header as NAME=VALUE"),
     Flag.atLeast(0),
   ),
   force: acceptWarningsFlag,

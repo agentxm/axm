@@ -1,16 +1,15 @@
 import { plain, spanLink, spanTint } from "./doc.js";
 import type { Mark, PaintSpan, PaintText, Tint, Tone } from "./doc.js";
 import { unicodeGlyphs, type Glyphs } from "./glyphs.js";
-import { displayWidth, truncateLine } from "./width.js";
-import { spansOf, truncateText, wrapText } from "./wrap-text.js";
+import { displayWidth } from "./width.js";
+import { wrapText } from "./wrap-text.js";
 
 const ESC = "\u001b[";
 const RESET = `${ESC}0m`;
-/** Reverse video: the terminal's own way to fill a cell behind its text. */
-const INVERT = `${ESC}7m`;
+
 export const COLUMN_GAP = 3;
 /**
- * Every marked node paints its mark in this gutter — a space, the mark, and
+ * Every marked row displays its mark in this gutter — a space, the mark, and
  * spaces to fill — so content after any mark starts at the same column.
  */
 export const GUTTER_WIDTH = 5;
@@ -27,22 +26,13 @@ export interface PaintStyle {
   readonly width: PaintWidth;
   readonly colors: boolean;
   readonly glyphs?: Glyphs;
-  /**
-   * The spinner frame a running mark paints, which the live region advances on
-   * each repaint. A still document leaves it out and takes the set's first
-   * frame, so the same document paints the same way twice.
-   */
-  readonly spinner?: string;
-  /** Whether authored text may wrap. Live scenes disable it so row budgets stay exact. */
-  readonly wrap?: boolean;
 }
 
 export interface ResolvedStyle {
   readonly width: PaintWidth;
   readonly colors: boolean;
   readonly glyphs: Glyphs;
-  readonly spinner: string;
-  readonly wrap: boolean;
+
   /**
    * Cells before the value column that field values and callout asides share
    * across one document; below twice its preferred column it moves left to
@@ -59,8 +49,7 @@ export const resolveStyle = (style: PaintStyle): ResolvedStyle => {
     width,
     colors: style.colors,
     glyphs,
-    spinner: style.spinner ?? glyphs.spinner[0] ?? "",
-    wrap: style.wrap ?? true,
+
     valueColumn:
       width === "unbounded"
         ? preferred
@@ -94,14 +83,14 @@ const colorCode = (span: PaintSpan): string => {
 
 const styleSpan = (span: PaintSpan, colors: boolean): string => {
   if (!colors) return span.text;
-  const prefix = `${span.bold === true ? `${ESC}1m` : ""}${span.invert === true ? INVERT : ""}${colorCode(span)}`;
+  const prefix = `${span.bold === true ? `${ESC}1m` : ""}${colorCode(span)}`;
   const link = spanLink(span);
   const linked =
     link === undefined ? span.text : `\u001b]8;;${link}\u001b\\${span.text}\u001b]8;;\u001b\\`;
   return prefix.length === 0 ? linked : `${prefix}${linked}${RESET}`;
 };
 
-export const paintSpans = (
+const paintSpans = (
   spans: ReadonlyArray<PaintSpan>,
   style: ResolvedStyle,
   inherited?: Tone,
@@ -121,7 +110,7 @@ export const paintValue = (value: PaintText, style: ResolvedStyle, inherited?: T
 export const remaining = (width: PaintWidth, used: number): PaintWidth =>
   width === "unbounded" ? "unbounded" : Math.max(1, width - used);
 
-export const fits = (width: PaintWidth, line: string): boolean =>
+const fits = (width: PaintWidth, line: string): boolean =>
   width === "unbounded" || displayWidth(line) <= width;
 
 /** Wrap and paint a value into lines without any indentation. */
@@ -130,11 +119,7 @@ export const paintLines = (
   width: PaintWidth,
   style: ResolvedStyle,
   tone?: Tone,
-): ReadonlyArray<string> =>
-  (style.wrap || width === "unbounded"
-    ? wrapText(value, width)
-    : [spansOf(truncateText(value, width, "end", style.glyphs.ellipsis))]
-  ).map((line) => paintSpans(line, style, tone));
+): ReadonlyArray<string> => wrapText(value, width).map((line) => paintSpans(line, style, tone));
 
 export const spaces = (count: number): string => " ".repeat(Math.max(0, count));
 
@@ -169,11 +154,11 @@ export const statusGlyph = (tone: Tone, glyphs: Glyphs): string | undefined =>
 
 /**
  * The glyph a ledger row's mark paints: a status glyph, a change operation,
- * or — while a unit is still in flight — the spinner frame or the waiting mark.
+ * or a working or waiting indicator while a unit is in flight.
  */
 export const markGlyph = (mark: Mark, style: ResolvedStyle): string => {
-  if (mark === "working") return style.spinner;
-  if (mark === "waiting") return style.glyphs.marks.waiting;
+  if (mark === "working") return "...";
+  if (mark === "waiting") return ".";
   return style.glyphs.outcomes[mark];
 };
 
@@ -221,9 +206,6 @@ export const withSupplement = (
       : options.gap(last);
   const joined = last === undefined ? undefined : `${last}${gap}${painted}`;
   if (joined !== undefined && fits(style.width, joined)) return [...lines.slice(0, -1), joined];
-  if (!style.wrap && joined !== undefined && style.width !== "unbounded") {
-    return [...lines.slice(0, -1), truncateLine(joined, style.width, style.glyphs.ellipsis)];
-  }
   return [
     ...lines,
     ...paintPrefixed(options?.ownLine ?? trailing, style, {

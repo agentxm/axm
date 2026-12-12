@@ -63,7 +63,6 @@ const refPublishPartial = publishFrame(
 );
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-publish--partial",
   doc: refPublishPartial,
   // Its 200-column painting differs from its 120-column one.

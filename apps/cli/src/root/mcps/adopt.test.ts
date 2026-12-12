@@ -49,7 +49,7 @@ describe("mcps adopt output", () => {
       Effect.gen(function* () {
         yield* handleMcpsAdopt({ preview: false });
 
-        expect(rendererState.results[0]?.data).toMatchObject({
+        expect(rendererState.results[0]).toMatchObject({
           result: { adoptions: { adopted: 1, skipped: 0, conflicting: 0 } },
         });
         expect(fs.existsSync(path.join(tempDir, ".hermes", "config.yaml"))).toBe(false);
@@ -74,10 +74,11 @@ describe("mcps adopt output", () => {
       Effect.gen(function* () {
         yield* handleMcpsAdopt({ preview: false });
 
-        expect(rendererState.results[0]?.data).toMatchObject({
-          result: { outcome: "blocked", adoptions: { adopted: 0, skipped: 0, conflicting: 1 } },
+        expect(rendererState.results[0]).toMatchObject({
+          outcome: "blocked",
+          result: { adoptions: { adopted: 0, skipped: 0, conflicting: 1 } },
         });
-        expect(JSON.stringify(rendererState.results[0]?.data)).not.toContain("private-value");
+        expect(JSON.stringify(rendererState.results[0])).not.toContain("private-value");
       }),
     );
   });
@@ -112,15 +113,15 @@ describe("mcps adopt output", () => {
           yield* handleMcpsAdopt({ preview: false });
 
           expect(promptState.confirmCalls).toEqual([]);
-          expect(rendererState.results[0]?.data).toMatchObject({
+          expect(rendererState.results[0]).toMatchObject({
+            outcome: "blocked",
             result: {
-              outcome: "blocked",
               blocking: { class: "precondition-unmet" },
               adoptions: { adopted: 0, skipped: 0, conflicting: 1 },
             },
           });
-          expect(JSON.stringify(rendererState.results[0]?.data)).not.toContain("first-secret");
-          expect(JSON.stringify(rendererState.results[0]?.data)).not.toContain("second-secret");
+          expect(JSON.stringify(rendererState.results[0])).not.toContain("first-secret");
+          expect(JSON.stringify(rendererState.results[0])).not.toContain("second-secret");
           expect(fs.readFileSync(path.join(tempDir, ".mcp.json"), "utf8")).toBe(workspaceConfig);
           expect(fs.readFileSync(path.join(tempDir, ".cursor", "mcp.json"), "utf8")).toBe(
             cursorConfig,
@@ -156,8 +157,9 @@ describe("mcps adopt output", () => {
 
         yield* handleMcpsAdopt({ preview: false });
 
-        expect(rendererState.results[0]?.data).toMatchObject({
-          result: { outcome: "failed", adoptions: { adopted: 0, conflicting: 0 } },
+        expect(rendererState.results[0]).toMatchObject({
+          outcome: "failed",
+          result: { adoptions: { adopted: 0, conflicting: 0 } },
         });
         expect(fs.readFileSync(path.join(tempDir, "axm.json"), "utf8")).toBe(originalSettings);
         expect(fs.readFileSync(path.join(tempDir, ".mcp.json"), "utf8")).toBe(workspaceConfig);

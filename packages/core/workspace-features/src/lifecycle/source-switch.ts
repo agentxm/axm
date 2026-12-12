@@ -380,8 +380,8 @@ const attachEvidence = <R, O>(
         },
   );
   return step.readiness === "warn"
-    ? { ...step, artifact, warnMessage: `${step.warnMessage}; ${warning}`, ...execution }
-    : { ...step, readiness: "warn", artifact, warnMessage: warning, ...execution };
+    ? { ...step, artifact, warnings: [...step.warnings, warning], ...execution }
+    : { ...step, readiness: "warn", artifact, warnings: [warning], ...execution };
 };
 
 const blockedStep = <R, O>(

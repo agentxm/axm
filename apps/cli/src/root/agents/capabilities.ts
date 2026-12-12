@@ -1,9 +1,9 @@
 import { recoverySwitch } from "@agentxm/workspace-kernel/operations";
-import { withParameterDescription } from "../../cli-parameters.js";
+
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
-import { Argument, Command } from "effect/cli";
+import { Param, Argument, Command } from "effect/cli";
 import {
   agentById,
   agentCapabilityStatus,
@@ -196,7 +196,7 @@ export const handleAgentsCapabilities = Effect.fn("Agents.capabilities")(functio
 
 const capabilitiesConfig = {
   id: Argument.String("id").pipe(
-    withParameterDescription("Coding-agent ID, such as claude-code or cursor"),
+    Param.withDescription("Coding-agent ID, such as claude-code or cursor"),
   ),
 } as const;
 

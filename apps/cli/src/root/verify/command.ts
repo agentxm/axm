@@ -3,7 +3,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { Argument, CliError, Command, Flag } from "effect/cli";
+import { Param, Argument, CliError, Command, Flag } from "effect/cli";
 
 import {
   isHttpRegistryEndpoint,
@@ -24,7 +24,7 @@ import { ArchiveIntegritySchema } from "@agentxm/workspace-kernel/workspace-stat
 import { makeAppError, type AppError } from "../../app-error/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
 import { registryFlag } from "../../cli-flags/index.js";
-import { withParameterDescription } from "../../cli-parameters.js";
+
 import { processOutcome, withArgvTracking } from "../../cli-runtime/index.js";
 import { ExecutionDirectory, resolveExecutionPath } from "../../execution-directory.js";
 import { LearnMore, formatLearnMore } from "../../formatter.js";
@@ -174,15 +174,15 @@ export const handleVerify = Effect.fn("Verify.handle")(function* (input: {
 
 const verifyConfig = {
   extension: Argument.String("extension").pipe(
-    withParameterDescription("Exact release in @owner/<plural-type>/<name>@<version> form"),
+    Param.withDescription("Exact release in @owner/<plural-type>/<name>@<version> form"),
     Argument.atLeast(0),
   ),
   integrity: Flag.String("integrity").pipe(
-    withParameterDescription("Expected SHA-512 SRI integrity of the one selected release"),
+    Param.withDescription("Expected SHA-512 SRI integrity of the one selected release"),
     Flag.optional,
   ),
   publishResult: Flag.String("publish-result").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Saved axm publish --json result, verified in its recorded Registry unless --registry",
     ),
     Flag.optional,

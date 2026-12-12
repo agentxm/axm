@@ -1,7 +1,6 @@
 export type {
-  CalloutNode,
-  Doc,
-  DocNode,
+  FormatLine,
+  Lines,
   Field,
   LedgerColumn,
   LedgerFold,
@@ -15,41 +14,30 @@ export type {
 } from "./doc.js";
 export { plain } from "./doc.js";
 export { paintText } from "./paint-text.js";
-export { asciiGlyphs, unicodeGlyphs } from "./glyphs.js";
-export {
-  yesNo,
-  askFailureFields,
-  type Ask,
-  type AskFailure,
-  type AskFailureWording,
-  type ChooseAsk,
-  type ChooseOption,
-  type ConfirmAsk,
-  type ConfirmChoice,
-  type InputAsk,
-  type PickAsk,
-  type PickOption,
-  pickAsk,
-} from "./ask/ask.js";
+export { askFailureFields, type AskFailure, type AskFailureWording } from "./ask/ask.js";
 export { QuestionCancelled } from "./ask/question-cancelled.js";
 export { WaitAbandoned } from "./wait/wait-abandoned.js";
 export { type WaitView } from "./wait/wait.js";
-export { FrameLive } from "./frame.js";
+export { OutputWriteFailed, makeTestOutputStreams, stderrIsTTY } from "./streams.js";
 export {
-  OutputStreams,
-  /** @public The cli-e2e log-frame fixture composes this layer from the built CLI. */
-  OutputStreamsLive,
-  OutputWriteFailed,
-  makeTestOutputStreams,
-  stderrIsTTY,
-} from "./streams.js";
-export {
-  Screen,
+  Output,
   emitResult,
-  CurrentScreenOperationId,
-  ScreenLive,
-  ScreenMachine,
-} from "./screen.js";
+  cliOutput,
+  outputState,
+  writeWarnings,
+  writeNote,
+  writeInstruction,
+  writeResult,
+  writeCredential,
+  writeLog,
+  ask,
+  canPrompt,
+  observeOperation,
+  emitDocument,
+  waitForHandoff,
+  outputFacts,
+} from "./output.js";
+export { checkDelivery } from "./streams.js";
 export {
   ErrorEventCodeSchema,
   ErrorEventSchema,
@@ -109,9 +97,7 @@ export {
   errorDoc,
   factParts,
   headlineDoc,
-  markdownDoc,
   paragraphDoc,
-  rawDoc,
   successDoc,
   suggestionsDoc,
 } from "./docs.js";
@@ -123,14 +109,11 @@ export {
   titleDoc,
   type EmptyResult,
 } from "./templates.js";
-export { InteractiveScreen } from "./interactive.js";
-export { MachineScreen } from "./machine.js";
-export { resolveCliOutputPolicy } from "./output-policy.js";
+
 export {
   PROSE_SEPARATOR,
   VERBOSE_DETAILS_HINT,
   VERBOSE_LIST_HINT,
-  commandSpan,
   emphatic,
   invocation,
   pathSpan,

@@ -81,9 +81,7 @@ describe("auth logout handler", () => {
     return provide(
       Effect.gen(function* () {
         yield* handleLogout();
-        const result = expectRecord(
-          property(expectRecord(rendererState.results[0]?.data), "result"),
-        );
+        const result = expectRecord(property(expectRecord(rendererState.results[0]), "result"));
         expect(result).toMatchObject({ status: "logged-out-local-only" });
       }),
     );

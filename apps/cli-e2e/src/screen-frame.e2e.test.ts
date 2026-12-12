@@ -22,19 +22,23 @@ const expectHistory = (text: string) => {
     previous = position;
   }
   expect(normalized).toContain("warning stayed whole");
-  expect(normalized).toContain("Finished resolving sources");
+  expect(normalized).not.toContain("Finished resolving sources");
   expect(normalized).toContain("Frame result complete");
 };
 
 describe.skipIf(!ptyIsSupported)("screen history under a real pseudo-terminal", () => {
-  it.effect("preserves history and hands back input after resize to 1 by 1", () =>
+  it.effect("preserves history and hands back input on cancellation after resize", () =>
     Effect.gen(function* () {
       const result = yield* Effect.promise(() =>
         runUnderPty(subject, ["question"], {
           columns: 100,
           rows: 24,
           env,
-          actions: [{ awaiting: "Keep these changes?" }, { resize: { columns: 1, rows: 1 } }],
+          actions: [
+            { awaiting: "Keep these changes?" },
+            { resize: { columns: 60, rows: 20 } },
+            { send: "\u0003" },
+          ],
         }),
       );
       expect(
@@ -47,7 +51,7 @@ describe.skipIf(!ptyIsSupported)("screen history under a real pseudo-terminal", 
       const text = (yield* replayPtyRun(result, 100, 24)).final;
       expectHistory(text);
       expect(text.replace(/\s+/gu, " ")).toContain("Keep these changes?");
-      expect(text.replace(/\s+/gu, " ")).toContain("Changes: cancelled");
+      expect(text.replace(/\s+/gu, " ")).toContain("Cancelled.");
     }),
   );
 });

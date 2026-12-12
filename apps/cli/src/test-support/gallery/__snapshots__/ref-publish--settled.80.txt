@@ -1,4 +1,4 @@
-Publish  as @acme · to agentxm
+Publish  as @acme, to agentxm
 
      Extension                     Version   Status              Detail
  +   @acme/skills/code-review      1.4.0     published
@@ -6,7 +6,7 @@ Publish  as @acme · to agentxm
  =   @acme/skills/triage           2.0.1     already published
  +   @acme/packs/review-kit        2.1.0     published
 
-Published 3 extensions  public · 42s
+Published 3 extensions  public, 42s
 
 Next
      https://agentxm.ai/@acme/packs/review-kit

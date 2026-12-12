@@ -1,4 +1,4 @@
-Verify  on agentxm (https://registry.agentxm.ai) · selected by --registry
+Verify  on agentxm (https://registry.agentxm.ai), selected by --registry
 
      Release                      Presence           Identity       Archive
      @acme/skills/review@1.0.0    satisfied          not assessed   satisfied
@@ -14,8 +14,7 @@ Verify  on agentxm (https://registry.agentxm.ai) · selected by --registry
      @acme/skills/standup@1.0.0: archive not assessed. The version is not
      listed.
 
-The selected 2 releases did not verify
-  2 requested · 2 distinct · no changes made
+The selected 2 releases did not verify  2 requested, 2 distinct, no changes made
 
 Next
      axm publish @acme/skills/standup   Publish the missing version

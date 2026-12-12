@@ -7,7 +7,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import type { Plan } from "../../operations/index.js";
+import { warningText, type Plan } from "../../operations/index.js";
 
 // -----------------------------------------------------------------------------
 // Types
@@ -40,7 +40,7 @@ export const scanPlanReadiness = (plan: Plan<unknown, unknown>): PlanReadinessRe
           errorMessages.push(`${step.label}: ${step.errorMessage}`);
           break;
         case "warn":
-          warnMessages.push(`${step.label}: ${step.warnMessage}`);
+          warnMessages.push(`${step.label}: ${step.warnings.map(warningText).join("; ")}`);
           break;
         case "ready":
           break;

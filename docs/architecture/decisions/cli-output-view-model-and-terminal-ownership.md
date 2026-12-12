@@ -1,7 +1,7 @@
 ---
 type: Decision
 status: stable
-description: AXM human output is a typed document painted by one terminal owner, while machine output remains schema-backed and Ink remains deferred.
+description: Feature-owned human views and schema-backed machine output, amended to use Effect CLI and Stdio.
 depends-on:
   - ../commands/output.md
   - ../package-architecture.md
@@ -9,6 +9,14 @@ depends-on:
 ---
 
 # CLI output view model and terminal ownership
+
+## Amendment, December 2026
+
+The [Effect CLI amendment](cli-ledger-grammar-and-application-owned-prompts.md)
+supersedes the document tree, single painter, live frame and application-owned
+prompt mechanisms in this record. Feature-owned views, consistent wording,
+independent machine contracts and terminal review remain in force.
+The original rationale follows.
 
 ## Context and forces
 

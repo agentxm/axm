@@ -1,6 +1,8 @@
+import * as textFormat from "./paint-text.js";
+import { writeNote, writeResult, ABSENT, Output } from "./index.js";
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "@effect/vitest";
-import { ABSENT, Screen } from "./index.js";
+
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { humanScreenLayer, makeRecordingStreams } from "../test-support/screen-harness.js";
 
@@ -26,7 +28,7 @@ export const specification = defineSpecification({
   limitations: [
     {
       limitation:
-        "Examples drive production policy, Screen, and painter over recording streams with supplied terminal facts. They cover status, change, live-progress, prompt, wait, answer, separator, truncation, content, and absent-value examples, not an actual terminal font, locale installation, or every authored document.",
+        "Examples drive production policy, Output, and painter over recording streams with supplied terminal facts. They cover status, change, progress, separator, truncation, content, and absent-value examples, not an actual terminal font, locale installation, or every authored document.",
       retirementCondition:
         "Add platform, progress, prompt, or new document evidence when its distinct display-symbol obligation is allocated.",
     },
@@ -35,13 +37,12 @@ export const specification = defineSpecification({
 
 const content = "部署-café-🧭";
 const document = [
-  { _tag: "headline", tone: "ok", text: "ready" },
-  { _tag: "headline", tone: "warn", text: "warning" },
-  { _tag: "headline", tone: "error", text: "error" },
-  { _tag: "headline", tone: "info", text: "information" },
-  { _tag: "paragraph", text: content },
-  {
-    _tag: "ledger",
+  textFormat.headline({ tone: "ok", text: "ready" }),
+  textFormat.headline({ tone: "warn", text: "warning" }),
+  textFormat.headline({ tone: "error", text: "error" }),
+  textFormat.headline({ tone: "info", text: "information" }),
+  textFormat.paragraph({ text: content }),
+  textFormat.ledger({
     columns: [
       { header: "Name", role: "name" },
       { header: "Detail", role: "elastic" },
@@ -59,43 +60,31 @@ const document = [
       { mark: "waiting", cells: ["waiting"] },
     ],
     folds: [{ mark: "unchanged", count: 2, noun: "unchanged entries" }],
-  },
-  {
-    _tag: "callout",
+  }),
+  textFormat.callout({
     tone: "warn",
     title: "attention",
-    children: [{ _tag: "paragraph", text: content }],
-  },
+    children: [textFormat.paragraph({ text: content })],
+  }),
   // An absent value prints AXM's own marker, which must survive ASCII mode
   // unchanged: the inventory cell, the detail field, and the ledger version.
-  {
-    _tag: "table",
+  textFormat.table({
     columns: [{ header: "Name" }, { header: "Activation" }],
     rows: [{ cells: [content, ABSENT] }],
     caption: "inventory",
-  },
-  {
-    _tag: "fields",
+  }),
+  textFormat.fields({
     fields: [
       { label: "Name", value: content },
       { label: "Latest", value: ABSENT },
     ],
-  },
-  {
-    _tag: "prompt",
-    question: "Continue?",
-    chips: [{ key: "y", word: "yes", current: true }],
-    filter: "needle",
-    hint: { status: ["1 shown"], keys: [{ key: "arrows", word: "move" }] },
-  },
-  { _tag: "wait", status: "Waiting", chips: [{ key: "esc", word: "stop" }] },
-  { _tag: "answer", label: "Continue?", value: "yes", mark: "ok" },
-  { _tag: "next", actions: [{ description: "Inspect", cmd: `axm view ${content}` }] },
-  { _tag: "summary", parts: [{ text: "finished" }, { text: content }] },
-  { _tag: "section", title: "section", children: [{ _tag: "paragraph", text: content }] },
-  { _tag: "markdown", content: `# ${content}` },
-  { _tag: "raw", content },
-  { _tag: "blank" },
+  }),
+  textFormat.next({ actions: [{ description: "Inspect", cmd: `axm view ${content}` }] }),
+  textFormat.summary({ parts: [{ text: "finished" }, { text: content }] }),
+  textFormat.section({ title: "section", children: [textFormat.paragraph({ text: content })] }),
+  textFormat.raw({ content: `# ${content}` }),
+  textFormat.raw({ content }),
+  textFormat.blank,
 ] as const;
 
 const cases = [
@@ -138,9 +127,9 @@ describe("Human display symbols", () => {
     it.effect(`${row.label} preserves content on both channels`, () => {
       const streams = makeRecordingStreams();
       return Effect.gen(function* () {
-        const screen = yield* Screen;
-        yield* screen.result(document);
-        yield* screen.note(document);
+        const screen = yield* Output;
+        yield* writeResult(screen, document);
+        yield* writeNote(screen, document);
         for (const channel of ["stdout", "stderr"] as const) {
           const output = streams.lines(channel).join("\n");
           for (const label of [

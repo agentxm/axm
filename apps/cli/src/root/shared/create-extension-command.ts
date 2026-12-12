@@ -9,7 +9,7 @@
 
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Argument, Command } from "effect/cli";
+import { Param, Argument, Command } from "effect/cli";
 
 import {
   CreateExtension,
@@ -27,7 +27,7 @@ import { makePlanInvocation } from "./confirmation-recovery.js";
 import { withOperationLifecycle } from "../../operation-lifecycle.js";
 import { descriptionFlag } from "../../cli-flags/index.js";
 import { creationOwnerFlag } from "../../cli-flags/owner-handle.js";
-import { withParameterDescription } from "../../cli-parameters.js";
+
 import { withArgvTracking, type ExpectedCliError } from "../../cli-runtime/index.js";
 import { withRuntime, withWorkspace } from "../../runtime.js";
 import { extensionTypePresentation } from "../extension-type-presentation.js";
@@ -83,7 +83,7 @@ export interface NewExtensionArgs {
 
 const newConfig = (noun: string) => ({
   name: Argument.String("name").pipe(
-    withParameterDescription(`Name of the ${noun} to create, without owner`),
+    Param.withDescription(`Name of the ${noun} to create, without owner`),
   ),
   owner: creationOwnerFlag,
   description: descriptionFlag,

@@ -1,4 +1,4 @@
-import { bytes, count, recordDoc, type Doc } from "../../screen/index.js";
+import { bytes, count, recordDoc, type Lines } from "../../screen/index.js";
 
 const entries = (value: number): string =>
   count(value, "archive cache entry", "archive cache entries");
@@ -9,7 +9,7 @@ export const cacheStatusDoc = (status: {
   readonly bytes: number;
   readonly maxBytes: number;
   readonly maxAgeDays: number;
-}): Doc =>
+}): Lines =>
   recordDoc({
     tone: "neutral",
     verdict: "Archive cache",
@@ -25,7 +25,7 @@ export const cacheStatusDoc = (status: {
 export const cacheVerifyDoc = (result: {
   readonly checked: number;
   readonly corruptRemoved: number;
-}): Doc =>
+}): Lines =>
   recordDoc({
     tone: "ok",
     verdict: `Verified ${entries(result.checked)}`,
@@ -38,7 +38,7 @@ export const cachePruneDoc = (result: {
   readonly bytesFreed: number;
   readonly remaining: number;
   readonly remainingBytes: number;
-}): Doc =>
+}): Lines =>
   recordDoc({
     tone: "ok",
     verdict: `Pruned ${entries(result.removed)}`,

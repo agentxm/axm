@@ -34,7 +34,6 @@ const refUpdateReleaseAge = releaseAgeDoc(
 );
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-update--release-age",
   doc: refUpdateReleaseAge,
   // Its 200-column painting differs from its 120-column one.

@@ -1,6 +1,6 @@
 import { LearnMore, formatLearnMore } from "../formatter.js";
-import { withParameterDefault, withParameterDescription } from "../cli-parameters.js";
-import { Argument, Command, Flag } from "effect/cli";
+
+import { Param, Argument, Command, Flag } from "effect/cli";
 import * as Effect from "effect/Effect";
 import { withArgvTracking } from "../cli-runtime/index.js";
 import { count, emitResult, inventoryDoc, type ViewColumn } from "../screen/index.js";
@@ -143,14 +143,14 @@ const instructionsStatusConfig = {
 const instructionsEnableConfig = {
   scope: scopeFlag,
   fileName: Flag.String("file").pipe(
-    withParameterDescription("Source-of-truth instruction file"),
-    withParameterDefault("AGENTS.md"),
+    Param.withDescription("Source-of-truth instruction file"),
+    Param.withDefault("AGENTS.md"),
   ),
   gitignore: Flag.Boolean("gitignore").pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Manage propagated alias files in .gitignore; disable with --no-gitignore",
     ),
-    withParameterDefault(true),
+    Param.withDefault(true),
   ),
   preview: previewCapabilityFlag(),
   replaceUnrecorded: replaceUnrecordedFlag,
@@ -165,7 +165,7 @@ const instructionsDisableConfig = {
 
 const instructionsAdoptConfig = {
   region: Argument.Literals("region", ["rules", "knowledge"]).pipe(
-    withParameterDescription("Region of the planned instruction file to adopt"),
+    Param.withDescription("Region of the planned instruction file to adopt"),
   ),
   scope: scopeFlag,
   preview: previewCapabilityFlag(),

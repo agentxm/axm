@@ -1,15 +1,15 @@
-Publish  as @acme · to agentxm
+Publish  as @acme, to agentxm
 
  +   @acme/skills/code-review
-     1.4.0 · published
+     1.4.0, published
  +   @acme/subagents/reviewer
-     0.9.0 · published
+     0.9.0, published
  =   @acme/skills/triage
-     2.0.1 · already published
+     2.0.1, already published
  +   @acme/packs/review-kit
-     2.1.0 · published
+     2.1.0, published
 
-Published 3 extensions  public · 42s
+Published 3 extensions  public, 42s
 
 Next
      https://agentxm.ai/@acme/packs/review-kit

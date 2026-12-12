@@ -1,3 +1,4 @@
+import * as textFormat from "../../screen/paint-text.js";
 import type { KnowledgeRuleSet } from "@agentxm/extension-content/knowledge";
 import type { KnowledgeLintQueryResultSchema } from "@agentxm/workspace-features/knowledge-query";
 
@@ -9,7 +10,7 @@ import {
   list,
   operationResultDoc,
   titleDoc,
-  type Doc,
+  type Lines,
   type LedgerColumn,
   type LedgerRow,
 } from "../../screen/index.js";
@@ -32,7 +33,7 @@ const ruleSetLabels = {
 export const knowledgeLintDoc = (
   document: typeof KnowledgeLintQueryResultSchema.Type,
   result: { readonly bundleCount: number; readonly errorCount: number },
-): Doc => {
+): Lines => {
   const bundles = count(result.bundleCount, "bundle");
   if (document.diagnostics.length === 0) {
     return emptyDoc({ tone: "ok", statement: "No findings", facts: [`in ${bundles}`] });
@@ -50,14 +51,13 @@ export const knowledgeLintDoc = (
           : `:${String(diagnostic.line)}${diagnostic.column === undefined ? "" : `:${String(diagnostic.column)}`}`
       }`,
     ],
-    children: [{ _tag: "paragraph", tone: "dim", text: ruleSetLabels[diagnostic.ruleSet] }],
+    children: [textFormat.paragraph({ tone: "dim", text: ruleSetLabels[diagnostic.ruleSet] })],
   }));
   return operationResultDoc({
     title: titleDoc("Lint knowledge", { facts: [bundles] }),
-    body: [{ _tag: "ledger", columns: KNOWLEDGE_LINT_COLUMNS, rows }],
+    body: [textFormat.ledger({ columns: KNOWLEDGE_LINT_COLUMNS, rows })],
     verdict: [
-      {
-        _tag: "headline",
+      textFormat.headline({
         verdict: true,
         tone: result.errorCount > 0 ? "error" : "warn",
         text: list([
@@ -65,7 +65,7 @@ export const knowledgeLintDoc = (
           ...(warnings === 0 ? [] : [count(warnings, "warning")]),
         ]),
         ...(result.errorCount > 0 ? { aside: [{ text: exitPhrase(ExitCode.Issues) }] } : {}),
-      },
+      }),
     ],
   });
 };

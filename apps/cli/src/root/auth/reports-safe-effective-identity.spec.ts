@@ -13,7 +13,7 @@ import { normalizeHandle } from "@agentxm/extension-model/unstable/extensions";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { TestFlagsLayer } from "../../cli-flags/index.js";
-import { makeTestScreen, messages } from "../../test-support/test-screen.js";
+import { makeTestScreen, rendered } from "../../test-support/test-screen.js";
 import { handleWhoami, WhoamiDocumentSchema } from "./whoami.js";
 
 export const specification = defineSpecification({
@@ -98,7 +98,7 @@ describe("Safe effective identity", () => {
             );
             yield* handleWhoami().pipe(Effect.provide(layer));
             const output = JSON.stringify(
-              machine ? renderer.state.results : messages(renderer.state),
+              machine ? renderer.state.results : rendered(renderer.state),
             );
             for (const secret of [
               "private@example.test",
@@ -116,7 +116,9 @@ describe("Safe effective identity", () => {
             if (machine) {
               expect(renderer.state.results).toHaveLength(1);
               expect(
-                Schema.encodeUnknownSync(WhoamiDocumentSchema)(renderer.state.results[0]?.data),
+                Schema.decodeUnknownSync(Schema.toEncoded(WhoamiDocumentSchema))(
+                  renderer.state.results[0]?.result,
+                ),
               ).toEqual({
                 user: "@alice",
                 registry,
@@ -178,12 +180,14 @@ describe("Safe effective identity", () => {
           );
           yield* handleWhoami().pipe(Effect.provide(layer));
           const output = JSON.stringify(
-            machine ? renderer.state.results : messages(renderer.state),
+            machine ? renderer.state.results : rendered(renderer.state),
           );
           expect(output).not.toContain("tpub_01h455vb4pexka56gq5w2r7cpc");
           if (machine) {
             expect(
-              Schema.encodeUnknownSync(WhoamiDocumentSchema)(renderer.state.results[0]?.data),
+              Schema.decodeUnknownSync(Schema.toEncoded(WhoamiDocumentSchema))(
+                renderer.state.results[0]?.result,
+              ),
             ).toMatchObject({
               credentialType: "oidc",
               trustedPublisher: { name: "release" },

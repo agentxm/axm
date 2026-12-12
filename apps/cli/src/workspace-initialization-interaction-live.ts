@@ -1,3 +1,11 @@
+import {
+  ask,
+  writeNote,
+  Output,
+  askFailureFields,
+  type AskFailure,
+  type AskFailureWording,
+} from "./screen/index.js";
 /**
  * CLI implementation of the workspace-initialization interaction port.
  *
@@ -9,21 +17,8 @@
 
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Result from "effect/Result";
-import type * as Array from "effect/Array";
-import {
-  Screen,
-  askFailureFields,
-  pickAsk,
-  yesNo,
-  type AskFailure,
-  type AskFailureWording,
-  type ChooseAsk,
-  type ChooseOption,
-  type ConfirmAsk,
-  type InputAsk,
-  type PickAsk,
-} from "./screen/index.js";
+import { Prompt } from "effect/cli";
+
 import {
   WorkspaceInitializationCancelled,
   configurationRefused,
@@ -53,15 +48,14 @@ type AgentFacts = Parameters<WorkspaceInitializationInteractionService["selectAg
  * Every supported agent, each with what the scan knows about it. Agents that
  * are configured, found in the project, or suggested open picked.
  */
-export const selectAgentsAsk = (facts: AgentFacts): PickAsk<ReadonlyArray<string>> =>
-  pickAsk({
-    question: selectAgentsMessage,
-    label: "Agents",
-    noun: { one: "agent", other: "agents" },
-    options: facts.allAgents.map((agent) => ({
+export const selectAgentsPrompt = (facts: AgentFacts, rows = 24) =>
+  Prompt.MultiSelect({
+    message: selectAgentsMessage + " (space to toggle, enter to continue)",
+    maxPerPage: Math.max(3, Math.min(12, rows - 6)),
+    choices: facts.allAgents.map((agent) => ({
       title: agent.name,
       value: agent.id,
-      details: [
+      description: [
         ...(facts.configuredIds.includes(agent.id) ? ["configured"] : []),
         ...(facts.projectDetectedIds.includes(agent.id) ? ["detected in project"] : []),
         ...(facts.userDetectedIds.includes(agent.id) ? ["detected on workstation"] : []),
@@ -74,85 +68,52 @@ export const selectAgentsAsk = (facts: AgentFacts): PickAsk<ReadonlyArray<string
                 .map((location) => location.path)
                 .join(", ") || "location unverified"
             }`,
-      ],
+      ].join(", "),
       ...(facts.configuredIds.includes(agent.id) || facts.suggestedIds.includes(agent.id)
         ? { selected: true }
         : {}),
     })),
   });
 
-/** The setup gate: nothing has been written yet, so the default is to proceed. */
-export const setupPlanAsk: ConfirmAsk<boolean> = {
-  _tag: "Confirm",
-  question: confirmSetupPlanMessage,
-  label: "Apply setup",
-  choices: yesNo(true),
-};
+export const setupPlanPrompt = (notice: string) =>
+  Prompt.Confirm({ message: `${notice}\n${confirmSetupPlanMessage}`, initial: true });
 
-export const instructionSyncAsk = (enabled: boolean): ConfirmAsk<boolean> => ({
-  _tag: "Confirm",
-  question: confirmInstructionSyncMessage,
-  note: instructionSyncNote,
-  label: "Sync instructions",
-  choices: yesNo(enabled),
-});
+export const instructionSyncPrompt = (enabled: boolean) =>
+  Prompt.Confirm({
+    message: `${instructionSyncNote}\n${confirmInstructionSyncMessage}`,
+    initial: enabled,
+  });
 
-/** What the source list answers: a file it offered, or a name still to be typed. */
-export type InstructionSource =
-  { readonly _tag: "File"; readonly fileName: string } | { readonly _tag: "Other" };
-
-const withOtherChoice = (
-  choices: ReadonlyArray<ChooseOption<InstructionSource>>,
-): Array.NonEmptyReadonlyArray<ChooseOption<InstructionSource>> => {
-  const other: ChooseOption<InstructionSource> = {
-    title: "Other…",
-    details: ["type a file name"],
-    value: { _tag: "Other" },
-  };
-  const [first, ...rest] = choices;
-  return first === undefined ? [other] : [first, ...rest, other];
-};
-
-export const instructionSourceAsk = (
+export const instructionSourcePrompt = (
   defaultFileName: string,
   choices: ReadonlyArray<InstructionSourceChoice>,
-): ChooseAsk<InstructionSource> => ({
-  _tag: "Choose",
-  question: selectInstructionSourceMessage,
-  note: instructionSourceNote,
-  options: withOtherChoice(
-    choices.map((choice): ChooseOption<InstructionSource> => ({
-      title: choice.fileName,
-      details: [
-        ...(choice.fileName === defaultFileName ? ["recommended"] : []),
-        choice.exists ? "existing" : "created when content is available",
-        ...(choice.exists ? [`${String(choice.lines)} lines`] : []),
-      ],
-      value: { _tag: "File", fileName: choice.fileName },
-      ...(choice.fileName === defaultFileName ? { selected: true } : {}),
-    })),
-  ),
+) =>
+  Prompt.Select({
+    message: `${instructionSourceNote}\n${selectInstructionSourceMessage}`,
+    choices: [
+      ...choices.map((choice) => ({
+        title: choice.fileName,
+        description: [
+          ...(choice.fileName === defaultFileName ? ["recommended"] : []),
+          choice.exists ? `existing, ${choice.lines} lines` : "created when content is available",
+        ].join(", "),
+        value: choice.fileName,
+        selected: choice.fileName === defaultFileName,
+      })),
+      { title: "Other...", description: "type a file name", value: undefined },
+    ],
+  });
+
+export const customSourcePrompt = Prompt.String({
+  message: `${customInstructionSourceNote}\n${customInstructionSourceMessage}`,
+  validate: (raw) => {
+    const fileName = raw.trim();
+    if (!fileName) return Effect.fail("Enter a file name, such as docs/AGENTS.md.");
+    return /^([/\\]|[A-Za-z]:)/.test(fileName)
+      ? Effect.fail("Enter a path relative to the project root.")
+      : Effect.succeed(fileName);
+  },
 });
-
-/**
- * A typed source file: a path inside the project, so it is neither empty nor
- * absolute. Surrounding space is not part of a file name.
- */
-const validateSourceFileName = (raw: string): Result.Result<string, string> => {
-  const fileName = raw.trim();
-  if (fileName.length === 0) return Result.fail("Enter a file name, such as docs/AGENTS.md.");
-  return /^([/\\]|[A-Za-z]:)/.test(fileName)
-    ? Result.fail("Enter a path relative to the project root.")
-    : Result.succeed(fileName);
-};
-
-export const customSourceAsk: InputAsk<string> = {
-  _tag: "Input",
-  question: customInstructionSourceMessage,
-  note: customInstructionSourceNote,
-  placeholder: "docs/AGENTS.md",
-  validate: validateSourceFileName,
-};
 
 const cancelled = (error: { readonly message: string }) =>
   Effect.fail(new WorkspaceInitializationCancelled({ message: error.message }));
@@ -177,31 +138,30 @@ const toInteractionFailure = (
 export const WorkspaceInitializationInteractionLive = Layer.effect(
   WorkspaceInitializationInteraction,
   Effect.gen(function* () {
-    const screen = yield* Screen;
+    const screen = yield* Output;
 
     return {
       selectAgents: (facts) =>
-        screen
-          .ask(selectAgentsAsk(facts), { message: selectAgentsMessage })
-          .pipe(
-            Effect.catchTag("QuestionCancelled", cancelled),
-            Effect.mapError(toInteractionFailure),
-          ),
+        ask(screen, selectAgentsPrompt(facts), { message: selectAgentsMessage }).pipe(
+          Effect.catchTag("QuestionCancelled", cancelled),
+          Effect.mapError(toInteractionFailure),
+        ),
       confirmInstructionSync: ({ enabled }) =>
-        screen
-          .ask(instructionSyncAsk(enabled), { message: confirmInstructionSyncMessage })
-          .pipe(
-            Effect.catchTag("QuestionCancelled", cancelled),
-            Effect.mapError(toInteractionFailure),
-          ),
+        ask(screen, instructionSyncPrompt(enabled), {
+          message: confirmInstructionSyncMessage,
+        }).pipe(
+          Effect.catchTag("QuestionCancelled", cancelled),
+          Effect.mapError(toInteractionFailure),
+        ),
       selectInstructionSource: ({ defaultFileName, choices }) =>
         Effect.gen(function* () {
-          const source = yield* screen.ask(instructionSourceAsk(defaultFileName, choices), {
+          const source = yield* ask(screen, instructionSourcePrompt(defaultFileName, choices), {
             message: selectInstructionSourceMessage,
           });
-          return source._tag === "File"
-            ? source.fileName
-            : yield* screen.ask(customSourceAsk, { message: customInstructionSourceMessage });
+          return (
+            source ??
+            (yield* ask(screen, customSourcePrompt, { message: customInstructionSourceMessage }))
+          );
         }).pipe(
           Effect.catchTag("QuestionCancelled", cancelled),
           Effect.mapError(toInteractionFailure),
@@ -209,16 +169,15 @@ export const WorkspaceInitializationInteractionLive = Layer.effect(
       confirmSetupPlan: () =>
         Effect.gen(function* () {
           const notice = setupTelemetryNotice(yield* setupTelemetryMode);
-          return yield* screen.ask(
-            { ...setupPlanAsk, note: notice },
-            { message: `${notice}\n${confirmSetupPlanMessage}` },
-          );
+          return yield* ask(screen, setupPlanPrompt(notice), {
+            message: `${notice}\n${confirmSetupPlanMessage}`,
+          });
         }).pipe(
           Effect.catchTag("QuestionCancelled", cancelled),
           Effect.mapError(toInteractionFailure),
         ),
       presentAgentScan: (scan) =>
-        screen.note(setupAgentScanDoc(scan)).pipe(
+        writeNote(screen, setupAgentScanDoc(scan)).pipe(
           Effect.mapError((cause) =>
             configurationRefused({
               category: "internal",
@@ -228,7 +187,7 @@ export const WorkspaceInitializationInteractionLive = Layer.effect(
           ),
         ),
       presentSetupPlan: (rows) =>
-        screen.note(setupPlanDoc(rows)).pipe(
+        writeNote(screen, setupPlanDoc(rows)).pipe(
           Effect.mapError((cause) =>
             configurationRefused({
               category: "internal",

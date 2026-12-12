@@ -1,3 +1,5 @@
+import * as textFormat from "./paint-text.js";
+import { writeInstruction } from "./index.js";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -10,7 +12,7 @@ import { TestFlagsLayer } from "../cli-flags/index.js";
 import { emitPublishResult } from "../root/publish/result.js";
 import { candidate } from "../test-support/gallery/samples/publish-results.js";
 import { humanScreenLayer, makeRecordingStreams } from "../test-support/screen-harness.js";
-import { Screen } from "./screen.js";
+import { Output } from "./output.js";
 
 export const specification = defineSpecification({
   requirement: "cli/quiet-keeps-actionable-results",
@@ -108,9 +110,9 @@ describe("Quiet actionable output", () => {
   it.effect("retains a required action under quiet", () => {
     const streams = makeRecordingStreams();
     return Effect.gen(function* () {
-      const screen = yield* Screen;
-      yield* screen.instruction([
-        { _tag: "paragraph", text: "Visit https://example.test/approve and enter ABCD" },
+      const screen = yield* Output;
+      yield* writeInstruction(screen, [
+        textFormat.paragraph({ text: "Visit https://example.test/approve and enter ABCD" }),
       ]);
       expect(streams.lines("stderr").join("\n")).toContain(
         "https://example.test/approve and enter ABCD",

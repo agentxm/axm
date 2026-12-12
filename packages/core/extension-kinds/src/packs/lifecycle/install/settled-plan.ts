@@ -96,9 +96,7 @@ export const planSettledPack = (args: {
         disposition: "unchanged",
         artifact,
       };
-      const warnings = children.flatMap((step) =>
-        step.readiness === "warn" ? [step.warnMessage] : [],
-      );
+      const warnings = children.flatMap((step) => (step.readiness === "warn" ? step.warnings : []));
       const base = {
         label: packIdentity,
         subjects: [{ type: "pack" as const, name: pack.pack.name }],
@@ -114,8 +112,8 @@ export const planSettledPack = (args: {
       };
       const step: PlannedJobStep<InstallStepRequirements> =
         warnings.length === 0
-          ? { ...base, readiness: "ready", message: result.message }
-          : { ...base, readiness: "warn", warnMessage: warnings.join("; ") };
+          ? { ...base, readiness: "ready" }
+          : { ...base, readiness: "warn", warnings };
       return {
         _tag: "Plan",
         name: `Keep ${pack.pack.name}`,

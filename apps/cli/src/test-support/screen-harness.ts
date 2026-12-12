@@ -1,8 +1,12 @@
+// @effect-diagnostics unstableApiUsage:off — Stdio.layerTest records both channels independently.
+import { outputPolicy } from "../screen/output-policy.js";
+import * as Stdio from "effect/Stdio";
+import { outputSink, Dimensions } from "../screen/streams.js";
 /**
  * Real-screen harness for output specifications.
  *
  * The install harness captures rendered documents through a test renderer;
- * the obligations on the bytes AXM writes need the real `Screen` layers over
+ * the obligations on the bytes AXM writes need the real `Output` layers over
  * recording output streams instead. The recording keeps stdout and stderr in
  * one ordered log, so a specification can assert that one write happened
  * before another across the two channels.
@@ -10,18 +14,8 @@
 
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Stream from "effect/Stream";
 
-import {
-  FrameLive,
-  OutputStreams,
-  Screen,
-  ScreenLive,
-  ScreenMachine,
-  asciiGlyphs,
-  resolveCliOutputPolicy,
-  unicodeGlyphs,
-} from "../screen/index.js";
+import { Output, outputState } from "../screen/index.js";
 
 export interface RecordedWrite {
   readonly channel: "stdout" | "stderr";
@@ -37,7 +31,7 @@ export interface RecordingStreamOptions {
 }
 
 export interface RecordingStreams {
-  readonly layer: Layer.Layer<OutputStreams>;
+  readonly layer: Layer.Layer<Stdio.Stdio>;
   /** Every write in the order the application performed it. */
   readonly log: Array<RecordedWrite>;
   readonly facts: Required<RecordingStreamOptions>;
@@ -66,14 +60,15 @@ export const makeRecordingStreams = (options?: RecordingStreamOptions): Recordin
         .join("");
       return content.length === 0 ? [] : content.replace(/\n$/u, "").split("\n");
     },
-    layer: Layer.succeed(OutputStreams, {
-      check: Effect.void,
-      stdout: record("stdout"),
-      stderr: record("stderr"),
-      credential: record("stdout"),
-      facts: Effect.succeed(facts),
-      resize: Stream.empty,
-    }),
+    layer: Layer.merge(
+      Layer.succeed(Dimensions, Effect.succeed(facts)),
+      Stdio.layerTest({
+        stdoutIsTerminal: Effect.succeed(facts.stdoutIsTTY),
+        stderrIsTerminal: Effect.succeed(facts.stderrIsTTY),
+        stdout: () => outputSink(record("stdout")),
+        stderr: () => outputSink(record("stderr")),
+      }),
+    ),
   };
 };
 
@@ -81,36 +76,24 @@ export const makeRecordingStreams = (options?: RecordingStreamOptions): Recordin
 export const machineScreenLayer = (
   streams: RecordingStreams,
   options?: { readonly quiet?: boolean },
-): Layer.Layer<Screen> =>
-  Layer.provide(ScreenMachine({ quiet: options?.quiet === true }), streams.layer);
+): Layer.Layer<Output> =>
+  Layer.provide(outputState({ machine: true, quiet: options?.quiet === true }), streams.layer);
 
 /**
- * The real human screen (frame plus painter) writing to the recording
+ * Production formatting and delivery through the recording
  * streams, with the output policy the CLI would derive from the streams'
  * terminal facts and the explicitly supplied environment (empty by default).
  */
 export const humanScreenLayer = (
   streams: RecordingStreams,
   options?: { readonly env?: NodeJS.ProcessEnv; readonly quiet?: boolean },
-): Layer.Layer<Screen> => {
-  const policy = resolveCliOutputPolicy({
-    stdoutIsTTY: streams.facts.stdoutIsTTY,
-    stderrIsTTY: streams.facts.stderrIsTTY,
-    env: options?.env ?? {},
-    quiet: options?.quiet === true,
-  });
-  const glyphs = policy.glyphs === "ascii" ? asciiGlyphs : unicodeGlyphs;
-  const frame = Layer.provide(
-    FrameLive({ animate: false, quiet: policy.quiet, colors: policy.stderrColors, glyphs }),
-    streams.layer,
-  );
+): Layer.Layer<Output> => {
   return Layer.provide(
-    ScreenLive({
-      colors: { stdout: policy.stdoutColors, stderr: policy.stderrColors },
-      animate: false,
-      quiet: policy.quiet,
-      glyphs,
-    }),
-    Layer.merge(frame, streams.layer),
+    Layer.unwrap(
+      Effect.map(outputPolicy(options?.env ?? {}), (policy) =>
+        outputState({ ...policy, quiet: options?.quiet === true }),
+      ),
+    ),
+    streams.layer,
   );
 };

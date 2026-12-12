@@ -15,7 +15,6 @@ const refSyncBlocked = operationDoc(blockedSync, {
 });
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-sync--blocked",
   doc: refSyncBlocked,
   // The stress frames add the hundred columns a working terminal actually has.

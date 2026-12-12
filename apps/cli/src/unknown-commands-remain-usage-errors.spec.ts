@@ -39,7 +39,10 @@ describe("Unknown command help", () => {
           expect(withHelp).toEqual(ordinary);
           for (const format of ["text", "json"] as const) {
             expect(classifyError(withHelp, format)).toMatchObject({ exitCode: 2 });
-            expect(classifyError(withHelp, format)).toEqual(classifyError(ordinary, format));
+            const actual = classifyError(withHelp, format);
+            const expected = classifyError(ordinary, format);
+            expect(actual.stderr).toEqual(expected.stderr);
+            expect(actual.stdout).toEqual(expected.stdout);
             expect(classifyError(withHelp, format).stderr?.join("\n")).toContain(
               command.length > 1 ? "axm skills --help" : "axm --help",
             );

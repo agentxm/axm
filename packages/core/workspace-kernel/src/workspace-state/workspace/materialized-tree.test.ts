@@ -34,9 +34,13 @@ it.effect("checks copied file modes at preview and actual directory modes at pub
     const accepted = { treeIntegrity: yield* computeMaterializedTreeIntegrity(installed) };
     yield* verifyPackageRemoval(installed, accepted, { source: incoming });
     const widened = { category: "conflict", reason: expect.stringContaining("widen permissions") };
-    expect(yield* Effect.flip(verifyPackageRemoval(installed, accepted, { staged: incoming }))).toMatchObject(widened);
+    expect(
+      yield* Effect.flip(verifyPackageRemoval(installed, accepted, { staged: incoming })),
+    ).toMatchObject(widened);
     yield* fs.chmod(path.join(incoming, "notes"), 0o644);
-    expect(yield* Effect.flip(verifyPackageRemoval(installed, accepted, { source: incoming }))).toMatchObject(widened);
+    expect(
+      yield* Effect.flip(verifyPackageRemoval(installed, accepted, { source: incoming })),
+    ).toMatchObject(widened);
   }).pipe(Effect.provide(layer)),
 );
 

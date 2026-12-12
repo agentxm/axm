@@ -34,7 +34,6 @@ const refLintManyFindings = lintFrame([
 ]);
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-lint--many-findings",
   doc: refLintManyFindings,
 });

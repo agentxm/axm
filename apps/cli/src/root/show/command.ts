@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import { Argument, CliError, Command, Flag } from "effect/cli";
+import { Param, Argument, CliError, Command, Flag } from "effect/cli";
 import {
   installableExtensionTypes,
   type InstallableExtensionType,
@@ -15,7 +15,7 @@ import {
 import { makeAppError, type AppError } from "../../app-error/index.js";
 import { agentFlag } from "../../cli-flags/agent-flag.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
-import { withParameterDefault, withParameterDescription } from "../../cli-parameters.js";
+
 import { processOutcome, withArgvTracking } from "../../cli-runtime/index.js";
 import { inspectionFailureToAppError } from "../../feature-errors.js";
 import { withLiveOperation } from "../../operation-lifecycle.js";
@@ -55,20 +55,20 @@ export const handleLocalInspection = Effect.fn("Show.handle")(function* (
 
 export const localShowConfig = {
   name: Argument.String("name").pipe(
-    withParameterDescription("Exact local name or identity; repeated operands retain their order"),
+    Param.withDescription("Exact local name or identity; repeated operands retain their order"),
     Argument.atLeast(0),
   ),
   path: Flag.String("path").pipe(
-    withParameterDescription("Inspect this exact local path; repeat to inspect several paths"),
+    Param.withDescription("Inspect this exact local path; repeat to inspect several paths"),
     Flag.atLeast(0),
   ),
   all: Flag.Boolean("all").pipe(
-    withParameterDescription("Inspect the complete local inventory"),
-    withParameterDefault(false),
+    Param.withDescription("Inspect the complete local inventory"),
+    Param.withDefault(false),
   ),
   scope: scopeFlag,
   agent: agentFlag.pipe(
-    withParameterDescription(
+    Param.withDescription(
       "Filter displayed agent outcomes while retaining ownership and retention facts",
     ),
   ),
@@ -112,7 +112,7 @@ export const makeLocalShowCommand = (type?: InstallableExtensionType) => {
     ...(type === undefined
       ? {
           type: Flag.Literals("type", [...installableExtensionTypes]).pipe(
-            withParameterDescription("Restrict local candidates to this extension type"),
+            Param.withDescription("Restrict local candidates to this extension type"),
             Flag.atLeast(0),
           ),
         }

@@ -1,4 +1,6 @@
-import { withParameterDescription } from "../../cli-parameters.js";
+import * as textFormat from "../../screen/paint-text.js";
+import { Param } from "effect/cli";
+
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { Command, Flag } from "effect/cli";
@@ -19,7 +21,7 @@ const config = {
   ...localShowConfig,
   render: Flag.Literals("render", AGENT_IDS).pipe(
     Flag.optional,
-    withParameterDescription(
+    Param.withDescription(
       "Render for one catalog agent, including hosted ones, without writing files",
     ),
   ),
@@ -64,7 +66,7 @@ export const handleSubagentRender = Effect.fn("Subagents.render")(function* (
         ),
         sections: result.artifacts.map((artifact) => ({
           title: artifact.path,
-          children: [{ _tag: "raw", content: artifact.content }],
+          children: [textFormat.raw({ content: artifact.content })],
         })),
       }),
     {

@@ -12,7 +12,6 @@ import { galleryModule } from "./fixture.js";
 const refLintClean = lintFrame([]);
 
 export default galleryModule({
-  _tag: "document",
   name: "ref-lint--clean",
   doc: refLintClean,
 });

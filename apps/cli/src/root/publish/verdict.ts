@@ -72,7 +72,7 @@ const failureVerdict = (failed: number): string =>
 export const publishVerdictOf = (
   result: PublishResult,
   placed: ReadonlyArray<PlacedPublication>,
-  options: { readonly exitCode: number; readonly elapsedMs?: number },
+  options: { readonly exitCode: number; readonly elapsedMs?: number | undefined },
 ): PublishVerdict => {
   const inState = (standing: PublishStanding) =>
     placed.filter((entry) => entry.standing === standing);

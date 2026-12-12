@@ -255,7 +255,7 @@ export interface SetupWorkspaceRequest {
   readonly observedSettings?: { readonly settingsPath: string; readonly exists: false };
 }
 
-interface SetupWorkspaceCandidate {
+type SetupWorkspaceCandidate = {
   readonly _tag: "SetupWorkspace";
   readonly nativeRoot: string;
   readonly nativeRoots: ReadonlyArray<string>;
@@ -265,17 +265,17 @@ interface SetupWorkspaceCandidate {
   /** Where the settings file lives, whether or not it exists yet. */
   readonly settingsPath: string;
   readonly workspaceDir: string;
-}
+};
 
 /**
  * An unattended apply that did not say what it wanted. Reported rather than
  * thrown so the adapter can render the same document shape it renders for
  * every other setup answer.
  */
-interface SetupApprovalRequired {
+type SetupApprovalRequired = {
   readonly _tag: "ApprovalRequired";
   readonly outcome: SetupOutcome;
-}
+};
 
 const APPROVAL_REQUIRED_DETAIL =
   "Explicit approval, scope, and agents are required for unattended setup";

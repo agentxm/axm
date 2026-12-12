@@ -22,7 +22,7 @@ import * as Effect from "effect/Effect";
 
 import { makePublishWorld, requestFor, type PublishWorld } from "../test-helpers.js";
 import { assessPublishSourceState } from "../source-state.js";
-import { prepare } from "./use-case.js";
+import { PublishExtensions } from "../index.js";
 
 const git = (cwd: string, ...args: ReadonlyArray<string>) =>
   execFileSync("git", args, { cwd, env: isolatedGitEnv(process.env), stdio: "pipe" });
@@ -65,7 +65,7 @@ describe("Publish source assessment payload reads", () => {
         Effect.gen(function* () {
           current = (yield* GitDirectoryComparison.pipe(Effect.provide(GitDirectoryComparisonLive)))
             .compare;
-          const prepared = yield* prepare(
+          const prepared = yield* PublishExtensions.prepare(
             requestFor(world, { preview: true, acceptWarnings: true }),
           );
           if (prepared._tag !== "Ready") return yield* Effect.die("Expected a ready preparation");

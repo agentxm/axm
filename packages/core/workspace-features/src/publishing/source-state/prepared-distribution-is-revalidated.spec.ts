@@ -7,7 +7,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 import { applyPlanExecution } from "@agentxm/workspace-kernel/operations";
-import { prepare, previewOrApply } from "../index.js";
+import { PublishExtensions } from "../index.js";
 import {
   makePublishWorld,
   makeRemotePublishWorld,
@@ -63,7 +63,7 @@ describe("prepared distribution freshness", () => {
           yield* world.provide(
             workspaceQuery(
               Effect.gen(function* () {
-                const ready = yield* prepare(requestFor(world, { preview: false }));
+                const ready = yield* PublishExtensions.prepare(requestFor(world, { preview: false }));
                 expect(ready._tag).toBe("Ready");
                 if (ready._tag !== "Ready") throw new Error("Expected a prepared candidate");
                 switch (change) {
@@ -99,7 +99,7 @@ describe("prepared distribution freshness", () => {
                   case "unchanged":
                     break;
                 }
-                const outcome = yield* previewOrApply(
+                const outcome = yield* PublishExtensions.previewOrApply(
                   ready.candidate,
                   applyPlanExecution({
                     approval: "preapproved",
@@ -151,7 +151,7 @@ it.effect(
         yield* world.provide(
           workspaceQuery(
             Effect.gen(function* () {
-              const ready = yield* prepare(requestFor(world, { preview: false }));
+              const ready = yield* PublishExtensions.prepare(requestFor(world, { preview: false }));
               expect(ready._tag).toBe("Ready");
               if (ready._tag !== "Ready") throw new Error("Expected a prepared candidate");
               expect(
@@ -160,7 +160,7 @@ it.effect(
               expect(bytes).toContain(nodePath.join(selected, "local.md"));
               fs.renameSync(selected, selected + "-moved");
               fs.symlinkSync(outside, selected, "dir");
-              const outcome = yield* previewOrApply(
+              const outcome = yield* PublishExtensions.previewOrApply(
                 ready.candidate,
                 applyPlanExecution({
                   approval: "preapproved",

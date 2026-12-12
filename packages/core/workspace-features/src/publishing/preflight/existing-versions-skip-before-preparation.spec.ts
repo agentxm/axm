@@ -11,9 +11,7 @@ import { afterEach } from "vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import type { GitDirectoryComparisonService } from "@agentxm/workspace-kernel/sources";
 
-import { normalizeTypePublishSelection, type PublishRequest } from "../publish/model.js";
-import type { PublishResultItem } from "../publish/result.js";
-import type { PublishableType } from "../publishable-types.js";
+import { normalizeTypePublishSelection, type PublishRequest, type PublishResultItem, type PublishableType } from "../index.js";
 import { SETTINGS_ENTRY_KEYS } from "@agentxm/workspace-kernel/workspace-state";
 import {
   makePublishWorld,
@@ -311,7 +309,7 @@ describe("Versions the Registry already has", () => {
           normalizeTypePublishSelection({ type: type.type, selectors, owners: [], excludes: [] });
         const selections: ReadonlyArray<readonly [string, Partial<PublishRequest>]> = [
           ["root fully qualified name", { selectors: [fqn] }],
-          ["type-specific glob", yield* typeSelection(["r*"])],
+          ["type-specific glob", yield* Effect.fromResult(typeSelection(["r*"]))],
         ];
         for (const [label, selection] of selections) {
           const outcome = yield* world.provide(

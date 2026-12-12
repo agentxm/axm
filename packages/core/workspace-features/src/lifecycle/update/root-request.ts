@@ -12,10 +12,10 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 import * as Option from "effect/Option";
 
-import { OperationRefused, installRefused } from "@agentxm/workspace-kernel/operations";
+import { type OperationRefused, installRefused } from "@agentxm/workspace-kernel/operations";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import type { ExtensionName, Handle } from "@agentxm/extension-model/unstable/extensions";
 import { parseInputPattern } from "@agentxm/extension-model/unstable/sources/parser";
@@ -61,34 +61,34 @@ const rootUpdateRegistryOnlyHowToFix = (source: string): string => {
  * Read one root-update request. Fails with the refusal a person can act on;
  * succeeds with the Registry identity every later step is decided against.
  */
-export const resolveRootUpdateIntent: (
+export const resolveRootUpdateIntent = (
   input: string,
-) => Effect.Effect<RootUpdateIntent, OperationRefused> = Effect.fnUntraced(function* (
-  input: string,
-) {
+): Result.Result<RootUpdateIntent, OperationRefused> => {
   const source = input.trim();
 
   if (!source.startsWith("@")) {
-    return yield* installRefused({
+    return Result.fail(installRefused({
       category: "usage",
       detail: "Root update only accepts registry FQNs",
       suggestions: [{ description: rootUpdateRegistryOnlyHowToFix(source) }],
-    });
+    }));
   }
 
-  const { ref, type } = yield* decodeRootRegistryFqn({
+  const decoded = decodeRootRegistryFqn({
     verb: "update",
     grammar: "@<handle>/<plural-type>/<name>[@<version>]",
     source,
     fqn: source,
   });
+  if (Result.isFailure(decoded)) return Result.fail(decoded.failure);
+  const { ref, type } = decoded.success;
 
-  return {
+  return Result.succeed({
     source,
     type,
     owner: ref.owner,
     name: ref.name,
     versionRange: Option.fromUndefinedOr(ref.versionRange),
     target: `${ref.owner}/${ref.type}/${ref.name}`,
-  } satisfies RootUpdateIntent;
-});
+  });
+};

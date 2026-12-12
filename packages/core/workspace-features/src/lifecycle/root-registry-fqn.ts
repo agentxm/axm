@@ -6,7 +6,7 @@
  * the three verbs read it the same way and refuse it with the same categories.
  */
 
-import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import { installRefused, type OperationRefused } from "@agentxm/workspace-kernel/operations";
@@ -21,7 +21,7 @@ import {
   type RegistrySourceRefParts,
 } from "@agentxm/extension-model/unstable/extensions";
 
-const decodeRegistrySourceRef = Schema.decodeUnknownEffect(RegistrySourceRefSchema);
+const decodeRegistrySourceRef = Schema.decodeUnknownResult(RegistrySourceRefSchema);
 
 const supportedTypes = installableExtensionTypePluralSegments.join(", ");
 
@@ -39,19 +39,18 @@ export interface RootRegistryFqn {
  * and a malformed-FQN refusal; `fqn` is the part to decode, which a verb may
  * have stripped of a constraint it reads on its own.
  */
-export const decodeRootRegistryFqn: (options: {
+export const decodeRootRegistryFqn = ({ verb, grammar, source, fqn }: {
   readonly verb: "install" | "uninstall" | "update";
   readonly grammar: string;
   readonly source: string;
   readonly fqn: string;
-}) => Effect.Effect<RootRegistryFqn, OperationRefused> = Effect.fn("RootRegistryFqn.decode")(
-  function* ({ verb, grammar, source, fqn }) {
+}): Result.Result<RootRegistryFqn, OperationRefused> => {
     const segments = source.split("/");
     const pluralType = segments.length === 3 ? segments[1] : undefined;
     const unsupportedType = `Use ${grammar}. Supported plural types: ${supportedTypes}.`;
 
-    const ref = yield* decodeRegistrySourceRef(fqn).pipe(
-      Effect.mapError((error) =>
+    const decoded = decodeRegistrySourceRef(fqn).pipe(
+      Result.mapError((error) =>
         pluralType !== undefined && !isInstallableExtensionTypePlural(pluralType)
           ? installRefused({
               category: "not_found",
@@ -68,14 +67,15 @@ export const decodeRootRegistryFqn: (options: {
       ),
     );
 
+    if (Result.isFailure(decoded)) return Result.fail(decoded.failure);
+    const ref = decoded.success;
     if (!isInstallableExtensionTypePlural(ref.type)) {
-      return yield* installRefused({
+      return Result.fail(installRefused({
         category: "usage",
         detail: `Root ${verb} does not support that extension type`,
         suggestions: [{ description: unsupportedType }],
-      });
+      }));
     }
 
-    return { ref, type: toInstallableExtensionType(ref.type) };
-  },
-);
+    return Result.succeed({ ref, type: toInstallableExtensionType(ref.type) });
+};

@@ -1,9 +1,7 @@
 import * as path from "node:path";
 import {
-  WorkspaceTransactionScopesLive,
   WorkspaceFileWriteLocksLive,
 } from "@agentxm/workspace-kernel/settlement/live";
-import { WorkspaceBoundaryClaimsTest } from "@agentxm/workspace-kernel/settlement/testing";
 /**
  * @agentxm/workspace-features/configuration deterministic fixtures and ports.
  *
@@ -17,12 +15,10 @@ import { WorkspaceBoundaryClaimsTest } from "@agentxm/workspace-kernel/settlemen
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import {
-  AgentExecutableResolver,
   AgentDetectionRoots,
 } from "@agentxm/workspace-kernel/agent-adapters";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
@@ -34,14 +30,14 @@ import { NoProjectionParticipants } from "@agentxm/workspace-kernel/projection/t
 import { WorkspaceInvariantFactsLive } from "@agentxm/workspace-kernel/projection/live";
 
 import {
-  makeWorkspaceDirectories,
   makeWorkspaceWorld,
   refusingSourceProviders,
   withKindManagers,
 } from "../testing/workspace-world.js";
-import { WorkspaceInitializationInteractionTest } from "./setup/initialization-interaction.js";
-
-export { WorkspaceInitializationInteractionTest };
+import {
+  WorkspaceInitializationInteraction,
+  type WorkspaceInitializationInteractionService,
+} from "./setup/initialization-interaction.js";
 
 export interface ConfigurationFixtureOptions {
   /** Borrow one coordinator for related workspaces; the supplying fixture owns cleanup. */
@@ -66,7 +62,13 @@ export interface ConfigurationFixtureOptions {
 /**
  * A throwaway workspace with every service a configuration use case needs
  * over it, and a pinned user home so a project-scope run can be shown to
- * leave the user scope alone.
+ * leave the user scope alone. File setup can throw on I/O failure. Call
+ * `cleanup` after use to release both directories.
+ *
+ * @example
+ * import { makeConfigurationFixture } from "@agentxm/workspace-features/configuration/testing"
+ * const fixture = makeConfigurationFixture({ settings: { agents: ["codex"] } })
+ * fixture.cleanup()
  */
 export const makeConfigurationFixture = (options: ConfigurationFixtureOptions = {}) => {
   const interaction = ResolvePlanInteractionTest();
@@ -127,97 +129,78 @@ export const makeConfigurationFixture = (options: ConfigurationFixtureOptions = 
 
 export type ConfigurationFixture = ReturnType<typeof makeConfigurationFixture>;
 
-export interface SetupFixtureOptions {
-  /** Borrow one coordinator for related workspaces; the supplying fixture owns cleanup. */
-  readonly boundaryClaimsDirectory?: string | undefined;
-  /** Canned answers for the prompts an interactive setup raises. */
-  readonly selectAgents?: ReadonlyArray<string>;
-  readonly confirmSetupPlan?: boolean;
-  readonly confirmInstructionSync?: boolean;
-  /** Files written into the bare project directory before setup runs. */
-  readonly files?: Readonly<Record<string, string>>;
-  /** Files written into the pinned user home before setup runs. */
-  readonly homeFiles?: Readonly<Record<string, string>>;
-  /** Agent executables the machine reports as present. */
-  readonly installedExecutables?: ReadonlyArray<string>;
-}
-
-/**
- * A bare directory and the services setup needs to turn it into a workspace.
- *
- * Setup builds its own workspace, so this fixture deliberately provides no
- * workspace state: only the platform-adjacent ports it reads — the pinned
- * user home, the executable probe, and a recording
- * initialization-interaction port whose calls are the evidence channel for
- * every claim about what setup asked.
- */
-export const makeSetupFixture = (options: SetupFixtureOptions = {}) => {
-  const directories = makeWorkspaceDirectories({
-    prefix: "axm-setup-",
-    boundaryClaimsDirectory: options.boundaryClaimsDirectory,
-    bare: true,
-    files: options.files,
-    homeFiles: options.homeFiles,
-  });
-  const {
-    root,
-    home,
-    writeFile,
-    writeHomeFile,
-    readFile,
-    exists,
-    snapshot,
-    homeSnapshot,
-    cleanup,
-  } = directories;
-
-  const interaction = WorkspaceInitializationInteractionTest({
-    ...(options.selectAgents === undefined
-      ? {}
-      : { selectAgents: () => Effect.succeed(options.selectAgents ?? []) }),
-    ...(options.confirmSetupPlan === undefined
-      ? {}
-      : { confirmSetupPlan: () => Effect.succeed(options.confirmSetupPlan ?? true) }),
-    ...(options.confirmInstructionSync === undefined
-      ? {}
-      : { confirmInstructionSync: () => Effect.succeed(options.confirmInstructionSync ?? true) }),
-  });
-  const installedExecutables = new Set(options.installedExecutables ?? []);
-  const services = Layer.mergeAll(
-    WorkspaceFileWriteLocksLive,
-    Layer.succeed(AgentDetectionRoots, { home, configHome: path.join(home, ".config") }),
-    WorkspaceTransactionScopesLive.pipe(
-      Layer.provide(WorkspaceBoundaryClaimsTest(directories.boundaryClaimsDirectory)),
-    ),
-    ConfigProvider.layer(ConfigProvider.fromEnv({ env: { AXM_USER_HOME: home, HOME: home } })),
-    Layer.succeed(AgentExecutableResolver, {
-      exists: (name: string) => Effect.succeed(installedExecutables.has(name)),
-    }),
-    interaction.layer,
-  );
-
-  return {
-    boundaryClaimsDirectory: directories.boundaryClaimsDirectory,
-    root,
-    home,
-    writeFile,
-    writeHomeFile,
-    readFile,
-    exists,
-    /** Every file under the bare project directory. */
-    snapshot,
-    /** Every file under the pinned user home. */
-    homeSnapshot,
-    /** What the initialization interaction port was asked. */
-    promptState: () => interaction.state,
-    provide: <A, E, R>(effect: Effect.Effect<A, E, R>) => effect.pipe(Effect.provide(services)),
-    cleanup,
-  };
+type Interaction = WorkspaceInitializationInteractionService;
+type RecordedCalls = {
+  readonly [K in keyof Interaction as `${K}Calls`]: Array<Parameters<Interaction[K]>[0]>;
 };
 
-export type SetupFixture = ReturnType<typeof makeSetupFixture>;
+/** Calls observed by a setup fixture in invocation order for each interaction. */
+export type WorkspaceInitializationInteractionTestState = {
+  readonly [K in keyof RecordedCalls]: Readonly<RecordedCalls[K]>;
+};
 
-// Dependents' inferred types name these, so their declaration emit must be
-// able to; knip skips exports tagged public.
-/** @public */
-export type { WorkspaceInitializationInteractionTestState } from "./setup/initialization-interaction.js";
+/**
+ * Record setup interactions and answer with fixture defaults or supplied
+ * overrides. Overrides retain the service's typed refusal and cancellation
+ * channels. The agent scan is recorded without prompting.
+ *
+ * @example
+ * import { WorkspaceInitializationInteractionTest } from "@agentxm/workspace-features/configuration/testing"
+ * const { layer, state } = WorkspaceInitializationInteractionTest()
+ */
+export const WorkspaceInitializationInteractionTest = (
+  overrides: Partial<Omit<Interaction, "presentAgentScan">> = {},
+): {
+  readonly layer: Layer.Layer<WorkspaceInitializationInteraction>;
+  readonly state: WorkspaceInitializationInteractionTestState;
+} => {
+  const state: RecordedCalls = {
+    selectAgentsCalls: [],
+    confirmInstructionSyncCalls: [],
+    selectInstructionSourceCalls: [],
+    confirmSetupPlanCalls: [],
+    presentAgentScanCalls: [],
+    presentSetupPlanCalls: [],
+  };
+
+  const layer = Layer.succeed(WorkspaceInitializationInteraction, {
+    selectAgents: (options) =>
+      Effect.gen(function* () {
+        state.selectAgentsCalls.push(options);
+        return yield* (
+          overrides.selectAgents?.(options) ??
+          Effect.succeed([...new Set([...options.configuredIds, ...options.suggestedIds])])
+        );
+      }),
+    confirmInstructionSync: (options) =>
+      Effect.gen(function* () {
+        state.confirmInstructionSyncCalls.push(options);
+        return yield* (
+          overrides.confirmInstructionSync?.(options) ?? Effect.succeed(options.enabled)
+        );
+      }),
+    selectInstructionSource: (options) =>
+      Effect.gen(function* () {
+        state.selectInstructionSourceCalls.push(options);
+        return yield* (
+          overrides.selectInstructionSource?.(options) ?? Effect.succeed(options.defaultFileName)
+        );
+      }),
+    confirmSetupPlan: (agentCount) =>
+      Effect.gen(function* () {
+        state.confirmSetupPlanCalls.push(agentCount);
+        return yield* overrides.confirmSetupPlan?.(agentCount) ?? Effect.succeed(true);
+      }),
+    presentAgentScan: (scan) =>
+      Effect.sync(() => {
+        state.presentAgentScanCalls.push(scan);
+      }),
+    presentSetupPlan: (rows) =>
+      Effect.gen(function* () {
+        state.presentSetupPlanCalls.push(rows);
+        if (overrides.presentSetupPlan !== undefined) yield* overrides.presentSetupPlan(rows);
+      }),
+  } satisfies WorkspaceInitializationInteractionService);
+
+  return { layer, state };
+};

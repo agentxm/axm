@@ -56,12 +56,12 @@ const makePerTypePublishCommand = (type: PublishableType) => {
     includeDependencies: boolean,
   ) =>
     Effect.gen(function* () {
-      const selection = yield* normalizeTypePublishSelection({
+      const selection = yield* Effect.fromResult(normalizeTypePublishSelection({
         type,
         selectors: parsed.extensions,
         owners: parsed.owner,
         excludes: parsed.exclude,
-      }).pipe(Effect.mapError(failureToAppError));
+      })).pipe(Effect.mapError(failureToAppError));
       return yield* handleRootPublish({
         ...selection,
         registry: parsed.registry,

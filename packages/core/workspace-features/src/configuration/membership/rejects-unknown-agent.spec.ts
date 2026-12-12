@@ -1,9 +1,9 @@
 import { renderSuggestedAction } from "@agentxm/workspace-kernel/operations";
 import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
-import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 
-import { validateAgentIds } from "./validate-agent-ids.js";
+import { validateAgentId } from "../index.js";
 
 export const specification = defineSpecification({
   requirement: "cli/agents/capabilities/rejects-unknown-agent",
@@ -26,9 +26,8 @@ export const specification = defineSpecification({
 });
 
 describe("Unsupported coding-agent identifiers", () => {
-  it.effect("names the nearest supported identifier for a near miss", () =>
-    Effect.gen(function* () {
-      const failure = yield* validateAgentIds(["claude-cod"]).pipe(Effect.flip);
+  it("names the nearest supported identifier for a near miss", () => {
+      const failure = validateAgentId("claude-cod").pipe(Result.flip, Result.getOrThrow);
 
       expect(failure.category).toBe("validation");
       expect(failure.detail).toContain("claude-cod");
@@ -38,17 +37,14 @@ describe("Unsupported coding-agent identifiers", () => {
           cmd: "axm agents add claude-code",
         }),
       ]);
-    }),
-  );
+  });
 
-  it.effect("points at the supported identifiers when nothing is close", () =>
-    Effect.gen(function* () {
-      const failure = yield* validateAgentIds(["zzzzzzzzzzzzzzzzzzzzzzzzzzzzz"]).pipe(Effect.flip);
+  it("points at the supported identifiers when nothing is close", () => {
+      const failure = validateAgentId("zzzzzzzzzzzzzzzzzzzzzzzzzzzzz").pipe(Result.flip, Result.getOrThrow);
 
       expect(failure.category).toBe("validation");
       expect(failure.suggestions?.map(renderSuggestedAction)).toEqual([
         expect.objectContaining({ cmd: "axm agents list --available" }),
       ]);
-    }),
-  );
+  });
 });

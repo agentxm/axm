@@ -1103,41 +1103,49 @@ export const prepareCandidateForAssessment = Effect.fn("axm.publish.prepareCandi
  * that name", and a fully qualified selector must name the same type the
  * command group addresses.
  */
-const normalizeTypeSelector = (type: PublishableType, selector: string) =>
-  Effect.gen(function* () {
-    if (!selector.startsWith("@")) return `${extensionTypeToPlural[type]}/${selector}`;
-    const parsed = yield* Effect.fromResult(
-      Result.mapError(parseFqn(selector), (cause) =>
-        validation(`Invalid fully qualified name: ${selector}`, { cause }),
-      ),
-    );
-    if (parsed.type !== type) {
-      return yield* Effect.fail(
-        validation(`Expected a ${extensionTypeToPlural[type]} selector, got ${selector}`),
-      );
-    }
-    return selector;
-  });
+const normalizeTypeSelector = (
+  type: PublishableType,
+  selector: string,
+): Result.Result<string, OperationRefused> => {
+  if (!selector.startsWith("@")) return Result.succeed(`${extensionTypeToPlural[type]}/${selector}`);
+  const parsed = parseFqn(selector);
+  if (Result.isFailure(parsed)) {
+    return Result.fail(validation(`Invalid fully qualified name: ${selector}`, { cause: parsed.failure }));
+  }
+  return parsed.success.type === type
+    ? Result.succeed(selector)
+    : Result.fail(validation(`Expected a ${extensionTypeToPlural[type]} selector, got ${selector}`));
+};
 
-/** Narrow a per-type invocation to the root publish selection it means. */
-export const normalizeTypePublishSelection = Effect.fn("Publish.normalizeTypeSelection")(
-  function* (args: {
-    readonly type: PublishableType;
-    readonly selectors: ReadonlyArray<string>;
-    readonly owners: ReadonlyArray<string>;
-    readonly excludes: ReadonlyArray<string>;
-  }) {
-    const selectors = yield* Effect.forEach(args.selectors, (selector) =>
-      normalizeTypeSelector(args.type, selector),
-    );
-    const excludes = yield* Effect.forEach(args.excludes, (selector) =>
-      normalizeTypeSelector(args.type, selector),
-    );
+/**
+ * Qualify selectors and exclusions for one publication type. A malformed
+ * FQN or a reference to a different type refuses the entire selection.
+ * No selectors means every authored package of that type.
+ *
+ * @example
+ * import { normalizeTypePublishSelection } from "@agentxm/workspace-features/publishing"
+ * const selection = normalizeTypePublishSelection({
+ *   type: "skill", selectors: ["review"], owners: [], excludes: []
+ * })
+ */
+export const normalizeTypePublishSelection = (args: {
+  readonly type: PublishableType;
+  readonly selectors: ReadonlyArray<string>;
+  readonly owners: ReadonlyArray<string>;
+  readonly excludes: ReadonlyArray<string>;
+}): Result.Result<
+  Pick<PublishRequest, "selectors" | "owners" | "types" | "excludes">,
+  OperationRefused
+> =>
+  Result.gen(function* () {
+    const selectors: string[] = [];
+    const excludes: string[] = [];
+    for (const item of args.selectors) selectors.push(yield* normalizeTypeSelector(args.type, item));
+    for (const item of args.excludes) excludes.push(yield* normalizeTypeSelector(args.type, item));
     return {
       selectors,
-      owners: [...args.owners],
+      owners: args.owners,
       types: selectors.length === 0 ? [args.type] : [],
       excludes,
     };
-  },
-);
+  });

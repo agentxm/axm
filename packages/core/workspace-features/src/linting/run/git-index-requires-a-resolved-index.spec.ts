@@ -14,7 +14,7 @@ import { afterEach } from "vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { LintStagingFailed } from "./errors.js";
-import { admitLintRequest } from "./lint-workspace.js";
+import { LintWorkspace } from "../index.js";
 import { isolatedGitEnvironment } from "./staged-workspace.js";
 
 export const specification = defineSpecification({
@@ -72,7 +72,7 @@ const admitGitIndex = (args: {
   readonly scope?: "project" | "user";
   readonly fix?: boolean;
 }) =>
-  admitLintRequest({
+  LintWorkspace.admit({
     path: args.path,
     scope: args.scope ?? "project",
     view: "git-index",
@@ -107,7 +107,7 @@ describe("Git-index lint admissibility", () => {
           nodePath.basename(target) === ".git" ? Effect.succeed(false) : hostFs.exists(target),
       };
       const failure = yield* Effect.flip(
-        admitLintRequest({
+        LintWorkspace.admit({
           path: root,
           userHome: root,
           cwd: root,

@@ -289,7 +289,7 @@ const workspaceReachability = (
   return buildPackDependencyReachability({ packs, members });
 };
 
-export const prepare = Effect.fn("PublishExtensions.prepare")(function* (request: PublishRequest) {
+const prepare = Effect.fn("PublishExtensions.prepare")(function* (request: PublishRequest) {
   const registry = yield* observeUnit(
     { id: "registry", label: "publish registry" },
     resolveTargetRegistry(request.registry),
@@ -739,7 +739,7 @@ export const prepare = Effect.fn("PublishExtensions.prepare")(function* (request
  * evidenced results, the recovery selection, the outcome — is built where no
  * further interrupt can land.
  */
-export const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
+const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
   candidateSet: PublishCandidateSet,
   execution: PlanExecution,
 ) {

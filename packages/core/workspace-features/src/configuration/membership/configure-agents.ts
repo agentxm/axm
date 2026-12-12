@@ -92,7 +92,7 @@ import {
 import { workspaceChangeFailedToStepFailure, configurationRefused } from "../errors.js";
 import { agentLifecycle, isRetiredAgent, lifecycleWarning } from "./agent-lifecycle.js";
 import { makeAtomicMembershipSteps } from "./atomic-membership.js";
-import { dedupe, validateAgentIds } from "./validate-agent-ids.js";
+import { validateAgentIds } from "./validate-agent-ids.js";
 
 // -----------------------------------------------------------------------------
 // Shared vocabulary
@@ -222,7 +222,7 @@ const prepareAddConfiguredAgents = (
       });
     }
 
-    const requested = yield* validateAgentIds(request.ids);
+    const requested = yield* Effect.fromResult(validateAgentIds(request.ids));
     const configured = yield* settings.configuredAgents;
     const configuredSet = new Set(configured);
     const detected = request.detected
@@ -233,7 +233,7 @@ const prepareAddConfiguredAgents = (
           ),
         )
       : [];
-    const detectedConfigurable = yield* validateAgentIds(detected);
+    const detectedConfigurable = yield* Effect.fromResult(validateAgentIds(detected));
     const requestedSet = new Set(requested);
     const retiredDetected = detectedConfigurable.flatMap((id) =>
       isRetiredAgent(id) && !requestedSet.has(id)
@@ -248,7 +248,7 @@ const prepareAddConfiguredAgents = (
     const autoDetected = detectedConfigurable.filter(
       (id) => !isRetiredAgent(id) || requestedSet.has(id),
     );
-    const agentIds = dedupe([...requested, ...autoDetected]).filter((id) => !configuredSet.has(id));
+    const agentIds = [...new Set([...requested, ...autoDetected])].filter((id) => !configuredSet.has(id));
 
     if (agentIds.length === 0) {
       return unchanged(
@@ -525,7 +525,7 @@ const prepareRemoveConfiguredAgents = (
     const settings = yield* SettingsReader;
     const desiredState = yield* DesiredStateReader;
     const location = yield* WorkspaceLocation;
-    const agentIds = yield* validateAgentIds(request.ids);
+    const agentIds = yield* Effect.fromResult(validateAgentIds(request.ids));
     const configured = yield* settings.configuredAgents;
     const configuredSet = new Set(configured);
     const missing = agentIds.filter((id) => !configuredSet.has(id));
@@ -563,7 +563,7 @@ const prepareRemoveConfiguredAgents = (
       });
     }
 
-    const departing = new Set(agentIds);
+    const departing = new Set<string>(agentIds);
     const remaining = configured.filter((agentId) => !departing.has(agentId));
     return {
       _tag: "RemoveConfiguredAgents",

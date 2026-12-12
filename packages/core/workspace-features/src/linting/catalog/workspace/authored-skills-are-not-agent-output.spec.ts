@@ -9,7 +9,7 @@ import {
   type CodingAgentRepositoryService,
 } from "@agentxm/workspace-kernel/projection";
 
-import { queryLintWorkspace } from "../../index.js";
+import { LintWorkspace } from "../../index.js";
 import { lintServices, projectSelection } from "../../test-helpers.js";
 import { makeLintWorkspace, isolatedLintRules } from "../../testing.js";
 
@@ -105,7 +105,7 @@ describe("Authored source ownership", () => {
     return Effect.gen(function* () {
       const before = workspace.snapshot();
       for (const strict of [false, true]) {
-        const result = yield* queryLintWorkspace(projectSelection(workspace), { strict });
+        const result = yield* LintWorkspace.query(projectSelection(workspace), { strict });
         expect(result.outcome).toBe("success");
         expect(result.document.findings).toEqual([]);
       }
@@ -147,7 +147,7 @@ describe("Authored source ownership", () => {
       workspace.link(".claude/skills/foreign", "foreign");
       return Effect.gen(function* () {
         const before = workspace.snapshot();
-        const result = yield* queryLintWorkspace(projectSelection(workspace), { strict: true });
+        const result = yield* LintWorkspace.query(projectSelection(workspace), { strict: true });
         expect(result.outcome).toBe("fail");
         expect(result.document.findings.map((finding) => finding.location?.file).sort()).toEqual([
           ".claude/skills/foreign",

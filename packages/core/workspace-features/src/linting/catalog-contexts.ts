@@ -38,7 +38,7 @@ import {
   type SubagentContent,
   type LintRule,
 } from "@agentxm/extension-content/lint";
-import { repositoryWorkspaceRules, workspaceRules } from "./catalog/index.js";
+import { repositoryWorkspaceRules, workspaceRules } from "./catalog/workspace.js";
 import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions/common";
 import type { WorkspaceRuleContext } from "./workspace-context.js";
 

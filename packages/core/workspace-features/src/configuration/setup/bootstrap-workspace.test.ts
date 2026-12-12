@@ -8,14 +8,14 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { afterEach } from "vitest";
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
-import { makeSetupFixture, WorkspaceInitializationInteractionTest } from "../testing.js";
+import { WorkspaceInitializationInteractionTest } from "../testing.js";
 import * as nodeFs from "node:fs";
 import * as nodePath from "node:path";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import { SettingsReader, workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 import { SetupWorkspace } from "./setup-workspace.js";
-import { runSetup, setupWorkspaceTestLayer } from "./test-helpers.js";
+import { makeSetupFixture, runSetup, setupWorkspaceTestLayer } from "./test-helpers.js";
 
 /** A lockfile recording one instruction alias AXM wrote earlier. */
 const LOCK_WITH_ROWS = `version = 1

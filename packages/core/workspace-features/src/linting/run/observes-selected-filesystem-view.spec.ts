@@ -28,12 +28,7 @@ import {
   makeOfficialAxmSkillWorkspace,
   officialAxmSkillPackage,
 } from "../testing.js";
-import {
-  admitLintRequest,
-  lintSelectionRoot,
-  lintSelectionLayer,
-  queryLintWorkspace,
-} from "./lint-workspace.js";
+import { LintWorkspace, lintSelectionRoot, lintSelectionLayer } from "../index.js";
 import { isolatedGitEnvironment } from "./staged-workspace.js";
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 
@@ -84,7 +79,7 @@ const lintView = (
   view: "filesystem" | "git-index",
 ) =>
   Effect.gen(function* () {
-    const selection = yield* admitLintRequest({
+    const selection = yield* LintWorkspace.admit({
       path: workspace.root,
       scope: "project",
       view,
@@ -92,7 +87,7 @@ const lintView = (
       cwd: workspace.root,
       userHome: workspace.root,
     });
-    return yield* queryLintWorkspace(selection, { strict: false }).pipe(
+    return yield* LintWorkspace.query(selection, { strict: false }).pipe(
       Effect.provide(
         lintWorkspaceServices({
           workspaceRoot: lintSelectionRoot(selection),
@@ -150,7 +145,7 @@ describe("Selected lint filesystem view", () => {
         });
         return Effect.gen(function* () {
           const result = yield* Effect.gen(function* () {
-            const selection = yield* admitLintRequest({
+            const selection = yield* LintWorkspace.admit({
               path: workspace.root,
               cwd: workspace.root,
               userHome: workspace.root,
@@ -175,7 +170,7 @@ describe("Selected lint filesystem view", () => {
                 expect(read.failure.reason._tag).toBe("PermissionDenied");
               }
             }
-            return yield* queryLintWorkspace(selection, { strict: false }).pipe(
+            return yield* LintWorkspace.query(selection, { strict: false }).pipe(
               Effect.provide(
                 lintWorkspaceServices({
                   workspaceRoot: lintSelectionRoot(selection),
@@ -212,7 +207,7 @@ describe("Selected lint filesystem view", () => {
       const userSettings = nodePath.join(home, ".axm", "workspace", "axm.json");
       yield* hostFs.makeDirectory(nodePath.dirname(userSettings), { recursive: true });
       yield* hostFs.writeFileString(userSettings, "malformed live user settings");
-      const selection = yield* admitLintRequest({
+      const selection = yield* LintWorkspace.admit({
         path: workspace.root,
         cwd: workspace.root,
         userHome: home,
@@ -244,7 +239,7 @@ describe("Selected lint filesystem view", () => {
         expect((yield* WorkspaceLocation).nativeDirectoryInputs.skillsDirectoryOverrides).toEqual({
           "claude-code": nodePath.join(selection.workspaceRoot, "selected-skills"),
         });
-        const result = yield* queryLintWorkspace(selection, { strict: false });
+        const result = yield* LintWorkspace.query(selection, { strict: false });
         expect(result.document.input).toEqual(selection.input);
       }).pipe(
         Effect.provide(
@@ -285,7 +280,7 @@ describe("Selected lint filesystem view", () => {
     initializeGit(workspace.root);
     git(workspace.root, ["add", "."]);
     return Effect.gen(function* () {
-      const selection = yield* admitLintRequest({
+      const selection = yield* LintWorkspace.admit({
         path: workspace.root,
         cwd: workspace.root,
         userHome: workspace.root,
@@ -315,7 +310,7 @@ describe("Selected lint filesystem view", () => {
               })
             : captured.readFile(target),
       });
-      const result = yield* queryLintWorkspace(selection, { strict: false }).pipe(
+      const result = yield* LintWorkspace.query(selection, { strict: false }).pipe(
         Effect.provide(
           lintWorkspaceServices({
             workspaceRoot: lintSelectionRoot(selection),
@@ -357,7 +352,7 @@ describe("Selected lint filesystem view", () => {
           view: "git-index" as const,
           fix: false,
         };
-        const first = yield* admitLintRequest(request);
+        const first = yield* LintWorkspace.admit(request);
         const firstView = yield* FileSystem.FileSystem.pipe(
           Effect.provide(lintSelectionLayer(first)),
         );
@@ -369,7 +364,7 @@ describe("Selected lint filesystem view", () => {
         expect(yield* firstView.readFileString(nodePath.join(first.workspaceRoot, "alias"))).toBe(
           "first staged bytes",
         );
-        const firstResult = yield* queryLintWorkspace(first, { strict: false }).pipe(
+        const firstResult = yield* LintWorkspace.query(first, { strict: false }).pipe(
           Effect.provide(
             lintWorkspaceServices({
               workspaceRoot: lintSelectionRoot(first),
@@ -379,7 +374,7 @@ describe("Selected lint filesystem view", () => {
           ),
         );
         expect(firstResult.document.input).toEqual(first.input);
-        const second = yield* admitLintRequest(request);
+        const second = yield* LintWorkspace.admit(request);
         const secondView = yield* FileSystem.FileSystem.pipe(
           Effect.provide(lintSelectionLayer(second)),
         );

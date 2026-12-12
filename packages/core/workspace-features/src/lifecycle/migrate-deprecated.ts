@@ -88,7 +88,7 @@ const review = Effect.fn("MigrateDeprecated.review")(function* (notices: Readonl
 }, prepareWorkspaceRead("observations"));
 
 const inspect = Effect.fn("MigrateDeprecated.inspect")(function* (fqn: string) {
-  const source = yield* resolveRootUninstallIntent(fqn);
+  const source = yield* Effect.fromResult(resolveRootUninstallIntent(fqn));
   const desired = yield* DesiredStateReader;
   const node = (yield* desired.graph()).nodes.find(
     (entry) => entry.type === source.type && entry.name === source.name,

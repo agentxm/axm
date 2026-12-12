@@ -9,19 +9,15 @@
  * @experimental This API is unstable and may change without notice.
  */
 
+import * as Schema from "effect/Schema";
 import {
   AGENTS_BY_ID,
   type AgentLifecycle,
 } from "@agentxm/extension-model/unstable/agent-capabilities";
-import {
-  AGENT_IDS,
-  type AgentId,
-} from "@agentxm/extension-model/unstable/agent-capabilities/identity";
-
-const catalogAgentIds = new Set<string>(AGENT_IDS);
+import { AgentIdSchema } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 
 /** Narrows a raw id to a catalog agent id. */
-export const isCatalogAgentId = (id: string): id is AgentId => catalogAgentIds.has(id);
+export const isCatalogAgentId = Schema.is(AgentIdSchema);
 
 const ACTIVE: AgentLifecycle = { state: "active" };
 

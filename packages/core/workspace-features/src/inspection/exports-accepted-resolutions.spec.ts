@@ -11,7 +11,7 @@ import {
   SkillLockEntrySchema,
   type Lockfile,
 } from "@agentxm/workspace-kernel/workspace-state";
-import { exportAcceptedResolutions } from "./index.js";
+import { exportAcceptedResolutions } from "./lock-export.js";
 
 export const specification = defineSpecification({
   requirement: "workspace/lock/export-accepted-resolutions",

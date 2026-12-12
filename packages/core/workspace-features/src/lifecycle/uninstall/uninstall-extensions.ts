@@ -250,7 +250,7 @@ const settleUninstallExtensions: <Execution>(
         Effect.map(({ selector, subject }) => ({ type, selector, subject })),
       ),
     onNone: () =>
-      resolveRootUninstallIntent(request.selector).pipe(
+      Effect.fromResult(resolveRootUninstallIntent(request.selector)).pipe(
         Effect.map((intent) => ({
           type: intent.type,
           selector: intent.name,

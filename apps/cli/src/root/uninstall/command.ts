@@ -28,7 +28,7 @@ export const uninstallCommand = Command.make(
   "uninstall",
   uninstallConfig,
   ({ source, scope, preview, discardModified }) =>
-    resolveRootUninstallIntent(source).pipe(
+    Effect.fromResult(resolveRootUninstallIntent(source)).pipe(
       Effect.mapError(failureToAppError),
       Effect.flatMap(() => handleUninstall({ source, preview }).pipe(withWorkspace(scope))),
       withProjectionOutputPosture({ discardModified }),

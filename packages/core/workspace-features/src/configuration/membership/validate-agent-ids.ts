@@ -16,20 +16,16 @@ import {
   type OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
 
-import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 import { HOSTED_AGENTS_BY_ID } from "@agentxm/extension-model/unstable/agent-capabilities";
 import {
-  HOSTED_AGENT_IDS,
-  type HostedAgentId,
+  type ConfigurableAgentId,
+  isConfigurableAgentId,
   CONFIGURABLE_AGENT_IDS,
 } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 
 import { configurationRefused } from "../errors.js";
-
-const configurableAgentIds = new Set<string>(CONFIGURABLE_AGENT_IDS);
-const hostedAgentIds = new Set<string>(HOSTED_AGENT_IDS);
-
-const isHostedAgentId = (id: string): id is HostedAgentId => hostedAgentIds.has(id);
+import { isCatalogAgentId } from "./agent-lifecycle.js";
 
 const numberAt = (values: ReadonlyArray<number>, index: number): number => values[index] ?? 0;
 
@@ -66,53 +62,65 @@ const nearestAgentId = (input: string): string | undefined => {
   return best.distance <= Math.max(3, Math.floor(input.length / 2)) ? best.id : undefined;
 };
 
-export const dedupe = (values: ReadonlyArray<string>): ReadonlyArray<string> =>
-  Array.from(new Set(values));
+/**
+ * Narrow a requested ID to the locally configurable catalog. Hosted agents
+ * get vendor instructions and unknown IDs get a correction or a list command.
+ *
+ * @example
+ * import { validateAgentId } from "@agentxm/workspace-features/configuration"
+ * const selected = validateAgentId("claude-code")
+ */
+export const validateAgentId = (
+  id: string,
+): Result.Result<ConfigurableAgentId, OperationRefused> => {
+  if (isCatalogAgentId(id)) {
+    if (isConfigurableAgentId(id)) return Result.succeed(id);
+    const agent = HOSTED_AGENTS_BY_ID[id];
+    return Result.fail(configurationRefused({
+      category: "validation",
+      detail: `${agent.name} is a hosted agent and cannot be added to local workspace configuration. ${agent.installTarget.instructions}`,
+      suggestions: [
+        {
+          description: `Open the ${agent.name} skill installation guide.`,
+          url: agent.installTarget.docs,
+        },
+      ],
+    }));
+  }
 
+  const nearest = nearestAgentId(id);
+  return Result.fail(configurationRefused({
+    category: "validation",
+    detail: `Unknown agent ID: ${id}`,
+    suggestions: [
+      nearest === undefined
+        ? {
+            description: "Inspect supported agent IDs.",
+            invocation: {
+              command: ["agents", "list"],
+              arguments: [recoverySwitch("--available", true)],
+            },
+          }
+        : {
+            description: `Did you mean "${nearest}"?`,
+            invocation: {
+              command: ["agents", "add"],
+              arguments: [recoveryPositional(publicRecoveryValue(nearest))],
+            },
+          },
+    ],
+  }));
+};
+
+/** Keep the original order and stop at the first invalid ID. */
 export const validateAgentIds = (
   ids: ReadonlyArray<string>,
-): Effect.Effect<ReadonlyArray<string>, OperationRefused> =>
-  Effect.gen(function* () {
-    for (const id of ids) {
-      if (isHostedAgentId(id)) {
-        const agent = HOSTED_AGENTS_BY_ID[id];
-        return yield* configurationRefused({
-          category: "validation",
-          detail: `${agent.name} is a hosted agent and cannot be added to local workspace configuration. ${agent.installTarget.instructions}`,
-          suggestions: [
-            {
-              description: `Open the ${agent.name} skill installation guide.`,
-              url: agent.installTarget.docs,
-            },
-          ],
-        });
-      }
-
-      if (!configurableAgentIds.has(id)) {
-        const nearest = nearestAgentId(id);
-        return yield* configurationRefused({
-          category: "validation",
-          detail: `Unknown agent ID: ${id}`,
-          suggestions: [
-            nearest === undefined
-              ? {
-                  description: "Inspect supported agent IDs.",
-                  invocation: {
-                    command: ["agents", "list"],
-                    arguments: [recoverySwitch("--available", true)],
-                  },
-                }
-              : {
-                  description: `Did you mean "${nearest}"?`,
-                  invocation: {
-                    command: ["agents", "add"],
-                    arguments: [recoveryPositional(publicRecoveryValue(nearest))],
-                  },
-                },
-          ],
-        });
-      }
-    }
-
-    return dedupe(ids);
-  });
+): Result.Result<ReadonlyArray<ConfigurableAgentId>, OperationRefused> => {
+  const agents = new Set<ConfigurableAgentId>();
+  for (const id of ids) {
+    const decoded = validateAgentId(id);
+    if (Result.isFailure(decoded)) return Result.fail(decoded.failure);
+    agents.add(decoded.success);
+  }
+  return Result.succeed([...agents]);
+};

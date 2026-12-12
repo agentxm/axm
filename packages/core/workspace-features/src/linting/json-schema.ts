@@ -1,21 +1,6 @@
-/**
- * The `axm lint --json` document, as a schema.
- *
- * The shape used to exist only as a hand-written interface in `cli.ts` while
- * the CLI emitted it through `Schema.Any` — so nothing checked that what the
- * runner built and what the renderer promised were the same document, and
- * `--json` consumers had no schema to generate against.
- *
- * `LintJsonDocument` and `LintJsonFinding` are now derived from these schemas,
- * so the emitted document and its contract cannot drift.
- *
- * @experimental This API is unstable and may change without notice.
- * @packageDocumentation
- */
-
+/** Workspace lint results embed the shared extension-content finding schema. */
 import * as Schema from "effect/Schema";
 import { LintJsonFindingSchema } from "@agentxm/extension-content/lint";
-export { LintJsonFindingSchema } from "@agentxm/extension-content/lint";
 import { AxmSkillCompatibilityReportSchema } from "@agentxm/cli-maintenance/official-skill/domain";
 
 const LintJsonSummarySchema = Schema.Struct({
@@ -79,13 +64,6 @@ export const LintJsonDocumentSchema = Schema.Struct({
   title: "Lint Document",
   description: "Machine-readable result of an `axm lint` run.",
 });
-
-/**
- * One finding as emitted under `--json`.
- *
- * @experimental This API is unstable and may change without notice.
- */
-export type LintJsonFinding = typeof LintJsonFindingSchema.Type;
 
 /**
  * The `--json` document.

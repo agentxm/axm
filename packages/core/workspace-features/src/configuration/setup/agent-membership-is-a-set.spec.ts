@@ -6,8 +6,7 @@ import { afterEach } from "vitest";
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { makeSetupFixture, type SetupFixture } from "../testing.js";
-import { runSetup } from "./test-helpers.js";
+import { makeSetupFixture, runSetup, type SetupFixture } from "./test-helpers.js";
 
 export const specification = defineSpecification({
   requirement: "cli/setup/agent-membership-is-a-set",

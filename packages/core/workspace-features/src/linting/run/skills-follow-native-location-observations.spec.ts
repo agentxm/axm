@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { queryLintWorkspace } from "../index.js";
+import { LintWorkspace } from "../index.js";
 import { lintServices, projectSelection } from "../test-helpers.js";
 import { isolatedLintRules, makeLintWorkspace } from "../testing.js";
 
@@ -57,7 +57,7 @@ describe("Skill lint uses native ownership and location obligations", () => {
     const fixture = workspace([]);
     const before = fixture.snapshot();
     return Effect.gen(function* () {
-      const result = yield* queryLintWorkspace(projectSelection(fixture), { strict: false });
+      const result = yield* LintWorkspace.query(projectSelection(fixture), { strict: false });
       expect(result.outcome).toBe("fail");
       expect(result.document.findings).toHaveLength(1);
       expect(result.document.findings[0]?.observed).toMatch(/shared Skill policy/u);
@@ -70,7 +70,7 @@ describe("Skill lint uses native ownership and location obligations", () => {
     fixture.link(".agents/skills/review", "skills/review/src");
     fixture.link(".claude/skills/review", "skills/review/src");
     return Effect.gen(function* () {
-      const result = yield* queryLintWorkspace(projectSelection(fixture), { strict: false });
+      const result = yield* LintWorkspace.query(projectSelection(fixture), { strict: false });
       expect(result.outcome).toBe("fail");
       expect(result.document.findings).toHaveLength(1);
       expect(result.document.findings[0]?.observed).toMatch(/missing.*cursor/u);
@@ -83,7 +83,7 @@ describe("Skill lint uses native ownership and location obligations", () => {
     fixture.link(".claude/skills", ".agents/skills");
     const before = fixture.snapshot();
     return Effect.gen(function* () {
-      const result = yield* queryLintWorkspace(projectSelection(fixture), { strict: false });
+      const result = yield* LintWorkspace.query(projectSelection(fixture), { strict: false });
       expect(result.document.findings).toEqual([]);
       expect(fixture.snapshot()).toEqual(before);
     }).pipe(Effect.provide(lintServices(fixture)));
@@ -98,7 +98,7 @@ describe("Skill lint uses native ownership and location obligations", () => {
         else fixture.writeFile(".claude/skills/review/SKILL.md", "# Foreign review\n");
         const before = fixture.snapshot();
         return Effect.gen(function* () {
-          const result = yield* queryLintWorkspace(projectSelection(fixture), { strict: false });
+          const result = yield* LintWorkspace.query(projectSelection(fixture), { strict: false });
           expect(result.document.findings).toHaveLength(owned ? 1 : 0);
           if (owned) expect(result.document.findings[0]?.observed).toMatch(/disabled.*owned/u);
           expect(fixture.snapshot()).toEqual(before);

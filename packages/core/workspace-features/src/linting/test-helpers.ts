@@ -23,8 +23,8 @@ import { RegistryClientFactory } from "@agentxm/registry-client";
 import { NoProjectionParticipants } from "@agentxm/workspace-kernel/projection/testing";
 
 import type { LintWorkspaceFixture } from "./testing.js";
-import { fixLintWorkspace, queryLintWorkspace } from "./run/lint-workspace.js";
-import type { LintJsonFinding } from "./json-schema.js";
+import { LintWorkspace } from "./index.js";
+import type { LintJsonFinding } from "@agentxm/extension-content/lint";
 
 /** Keep Registry assessment offline for fixtures that exercise local lint facts. */
 export const OfflineHttpClient: Layer.Layer<HttpClient.HttpClient> = Layer.succeed(
@@ -82,7 +82,7 @@ export const projectSelection = (fixture: LintWorkspaceFixture, fix = false) => 
 export const lintProject = (
   fixture: LintWorkspaceFixture,
   options: { readonly strict?: boolean } = {},
-) => queryLintWorkspace(projectSelection(fixture), { strict: options.strict ?? false });
+) => LintWorkspace.query(projectSelection(fixture), { strict: options.strict ?? false });
 
 /** Report the facts of a project whose user scope lives at a separate `userHome`. */
 export const lintProjectWithHome = (
@@ -90,7 +90,7 @@ export const lintProjectWithHome = (
   userHome: string,
   options: { readonly strict?: boolean } = {},
 ) =>
-  queryLintWorkspace(
+  LintWorkspace.query(
     { ...projectSelection(fixture), userHome },
     { strict: options.strict ?? false },
   );
@@ -99,7 +99,7 @@ export const lintProjectWithHome = (
 export const fixProject = (
   fixture: LintWorkspaceFixture,
   options: { readonly strict?: boolean } = {},
-) => fixLintWorkspace(projectSelection(fixture, true), { strict: options.strict ?? false });
+) => LintWorkspace.fix(projectSelection(fixture, true), { strict: options.strict ?? false });
 
 /** A finding reduced to the pair a decision table names it by. */
 export const ruleSeverityRows = (

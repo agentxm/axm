@@ -4,7 +4,7 @@ import { afterEach } from "vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { normalizeTypePublishSelection, type PublishRequest } from "../publish/model.js";
+import { normalizeTypePublishSelection, type PublishRequest, type PublishableType } from "../index.js";
 import { SETTINGS_ENTRY_KEYS } from "@agentxm/workspace-kernel/workspace-state";
 import {
   makePublishWorld,
@@ -13,7 +13,6 @@ import {
   runPublish,
   type PublishWorld,
 } from "../test-helpers.js";
-import type { PublishableType } from "../publishable-types.js";
 
 export const specification = defineSpecification({
   requirement: "cli/publication-selects-matching-authored-extensions",
@@ -277,12 +276,12 @@ describe("Type-specific publication selection", () => {
         worlds.push(world);
         for (const name of ["review", "redwood", "unrelated"]) world.write(type.type, { name });
 
-        const selection = yield* normalizeTypePublishSelection({
+        const selection = yield* Effect.fromResult(normalizeTypePublishSelection({
           type: type.type,
           selectors: scenario.selectors,
           owners: scenario.owners,
           excludes: scenario.excludes,
-        });
+        }));
         const outcome = yield* world.provide(
           runPublish(requestFor(world, { preview: false, ...selection })),
         );
@@ -302,15 +301,13 @@ describe("Type-specific publication selection", () => {
     );
   }
 
-  it.effect(`${type.route} publish never widens to a foreign-type fully qualified selector`, () =>
-    Effect.gen(function* () {
-      const result = yield* normalizeTypePublishSelection({
+  it(`${type.route} publish never widens to a foreign-type fully qualified selector`, () => {
+      const result = normalizeTypePublishSelection({
         type: type.type,
         selectors: ["@acme/rules/review"],
         owners: [],
         excludes: [],
-      }).pipe(Effect.result);
+      });
       expect(result._tag).toBe("Failure");
-    }),
-  );
+  });
 });

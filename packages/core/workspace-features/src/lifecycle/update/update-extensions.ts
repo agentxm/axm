@@ -589,7 +589,7 @@ const heldCandidate = Effect.fnUntraced(function* (args: {
 
 /** Settle a request that names one extension by its Registry identity. */
 const prepareTargeted = Effect.fnUntraced(function* (request: TargetedUpdateRequest) {
-  const intent = yield* resolveRootUpdateIntent(request.source);
+  const intent = yield* Effect.fromResult(resolveRootUpdateIntent(request.source));
 
   let targetedContext: TargetedUpdateContext | undefined;
   if (intent.type === "pack") {

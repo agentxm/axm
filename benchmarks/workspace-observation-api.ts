@@ -170,14 +170,6 @@ const kindOperations: ReadonlyArray<Allocation> = [
 
 const allocations = [
   ...kindOperations,
-  allocation("lifecycle", "resolveRootActivationIntent", [""], ["enable", "disable"], [composite]),
-  allocation(
-    "lifecycle",
-    "resolveRootUninstallIntent",
-    [""],
-    ["uninstall", "migrate"],
-    [composite],
-  ),
   ...(
     [
       ["EnableExtension", "enable"],
@@ -249,20 +241,7 @@ const allocations = [
       "Constructs a yieldable failure from supplied values",
     ),
   ),
-  ...["prepare", "previewOrApply"].map((name) =>
-    allocation(
-      "publishing",
-      name,
-      [""],
-      all("publish"),
-      ["publish-payload-and-authorization"],
-      "Direct alias of the publication operation",
-    ),
-  ),
   allocation("publishing", "PublishExtensions", pair, all("publish"), [
-    "publish-payload-and-authorization",
-  ]),
-  allocation("publishing", "normalizeTypePublishSelection", [""], typed("publish"), [
     "publish-payload-and-authorization",
   ]),
   allocation(
@@ -334,27 +313,11 @@ const allocations = [
   ),
   allocation(
     "configuration",
-    "prepareSetupWorkspace",
-    [""],
-    ["setup"],
-    [setup],
-    "Direct alias of setup preparation",
-  ),
-  allocation(
-    "configuration",
     "configurationRefused",
     [""],
     ["setup", "hooks configure"],
     [setup, writes],
     "Constructs a yieldable failure from supplied values",
-  ),
-  allocation(
-    "configuration",
-    "validateAgentIds",
-    [""],
-    ["agents capabilities"],
-    [],
-    "Agent catalog admission without workspace state",
   ),
   allocation(
     "configuration",
@@ -418,26 +381,10 @@ const allocations = [
   allocation("inspection", "RenderSubagent", ["query"], ["subagents show"], [inspected]),
   allocation("inspection", "LocalInspection", ["query"], all("show"), [inspected]),
   allocation("inspection", "checkLocal", [""], all("check"), [inspected, "projection-invariants"]),
-  allocation(
-    "inspection",
-    "parseCheckSelection",
-    [""],
-    ["check"],
-    [inspected],
-    "Check selection admission",
-  ),
   allocation("inspection", "ViewExtension", ["read"], ["view"], ["published-view"]),
   allocation("inspection", "resolveViewRegistry", [""], ["view", "verify"], ["published-view"]),
   allocation("inspection", "resolveViewHandle", [""], ["view"], ["published-view"]),
   allocation("inspection", "ExportLock", ["query"], ["lock export"], ["persisted-lock-export"]),
-  allocation(
-    "inspection",
-    "exportAcceptedResolutions",
-    [""],
-    ["lock export"],
-    ["persisted-lock-export"],
-    "Projection of the supplied persisted document",
-  ),
   allocation("linting", "lintSelectedSubjects", [""], all("check"), ["projection-invariants"]),
   allocation(
     "linting",
@@ -446,7 +393,6 @@ const allocations = [
     ["lint"],
     ["staged-local-lint", writes],
   ),
-  allocation("linting", "queryLintWorkspace", [""], ["lint"], ["staged-local-lint"]),
   allocation("discovery", "DiscoverExtensions", ["query"], ["discover"], ["source-selection"]),
   allocation(
     "sync",

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
@@ -24,29 +23,24 @@ export const specification = defineSpecification({
 });
 
 describe("Selected local assessments", () => {
-  it.effect("requests all four categories only when the selection is omitted", () =>
-    Effect.gen(function* () {
-      expect(yield* parseCheckSelection(undefined)).toEqual([
+  it("requests all four categories only when the selection is omitted", () => {
+      expect(Result.getOrThrow(parseCheckSelection(undefined))).toEqual([
         "compatibility",
         "ownership",
         "lint",
         "convergence",
       ]);
-      expect(yield* parseCheckSelection("lint")).toEqual(["lint"]);
-    }),
-  );
+      expect(Result.getOrThrow(parseCheckSelection("lint"))).toEqual(["lint"]);
+  });
 
-  it.effect("preserves selected order while sharing duplicate assessments", () =>
-    Effect.gen(function* () {
-      expect(yield* parseCheckSelection("convergence, ownership,convergence")).toEqual([
+  it("preserves selected order while sharing duplicate assessments", () => {
+      expect(Result.getOrThrow(parseCheckSelection("convergence, ownership,convergence"))).toEqual([
         "convergence",
         "ownership",
       ]);
-    }),
-  );
+  });
 
-  it.effect("rejects invalid subsets rather than silently running a different check", () =>
-    Effect.gen(function* () {
+  it("rejects invalid subsets rather than silently running a different check", () => {
       for (const input of [
         "",
         " ",
@@ -57,12 +51,11 @@ describe("Selected local assessments", () => {
         "health",
         "lint,health",
       ]) {
-        const result = yield* Effect.result(parseCheckSelection(input));
+        const result = parseCheckSelection(input);
         expect(Result.isFailure(result), input).toBe(true);
         if (Result.isFailure(result)) {
           expect(result.failure._tag).toBe("InvalidCheckSelection");
         }
       }
-    }),
-  );
+  });
 });

@@ -11,7 +11,7 @@ import { RegistryClientFactory } from "@agentxm/registry-client";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { makeAxmSkillCompatibilityPolicyLayer } from "@agentxm/cli-maintenance/official-skill/composition";
 import { applyInstall, installRequest, makeInstallWorld } from "../../../testing/install-world.js";
-import { queryLintWorkspace } from "../../run/lint-workspace.js";
+import { LintWorkspace } from "../../index.js";
 
 export const specification = defineSpecification({
   requirement: "cli/lint/local-inspection-requires-no-registry",
@@ -77,7 +77,7 @@ describe("Local lint with Registry-installed extensions", () => {
             }
             const before = world.workspace.snapshot();
             for (const strict of [false, true]) {
-              const result = yield* queryLintWorkspace(
+              const result = yield* LintWorkspace.query(
                 {
                   workspaceRoot: world.workspace.root,
                   userHome: world.workspace.root,

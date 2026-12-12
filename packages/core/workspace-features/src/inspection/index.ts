@@ -57,7 +57,7 @@ export {
   ExtensionInventoryDocumentSchema,
   type ExtensionInventoryDocument,
 } from "./inventory-document.js";
-export { ExportLock, exportAcceptedResolutions } from "./lock-export.js";
+export { ExportLock } from "./lock-export.js";
 export { LocalInspection } from "./show/local-inspection.js";
 export {
   checkLocal,
@@ -74,6 +74,3 @@ export {
   type LocalInspectionRequest,
 } from "./show/local-inspection-selection.js";
 export { parseCheckSelection, type LocalCheckRequest } from "./check/check-selection.js";
-export { decideCheckVerdict, type CheckAssessment } from "./check/check-assessment.js";
-export { expandCheckScope, type CheckSubject } from "./check/check-scope.js";
-export { assessCheckOwnership } from "./check/ownership-assessment.js";

@@ -4,20 +4,20 @@ import {
   installRefused,
   type OperationRefused,
 } from "@agentxm/workspace-kernel/operations";
-import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 import * as Option from "effect/Option";
 
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
-import { splitExtensionReference } from "@agentxm/extension-model/unstable/extensions";
+import { splitExtensionReference, type ExtensionName, type Handle } from "@agentxm/extension-model/unstable/extensions";
 import { parseInputPattern } from "@agentxm/extension-model/unstable/sources/parser";
 
 import { decodeRootRegistryFqn } from "../root-registry-fqn.js";
 
 export interface RootUninstallIntent {
   readonly source: string;
-  readonly owner: string;
+  readonly owner: Handle;
   readonly type: InstallableExtensionType;
-  readonly name: string;
+  readonly name: ExtensionName;
 }
 
 const rootUninstallFqnGrammar = "@<handle>/<plural-type>/<name>";
@@ -51,33 +51,38 @@ const rootUninstallRegistryOnlyHowToFix = (source: string): string => {
 /**
  * Root uninstall accepts only a registry FQN: it is the one form that names
  * the extension type without guessing, and every other spelling has a
- * per-type command that already knows the type.
+ * per-type command that already knows the type. Malformed, unsupported
+ * or versioned identities carry an operation refusal with recovery guidance.
+ *
+ * @example
+ * import { resolveRootUninstallIntent } from "@agentxm/workspace-features/lifecycle"
+ * const target = resolveRootUninstallIntent("@acme/skills/review")
  */
-export const resolveRootUninstallIntent: (
+export const resolveRootUninstallIntent = (
   input: string,
-) => Effect.Effect<RootUninstallIntent, OperationRefused> = Effect.fnUntraced(function* (
-  input: string,
-) {
+): Result.Result<RootUninstallIntent, OperationRefused> => {
   const source = input.trim();
 
   if (!source.startsWith("@")) {
-    return yield* installRefused({
+    return Result.fail(installRefused({
       category: "usage",
       detail: "Root uninstall only accepts registry FQNs",
       suggestions: [{ description: rootUninstallRegistryOnlyHowToFix(source) }],
-    });
+    }));
   }
 
   const reference = splitExtensionReference(source);
-  const { ref, type } = yield* decodeRootRegistryFqn({
+  const decoded = decodeRootRegistryFqn({
     verb: "uninstall",
     grammar: rootUninstallFqnGrammar,
     source,
     fqn: reference.name,
   });
+  if (Result.isFailure(decoded)) return Result.fail(decoded.failure);
+  const { ref, type } = decoded.success;
 
   if (reference.constraint !== undefined) {
-    return yield* installRefused({
+    return Result.fail(installRefused({
       category: "usage",
       detail: "Uninstall requires an unversioned extension FQN",
       recover: `Use ${rootUninstallFqnGrammar}; uninstall removes the configured extension`,
@@ -90,13 +95,13 @@ export const resolveRootUninstallIntent: (
           },
         },
       ],
-    });
+    }));
   }
 
-  return {
+  return Result.succeed({
     source,
     owner: ref.owner,
     type,
     name: ref.name,
-  } satisfies RootUninstallIntent;
-});
+  });
+};

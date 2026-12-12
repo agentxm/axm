@@ -11,8 +11,7 @@ import { LOCKFILE_VERSION } from "@agentxm/workspace-kernel/workspace-state";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { ProjectionOutputPosture } from "@agentxm/workspace-kernel/projection";
 
-import { makeSetupFixture } from "../testing.js";
-import { runSetup } from "./test-helpers.js";
+import { makeSetupFixture, runSetup } from "./test-helpers.js";
 
 export const specification = defineSpecification({
   requirement: "cli/setup/rerun-preserves-existing-configuration",

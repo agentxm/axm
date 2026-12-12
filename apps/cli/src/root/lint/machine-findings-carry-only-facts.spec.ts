@@ -8,7 +8,7 @@ import { RegistryTransportTest } from "@agentxm/registry-client/testing";
 import { afterEach } from "vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { LintJsonFindingSchema } from "@agentxm/workspace-features/linting";
+import { LintJsonFindingSchema } from "@agentxm/extension-content/lint";
 import {
   CLAUDE_CODE_SKILLS_DIR,
   makeOfficialAxmSkillWorkspace,

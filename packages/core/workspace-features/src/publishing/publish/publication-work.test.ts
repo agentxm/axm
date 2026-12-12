@@ -7,7 +7,7 @@ import * as FileSystem from "effect/FileSystem";
 import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 import { applyPlanExecution } from "@agentxm/workspace-kernel/operations";
 import { makePublishWorld, requestFor } from "../test-helpers.js";
-import { prepare, previewOrApply } from "./use-case.js";
+import { PublishExtensions } from "../index.js";
 
 for (const source of ["declared", "directory"] as const) {
   it.effect(
@@ -47,7 +47,7 @@ for (const source of ["declared", "directory"] as const) {
                   "previous",
                 );
                 fs.writeFileSync(payload, "prepared");
-                const prepared = yield* prepare(
+                const prepared = yield* PublishExtensions.prepare(
                   requestFor(world, {
                     preview: false,
                     selectors: ["@acme/skills/review"],
@@ -70,7 +70,7 @@ for (const source of ["declared", "directory"] as const) {
                 expect(reads).toEqual(["previous", "prepared"]);
                 expect(manifests).toEqual(manifest === undefined ? [] : [manifest]);
                 fs.writeFileSync(payload, "changed");
-                const applied = yield* previewOrApply(
+                const applied = yield* PublishExtensions.previewOrApply(
                   prepared.candidate,
                   applyPlanExecution({
                     approval: "preapproved",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import type { DesiredStateGraph } from "@agentxm/workspace-kernel/workspace-state";
-import { expandCheckScope, type CheckSubject } from "../index.js";
+import { expandCheckScope, type CheckSubject } from "./check-scope.js";
 
 export const specification = defineSpecification({
   requirement: "cli/check/includes-required-contributors",

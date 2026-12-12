@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import { CONFIGURABLE_AGENTS_BY_ID } from "@agentxm/extension-model/unstable/agent-capabilities";
 import type { ConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
-import { preflightMcpAdoptions, type McpNativeSource } from "../index.js";
+import { preflightMcpAdoptions, type McpNativeSource } from "./preflight.js";
 
 export const specification = defineSpecification({
   requirement: "cli/mcps/adopt/preserves-or-refuses-native-semantics",

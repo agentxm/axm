@@ -30,7 +30,6 @@ export {
 export {
   SetupOutcomeSchema,
   SetupWorkspace,
-  prepareSetupWorkspace,
   type SetupArtifactTarget,
   type SetupOutcome,
 } from "./setup/setup-workspace.js";
@@ -39,8 +38,8 @@ export {
 // Configured-agent membership
 // -----------------------------------------------------------------------------
 
-export { agentLifecycle, isCatalogAgentId } from "./membership/agent-lifecycle.js";
-export { validateAgentIds } from "./membership/validate-agent-ids.js";
+export { agentLifecycle } from "./membership/agent-lifecycle.js";
+export { validateAgentId } from "./membership/validate-agent-ids.js";
 export {
   ConfigureAgents,
   ConfiguredAgentInventorySchema,
@@ -65,11 +64,7 @@ export {
 
 export { AddInlineMcpServer } from "./inline-mcp/add-inline-mcp-server.js";
 
-export {
-  preflightMcpAdoptions,
-  type McpAdoptionPreflight,
-  type McpNativeSource,
-} from "./mcp-adoption/preflight.js";
+export type { McpAdoptionPreflight } from "./mcp-adoption/preflight.js";
 export { AdoptMcpServers } from "./mcp-adoption/adopt-mcp-servers.js";
 
 export { ConfigureHook } from "./hooks/configure-hook.js";

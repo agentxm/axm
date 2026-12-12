@@ -6,8 +6,7 @@ import * as path from "node:path";
 import { afterEach } from "vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
-import { makeSetupFixture } from "../testing.js";
-import { runSetup } from "./test-helpers.js";
+import { makeSetupFixture, runSetup } from "./test-helpers.js";
 
 export const specification = defineSpecification({
   requirement: "cli/setup/reports-native-output-concerns",

@@ -38,8 +38,6 @@ export {
 // The publish application API
 export {
   PublishExtensions,
-  prepare,
-  previewOrApply,
   type PublishOutcome,
 } from "./publish/use-case.js";
 

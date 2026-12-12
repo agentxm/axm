@@ -9,11 +9,8 @@ import {
   type LintCatalogRuleMetadata,
   extensionLintCatalogRuleMetadata,
 } from "@agentxm/extension-content/lint";
-import { workspaceRules } from "./workspace.js";
-import { repositoryWorkspaceRules } from "./workspace.js";
-export { repositoryWorkspaceRules, workspaceRules } from "./workspace.js";
-// Workspace read-model builder helpers.
-export { buildLintWorkspace } from "./workspace-read-model/lint-workspace.js";
+import { repositoryWorkspaceRules, workspaceRules } from "./workspace.js";
+
 const repositoryViews = Object.freeze(["filesystem", "git-index"] as const);
 const liveWorkspaceView = Object.freeze(["filesystem"] as const);
 

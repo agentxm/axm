@@ -298,7 +298,7 @@ const APPROVAL_REQUIRED_DETAIL =
  * every input it depends on. Anything less is refused before a file is
  * touched, and the refusal names the preview that would show the candidate.
  */
-export const prepareSetupWorkspace = (
+const prepareSetupWorkspace = (
   request: SetupWorkspaceRequest,
 ): Effect.Effect<
   SetupWorkspaceCandidate | SetupApprovalRequired,

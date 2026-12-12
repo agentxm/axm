@@ -238,7 +238,7 @@ const makeRootActivationCommand = (enabled: boolean) => {
     preview: previewCapabilityFlag(),
   } as const;
   const runRoot = <R>(extension: string, preview: boolean, prepare: ActivationPreparer<R>) =>
-    resolveRootActivationIntent(extension).pipe(
+    Effect.fromResult(resolveRootActivationIntent(extension)).pipe(
       Effect.mapError(failureToAppError),
       Effect.flatMap(({ type, fqn }) =>
         handleSetActivation(

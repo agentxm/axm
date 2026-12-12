@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { decideCheckVerdict, type CheckAssessment } from "../index.js";
+import { decideCheckVerdict, type CheckAssessment } from "./check-assessment.js";
 
 export const specification = defineSpecification({
   requirement: "cli/check/verdict-requires-complete-selected-evidence",

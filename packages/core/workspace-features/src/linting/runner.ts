@@ -1,32 +1,8 @@
 import type * as Config from "effect/Config";
 /**
- * Lint runner — the reusable core of `axm lint`.
- *
- * The `axm lint` CLI command file is a thin surface over flag parsing and
- * rendering; the logic that evaluates rule catalogs, renders findings, and
- * detects publish-gate drift lives in this module.
- *
- * Lint engine entry points:
- *
- * - {@link evaluateAllCatalogs}         — concurrent evaluation of the three
- *   v1 rule catalogs against pre-built contexts.
- * - {@link summarizeEvaluations}        — group, count, and derive the exit
- *   category from raw `Evaluated<*>` lists.
- * - {@link detectPublishGateDrift}      — compute whether the configured
- *   `LintConfig` weakens any `skill/*` / `pack/*` platform-default-`error`
- *   rule (task 5.7).
- * - {@link toLintJsonDocument}          — `--json` document shape (task 5.6).
- * - {@link resolveLintExitCategory}     — exit-code contract evaluator (task
- *   5.9).
- *
- * Lint-intent → canonical `Operation` adapter composition happens in the CLI
- * handler (`apps/cli/src/root/lint/handler.ts`), which re-resolves each
- * intent's `source` via the `resolveConfigured*` helpers and hands the
- * resulting canonical Operation to the per-extension plan-step builder. The
- * runner here stays accessor-free.
- *
- * @experimental This API is unstable and may change without notice.
- * @packageDocumentation
+ * Evaluate the selected workspace and extension rule catalogs and normalize
+ * their results for display and machine reporting. Each finding follows the
+ * shared extension-content contract.
  */
 
 import * as Effect from "effect/Effect";
@@ -36,8 +12,9 @@ import {
   type Evaluated,
   evaluateContexts,
   type LintFinding,
+  type LintJsonFinding,
 } from "@agentxm/extension-content/lint";
-import type { LintInput, LintJsonDocument, LintJsonFinding } from "./json-schema.js";
+import type { LintInput, LintJsonDocument } from "./json-schema.js";
 
 import {
   CATALOG_GROUP_ORDER,

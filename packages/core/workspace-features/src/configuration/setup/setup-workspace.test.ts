@@ -9,9 +9,8 @@ import * as FileSystem from "effect/FileSystem";
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
 import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
 
-import { makeSetupFixture } from "../testing.js";
 import { SetupWorkspace, type SetupWorkspaceRequest } from "./setup-workspace.js";
-import { setupWorkspaceTestLayer } from "./test-helpers.js";
+import { makeSetupFixture, setupWorkspaceTestLayer } from "./test-helpers.js";
 
 describe("setup preparation over an observed settings absence", () => {
   it.effect(

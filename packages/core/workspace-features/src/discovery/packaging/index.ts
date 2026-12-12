@@ -1,5 +1,3 @@
-export type { PackageDetector, PackageReader } from "./types.js";
-
 // Tier 1
 import { npmDetector, npmReader } from "./npm.js";
 import { golangDetector, golangReader } from "./golang.js";

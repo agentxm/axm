@@ -19,7 +19,7 @@ import { afterEach } from "vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { NoProjectionParticipants } from "@agentxm/workspace-kernel/projection/testing";
-import { queryLintWorkspace } from "../../index.js";
+import { LintWorkspace } from "../../index.js";
 import { OfflineHttpClient } from "../../test-helpers.js";
 import { lintWorkspaceServices } from "../../testing.js";
 import {
@@ -66,7 +66,7 @@ const FACT = `skill '@acme/skills/${MEMBER}' has no accepted resolution`;
 
 /** Lint the sync fixture's project, reporting only its facts. */
 const lint = (workspace: SyncFixture) =>
-  queryLintWorkspace(
+  LintWorkspace.query(
     {
       workspaceRoot: workspace.root,
       userHome: workspace.home,

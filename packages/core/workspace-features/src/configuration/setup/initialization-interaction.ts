@@ -2,7 +2,6 @@ import * as Data from "effect/Data";
 import * as Schema from "effect/Schema";
 import type { ArtifactChange, OperationRefused } from "@agentxm/workspace-kernel/operations";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as ServiceMap from "effect/Context";
 import type { AgentDescriptor } from "@agentxm/extension-model/unstable/agents/types";
 
@@ -140,92 +139,3 @@ export class WorkspaceInitializationInteraction extends ServiceMap.Service<
 >()(
   "@agentxm/workspace-features/configuration/initialization-interaction/WorkspaceInitializationInteraction",
 ) {}
-
-export interface WorkspaceInitializationInteractionTestState {
-  readonly selectAgentsCalls: Array<{
-    readonly allAgents: ReadonlyArray<AgentDescriptor>;
-    readonly detectedIds: ReadonlyArray<string>;
-    readonly projectDetectedIds: ReadonlyArray<string>;
-    readonly userDetectedIds: ReadonlyArray<string>;
-    readonly suggestedIds: ReadonlyArray<string>;
-    readonly configuredIds: ReadonlyArray<string>;
-  }>;
-  readonly confirmInstructionSyncCalls: Array<
-    Parameters<WorkspaceInitializationInteractionService["confirmInstructionSync"]>[0]
-  >;
-  readonly selectInstructionSourceCalls: Array<{
-    readonly defaultFileName: string;
-    readonly choices: ReadonlyArray<InstructionSourceChoice>;
-  }>;
-  readonly confirmSetupPlanCalls: Array<number>;
-  readonly presentAgentScanCalls: Array<SetupAgentScan>;
-  readonly presentSetupPlanCalls: Array<ReadonlyArray<SetupPlanRow>>;
-}
-
-export const WorkspaceInitializationInteractionTest = (overrides?: {
-  readonly selectAgents?: (options: {
-    readonly allAgents: ReadonlyArray<AgentDescriptor>;
-    readonly detectedIds: ReadonlyArray<string>;
-    readonly projectDetectedIds: ReadonlyArray<string>;
-    readonly userDetectedIds: ReadonlyArray<string>;
-    readonly suggestedIds: ReadonlyArray<string>;
-    readonly configuredIds: ReadonlyArray<string>;
-  }) => Effect.Effect<ReadonlyArray<string>, WorkspaceInitializationCancelled | OperationRefused>;
-  readonly confirmInstructionSync?: WorkspaceInitializationInteractionService["confirmInstructionSync"];
-  readonly selectInstructionSource?: (options: {
-    readonly defaultFileName: string;
-    readonly choices: ReadonlyArray<InstructionSourceChoice>;
-  }) => Effect.Effect<string, WorkspaceInitializationCancelled | OperationRefused>;
-  readonly presentSetupPlan?: WorkspaceInitializationInteractionService["presentSetupPlan"];
-  readonly confirmSetupPlan?: WorkspaceInitializationInteractionService["confirmSetupPlan"];
-}) => {
-  const state: WorkspaceInitializationInteractionTestState = {
-    selectAgentsCalls: [],
-    confirmInstructionSyncCalls: [],
-    selectInstructionSourceCalls: [],
-    confirmSetupPlanCalls: [],
-    presentAgentScanCalls: [],
-    presentSetupPlanCalls: [],
-  };
-
-  const layer = Layer.succeed(WorkspaceInitializationInteraction, {
-    selectAgents: (options) =>
-      Effect.gen(function* () {
-        state.selectAgentsCalls.push(options);
-        return yield* (
-          overrides?.selectAgents?.(options) ??
-          Effect.succeed([...new Set([...options.configuredIds, ...options.suggestedIds])])
-        );
-      }),
-    confirmInstructionSync: (options) =>
-      Effect.gen(function* () {
-        state.confirmInstructionSyncCalls.push(options);
-        return yield* (
-          overrides?.confirmInstructionSync?.(options) ?? Effect.succeed(options.enabled)
-        );
-      }),
-    selectInstructionSource: (options) =>
-      Effect.gen(function* () {
-        state.selectInstructionSourceCalls.push(options);
-        return yield* (
-          overrides?.selectInstructionSource?.(options) ?? Effect.succeed(options.defaultFileName)
-        );
-      }),
-    confirmSetupPlan: (agentCount) =>
-      Effect.gen(function* () {
-        state.confirmSetupPlanCalls.push(agentCount);
-        return yield* overrides?.confirmSetupPlan?.(agentCount) ?? Effect.succeed(true);
-      }),
-    presentAgentScan: (scan) =>
-      Effect.sync(() => {
-        state.presentAgentScanCalls.push(scan);
-      }),
-    presentSetupPlan: (rows) =>
-      Effect.gen(function* () {
-        state.presentSetupPlanCalls.push(rows);
-        if (overrides?.presentSetupPlan !== undefined) yield* overrides.presentSetupPlan(rows);
-      }),
-  } satisfies WorkspaceInitializationInteractionService);
-
-  return { layer, state };
-};

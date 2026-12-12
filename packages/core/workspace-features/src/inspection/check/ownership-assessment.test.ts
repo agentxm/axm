@@ -2,7 +2,8 @@ import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
-import { LocalInspection, assessCheckOwnership } from "../index.js";
+import { LocalInspection } from "../index.js";
+import { assessCheckOwnership } from "./ownership-assessment.js";
 import { makeAuthoredExtensionFixture } from "../testing.js";
 
 it.effect("reports an existing unowned path without treating it as an ownership violation", () => {

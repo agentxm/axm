@@ -68,7 +68,7 @@ import {
   assessOfficialAxmSkill,
   selectOfficialAxmSkill,
 } from "@agentxm/workspace-kernel/resolution";
-import { buildLintWorkspace } from "../catalog/index.js";
+import { buildLintWorkspace } from "../catalog/workspace-read-model/lint-workspace.js";
 import { nodesDeferringToObservation } from "../catalog/workspace/canonical-observation-findings.js";
 import type { LintView } from "../catalog-contexts.js";
 import {
@@ -137,7 +137,7 @@ export interface LintSelection {
  * Admit a lint request: refuse the input combinations lint cannot honestly
  * answer, and materialize the Git index when that is the selected view.
  */
-export const admitLintRequest = (request: LintWorkspaceRequest) =>
+const admitLintRequest = (request: LintWorkspaceRequest) =>
   Effect.gen(function* () {
     if (request.fix && request.view === "git-index") {
       return yield* new LintStagingFailed({
@@ -534,7 +534,7 @@ const runLint = (selection: LintSelection, options: { readonly strict: boolean }
   );
 
 /** Report the workspace's facts without changing it. */
-export const queryLintWorkspace = (
+const queryLintWorkspace = (
   selection: LintSelection,
   options: { readonly strict: boolean },
 ): Effect.Effect<LintWorkspaceResult, LintWorkspaceFailure, LintWorkspaceRequirements> =>
@@ -549,7 +549,7 @@ export const queryLintWorkspace = (
  * content is derived from a canonical source expresses no preference, so
  * regenerating it cannot overwrite a choice.
  */
-export const fixLintWorkspace = (
+const fixLintWorkspace = (
   selection: LintSelection,
   options: { readonly strict: boolean; readonly preview?: boolean },
 ): Effect.Effect<

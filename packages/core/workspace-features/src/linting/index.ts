@@ -1,18 +1,17 @@
-// Rule-context types and narrow file accessor interfaces
-// Catalog table — the exhaustive group -> rules / group -> contexts mapping
-// the runner drives off.
+/**
+ * Workspace linting over working tree or staged content. Admit a request
+ * before running the selected view, then query it or apply determined repairs.
+ *
+ * @packageDocumentation
+ */
 export { type LintView } from "./catalog-contexts.js";
 export { lintSelectedSubjects } from "./run/lint-selected-subjects.js";
 
 // `--json` document schema + derived types
 export {
   LintJsonDocumentSchema,
-  LintJsonFindingSchema,
   type LintJsonDocument,
 } from "./json-schema.js";
-// Lint runner (Phase 5) — reusable primitives the `axm lint` CLI composes
-// over. Keeps the CLI command file a thin surface over flag parsing and
-// rendering per task 5.11.
 export { type FindingCounts, type RenderedFinding } from "./runner.js";
 export { DETERMINED_REPAIR_RULE_IDS } from "./run/settings.js";
 
@@ -29,7 +28,6 @@ export {
   LintWorkspace,
   lintSelectionRoot,
   lintSelectionLayer,
-  queryLintWorkspace,
   type LintSelection,
   type LintWorkspaceResult,
 } from "./run/lint-workspace.js";

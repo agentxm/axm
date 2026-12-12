@@ -1,5 +1,3 @@
-import { recoverySwitch } from "@agentxm/workspace-kernel/operations";
-
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
@@ -21,7 +19,6 @@ import {
   type Agent,
   type AgentCatalogCapability,
 } from "@agentxm/extension-model/unstable/agent-capabilities";
-import { makeAppError } from "../../app-error/index.js";
 import { emitResult, count, tableDoc, type ViewColumn } from "../../screen/index.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import { withRuntime } from "../../runtime.js";
@@ -29,8 +26,7 @@ import { readOnlyCapabilities, withCommandCapabilities } from "../shared/command
 import { lifecycleCell } from "./lifecycle-cell.js";
 import {
   agentLifecycle,
-  isCatalogAgentId,
-  validateAgentIds,
+  validateAgentId,
 } from "@agentxm/workspace-features/configuration";
 import { failureToAppError } from "../../app-error/conversions.js";
 
@@ -151,26 +147,10 @@ const capabilityRows = (
 export const handleAgentsCapabilities = Effect.fn("Agents.capabilities")(function* (
   agentId: string,
 ) {
-  // Reuses the shared validator for its "did you mean" suggestions; the guard
-  // below is what narrows the id for the catalog lookup.
-  yield* validateAgentIds([agentId]).pipe(Effect.mapError(failureToAppError));
-  if (!isCatalogAgentId(agentId)) {
-    return yield* makeAppError({
-      code: "validation",
-      detail: `Unknown agent ID: ${agentId}`,
-      suggestions: [
-        {
-          description: "Inspect supported agent IDs.",
-          invocation: {
-            command: ["agents", "list"],
-            arguments: [recoverySwitch("--available", true)],
-          },
-        },
-      ],
-    });
-  }
-
-  const agent = agentById(agentId);
+  const selected = yield* Effect.fromResult(validateAgentId(agentId)).pipe(
+    Effect.mapError(failureToAppError),
+  );
+  const agent = agentById(selected);
   const asOf = DateTime.formatIsoDate(yield* DateTime.now);
   const freshness = capabilityVerificationAgeReport([agent], asOf);
   const items = capabilityRows(agent, freshness);

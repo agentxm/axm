@@ -5,9 +5,8 @@ import * as Result from "effect/Result";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { installableExtensionTypes } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions";
-import { resolveRootActivationIntent } from "./root-intent.js";
+import { EnableExtension, resolveRootActivationIntent } from "../index.js";
 import { previewActivation, workspaceWithAuthoredExtension } from "./test-helpers.js";
-import { EnableExtension } from "./set-activation.js";
 
 export const specification = defineSpecification({
   requirement: "cli/root-activation-accepts-unversioned-fqns",
@@ -35,7 +34,7 @@ describe("Root activation identity", () => {
       return fixture
         .provide(
           Effect.gen(function* () {
-            expect(yield* resolveRootActivationIntent(fqn)).toMatchObject({
+            expect(Result.getOrThrow(resolveRootActivationIntent(fqn))).toMatchObject({
               type,
               name: "example",
               owner: "@acme",
@@ -63,20 +62,18 @@ describe("Root activation identity", () => {
         .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(fixture.cleanup)));
     });
 
-  it.effect.each([
+  it.each([
     "example",
     "./example",
     "@acme/widgets/example",
     "@acme/skills/example@1.0.0",
     "@acme/skills/example@^1.0.0",
     "@acme/skills/example@",
-  ])("rejects %s as usage without workspace services", (input) =>
-    Effect.gen(function* () {
-      const failure = yield* resolveRootActivationIntent(input).pipe(Effect.flip);
+  ])("rejects %s as usage without workspace services", (input) => {
+      const failure = resolveRootActivationIntent(input).pipe(Result.flip, Result.getOrThrow);
       expect(failure).toMatchObject({
         category: "usage",
         detail: expect.stringContaining("unversioned extension FQN"),
       });
-    }),
-  );
+  });
 });

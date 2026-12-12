@@ -46,11 +46,6 @@
       "axm-source": "./src/inspection/index.ts",
       "default": "./dist/src/inspection/index.js"
     },
-    "./inspection/testing": {
-      "types": "./dist/src/inspection/testing.d.ts",
-      "axm-source": "./src/inspection/testing.ts",
-      "default": "./dist/src/inspection/testing.js"
-    },
     "./linting": {
       "types": "./dist/src/linting/index.d.ts",
       "axm-source": "./src/linting/index.ts",

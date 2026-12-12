@@ -830,7 +830,7 @@ const selectInstallExtensions: (
     }
     const type = yield* Option.match(request.type, {
       onSome: (value) => Effect.succeed<InstallableExtensionType | "locator">(value),
-      onNone: () => resolveRootInstallIntent(source).pipe(Effect.map((intent) => intent.type)),
+      onNone: () => Effect.fromResult(resolveRootInstallIntent(source)).pipe(Effect.map((intent) => intent.type)),
     });
 
     const hasMcpOnlyInput =

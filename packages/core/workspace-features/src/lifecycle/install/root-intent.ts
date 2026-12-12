@@ -1,4 +1,4 @@
-import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 import * as Option from "effect/Option";
 
 import { installRefused, type OperationRefused } from "@agentxm/workspace-kernel/operations";
@@ -45,11 +45,9 @@ const rootInstallRegistryOnlyHowToFix = (source: string): string => {
  * type, while a locator is opened and whatever installable extensions it
  * contains are discovered from it.
  */
-export const resolveRootInstallIntent: (
+export const resolveRootInstallIntent = (
   input: string,
-) => Effect.Effect<RootInstallIntent, OperationRefused> = Effect.fnUntraced(function* (
-  input: string,
-) {
+): Result.Result<RootInstallIntent, OperationRefused> => {
   const source = input.trim();
   const sourceQualifiedRegistry = parseSourceQualifiedRegistrySourcePatternParts(source);
 
@@ -62,10 +60,10 @@ export const resolveRootInstallIntent: (
         case "git-scp-address":
         case "shorthand-input":
         case "slash-pattern":
-          return {
+          return Result.succeed({
             source,
-            type: "locator",
-          } satisfies RootInstallIntent;
+            type: "locator" as const,
+          });
         case "name-input":
         case "glob-input":
         case "registry-pattern-input":
@@ -73,19 +71,21 @@ export const resolveRootInstallIntent: (
       }
     }
 
-    return yield* installRefused({
+    return Result.fail(installRefused({
       category: "usage",
       detail: "Root install needs a registry FQN or source locator",
       suggestions: [{ description: rootInstallRegistryOnlyHowToFix(source) }],
-    });
+    }));
   }
 
-  const { type } = yield* decodeRootRegistryFqn({
+  const decoded = decodeRootRegistryFqn({
     verb: "install",
     grammar: "@<handle>/<plural-type>/<name>[@<version>]",
     source,
     fqn: source,
   });
+  if (Result.isFailure(decoded)) return Result.fail(decoded.failure);
+  const { type } = decoded.success;
 
-  return { source, type } satisfies RootInstallIntent;
-});
+  return Result.succeed({ source, type });
+};

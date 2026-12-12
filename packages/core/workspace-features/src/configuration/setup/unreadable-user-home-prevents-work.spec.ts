@@ -8,7 +8,7 @@ import * as Path from "effect/Path";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
 
-import { prepareSetupWorkspace } from "../index.js";
+import { SetupWorkspace } from "../index.js";
 import { WorkspaceLocationLive } from "@agentxm/workspace-kernel/workspace-state/live";
 import { WorkspaceLocation } from "@agentxm/workspace-kernel/workspace-state";
 
@@ -76,7 +76,7 @@ describe("Workspace home configuration", () => {
         );
         const failures = [
           yield* location.pipe(Effect.provide(platform), Effect.flip),
-          yield* prepareSetupWorkspace(options).pipe(Effect.provide(platform), Effect.flip),
+          yield* SetupWorkspace.prepare(options).pipe(Effect.provide(platform), Effect.flip),
         ];
         for (const failure of failures) {
           expect(failure).toMatchObject({ _tag: "ConfigError", cause: sourceError });

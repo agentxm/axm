@@ -118,24 +118,36 @@ export type VersionEntry = Schema.Schema.Type<typeof VersionEntrySchema>;
 
 const decodePackageUrlOption = Schema.decodeUnknownOption(PackageUrlSchema);
 
+/**
+ * Decode the companion package URL, returning None for an invalid URL.
+ *
+ * @example
+ * ```ts
+ * import { companionPackageToPackageUrlParts, type VersionEntry } from "@agentxm/registry-protocol/unstable/registry/schema"
+ *
+ * const decode = (pkg: NonNullable<VersionEntry["packages"]>[number]) =>
+ *   companionPackageToPackageUrlParts(pkg)
+ * ```
+ */
 export const companionPackageToPackageUrlParts = (
   companionPackage: NonNullable<VersionEntry["packages"]>[number],
 ): Option.Option<PackageUrlParts> => decodePackageUrlOption(companionPackage.purl);
 
+/**
+ * Decode the available package URLs in order, skipping invalid URLs. Missing packages yield
+ * an empty array.
+ *
+ * @example
+ * ```ts
+ * import { packagesToPackageUrlParts, type VersionEntry } from "@agentxm/registry-protocol/unstable/registry/schema"
+ *
+ * const urls = (entry: VersionEntry) => packagesToPackageUrlParts(entry.packages)
+ * ```
+ */
 export const packagesToPackageUrlParts = (
   packages: VersionEntry["packages"],
-): ReadonlyArray<PackageUrlParts> => {
-  if (packages === undefined) {
-    return [];
-  }
-
-  return packages.flatMap((companionPackage) =>
-    Option.match(companionPackageToPackageUrlParts(companionPackage), {
-      onNone: (): ReadonlyArray<PackageUrlParts> => [],
-      onSome: (packageUrl) => [packageUrl],
-    }),
-  );
-};
+): ReadonlyArray<PackageUrlParts> =>
+  (packages ?? []).flatMap((companion) => Option.toArray(companionPackageToPackageUrlParts(companion)));
 
 // =============================================================================
 // Extension Index

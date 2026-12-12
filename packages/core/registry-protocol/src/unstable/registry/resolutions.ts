@@ -98,7 +98,17 @@ export type ResolutionResponse = typeof ResolutionResponseSchema.Type;
 const decodeRequest = Schema.decodeUnknownResult(ResolutionRequestSchema);
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true });
 
-/** Enforce encoded bounds before JSON parsing and reject legacy or mixed-purpose input. */
+/**
+ * Enforce encoded bounds before JSON parsing and reject legacy or mixed-purpose input.
+ * Malformed bodies and unsupported versions yield a failed Result.
+ *
+ * @example
+ * ```ts
+ * import { decodeResolutionRequestBody } from "@agentxm/registry-protocol/unstable/registry/resolutions"
+ *
+ * decodeResolutionRequestBody(new TextEncoder().encode("{}"))
+ * ```
+ */
 export const decodeResolutionRequestBody = (
   body: Uint8Array,
 ): Result.Result<ResolutionRequest, ResolutionError> => {
@@ -140,7 +150,17 @@ export const decodeResolutionRequestBody = (
     : Result.succeed(result.success);
 };
 
-/** An allowance applies only to the exact submitted identity, publisher, and bytes. */
+/**
+ * An allowance applies only to the exact submitted identity, publisher, and bytes.
+ *
+ * @example
+ * ```ts
+ * import { exactContentResponseMatchesRequest, type ExactContentRequest, type ExactContentResponse } from "@agentxm/registry-protocol/unstable/registry/resolutions"
+ *
+ * const matches = (sent: ExactContentRequest, received: ExactContentResponse) =>
+ *   exactContentResponseMatchesRequest(sent, received)
+ * ```
+ */
 export const exactContentResponseMatchesRequest = (
   request: ExactContentRequest,
   response: ExactContentResponse,

@@ -16,13 +16,29 @@ const hasControlCharacter = (value: string): boolean =>
  * commands are display data, not execution authority, and accepting shell
  * composition here would make copy/paste turn untrusted Registry data into a
  * second command.
+ *
+ * @example
+ * ```ts
+ * import { isSafeSuggestedAxmCommand } from "@agentxm/registry-protocol/unstable/suggested-action"
+ *
+ * isSafeSuggestedAxmCommand("axm list") // true
+ * ```
  */
 export const isSafeSuggestedAxmCommand = (command: string): boolean =>
   AxmCommandPattern.test(command) &&
   !hasControlCharacter(command) &&
   !ShellCompositionPattern.test(command);
 
-/** Retain an action's explanation and URL while removing an unsafe command. */
+/**
+ * Retain an action's explanation and URL while removing an unsafe command.
+ *
+ * @example
+ * ```ts
+ * import { sanitizeSuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action"
+ *
+ * sanitizeSuggestedAction({ description: "Show help", cmd: "axm --help" })
+ * ```
+ */
 export const sanitizeSuggestedAction = (suggestion: SuggestedAction): SuggestedAction =>
   suggestion.cmd === undefined || isSafeSuggestedAxmCommand(suggestion.cmd)
     ? suggestion

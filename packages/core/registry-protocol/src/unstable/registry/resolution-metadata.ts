@@ -176,7 +176,17 @@ export interface ResolutionError {
   readonly detail: string;
 }
 
-/** Match by caller key, never position; reject missing, duplicate, or unsolicited evidence. */
+/**
+ * Match by caller key, never position; reject missing, duplicate, or unsolicited evidence.
+ *
+ * @example
+ * ```ts
+ * import { resolutionMetadataResponseMatchesRequest, type ResolutionMetadataRequest, type ResolutionMetadataResponse } from "@agentxm/registry-protocol/unstable/registry/resolution-metadata"
+ *
+ * const matches = (sent: ResolutionMetadataRequest, received: ResolutionMetadataResponse) =>
+ *   resolutionMetadataResponseMatchesRequest(sent, received)
+ * ```
+ */
 export const resolutionMetadataResponseMatchesRequest = (
   request: ResolutionMetadataRequest,
   response: ResolutionMetadataResponse,

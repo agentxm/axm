@@ -7,7 +7,6 @@
 export {
   type PublishVisibility,
   PublishVisibilitySchema,
-  type ResolveVisibilityIntentArgs,
   type VisibilityActual,
   VisibilityActualSchema,
   type VisibilityComparison,

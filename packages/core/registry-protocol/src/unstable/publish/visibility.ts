@@ -34,11 +34,6 @@ export interface VisibilityIntentSource {
   readonly material: string;
 }
 
-export interface ResolveVisibilityIntentArgs {
-  readonly manifest?: VisibilityIntentSource;
-  readonly workspace?: VisibilityIntentSource;
-}
-
 const fingerprint = (source: "manifest" | "workspace", input: VisibilityIntentSource) =>
   Schema.decodeUnknownSync(VisibilityFingerprintSchema)(
     createHash("sha256")
@@ -46,24 +41,27 @@ const fingerprint = (source: "manifest" | "workspace", input: VisibilityIntentSo
       .digest("hex"),
   );
 
+/**
+ * Fingerprint the manifest choice or the workspace fallback. Return null when neither
+ * declares visibility.
+ *
+ * @example
+ * ```ts
+ * import { resolveVisibilityIntent } from "@agentxm/registry-protocol/unstable/publish"
+ *
+ * resolveVisibilityIntent({ workspace: { value: "private", material: "default" } })
+ * ```
+ */
 export const resolveVisibilityIntent = (
-  args: ResolveVisibilityIntentArgs,
+  args: {
+    readonly manifest?: VisibilityIntentSource | undefined;
+    readonly workspace?: VisibilityIntentSource | undefined;
+  },
 ): VisibilityIntent | null => {
-  if (args.manifest !== undefined) {
-    return {
-      value: args.manifest.value,
-      source: "manifest",
-      fingerprint: fingerprint("manifest", args.manifest),
-    };
-  }
-  if (args.workspace !== undefined) {
-    return {
-      value: args.workspace.value,
-      source: "workspace",
-      fingerprint: fingerprint("workspace", args.workspace),
-    };
-  }
-  return null;
+  const input = args.manifest ?? args.workspace;
+  if (input === undefined) return null;
+  const source = args.manifest === undefined ? "workspace" : "manifest";
+  return { value: input.value, source, fingerprint: fingerprint(source, input) };
 };
 
 export const PublishVisibilitySchema = Schema.Union([

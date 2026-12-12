@@ -9,12 +9,10 @@ import {
   ExtensionTypeSchema,
   ExtensionVisibilitySchema,
   PackMemberRegistrySourceSchema,
-  type ExtensionName,
-  type ExtensionType,
   type PackMemberRegistrySource,
 } from "@agentxm/extension-model/unstable/extensions/common";
 import { formatFqn } from "@agentxm/extension-model/unstable/extensions/fqn";
-import { HandleSchema, type Handle } from "@agentxm/extension-model/unstable/extensions/handle";
+import { HandleSchema } from "@agentxm/extension-model/unstable/extensions/handle";
 import {
   VisibilityEvaluationSchema,
   VisibilityEvaluationUnavailableSchema,
@@ -24,8 +22,6 @@ import {
   VersionRangeSchema,
   VersionSchema,
   versionSatisfiesRequest,
-  type Version,
-  type VersionRange,
 } from "@agentxm/extension-model/unstable/version-constraints";
 import { DeprecationViewSchema } from "@agentxm/extension-model/unstable/extensions/deprecation";
 
@@ -45,12 +41,7 @@ const PublicationTargetSchema = Schema.Struct({
   version: VersionSchema,
 }).annotate({ identifier: "PublicationTarget" });
 
-export interface PublicationTarget {
-  readonly owner: Handle;
-  readonly type: ExtensionType;
-  readonly name: ExtensionName;
-  readonly version: Version;
-}
+export type PublicationTarget = typeof PublicationTargetSchema.Type;
 
 const PackDependencyDescriptorSchema = Schema.Struct({
   owner: HandleSchema,
@@ -60,13 +51,7 @@ const PackDependencyDescriptorSchema = Schema.Struct({
   source: Schema.optional(PackMemberRegistrySourceSchema),
 }).annotate({ identifier: "PackDependencyDescriptor" });
 
-export interface PackDependencyDescriptor {
-  readonly owner: Handle;
-  readonly type: Exclude<ExtensionType, "pack">;
-  readonly name: ExtensionName;
-  readonly range: VersionRange;
-  readonly source?: PackMemberRegistrySource | undefined;
-}
+export type PackDependencyDescriptor = typeof PackDependencyDescriptorSchema.Type;
 
 export const PublicationVisibilityInputSchema = Schema.Struct({
   intent: Schema.NullOr(VisibilityIntentSchema),
@@ -92,27 +77,14 @@ const PublicationDescriptorInputSchema = Schema.Union([
   Schema.toType(PublicationDescriptorSchema),
 ]);
 
-export interface PublicationDescriptor {
-  readonly target: PublicationTarget;
-  readonly participation: "publish" | "verified-existing";
-  readonly archiveSha256Hex?: Sha256Hex | undefined;
-  readonly visibility: PublicationVisibilityInput;
-  readonly pack?:
-    | {
-        readonly dependencies: ReadonlyArray<PackDependencyDescriptor>;
-      }
-    | undefined;
-}
+export type PublicationDescriptor = typeof PublicationDescriptorSchema.Type;
 
 export const PreviewPublicationSetRequestSchema = Schema.Struct({
   contract: Schema.Literal(PUBLICATION_SET_CONTRACT),
   candidates: Schema.Array(PublicationDescriptorSchema),
 }).annotate({ identifier: "PreviewPublicationSetRequest" });
 
-export interface PreviewPublicationSetRequest {
-  readonly contract: typeof PUBLICATION_SET_CONTRACT;
-  readonly candidates: ReadonlyArray<PublicationDescriptor>;
-}
+export type PreviewPublicationSetRequest = typeof PreviewPublicationSetRequestSchema.Type;
 
 export const PackDependencyFindingSchema = Schema.Struct({
   kind: Schema.Literal("advisory"),
@@ -223,7 +195,17 @@ const packDependencyGuidance = (
   }
 };
 
-/** Encode domain findings without deciding pack admission or version selection. */
+/**
+ * Encode domain findings without deciding pack admission or version selection.
+ *
+ * @example
+ * ```ts
+ * import { formatPackDependencyFinding } from "@agentxm/registry-protocol/unstable/registry/publication-set"
+ *
+ * import type { PackDependencyPolicyFinding } from "@agentxm/extension-model/unstable/packs/dependency-policy"
+ * const findingsFor = (issues: readonly PackDependencyPolicyFinding[]) => issues.map(formatPackDependencyFinding)
+ * ```
+ */
 export const formatPackDependencyFinding = (
   finding: PackDependencyPolicyFinding,
 ): PackDependencyFinding => {
@@ -296,6 +278,16 @@ export type PublicationPackResult = PreviewPublicationSetResponse["packs"][numbe
 const compareText = (left: string, right: string): number =>
   left < right ? -1 : left > right ? 1 : 0;
 
+/**
+ * Order by owner, type, name and finally version text, all lexically.
+ *
+ * @example
+ * ```ts
+ * import { comparePublicationTargets, type PublicationTarget } from "@agentxm/registry-protocol/unstable/registry/publication-set"
+ *
+ * const ordered = (targets: readonly PublicationTarget[]) => [...targets].sort(comparePublicationTargets)
+ * ```
+ */
 export const comparePublicationTargets = (
   left: PublicationTarget,
   right: PublicationTarget,
@@ -320,6 +312,20 @@ const compareDependencies = (
   compareText(left.range, right.range) ||
   compareText(contractSourceUrl(left.source), contractSourceUrl(right.source));
 
+/**
+ * Decode a wire or domain descriptor and sort its dependencies. Throws on invalid input.
+ *
+ * @example
+ * ```ts
+ * import { normalizePublicationDescriptor } from "@agentxm/registry-protocol/unstable/registry/publication-set"
+ *
+ * normalizePublicationDescriptor({
+ *   target: { owner: "@acme", type: "skill", name: "review", version: "1.2.0" },
+ *   participation: "verified-existing",
+ *   visibility: { intent: null, request: "public" }
+ * })
+ * ```
+ */
 export const normalizePublicationDescriptor = (input: unknown): PublicationDescriptor => {
   const descriptor = Schema.decodeUnknownSync(PublicationDescriptorInputSchema)(input);
   return {
@@ -369,6 +375,21 @@ export const normalizePublicationDescriptor = (input: unknown): PublicationDescr
   };
 };
 
+/**
+ * Decode and sort descriptors by target without modifying the input. Throws on an invalid
+ * descriptor.
+ *
+ * @example
+ * ```ts
+ * import { normalizePublicationSet } from "@agentxm/registry-protocol/unstable/registry/publication-set"
+ *
+ * normalizePublicationSet([{
+ *   target: { owner: "@acme", type: "skill", name: "review", version: "1.2.0" },
+ *   participation: "verified-existing",
+ *   visibility: { intent: null, request: "public" }
+ * }])
+ * ```
+ */
 export const normalizePublicationSet = (
   descriptors: ReadonlyArray<unknown>,
 ): ReadonlyArray<PublicationDescriptor> =>
@@ -413,20 +434,84 @@ const descriptorDigest = (descriptor: CanonicalDescriptor) =>
 const setDigest = (candidates: ReadonlyArray<CanonicalDescriptor>) =>
   sha256Hex(canonicalBytes({ contract: PUBLICATION_SET_CONTRACT, candidates }));
 
+/**
+ * Hash a single canonical descriptor with the contract version. Throws on invalid input.
+ *
+ * @example
+ * ```ts
+ * import { publicationDescriptorDigest } from "@agentxm/registry-protocol/unstable/registry/publication-set"
+ *
+ * publicationDescriptorDigest({
+ *   target: { owner: "@acme", type: "skill", name: "review", version: "1.2.0" },
+ *   participation: "verified-existing",
+ *   visibility: { intent: null, request: "public" }
+ * })
+ * ```
+ */
 export const publicationDescriptorDigest = (descriptor: unknown): Sha256Hex =>
   descriptorDigest(canonicalPublicationDescriptor(normalizePublicationDescriptor(descriptor)));
 
+/**
+ * Hash the canonical set in target order. Throws on invalid descriptors.
+ *
+ * @example
+ * ```ts
+ * import { publicationSetDigest } from "@agentxm/registry-protocol/unstable/registry/publication-set"
+ *
+ * publicationSetDigest([{
+ *   target: { owner: "@acme", type: "skill", name: "review", version: "1.2.0" },
+ *   participation: "verified-existing",
+ *   visibility: { intent: null, request: "public" }
+ * }])
+ * ```
+ */
 export const publicationSetDigest = (descriptors: ReadonlyArray<unknown>): Sha256Hex =>
   setDigest(normalizePublicationSet(descriptors).map(canonicalPublicationDescriptor));
 
+/**
+ * Return the lowercase SHA-256 digest of the exact archive bytes.
+ *
+ * @example
+ * ```ts
+ * import { archiveSha256Hex } from "@agentxm/registry-protocol/unstable/registry/publication-set"
+ *
+ * archiveSha256Hex(new Uint8Array([1, 2, 3]))
+ * ```
+ */
 export const archiveSha256Hex = (archive: Uint8Array): Sha256Hex => sha256Hex(archive);
 
+/**
+ * Encode a versioned target as a stable map key.
+ *
+ * @example
+ * ```ts
+ * import { publicationTargetKey, type PublicationDescriptor } from "@agentxm/registry-protocol/unstable/registry/publication-set"
+ *
+ * const keyFor = (entry: PublicationDescriptor) => publicationTargetKey(entry.target)
+ * ```
+ */
 export const publicationTargetKey = (target: PublicationTarget): string =>
   JSON.stringify([target.owner, target.type, target.name, target.version]);
 
 const publicationIdentityKey = (target: PublicationTarget): string =>
   `${target.owner}\u0000${target.type}\u0000${target.name}`;
 
+/**
+ * Normalize a bounded set with unique extension identities. Throws on excess candidates,
+ * invalid descriptors, duplicate identities or inconsistent archive and pack fields.
+ *
+ * @example
+ * ```ts
+ * import { validatePublicationDescriptors, normalizePublicationDescriptor } from "@agentxm/registry-protocol/unstable/registry/publication-set"
+ *
+ * const skill = normalizePublicationDescriptor({
+ *   target: { owner: "@acme", type: "skill", name: "review", version: "1.2.0" },
+ *   participation: "verified-existing",
+ *   visibility: { intent: null, request: "public" }
+ * })
+ * validatePublicationDescriptors([skill])
+ * ```
+ */
 export const validatePublicationDescriptors = (
   descriptors: ReadonlyArray<PublicationDescriptor>,
 ): ReadonlyArray<PublicationDescriptor> => {
@@ -595,6 +680,18 @@ const reconcilePublicationSetResponse = (
     : { ...response, publicationSetDigest: expectedDigest, candidates };
 };
 
+/**
+ * Check a preview against the submitted set. Throws if the descriptors fail validation or
+ * the response contradicts their digests, visibility or dependency decisions.
+ *
+ * @example
+ * ```ts
+ * import { validatePublicationSetResponse, type PublicationDescriptor, type PreviewPublicationSetResponse } from "@agentxm/registry-protocol/unstable/registry/publication-set"
+ *
+ * const verify = (sent: readonly PublicationDescriptor[], received: PreviewPublicationSetResponse) =>
+ *   validatePublicationSetResponse(sent, received)
+ * ```
+ */
 export const validatePublicationSetResponse = (
   descriptors: ReadonlyArray<PublicationDescriptor>,
   response: PreviewPublicationSetResponse,
@@ -604,7 +701,22 @@ export const validatePublicationSetResponse = (
     response,
   });
 
-/** Use the same validated publication set for local decisions and their response. */
+/**
+ * Use the same validated publication set for local decisions and their response. Throws for
+ * an invalid set. Binding a conflicting decision also throws.
+ *
+ * @example
+ * ```ts
+ * import { preparePublicationSet, normalizePublicationDescriptor } from "@agentxm/registry-protocol/unstable/registry/publication-set"
+ *
+ * const skill = normalizePublicationDescriptor({
+ *   target: { owner: "@acme", type: "skill", name: "review", version: "1.2.0" },
+ *   participation: "verified-existing",
+ *   visibility: { intent: null, request: "public" }
+ * })
+ * const prepared = preparePublicationSet([skill])
+ * ```
+ */
 export const preparePublicationSet = (input: ReadonlyArray<PublicationDescriptor>) => {
   const descriptors = validatePublicationDescriptors(input);
   return {

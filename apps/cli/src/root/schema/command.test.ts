@@ -33,6 +33,16 @@ const validator = (document: Record<string, unknown>) =>
   );
 
 describe("passive command schema discovery", () => {
+  it.effect("restricts unchanged update fields to the selected resolution", () =>
+    Effect.gen(function* () {
+      for (const field of ["result.units[].state", "result.units[].artifact.change"]) {
+        const exported = yield* capture(["update"], field);
+        expect(exported, field).toContain("selected resolution");
+        expect(validator(decodeObject(exported))("unchanged")).toBe("unchanged");
+      }
+    }),
+  );
+
   it.effect(
     "exports a standalone actual stdout schema including scalar, error, and formatter alternatives",
     () =>

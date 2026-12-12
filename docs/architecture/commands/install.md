@@ -5,6 +5,7 @@ description: How AXM install expresses direct extension intent and realizes the 
 depends-on:
   - ./overview.md
   - ../workspace/invariants.md
+  - ../workspace/lockfile.md
   - ../extensions/source-compatible-distribution.md
 ---
 
@@ -29,12 +30,12 @@ Install:
 - materializes canonical extension content and required agent projections; and
 - applies the affected semantic mutation closure atomically.
 
-Installing an extension already desired at the requested constraint preserves
-its satisfying accepted resolution. When its content and projections are valid,
-this is a successful no-op without source resolution or acquisition. Missing or
-drifted acquired content is restored from the exact accepted identity; failure
-to obtain that identity does not authorize a newer one. Supplying a different constraint explicitly authorizes
-changing that durable choice; it does not require a replacement override.
+A repeat at the same constraint reuses its satisfying accepted resolution.
+With intact content and current projections it needs no source lookup,
+acquisition, approval, or write. Otherwise
+[installed package recovery](../workspace/lockfile.md#installed-package-recovery)
+governs the accepted tree. A different constraint explicitly authorizes
+changing that durable choice.
 
 Inline MCP definitions are authoritative configuration and have no external
 source to acquire. Sync reconciles their projections.
@@ -67,8 +68,11 @@ takes them. They stay installable by name, and they arrive with a Pack that
 depends on them. [Source-compatible distribution](../extensions/source-compatible-distribution.md#discovery-semantics)
 owns how discovery decides both.
 
-Every installable type opens the source before anything is chosen. Names and
-patterns select within their type. `--all` takes every offered Pack and every
+Reusing a saved selection requires an unambiguous match to the complete
+request, including the source and selected component. A parent URL alone
+cannot distinguish entries in a shared archive. When discovery is needed,
+each type opens the source before choosing. Names and patterns select
+within their type. `--all` takes every offered Pack and every
 other offered extension no Pack among them brings, so nothing becomes desired
 both directly and through a Pack unless a person chose it twice; a member
 chosen both ways keeps both routes and settles as one unit. `--all` and a
@@ -83,13 +87,9 @@ split on the first `=`; subsequent separators belong to the value. Inline
 records a literal. References are stored symbolically rather than read from
 the CLI process environment.
 
-Skill installation and the configured update sweep share the skill
-application's planning and the same transactional materialization path. The
-application owns skill selection, recipient diagnostics, and artifact meaning.
-Install declares direct intent; update re-declares the intent the workspace
-already recorded and advances its accepted resolution. The shared transaction
-machinery owns settlement and restoration, without deciding whether a skill
-declaration should change.
+Skill installation and material changes to a configured skill share selection,
+recipient diagnostics, and transactional materialization. Install declares
+direct intent. [Update](update.md) owns advancement.
 
 Install and reinstall expose neutral skill-acquisition observations after
 settlement. A native-output repair retains its accepted source identity and

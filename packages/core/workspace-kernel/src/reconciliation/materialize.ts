@@ -20,6 +20,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import type { VersionRange } from "@agentxm/extension-model/unstable/version-constraints";
+import { withRegistryPackageReads } from "../planning/index.js";
 import { SourceHostProviders } from "../sources/index.js";
 import * as semver from "semver";
 import { printSourceParams } from "@agentxm/extension-model/unstable/sources/printer";
@@ -58,9 +59,11 @@ import {
 import {
   settingsEntries,
   type Settings,
+  type TreeIntegrity,
   acceptedResolutionRef,
   lockEntryToSourceParams,
   lockEntryVersion,
+  acceptedPackageConflict,
   acceptedCanonicalObservation,
   observeDesiredUsableCanonical,
   isSourcedDesiredExtension,
@@ -384,6 +387,7 @@ const buildMcpServerSyncOperation = ({
   scope,
   adapter,
   entryJustPublished,
+  expectedTreeIntegrity,
 }: {
   readonly manager: McpServerManagerService;
   readonly ref: McpServerExtensionRef;
@@ -395,6 +399,7 @@ const buildMcpServerSyncOperation = ({
   readonly adapter: StepFailureConversionService;
   /** The caller published this connection's entry just before running the step. */
   readonly entryJustPublished: boolean;
+  readonly expectedTreeIntegrity: TreeIntegrity | undefined;
 }): PlannedJobStep<SyncStepRequirements | McpConnectionInstallRequirements> => {
   const target = targetFromRef(ref);
   const lifecycleWarnings = extensionRefLifecycleWarnings(ref);
@@ -424,6 +429,7 @@ const buildMcpServerSyncOperation = ({
           nonInteractive: true,
           force,
           ...(entryJustPublished ? { entryJustPublished: true } : {}),
+          ...(expectedTreeIntegrity === undefined ? {} : { expectedTreeIntegrity }),
         },
       })
       .pipe(Effect.mapError(adapter.toStepFailure)),
@@ -865,17 +871,9 @@ export const collectMaterializeSteps = (
               category: "conflict",
               detail: `${node.type} ${node.name}: configured source differs from accepted authority; explicitly reinstall or change source before syncing`,
             });
-          if (
-            accepted !== undefined &&
-            (observation.status === "corrupt" ||
-              observation.status === "incomplete" ||
-              observation.status === "materialization-mismatch")
-          ) {
-            return yield* syncRefused({
-              category: "conflict",
-              detail: `${node.type} ${node.name}: present package content differs from the accepted resolution; repeat its install to restore accepted content before syncing`,
-            });
-          }
+          const conflict = acceptedPackageConflict(canonical);
+          if (conflict !== undefined)
+            return yield* syncRefused({ category: "conflict", detail: conflict });
           const forceCanonical = observation.status !== "usable";
           if (args.localOnly === true && forceCanonical) {
             const reason = canonicalObservationFactText(node, observation);
@@ -885,7 +883,7 @@ export const collectMaterializeSteps = (
           const resolved = yield* Effect.gen(function* () {
             const usable = yield* usableCanonical;
             if (Option.isSome(usable)) {
-              return { ref: usable.value.ref, versionRange: Option.none(), restoresAccepted: true };
+              return { ref: usable.value.ref, versionRange: Option.none() };
             }
             if (accepted !== undefined) {
               const immutable = yield* acceptedResolutionRef({
@@ -897,7 +895,6 @@ export const collectMaterializeSteps = (
                 return {
                   ref: immutable.value,
                   versionRange: Option.none(),
-                  restoresAccepted: true,
                 };
               }
             }
@@ -911,10 +908,7 @@ export const collectMaterializeSteps = (
               unassessed.push({ type: node.type, name: node.name, reason });
               return yield* syncRefused({ category: "validation", detail: reason });
             }
-            return {
-              ...(yield* resolveDesiredNodeRef(node, observation, releaseAgeEvaluation)),
-              restoresAccepted: false,
-            };
+            return yield* resolveDesiredNodeRef(node, observation, releaseAgeEvaluation);
           });
           let ref = resolved.ref;
           if (
@@ -1037,7 +1031,10 @@ export const collectMaterializeSteps = (
           } satisfies MaterializationTransition;
           return {
             ref,
-            restoresAccepted: resolved.restoresAccepted,
+            expectedTreeIntegrity:
+              ref.refType === "local" && accepted?.source.type === "path"
+                ? accepted.treeIntegrity
+                : undefined,
             nativeLocations: materializationObservation.nativeLocations,
             ...(materializationObservation.targets === undefined
               ? {}
@@ -1267,7 +1264,7 @@ export const collectMaterializeSteps = (
         if (ref.refType !== "local") return;
         const target = targetFromRef(ref);
         const entry = bySubject.get(desiredNodeKey(target.type, target.name));
-        if (!entry?.restoresAccepted) return;
+        if (entry?.expectedTreeIntegrity === undefined) return;
         const canonical = yield* acceptedCanonicalObservation({
           type: target.type,
           name: target.name,
@@ -1475,14 +1472,22 @@ export const collectMaterializeSteps = (
     });
     const ruleProjection = instructionProjection(changedRules);
     const knowledgeProjection = instructionProjection(changedKnowledge);
+    // These projections read every contributor in order. Hooks may instead reuse a
+    // canonical tree and never ask for a Registry package.
     const preparedRulePlans =
       changedRules.length === 0
         ? undefined
-        : yield* ruleManager.prepareProjection(changedRules, ruleProjection);
+        : yield* withRegistryPackageReads(
+            changedRules,
+            ruleManager.prepareProjection(changedRules, ruleProjection),
+          );
     const preparedKnowledgePlans =
       changedKnowledge.length === 0
         ? undefined
-        : yield* knowledgeManager.prepareProjection(changedKnowledge, knowledgeProjection);
+        : yield* withRegistryPackageReads(
+            changedKnowledge,
+            knowledgeManager.prepareProjection(changedKnowledge, knowledgeProjection),
+          );
     const inventoryObservations = observedInventories
       ? (yield* Effect.forEach([...inventories], ([type, read]) =>
           Effect.map(Effect.result(read), (result) =>
@@ -1536,10 +1541,11 @@ export const collectMaterializeSteps = (
           ),
           ...skillSteps,
           ...materializingKind("mcp-server").map(
-            ({ ref, node, force, transitionLabel, nativeLocations }) =>
+            ({ ref, node, force, transitionLabel, nativeLocations, expectedTreeIntegrity }) =>
               desiredActivation(ref)
                 ? buildMcpServerSyncOperation({
                     manager: mcpManager,
+                    expectedTreeIntegrity,
                     ref,
                     sourceKey: desiredMcpSourceKey(node.identity),
                     entryJustPublished:
@@ -1552,6 +1558,7 @@ export const collectMaterializeSteps = (
                     adapter: args.adapter,
                   })
                 : buildMaterializeOperation(mcpManager, {
+                    validateMaterialized: () => validateAcceptedLocalMaterialization(ref),
                     ref,
                     force,
                     desiredActivation: false,

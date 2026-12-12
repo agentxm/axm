@@ -11,9 +11,58 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Scope from "effect/Scope";
+import * as Exit from "effect/Exit";
 
 import { makeWorkspaceObservation } from "../operations/index.js";
-import { selectedGitTransportFingerprint } from "../acquisition/index.js";
+import {
+  selectedGitTransportFingerprint,
+  OperationScratchBudget,
+  MAX_ACQUIRED_TREE_BYTES,
+  measureAcquiredTree,
+} from "../acquisition/index.js";
+import { SourceNetworkFailure, SourceNotResolvable } from "./errors.js";
+
+/** Keep successful scratch with its owner and release failed attempts immediately. */
+export const retainOnSuccess = <A, E, R>(scope: Scope.Scope, acquire: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const lifetime = yield* Scope.fork(scope);
+    return yield* acquire.pipe(
+      Effect.provideService(Scope.Scope, lifetime),
+      Effect.onExit((exit) => (Exit.isFailure(exit) ? Scope.close(lifetime, exit) : Effect.void)),
+    );
+  });
+
+/** Shared trees reserve once, on creation. Another logical reader does not
+ * consume another tree's worth of disk space. */
+export const acquireArchiveDirectory = <E, R>(acquire: Effect.Effect<string, E, R>) =>
+  Effect.gen(function* () {
+    const budget = yield* Effect.serviceOption(OperationScratchBudget);
+    if (Option.isNone(budget)) return yield* acquire;
+    const limit = (cause: unknown) =>
+      new SourceNotResolvable({
+        category: "validation",
+        detail: `Source acquisition exceeds the ${budget.value.capacity} byte operation scratch limit`,
+        cause,
+      });
+    const reservation = yield* budget.value
+      .reserve(MAX_ACQUIRED_TREE_BYTES)
+      .pipe(Effect.mapError(limit));
+    const directory = yield* acquire;
+    const measured = yield* measureAcquiredTree(directory).pipe(
+      Effect.withSpan("AcquiredPackage.measureRetainedScratch"),
+      Effect.mapError((cause) =>
+        cause._tag === "AcquiredTreeLimitExceeded"
+          ? new SourceNotResolvable({
+              category: "validation",
+              detail: `Acquired source exceeds the ${cause.limit} ${cause.resource} tree limit`,
+              cause,
+            })
+          : new SourceNetworkFailure({ detail: "Could not measure acquired package", cause }),
+      ),
+    );
+    yield* reservation.settle(measured.bytes).pipe(Effect.mapError(limit));
+    return directory;
+  });
 
 /**
  * Values acquired once per key. Only successful acquisitions are shared: the
@@ -67,7 +116,7 @@ export const coalesceSuccessful = <V>() => {
 export const sharedAcquisitions = <A>(scope: Scope.Scope) => {
   const coalesce = coalesceSuccessful<A>();
   return <E, R>(key: string, acquire: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => {
-    const owned = Effect.provideService(acquire, Scope.Scope, scope);
+    const owned = retainOnSuccess(scope, acquire);
     return coalesce(key, owned, owned);
   };
 };

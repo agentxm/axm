@@ -111,6 +111,8 @@ topic. `axm help <schema-topic> --json` places the parsed schema under
 `result.schema`, while `axm schema <command-path> --json` emits it directly.
 Diagnostic-record contents remain unfrozen even when a schema describes them.
 
+## Workspace results
+
 Workspace mutation payloads use `result.contract: "plan-result-v4"`.
 Each unit of work is one semantic closure that settles independently:
 committed closures stand even when a later closure fails, a failed closure
@@ -129,6 +131,24 @@ or interrupted result. `result.recovery.entries[]` relates each preserved
 `recoveryPath` to its `originalPath` and identifies a `retired-entry` or
 `snapshot`. A foreign edit can prevent restoration; preserved recovery data
 does not mean that AXM overwrote that edit.
+
+For `axm update`, `unchanged` in `result.units[].state` means the selected
+resolution and intent need no change. In preview the unit can be `ready`
+with `artifact.change` set to `unchanged`. Neither result nor the absence of
+`agentOutcomes` certifies package integrity or agent health. Use
+`axm check` for diagnostics and `axm sync --preview --fail-on-change --json`
+for a convergence assertion.
+
+For a replacement, `ready` means the planning checks passed. A Registry
+release digest cannot establish the permissions of the files inside the
+archive. Apply compares the staged files with the installed copies and
+refuses to widen permissions. Handle that conflict even after a successful preview.
+
+A repeat install that previously repaired an edited or partial package now
+reports `conflict`. Check the error document's `code`, or the plan's
+`result.failure.code` and `result.units[].error.code` where present.
+Stop retries for that package and preserve the affected directory. See
+`axm help workspace-state` for recovery.
 
 `result.nativeLocations[]` describes each physical ownership unit, with a
 structured `address` for an entry, whole file, key path, or managed region.
@@ -187,7 +207,7 @@ retention, native placement, and runtime coverage directly. Multiple requests
 retain their input order and individual resolution/code; a missing or ambiguous
 selection never discards resolved siblings. Unknown facts remain explicit.
 
-Inspection and mutation results retain per-agent `agentOutcomes` with
+When available, per-agent `agentOutcomes` in inspection and mutation results carry
 `extensionType`, `name`, `agentId`, `outcome`, `reasonCode`, and `reason`.
 Outcomes are `projected`, `current`, `not-applicable`, `unsupported`, `blocked`,
 or `failed`. `reasonCode` uses `ConfiguredAgentReasonCodeSchema`, exported by

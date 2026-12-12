@@ -24,7 +24,7 @@ import { SkillManager } from "@agentxm/workspace-kernel/materialization";
 import { prepareSkillInstallation } from "../application/installation.js";
 import { skillInstallationFacts } from "../adapters/installation.js";
 import {
-  buildInstallOperation,
+  planIndividualInstall,
   kernelFailureToStepFailure,
   type InstallStepRequirements,
   type ResolvedInstallRef,
@@ -151,7 +151,7 @@ export const planSkillInstallationStep = (
       InstallStepRequirements,
       NativeLocationOutcome
     >(skillInstallationFacts, input);
-    let step = buildInstallOperation(skillManager, {
+    let step = yield* planIndividualInstall(skillManager, {
       toStepFailure: kernelFailureToStepFailure,
       ref: input.ref,
       declaration: { name: input.ref.skill.name, versionRange: input.versionRange },

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { checkSpecificationCorpus } from "./conformance.js";
-import { defineSpecification, type SpecificationMetadata } from "./contract.js";
+import { expectTypeOf } from "vitest";
+import {
+  checkSpecificationCorpus, defineSpecification, decodeSpecificationMetadata,
+  type SpecificationMetadata,
+} from "./index.js";
 
 const accepted = defineSpecification({
   requirement: "cli/install/realizes-direct-intent",
@@ -16,6 +19,16 @@ const accepted = defineSpecification({
   supersedes: [],
   assumptions: [],
   openQuestions: [],
+});
+
+it("preserves authored literals and checks the closed metadata shape when decoding", () => {
+  expectTypeOf(accepted.role).toEqualTypeOf<"experience">();
+  expectTypeOf<[]>().not.toExtend<SpecificationMetadata["goals"]>();
+  const decoded = decodeSpecificationMetadata(accepted);
+  expect(decoded).toEqual({ ok: true, value: accepted });
+  if (decoded.ok) expectTypeOf(decoded.value).toEqualTypeOf<SpecificationMetadata>();
+  expect(decodeSpecificationMetadata({ ...accepted, extra: "unexpected" }).ok).toBe(false);
+  expect(decodeSpecificationMetadata({ ...accepted, goals: [] }).ok).toBe(false);
 });
 
 const localGoals = {

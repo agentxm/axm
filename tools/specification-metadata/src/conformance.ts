@@ -71,6 +71,13 @@ const CAMEL_CASE_TOKEN = /\b[a-z]+[A-Z][A-Za-z]*\b/;
  * Whether at least one declared method produces runner evidence. A method
  * set made only of unverifiable methods is reported as unverified by the
  * harness, never as passing.
+ *
+ * @example
+ * ```ts
+ * import { isExecutableMethodSet } from "@agentxm/specification-metadata"
+ *
+ * isExecutableMethodSet(["review", "example"]) // true
+ * ```
  */
 export const isExecutableMethodSet = (methods: readonly string[]): boolean =>
   methods.some((method) => !UNVERIFIABLE_SPECIFICATION_METHODS.some((entry) => entry === method));
@@ -78,7 +85,15 @@ export const isExecutableMethodSet = (methods: readonly string[]): boolean =>
 /**
  * Lints a title or statement for implementation vocabulary. Specification
  * text describes conditions and observable results; it never names
- * handlers, services, Layers, private functions, or mock interactions.
+ * handlers, services, Layers, private functions, or mock interactions. Returns the first
+ * diagnostic or undefined.
+ *
+ * @example
+ * ```ts
+ * import { lintProductLanguage } from "@agentxm/specification-metadata"
+ *
+ * lintProductLanguage("Search finds matching titles")
+ * ```
  */
 export const lintProductLanguage = (text: string): string | undefined => {
   if (CAMEL_CASE_TOKEN.test(text)) {
@@ -107,6 +122,15 @@ const warning = (source: string, message: string): ConformanceIssue => ({
 /**
  * Checks one corpus for contract form and linkage. Issues are ordered by
  * discovery; callers decide whether warnings block.
+ *
+ * @example
+ * ```ts
+ * import { checkSpecificationCorpus } from "@agentxm/specification-metadata"
+ *
+ * checkSpecificationCorpus({
+ *   specifications: [], localGoals: {}, localGoalsSource: "goals.ts"
+ * })
+ * ```
  */
 export const checkSpecificationCorpus = (input: CorpusInput): readonly ConformanceIssue[] => {
   const issues: ConformanceIssue[] = [];

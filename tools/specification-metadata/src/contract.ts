@@ -16,6 +16,8 @@
  * @experimental This API is unstable and may change without notice.
  */
 
+import * as Schema from "effect/Schema";
+
 /**
  * The review lens a specification is classified by. Classification selects
  * the review expertise and quality criteria the obligation most needs; it
@@ -34,17 +36,16 @@
  * - `process`: an obligation on development, delivery, operation, support,
  *   migration, or retirement.
  */
-export type SpecificationClass =
-  "functional" | "quality" | "constraint" | "external-conformance" | "human-factors" | "process";
-
-export const SPECIFICATION_CLASSES: readonly SpecificationClass[] = [
+export const SPECIFICATION_CLASSES = [
   "functional",
   "quality",
   "constraint",
   "external-conformance",
   "human-factors",
   "process",
-];
+] as const;
+
+export type SpecificationClass = (typeof SPECIFICATION_CLASSES)[number];
 
 /**
  * How a specification participates in the product contract and its reading
@@ -53,31 +54,20 @@ export const SPECIFICATION_CLASSES: readonly SpecificationClass[] = [
  * supporting specifications state subordinate system or engineering
  * obligations.
  */
-export type SpecificationRole = "experience" | "interface" | "supporting";
-
-export const SPECIFICATION_ROLES: readonly SpecificationRole[] = [
+export const SPECIFICATION_ROLES = [
   "experience",
   "interface",
   "supporting",
-];
+] as const;
+
+export type SpecificationRole = (typeof SPECIFICATION_ROLES)[number];
 
 /**
  * Where the specification's default execution observes the system.
  * Additional boundary-specific executions bind their own evidence to the
  * same requirement identity.
  */
-export type ExecutionBoundary =
-  | "memory"
-  | "process"
-  | "binary"
-  | "packed-artifact"
-  | "installed"
-  | "platform"
-  | "published-artifact"
-  | "deployed"
-  | "repository";
-
-export const EXECUTION_BOUNDARIES: readonly ExecutionBoundary[] = [
+export const EXECUTION_BOUNDARIES = [
   "memory",
   "process",
   "binary",
@@ -87,19 +77,20 @@ export const EXECUTION_BOUNDARIES: readonly ExecutionBoundary[] = [
   "published-artifact",
   "deployed",
   "repository",
-];
+] as const;
+
+export type ExecutionBoundary = (typeof EXECUTION_BOUNDARIES)[number];
 
 /** When this specification's evidence is selected by default. */
-export type ExecutionSelection =
-  "per-change" | "platform-matrix" | "scheduled" | "release-candidate" | "post-deployment";
-
-export const EXECUTION_SELECTIONS: readonly ExecutionSelection[] = [
+export const EXECUTION_SELECTIONS = [
   "per-change",
   "platform-matrix",
   "scheduled",
   "release-candidate",
   "post-deployment",
-];
+] as const;
+
+export type ExecutionSelection = (typeof EXECUTION_SELECTIONS)[number];
 
 /**
  * Known testing methods. The vocabulary is extensible: a method not listed
@@ -157,15 +148,42 @@ export type KnownQualityCharacteristic = (typeof KNOWN_QUALITY_CHARACTERISTICS)[
 /** Segments of a requirement identity or product-goal identity. */
 export const IDENTITY_SEGMENT_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/u;
 
-/** A declared blind spot of one specification and the condition that retires it. */
-export interface SpecificationLimitation {
-  /** What the specification's evidence cannot establish, in product language. */
-  readonly limitation: string;
-  /** The observable condition under which this limitation is removed. */
-  readonly retirementCondition: string;
-}
+const REQUIREMENT_IDENTITY_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)+$/u;
 
-export interface SpecificationMetadata {
+const RequirementIdentitySchema = Schema.String.pipe(
+  Schema.check(
+    Schema.isPattern(REQUIREMENT_IDENTITY_PATTERN, {
+      title: "Requirement identity",
+      message: "Expected two or more lowercase kebab segments joined by '/'",
+    }),
+  ),
+);
+
+const IdentifierSchema = Schema.String.pipe(
+  Schema.check(
+    Schema.isPattern(IDENTITY_SEGMENT_PATTERN, {
+      title: "Identifier",
+      message: "Expected a lowercase kebab identifier",
+    }),
+  ),
+);
+
+/** A declared blind spot of one specification and the condition that retires it. */
+const SpecificationLimitationSchema = Schema.Struct({
+  /** What the specification's evidence cannot establish, in product language. */
+  limitation: Schema.NonEmptyString,
+  /** The observable condition under which this limitation is removed. */
+  retirementCondition: Schema.NonEmptyString,
+});
+
+export type SpecificationLimitation = typeof SpecificationLimitationSchema.Type;
+
+const StatedOrUnknownSchema = Schema.Union([
+  Schema.Array(Schema.NonEmptyString),
+  Schema.Literal("unknown"),
+]);
+
+export const SpecificationMetadataSchema = Schema.Struct({
   /**
    * Stable requirement identity: lowercase kebab path segments joined by `/`,
    * for example `cli/install/realizes-direct-intent`. Declared here, not
@@ -173,95 +191,140 @@ export interface SpecificationMetadata {
    * file's path under `specifications/`, so moving or renaming a file is an
    * identity change — a requirements decision.
    */
-  readonly requirement: string;
+  requirement: RequirementIdentitySchema,
   /** Product-language title, readable without the source. */
-  readonly title: string;
+  title: Schema.NonEmptyString,
   /**
    * The normative statement: obligated subject, condition or trigger, and
    * the required or prohibited outcome, in product language. This sentence
    * is the obligation; native tests are its reportable scenarios.
    */
-  readonly statement: string;
+  statement: Schema.NonEmptyString,
   /** The review lens this specification is classified by. */
-  readonly class: SpecificationClass;
+  class: Schema.Literals(SPECIFICATION_CLASSES),
   /**
    * The quality characteristic a `quality` specification measures, or the
    * human-factors quality a `human-factors` specification names. Required
    * for `quality`; optional otherwise.
    */
-  readonly characteristic?: string;
+  characteristic: Schema.optionalKey(IdentifierSchema),
   /** The specification's primary role in the product contract. */
-  readonly role: SpecificationRole;
+  role: Schema.Literals(SPECIFICATION_ROLES),
   /**
    * Registered product-goal identities this specification supports. Every
    * entry must exist, active, in the shared registry or the repository's
    * local registry.
    */
-  readonly goals: readonly [string, ...string[]];
+  goals: Schema.NonEmptyArray(IdentifierSchema),
   /** Observation boundary of the default execution. Defaults to `memory`. */
-  readonly boundary?: ExecutionBoundary;
+  boundary: Schema.optionalKey(Schema.Literals(EXECUTION_BOUNDARIES)),
   /**
    * Why this specification observes a boundary other than memory: the
    * evidence that boundary supplies which an in-memory run cannot. Required
    * whenever `boundary` is not `memory`.
    */
-  readonly boundaryRationale?: string;
+  boundaryRationale: Schema.optionalKey(Schema.NonEmptyString),
   /** Testing methods the specification actually uses. */
-  readonly methods: readonly [string, ...string[]];
+  methods: Schema.NonEmptyArray(IdentifierSchema),
   /** Default evidence-selection policy. Defaults to `per-change`. */
-  readonly selection?: ExecutionSelection;
+  selection: Schema.optionalKey(Schema.Literals(EXECUTION_SELECTIONS)),
   /**
    * Sources this obligation was derived from: predecessor requirement
    * identities, prior specification identities, tests that witnessed the
    * behavior, or surfaces that supplied its conditions. Empty when the
    * specification is an original source.
    */
-  readonly derivedFrom: readonly string[];
+  derivedFrom: Schema.Array(Schema.NonEmptyString),
   /**
    * Identities this specification replaces as authority. A superseded
    * identity is retired in the same change that lands its successor and
    * must not remain present in the corpus.
    */
-  readonly supersedes: readonly string[];
+  supersedes: Schema.Array(Schema.NonEmptyString),
   /**
    * Conditions the obligation presumes and its evidence does not establish.
    * An empty list records that none were found after review; `"unknown"`
    * records that assumptions have not been assessed.
    */
-  readonly assumptions: readonly string[] | "unknown";
+  assumptions: StatedOrUnknownSchema,
   /**
    * Unresolved questions about the obligation's meaning, scope, or subject.
    * An empty list records that none remain; `"unknown"` records that the
    * specification has not been reviewed for open questions.
    */
-  readonly openQuestions: readonly string[] | "unknown";
+  openQuestions: StatedOrUnknownSchema,
   /** Declared blind spots of this specification's evidence. */
-  readonly limitations?: readonly [SpecificationLimitation, ...SpecificationLimitation[]];
-}
+  limitations: Schema.optionalKey(Schema.NonEmptyArray(SpecificationLimitationSchema)),
+}).pipe(
+  Schema.check(
+    Schema.makeFilter((metadata: { readonly class: string; readonly characteristic?: string }) =>
+      metadata.class === "quality" && metadata.characteristic === undefined
+        ? "A quality specification must name the characteristic it measures"
+        : undefined,
+    ),
+    Schema.makeFilter(
+      (metadata: { readonly boundary?: string; readonly boundaryRationale?: string }) =>
+        (metadata.boundary ?? "memory") !== "memory" && metadata.boundaryRationale === undefined
+          ? "A specification observed outside memory must state the evidence that boundary supplies"
+          : undefined,
+    ),
+    Schema.makeFilter((metadata: { readonly supersedes: readonly string[] }) =>
+      metadata.supersedes.some(
+        (entry) => metadata.supersedes.indexOf(entry) !== metadata.supersedes.lastIndexOf(entry),
+      )
+        ? "supersedes must not repeat an identity"
+        : undefined,
+    ),
+  ),
+);
+
+export type SpecificationMetadata = typeof SpecificationMetadataSchema.Type;
 
 /**
  * Declares one specification's metadata. Identity function: it exists to type
  * the literal and to give discovery a stable syntactic anchor.
+ *
+ * @example
+ * ```ts
+ * import { defineSpecification } from "@agentxm/specification-metadata"
+ *
+ * defineSpecification({
+ *   requirement: "search/matches", title: "Search finds matching titles",
+ *   statement: "Search shall return titles containing the query.",
+ *   class: "functional", role: "experience", goals: ["discovery"],
+ *   methods: ["example"], derivedFrom: [], supersedes: [], assumptions: [], openQuestions: []
+ * })
+ * ```
  */
 export const defineSpecification = <const M extends SpecificationMetadata>(metadata: M): M =>
   metadata;
 
 /** One registered product goal. */
-export interface ProductGoalDefinition {
+const ProductGoalDefinitionSchema = Schema.Struct({
   /** One-sentence statement of the desired outcome this goal names. */
-  readonly outcome: string;
+  outcome: Schema.NonEmptyString,
   /**
    * Retired goals stay registered so specifications referencing them are
    * flagged as retirement candidates instead of silently orphaned.
    */
-  readonly status?: "active" | "retired";
-}
+  status: Schema.optionalKey(Schema.Literals(["active", "retired"])),
+});
 
-export type ProductGoalRegistry = Readonly<Record<string, ProductGoalDefinition>>;
+export type ProductGoalDefinition = typeof ProductGoalDefinitionSchema.Type;
+
+export const ProductGoalRegistrySchema = Schema.Record(IdentifierSchema, ProductGoalDefinitionSchema);
+export type ProductGoalRegistry = typeof ProductGoalRegistrySchema.Type;
 
 /**
  * Declares a product-goal registry. Identity function with the same
  * literal-only discipline as `defineSpecification`.
+ *
+ * @example
+ * ```ts
+ * import { defineProductGoals } from "@agentxm/specification-metadata"
+ *
+ * defineProductGoals({ discovery: { outcome: "Readers can find relevant titles." } })
+ * ```
  */
 export const defineProductGoals = <const R extends ProductGoalRegistry>(registry: R): R => registry;
 
@@ -270,20 +333,34 @@ export const defineProductGoals = <const R extends ProductGoalRegistry>(registry
  * to the requirement identities it provides evidence for. The execution is
  * evidence, never a second authority: it must not state new requirements.
  */
-export interface ExecutionBinding {
+export const ExecutionBindingSchema = Schema.Struct({
   /** Requirement identities this execution binds evidence to. */
-  readonly requirements: readonly [string, ...string[]];
+  requirements: Schema.NonEmptyArray(RequirementIdentitySchema),
   /** Observation boundary of this execution. */
-  readonly boundary: ExecutionBoundary;
+  boundary: Schema.Literals(EXECUTION_BOUNDARIES),
   /**
    * The boundary-specific reason this execution exists beyond the in-memory
    * evidence — required so boundary scenarios never silently duplicate
    * in-memory scenarios.
    */
-  readonly rationale: string;
-}
+  rationale: Schema.NonEmptyString,
+});
 
-/** Declares a boundary-specific execution binding. Identity function. */
+export type ExecutionBinding = typeof ExecutionBindingSchema.Type;
+
+/**
+ * Declares a boundary-specific execution binding. Identity function.
+ *
+ * @example
+ * ```ts
+ * import { defineExecutionBinding } from "@agentxm/specification-metadata"
+ *
+ * defineExecutionBinding({
+ *   requirements: ["search/matches"], boundary: "binary",
+ *   rationale: "Observe the displayed titles in the installed command."
+ * })
+ * ```
+ */
 export const defineExecutionBinding = <const B extends ExecutionBinding>(binding: B): B => binding;
 
 /**
@@ -291,19 +368,31 @@ export const defineExecutionBinding = <const B extends ExecutionBinding>(binding
  * specification's requirement identity. Bound evidence supports the owning
  * specification; it never replaces it and never states a new requirement.
  */
-export interface BoundEvidenceGate {
+const BoundEvidenceGateSchema = Schema.Struct({
   /** The static gate, named by the verification surface that runs it. */
-  readonly gate: string;
+  gate: Schema.NonEmptyString,
   /** What the gate verifies for this requirement, in product language. */
-  readonly verifies: string;
-}
+  verifies: Schema.NonEmptyString,
+});
+
+export type BoundEvidenceGate = typeof BoundEvidenceGateSchema.Type;
+
+export const BoundEvidenceSchema = Schema.NonEmptyArray(BoundEvidenceGateSchema);
+type BoundEvidence = typeof BoundEvidenceSchema.Type;
 
 /**
  * Declares the static gates bound to a specification as evidence. Exported
  * as `boundEvidence` beside the `specification` constant. Identity function.
+ *
+ * @example
+ * ```ts
+ * import { defineBoundEvidence } from "@agentxm/specification-metadata"
+ *
+ * defineBoundEvidence([{ gate: "typecheck", verifies: "The consumer compiles." }])
+ * ```
  */
 export const defineBoundEvidence = <
-  const E extends readonly [BoundEvidenceGate, ...BoundEvidenceGate[]],
+  const E extends BoundEvidence,
 >(
   evidence: E,
 ): E => evidence;

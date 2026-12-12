@@ -5,6 +5,10 @@
  */
 
 export {
+  BoundEvidenceSchema,
+  ExecutionBindingSchema,
+  ProductGoalRegistrySchema,
+  SpecificationMetadataSchema,
   type BoundEvidenceGate,
   EXECUTION_BOUNDARIES,
   EXECUTION_SELECTIONS,
@@ -31,10 +35,6 @@ export {
   defineSpecification,
 } from "./contract.js";
 export {
-  BoundEvidenceSchema,
-  ExecutionBindingSchema,
-  ProductGoalRegistrySchema,
-  SpecificationMetadataSchema,
   decodeBoundEvidence,
   decodeExecutionBinding,
   decodeProductGoalRegistry,

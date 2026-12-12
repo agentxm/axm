@@ -4,7 +4,6 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Predicate from "effect/Predicate";
 import {
   assertNativeMutationWithinRoots,
   readSelectedFileText,
@@ -18,35 +17,17 @@ import { HookConfigInvalid, HookIoFailed } from "../errors.js";
 import { NativeWriteAuthority, prepareNativeFileWrite } from "../native-write-authority.js";
 import { preflightNativeConfigReaders } from "../native-config-readers.js";
 import {
-  parseNativeConfigRoot,
   withNativeConfigObservationView,
   withNativeConfigPublicationView,
 } from "../native-config-syntax.js";
 import {
-  isDeclaredHookEntry,
-  readDeclaredHookUnits,
+  declaredHookUnits,
+  planHooksJson,
+  selectDeclaredHookGroups,
   updateHooksJson,
   type HookNativeDeclaration,
 } from "./managed-groups.js";
 import { readFileStringIfPresent } from "@agentxm/host-primitives";
-
-const hooksForOwner = (
-  hooks: Readonly<Record<string, unknown>>,
-  owner: HookNativeDeclaration,
-): Record<string, unknown> => {
-  const selected: Record<string, unknown> = {};
-  for (const [event, groups] of Object.entries(hooks)) {
-    if (!Array.isArray(groups)) continue;
-    const matching = groups.flatMap((group): ReadonlyArray<Record<string, unknown>> => {
-      if (!Predicate.isObject(group)) return [];
-      if (!Array.isArray(group["hooks"])) return isDeclaredHookEntry(group, [owner]) ? [group] : [];
-      const entries = group["hooks"].filter((entry) => isDeclaredHookEntry(entry, [owner]));
-      return entries.length === 0 ? [] : [{ ...group, hooks: entries }];
-    });
-    if (matching.length > 0) selected[event] = matching;
-  }
-  return selected;
-};
 
 export interface NativeHookConfigArgs {
   readonly workspaceRoot: string;
@@ -127,7 +108,7 @@ export const reconcileNativeHookConfig = (args: NativeHookConfigArgs) =>
       );
       const raw = Option.getOrElse(before, () => "");
       // Whole-file parsing and complete desired content are validated before any unit writes.
-      const planned = yield* updateHooksJson(
+      const { planned, registrations, needsNoEdits } = yield* planHooksJson(
         physical,
         args.settingsKey,
         raw,
@@ -154,37 +135,24 @@ export const reconcileNativeHookConfig = (args: NativeHookConfigArgs) =>
             }),
         ),
       );
-      const observed = yield* readDeclaredHookUnits(
-        physical,
-        args.settingsKey,
-        raw,
-        args.declarations,
+      const declaredNames = declaredHookUnits(registrations, args.declarations).map(
+        (unit) => unit.name,
       );
-      const foreignOnly =
-        observed.length === 0 &&
-        (yield* parseNativeConfigRoot({
-          source: physical,
-          format: args.format,
-          raw,
-          onFailure: (cause) =>
-            new HookConfigInvalid({
-              detail: `Cannot inspect Hook configuration ${physical}`,
-              cause,
-            }),
-        }))[args.settingsKey] !== undefined;
-      const expected = args.declarations.filter(
-        (owner) => Object.keys(hooksForOwner(args.rendered, owner)).length > 0,
-      );
+      const foreignOnly = declaredNames.length === 0 && registrations !== undefined;
+      const expectedNames: string[] = [];
       const observedNames: string[] = [];
-      // Only an observation reports which owners are already current; apply callers keep its location.
-      for (const owner of args.dryRun === true ? expected : []) {
+      for (const owner of args.declarations) {
+        const desired = selectDeclaredHookGroups(args.rendered, [owner]);
+        if (Object.keys(desired).length === 0) continue;
+        expectedNames.push(owner.name);
+        if (args.dryRun !== true || !declaredNames.includes(owner.name)) continue;
         if (
-          observed.some((unit) => unit.name === owner.name) &&
+          needsNoEdits(owner, desired) ||
           (yield* updateHooksJson(
             physical,
             args.settingsKey,
             raw,
-            hooksForOwner(args.rendered, owner),
+            desired,
             [owner],
             args.format,
             args.configVersion,
@@ -218,12 +186,12 @@ export const reconcileNativeHookConfig = (args: NativeHookConfigArgs) =>
         ...new Set(args.declarations.map(({ root }) => root)),
       ].sort();
       const selected = firstRoot !== undefined;
-      const finalPresent = args.dryRun === true ? expected.length > 0 : Option.isSome(current);
+      const finalPresent = args.dryRun === true ? expectedNames.length > 0 : Option.isSome(current);
       return {
         changed,
         observedNames,
-        declaredNames: observed.map((unit) => unit.name),
-        expectedNames: expected.map((owner) => owner.name),
+        declaredNames,
+        expectedNames,
         nativeLocation: {
           scope: args.scope,
           address:
@@ -246,12 +214,12 @@ export const reconcileNativeHookConfig = (args: NativeHookConfigArgs) =>
           ownership: selected ? "declared" : foreignOnly ? "unowned" : "absent",
           ...(selected ? { proof: "effective-native-declaration" } : {}),
           state: !changed
-            ? expected.length > 0
+            ? expectedNames.length > 0
               ? "unchanged"
               : foreignOnly
                 ? "retained"
                 : "absent"
-            : expected.length === 0
+            : expectedNames.length === 0
               ? "removed"
               : Option.isNone(before)
                 ? "created"
@@ -260,7 +228,7 @@ export const reconcileNativeHookConfig = (args: NativeHookConfigArgs) =>
           availability: args.consumers.map((agentId) => ({
             agentId,
             state:
-              expected.length > 0 && (args.dryRun === true || finalPresent)
+              expectedNames.length > 0 && (args.dryRun === true || finalPresent)
                 ? "unverified"
                 : "unavailable",
             reason:

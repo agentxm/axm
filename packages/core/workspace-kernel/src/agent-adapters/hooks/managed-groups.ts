@@ -173,7 +173,7 @@ export const isDeclaredHookEntry = (
 ): value is Readonly<Record<string, unknown>> =>
   declarationForEntry(value, declarations) !== undefined;
 
-const declaredHookUnits = (
+export const declaredHookUnits = (
   hooks: unknown,
   declarations: ReadonlyArray<HookNativeDeclaration>,
 ): ReadonlyArray<DeclaredHookUnit> => {
@@ -230,11 +230,11 @@ export const readDeclaredHookUnits = (
     Effect.map(({ units }) => units),
   );
 
-const selectDeclaredHookGroups = (
+export const selectDeclaredHookGroups = (
   hooks: unknown,
   declarations: ReadonlyArray<HookNativeDeclaration>,
-): Record<string, unknown> => {
-  const selected: Record<string, unknown> = {};
+) => {
+  const selected: Record<string, ReadonlyArray<Readonly<Record<string, unknown>>>> = {};
   if (!Predicate.isObject(hooks)) return selected;
   for (const [event, groups] of Object.entries(hooks)) {
     if (!Array.isArray(groups)) continue;
@@ -278,8 +278,33 @@ const structurallyEqual = (left: unknown, right: unknown): boolean => {
   );
 };
 
+const hasDuplicateGroups = (groups: ReadonlyArray<unknown>) =>
+  groups.some((group, index) =>
+    groups.slice(0, index).some((prior) => structurallyEqual(prior, group)),
+  );
+
+function* changedEvents(
+  existing: Readonly<Record<string, unknown>>,
+  renderedHooks: Readonly<Record<string, unknown>>,
+  declarations: ReadonlyArray<HookNativeDeclaration>,
+) {
+  for (const event of new Set([...Object.keys(existing), ...Object.keys(renderedHooks)])) {
+    const oldGroups = existing[event];
+    const groups = Array.isArray(oldGroups) ? oldGroups : [];
+    const desired = renderedHooks[event];
+    const additions = Array.isArray(desired) ? desired : desired === undefined ? [] : [desired];
+    const selected = selectDeclaredHookGroups({ [event]: groups }, declarations)[event] ?? [];
+    if (!structurallyEqual(selected, additions)) yield { event, oldGroups, groups, additions };
+  }
+}
+
 /** Replace only the explicitly selected package registrations; absence selects nothing. */
 export const updateHooksJson = (
+  ...args: Parameters<typeof planHooksJson>
+): Effect.Effect<string, HookConfigInvalid> =>
+  planHooksJson(...args).pipe(Effect.map(({ planned }) => planned));
+
+export const planHooksJson = (
   configPath: string,
   settingsKey: string,
   raw: string,
@@ -287,38 +312,8 @@ export const updateHooksJson = (
   declarations: ReadonlyArray<HookNativeDeclaration>,
   format: "json" | "jsonc" = "jsonc",
   configVersion?: 1,
-): Effect.Effect<string, HookConfigInvalid> =>
-  Effect.suspend(() => {
-    // One native document render, counted by the structured edits it applies.
-    let applications = 0;
-    return renderHooksJson(
-      configPath,
-      settingsKey,
-      raw,
-      renderedHooks,
-      declarations,
-      format,
-      configVersion,
-      () => {
-        applications++;
-      },
-    ).pipe(
-      Effect.ensuring(Effect.suspend(() => annotateWork({ "axm.work.count": applications }))),
-      (effect) => withWork("axm.render.native", effect, { attributes: { "axm.format": format } }),
-    );
-  });
-
-const renderHooksJson = (
-  configPath: string,
-  settingsKey: string,
-  raw: string,
-  renderedHooks: Record<string, unknown>,
-  declarations: ReadonlyArray<HookNativeDeclaration>,
-  format: "json" | "jsonc",
-  configVersion: 1 | undefined,
-  onEdit: () => void,
-): Effect.Effect<string, HookConfigInvalid> =>
-  Effect.gen(function* () {
+) => {
+  function* render(onEdit: () => void) {
     let next = raw.trim().length === 0 ? "{}\n" : raw;
     const parsed = yield* parseJsonConfig(configPath, raw, format);
     yield* validateHooksShape(configPath, settingsKey, parsed);
@@ -368,11 +363,7 @@ const renderHooksJson = (
         return yield* new HookConfigInvalid({
           detail: `Hook declaration cannot address every rendered registration for ${event}`,
         });
-      if (
-        groups.some((group, index) =>
-          groups.slice(0, index).some((prior) => structurallyEqual(prior, group)),
-        )
-      )
+      if (hasDuplicateGroups(groups))
         return yield* new HookConfigInvalid({ detail: `Duplicate Hook registration for ${event}` });
     }
     for (const groups of Object.values(existing)) {
@@ -410,13 +401,11 @@ const renderHooksJson = (
             });
         }
     }
-    for (const event of new Set([...Object.keys(existing), ...Object.keys(renderedHooks)])) {
-      const oldGroups = existing[event];
-      const groups = Array.isArray(oldGroups) ? oldGroups : [];
-      const desired = renderedHooks[event];
-      const additions = Array.isArray(desired) ? desired : desired === undefined ? [] : [desired];
-      const selected = selectDeclaredHookGroups({ [event]: groups }, declarations)[event] ?? [];
-      if (structurallyEqual(selected, additions)) continue;
+    for (const { event, oldGroups, groups, additions } of changedEvents(
+      existing,
+      renderedHooks,
+      declarations,
+    )) {
       let insertionIndex = groups.findIndex((group) =>
         entriesIn(group).some((entry) => isDeclaredHookEntry(entry, declarations)),
       );
@@ -440,5 +429,27 @@ const renderHooksJson = (
           edit([settingsKey, event, insertionIndex + offset], group, true);
     }
     yield* parseJsonConfig(configPath, next, format).pipe(withProposedNativeText(raw, next));
-    return next === (raw.trim().length === 0 ? "{}\n" : raw) ? raw : next;
+    return {
+      planned: next === (raw.trim().length === 0 ? "{}\n" : raw) ? raw : next,
+      registrations: parsed[settingsKey],
+      // Filtering a shared group can expose duplicate registrations for just one owner.
+      // Only a proven zero-edit projection can skip the individual byte comparison.
+      needsNoEdits: (
+        owner: HookNativeDeclaration,
+        desired: ReturnType<typeof selectDeclaredHookGroups>,
+      ) =>
+        (configVersion === undefined || parsed["version"] === configVersion) &&
+        !Object.values(desired).some(hasDuplicateGroups) &&
+        changedEvents(existing, desired, [owner]).next().done === true,
+    };
+  }
+
+  return Effect.suspend(() => {
+    // One native document render, counted by the structured edits it applies.
+    let applications = 0;
+    return Effect.gen(() => render(() => applications++)).pipe(
+      Effect.ensuring(Effect.suspend(() => annotateWork({ "axm.work.count": applications }))),
+      (effect) => withWork("axm.render.native", effect, { attributes: { "axm.format": format } }),
+    );
   });
+};

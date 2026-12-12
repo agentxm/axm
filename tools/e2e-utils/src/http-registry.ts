@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { startHttpFixture } from "./http-fixture.js";
 /**
  * A minimal HTTP registry for end-to-end tests.
@@ -450,6 +451,10 @@ export const startHttpRegistry = async (
   const targetKey = (owner: string, plural: string, name: string, version: string) =>
     `${key(owner, plural, name)}@${version}`;
 
+  // A client disconnect can still commit a publication. Only closing the
+  // fixture cancels simulated server work.
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
   const server = http.createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://registry.test");
     const pathname = url.pathname;
@@ -538,7 +543,7 @@ export const startHttpRegistry = async (
         const form = new URLSearchParams((await readBody(request)).toString("utf8"));
         const presented = form.get("refresh_token") ?? "";
         presentedRefreshTokens.push(presented);
-        await new Promise((resolve) => setTimeout(resolve, options.rotatingSession?.grantDelayMs));
+        await delay(options.rotatingSession.grantDelayMs, undefined, { signal });
         if (session === undefined || presented !== session.refreshToken) {
           // Reuse detection: a refresh token that is not the current one ends
           // the session for every holder.
@@ -811,7 +816,7 @@ export const startHttpRegistry = async (
         }
         const delayMs = options.publishDelayMsByPlural?.[plural] ?? 0;
         if (delayMs > 0) {
-          await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+          await delay(delayMs, undefined, { signal });
         }
         const extensionKey = key(owner, plural, name);
         const versions = extensions.get(extensionKey) ?? [];
@@ -1185,6 +1190,7 @@ export const startHttpRegistry = async (
 
       sendProblem(response, 404, `No route for ${pathname}`);
     })().catch((cause: unknown) => {
+      if (signal.aborted) return;
       sendProblem(response, 500, `Registry harness failed: ${String(cause)}`);
     });
   });
@@ -1252,6 +1258,9 @@ export const startHttpRegistry = async (
     resumeArchive: (pluralAndName) => {
       hangingArchives.delete(pluralAndName);
     },
-    close,
+    close: () => {
+      lifetime.abort();
+      return close();
+    },
   };
 };

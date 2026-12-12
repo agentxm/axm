@@ -6,7 +6,7 @@ import { afterEach } from "vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { VisibilityEvaluationSchema } from "@agentxm/registry-protocol/unstable/publish";
 
-import { status } from "../lifecycle/visibility.js";
+import { ManagePublishedVisibility } from "../index.js";
 import { registryTarget, registryTargetPath } from "../test-helpers.js";
 import { jsonRegistryResponse } from "../test-helpers.js";
 import { makeVisibilityWorld, visibilityEvaluation, visibilityIntent } from "./test-helpers.js";
@@ -59,7 +59,7 @@ describe("Visibility intent precedence", () => {
         const world = makeVisibilityWorld(() => jsonRegistryResponse(evaluation), scenario.source);
         cleanups.push(world.cleanup);
 
-        const reported = yield* world.provide(status(registryTarget));
+        const reported = yield* world.provide(ManagePublishedVisibility.status(registryTarget));
 
         expect(world.requests).toHaveLength(1);
         const request = world.requests[0];

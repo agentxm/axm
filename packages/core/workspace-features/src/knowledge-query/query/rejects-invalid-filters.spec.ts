@@ -1,9 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { makeKnowledgeQueryRequest } from "./request.js";
+import { queryFromRequest } from "./request.js";
 
 export const specification = defineSpecification({
   requirement: "cli/knowledge/concepts/query/rejects-invalid-filters",
@@ -37,12 +36,8 @@ describe("Query filter validation", () => {
     { status: "" },
   ];
   for (const invalid of cases)
-    it.effect(JSON.stringify(invalid), () =>
-      Effect.gen(function* () {
-        const result = yield* Effect.result(
-          makeKnowledgeQueryRequest({ scope: "project", ...invalid }),
-        );
+    it(JSON.stringify(invalid), () => {
+        const result = queryFromRequest({ scope: "project", ...invalid });
         expect(Result.isFailure(result) && result.failure._tag).toBe("KnowledgeRequestInvalid");
-      }),
-    );
+      });
 });

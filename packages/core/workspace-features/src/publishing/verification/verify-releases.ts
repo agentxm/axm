@@ -359,5 +359,9 @@ const verify = Effect.fn("VerifyPublishedReleases.verify")(function* (
   } satisfies ReleaseVerificationDocument;
 });
 
-/** The application API for verifying published releases. */
+/**
+ * Verify exact references or a saved publish result against the selected registry. Supply an
+ * absolute path for a saved result. Invalid inputs fail the request. Inspect release
+ * verdicts for mismatches.
+ */
 export const VerifyPublishedReleases = { verify } as const;

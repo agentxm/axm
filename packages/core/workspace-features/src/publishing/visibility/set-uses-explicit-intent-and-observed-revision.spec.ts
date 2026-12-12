@@ -5,7 +5,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { VisibilityMutationResultSchema } from "@agentxm/registry-protocol/unstable/publish";
 
-import { set } from "../lifecycle/visibility.js";
+import { ManagePublishedVisibility } from "../index.js";
 import {
   makeRegistryManagementWorld,
   jsonRegistryResponse,
@@ -64,7 +64,7 @@ describe("Explicit visibility mutation", () => {
         );
 
         const outcome = yield* world.provide(
-          set({ target: registryTarget, visibility: "private" }).pipe(Effect.exit),
+          ManagePublishedVisibility.set({ target: registryTarget, visibility: "private" }).pipe(Effect.exit),
         );
 
         const fails = behavior === "rejected" || behavior === "not-established";

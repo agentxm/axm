@@ -471,7 +471,10 @@ const previewOrApplyAddInlineMcpServer = (
     additionalFreshness: () => candidate.nativeTargetsCurrent,
   });
 
-/** The inline MCP capability use case. */
+/**
+ * Plan an inline MCP connection in settings and its native projections. Invalid transport
+ * inputs fail validation. Apply checks the native destinations again before writing.
+ */
 export const AddInlineMcpServer = {
   prepare: prepareAddInlineMcpServer,
   previewOrApply: previewOrApplyAddInlineMcpServer,

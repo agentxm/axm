@@ -66,9 +66,11 @@ export interface ConfigurationFixtureOptions {
  * `cleanup` after use to release both directories.
  *
  * @example
+ * ```ts
  * import { makeConfigurationFixture } from "@agentxm/workspace-features/configuration/testing"
  * const fixture = makeConfigurationFixture({ settings: { agents: ["codex"] } })
  * fixture.cleanup()
+ * ```
  */
 export const makeConfigurationFixture = (options: ConfigurationFixtureOptions = {}) => {
   const interaction = ResolvePlanInteractionTest();
@@ -145,8 +147,10 @@ export type WorkspaceInitializationInteractionTestState = {
  * channels. The agent scan is recorded without prompting.
  *
  * @example
+ * ```ts
  * import { WorkspaceInitializationInteractionTest } from "@agentxm/workspace-features/configuration/testing"
  * const { layer, state } = WorkspaceInitializationInteractionTest()
+ * ```
  */
 export const WorkspaceInitializationInteractionTest = (
   overrides: Partial<Omit<Interaction, "presentAgentScan">> = {},

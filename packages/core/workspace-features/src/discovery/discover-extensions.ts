@@ -157,6 +157,16 @@ export const detectedPackageName = (pkg: DiscoverPackageResult): string => {
   return parts.version === undefined ? qualified : `${qualified}@${parts.version}`;
 };
 
+/**
+ * Match locally detected dependencies to published extensions. A local inspection failure
+ * fails the query. Check `registryAvailable` before interpreting an empty match set.
+ *
+ * @example
+ * ```ts
+ * import { DiscoverExtensions } from "@agentxm/workspace-features/discovery"
+ * const matches = DiscoverExtensions.query({ projectDir: "/work/project" })
+ * ```
+ */
 export const DiscoverExtensions = {
   query: Effect.fn("DiscoverExtensions.query")(function* (request: DiscoverExtensionsRequest) {
     const factory = yield* RegistryClientFactory;

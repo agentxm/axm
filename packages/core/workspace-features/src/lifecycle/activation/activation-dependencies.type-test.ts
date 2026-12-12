@@ -1,6 +1,6 @@
 import type * as Effect from "effect/Effect";
 import type { ReleaseAgePosture } from "@agentxm/workspace-kernel/resolution";
-import type { DisableExtension, EnableExtension } from "./set-activation.js";
+import type { DisableExtension, EnableExtension } from "../index.js";
 
 type DisableServices = Effect.Services<ReturnType<typeof DisableExtension.prepare>>;
 type EnableServices = Effect.Services<ReturnType<typeof EnableExtension.prepare>>;

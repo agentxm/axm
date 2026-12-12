@@ -2,25 +2,26 @@ import * as Effect from "effect/Effect";
 import * as Data from "effect/Data";
 import * as Result from "effect/Result";
 import * as ServiceMap from "effect/Context";
-import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
 import { createHash } from "node:crypto";
 import {
   type KnowledgeBundleFqn,
   type KnowledgeRevision,
   type ResolvedConceptRef,
 } from "@agentxm/extension-model/unstable/knowledge/concept-ref";
-import { resolveKnowledgeFrontmatterPointer } from "./knowledge-projection.js";
+import { KNOWLEDGE_DISCOVERY_CAPABILITIES } from "./knowledge-capabilities.js";
+import type { KnowledgeConceptQueryPage } from "./documents.js";
 import {
+  resolveKnowledgeFrontmatterPointer,
   projectKnowledgeConcepts,
-  type KnowledgeBodyPassage,
   type KnowledgeProjectedConcept,
-  type KnowledgeSearchableField,
   type KnowledgeSearchableUnit,
 } from "./knowledge-projection.js";
 import {
   knowledgeQueryIdentity,
   type KnowledgeQuery,
   type KnowledgeQueryClause,
+  type KnowledgeSearchableField,
   type KnowledgeTextClause,
 } from "./knowledge-query.js";
 import {
@@ -54,39 +55,12 @@ export interface KnowledgeIndexSnapshot {
   readonly concepts: ReadonlyArray<KnowledgeIndexedConcept>;
 }
 
-interface KnowledgeMatchSpan {
-  readonly clauseIndex: number;
-  readonly field: KnowledgeSearchableField;
-  readonly start: number;
-  readonly end: number;
-}
+type KnowledgeConceptResult = KnowledgeConceptQueryPage["items"][number];
+type KnowledgeResultPassage = KnowledgeConceptResult["passages"][number];
+type KnowledgeMatchSpan = KnowledgeResultPassage["spans"][number];
 
-interface KnowledgeResultPassage extends KnowledgeBodyPassage {
-  readonly spans: ReadonlyArray<KnowledgeMatchSpan>;
-}
-
-interface KnowledgeConceptResult {
-  readonly ref: ResolvedConceptRef;
-  readonly orderingKey: string;
-  readonly matchedFields: ReadonlyArray<KnowledgeSearchableField>;
-  readonly passages: ReadonlyArray<KnowledgeResultPassage>;
-  readonly kind: KnowledgeProjectedConcept["kind"];
-  readonly title?: string;
-  readonly description?: string;
-  readonly status?: string;
-  readonly staleAfter?: string;
-  readonly generated?: KnowledgeProjectedConcept["generated"];
-  readonly verified?: KnowledgeProjectedConcept["verified"];
-  readonly trust?: KnowledgeProjectedConcept["trust"];
-  readonly relativePath: string;
-}
-
-export interface KnowledgeQueryPage {
-  readonly items: ReadonlyArray<KnowledgeConceptResult>;
-  readonly count: number;
-  readonly hasMore: boolean;
-  readonly cursor?: string;
-}
+/** The caller supplies the query and corpus identity when emitting the page. */
+export type KnowledgeQueryPage = Omit<KnowledgeConceptQueryPage, "query" | "corpusFingerprint">;
 
 export type KnowledgeCursorInvalidReason =
   "invalid" | "expired" | "corpus-changed" | "query-changed";
@@ -96,15 +70,17 @@ export class KnowledgeCursorInvalidError extends Data.TaggedError("KnowledgeCurs
 }> {}
 
 const CURSOR_VERSION = "axm-knowledge-cursor-v1";
-const CURSOR_MAX_AGE_MS = 86_400_000;
+const CURSOR_MAX_AGE_MS = KNOWLEDGE_DISCOVERY_CAPABILITIES.cursor.maximumAgeSeconds * 1000;
 
-interface KnowledgeCursorPayload {
-  readonly version: typeof CURSOR_VERSION;
-  readonly corpusFingerprint: string;
-  readonly queryDigest: string;
-  readonly offset: number;
-  readonly issuedAt: number;
-}
+const KnowledgeCursorPayloadSchema = Schema.Struct({
+  version: Schema.Literal(CURSOR_VERSION),
+  corpusFingerprint: Schema.String,
+  queryDigest: Schema.String,
+  offset: Schema.Natural,
+  issuedAt: Schema.Int,
+});
+type KnowledgeCursorPayload = typeof KnowledgeCursorPayloadSchema.Type;
+const isCursorPayload = Schema.is(KnowledgeCursorPayloadSchema);
 
 const queryDigest = (query: KnowledgeQuery): string =>
   createHash("sha256")
@@ -113,20 +89,6 @@ const queryDigest = (query: KnowledgeQuery): string =>
 
 const encodeCursor = (payload: KnowledgeCursorPayload): string =>
   Buffer.from(JSON.stringify(payload)).toString("base64url");
-
-const isCursorPayload = (value: unknown): value is KnowledgeCursorPayload => {
-  if (!Predicate.isObject(value)) return false;
-  const offset = value["offset"];
-  return (
-    value["version"] === CURSOR_VERSION &&
-    typeof value["corpusFingerprint"] === "string" &&
-    typeof value["queryDigest"] === "string" &&
-    typeof offset === "number" &&
-    Number.isSafeInteger(offset) &&
-    offset >= 0 &&
-    Number.isSafeInteger(value["issuedAt"])
-  );
-};
 
 const decodeCursor = (
   cursor: string,

@@ -326,6 +326,16 @@ const executeFixtures = Effect.fnUntraced(function* (request: HookTestRequest) {
   return result;
 });
 
+/**
+ * Run selected Hook fixtures in the supplied package directory. Offline mode refuses
+ * execution. A receipt describes this invocation only.
+ *
+ * @example
+ * ```ts
+ * import { TestHook } from "@agentxm/workspace-features/authoring"
+ * const run = TestHook.run({ directory: "./hooks/review" })
+ * ```
+ */
 export const TestHook = {
   run: Effect.fn("Hook.testFixtures")(function* (request: HookTestRequest) {
     if (yield* NetworkDisabled)

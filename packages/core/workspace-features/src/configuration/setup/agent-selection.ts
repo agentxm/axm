@@ -8,6 +8,7 @@
  */
 
 import * as Array from "effect/Array";
+import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -38,14 +39,21 @@ const SELECT_AGENTS_PROMPT_MISSING = configurationRefused({
   suggestions: [{ description: "Provide WorkspaceInitializationInteraction in the runtime." }],
 });
 
-export interface SetupAgentCandidate {
+export const SetupAgentCandidateSchema = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  projectDetected: Schema.Boolean,
+  userDetected: Schema.Boolean,
+  state: Schema.Literals(["selected", "suggested", "available", "retired"] as const),
+  selectionReason: Schema.optional(
+    Schema.Literals(["explicit", "project-detected", "user-detected"] as const),
+  ),
+});
+
+/** Selected catalog identities are narrower than the strings on the wire. */
+export type SetupAgentCandidate = typeof SetupAgentCandidateSchema.Type & {
   readonly id: ConfigurableAgentId;
-  readonly name: string;
-  readonly projectDetected: boolean;
-  readonly userDetected: boolean;
-  readonly state: "selected" | "suggested" | "available" | "retired";
-  readonly selectionReason?: "explicit" | "project-detected" | "user-detected";
-}
+};
 
 export interface SetupAgentSelection {
   readonly selectedAgents: ReadonlyArray<AgentDescriptor>;

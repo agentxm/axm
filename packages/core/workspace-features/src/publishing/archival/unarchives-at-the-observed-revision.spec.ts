@@ -5,7 +5,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { ArchivalTransitionSchema } from "@agentxm/registry-protocol/unstable/registry/schema";
 
-import { unarchive } from "../lifecycle/archival.js";
+import { ArchivePublishedExtension } from "../index.js";
 import {
   jsonRegistryResponse,
   makeRegistryManagementWorld,
@@ -54,7 +54,7 @@ describe("Conditional extension unarchive", () => {
       );
 
       return Effect.gen(function* () {
-        const outcome = yield* world.provide(unarchive(registryTarget).pipe(Effect.exit));
+        const outcome = yield* world.provide(ArchivePublishedExtension.unarchive(registryTarget).pipe(Effect.exit));
 
         expect(outcome._tag).toBe(rejected ? "Failure" : "Success");
         expect(world.requests.map(({ method }) => method)).toEqual(["GET", "DELETE"]);

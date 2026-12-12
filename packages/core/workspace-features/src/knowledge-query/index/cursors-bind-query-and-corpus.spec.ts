@@ -5,7 +5,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { KNOWLEDGE_DISCOVERY_CAPABILITIES } from "../knowledge-capabilities.js";
-import { KnowledgeDiscovery } from "../knowledge-discovery.js";
+import { KnowledgeDiscovery } from "../index.js";
 import { knowledgeDocument, makeKnowledgeFixtureWorkspace } from "../testing.js";
 
 export const specification = defineSpecification({

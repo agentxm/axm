@@ -2,7 +2,6 @@ import * as Result from "effect/Result";
 import {
   parseConceptRef,
   type ConceptRef,
-  type ResolvedConceptRef,
 } from "@agentxm/extension-model/unstable/knowledge/concept-ref";
 import {
   getKnowledgeIndexConcept,
@@ -12,21 +11,9 @@ import {
 import { tokenizeKnowledgeSearchText } from "@agentxm/extension-content/knowledge";
 import { KNOWLEDGE_DISCOVERY_CAPABILITIES } from "./knowledge-capabilities.js";
 
-type KnowledgeRelation = "outgoing" | "backlink";
+import type { KnowledgeConceptRelatedOutput, KnowledgeConceptResolveOutput } from "./documents.js";
 
-export interface KnowledgeRelatedConcept {
-  readonly ref: ResolvedConceptRef;
-  readonly title?: string;
-  readonly relation: KnowledgeRelation;
-  readonly depth: number;
-  readonly via: ConceptRef;
-  readonly evidence: {
-    readonly source: ConceptRef;
-    readonly sourceRelativePath: string;
-    readonly line: number;
-  };
-  readonly orderingKey: string;
-}
+type KnowledgeRelatedConcept = KnowledgeConceptRelatedOutput["items"][number];
 
 interface TraversalEntry {
   readonly concept: KnowledgeIndexedConcept;
@@ -128,13 +115,7 @@ export const relatedKnowledgeConcepts = (
   return results.sort((left, right) => left.orderingKey.localeCompare(right.orderingKey));
 };
 
-interface KnowledgeResolveCandidate {
-  readonly ref: ResolvedConceptRef;
-  readonly title?: string;
-  readonly reason: "exact-reference" | "exact-concept-id" | "exact-title" | "token-match";
-  readonly score: number;
-  readonly orderingKey: string;
-}
+type KnowledgeResolveCandidate = NonNullable<KnowledgeConceptResolveOutput["candidate"]>;
 
 export type KnowledgeResolveResult =
   | { readonly outcome: "resolved"; readonly candidate: KnowledgeResolveCandidate }

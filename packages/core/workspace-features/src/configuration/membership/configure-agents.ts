@@ -762,7 +762,18 @@ export const listConfiguredAgents = (
     } satisfies ConfiguredAgentInventory;
   }).pipe(workspaceQuery);
 
-/** The configured-agent membership use case. */
+/**
+ * List configured, detected or available agents. Prepare additions or removals by ID, then
+ * provide materialization or withdrawal steps when resolving the corresponding candidate.
+ * Invalid IDs, unavailable removals and unsafe cleanup are refused.
+ *
+ * @example
+ * ```ts
+ * import { ConfigureAgents } from "@agentxm/workspace-features/configuration"
+ * const inventory = ConfigureAgents.list({ detected: true })
+ * const plan = ConfigureAgents.remove.prepare({ ids: ["claude-code"] })
+ * ```
+ */
 export const ConfigureAgents = {
   add: {
     prepare: prepareAddConfiguredAgents,

@@ -364,7 +364,11 @@ const prepareDemote: (
 const previewOrApplyDemote = (candidate: DemoteCandidate, execution: PlanExecution) =>
   resolveExecutionCandidate(candidate.execution, execution);
 
-/** The demotion use case: settle a request, then preview or apply it. */
+/**
+ * Prepare replacement of a project-authored package by a registry, Git or local source.
+ * Incompatible constraints and non-workspace sources are refused. Review the replacement
+ * risk before applying the candidate.
+ */
 export const DemoteToExternalSource = {
   prepare: prepareDemote,
   previewOrApply: previewOrApplyDemote,

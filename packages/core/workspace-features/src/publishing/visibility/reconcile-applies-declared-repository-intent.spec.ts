@@ -6,7 +6,7 @@ import { afterEach } from "vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { VisibilityMutationResultSchema } from "@agentxm/registry-protocol/unstable/publish";
 
-import { reconcile } from "../lifecycle/visibility.js";
+import { ManagePublishedVisibility } from "../index.js";
 import {
   expectPublishRefused,
   jsonRegistryResponse,
@@ -78,7 +78,7 @@ describe("Repository visibility reconciliation", () => {
           cleanups.push(world.cleanup);
 
           const outcome = yield* world.provide(
-            reconcile({ target: registryTarget }).pipe(Effect.exit),
+            ManagePublishedVisibility.reconcile({ target: registryTarget }).pipe(Effect.exit),
           );
 
           expect(outcome._tag).toBe(rejected ? "Failure" : "Success");
@@ -118,7 +118,7 @@ describe("Repository visibility reconciliation", () => {
         );
         cleanups.push(world.cleanup);
 
-        const failed = yield* world.provide(Effect.flip(reconcile({ target: registryTarget })));
+        const failed = yield* world.provide(Effect.flip(ManagePublishedVisibility.reconcile({ target: registryTarget })));
 
         expect(expectPublishRefused(failed).category).toBe(
           failure === "not-established" ? "not_found" : "validation",

@@ -41,7 +41,7 @@ interface ReaderFailure {
   readonly source: string;
 }
 const _customReaderFailureIsPreserved = true as const satisfies [
-  Effect.Error<ReturnType<typeof inspectKnowledgeEntries<ReaderFailure>>>,
+  Effect.Error<ReturnType<typeof inspectKnowledgeEntries<ReaderFailure, never>>>,
 ] extends [ReaderFailure]
   ? true
   : false;

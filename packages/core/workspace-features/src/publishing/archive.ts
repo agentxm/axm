@@ -1,3 +1,4 @@
+import type { PublishResultItem } from "./publish/result.js";
 import { readManifestJsonSyntax } from "@agentxm/extension-content";
 // @effect-diagnostics globalDate:off — ZIP's driver API requires one fixed Date value and never reads the ambient clock
 /**
@@ -22,7 +23,6 @@ import { validateContainedLink } from "@agentxm/workspace-kernel/locations";
 import { zipSync, type Zippable } from "fflate";
 import type {
   ResolvedFileSelection,
-  SelectionRuleOrigin,
   SelectionDecision,
 } from "@agentxm/workspace-kernel/acquisition";
 import { excludedDistributionLinkTarget } from "@agentxm/workspace-kernel/acquisition";
@@ -74,37 +74,9 @@ export interface BuildZipArchiveOptions extends PublishFileSelectionOptions {
   readonly skillEnvelope?: Uint8Array;
 }
 
-/** One file, link, or empty directory in the deterministic Registry archive plan. */
-interface ArchivePlanEntry {
-  readonly path: string;
-  readonly sourcePath?: string;
-  readonly size: number;
-  readonly matchedPatterns: ReadonlyArray<string>;
-  readonly ruleOrigin?: SelectionRuleOrigin;
-}
-
-/** Match accounting for one effective selection rule. */
-interface ArchivePlanPattern {
-  readonly pattern: string;
-  readonly matchCount: number;
-  readonly origin: SelectionRuleOrigin;
-}
-
-/** The effective Registry-only distribution boundary before ZIP construction. */
-export interface ArchivePlan {
-  readonly included: ReadonlyArray<ArchivePlanEntry>;
-  readonly excluded: ReadonlyArray<ArchivePlanEntry>;
-  readonly patterns: ReadonlyArray<ArchivePlanPattern>;
-  readonly patternCoverage: {
-    readonly explicit: "all";
-    readonly inherited: "matched-only";
-    readonly omittedInheritedCount: number;
-  };
-  readonly warnings: ReadonlyArray<string>;
-  readonly includedCount: number;
-  readonly excludedCount: number;
-  readonly uncompressedBytes: number;
-}
+/** The file selection before the ZIP contributes its byte count and integrity. */
+export type ArchivePlan = Omit<NonNullable<PublishResultItem["archive"]>, "zipBytes" | "integrity">;
+type ArchivePlanEntry = ArchivePlan["included"][number];
 
 /** Deterministic archive bytes paired with the exact plan that produced them. */
 interface PlannedZipArchive {

@@ -17,13 +17,11 @@ import * as Schema from "effect/Schema";
 import {
   ExtensionFqnSchema,
   formatFqn,
-  parseFqn,
 } from "@agentxm/extension-model/unstable/extensions";
 import type { DeprecationReason } from "@agentxm/extension-model/unstable/extensions/deprecation";
 import type { DeprecationReplacementIntent } from "@agentxm/registry-protocol/unstable/registry/schema";
 
-import { parseExtensionReference } from "./retirement.js";
-import { selectedLifecycleRegistry } from "./registry.js";
+import { parseExtensionReference, parseLifecycleFqn, selectedLifecycleRegistry } from "./registry.js";
 import { publishRefused } from "../errors.js";
 
 /** The edit a caller expressed for one field of the guidance. */
@@ -44,18 +42,10 @@ const validation = (detail: string, suggestions?: ReadonlyArray<{ description: s
   });
 
 const parseReplacementFqn = (input: string) =>
-  Effect.gen(function* () {
-    const parsed = yield* Effect.fromResult(
-      Result.mapError(parseFqn(input), (cause) =>
-        publishRefused({
-          category: "validation",
-          detail: `Invalid fully qualified name: ${input}`,
-          cause,
-        }),
-      ),
-    );
-    return yield* Schema.decodeUnknownEffect(ExtensionFqnSchema)(formatFqn(parsed)).pipe(
-      Effect.mapError(() => validation(`Invalid fully qualified name: ${input}`)),
+  Result.gen(function* () {
+    const parsed = yield* parseLifecycleFqn(input);
+    return yield* Schema.decodeUnknownResult(ExtensionFqnSchema)(formatFqn(parsed)).pipe(
+      Result.mapError(() => validation(`Invalid fully qualified name: ${input}`)),
     );
   });
 
@@ -67,10 +57,10 @@ const rejectConflictingEdit = (edit: DeprecationEdit) =>
       ? Option.some(validation("--replacement and --clear-replacement cannot be combined."))
       : Option.none();
 
-export const deprecate = Effect.fn("DeprecatePublishedExtension.deprecate")(function* (
+const deprecate = Effect.fn("DeprecatePublishedExtension.deprecate")(function* (
   edit: DeprecationEdit,
 ) {
-  const ref = yield* parseExtensionReference(edit.ref);
+  const ref = yield* Effect.fromResult(parseExtensionReference(edit.ref));
   const conflicting = rejectConflictingEdit(edit);
   if (Option.isSome(conflicting)) return yield* Effect.fail(conflicting.value);
 
@@ -95,7 +85,7 @@ export const deprecate = Effect.fn("DeprecatePublishedExtension.deprecate")(func
   const replacement: DeprecationReplacementIntent = edit.clearReplacement
     ? { kind: "clear" }
     : Option.isSome(edit.replacement)
-      ? { kind: "set", fqn: yield* parseReplacementFqn(edit.replacement.value) }
+      ? { kind: "set", fqn: yield* Effect.fromResult(parseReplacementFqn(edit.replacement.value)) }
       : current.deprecation?.replacement === undefined
         ? { kind: "clear" }
         : current.deprecation.replacement.status === "available"
@@ -128,10 +118,10 @@ export const deprecate = Effect.fn("DeprecatePublishedExtension.deprecate")(func
   };
 });
 
-export const undeprecate = Effect.fn("DeprecatePublishedExtension.undeprecate")(function* (
+const undeprecate = Effect.fn("DeprecatePublishedExtension.undeprecate")(function* (
   input: string,
 ) {
-  const ref = yield* parseExtensionReference(input);
+  const ref = yield* Effect.fromResult(parseExtensionReference(input));
   const { registry, lifecycle } = yield* selectedLifecycleRegistry("Undeprecating an extension");
   const current = yield* lifecycle.getExtensionDeprecation(ref);
   return {
@@ -140,5 +130,15 @@ export const undeprecate = Effect.fn("DeprecatePublishedExtension.undeprecate")(
   };
 });
 
-/** The application API for published-extension deprecation guidance. */
+/**
+ * Deprecate or restore a published extension against its current registry revision. Invalid
+ * combinations of reason, replacement and notes fail validation. Concurrent registry changes
+ * can prevent the write.
+ *
+ * @example
+ * ```ts
+ * import { DeprecatePublishedExtension } from "@agentxm/workspace-features/publishing"
+ * const restore = DeprecatePublishedExtension.undeprecate("@owner/skills/review")
+ * ```
+ */
 export const DeprecatePublishedExtension = { deprecate, undeprecate } as const;

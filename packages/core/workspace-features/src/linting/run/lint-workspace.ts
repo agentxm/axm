@@ -196,7 +196,10 @@ const admitLintRequest = (request: LintWorkspaceRequest) =>
     } satisfies LintSelection;
   });
 
-/** The absolute root a selection names, for the workspace layer the run needs. */
+/**
+ * Decode the absolute workspace root for a lint run. Throws if the supplied selection has an
+ * invalid or relative root. Use a selection returned by `LintWorkspace.admit`.
+ */
 export const lintSelectionRoot = (selection: LintSelection) =>
   decodeAbsolutePathSync(selection.workspaceRoot);
 
@@ -625,7 +628,11 @@ const fixLintWorkspace = (
     };
   }).pipe(Effect.withSpan("LintWorkspace.fix"));
 
-/** The workspace lint use case. */
+/**
+ * Admit a workspace view before querying findings or applying determined repairs. Staged
+ * views are read-only and project-scoped. Admission and workspace failures use the Effect
+ * error channel. Findings and repairs appear in the result.
+ */
 export const LintWorkspace = {
   admit: admitLintRequest,
   query: queryLintWorkspace,

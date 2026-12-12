@@ -1,10 +1,9 @@
-import type { ExtensionType } from "@agentxm/extension-model/unstable/extensions";
+import * as Schema from "effect/Schema";
+import { ExtensionTypeSchema } from "@agentxm/extension-model/unstable/extensions/common";
 import type { DesiredStateGraph } from "@agentxm/workspace-kernel/workspace-state";
 
-export interface CheckSubject {
-  readonly type: ExtensionType;
-  readonly name: string;
-}
+export const CheckSubjectSchema = Schema.Struct({ type: ExtensionTypeSchema, name: Schema.String });
+export type CheckSubject = typeof CheckSubjectSchema.Type;
 
 /** Owners supply semantic units, not physical containers or path prefixes. */
 export interface CheckContributorUnit {
@@ -14,19 +13,24 @@ export interface CheckContributorUnit {
   readonly incompleteReason?: string;
 }
 
-interface CheckScopeEntry extends CheckSubject {
-  readonly requested: boolean;
-  readonly includedBy: ReadonlyArray<{
-    readonly kind: "pack-member" | "shared-output" | "shared-package";
-    readonly source: string;
-  }>;
-}
-
-export interface CheckScope {
-  readonly subjects: ReadonlyArray<CheckScopeEntry>;
-  readonly units: ReadonlyArray<string>;
-  readonly incomplete: ReadonlyArray<{ readonly source: string; readonly reason: string }>;
-}
+export const CheckScopeSchema = Schema.Struct({
+    subjects: Schema.Array(
+      Schema.Struct({
+        ...CheckSubjectSchema.fields,
+        requested: Schema.Boolean,
+        includedBy: Schema.Array(
+          Schema.Struct({
+            kind: Schema.Literals(["pack-member", "shared-output", "shared-package"]),
+            source: Schema.String,
+          }),
+        ),
+      }),
+    ),
+    units: Schema.Array(Schema.String),
+    incomplete: Schema.Array(Schema.Struct({ source: Schema.String, reason: Schema.String })),
+  });
+export type CheckScope = typeof CheckScopeSchema.Type;
+type CheckScopeEntry = CheckScope["subjects"][number];
 
 const subjectKey = (subject: CheckSubject) => `${subject.type}:${subject.name}`;
 
@@ -38,7 +42,7 @@ export const expandCheckScope = (args: {
 }): CheckScope => {
   const subjects = new Map<string, CheckScopeEntry>();
   const units = new Set<string>();
-  const incomplete = new Map<string, { readonly source: string; readonly reason: string }>();
+  const incomplete = new Map<string, CheckScope["incomplete"][number]>();
   const include = (
     subject: CheckSubject,
     requested: boolean,

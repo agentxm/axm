@@ -7,8 +7,10 @@ import { installRefused } from "@agentxm/workspace-kernel/operations";
  * versioned identities fail with a usage refusal.
  *
  * @example
+ * ```ts
  * import { resolveRootActivationIntent } from "@agentxm/workspace-features/lifecycle"
  * const target = resolveRootActivationIntent("@acme/skills/review")
+ * ```
  */
 export const resolveRootActivationIntent = (input: string) =>
   parseFqn(input.trim()).pipe(

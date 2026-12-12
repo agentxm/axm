@@ -6,7 +6,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { DeprecationTransitionSchema } from "@agentxm/registry-protocol/unstable/registry/schema";
 
-import { deprecate } from "../lifecycle/deprecation.js";
+import { DeprecatePublishedExtension } from "../index.js";
 import {
   jsonRegistryResponse,
   makeRegistryManagementWorld,
@@ -187,7 +187,7 @@ describe("Deprecation patch composition", () => {
           const world = makeWorld(scenario.current);
 
           const written = yield* world.provide(
-            deprecate({
+            DeprecatePublishedExtension.deprecate({
               ref: registryTarget,
               reason: scenario.reason,
               message: scenario.message,

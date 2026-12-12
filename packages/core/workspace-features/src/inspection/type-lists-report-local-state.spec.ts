@@ -1,4 +1,3 @@
-import { LocalInspection } from "./index.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
@@ -24,12 +23,13 @@ import { writeLocalSubagentPackage } from "../testing/local-packages.js";
 import { makeAuthoredExtensionFixture, makeInspectionFixture } from "./testing.js";
 import { installRegistryPack, makeInstalledWorkspace } from "./test-support/installed-workspace.js";
 import {
+  LocalInspection,
   listHooks,
   listPacks,
   listRules,
   listSkills,
   listSubagents,
-} from "./type-list/type-lists.js";
+} from "./index.js";
 
 export const specification = defineSpecification({
   requirement: "cli/type-lists-report-local-state",

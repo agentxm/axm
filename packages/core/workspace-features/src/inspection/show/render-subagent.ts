@@ -43,7 +43,16 @@ export const SubagentRenderResultSchema = Schema.Struct({
 });
 type SubagentRenderResult = typeof SubagentRenderResultSchema.Type;
 
-/** Render one catalog runtime without modifying membership, canonical content, or projections. */
+/**
+ * Render the selected subagent for one agent without writing a projection. Ambiguous
+ * identities, missing installations and unavailable canonical content fail the query.
+ *
+ * @example
+ * ```ts
+ * import { RenderSubagent } from "@agentxm/workspace-features/inspection"
+ * const rendered = RenderSubagent.query({ name: "review", agentId: "claude-code" })
+ * ```
+ */
 export const RenderSubagent = {
   query: Effect.fn("RenderSubagent.query")(function* (request: {
     readonly name: string;

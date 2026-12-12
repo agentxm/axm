@@ -10,7 +10,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 
 import { parseKnowledgeSearchQuery } from "@agentxm/extension-content/knowledge";
 import type { WorkspaceScope } from "@agentxm/extension-model/unstable/workspace-scope";
@@ -21,7 +21,7 @@ import {
   KNOWLEDGE_LIFECYCLE_FILTER_FIELDS,
   KNOWLEDGE_METADATA_FILTER_FIELDS,
   KNOWLEDGE_SEARCHABLE_FIELDS,
-  makeKnowledgeQuery,
+  KNOWLEDGE_QUERY_CONTRACT_ID,
   type KnowledgeQuery,
   type KnowledgeQueryClause,
 } from "../knowledge-query.js";
@@ -46,7 +46,7 @@ export interface KnowledgeQueryRequest {
   readonly cursor?: string;
 }
 
-type FilterOperator = "equals" | "not-equals" | "contains";
+type FilterOperator = Extract<KnowledgeQueryClause, { readonly kind: "metadata" }>["operator"];
 
 const textClauses = (input: string): ReadonlyArray<KnowledgeQueryClause> | string => {
   const parsed = parseKnowledgeSearchQuery(input);
@@ -231,27 +231,11 @@ const buildClauses = (
 const withinBound = (value: number | undefined, minimum: number, maximum: number): boolean =>
   value === undefined || (Number.isSafeInteger(value) && value >= minimum && value <= maximum);
 
-const paging = (request: {
-  readonly resultLimit?: number;
-  readonly passageLimit?: number;
-  readonly passageLength?: number;
-  readonly cursor?: string;
-}) => ({
-  ...(request.resultLimit === undefined ? {} : { resultLimit: request.resultLimit }),
-  ...(request.passageLimit === undefined ? {} : { passageLimit: request.passageLimit }),
-  ...(request.passageLength === undefined ? {} : { passageLength: request.passageLength }),
-  ...(request.cursor === undefined ? {} : { cursor: request.cursor }),
-});
-
 /**
  * Refuse a request whose paging bounds fall outside what discovery publishes.
  * Whole numbers only: a fractional bound is not a page size discovery can honour.
  */
-const checkPagingBounds = (request: {
-  readonly resultLimit?: number;
-  readonly passageLimit?: number;
-  readonly passageLength?: number;
-}): string | undefined =>
+const checkPagingBounds = (request: KnowledgeQueryRequest): string | undefined =>
   withinBound(request.resultLimit, 1, limits.maximumPageSize) &&
   withinBound(request.passageLimit, 0, limits.maximumPassagesPerResult) &&
   withinBound(request.passageLength, 1, limits.maximumPassageLength)
@@ -259,25 +243,34 @@ const checkPagingBounds = (request: {
     : `Query bounds must keep --limit within 1-${limits.maximumPageSize}, --passages within 0-${limits.maximumPassagesPerResult}, and --passage-length within 1-${limits.maximumPassageLength}`;
 
 /** Build the canonical query one structured request denotes. */
-export const makeKnowledgeQueryRequest = (
+export const queryFromRequest = (
   request: KnowledgeQueryRequest,
-): Effect.Effect<KnowledgeQuery, KnowledgeRequestInvalid> => {
+): Result.Result<KnowledgeQuery, KnowledgeRequestInvalid> => {
   const clauses = buildClauses(request);
   if (typeof clauses === "string") {
-    return Effect.fail(new KnowledgeRequestInvalid({ detail: clauses }));
+    return Result.fail(new KnowledgeRequestInvalid({ detail: clauses }));
   }
   const bounds = checkPagingBounds(request);
-  if (bounds !== undefined) return Effect.fail(new KnowledgeRequestInvalid({ detail: bounds }));
-  return Effect.succeed(makeKnowledgeQuery(request.scope, clauses, paging(request)));
+  if (bounds !== undefined) return Result.fail(new KnowledgeRequestInvalid({ detail: bounds }));
+  return Result.succeed({
+    contract: KNOWLEDGE_QUERY_CONTRACT_ID,
+    scope: request.scope,
+    clauses,
+    ordering: clauses.length === 0 ? "metadata" : "relevance",
+    resultLimit: request.resultLimit ?? limits.defaultPageSize,
+    passageLimit: request.passageLimit ?? limits.defaultPassagesPerResult,
+    passageLength: request.passageLength ?? limits.defaultPassageLength,
+    ...(request.cursor === undefined ? {} : { cursor: request.cursor }),
+  } satisfies KnowledgeQuery);
 };
 
 /** Refuse a traversal depth outside the published maximum. */
 export const checkTraversalDepth = (
   depth: number,
-): Effect.Effect<number, KnowledgeRequestInvalid> =>
+): Result.Result<number, KnowledgeRequestInvalid> =>
   Number.isSafeInteger(depth) && depth >= 1 && depth <= limits.maximumTraversalDepth
-    ? Effect.succeed(depth)
-    : Effect.fail(
+    ? Result.succeed(depth)
+    : Result.fail(
         new KnowledgeRequestInvalid({
           detail: `Depth must be between 1 and ${limits.maximumTraversalDepth}`,
         }),

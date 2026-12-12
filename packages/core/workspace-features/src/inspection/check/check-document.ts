@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { ExtensionTypeSchema } from "@agentxm/extension-model/unstable/extensions/common";
+import { CheckScopeSchema, CheckSubjectSchema } from "./check-scope.js";
 import { MaterializationTransitionSchema } from "@agentxm/workspace-kernel/operations";
 import { NativeLocationOutcomeSchema } from "@agentxm/workspace-kernel/locations";
 import {
@@ -17,7 +17,6 @@ import type { LocalCheckOwners } from "./check-owners.js";
 import { captureLocalCheck } from "./local-check.js";
 import { assessCapturedCheck } from "./check-result.js";
 
-const SubjectSchema = Schema.Struct({ type: ExtensionTypeSchema, name: Schema.String });
 const ConstraintContributorSchema = Schema.Struct({
   source: Schema.Literals(["settings", "pack"]),
   range: Schema.String,
@@ -26,7 +25,7 @@ const ConstraintContributorSchema = Schema.Struct({
   localName: Schema.optionalKey(Schema.String),
 });
 const CanonicalObservationSchema = Schema.Struct({
-  ...SubjectSchema.fields,
+  ...CheckSubjectSchema.fields,
   status: Schema.Literals([
     "not-applicable",
     "missing",
@@ -105,29 +104,14 @@ export const LocalCheckDocumentSchema = Schema.Struct({
     requests: LocalInspectionDocumentSchema.fields.requests,
   }),
   inspection: LocalInspectionDocumentSchema,
-  scope: Schema.Struct({
-    subjects: Schema.Array(
-      Schema.Struct({
-        ...SubjectSchema.fields,
-        requested: Schema.Boolean,
-        includedBy: Schema.Array(
-          Schema.Struct({
-            kind: Schema.Literals(["pack-member", "shared-output", "shared-package"]),
-            source: Schema.String,
-          }),
-        ),
-      }),
-    ),
-    units: Schema.Array(Schema.String),
-    incomplete: Schema.Array(Schema.Struct({ source: Schema.String, reason: Schema.String })),
-  }),
+  scope: CheckScopeSchema,
   assessments: Schema.Array(CheckAssessmentSchema),
   findings: Schema.Array(Schema.Struct({ id: Schema.String, ...LintJsonFindingSchema.fields })),
   verdict: CheckVerdictSchema,
   officialSkillCompatibility: Schema.optionalKey(AxmSkillCompatibilityReportSchema),
   compatibility: Schema.Array(
     Schema.Struct({
-      ...SubjectSchema.fields,
+      ...CheckSubjectSchema.fields,
       constraint: Schema.Struct({
         status: Schema.Literals(["compatible", "conflict"]),
         range: Schema.NullOr(Schema.String),
@@ -156,6 +140,12 @@ export const LocalCheckDocumentSchema = Schema.Struct({
 });
 export type LocalCheckDocument = typeof LocalCheckDocumentSchema.Type;
 
+/**
+ * Inspect the selected workspace and run requested assessments through the supplied lint and
+ * convergence owners. Their service requirements flow into the returned Effect. Owner
+ * failures appear in `failedOwners`. Invalid selections and workspace read failures fail the
+ * check.
+ */
 export const checkLocal = <LE, LR, CE, CR>(
   request: LocalCheckRequest & { readonly userHome: string },
   owners: LocalCheckOwners<LE, LR, CE, CR>,

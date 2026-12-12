@@ -187,6 +187,10 @@ export const prepareConfigureHook = Effect.fn("Hook.prepareConfiguration")(funct
   });
 }, prepareWorkspaceRead("observations"));
 
+/**
+ * Plan configuration for an installed Hook. An absent package, invalid configuration or
+ * unverifiable source prevents settlement.
+ */
 export const ConfigureHook = {
   prepare: prepareConfigureHook,
   previewOrApply: (

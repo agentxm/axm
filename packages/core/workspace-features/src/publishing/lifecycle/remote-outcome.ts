@@ -83,6 +83,21 @@ export type RegistryTransition = typeof RegistryTransitionSchema.Type;
 
 type TransitionInput<T> = T extends RegistryTransition ? Omit<T, "contract" | "restorable"> : never;
 
+/**
+ * Record an acknowledged registry write while preserving the action and matching before and
+ * after states. Supply a validated acknowledgement with its revision. This constructor marks
+ * it non-restorable and performs no I/O or runtime validation.
+ *
+ * @example
+ * ```ts
+ * import { registryTransition } from "@agentxm/workspace-features/publishing"
+ * const receipt = registryTransition({
+ *   action: "visibility-set", registry: "https://registry.example.test",
+ *   fqn: "@owner/skills/review", before: "private", after: "public",
+ *   disposition: "changed", revision: "r2", message: "Published the review skill"
+ * })
+ * ```
+ */
 export const registryTransition = <const Input extends TransitionInput<RegistryTransition>>(
   input: Input,
 ) => ({

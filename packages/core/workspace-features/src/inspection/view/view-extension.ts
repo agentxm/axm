@@ -233,6 +233,11 @@ export interface ReadPublishedExtensionRequest {
   };
 }
 
+/**
+ * Read published metadata from the selected registry. An absent extension or unavailable
+ * field fails with `PublishedMetadataUnavailable`. Registry failures remain in the error
+ * channel.
+ */
 export const ViewExtension = {
   /**
    * Read the selected registry's index for one extension. The index a public

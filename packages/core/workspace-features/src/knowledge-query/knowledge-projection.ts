@@ -7,20 +7,7 @@ import type {
   KnowledgeTrustTier,
 } from "@agentxm/extension-content/knowledge";
 
-export type KnowledgeSearchableField =
-  | "bundle"
-  | "conceptId"
-  | "title"
-  | "description"
-  | "tag"
-  | "type"
-  | "body"
-  | "resource"
-  | "status"
-  | "staleAfter"
-  | "generated"
-  | "verified"
-  | "trust";
+import type { KnowledgeSearchableField } from "./knowledge-query.js";
 
 export interface KnowledgeBodyPassage {
   readonly text: string;

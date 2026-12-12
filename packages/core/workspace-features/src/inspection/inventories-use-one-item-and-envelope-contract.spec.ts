@@ -3,17 +3,18 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { defineSpecification } from "@agentxm/specification-metadata";
-import { ExtensionInventoryDocumentSchema, ExtensionListItemSchema } from "./inventory-document.js";
-import { ListExtensions } from "./extension-list/list-extensions.js";
-import { ListKnowledge } from "./knowledge/list-knowledge.js";
+import { ExtensionListItemSchema } from "./inventory-document.js";
 import {
+  ExtensionInventoryDocumentSchema,
+  ListExtensions,
+  ListKnowledge,
   listSkills,
   listSubagents,
   listRules,
   listHooks,
   listPacks,
   listMcpServers,
-} from "./type-list/type-lists.js";
+} from "./index.js";
 import {
   AUTHORING_TYPES,
   makeAuthoredExtensionFixture,

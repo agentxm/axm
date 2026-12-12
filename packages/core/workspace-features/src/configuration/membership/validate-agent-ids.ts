@@ -67,8 +67,10 @@ const nearestAgentId = (input: string): string | undefined => {
  * get vendor instructions and unknown IDs get a correction or a list command.
  *
  * @example
+ * ```ts
  * import { validateAgentId } from "@agentxm/workspace-features/configuration"
  * const selected = validateAgentId("claude-code")
+ * ```
  */
 export const validateAgentId = (
   id: string,

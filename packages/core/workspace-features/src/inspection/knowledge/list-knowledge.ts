@@ -1,6 +1,6 @@
 /** Knowledge uses the common inventory; document inspection is explicit. */
 import * as Effect from "effect/Effect";
-import { WorkspaceRecords } from "@agentxm/workspace-kernel/workspace-state";
+import { WorkspaceRecords, workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 import type { KnowledgeInstructionEntryResolution } from "@agentxm/workspace-kernel/projection";
 import type { ConfiguredAgentOutcome } from "@agentxm/workspace-kernel/operations";
 import {
@@ -8,7 +8,7 @@ import {
   ExtensionInventoryDocumentSchema,
   type ExtensionListItem,
 } from "../inventory-document.js";
-import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
+import type { TypeListRequest } from "../type-list/type-lists.js";
 
 export const KnowledgeListQueryResultSchema = ExtensionInventoryDocumentSchema;
 
@@ -26,10 +26,9 @@ export interface KnowledgeListRow {
   readonly agentOutcomes: ReadonlyArray<ConfiguredAgentOutcome>;
 }
 
+/** List Knowledge bundles with any available inspection counts, propagating inventory read failures. */
 export const ListKnowledge = {
-  query: Effect.fn("ListKnowledge.query")(function* (request: {
-    readonly agents?: ReadonlyArray<string>;
-  }) {
+  query: Effect.fn("ListKnowledge.query")(function* (request: TypeListRequest) {
     const records = yield* WorkspaceRecords;
     const base = yield* records.getExtensionInventory("knowledge", {
       agents: request.agents ?? [],

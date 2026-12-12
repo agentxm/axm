@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
@@ -28,17 +27,13 @@ const maximumDepth = KNOWLEDGE_DISCOVERY_CAPABILITIES.limits.maximumTraversalDep
 
 describe("Relationship traversal bounds", () => {
   for (const depth of [0, maximumDepth + 1, 1.5])
-    it.effect(String(depth), () =>
-      Effect.gen(function* () {
-        const result = yield* Effect.result(checkTraversalDepth(depth));
+    it(String(depth), () => {
+        const result = checkTraversalDepth(depth);
         expect(Result.isFailure(result) && result.failure._tag).toBe("KnowledgeRequestInvalid");
-      }),
-    );
+    });
 
   for (const depth of [1, maximumDepth])
-    it.effect(`accepts ${String(depth)}`, () =>
-      Effect.map(checkTraversalDepth(depth), (accepted) => {
-        expect(accepted).toBe(depth);
-      }),
-    );
+    it(`accepts ${String(depth)}`, () => {
+        expect(Result.getOrThrow(checkTraversalDepth(depth))).toBe(depth);
+      });
 });

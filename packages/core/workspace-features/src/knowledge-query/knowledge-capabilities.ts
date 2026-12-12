@@ -5,6 +5,7 @@ import {
   KNOWLEDGE_LIFECYCLE_FILTER_FIELDS,
   KNOWLEDGE_METADATA_FILTER_FIELDS,
   KNOWLEDGE_QUERY_CONTRACT_ID,
+  KNOWLEDGE_QUERY_LIMITS,
   KNOWLEDGE_QUERY_OPERATORS,
   KNOWLEDGE_SEARCHABLE_FIELDS,
 } from "./knowledge-query.js";
@@ -74,16 +75,7 @@ export const KNOWLEDGE_DISCOVERY_CAPABILITIES: KnowledgeDiscoveryCapabilities = 
     addressing: "rfc6901-json-pointer",
     source: "preserved-frontmatter",
   },
-  limits: {
-    defaultPageSize: 25,
-    maximumPageSize: 100,
-    defaultPassagesPerResult: 3,
-    maximumPassagesPerResult: 10,
-    defaultPassageLength: 500,
-    maximumPassageLength: 2_000,
-    maximumTraversalDepth: 3,
-    maximumFuzzyCandidates: 10,
-  },
+  limits: KNOWLEDGE_QUERY_LIMITS,
   cursor: {
     mechanism: "stateless-opaque",
     maximumAgeSeconds: 86_400,

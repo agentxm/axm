@@ -10,7 +10,7 @@ import {
   CredentialStoreTest,
 } from "@agentxm/registry-access/testing";
 
-import { unyank } from "../lifecycle/retirement.js";
+import { RetirePublishedVersion } from "../index.js";
 import {
   expectPublishRefused,
   jsonRegistryResponse,
@@ -75,7 +75,7 @@ describe("Exact restoration", () => {
     Effect.gen(function* () {
       const world = makeRegistryManagementWorld(() => restoredVersionResponse());
 
-      const transition = yield* world.provide(withAuthPorts(unyank(registryVersion)));
+      const transition = yield* world.provide(withAuthPorts(RetirePublishedVersion.unyank(registryVersion)));
 
       expect(world.requests).toHaveLength(1);
       expect(world.requests[0]?.method).toBe("DELETE");
@@ -97,7 +97,7 @@ describe("Exact restoration", () => {
           throw new Error("Invalid selection must not contact the Registry");
         });
 
-        const failure = yield* world.provide(withAuthPorts(Effect.flip(unyank(ref))));
+        const failure = yield* world.provide(withAuthPorts(Effect.flip(RetirePublishedVersion.unyank(ref))));
 
         expect(expectPublishRefused(failure).category).toBe("validation");
         expect(world.requests).toEqual([]);

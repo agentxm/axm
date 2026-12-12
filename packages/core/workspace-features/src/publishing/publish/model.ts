@@ -77,6 +77,9 @@ import { manifestFilenameForType } from "@agentxm/extension-model/unstable/exten
 import { OperationRefused } from "@agentxm/workspace-kernel/operations";
 import { publishRefused } from "../errors.js";
 
+/**
+ * Extension types that may be selected for publication.
+ */
 export const selectableTypes: ReadonlyArray<PublishableType> =
   extensionTypes.filter(isPublishableType);
 
@@ -1123,10 +1126,12 @@ const normalizeTypeSelector = (
  * No selectors means every authored package of that type.
  *
  * @example
+ * ```ts
  * import { normalizeTypePublishSelection } from "@agentxm/workspace-features/publishing"
  * const selection = normalizeTypePublishSelection({
  *   type: "skill", selectors: ["review"], owners: [], excludes: []
  * })
+ * ```
  */
 export const normalizeTypePublishSelection = (args: {
   readonly type: PublishableType;

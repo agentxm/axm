@@ -12,7 +12,29 @@
 
 import * as Effect from "effect/Effect";
 
-import { RegistryClientFactory, RegistryContext } from "@agentxm/registry-client";
+import * as Result from "effect/Result";
+import { parseFqn, toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions";
+import { RegistryClientFactory, RegistryContext, type RegistryExtensionReference } from "@agentxm/registry-client";
+import type { OperationRefused } from "@agentxm/workspace-kernel/operations";
+import { publishRefused } from "../errors.js";
+
+/** Validate a target or replacement identity before encoding it for the Registry. */
+export const parseLifecycleFqn = (input: string) =>
+  Result.mapError(parseFqn(input), (cause) =>
+    publishRefused({
+      category: "validation",
+      detail: `Invalid fully qualified name: ${input}`,
+      cause,
+    }),
+  );
+
+/** Lifecycle writes address the plural resource type in Registry routes. */
+export const parseExtensionReference = (
+  input: string,
+): Result.Result<RegistryExtensionReference, OperationRefused> =>
+  Result.map(parseLifecycleFqn(input), ({ owner, type, name }) => ({
+    owner, type: toExtensionTypePlural(type), name,
+  }));
 
 /** Lifecycle management on the selected Registry, with the endpoint results report. */
 export const selectedLifecycleRegistry = Effect.fn("PublishedLifecycle.registry")(function* (

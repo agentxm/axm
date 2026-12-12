@@ -55,8 +55,10 @@ const rootUninstallRegistryOnlyHowToFix = (source: string): string => {
  * or versioned identities carry an operation refusal with recovery guidance.
  *
  * @example
+ * ```ts
  * import { resolveRootUninstallIntent } from "@agentxm/workspace-features/lifecycle"
  * const target = resolveRootUninstallIntent("@acme/skills/review")
+ * ```
  */
 export const resolveRootUninstallIntent = (
   input: string,

@@ -470,7 +470,18 @@ const previewOrApplyChangeAuthoredVersion = (
   execution: PlanExecution,
 ) => resolveExecutionCandidate(candidate.execution, execution);
 
-/** The version-change use case: settle a request, then preview or apply it. */
+/**
+ * Plan an exact version or an increment for an authored manifest. Invalid versions fail
+ * preparation. A changed manifest version prevents applying a stale bump.
+ *
+ * @example
+ * ```ts
+ * import { ChangeAuthoredVersion } from "@agentxm/workspace-features/authoring"
+ * const plan = ChangeAuthoredVersion.prepare({
+ *   fqn: "@owner/skills/review", change: { _tag: "Exact", version: "1.1.0" }
+ * })
+ * ```
+ */
 export const ChangeAuthoredVersion = {
   prepare: prepareChangeAuthoredVersion,
   previewOrApply: previewOrApplyChangeAuthoredVersion,

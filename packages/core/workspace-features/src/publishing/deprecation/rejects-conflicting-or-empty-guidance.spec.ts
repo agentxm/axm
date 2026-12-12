@@ -4,7 +4,7 @@ import { describe, expect, it } from "@effect/vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { deprecate } from "../lifecycle/deprecation.js";
+import { DeprecatePublishedExtension } from "../index.js";
 import {
   expectPublishRefused,
   jsonRegistryResponse,
@@ -42,7 +42,7 @@ describe("Valid deprecation guidance", () => {
         const failure = expectPublishRefused(
           yield* world.provide(
             Effect.flip(
-              deprecate({
+              DeprecatePublishedExtension.deprecate({
                 ref: registryTarget,
                 reason: Option.some("other"),
                 message: field === "message" ? Option.some("Guidance.") : Option.none(),
@@ -73,7 +73,7 @@ describe("Valid deprecation guidance", () => {
           const failure = expectPublishRefused(
             yield* world.provide(
               Effect.flip(
-                deprecate({
+                DeprecatePublishedExtension.deprecate({
                   ref: registryTarget,
                   reason: Option.some("other"),
                   message,
@@ -108,7 +108,7 @@ describe("Valid deprecation guidance", () => {
         const failure = expectPublishRefused(
           yield* world.provide(
             Effect.flip(
-              deprecate({
+              DeprecatePublishedExtension.deprecate({
                 ref: registryTarget,
                 reason: Option.some(testCase.reason),
                 message: testCase.message,

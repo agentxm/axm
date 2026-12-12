@@ -29,8 +29,10 @@ class InvalidCheckSelection extends Data.TaggedError("InvalidCheckSelection")<{
  * with `InvalidCheckSelection` before any workspace observation.
  *
  * @example
+ * ```ts
  * import { parseCheckSelection } from "@agentxm/workspace-features/inspection"
  * const selection = parseCheckSelection("ownership, lint, ownership")
+ * ```
  */
 export const parseCheckSelection = (
   input: string | undefined,

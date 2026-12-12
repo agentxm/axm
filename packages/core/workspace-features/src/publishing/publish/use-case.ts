@@ -1220,7 +1220,11 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
   return outcome;
 }, Effect.uninterruptible);
 
-/** The application API for publishing workspace-authored extensions. */
+/**
+ * Prepare a publication set and inspect preconditions before previewing or applying its
+ * candidate. Authorization and selection can block publication. Inspect each outcome for
+ * failures and uncertain remote writes before retrying.
+ */
 export const PublishExtensions = { prepare, previewOrApply } as const;
 
 export type { PublishPlanOutput };

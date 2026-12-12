@@ -92,7 +92,16 @@ interface LintKnowledgeResult {
   readonly errorCount: number;
 }
 
-/** Validate the selected installed bundles, or one authored package. */
+/**
+ * Validate installed bundles or one authored package. Supplying both selectors fails with
+ * `KnowledgeRequestInvalid`. Content errors are counted in the diagnostic report.
+ *
+ * @example
+ * ```ts
+ * import { lintKnowledge } from "@agentxm/workspace-features/knowledge-query"
+ * const installed = lintKnowledge({})
+ * ```
+ */
 export const lintKnowledge = Effect.fn("Knowledge.lint")(function* (request: LintKnowledgeRequest) {
   if (request.bundle !== undefined && request.packagePath !== undefined) {
     return yield* new KnowledgeRequestInvalid({

@@ -7,7 +7,7 @@ import { validateAgentId } from "../index.js";
 it("a validated local ID needs no second guard for a configurable agent lookup", () => {
   const selected = validateAgentId("claude-code");
   expectTypeOf(selected).toEqualTypeOf<Result.Result<ConfigurableAgentId, OperationRefused>>();
-  expectTypeOf(validateAgentId).not.toBeCallableWith(["claude-code"]);
+  expectTypeOf<ReadonlyArray<string>>().not.toExtend<Parameters<typeof validateAgentId>[0]>();
   expect(Result.getOrThrow(selected)).toBe("claude-code");
 });
 

@@ -15,6 +15,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import {
@@ -62,17 +63,17 @@ interface VisibilityTarget {
 }
 
 const parseVisibilityTarget = (input: string) =>
-  Effect.gen(function* () {
+  Result.gen(function* () {
     const parts = parseExtensionFqnParts(input);
     if (parts === undefined) {
-      return yield* Effect.fail(
+      return yield* Result.fail(
         validation(`Invalid extension target: ${input}`, [
           { description: "Use @owner/<plural-type>/name, for example @acme/skills/review." },
         ]),
       );
     }
-    const fqn = yield* Schema.decodeUnknownEffect(ExtensionFqnSchema)(input).pipe(
-      Effect.mapError((cause) =>
+    const fqn = yield* Schema.decodeUnknownResult(ExtensionFqnSchema)(input).pipe(
+      Result.mapError((cause) =>
         publishRefused({
           category: "validation",
           detail: `Invalid extension target: ${input}`,
@@ -171,8 +172,8 @@ const repositoryVisibilityIntent = Effect.fn("Visibility.repositoryIntent")(func
 });
 
 /** Compare the repository's declared intent with the Registry's state. */
-export const status = Effect.fn("ManagePublishedVisibility.status")(function* (target: string) {
-  const parsed = yield* parseVisibilityTarget(target);
+const status = Effect.fn("ManagePublishedVisibility.status")(function* (target: string) {
+  const parsed = yield* Effect.fromResult(parseVisibilityTarget(target));
   const intent = yield* repositoryVisibilityIntent(parsed.parts);
   const { client } = yield* selectedVisibilityRegistry();
   return yield* client.getExtensionVisibility({ ...parsed.parts, intent });
@@ -200,10 +201,10 @@ export interface VisibilitySetRequest extends VisibilityWriteRequest {
  * Write an operator's explicit decision at the revision the evaluation
  * observed. An optimistic precondition: a concurrent change refuses the write.
  */
-export const set = Effect.fn("ManagePublishedVisibility.set")(function* (
+const set = Effect.fn("ManagePublishedVisibility.set")(function* (
   request: VisibilitySetRequest,
 ) {
-  const parsed = yield* parseVisibilityTarget(request.target);
+  const parsed = yield* Effect.fromResult(parseVisibilityTarget(request.target));
   const { registry, client } = yield* selectedVisibilityRegistry();
   const evaluation = yield* client.getExtensionVisibility({ ...parsed.parts, intent: null });
   const missing = requireEstablishedVisibility(request.target, evaluation);
@@ -230,10 +231,10 @@ export const set = Effect.fn("ManagePublishedVisibility.set")(function* (
 });
 
 /** Apply the repository's declared intent, carrying its provenance. */
-export const reconcile = Effect.fn("ManagePublishedVisibility.reconcile")(function* (
+const reconcile = Effect.fn("ManagePublishedVisibility.reconcile")(function* (
   request: VisibilityWriteRequest,
 ) {
-  const parsed = yield* parseVisibilityTarget(request.target);
+  const parsed = yield* Effect.fromResult(parseVisibilityTarget(request.target));
   const intent: VisibilityIntent | null = yield* repositoryVisibilityIntent(parsed.parts);
   if (intent === null) {
     return yield* Effect.fail(
@@ -269,5 +270,15 @@ export const reconcile = Effect.fn("ManagePublishedVisibility.reconcile")(functi
   };
 });
 
-/** The application API for whole-extension Registry visibility. */
+/**
+ * Compare registry visibility with authored intent, set it explicitly or reconcile to that
+ * intent. Invalid targets, missing intent during reconciliation and registry failures
+ * propagate.
+ *
+ * @example
+ * ```ts
+ * import { ManagePublishedVisibility } from "@agentxm/workspace-features/publishing"
+ * const state = ManagePublishedVisibility.status("@owner/skills/review")
+ * ```
+ */
 export const ManagePublishedVisibility = { status, set, reconcile } as const;

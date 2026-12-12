@@ -1005,6 +1005,17 @@ const previewOrApplyActivation = (
   ActivationRequirements | PlanSources
 > => resolveExecutionCandidate(candidate.execution, execution);
 
+/**
+ * Plan activation of an installed extension, including release-age checks for any
+ * acquisition. Handle `Unchanged` before passing a candidate to `previewOrApply`. Resolution
+ * failures and invalid targets fail preparation.
+ *
+ * @example
+ * ```ts
+ * import { EnableExtension } from "@agentxm/workspace-features/lifecycle"
+ * const plan = EnableExtension.prepare({ type: "skill", name: "review" })
+ * ```
+ */
 export const EnableExtension = {
   prepare: (
     request: EnableExtensionRequest,
@@ -1016,6 +1027,17 @@ export const EnableExtension = {
   previewOrApply: previewOrApplyActivation,
 } as const;
 
+/**
+ * Plan withdrawal of an installed extension from its agents. A satisfied request returns
+ * `Unchanged`. Only a prepared candidate can be previewed or applied. Target and planning
+ * failures propagate without acquiring a release.
+ *
+ * @example
+ * ```ts
+ * import { DisableExtension } from "@agentxm/workspace-features/lifecycle"
+ * const plan = DisableExtension.prepare({ type: "skill", name: "review" })
+ * ```
+ */
 export const DisableExtension = {
   prepare: (
     request: DisableExtensionRequest,

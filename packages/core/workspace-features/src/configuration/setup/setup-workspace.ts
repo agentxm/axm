@@ -94,7 +94,7 @@ import {
   completesInstructionChoice,
   resolveInstructionSourcePath,
 } from "./initialization.js";
-import type { SetupAgentCandidate } from "./agent-selection.js";
+import { SetupAgentCandidateSchema, type SetupAgentCandidate } from "./agent-selection.js";
 import { configurationRefused } from "../errors.js";
 
 /** Every failure a setup run can settle into. */
@@ -150,17 +150,6 @@ const SetupPlanStepSchema = Schema.Struct({
   artifact: Schema.optional(SetupPlanStepArtifactSchema),
 });
 type SetupPlanStep = typeof SetupPlanStepSchema.Type;
-
-const SetupAgentCandidateSchema = Schema.Struct({
-  id: Schema.String,
-  name: Schema.String,
-  projectDetected: Schema.Boolean,
-  userDetected: Schema.Boolean,
-  state: Schema.Literals(["selected", "suggested", "available", "retired"] as const),
-  selectionReason: Schema.optional(
-    Schema.Literals(["explicit", "project-detected", "user-detected"] as const),
-  ),
-});
 
 const SetupScopeSupportOutcomeSchema = Schema.Struct({
   target: Schema.Literals(["workspace", "container", "agent", "agent-set"] as const),
@@ -932,7 +921,11 @@ const reportSetupWorkspace = (
       : workspaceQuery,
   );
 
-/** The workspace setup use case. */
+/**
+ * Prepare setup for one scope. Resolve approval requests before passing a candidate to
+ * `previewOrApply`, then use `report` with its transition. Invalid scope choices, mismatched
+ * workspaces and unreadable settings fail the operation.
+ */
 export const SetupWorkspace = {
   prepare: prepareSetupWorkspace,
   previewOrApply: previewOrApplySetupWorkspace,

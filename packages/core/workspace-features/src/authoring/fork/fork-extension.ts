@@ -585,7 +585,11 @@ const prepareForkExtension: (
 const previewOrApplyForkExtension = (candidate: ForkExtensionCandidate, execution: PlanExecution) =>
   resolveExecutionCandidate(candidate.execution, execution);
 
-/** The fork use case: settle a request, then preview or apply it. */
+/**
+ * Prepare an authored copy under a new identity. Supply `from` for a multi-package source.
+ * Ambiguous packages, destination conflicts and content changes during staging fail the
+ * operation.
+ */
 export const ForkExtension = {
   prepare: prepareForkExtension,
   previewOrApply: previewOrApplyForkExtension,

@@ -66,7 +66,7 @@ export interface ObservedRegistryRequest {
   readonly selection?: ResolutionMetadataRequest;
 }
 
-export interface RegistryResponseFixture {
+interface RegistryResponseFixture {
   readonly status?: number;
   readonly body: unknown;
 }
@@ -122,7 +122,7 @@ export const makeRecordedRegistryPort = (
   return { requests, httpClient, layer, firstRequest: Deferred.await(firstRequest) };
 };
 
-export interface InspectionFixtureOptions {
+interface InspectionFixtureOptions {
   readonly authorization?: Parameters<typeof makeRegistryClientFactory>[0]["authorization"];
   readonly scope?: WorkspaceScope;
   /** Settings document for the selected scope; written as authored. */
@@ -250,7 +250,7 @@ export const makeInspectionFixture = (options: InspectionFixtureOptions = {}) =>
 };
 
 /** A published skill index, as the Registry returns it. */
-export interface PublishedSkillIndex {
+interface PublishedSkillIndex {
   readonly versions: ReadonlyArray<{ readonly version: string; readonly published: string }>;
   readonly archival?: unknown;
   readonly deprecation?: unknown;
@@ -357,7 +357,7 @@ export const knowledgeDocument = (
 ): string =>
   `---\n${yamlFrontmatter({ type: "guide", description: "Fixture guidance", tags: ["fixture"], ...frontmatter })}---\n${body}`;
 
-export interface KnowledgeInventoryBundle {
+interface KnowledgeInventoryBundle {
   readonly name: string;
   readonly enabled?: boolean;
   readonly instructionEntry?: boolean;

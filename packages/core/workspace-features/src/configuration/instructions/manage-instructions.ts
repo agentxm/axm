@@ -626,7 +626,17 @@ const previewOrApplyManageInstructions = (
   ManageInstructionsRequirements | PlanSources
 > => resolveExecutionCandidate(candidate.execution, execution);
 
-/** The instruction-management use case. */
+/**
+ * Read instruction status or plan a change to instruction propagation. Resolve the prepared
+ * candidate to preview or apply it. Unsupported workspace settings and unsafe targets fail
+ * the operation.
+ *
+ * @example
+ * ```ts
+ * import { ManageInstructions } from "@agentxm/workspace-features/configuration"
+ * const status = ManageInstructions.status()
+ * ```
+ */
 export const ManageInstructions = {
   status: instructionsStatus,
   prepare: prepareManageInstructions,

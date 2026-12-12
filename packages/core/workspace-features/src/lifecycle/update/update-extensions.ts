@@ -1063,7 +1063,11 @@ export const contextForResolution = (
 ): TargetedUpdatePublicContext =>
   resolution.blocking?.class === "stale-candidate" ? staleOutputContext(context) : context;
 
-/** The update use case: settle a request, then preview or apply it. */
+/**
+ * Plan a targeted update or a sweep of configured entries. An unmatched configured selector
+ * can leave nothing to advance. Resolve only a prepared candidate. Source resolution and
+ * execution failures propagate through the Effect.
+ */
 export const UpdateExtensions = {
   prepare: prepareUpdate,
   previewOrApply: previewOrApplyUpdate,

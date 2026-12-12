@@ -37,7 +37,7 @@ import {
 } from "./knowledge-index.js";
 import {
   checkTraversalDepth,
-  makeKnowledgeQueryRequest,
+  queryFromRequest,
   type KnowledgeQueryRequest,
 } from "./query/request.js";
 
@@ -113,10 +113,25 @@ const runPage = Effect.fnUntraced(function* (args: {
   return { outcome: "ready", page } as const;
 });
 
+/**
+ * Search and traverse installed Knowledge. A changing corpus is a retryable outcome. Invalid
+ * requests, unavailable bundles and missing exact identities fail through the Effect error
+ * channel.
+ *
+ * @example
+ * ```ts
+ * import { KnowledgeDiscovery } from "@agentxm/workspace-features/knowledge-query"
+ * const page = KnowledgeDiscovery.query({ scope: "project", expression: "setup" })
+ * const reference = "@owner/knowledge/guide#setup"
+ * const lookup = KnowledgeDiscovery.resolve({ input: reference })
+ * const content = KnowledgeDiscovery.get({ reference })
+ * const links = KnowledgeDiscovery.related({ reference, maximumDepth: 2 })
+ * ```
+ */
 export const KnowledgeDiscovery = {
   /** Structured query over the installed corpus. */
   query: Effect.fn("KnowledgeDiscovery.query")(function* (request: KnowledgeQueryRequest) {
-    const query = yield* makeKnowledgeQueryRequest(request);
+    const query = yield* Effect.fromResult(queryFromRequest(request));
     return yield* runPage({ query });
   }),
 
@@ -221,7 +236,7 @@ export const KnowledgeDiscovery = {
           "Expected @owner/knowledge/name#concept-id or a canonical HTTPS concept URL such as https://agentxm.ai/@owner/knowledge/name/concepts/concept-id",
       });
     }
-    const maximumDepth = yield* checkTraversalDepth(request.maximumDepth ?? 1);
+    const maximumDepth = yield* Effect.fromResult(checkTraversalDepth(request.maximumDepth ?? 1));
     const captured = yield* captureInstalledKnowledgeCorpus();
     if (captured.outcome === "corpus-changing") return { outcome: "corpus-changing" } as const;
     const root = getKnowledgeIndexConcept(
@@ -249,5 +264,3 @@ export const KnowledgeDiscovery = {
     } as const;
   }),
 };
-
-export type { KnowledgeQueryRequest };

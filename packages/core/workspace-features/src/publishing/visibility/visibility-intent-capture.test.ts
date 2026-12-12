@@ -15,7 +15,7 @@ import * as FileSystem from "effect/FileSystem";
 import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 import { afterEach, vi } from "vitest";
 
-import { reconcile, status } from "../lifecycle/visibility.js";
+import { ManagePublishedVisibility } from "../index.js";
 import { jsonRegistryResponse, observedRevision, registryTarget } from "../test-helpers.js";
 import { writeAuthoredExtension } from "../testing.js";
 import { makeVisibilityWorld, visibilityEvaluation, visibilityIntent } from "./test-helpers.js";
@@ -70,7 +70,7 @@ describe("Repository visibility intent", () => {
         }),
       );
 
-      yield* world.provide(reconcile({ target }).pipe(Effect.exit));
+      yield* world.provide(ManagePublishedVisibility.reconcile({ target }).pipe(Effect.exit));
 
       // The manifest's private intent, not the workspace's public default.
       expect(world.requests[1]).toMatchObject({
@@ -113,7 +113,7 @@ describe("Repository visibility intent", () => {
             });
             const read = workspaceQuery(
               Effect.gen(function* () {
-                yield* status(registryTarget);
+                yield* ManagePublishedVisibility.status(registryTarget);
                 return yield* (yield* FileSystem.FileSystem).readFileString(manifest);
               }),
             ).pipe(Effect.provideService(FileSystem.FileSystem, counted));
@@ -147,7 +147,7 @@ describe("Repository visibility intent", () => {
         }),
       );
 
-      yield* world.provide(status(registryTarget));
+      yield* world.provide(ManagePublishedVisibility.status(registryTarget));
 
       expect(world.requests).toHaveLength(1);
       expect(Object.fromEntries(world.requests[0]?.url.searchParams ?? [])).toEqual({});

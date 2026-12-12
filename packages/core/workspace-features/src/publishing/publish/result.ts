@@ -19,6 +19,7 @@ import {
   OperationPreconditionSchema,
   PlanRiskConditionSchema,
 } from "@agentxm/workspace-kernel/operations";
+import { SelectionRuleOriginSchema } from "@agentxm/workspace-kernel/acquisition";
 import { PublishVisibilitySchema } from "@agentxm/registry-protocol/unstable/publish";
 import {
   ExtensionNameSchema,
@@ -130,19 +131,6 @@ const PublishCauseSchema = Schema.Struct({
   title: "Publish Cause",
   description: "Redacted typed cause for an operation that actually failed.",
 });
-
-const SelectionRuleOriginSchema = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("gitignore"), file: Schema.String, line: Schema.Number }),
-  Schema.Struct({
-    kind: Schema.Literal("manifest"),
-    field: Schema.Literals(["include", "exclude"]),
-    index: Schema.Number,
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("builtin"),
-    rule: Schema.Literals(["git-administration", "required-manifest", "publication-control"]),
-  }),
-]);
 
 const ArchiveEntrySchema = Schema.Struct({
   path: Schema.String,
@@ -421,6 +409,16 @@ const executionStatus = (
   return "completed";
 };
 
+/**
+ * Complete a publish result with selection defaults and outcome counts. Failures stay in the
+ * document. An unknown remote outcome counts as partial execution.
+ *
+ * @example
+ * ```ts
+ * import { normalizePublishResult } from "@agentxm/workspace-features/publishing"
+ * const preview = normalizePublishResult({ mode: "preview", results: [] })
+ * ```
+ */
 export const normalizePublishResult = (result: PublishResultInput): PublishResult => {
   const decisions = result.selection?.decisions ?? [];
   const counts = classifyPublishResults(result.results);

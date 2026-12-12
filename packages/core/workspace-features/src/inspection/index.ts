@@ -30,6 +30,7 @@ export {
   type PackListRow,
   type SkillListRow,
   type SourcedListRow,
+  type TypeListRequest,
   type TypeListResult,
 } from "./type-list/type-lists.js";
 export type { TypeListRow } from "./type-list/type-list-row.js";

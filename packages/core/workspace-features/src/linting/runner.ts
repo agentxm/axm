@@ -74,12 +74,7 @@ export type GroupEvaluations = {
  *
  * @experimental This API is unstable and may change without notice.
  */
-export interface FindingCounts {
-  readonly total: number;
-  readonly errors: number;
-  readonly warnings: number;
-  readonly infos: number;
-}
+export type FindingCounts = Omit<LintJsonDocument["summary"], "exitCategory">;
 
 /**
  * Possible exit-code categories for `axm lint`.
@@ -91,7 +86,7 @@ export interface FindingCounts {
  *
  * @experimental This API is unstable and may change without notice.
  */
-export type LintExitCategory = "clean" | "warnings" | "errors";
+export type LintExitCategory = LintJsonDocument["summary"]["exitCategory"];
 
 // -----------------------------------------------------------------------------
 // Evaluation

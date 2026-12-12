@@ -1,3 +1,4 @@
+import type { PublishResultItem } from "./publish/result.js";
 import * as Effect from "effect/Effect";
 
 import { formatFqn, type Handle } from "@agentxm/extension-model/unstable/extensions";
@@ -60,20 +61,8 @@ export const validatePublishOwners = (
     { concurrency: 4, discard: true },
   );
 
-/** One suggested follow-up carried by a publish advisory finding. */
-interface PublishAdvisorySuggestion {
-  readonly description: string;
-  readonly cmd?: string;
-  readonly url?: string;
-}
-
 /** A non-gating structured warning observed during publication. */
-export interface PublishAdvisoryFinding {
-  readonly ruleId: string;
-  readonly severity: "warning";
-  readonly message: string;
-  readonly suggestions: ReadonlyArray<PublishAdvisorySuggestion>;
-}
+type PublishAdvisoryFinding = NonNullable<PublishResultItem["findings"]>[number];
 
 /** The local constraint facts one selected candidate contributes. */
 export interface LocalPackConstraintCandidate {

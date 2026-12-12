@@ -1016,7 +1016,19 @@ const previewOrApplyImportNativeExtension = (
   execution: PlanExecution,
 ) => resolveExecutionCandidate(candidate.execution, execution);
 
-/** The native-import use case: settle a request, then preview or apply it. */
+/**
+ * Plan conversion of native content to an authored package. Choose the source and target for
+ * the requested type. Unsupported runtimes and conversion conflicts fail before
+ * installation.
+ *
+ * @example
+ * ```ts
+ * import { ImportNativeExtension } from "@agentxm/workspace-features/authoring"
+ * const plan = ImportNativeExtension.prepare({
+ *   type: "skill", source: "./review", target: "@owner/skills/review", enable: false
+ * })
+ * ```
+ */
 export const ImportNativeExtension = {
   prepare: prepareImportNativeExtension,
   previewOrApply: previewOrApplyImportNativeExtension,

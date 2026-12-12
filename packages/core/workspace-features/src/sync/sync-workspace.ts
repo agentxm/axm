@@ -639,7 +639,21 @@ const previewOrApplySyncWorkspace = (
     additionalFreshnessMaterialPaths: candidate.inputs.preflightMaterial.materialPaths,
   }).pipe(Effect.withSpan("SyncWorkspace.previewOrApply"));
 
-/** The workspace-reconciliation use case. */
+/**
+ * Prepare reconciliation for the selected types and optional target. A converged workspace
+ * returns `AlreadyReconciled`. Resolve only a candidate. Invalid targets or changes observed
+ * while planning can fail preparation.
+ *
+ * Use `planMaterialization` or `planAgentWithdrawal` to compose projection steps into a
+ * membership change.
+ *
+ * @example
+ * ```ts
+ * import { SyncWorkspace } from "@agentxm/workspace-features/sync"
+ * import * as Option from "effect/Option"
+ * const plan = SyncWorkspace.prepare({ target: Option.none(), types: ["skill"] })
+ * ```
+ */
 export const SyncWorkspace = {
   /** Local materialization evidence only; this does not resolve or apply a sync candidate. */
   assessLocalMaterialization: (selection: SyncSelection) =>

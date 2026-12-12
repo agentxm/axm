@@ -425,7 +425,16 @@ const previewOrApplyPromoteAuthoredPack = (
   execution: PlanExecution,
 ) => resolveExecutionCandidate(candidate.execution, execution);
 
-/** The unpack use case: settle a request, then preview or apply it. */
+/**
+ * Plan promotion of a configured pack’s members to direct declarations. Unresolved routes,
+ * invalid accepted identities and nested packs prevent unpacking.
+ *
+ * @example
+ * ```ts
+ * import { PromoteAuthoredPack } from "@agentxm/workspace-features/lifecycle"
+ * const plan = PromoteAuthoredPack.prepare({ name: "review-tools" })
+ * ```
+ */
 export const PromoteAuthoredPack = {
   prepare: preparePromoteAuthoredPack,
   previewOrApply: previewOrApplyPromoteAuthoredPack,

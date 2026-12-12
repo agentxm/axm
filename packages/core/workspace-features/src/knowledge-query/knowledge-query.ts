@@ -1,6 +1,5 @@
 import * as Schema from "effect/Schema";
 import { WORKSPACE_SCOPES } from "@agentxm/extension-model/unstable/workspace-scope";
-import type { KnowledgeSearchableField } from "./knowledge-projection.js";
 
 export const KNOWLEDGE_QUERY_CONTRACT_ID = "knowledge-query-v1";
 
@@ -35,7 +34,19 @@ export const KNOWLEDGE_SEARCHABLE_FIELDS = [
   "generated",
   "verified",
   "trust",
-] as const satisfies ReadonlyArray<KnowledgeSearchableField>;
+] as const;
+export type KnowledgeSearchableField = (typeof KNOWLEDGE_SEARCHABLE_FIELDS)[number];
+
+export const KNOWLEDGE_QUERY_LIMITS = {
+    defaultPageSize: 25,
+    maximumPageSize: 100,
+    defaultPassagesPerResult: 3,
+    maximumPassagesPerResult: 10,
+    defaultPassageLength: 500,
+    maximumPassageLength: 2_000,
+    maximumTraversalDepth: 3,
+    maximumFuzzyCandidates: 10,
+  } as const;
 
 export const KNOWLEDGE_METADATA_FILTER_FIELDS = [
   "bundle",
@@ -104,11 +115,11 @@ export const KnowledgeQuerySchema = Schema.Struct({
   scope: Schema.Literals(WORKSPACE_SCOPES),
   clauses: Schema.Array(KnowledgeQueryClauseSchema),
   ordering: Schema.Literals(["relevance", "metadata"]),
-  resultLimit: Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 100 })),
-  passageLimit: Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: 0, maximum: 10 })),
+  resultLimit: Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: KNOWLEDGE_QUERY_LIMITS.maximumPageSize })),
+  passageLimit: Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: 0, maximum: KNOWLEDGE_QUERY_LIMITS.maximumPassagesPerResult })),
   passageLength: Schema.Number.check(
     Schema.isInt(),
-    Schema.isBetween({ minimum: 1, maximum: 2_000 }),
+    Schema.isBetween({ minimum: 1, maximum: KNOWLEDGE_QUERY_LIMITS.maximumPassageLength }),
   ),
   cursor: Schema.optional(Schema.NonEmptyString),
 }).annotate({
@@ -119,29 +130,8 @@ export const KnowledgeQuerySchema = Schema.Struct({
 
 export type KnowledgeQuery = typeof KnowledgeQuerySchema.Type;
 
-export const makeKnowledgeQuery = (
-  scope: (typeof WORKSPACE_SCOPES)[number],
-  clauses: ReadonlyArray<KnowledgeQueryClause>,
-  options?: {
-    readonly ordering?: "relevance" | "metadata";
-    readonly resultLimit?: number;
-    readonly passageLimit?: number;
-    readonly passageLength?: number;
-    readonly cursor?: string;
-  },
-): KnowledgeQuery => ({
-  contract: KNOWLEDGE_QUERY_CONTRACT_ID,
-  scope,
-  clauses,
-  ordering: options?.ordering ?? (clauses.length === 0 ? "metadata" : "relevance"),
-  resultLimit: options?.resultLimit ?? 25,
-  passageLimit: options?.passageLimit ?? 3,
-  passageLength: options?.passageLength ?? 500,
-  ...(options?.cursor === undefined ? {} : { cursor: options.cursor }),
-});
-
 /** The cursor and bounds do not change which candidates a canonical query denotes. */
-export const knowledgeQueryIdentity = (query: KnowledgeQuery): unknown => ({
+export const knowledgeQueryIdentity = (query: KnowledgeQuery) => ({
   contract: query.contract,
   scope: query.scope,
   clauses: query.clauses,

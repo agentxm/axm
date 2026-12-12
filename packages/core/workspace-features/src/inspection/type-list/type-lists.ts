@@ -1,7 +1,3 @@
-import {
-  type WorkspaceOperations,
-  workspaceQuery,
-} from "@agentxm/workspace-kernel/workspace-state";
 /**
  * What one extension type's inventory means.
  *
@@ -30,15 +26,33 @@ import {
   SettingsReader,
   WorkspaceLocation,
   WorkspaceRecords,
+  type WorkspaceOperations,
+  workspaceQuery,
   type ExtensionInventory,
   type ExtensionInventoryRow,
   type WorkspaceStateReadFailure,
 } from "@agentxm/workspace-kernel/workspace-state";
 
-import { mcpServerListRows, type McpServerListRow } from "./mcp-servers.js";
 import { buildInventoryDocument, type ExtensionInventoryDocument } from "../inventory-document.js";
-import { mcpServerListDocument, type McpServerListQueryResult } from "./mcp-servers.js";
+import { mcpServerListDocument, mcpServerListRows, type McpServerListRow, type McpServerListQueryResult } from "./mcp-servers.js";
 import type { TypeListRow } from "./type-list-row.js";
+
+/**
+ * Limit an inventory to entries configured for or observed by any selected agent.
+ * An omitted or empty filter includes every agent. All list queries report workspace
+ * read failures in the Effect error channel.
+ *
+ * @example
+ * ```ts
+ * import { listSkills, listRules } from "@agentxm/workspace-features/inspection"
+ * const request = { agents: ["claude-code"] }
+ * const skills = listSkills(request)
+ * const rules = listRules(request)
+ * ```
+ */
+export interface TypeListRequest {
+  readonly agents?: ReadonlyArray<string> | undefined;
+}
 
 export interface SkillListRow extends TypeListRow {
   /** The accepted source kind, or `detected` when nothing is locked. */
@@ -113,9 +127,7 @@ const inventoryFor = (type: InstallableExtensionType, agents: ReadonlyArray<stri
   );
 
 /** Skills: the accepted source kind is the row's type; unlocked skills are detected. */
-export const listSkills = Effect.fn("Inspection.listSkills")(function* (request: {
-  readonly agents?: ReadonlyArray<string>;
-}) {
+export const listSkills = Effect.fn("Inspection.listSkills")(function* (request: TypeListRequest) {
   const lockfile = yield* LockfileReader;
   const inventory = yield* inventoryFor("skill", request.agents ?? []);
   const locked = yield* lockfile.entries("skill");
@@ -132,9 +144,7 @@ export const listSkills = Effect.fn("Inspection.listSkills")(function* (request:
 }, workspaceQuery);
 
 /** Subagents: an empty agent list means every configured agent receives it. */
-export const listSubagents = Effect.fn("Inspection.listSubagents")(function* (request: {
-  readonly agents?: ReadonlyArray<string>;
-}) {
+export const listSubagents = Effect.fn("Inspection.listSubagents")(function* (request: TypeListRequest) {
   const inventory = yield* inventoryFor("subagent", request.agents ?? []);
   return yield* withListDocument({ inventory, rows: inventory.items.map(baseRow) });
 }, workspaceQuery);
@@ -162,9 +172,8 @@ const sourcedRows = (
   };
 };
 
-export const listRules = Effect.fn("Inspection.listRules")(function* (request: {
-  readonly agents?: ReadonlyArray<string>;
-}) {
+/** Join configured rule sources to their lock status and local inventory. */
+export const listRules = Effect.fn("Inspection.listRules")(function* (request: TypeListRequest) {
   const settings = yield* SettingsReader;
   const lockfile = yield* LockfileReader;
   const inventory = yield* inventoryFor("rule", request.agents ?? []);
@@ -174,9 +183,7 @@ export const listRules = Effect.fn("Inspection.listRules")(function* (request: {
 }, workspaceQuery);
 
 /** Hooks consume the resolved per-agent outcomes carried by inventory rows. */
-export const listHooks = Effect.fn("Inspection.listHooks")(function* (request: {
-  readonly agents?: ReadonlyArray<string>;
-}) {
+export const listHooks = Effect.fn("Inspection.listHooks")(function* (request: TypeListRequest) {
   const settings = yield* SettingsReader;
   const lockfile = yield* LockfileReader;
   const inventory = yield* inventoryFor("hook", request.agents ?? []);
@@ -189,9 +196,7 @@ export const listHooks = Effect.fn("Inspection.listHooks")(function* (request: {
  * Packs: the owner comes from the accepted entry, then the source-qualified
  * registry locator, then the fully qualified name a workspace locator carries.
  */
-export const listPacks = Effect.fn("Inspection.listPacks")(function* (request: {
-  readonly agents?: ReadonlyArray<string>;
-}) {
+export const listPacks = Effect.fn("Inspection.listPacks")(function* (request: TypeListRequest) {
   const settings = yield* SettingsReader;
   const lockfile = yield* LockfileReader;
   const inventory = yield* inventoryFor("pack", request.agents ?? []);
@@ -225,14 +230,12 @@ export const listPacks = Effect.fn("Inspection.listPacks")(function* (request: {
   });
 }, workspaceQuery);
 
-/** MCP servers: the inventory join plus the projection's per-agent drift facts. */
 // The MCP inventory is the one per-type list that reads native agent
 // configuration, so its failures include the projection family. Naming that
 // family here keeps the published signature referring to the package this one
 // depends on rather than expanding into the vocabulary it aggregates.
-export const listMcpServers: (request: {
-  readonly agents?: ReadonlyArray<string>;
-}) => Effect.Effect<
+/** Report MCP transport and agent drift. Native configuration inspection may also fail. */
+export const listMcpServers: (request: TypeListRequest) => Effect.Effect<
   TypeListResult<McpServerListRow, McpServerListQueryResult>,
   WorkspaceStateReadFailure | McpInspectionError,
   | WorkspaceOperations
@@ -243,9 +246,7 @@ export const listMcpServers: (request: {
   | SettingsReader
   | DesiredStateReader
   | WorkspaceLocation
-> = Effect.fn("Inspection.listMcpServers")(function* (request: {
-  readonly agents?: ReadonlyArray<string>;
-}) {
+> = Effect.fn("Inspection.listMcpServers")(function* (request: TypeListRequest) {
   const settings = yield* SettingsReader;
   const lockfile = yield* LockfileReader;
   const desiredState = yield* DesiredStateReader;

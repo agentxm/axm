@@ -1,9 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { makeKnowledgeQueryRequest } from "./request.js";
+import { queryFromRequest } from "./request.js";
 
 export const specification = defineSpecification({
   requirement: "cli/knowledge/concepts/query/rejects-invalid-query",
@@ -22,12 +21,8 @@ export const specification = defineSpecification({
 
 describe("Search expression validation", () => {
   for (const expression of ["", "  ", "!!!", '""', '"unterminated', 'literal:""'])
-    it.effect(JSON.stringify(expression), () =>
-      Effect.gen(function* () {
-        const result = yield* Effect.result(
-          makeKnowledgeQueryRequest({ scope: "project", expression }),
-        );
+    it(JSON.stringify(expression), () => {
+        const result = queryFromRequest({ scope: "project", expression });
         expect(Result.isFailure(result) && result.failure._tag).toBe("KnowledgeRequestInvalid");
-      }),
-    );
+      });
 });

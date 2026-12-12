@@ -1,10 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { KNOWLEDGE_DISCOVERY_CAPABILITIES } from "../knowledge-capabilities.js";
-import { makeKnowledgeQueryRequest } from "./request.js";
+import { queryFromRequest } from "./request.js";
 
 export const specification = defineSpecification({
   requirement: "cli/knowledge/concepts/query/enforces-published-query-bounds",
@@ -25,8 +24,7 @@ export const specification = defineSpecification({
 });
 
 describe("Published passage limits", () => {
-  it.effect("accepts the advertised whole-number endpoints and rejects bounds outside them", () =>
-    Effect.gen(function* () {
+  it("accepts the advertised whole-number endpoints and rejects bounds outside them", () => {
       const limits = KNOWLEDGE_DISCOVERY_CAPABILITIES.limits;
       const maximumCount = limits.maximumPassagesPerResult;
       const maximumLength = limits.maximumPassageLength;
@@ -40,18 +38,15 @@ describe("Published passage limits", () => {
         { passageLength: maximumLength + 1 },
         { passageLength: 1.5 },
       ]) {
-        const result = yield* Effect.result(
-          makeKnowledgeQueryRequest({ scope: "project", ...bounds }),
-        );
+        const result = queryFromRequest({ scope: "project", ...bounds });
         expect(Result.isFailure(result) && result.failure._tag).toBe("KnowledgeRequestInvalid");
       }
       for (const bounds of [
         { passageLimit: 0, passageLength: 1 },
         { passageLimit: maximumCount, passageLength: maximumLength },
       ]) {
-        const query = yield* makeKnowledgeQueryRequest({ scope: "project", ...bounds });
+        const query = Result.getOrThrow(queryFromRequest({ scope: "project", ...bounds }));
         expect(query).toMatchObject(bounds);
       }
-    }),
-  );
+    });
 });

@@ -7,11 +7,11 @@ import { FileSystemRecorder, layerRecordingFileSystem } from "@agentxm/test-supp
 import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import { afterEach } from "vitest";
+import { afterEach, expectTypeOf } from "vitest";
 
 import { deriveOperationOutcome, previewPlanExecution } from "@agentxm/workspace-kernel/operations";
 import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
-import { InstallExtensions } from "./install-extensions.js";
+import { InstallExtensions } from "../index.js";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
 import { writeLocalRulePackage, writeLocalSkillPackage } from "../../testing/local-packages.js";
@@ -107,6 +107,7 @@ describe("Install apply realizes the previewed closure", () => {
               previewPlanExecution,
               { instructionStatus: false },
             );
+            expectTypeOf(simple).not.toHaveProperty("instructionFilesPending");
             expect(simple).not.toHaveProperty("instructionFilesPending");
             expect(deriveOperationOutcome(simple.resolution)).toBe("previewed");
             expect(recorder.contentReads(settings)).toBe(before);
@@ -123,6 +124,7 @@ describe("Install apply realizes the previewed closure", () => {
             expect(workspace.snapshot()).toEqual(initial);
             workspace.writeFile("axm.json", JSON.stringify({ instructionFiles: false }));
             const changed = yield* detailed;
+            expectTypeOf(changed.instructionFilesPending).toEqualTypeOf<boolean>();
             expect(changed.instructionFilesPending).toBe(false);
             expect(recorder.contentReads(settings)).toBe(before + 2);
           }),

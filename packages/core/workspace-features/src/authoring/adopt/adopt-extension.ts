@@ -590,7 +590,16 @@ const previewOrApplyAdoptExtension = (
   execution: PlanExecution,
 ) => resolveExecutionCandidate(candidate.execution, execution);
 
-/** The adoption use case: settle a request, then preview or apply it. */
+/**
+ * Plan the transition to workspace ownership of an installed package. Preparation refuses an
+ * absent acquired copy or a conflicting authored declaration.
+ *
+ * @example
+ * ```ts
+ * import { AdoptExtension } from "@agentxm/workspace-features/authoring"
+ * const plan = AdoptExtension.prepare({ fqn: "@owner/skills/review", nonInteractive: true })
+ * ```
+ */
 export const AdoptExtension = {
   prepare: prepareAdoptExtension,
   previewOrApply: previewOrApplyAdoptExtension,

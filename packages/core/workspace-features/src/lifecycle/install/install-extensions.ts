@@ -1073,11 +1073,20 @@ type InstallResult<A> = Effect.Effect<
   ResolveInstallExtensionsRequirements
 >;
 
-/** Callers that present instruction status receive the current post-resolution workspace fact. */
+/**
+ * Resolve a prepared candidate and report instruction status by default. Pass
+ * `instructionStatus: false` when the caller needs no post-resolution workspace read.
+ */
 function previewOrApplyInstallExtensions(
   candidate: InstallExtensionsCandidate,
   execution: PlanExecution,
+  details?: { readonly instructionStatus: true } | undefined,
 ): InstallResult<InstallExtensionsResult>;
+function previewOrApplyInstallExtensions(
+  candidate: InstallExtensionsCandidate,
+  execution: PlanExecution,
+  details: { readonly instructionStatus: false },
+): InstallResult<InstallSettlement>;
 function previewOrApplyInstallExtensions(
   candidate: InstallExtensionsCandidate,
   execution: PlanExecution,
@@ -1105,7 +1114,26 @@ function previewOrApplyInstallExtensions(
   });
 }
 
-/** The install use case: settle a request, then preview or apply it. */
+/**
+ * Prepare an install, or call `select` and `plan` separately to present the source
+ * selection. Use `prepareForComposite` only when an enclosing plan owns execution. Selection
+ * or planning failures prevent application. A stale candidate cannot be applied.
+ *
+ * By default `previewOrApply` reports whether instruction files need setup. Omit that read
+ * with `{ instructionStatus: false }`.
+ *
+ * @example
+ * ```ts
+ * import { InstallExtensions } from "@agentxm/workspace-features/lifecycle"
+ * import * as Effect from "effect/Effect"
+ * import { previewPlanExecution } from "@agentxm/workspace-kernel/operations"
+ * import type { InstallExtensionsRequest } from "@agentxm/workspace-features/lifecycle"
+ * const preview = (request: InstallExtensionsRequest) => Effect.gen(function* () {
+ *   const candidate = yield* InstallExtensions.prepare(request)
+ *   return yield* InstallExtensions.previewOrApply(candidate, previewPlanExecution)
+ * })
+ * ```
+ */
 export const InstallExtensions = {
   select: selectInstallExtensions,
   plan: planInstallExtensions,

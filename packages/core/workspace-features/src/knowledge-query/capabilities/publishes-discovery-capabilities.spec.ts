@@ -4,9 +4,8 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { reportKnowledgeDiscoveryCapabilities } from "../corpus/corpus-capabilities.js";
 import { KnowledgeDiscoveryCapabilitiesSchema } from "../knowledge-capabilities.js";
-import { KnowledgeDiscovery } from "../knowledge-discovery.js";
+import { KnowledgeDiscovery, reportKnowledgeDiscoveryCapabilities } from "../index.js";
 import { knowledgeDocument, makeKnowledgeFixtureWorkspace } from "../testing.js";
 
 export const specification = defineSpecification({

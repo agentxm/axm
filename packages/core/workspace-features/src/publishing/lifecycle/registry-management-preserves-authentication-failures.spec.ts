@@ -8,9 +8,11 @@ import { afterEach } from "vitest";
 import { DeviceLoginInteractionTest } from "@agentxm/registry-access/testing";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { deprecate, undeprecate } from "./deprecation.js";
-import { unyank, yank } from "./retirement.js";
-import { reconcile, set, status } from "./visibility.js";
+import {
+  DeprecatePublishedExtension,
+  RetirePublishedVersion,
+  ManagePublishedVisibility,
+} from "../index.js";
 import {
   makePublishWorld,
   registryProblem,
@@ -89,13 +91,13 @@ describe("Registry management authentication failures", () => {
   const commands = [
     {
       name: "yank",
-      run: () => yank({ ref: registryVersion, allVersions: false }),
+      run: () => RetirePublishedVersion.yank({ ref: registryVersion, allVersions: false }),
     },
-    { name: "unyank", run: () => unyank(registryVersion) },
+    { name: "unyank", run: () => RetirePublishedVersion.unyank(registryVersion) },
     {
       name: "deprecate",
       run: () =>
-        deprecate({
+        DeprecatePublishedExtension.deprecate({
           ref: registryTarget,
           reason: Option.some("other"),
           message: Option.some("Guidance."),
@@ -104,15 +106,15 @@ describe("Registry management authentication failures", () => {
           clearReplacement: false,
         }),
     },
-    { name: "undeprecate", run: () => undeprecate(registryTarget) },
-    { name: "visibility status", run: () => status(registryTarget) },
+    { name: "undeprecate", run: () => DeprecatePublishedExtension.undeprecate(registryTarget) },
+    { name: "visibility status", run: () => ManagePublishedVisibility.status(registryTarget) },
     {
       name: "visibility set",
-      run: () => set({ target: registryTarget, visibility: "private" }),
+      run: () => ManagePublishedVisibility.set({ target: registryTarget, visibility: "private" }),
     },
     {
       name: "visibility reconcile",
-      run: () => reconcile({ target: registryTarget }),
+      run: () => ManagePublishedVisibility.reconcile({ target: registryTarget }),
     },
   ];
 

@@ -13,6 +13,7 @@ import {
   listSkills,
   listSubagents,
   type TypeListRow,
+  type TypeListRequest,
 } from "./index.js";
 
 export const specification = defineSpecification({
@@ -82,7 +83,7 @@ describe("Every typed inventory filters configured consumers", () => {
   for (const type of AUTHORING_TYPES)
     it.effect(type, () => {
       const fixture = makeAuthoredExtensionFixture(type);
-      const read = (agents: ReadonlyArray<string>) => {
+      const read = (agents: TypeListRequest["agents"]) => {
         switch (type) {
           case "skill":
             return listSkills({ agents });
@@ -104,6 +105,7 @@ describe("Every typed inventory filters configured consumers", () => {
         .provide(
           Effect.gen(function* () {
             const before = fixture.snapshot();
+            expect((yield* read(undefined)).rows.map((row) => row.name)).toEqual(["example"]);
             expect((yield* read([])).rows.map((row) => row.name)).toEqual(["example"]);
             expect((yield* read(["claude-code"])).rows.map((row) => row.name)).toEqual(["example"]);
             expect((yield* read(["codex", "claude-code"])).rows.map((row) => row.name)).toEqual([

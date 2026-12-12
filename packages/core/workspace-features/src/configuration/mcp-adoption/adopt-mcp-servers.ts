@@ -284,7 +284,17 @@ const previewOrApplyAdoptMcpServers = (
     });
   });
 
-/** The inline MCP adoption use case. */
+/**
+ * Discover existing native definitions by name, then prepare the connections to adopt into
+ * settings. Conflicting definitions across agents cannot be adopted losslessly.
+ *
+ * @example
+ * ```ts
+ * import { AdoptMcpServers } from "@agentxm/workspace-features/configuration"
+ * const discovered = AdoptMcpServers.discover(["docs"])
+ * const plan = AdoptMcpServers.prepare(["docs"])
+ * ```
+ */
 export const AdoptMcpServers = {
   prepare: prepareAdoptMcpServers,
   discover: discoverAdoptMcpServers,

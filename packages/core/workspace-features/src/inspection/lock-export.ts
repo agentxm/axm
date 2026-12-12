@@ -280,7 +280,16 @@ export const exportAcceptedResolutions = Effect.fnUntraced(function* (lockfile: 
   });
 });
 
-/** Capture one strict lockfile without loading manifests, settings or installed content. */
+/**
+ * Read accepted resolutions from the persisted lockfile and emit CycloneDX. The query fails
+ * on a missing or invalid lockfile or if its selected components cannot be exported safely.
+ *
+ * @example
+ * ```ts
+ * import { ExportLock } from "@agentxm/workspace-features/inspection"
+ * const billOfMaterials = ExportLock.query()
+ * ```
+ */
 export const ExportLock = {
   query: Effect.fn("ExportLock.query")(function* () {
     const lock = yield* persistedWorkspaceLockfile;

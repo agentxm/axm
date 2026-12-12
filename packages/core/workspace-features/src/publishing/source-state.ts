@@ -9,25 +9,14 @@ import {
   type GitOperationFailed,
 } from "@agentxm/workspace-kernel/sources";
 import type { PlanRiskCondition } from "@agentxm/workspace-kernel/operations";
+import type { PublishResultItem } from "./publish/result.js";
 import type { ArchivePlan } from "./archive.js";
 import type { ResolvedFileSelection } from "@agentxm/workspace-kernel/acquisition";
 
 const PUBLIC_DIFFERENCE_LIMIT = 50;
 
-interface PublishSourceDifference {
-  readonly path: string;
-  readonly change: "added" | "modified" | "deleted";
-}
-
-export interface PublishSourceState {
-  readonly basis: "git-head";
-  readonly status: "matches-head" | "differs-from-head" | "no-head";
-  readonly revision?: string;
-  readonly directory: string;
-  readonly differences: ReadonlyArray<PublishSourceDifference>;
-  readonly differenceCount: number;
-  readonly truncated: boolean;
-}
+export type PublishSourceState = NonNullable<PublishResultItem["sourceState"]>;
+type PublishSourceDifference = PublishSourceState["differences"][number];
 
 export interface PublishSourceAssessment {
   /** Complete identity used to reject source evidence that changed after planning. */

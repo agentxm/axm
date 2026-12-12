@@ -335,6 +335,17 @@ const prepareBatch = Effect.fn("MigrateDeprecated.prepareBatch")(function* (
   };
 }, prepareWorkspaceRead("observations"));
 
+/**
+ * Plan replacement of a configured, deprecated extension by its published successor. Missing
+ * or unavailable replacements fail preparation. Preview or apply the combined install and
+ * uninstall as one operation.
+ *
+ * @example
+ * ```ts
+ * import { MigrateDeprecated } from "@agentxm/workspace-features/lifecycle"
+ * const plan = MigrateDeprecated.prepare("@owner/skills/review")
+ * ```
+ */
 export const MigrateDeprecated = {
   review,
   prepareBatch,

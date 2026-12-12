@@ -77,6 +77,17 @@ const partial = (reason: string): InspectionItem["desired"]["coverage"] => ({
   reasons: [reason],
 });
 
+/**
+ * Inspect local ownership, installed content and retention for an exact selection. Invalid
+ * selectors fail before inspection. Unmatched identities and partial evidence are reported
+ * in the document.
+ *
+ * @example
+ * ```ts
+ * import { LocalInspection } from "@agentxm/workspace-features/inspection"
+ * const details = LocalInspection.query({ selection: { kind: "all" }, types: ["skill"] })
+ * ```
+ */
 export const LocalInspection = {
   query: Effect.fn("LocalInspection.query")(function* (request: LocalInspectionRequest) {
     const selectionIssue = inspectionSelectionIssue(request.selection);

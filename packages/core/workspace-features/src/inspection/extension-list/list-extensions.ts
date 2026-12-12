@@ -13,8 +13,6 @@ import { workspaceQuery } from "@agentxm/workspace-kernel/workspace-state";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { DeprecationViewSchema } from "@agentxm/extension-model/unstable/extensions/deprecation";
-import { ArchivalViewSchema } from "@agentxm/extension-model/unstable/extensions/archival";
 import {
   buildInventoryDocument,
   ExtensionListItemSchema,
@@ -29,32 +27,8 @@ import {
   collectExtensionListItems,
   type ExtensionListFilter,
   type AssessedExtensionListItem,
+  ExtensionAssessmentSchema,
 } from "./assessment.js";
-
-const AssessmentStateSchema = Schema.Literals([
-  "not-checked",
-  "current",
-  "available",
-  "changed",
-  "active",
-  "deprecated",
-  "archived",
-  "unknown",
-  "not-applicable",
-] as const);
-
-const ExtensionAssessmentSchema = Schema.Struct({
-  state: AssessmentStateSchema,
-  reason: Schema.optional(Schema.String),
-  installedVersion: Schema.optional(Schema.String),
-  constraint: Schema.optional(Schema.String),
-  latestMatching: Schema.optional(Schema.String),
-  latestAvailable: Schema.optional(Schema.String),
-  installedRevision: Schema.optional(Schema.String),
-  currentRevision: Schema.optional(Schema.String),
-  deprecation: Schema.optional(DeprecationViewSchema),
-  archival: Schema.optional(ArchivalViewSchema),
-});
 
 const AssessedExtensionListItemSchema = Schema.Struct({
   ...ExtensionListItemSchema.fields,
@@ -128,6 +102,17 @@ interface ListExtensionsResult {
   readonly items: ExtensionListDocument["items"];
 }
 
+/**
+ * Read the local inventory in one workspace view. Only a filter other than `all` requests
+ * source assessments. Read failures fail the query. Unavailable assessments appear as
+ * unknown coverage.
+ *
+ * @example
+ * ```ts
+ * import { ListExtensions } from "@agentxm/workspace-features/inspection"
+ * const inventory = ListExtensions.query({ filter: "all" })
+ * ```
+ */
 export const ListExtensions = {
   query: Effect.fn("ListExtensions.query")(function* (request: ListExtensionsRequest) {
     const raw = yield* (yield* WorkspaceRecords).getInventory({ types: request.types ?? [] });

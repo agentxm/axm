@@ -39,6 +39,9 @@ const SharedExtensionSchema = Schema.Struct({
   selector: Schema.String,
 });
 
+/**
+ * Package metadata formats accepted by the sharing query.
+ */
 export const packageMetadataEcosystems = [
   "bazel",
   "cargo",
@@ -257,6 +260,17 @@ const sourceLocator = (
   return `${origin.replace(/\/+$/u, "")}//${posixRelative}`;
 };
 
+/**
+ * Derive install commands for authored extensions and optional package metadata without
+ * writing files. Sharing requires a Git repository with an origin. An unusable source or
+ * empty selection fails the query.
+ *
+ * @example
+ * ```ts
+ * import { ShareWorkspace } from "@agentxm/workspace-features/sharing"
+ * const instructions = ShareWorkspace.query()
+ * ```
+ */
 export const ShareWorkspace = {
   query: Effect.fn("ShareWorkspace.query")(
     (options?: { readonly ecosystem?: PackageMetadataEcosystem }) =>

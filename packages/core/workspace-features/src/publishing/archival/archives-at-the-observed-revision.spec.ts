@@ -6,7 +6,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { ArchivalTransitionSchema } from "@agentxm/registry-protocol/unstable/registry/schema";
 
-import { archive } from "../lifecycle/archival.js";
+import { ArchivePublishedExtension } from "../index.js";
 import {
   expectPublishRefused,
   jsonRegistryResponse,
@@ -51,7 +51,7 @@ describe("Conditional extension archival", () => {
 
     return Effect.gen(function* () {
       const outcome = yield* world.provide(
-        archive({
+        ArchivePublishedExtension.archive({
           ref: registryTarget,
           message: Option.some("  No longer maintained  "),
           clearMessage: false,
@@ -117,7 +117,7 @@ describe("Conditional extension archival", () => {
       );
       return Effect.gen(function* () {
         const outcome = yield* world.provide(
-          archive({ ref: registryTarget, message: row.message, clearMessage: row.clearMessage }),
+          ArchivePublishedExtension.archive({ ref: registryTarget, message: row.message, clearMessage: row.clearMessage }),
         );
         expect(world.requests.map(({ method }) => method)).toEqual(["GET", "PUT"]);
         expect(world.requests[1]).toMatchObject({ ifMatch: observedRevision, body: row.body });
@@ -135,7 +135,7 @@ describe("Conditional extension archival", () => {
     });
     return Effect.gen(function* () {
       const failure = yield* world.provide(
-        archive({
+        ArchivePublishedExtension.archive({
           ref: registryTarget,
           message: Option.some("New guidance"),
           clearMessage: true,

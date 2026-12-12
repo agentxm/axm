@@ -863,7 +863,18 @@ const previewOrApplyCreateExtension = (
   execution: PlanExecution,
 ) => resolveExecutionCandidate(candidate.execution, execution);
 
-/** The creation use case: settle a request, then preview or apply it. */
+/**
+ * Plan a new authored package for the selected type and owner. An invalid name, conflicting
+ * destination or unsupported scope fails preparation. Preview or apply the returned
+ * candidate.
+ *
+ * @example
+ * ```ts
+ * import { CreateExtension } from "@agentxm/workspace-features/authoring"
+ * import * as Option from "effect/Option"
+ * const plan = CreateExtension.prepare({ type: "skill", name: "review", owner: Option.none() })
+ * ```
+ */
 export const CreateExtension = {
   prepare: prepareCreateExtension,
   previewOrApply: previewOrApplyCreateExtension,

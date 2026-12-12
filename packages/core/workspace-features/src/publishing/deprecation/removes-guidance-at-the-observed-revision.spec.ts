@@ -5,7 +5,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { DeprecationTransitionSchema } from "@agentxm/registry-protocol/unstable/registry/schema";
 
-import { undeprecate } from "../lifecycle/deprecation.js";
+import { DeprecatePublishedExtension } from "../index.js";
 import {
   jsonRegistryResponse,
   makeRegistryManagementWorld,
@@ -62,7 +62,7 @@ describe("Conditional deprecation removal", () => {
                 : jsonRegistryResponse(transition),
           );
 
-          const outcome = yield* world.provide(undeprecate(registryTarget).pipe(Effect.exit));
+          const outcome = yield* world.provide(DeprecatePublishedExtension.undeprecate(registryTarget).pipe(Effect.exit));
 
           expect(outcome._tag).toBe(rejected ? "Failure" : "Success");
           expect(world.requests.map(({ method }) => method)).toEqual(["GET", "DELETE"]);

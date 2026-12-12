@@ -16,6 +16,20 @@ import {
   queryKnowledgeIndexResult,
 } from "./knowledge-index.js";
 
+/**
+ * Build the in-memory index and check cursor age using the Effect clock. Provide this layer
+ * when composing discovery. Invalid or stale cursors fail index queries and become
+ * `cursor-expired` at the discovery boundary.
+ *
+ * @example
+ * ```ts
+ * import { KnowledgeIndexLive } from "@agentxm/workspace-features/knowledge-query/live"
+ * import { KnowledgeDiscovery } from "@agentxm/workspace-features/knowledge-query"
+ * import * as Effect from "effect/Effect"
+ * const lookup = KnowledgeDiscovery.resolve({ input: "setup", fuzzy: true })
+ * const indexed = lookup.pipe(Effect.provide(KnowledgeIndexLive))
+ * ```
+ */
 export const KnowledgeIndexLive = Layer.succeed(KnowledgeIndex, {
   makeSnapshot: (bundles) => Effect.sync(() => makeKnowledgeIndexSnapshot(bundles)),
   query: (snapshot, query) =>

@@ -14,69 +14,38 @@
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 
-import { parseFqn, toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions";
+import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensions";
 import {
-  type RegistryExtensionReference,
   type RegistryExtensionVersionReference,
   type YankCategory,
 } from "@agentxm/registry-client";
 import { registryTransition } from "./remote-outcome.js";
-import { selectedLifecycleRegistry } from "./registry.js";
+import { parseExtensionReference, selectedLifecycleRegistry } from "./registry.js";
 import type { OperationRefused } from "@agentxm/workspace-kernel/operations";
 import { publishRefused } from "../errors.js";
 import { parseExactReleaseParts } from "../exact-reference.js";
 
-const validation = (detail: string, suggestions?: ReadonlyArray<{ description: string }>) =>
-  publishRefused({
-    category: "validation",
-    detail,
-    ...(suggestions === undefined ? {} : { suggestions }),
-  });
-
-/** The extension identity a Registry lifecycle write addresses. */
-export const parseExtensionReference = (
-  input: string,
-): Effect.Effect<RegistryExtensionReference, OperationRefused> =>
-  Effect.gen(function* () {
-    const parsed = yield* Effect.fromResult(
-      Result.mapError(parseFqn(input), (cause) =>
-        publishRefused({
-          category: "validation",
-          detail: `Invalid fully qualified name: ${input}`,
-          cause,
-        }),
-      ),
-    );
-    return {
-      owner: parsed.owner,
-      type: toExtensionTypePlural(parsed.type),
-      name: parsed.name,
-    };
-  });
-
-/**
- * Yank and un-yank address one immutable version. The exact-version grammar
- * is required so no invocation can retire more than the caller named.
- */
+/** Reject ranges and tags before a write could affect more than one release. */
 const parseExactVersionReference = (
   input: string,
-): Effect.Effect<RegistryExtensionVersionReference, OperationRefused> =>
-  Effect.gen(function* () {
+): Result.Result<RegistryExtensionVersionReference, OperationRefused> => {
     const parsed = parseExactReleaseParts(input);
     if (Result.isSuccess(parsed)) {
       const { owner, type, name, version } = parsed.success;
-      return { owner, type: toExtensionTypePlural(type), name, version };
+      return Result.succeed({ owner, type: toExtensionTypePlural(type), name, version });
     }
     const issue = parsed.failure;
     switch (issue.reason) {
       case "missing-version":
-        return yield* Effect.fail(
-          validation(`Expected an exact version in ${input}`, [
-            { description: "Use @owner/<plural-type>/name@1.2.3." },
-          ]),
+        return Result.fail(
+          publishRefused({
+            category: "validation",
+            detail: `Expected an exact version in ${input}`,
+            suggestions: [{ description: "Use @owner/<plural-type>/name@1.2.3." }],
+          }),
         );
       case "invalid-name":
-        return yield* Effect.fail(
+        return Result.fail(
           publishRefused({
             category: "validation",
             detail: `Invalid fully qualified name: ${issue.name}`,
@@ -84,7 +53,7 @@ const parseExactVersionReference = (
           }),
         );
       case "inexact-version":
-        return yield* Effect.fail(
+        return Result.fail(
           publishRefused({
             category: "validation",
             detail: `Expected an exact semantic version in ${input}`,
@@ -92,7 +61,7 @@ const parseExactVersionReference = (
           }),
         );
     }
-  });
+};
 
 export interface YankRequest {
   readonly ref: string;
@@ -101,14 +70,14 @@ export interface YankRequest {
   readonly message?: string;
 }
 
-export const yank = Effect.fn("RetirePublishedVersion.yank")(function* (request: YankRequest) {
+const yank = Effect.fn("RetirePublishedVersion.yank")(function* (request: YankRequest) {
   const input = {
     ...(request.category === undefined ? {} : { category: request.category }),
     ...(request.message === undefined ? {} : { message: request.message }),
   };
 
   if (request.allVersions) {
-    const ref = yield* parseExtensionReference(request.ref);
+    const ref = yield* Effect.fromResult(parseExtensionReference(request.ref));
     const target = `${ref.owner}/${ref.type}/${ref.name}`;
     const { registry, lifecycle } = yield* selectedLifecycleRegistry("Yanking versions");
     const result = yield* lifecycle.yankAvailableExtensionVersions(ref, input);
@@ -126,7 +95,7 @@ export const yank = Effect.fn("RetirePublishedVersion.yank")(function* (request:
     });
   }
 
-  const ref = yield* parseExactVersionReference(request.ref);
+  const ref = yield* Effect.fromResult(parseExactVersionReference(request.ref));
   const { registry, lifecycle } = yield* selectedLifecycleRegistry("Yanking a version");
   const result = yield* lifecycle.yankExtensionVersion(ref, input);
   return registryTransition({
@@ -149,8 +118,8 @@ export const yank = Effect.fn("RetirePublishedVersion.yank")(function* (request:
   });
 });
 
-export const unyank = Effect.fn("RetirePublishedVersion.unyank")(function* (ref: string) {
-  const parsed = yield* parseExactVersionReference(ref);
+const unyank = Effect.fn("RetirePublishedVersion.unyank")(function* (ref: string) {
+  const parsed = yield* Effect.fromResult(parseExactVersionReference(ref));
   const { registry, lifecycle } = yield* selectedLifecycleRegistry("Unyanking a version");
   const result = yield* lifecycle.unyankExtensionVersion(parsed);
   return registryTransition({
@@ -173,5 +142,15 @@ export const unyank = Effect.fn("RetirePublishedVersion.unyank")(function* (ref:
   });
 });
 
-/** The application API for retiring and restoring published versions. */
-export const RetirePublishedVersion = { yank, unyank, parseExactVersionReference } as const;
+/**
+ * Yank or restore one release by exact reference. Only `yank` accepts
+ * a whole extension with `allVersions`. Invalid references and rejected registry writes fail
+ * through the Effect.
+ *
+ * @example
+ * ```ts
+ * import { RetirePublishedVersion } from "@agentxm/workspace-features/publishing"
+ * const restore = RetirePublishedVersion.unyank("@owner/skills/review@1.0.0")
+ * ```
+ */
+export const RetirePublishedVersion = { yank, unyank } as const;

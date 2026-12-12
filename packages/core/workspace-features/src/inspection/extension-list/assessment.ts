@@ -15,8 +15,8 @@ import {
 } from "@agentxm/extension-model/unstable/extensions";
 import { type InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import { RegistryClientFactory, type RegistryClientFailure } from "@agentxm/registry-client";
-import type { DeprecationView } from "@agentxm/extension-model/unstable/extensions/deprecation";
-import type { ArchivalView } from "@agentxm/extension-model/unstable/extensions/archival";
+import { DeprecationViewSchema } from "@agentxm/extension-model/unstable/extensions/deprecation";
+import { ArchivalViewSchema } from "@agentxm/extension-model/unstable/extensions/archival";
 import {
   resolveSource,
   SourceHostProviders,
@@ -43,30 +43,32 @@ import { kernelFailureToStepFailure } from "@agentxm/workspace-kernel/reconcilia
 
 export type ExtensionListFilter = "all" | "outdated" | "deprecated" | "archived" | "lifecycle";
 
-type ExtensionAssessmentState =
-  | "not-checked"
-  | "current"
-  | "available"
-  | "changed"
-  | "active"
-  | "deprecated"
-  | "archived"
-  | "unknown"
-  | "not-applicable";
+const AssessmentStateSchema = Schema.Literals([
+  "not-checked",
+  "current",
+  "available",
+  "changed",
+  "active",
+  "deprecated",
+  "archived",
+  "unknown",
+  "not-applicable",
+] as const);
 
-/** @public Inferred types in this package name it in emitted declarations. */
-export interface ExtensionAssessment {
-  readonly state: ExtensionAssessmentState;
-  readonly reason?: string;
-  readonly installedVersion?: string;
-  readonly constraint?: string;
-  readonly latestMatching?: string;
-  readonly latestAvailable?: string;
-  readonly installedRevision?: string;
-  readonly currentRevision?: string;
-  readonly deprecation?: DeprecationView;
-  readonly archival?: ArchivalView;
-}
+export const ExtensionAssessmentSchema = Schema.Struct({
+  state: AssessmentStateSchema,
+  reason: Schema.optional(Schema.String),
+  installedVersion: Schema.optional(Schema.String),
+  constraint: Schema.optional(Schema.String),
+  latestMatching: Schema.optional(Schema.String),
+  latestAvailable: Schema.optional(Schema.String),
+  installedRevision: Schema.optional(Schema.String),
+  currentRevision: Schema.optional(Schema.String),
+  deprecation: Schema.optional(DeprecationViewSchema),
+  archival: Schema.optional(ArchivalViewSchema),
+});
+
+type ExtensionAssessment = typeof ExtensionAssessmentSchema.Type;
 
 export interface AssessedExtensionListItem {
   readonly ref: string;

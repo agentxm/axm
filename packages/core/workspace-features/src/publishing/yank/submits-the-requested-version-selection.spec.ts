@@ -10,7 +10,7 @@ import {
   CredentialStoreTest,
 } from "@agentxm/registry-access/testing";
 
-import { yank } from "../lifecycle/retirement.js";
+import { RetirePublishedVersion } from "../index.js";
 import {
   expectPublishRefused,
   jsonRegistryResponse,
@@ -77,7 +77,7 @@ describe("Yank selection", () => {
 
       const transition = yield* world.provide(
         withAuthPorts(
-          yank({
+          RetirePublishedVersion.yank({
             ref: registryVersion,
             allVersions: false,
             category: "security",
@@ -119,7 +119,7 @@ describe("Yank selection", () => {
       );
 
       const transition = yield* world.provide(
-        withAuthPorts(yank({ ref: registryTarget, allVersions: true })),
+        withAuthPorts(RetirePublishedVersion.yank({ ref: registryTarget, allVersions: true })),
       );
 
       expect(world.requests).toHaveLength(1);
@@ -147,7 +147,7 @@ describe("Yank selection", () => {
         });
 
         const failure = yield* world.provide(
-          withAuthPorts(Effect.flip(yank({ ref, allVersions: false }))),
+          withAuthPorts(Effect.flip(RetirePublishedVersion.yank({ ref, allVersions: false }))),
         );
 
         expect(expectPublishRefused(failure).category).toBe("validation");

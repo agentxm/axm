@@ -332,6 +332,17 @@ export const prepareHandoff = Effect.fn("Handoff.prepare")(function* (request: H
   return yield* prepareExecutionCandidate(plan);
 }, prepareWorkspaceRead("observations"));
 
+/**
+ * Prepare acquisition of selected skills from a Skills manager lock. Unsupported records or
+ * missing sources fail preparation. Preview or apply the planned acquisition and
+ * manager-lock update together.
+ *
+ * @example
+ * ```ts
+ * import { HandoffSkills } from "@agentxm/workspace-features/lifecycle"
+ * const plan = HandoffSkills.prepare({ skills: ["review"], all: false })
+ * ```
+ */
 export const HandoffSkills = {
   prepare: prepareHandoff,
   previewOrApply: (

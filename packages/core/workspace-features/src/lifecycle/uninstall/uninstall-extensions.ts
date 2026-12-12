@@ -596,7 +596,18 @@ const previewOrApplyUninstallExtensions = (
   PrepareUninstallRequirements | PlanSources
 > => resolveExecutionCandidate(candidate.execution, execution);
 
-/** The removal use case: settle a request, then preview or apply it. */
+/**
+ * Plan withdrawal by name, pattern or registry identity. A request without a type requires a
+ * fully qualified identity. Invalid selections fail before execution. Use
+ * `prepareForComposite` to include the changes in a larger plan.
+ *
+ * @example
+ * ```ts
+ * import { UninstallExtensions } from "@agentxm/workspace-features/lifecycle"
+ * import * as Option from "effect/Option"
+ * const plan = UninstallExtensions.prepare({ type: Option.some("skill"), selector: "review" })
+ * ```
+ */
 export const UninstallExtensions = {
   prepare: prepareUninstallExtensions,
   prepareForComposite: prepareCompositeUninstallExtensions,

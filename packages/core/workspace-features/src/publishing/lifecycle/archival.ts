@@ -10,11 +10,10 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { selectedLifecycleRegistry } from "./registry.js";
-import { parseExtensionReference } from "./retirement.js";
+import { parseExtensionReference, selectedLifecycleRegistry } from "./registry.js";
 import { publishRefused } from "../errors.js";
 
-export const archive = Effect.fn("ArchivePublishedExtension.archive")(function* (input: {
+const archive = Effect.fn("ArchivePublishedExtension.archive")(function* (input: {
   readonly ref: string;
   readonly message: Option.Option<string>;
   readonly clearMessage: boolean;
@@ -25,7 +24,7 @@ export const archive = Effect.fn("ArchivePublishedExtension.archive")(function* 
       detail: "--message and --clear-message cannot be combined",
     });
   }
-  const ref = yield* parseExtensionReference(input.ref);
+  const ref = yield* Effect.fromResult(parseExtensionReference(input.ref));
   const { registry, lifecycle } = yield* selectedLifecycleRegistry("Archiving an extension");
   const current = yield* lifecycle.getExtensionArchival(ref);
   const message = input.clearMessage
@@ -40,10 +39,10 @@ export const archive = Effect.fn("ArchivePublishedExtension.archive")(function* 
   };
 });
 
-export const unarchive = Effect.fn("ArchivePublishedExtension.unarchive")(function* (
+const unarchive = Effect.fn("ArchivePublishedExtension.unarchive")(function* (
   input: string,
 ) {
-  const ref = yield* parseExtensionReference(input);
+  const ref = yield* Effect.fromResult(parseExtensionReference(input));
   const { registry, lifecycle } = yield* selectedLifecycleRegistry("Unarchiving an extension");
   const current = yield* lifecycle.getExtensionArchival(ref);
   return {
@@ -52,5 +51,14 @@ export const unarchive = Effect.fn("ArchivePublishedExtension.unarchive")(functi
   };
 });
 
-/** The application API for published-extension archival. */
+/**
+ * Archive or unarchive a published extension against the observed registry revision.
+ * Supplying and clearing notes together is invalid. A revision conflict fails the write.
+ *
+ * @example
+ * ```ts
+ * import { ArchivePublishedExtension } from "@agentxm/workspace-features/publishing"
+ * const restore = ArchivePublishedExtension.unarchive("@owner/skills/review")
+ * ```
+ */
 export const ArchivePublishedExtension = { archive, unarchive } as const;

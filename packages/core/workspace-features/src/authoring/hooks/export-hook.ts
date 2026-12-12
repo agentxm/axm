@@ -185,6 +185,10 @@ export const prepareExportHook = Effect.fn("Hook.prepareExport")(
   withLiveWorkspaceObservations,
 );
 
+/**
+ * Plan export of one Hook implementation and its resources to a fresh native destination.
+ * Existing destination or staging paths prevent the export.
+ */
 export const ExportHook = {
   prepare: prepareExportHook,
   previewOrApply: (

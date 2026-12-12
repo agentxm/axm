@@ -438,7 +438,16 @@ export const packMembershipPlanName = (change: "add" | "remove"): string =>
 const previewOrApplyPackMembership = (candidate: PackMembershipChange, execution: PlanExecution) =>
   resolveExecutionCandidate(candidate.execution, execution);
 
-/** The pack-membership use case: settle a request, then preview or apply it. */
+/**
+ * Prepare an addition or removal in a configured, authored pack. Unresolvable selectors and
+ * invalid membership graphs fail before the manifest can be changed.
+ *
+ * @example
+ * ```ts
+ * import { ChangePackMembership } from "@agentxm/workspace-features/authoring"
+ * const plan = ChangePackMembership.prepare({ change: "add", pack: "tools", selector: "review" })
+ * ```
+ */
 export const ChangePackMembership = {
   prepare: preparePackMembership,
   previewOrApply: previewOrApplyPackMembership,

@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { defineSpecification } from "@agentxm/specification-metadata";
 
-import { KnowledgeDiscovery } from "../knowledge-discovery.js";
+import { KnowledgeDiscovery } from "../index.js";
 import { knowledgeDocument, makeKnowledgeFixtureWorkspace } from "../testing.js";
 
 export const specification = defineSpecification({

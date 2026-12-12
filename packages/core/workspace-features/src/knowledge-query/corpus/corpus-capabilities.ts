@@ -44,7 +44,17 @@ const crossScopeCollisions = Effect.gen(function* () {
   return { checkedScope: other.value.scope, state: "determined" as const, bundleNames };
 });
 
-/** Capture the selected corpus before reporting its capabilities and identity. */
+/**
+ * Return the query limits, installed corpus fingerprint and cross-scope collisions. A
+ * changing corpus produces a retryable outcome. Workspace and corpus read failures
+ * propagate.
+ *
+ * @example
+ * ```ts
+ * import { reportKnowledgeDiscoveryCapabilities } from "@agentxm/workspace-features/knowledge-query"
+ * const report = reportKnowledgeDiscoveryCapabilities()
+ * ```
+ */
 export const reportKnowledgeDiscoveryCapabilities = Effect.fnUntraced(function* () {
   const captured = yield* captureInstalledKnowledgeCorpus();
   if (captured.outcome === "corpus-changing") return captured;

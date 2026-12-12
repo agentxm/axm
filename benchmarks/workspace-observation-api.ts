@@ -272,14 +272,6 @@ const allocations = [
       "Registry-authoritative operation with independently recorded dispatch and provider work",
     ),
   ),
-  allocation(
-    "publishing",
-    "RetirePublishedVersion",
-    ["parseExactVersionReference"],
-    ["yank", "unyank"],
-    [],
-    "Exact-version admission before Registry mutation",
-  ),
   ...["status", "set", "reconcile"].map((method) =>
     allocation(
       "publishing",

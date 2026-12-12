@@ -185,6 +185,10 @@ export const prepareAdoptInstructionRegion = Effect.fn("Instructions.prepareAdop
   prepareWorkspaceRead("observations"),
 );
 
+/**
+ * Plan adoption of a complete Markdown instruction region in the workspace. Missing source
+ * authority, malformed regions and unsafe targets fail preparation.
+ */
 export const AdoptInstructionRegion = {
   prepare: prepareAdoptInstructionRegion,
   previewOrApply: (

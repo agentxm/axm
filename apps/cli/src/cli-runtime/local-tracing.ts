@@ -4,9 +4,11 @@ import { LocalTraceEnabled } from "./local-trace-enabled.js";
 import { TraceInvocation } from "./trace-invocation.js";
 import { traceBuild, type TraceBuild } from "./trace-build.js";
 import type { TraceCaptureState, TraceTimings } from "./local-trace-receipt.js";
-import { makeLocalTraceReceiptWriter } from "./local-trace-receipt-writer/index.js";
+import {
+  beginLocalTraceReceipt,
+  type LocalTraceReceipt,
+} from "./local-trace-receipt-writer/index.js";
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
-import { open } from "node:fs/promises";
 import { axmBooleanEnabled } from "@agentxm/host-primitives";
 import {
   CurrentWorkObserver,
@@ -186,7 +188,7 @@ const withConfiguredLocalTracing = <A, E, R>(
   const endpoint = localTraceEndpoint(environment);
   if (endpoint === undefined && !environment["AXM_TRACE_RECEIPT"]) return program;
   return Effect.suspend(() => {
-    let receipt: ReturnType<typeof makeLocalTraceReceiptWriter> | undefined;
+    const destination = environment["AXM_TRACE_RECEIPT"];
     let session: ReturnType<typeof makeLocalTraceSession> | undefined;
     let aggregateLogger: Logger.Logger<unknown, void> | undefined;
     const build = traceBuild(environment, options.version);
@@ -197,54 +199,37 @@ const withConfiguredLocalTracing = <A, E, R>(
     let runtimeElapsedAtExecutionEndMillis = 0;
     let executionEnded = false;
     let captureState: TraceCaptureState["captureState"] = "starting";
-    const writeReceipt = () =>
-      Effect.suspend(() => {
-        if (receipt === undefined) return Effect.void;
-        const document = session?.snapshot(timings) ?? {
-          schemaVersion: 2,
-          service: "axm",
-          captureState,
-        };
-        return receipt.write(JSON.stringify(document) + "\n");
-      }).pipe(Effect.ignoreCause);
-    // The startup deadline bounds only the wait. An exclusive open may have
-    // created the file already, so keep its one handle for the final snapshot.
-    let opening: Promise<void> | undefined;
-    let retired = false;
-    const openReceipt = (destination: string) =>
-      Effect.promise(() => {
-        opening = open(destination, "wx", 0o600).then(
-          (handle) => {
-            if (retired) return handle.close().catch(() => undefined);
-            receipt = makeLocalTraceReceiptWriter(handle);
-            return undefined;
-          },
-          () => undefined,
-        );
-        return opening;
-      }).pipe(Effect.timeoutOption("100 millis"), Effect.ignoreCause);
-    const closeReceipt = Effect.suspend(() => {
-      retired = true;
-      return receipt?.close ?? Effect.void;
-    });
+    const writeReceipt = (receipt: LocalTraceReceipt | undefined) =>
+      receipt === undefined
+        ? Effect.void
+        : receipt
+            .write(() => {
+              const document = session?.snapshot(timings) ?? {
+                schemaVersion: 2,
+                service: "axm",
+                captureState,
+              };
+              return JSON.stringify(document) + "\n";
+            })
+            .pipe(Effect.ignoreCause);
     return Effect.acquireUseRelease(
-      Scope.make(),
-      (scope) =>
+      Effect.all({ scope: Scope.make(), receipt: beginLocalTraceReceipt(destination) }),
+      ({ scope, receipt }) =>
         Effect.gen(function* () {
-          const destination = environment["AXM_TRACE_RECEIPT"];
           if (endpoint === undefined)
             captureState = axmBooleanEnabled(environment["AXM_TRACE"], false)
               ? "invalid-endpoint"
               : "disabled";
-          if (destination) {
-            yield* openReceipt(destination);
-            yield* writeReceipt();
+          if (receipt !== undefined) {
+            // A late exclusive open can still supply the final snapshot.
+            yield* receipt.ready.pipe(Effect.timeoutOption("100 millis"));
+            yield* writeReceipt(receipt);
           }
           if (endpoint === undefined) return yield* program;
           const selection = traceDetailSelection(environment);
           if (selection === undefined) {
             captureState = "setup-failed";
-            yield* writeReceipt();
+            yield* writeReceipt(receipt);
             return yield* program;
           }
           const makeExporter = yield* LocalTraceExporter;
@@ -256,7 +241,7 @@ const withConfiguredLocalTracing = <A, E, R>(
           if (Exit.isFailure(setup)) {
             if (Cause.hasInterruptsOnly(setup.cause)) return yield* Effect.failCause(setup.cause);
             captureState = "setup-failed";
-            yield* writeReceipt();
+            yield* writeReceipt(receipt);
             return yield* program;
           }
           aggregateLogger = setup.value.logger;
@@ -276,7 +261,7 @@ const withConfiguredLocalTracing = <A, E, R>(
             root.attribute("axm.command.route", "unresolved");
             root.attribute("axm.operation.mode", "unresolved");
             if (destination) {
-              yield* writeReceipt();
+              yield* writeReceipt(receipt);
             }
             return yield* program.pipe(
               Effect.provideService(TraceInvocation, (attributes) => {
@@ -316,7 +301,7 @@ const withConfiguredLocalTracing = <A, E, R>(
             Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
           );
         }),
-      (scope) =>
+      ({ scope, receipt }) =>
         Effect.gen(function* () {
           const start = yield* Clock.monotonicTimeNanos;
           if (session !== undefined && aggregateLogger !== undefined) {
@@ -347,11 +332,10 @@ const withConfiguredLocalTracing = <A, E, R>(
                 Duration.nanos((yield* Clock.monotonicTimeNanos) - start),
               ),
             };
-          const pending = opening;
-          if (pending && !receipt) yield* Effect.promise(() => pending);
-          yield* writeReceipt();
+          if (receipt !== undefined) yield* receipt.ready;
+          yield* writeReceipt(receipt);
         }).pipe(
-          Effect.ensuring(closeReceipt),
+          Effect.ensuring(receipt?.close ?? Effect.void),
           Effect.interruptible,
           Effect.timeoutOption("450 millis"),
           Effect.ignoreCause,

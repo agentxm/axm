@@ -1,3 +1,5 @@
+import { open } from "node:fs/promises";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 
 /** The invocation already owns this exclusively opened receipt handle. */
@@ -80,3 +82,44 @@ export const makeLocalTraceReceiptWriter = (handle: LocalTraceReceiptHandle) => 
     }),
   };
 };
+
+/** A native positional handle can finish opening even after both Effect waits expire. */
+export const LocalTraceReceiptOpen = Context.Reference<
+  (destination: string) => Promise<LocalTraceReceiptHandle>
+>("axm.sh/cli-runtime/local-trace-receipt-writer/LocalTraceReceiptOpen", {
+  defaultValue: () => (destination) => open(destination, "wx", 0o600),
+});
+
+export interface LocalTraceReceipt {
+  readonly ready: Effect.Effect<void>;
+  readonly write: (snapshot: () => string) => Effect.Effect<void>;
+  readonly close: Effect.Effect<void>;
+}
+
+/** Begin the exclusive open once. Retire even a handle delivered after release. */
+export const beginLocalTraceReceipt = Effect.fnUntraced(function* (
+  destination: string | undefined,
+) {
+  if (!destination) return undefined;
+  const open = yield* LocalTraceReceiptOpen;
+  let writer: ReturnType<typeof makeLocalTraceReceiptWriter> | undefined;
+  let retired = false;
+  const opening = Promise.resolve()
+    .then(() => open(destination))
+    .then(
+      (handle) => {
+        if (retired) return handle.close().catch(() => undefined);
+        writer = makeLocalTraceReceiptWriter(handle);
+        return undefined;
+      },
+      () => undefined,
+    );
+  return {
+    ready: Effect.promise(() => opening),
+    write: (snapshot) => Effect.suspend(() => writer?.write(snapshot()) ?? Effect.void),
+    close: Effect.suspend(() => {
+      retired = true;
+      return writer?.close ?? Effect.void;
+    }),
+  } satisfies LocalTraceReceipt;
+});

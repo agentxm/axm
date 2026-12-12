@@ -245,7 +245,7 @@ const buildScope = Effect.fn("workspace.read-model.build-scope")(function* (deps
     captureScan(
       makeAgentDirScanner({
         type,
-        subagentName: deps.unconfigured?.name,
+        subjectName: deps.unconfigured?.name,
         nativeDirectoryInputs: deps.nativeDirectoryInputs,
         fs: scannerFs,
         path,

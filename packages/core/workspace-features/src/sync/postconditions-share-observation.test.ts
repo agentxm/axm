@@ -9,6 +9,7 @@
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
 
+import { captureCopiedDirectory } from "@agentxm/workspace-kernel/locations";
 import { makeRegistrySkillLockEntry } from "@agentxm/workspace-kernel/workspace-state/testing";
 import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions/handle";
 import { CurrentWorkObserver } from "@agentxm/host-primitives/work-observation";
@@ -296,6 +297,76 @@ describe("Post-write verification outcomes", () => {
         .pipe(provideObserved(observation));
     },
   );
+
+  it.effect("locates unconfigured native Skills without opening reached packages", () => {
+    const base = "agent_extensions/registry.agentxm.ai/@acme/skills";
+    const body = "---\nname: alias\n---\nLinked\n";
+    const owner = decodeHandleSync("@acme");
+    const manifest = (name: string) =>
+      JSON.stringify({ type: "skill", owner, name, version: "1.0.0" });
+    const workspace = makeSyncFixture({
+      settings: {
+        owner,
+        agents: ["claude-code"],
+        skills: { linked: "@acme/skills/linked", other: "@acme/skills/other" },
+      },
+      lockfile: {
+        skills: {
+          linked: makeRegistrySkillLockEntry({ owner, name: "linked" }),
+          other: makeRegistrySkillLockEntry({ owner, name: "other" }),
+        },
+      },
+      files: {
+        [`${base}/linked/skill.json`]: manifest("from-source"),
+        [`${base}/linked/src/SKILL.md`]: body,
+        [`${base}/other/skill.json`]: manifest("embedded"),
+        [`${base}/other/src/SKILL.md`]: "Other",
+        ".claude/skills/native/SKILL.md": "Native",
+        ".agents/skills/alias/SKILL.md": body,
+      },
+    });
+    cleanups.push(workspace.cleanup);
+    const source = nodePath.join(workspace.root, base, "linked/src");
+    const copy = nodePath.join(workspace.root, ".agents/skills/alias");
+    fs.symlinkSync(source, nodePath.join(workspace.root, ".claude/skills/alias"), "dir");
+    const observation = makeObservation();
+    const reads: string[] = [];
+    observation.hooks.onRead = (file) => {
+      reads.push(nodePath.relative(workspace.root, file).split(nodePath.sep).join("/"));
+    };
+    let probedUnselected = false;
+    observation.hooks.onStat = (file) => {
+      if (file === nodePath.join(workspace.root, ".claude/skills/native")) probedUnselected = true;
+    };
+    const check = workspaceQuery(
+      Effect.gen(function* () {
+        const records = yield* WorkspaceRecords;
+        const alias = yield* records.installation("skill", "alias");
+        expect(alias?.installed).toBe(true);
+        expect(alias?.paths).toEqual([
+          nodePath.join(".agents", "skills", "alias"),
+          nodePath.join(".claude", "skills", "alias"),
+        ]);
+        for (const name of ["from-source", "embedded"])
+          expect(yield* records.installation("skill", name), name).toBeUndefined();
+        expect(reads).not.toContain(`${base}/linked/skill.json`);
+        expect(reads).not.toContain(`${base}/other/skill.json`);
+        expect(probedUnselected).toBe(false);
+        const rows = yield* records.rows("skill");
+        expect(rows.find((row) => row.name === "alias")).toMatchObject({
+          paths: alias?.paths,
+          classification: { lifecycle: "unmanaged" },
+        });
+        expect(probedUnselected).toBe(true);
+        expect(rows.some((row) => row.name === "native")).toBe(true);
+        expect(reads).toContain(`${base}/other/skill.json`);
+      }),
+    );
+    return Effect.gen(function* () {
+      expect(Option.isSome(yield* captureCopiedDirectory(copy, source))).toBe(true);
+      yield* workspace.provide(observation.observed(check));
+    }).pipe(provideObserved(observation));
+  });
 
   it.effect("refuses an edit to a selected input during sync preflight verification", () => {
     const workspace = makeSyncFixture({

@@ -188,11 +188,10 @@ export const makeWorkspaceRecords = (
             return { name, installed: true, paths: [path.relative(location.baseDir, root)] };
         }
       }
-      // Only unmanaged occurrences can establish an undeclared target. Reached
-      // packages contribute none, except Skills can name a native link by its source.
+      // Reached packages cannot supply an unmanaged occurrence. A native
+      // entry contributes its own observed name, independently of ownership.
       const unconfigured =
         node === undefined &&
-        type !== "skill" &&
         settingsEntries[type].entry(evaluation.inputs.settings, name)._tag === "None";
       return (yield* rows(type, {
         evaluation,

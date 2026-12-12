@@ -1,3 +1,4 @@
+import type { TokenListOptions } from "@agentxm/registry-access/authentication";
 import { RegistryContextTest } from "@agentxm/registry-client/testing";
 import { describe, expect, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -56,7 +57,7 @@ describe("Token inventory", () => {
       lastUsedAt: null,
     }));
     const renderer = makeTestScreen({ machine: true });
-    const requests: Array<{ readonly limit?: number; readonly cursor?: string } | undefined> = [];
+    const requests: Array<TokenListOptions | undefined> = [];
     const ports = Layer.mergeAll(
       WorkloadCredentialsTest(),
       renderer.layer,
@@ -149,8 +150,7 @@ describe("Token inventory", () => {
           token: "fixture-hidden-secret",
         };
         const renderer = makeTestScreen({ machine });
-        const requests: Array<{ readonly limit?: number; readonly cursor?: string } | undefined> =
-          [];
+        const requests: Array<TokenListOptions | undefined> = [];
         const ports = Layer.mergeAll(
           WorkloadCredentialsTest(),
           renderer.layer,

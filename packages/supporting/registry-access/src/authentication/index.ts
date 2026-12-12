@@ -23,7 +23,7 @@ export {
   type RegistryAccessFailure,
 } from "./errors.js";
 
-export type { MeResponse } from "./auth-client.js";
+export type { MeResponse, TokenListOptions } from "./auth-client.js";
 export { AuthClient } from "./auth-client.js";
 export { webOriginForRegistry } from "./web-origin.js";
 export type { DeviceLoginPendingResult } from "./device-login.js";

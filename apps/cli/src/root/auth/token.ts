@@ -24,6 +24,7 @@ import {
   revokeToken,
   selectedRegistry,
   TokenPermissionsSchema,
+  type TokenListOptions,
 } from "@agentxm/registry-access/authentication";
 import { jsonFlag, registryFlag } from "../../cli-flags/index.js";
 import { DateTimeUtcSchema } from "@agentxm/extension-model/unstable/date-time";
@@ -151,7 +152,7 @@ export const handleToken = Effect.fn("AuthToken.handle")(
 );
 
 export const handleListTokens = Effect.fn("AuthTokenList.handle")(
-  function* (page: { readonly limit?: number; readonly cursor?: string }) {
+  function* (page: TokenListOptions) {
     const registry = yield* selectedRegistry("Listing tokens");
     const limit = page.limit ?? 50;
     const result = yield* withLiveOperation(

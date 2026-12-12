@@ -8,7 +8,7 @@
 
 import * as Effect from "effect/Effect";
 
-import { AuthClient } from "./auth-client.js";
+import { AuthClient, type TokenListOptions } from "./auth-client.js";
 import { AuthLoginPresenter } from "./login-presenter.js";
 import type { SelectedRegistry } from "./selected-registry.js";
 import { requireSignedIn } from "./identity.js";
@@ -33,7 +33,7 @@ export const revokeToken = Effect.fn("Tokens.revoke")(function* (
  */
 export const listTokens = Effect.fn("Tokens.list")(function* (
   registry: SelectedRegistry,
-  page?: { readonly limit?: number; readonly cursor?: string },
+  page?: TokenListOptions,
 ) {
   const authClient = yield* AuthClient;
   const presenter = yield* AuthLoginPresenter;

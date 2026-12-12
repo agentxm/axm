@@ -167,6 +167,12 @@ export type PollResult =
 // Service interface
 // -----------------------------------------------------------------------------
 
+/** Optional page size and continuation returned by the Registry. Omit the cursor for the first page. */
+export interface TokenListOptions {
+  readonly limit?: number | undefined;
+  readonly cursor?: string | undefined;
+}
+
 /**
  * Every operation addresses one HTTP(S) Registry, named by the caller after
  * the Registry was selected and its transport found able to authenticate.
@@ -210,10 +216,7 @@ export interface AuthClientService {
   ) => Effect.Effect<MeResponse, AuthError>;
   readonly listTokens: (
     endpoint: HttpRegistryEndpoint,
-    params?: {
-      readonly limit?: number | undefined;
-      readonly cursor?: string | undefined;
-    },
+    params?: TokenListOptions,
   ) => Effect.Effect<TokenListResponse, AuthError>;
   readonly deleteToken: (
     endpoint: HttpRegistryEndpoint,

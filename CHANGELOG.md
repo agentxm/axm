@@ -1,3 +1,17 @@
+## 0.53.4 (2026-12-12)
+
+### 🩹 Fixes
+
+- Reduce repeated filesystem reads during workspace operations and verify path identity before replacing existing files. ([781d7ddc4](https://github.com/agentxm/axm/commit/781d7ddc4))
+- Check the target of a linked axm.json before treating it as a separate workspace on Windows. Preserve dangling links and recheck them when the target appears. ([f3c9b5907](https://github.com/agentxm/axm/commit/f3c9b5907))
+- Show CLI outcomes and recovery first, clarify setup and installation choices, and keep full extension names visible in narrow terminals. ([0b643af0c](https://github.com/agentxm/axm/commit/0b643af0c))
+- Finish a local trace receipt when its file opens after startup but before diagnostic shutdown ends. ([3b206c441](https://github.com/agentxm/axm/commit/3b206c441))
+
+### ❤️ Thank You
+
+- AgentXM CI @ci
+- Craig Smitham
+
 ## 0.53.3 (2026-12-10)
 
 ### 🩹 Fixes

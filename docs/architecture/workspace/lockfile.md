@@ -186,21 +186,9 @@ their authority. Acquired Pack manifests are verified against the proposed
 declaration before publication. The declaration's semantic hash also detects
 inconsistent lock metadata; it is not a signature or an authenticity guarantee.
 
-Sync and reinstall rematerialize only the exact locked identity. When a mutable
-Git or path source no longer reproduces that identity and canonical
-content is unavailable, the affected semantic mutation closure blocks. AXM
-does not substitute current bytes. An explicit update may resolve and accept a
-new identity within durable version intent. It reacquires a shared package once
-and validates every retained selection before publishing the replacement; a
-missing component blocks the whole package transition.
-
-Present byte drift in acquired external canonical content does not alter the
-lock row or transfer authorship. It does make the accepted installed tree
-untrustworthy as projection or publication input: affected reads, mutation
-closures, and preflight checks block until explicit install, `update`, or
-`fork` establishes valid authority again. AXM does not silently overwrite the
-drift during ordinary sync or activation. Repeating install at the same accepted
-constraint authorizes exact restoration without resolving a newer version.
+An explicit update may advance a shared package within durable intent. It
+reacquires that package once and validates every retained selection before
+publication. A missing component blocks the whole package transition.
 
 Queries and stable planning phases share captured configuration, accepted rows,
 desired evaluation, and observations. Graph knowledge and observed content health
@@ -208,6 +196,28 @@ remain separate: inventory still discovers local and unmanaged content, and
 physical checks still govern projection and deletion. A new query, apply-time
 validation, or an observation after a write or rollback acquires a fresh view.
 Persistence writers always read current authoritative state.
+
+## Installed package recovery
+
+After [interruption recovery](execution.md#interruption-and-recovery), the
+accepted package directory is the unit of recovery for every extension kind.
+One package can supply several components and aliases. A missing manifest
+says nothing about the safety of replacing its siblings.
+
+- **Intact.** Reuse the accepted tree. Sync can repair a missing managed
+  output independently. Explicit reinstall may reacquire and verify the
+  same locked snapshot.
+- **Directory absent.** A repeat install or sync can restore only the locked
+  package and component selections. If the source cannot reproduce that
+  snapshot, the affected work stops.
+- **Present but inconsistent, partial, or unsafe.** Preserve it and report
+  a conflict for work that depends on it. A matching digest alone cannot
+  prove safe permissions, link counts, or destination ownership. Unreadable
+  paths and dangling links never establish absence.
+
+Drift transfers no authorship. Update and reinstall grant no authority to
+discard uncertain contents. After the owner preserves the entire affected
+directory elsewhere, sync can restore the locked package to the vacant path.
 
 ## Invalid and incompatible state
 

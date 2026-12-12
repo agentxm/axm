@@ -389,7 +389,12 @@ describe("install source switches", () => {
           expect(preview.blocking).toMatchObject({ class: "precondition-unmet" });
           expect(preview.riskConditions).toEqual(
             expect.arrayContaining([
-              expect.objectContaining({ id: "source-switch-current-state", level: "blocked" }),
+              expect.objectContaining({
+                id: `skill:${NAME}`,
+                level: "blocked",
+                errorCode: "conflict",
+                detail: expect.stringContaining("move it aside before running axm sync"),
+              }),
             ]),
           );
           expect(workspace.snapshot()).toEqual(before);

@@ -36,7 +36,7 @@ export { createRemoteRegistrySourceHostProvider } from "./providers/registry/hos
 
 // SourceHostProviders service
 export type { SourceHostProvidersService } from "./service.js";
-export { readPackageForPlanning, SourceHostProviders, type SourceFindOptions } from "./service.js";
+export { SourceHostProviders, type SourceFindOptions } from "./service.js";
 
 // Workspace catalog port (its workspace-backed Live ships through `./live`)
 export { WorkspaceCatalog, WorkspaceCatalogUnavailable } from "./workspace-catalog.js";

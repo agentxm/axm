@@ -27,6 +27,9 @@ import {
 } from "../shared/command-capabilities.js";
 import { handleWorkspaceUpdate } from "./workspace-update-handler.js";
 
+export const updateDescription =
+  "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.";
+
 export const makePerTypeUpdateCommand = (type: WorkspaceUpdatableType) => {
   const { route, noun, exampleName } = extensionTypePresentation(type);
   const config = {
@@ -76,9 +79,8 @@ export const makePerTypeUpdateCommand = (type: WorkspaceUpdatableType) => {
   ).pipe(
     withArgvTracking(config),
     withCommandCapabilities(previewableCapabilities("workspace", { trust: ["publisher-change"] })),
-    Command.withDescription(
-      `Update configured ${noun.plural} to the newest versions their sources offer`,
-    ),
+    Command.withDescription(updateDescription),
+    Command.withShortDescription(`Update configured ${noun.plural} within their constraints`),
     Command.withExamples([
       { command: `axm ${route} update`, description: `Update configured ${noun.plural}` },
       {
@@ -91,7 +93,7 @@ export const makePerTypeUpdateCommand = (type: WorkspaceUpdatableType) => {
       },
       {
         command: `axm ${route} update --reinstall --preview`,
-        description: "Preview forced reacquisition",
+        description: "Preview reacquisition of the locked content",
       },
     ]),
   );

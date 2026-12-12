@@ -28,9 +28,9 @@ import { UpdateExtensions } from "./update-extensions.js";
 
 export const specification = defineSpecification({
   requirement: "cli/update/no-op-work-is-bounded",
-  title: "An update with nothing to change observes the workspace a fixed number of times",
+  title: "Unchanged update avoids native observations",
   statement:
-    "When no entry a root configured update selects advances or has drifted, whether it comes from a Registry or a Git source, the update shall acquire no source content, shall write nothing under any canonical package, native output, settings or lockfile path, shall observe the selected entries once while planning and once under the workspace lock whatever their number, and shall discover the workspace's instruction files once per phase when selected Rules or Knowledge require them, including all readiness and reporting consumers.",
+    "When no selected resolution changes, update shall acquire no source content, make no installation or configuration writes and perform no native output or instruction tree inspections, regardless of selection size.",
   class: "quality",
   characteristic: "performance",
   role: "supporting",
@@ -156,6 +156,18 @@ const measuredRootUpdate = (world: InstallWorld) =>
         acquired,
         // The recording beneath every service saw the update's own filesystem calls.
         recorded: recorder.calls().length > 0,
+        reads: recorder
+          .calls()
+          .filter(
+            (call) =>
+              ["readFile", "readFileString", "readDirectory", "readDirectoryEntries"].includes(
+                call.method,
+              ) &&
+              ["agent_extensions/", ".claude/", ".agents/", "CLAUDE.md", "AGENTS.md"].some(
+                (prefix) => nodePath.relative(world.workspace.root, call.path).startsWith(prefix),
+              ),
+          )
+          .map((call) => [call.method, nodePath.relative(world.workspace.root, call.path)]),
         writes: yield* protectedWrites(world.workspace.root),
       };
     }).pipe(
@@ -173,10 +185,11 @@ const measuredRootUpdate = (world: InstallWorld) =>
 
 const bounded = {
   outcome: "no-op",
-  planning: { settlement: 1, instructionDiscovery: 1, directoryListings: 1 },
-  applying: { settlement: 1, instructionDiscovery: 1, directoryListings: 1 },
+  planning: { settlement: 0, instructionDiscovery: 0, directoryListings: 0 },
+  applying: { settlement: 0, instructionDiscovery: 0, directoryListings: 0 },
   acquired: [],
   recorded: true,
+  reads: [],
   writes: [],
 };
 
@@ -213,7 +226,7 @@ const verifySyncBudget = (world: InstallWorld) =>
   });
 
 it.effect(
-  "a root update of current entries acquires and writes nothing and observes them a fixed number of times in each phase",
+  "unchanged update avoids acquisition, writes, native inspection and instruction discovery as the workspace grows",
   () => {
     const world = makeInstallWorld({
       settings: { agents: ["claude-code"], instructionFiles: { fileName: "AGENTS.md" } },
@@ -233,12 +246,7 @@ it.effect(
             }),
           );
           yield* install(world, "skill", "review");
-          const skillsOnly = { settlement: 1, instructionDiscovery: 0, directoryListings: 0 };
-          expect(yield* measuredRootUpdate(world)).toEqual({
-            ...bounded,
-            planning: skillsOnly,
-            applying: skillsOnly,
-          });
+          expect(yield* measuredRootUpdate(world)).toEqual(bounded);
           yield* install(world, "rule", "style");
           expect(yield* measuredRootUpdate(world)).toEqual(bounded);
           yield* verifySyncBudget(world);

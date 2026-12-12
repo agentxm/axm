@@ -1,4 +1,4 @@
-/** Independently confirmed physical documents may supply distinct closure rollback copies. */
+/** Live closures own independent rollback copies of the selected documents. */
 import { Hash } from "node:crypto";
 import { writeFileAtomic } from "@agentxm/host-primitives";
 import { expect, it } from "@effect/vitest";
@@ -27,6 +27,7 @@ import { protectWorkspacePath } from "./context.js";
 import { recordFilePublication, recordFootprint } from "./footprint-recorder.js";
 import { runWorkspaceTransaction, WorkspaceTransactionScopeTest } from "./testing.js";
 import {
+  pendingClosureRestorations,
   rollbackWorkspaceClosure,
   settleWorkspaceClosure,
   withWorkspaceClosure,
@@ -50,7 +51,7 @@ const fixture = Effect.gen(function* () {
 });
 
 it.effect.each(["in place", "by rename"] as const)(
-  "each closure keeps an independent rollback copy and a same-length edit %s is recaptured",
+  "only settled document copies can be reused and a same-length edit %s is recaptured",
   (edit) =>
     Effect.gen(function* () {
       const { fs, paths, settingsPath, original, foreign } = yield* fixture;
@@ -95,7 +96,6 @@ it.effect.each(["in place", "by rename"] as const)(
               const supported =
                 (yield* versions?.version(settingsPath) ?? Effect.succeed(undefined)) !== undefined;
               yield* claim("first");
-              yield* settleWorkspaceClosure("first");
               const shared = yield* admittedFileContent(port, settingsPath);
               if (Option.isSome(shared)) shared.value.copyBytes().fill(0);
               yield* claim("second");
@@ -103,19 +103,26 @@ it.effect.each(["in place", "by rename"] as const)(
               expect(digests(original)).toBe(supported ? 1 : 2);
               if (supported) {
                 expect(new Set(backups).size).toBe(2);
-                expect(sources).toEqual([settingsPath, backups[0]]);
                 for (const backup of backups) {
                   expect(yield* fs.readFileString(backup)).toBe(original);
                   expect((yield* fs.stat(backup)).mode & 0o777).toBe(0o640);
                 }
               }
+              yield* settleWorkspaceClosure("first");
               yield* settleWorkspaceClosure("second");
+              yield* claim("settled-copy");
+              expect(backups).toHaveLength(supported ? 2 : 3);
+              yield* settleWorkspaceClosure("settled-copy");
               if (supported) {
-                const firstBackup = backups[0] ?? "";
-                const originalInfo = yield* fs.stat(firstBackup);
-                yield* fs.writeFileString(firstBackup, foreign);
+                const settledBackup = backups.at(-1) ?? "";
+                const originalInfo = yield* fs.stat(settledBackup);
+                yield* fs.writeFileString(settledBackup, foreign);
                 if (Option.isSome(originalInfo.mtime))
-                  yield* fs.utimes(firstBackup, originalInfo.mtime.value, originalInfo.mtime.value);
+                  yield* fs.utimes(
+                    settledBackup,
+                    originalInfo.mtime.value,
+                    originalInfo.mtime.value,
+                  );
                 yield* claim("changed-backup");
                 expect(sources.at(-1)).toBe(settingsPath);
                 expect(yield* fs.readFileString(backups.at(-1) ?? "")).toBe(original);
@@ -131,6 +138,8 @@ it.effect.each(["in place", "by rename"] as const)(
               if (Option.isSome(previous.mtime))
                 yield* fs.utimes(destination, previous.mtime.value, previous.mtime.value);
               if (destination !== settingsPath) yield* fs.rename(destination, settingsPath);
+              yield* claim("edited");
+              yield* settleWorkspaceClosure("edited");
               yield* claim("third");
               expect(bytes.at(-1)).toBe(foreign);
               expect(digests(foreign)).toBe(1);
@@ -163,6 +172,52 @@ it.effect.each(["in place", "by rename"] as const)(
         hashes.mockRestore();
       }
     }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+);
+
+it.effect("each incomplete restoration retains its own unchanged settings backup", () =>
+  Effect.gen(function* () {
+    const { fs, paths, settingsPath, original } = yield* fixture;
+    const pending = yield* withTransactionObservations(
+      paths,
+      runWorkspaceTransaction({
+        claimDefaultTargets: false,
+        transition: Effect.gen(function* () {
+          for (const id of ["first", "second"]) {
+            yield* withWorkspaceClosure(id)(
+              runWorkspaceTransaction({
+                // A foreign lockfile edit prevents this closure from restoring.
+                transition: fs.writeFileString(paths.lockPath, id),
+                validate: () => Effect.void,
+              }),
+            );
+            yield* rollbackWorkspaceClosure(id);
+          }
+          return yield* pendingClosureRestorations;
+        }),
+        validate: () => Effect.void,
+      }),
+    ).pipe(
+      Effect.provide(
+        WorkspaceTransactionScopeTest(paths).pipe(
+          Layer.provideMerge(NativeReadableFileVersionsTest),
+        ),
+      ),
+    );
+    if (Option.isNone(pending) || pending.value.snapshotDir === undefined)
+      return expect.fail("Missing recovery");
+    const snapshotDir = pending.value.snapshotDir;
+    yield* Effect.addFinalizer(() =>
+      fs.remove(snapshotDir, { recursive: true, force: true }).pipe(Effect.orDie),
+    );
+    const copies = pending.value.failures.flatMap(({ recovery }) =>
+      recovery
+        .filter((entry) => entry.originalPath === settingsPath)
+        .map((entry) => entry.recoveryPath),
+    );
+    expect(new Set(copies).size).toBe(2);
+    for (const copy of copies) expect(yield* fs.readFileString(copy)).toBe(original);
+    expect(yield* fs.readFileString(paths.lockPath)).toBe("second");
+  }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
 );
 
 it.effect.each(["replacement", "interruption"] as const)(

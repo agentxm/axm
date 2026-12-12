@@ -27,7 +27,12 @@ import {
   LOCKFILE_VERSION,
   type Lockfile,
 } from "@agentxm/workspace-kernel/workspace-state";
-import { WorkspaceReadTest } from "@agentxm/workspace-kernel/workspace-state/testing";
+import {
+  exactVersion,
+  makeRegistryPackLockEntry,
+  treeIntegrityOf,
+  WorkspaceReadTest,
+} from "@agentxm/workspace-kernel/workspace-state/testing";
 import { PackDefinitionInvalid } from "./index.js";
 import { PackManagerLive } from "./live.js";
 
@@ -56,6 +61,7 @@ const manifest = Schema.decodeUnknownSync(PackManifestSchema)({
   version: "1.0.0",
   dependencies: { "@acme/skills/review": "^1.0.0" },
 });
+const previous = { ...manifest, version: exactVersion("0.9.0") };
 const ref: RegistryPackRef = {
   type: "pack",
   refType: "registry",
@@ -101,7 +107,8 @@ const withFetched = <A, E, R>(
     const source = path.join(root, "fetched");
     yield* fs.makeDirectory(source);
     if (text !== undefined) yield* fs.writeFileString(path.join(source, "pack.json"), text);
-    const workspace = WorkspaceReadTest({ baseDir: root });
+    const accepted = yield* Ref.make<Lockfile>({ lockfileVersion: LOCKFILE_VERSION, skills: {} });
+    const workspace = WorkspaceReadTest({ baseDir: root, acceptedResolutions: Ref.get(accepted) });
     const dependencies = Layer.mergeAll(
       workspace,
       Layer.succeed(AcquiredContent, {
@@ -124,6 +131,20 @@ const withFetched = <A, E, R>(
       const canonical = computePackPathsForLayout(path.join, layout, ref, ref.name).canonicalPath;
       yield* fs.makeDirectory(canonical, { recursive: true });
       yield* fs.writeFileString(path.join(canonical, "retained.txt"), "accepted content");
+      yield* fs.writeFileString(path.join(canonical, "pack.json"), JSON.stringify(previous));
+      const entry = yield* makeRegistryPackLockEntry({
+        owner: previous.owner,
+        name: previous.name,
+        resolvedVersion: previous.version,
+        dependencies: previous.dependencies,
+        endpoint: ref.source.location,
+        publisherBindingId: ref.publisherBindingId,
+      });
+      const treeIntegrity = yield* treeIntegrityOf(canonical);
+      yield* Ref.update(accepted, (lock) => ({
+        ...lock,
+        packs: { [ref.name]: { ...entry, treeIntegrity } },
+      }));
       return yield* use(canonical);
     }).pipe(Effect.provide(PackManagerLive.pipe(Layer.provideMerge(dependencies))));
   });
@@ -218,7 +239,9 @@ describe("Acquired Pack manifest agreement", () => {
         expect(yield* fs.readFileString(path.join(canonical, "retained.txt"))).toBe(
           "accepted content",
         );
-        expect(yield* fs.exists(path.join(canonical, "pack.json"))).toBe(false);
+        expect(yield* fs.readFileString(path.join(canonical, "pack.json"))).toBe(
+          JSON.stringify(previous),
+        );
       }),
     ).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );

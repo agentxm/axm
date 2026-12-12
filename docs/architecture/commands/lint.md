@@ -6,6 +6,7 @@ depends-on:
   - ./overview.md
   - ../principles.md
   - ../workspace/overview.md
+  - ../workspace/lockfile.md
   - ../workspace/invariants.md
 ---
 
@@ -83,11 +84,8 @@ The presence of unowned native content is not itself an invariant violation.
 Lint reports it only when the relevant extension contract makes the state a
 collision, an authority ambiguity, or another durable invalid condition.
 
-Local byte drift in acquired canonical extension content violates its accepted
-package-tree integrity. Lint reports the drift and blocks affected inspection,
-projection, reconciliation, and mutation preflight. The content remains
-externally sourced, but only explicit `reinstall`, `update`, or `fork` may
-establish valid authority again.
+Lint reports changes to accepted package paths or bytes. Repair belongs to
+[installed package recovery](../workspace/lockfile.md#installed-package-recovery).
 
 ## Views
 

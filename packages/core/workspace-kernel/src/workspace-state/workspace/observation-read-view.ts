@@ -35,7 +35,6 @@ interface ObservationLifetime {
   readonly cachePhysicalReads?: boolean;
   readonly retireProviders?: Effect.Effect<void>;
   readonly successor?: () => FileSystem.FileSystem | undefined;
-  readonly initializedRootEntry?: FileSystem.FileSystem["lstat"];
   readonly directoryNames?: FileSystem.FileSystem["readDirectory"];
   readonly content?: ContentEvidence;
 }
@@ -53,7 +52,6 @@ export const makeObservationReadView = (
     successor = () => undefined,
     selectedRoot,
     directoryNames,
-    initializedRootEntry,
     content = makeContentEvidence(),
   }: ObservationLifetime = {},
 ) => {
@@ -62,7 +60,6 @@ export const makeObservationReadView = (
   if (directoryNames) {
     const release = () => {
       directoryNames = undefined;
-      initializedRootEntry = undefined;
     };
     retirements.push(release);
   }
@@ -173,7 +170,7 @@ export const makeObservationReadView = (
     stat,
     lstat: share(
       "lstat",
-      (file: string) => (initializedRootEntry ?? fs.lstat)(file),
+      (file: string) => fs.lstat(file),
       (port, ...args) => port.lstat(...args),
     ),
     realPath,

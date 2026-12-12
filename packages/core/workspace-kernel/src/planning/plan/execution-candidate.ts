@@ -48,7 +48,7 @@ export interface ExecutionCandidate<
 const collectArtifactPaths = (plan: MaterialSelection): ReadonlyArray<string> =>
   (plan.jobs ?? []).flatMap((job) =>
     job.steps.flatMap((step) => {
-      if (step.artifact === undefined) return step.materialPaths ?? [];
+      if (step.settled || step.artifact === undefined) return step.materialPaths ?? [];
       return [
         ...(step.materialPaths ?? []),
         step.artifact.path,

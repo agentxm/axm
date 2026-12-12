@@ -1,8 +1,4 @@
-import {
-  captureNativeLocationSet,
-  type NativeLocationSet,
-  readCopiedDirectory,
-} from "../../../locations/index.js";
+import { captureNativeLocationSet } from "../../../locations/index.js";
 import {
   resolveDeclaredNativeLocations,
   type NativeDirectoryInputs,
@@ -75,6 +71,7 @@ const normalizeFileBackedName = (name: string): string => {
 
 export interface AgentDirScannerDeps {
   readonly type: AgentDirSubjectType;
+  readonly subjectName?: string | undefined;
   readonly nativeDirectoryInputs: NativeDirectoryInputs;
   readonly fs: FileSystem.FileSystem;
   readonly path: Path.Path;
@@ -142,7 +139,6 @@ type PhysicalOccurrence = Omit<AgentDirOccurrence, "agentId" | "readPathStatus">
 const scanSubjectDirectory = (
   deps: AgentDirScannerDeps,
   subject: SubjectDir,
-  locations: NativeLocationSet,
 ): Effect.Effect<ReadonlyArray<PhysicalOccurrence>> =>
   Effect.gen(function* () {
     const { fs, path, scope, workspaceRoot, diagnostics } = deps;
@@ -167,14 +163,21 @@ const scanSubjectDirectory = (
       return [occurrence];
     }
 
-    const candidates = yield* childEntries(SCANNER_NAME, fs, diagnostics, path, subjectAbsolute);
+    const children = yield* childEntries(SCANNER_NAME, fs, diagnostics, path, subjectAbsolute);
+    const nameFor = (candidate: string) =>
+      subject.type === "skill"
+        ? path.basename(candidate)
+        : normalizeFileBackedName(path.basename(candidate, path.extname(candidate)));
+    const candidates =
+      deps.subjectName === undefined
+        ? children
+        : children.filter((entry) => nameFor(entry) === deps.subjectName);
     const nameDirs = yield* filterDirectories(SCANNER_NAME, fs, diagnostics, candidates);
     if (subject.type === "skill") {
       return yield* Effect.forEach(
         nameDirs,
         (nameDir) =>
           Effect.gen(function* () {
-            const name = path.basename(nameDir);
             const subjectFilePath = path.join(nameDir, subjectFileNameFor());
             const subjectFileExists = yield* fileExists(
               SCANNER_NAME,
@@ -183,31 +186,12 @@ const scanSubjectDirectory = (
               subjectFilePath,
             );
             const contentLocation = makeAbsolutePath(path, nameDir);
-            const skillSource = yield* Effect.gen(function* () {
-              const entry = yield* locations.entry(nameDir);
-              if (entry.kind === "symlink" && entry.linkTarget !== undefined) {
-                const immediate = yield* locations.entry(
-                  path.resolve(path.dirname(entry.entryPath), entry.linkTarget),
-                );
-                return immediate.kind === "directory" ? immediate.entryPath : undefined;
-              }
-              if (entry.kind === "directory") {
-                const receipt = yield* readCopiedDirectory(entry.entryPath);
-                return Option.isSome(receipt) ? receipt.value.source : undefined;
-              }
-              return undefined;
-            }).pipe(
-              Effect.provideService(FileSystem.FileSystem, fs),
-              Effect.provideService(Path.Path, path),
-              Effect.catch(() => Effect.succeed(undefined)),
-            );
             return {
               _tag: "agent-dir",
               scope,
               type: subject.type,
-              name,
+              name: nameFor(nameDir),
               contentLocation,
-              ...(skillSource === undefined ? {} : { skillSource }),
               pathSegments: splitAbsolutePathSegments(path, nameDir),
               subjectFile: Option.some(makeAbsolutePath(path, subjectFilePath)),
               subjectFileExists,
@@ -240,14 +224,12 @@ const scanSubjectDirectory = (
             }
             return Option.none<PhysicalOccurrence>();
           }
-          const fileName = path.basename(candidate);
-          const name = normalizeFileBackedName(fileName.slice(0, -extension.length));
           const contentLocation = makeAbsolutePath(path, candidate);
           return Option.some({
             _tag: "agent-dir",
             scope,
             type: subject.type,
-            name,
+            name: nameFor(candidate),
             contentLocation,
             pathSegments: splitAbsolutePathSegments(path, candidate),
             subjectFile: Option.some(contentLocation),
@@ -307,7 +289,7 @@ const scanAgentDirs = Effect.fn("workspace.read-model.scanner.agent-dir")(functi
     samePhysicalSubject,
   );
   const observations = yield* Effect.forEach(subjects, (subject) =>
-    scanSubjectDirectory(deps, subject, observed).pipe(
+    scanSubjectDirectory(deps, subject).pipe(
       Effect.map((facts) =>
         requests.flatMap((request, index) =>
           samePhysicalSubject(request.subject, subject)

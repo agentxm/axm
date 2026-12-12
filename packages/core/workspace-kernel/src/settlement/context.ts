@@ -56,7 +56,7 @@ export interface WorkspaceTransactionContext {
   readonly path: Path.Path;
   readonly workspaceDir: string;
   readonly documentPaths: ReadonlyArray<string>;
-  /** A closure keeps its own copy; a previously confirmed private copy may supply the unchanged source. */
+  /** A settled document copy is available only while both physical versions still match. */
   readonly documentBackups: WeakMap<
     AdmittedFileContent,
     { readonly file: string; readonly current: Effect.Effect<boolean> }
@@ -435,40 +435,49 @@ export const protectTransition = (
               new WorkspaceSnapshotError({ target: normalized, step: "create-store", cause }),
           ),
         ));
-    const backup = path.join(snapshotDir, `${ledger.snapshotSequence}.snap`);
-    // The pre-change bytes are preserved before the path is first mutated;
-    // a path that cannot be snapshotted is never mutated.
     const admitted = initial.admittedFile;
-    const copy = (source: string) =>
-      fs
-        .copy(source, backup, { preserveTimestamps: true })
+    const backup = yield* Effect.gen(function* () {
+      const previous =
+        selectedDocument && admitted !== undefined
+          ? context.documentBackups.get(admitted)
+          : undefined;
+      // Live closures and incomplete recoveries still own their backups.
+      if (
+        previous !== undefined &&
+        admitted?.current !== undefined &&
+        ledger.pendingRestorations.length === 0 &&
+        !ledger.snapshots.some(
+          (snapshot) => snapshot.state === "copied" && snapshot.backup === previous.file,
+        ) &&
+        (yield* previous.current)
+      ) {
+        if (!(yield* admitted.current)) return yield* changed();
+        return previous.file;
+      }
+
+      const destination = path.join(snapshotDir, `${ledger.snapshotSequence}.snap`);
+      const copy = fs
+        .copy(normalized, destination, { preserveTimestamps: true })
         .pipe(
           Effect.mapError(
             (cause) => new WorkspaceSnapshotError({ target: normalized, step: "copy", cause }),
           ),
         );
-    if (
-      admitted?.current !== undefined &&
-      entry.value.type === "File" &&
-      Option.isSome(initial.bytes)
-    ) {
+      if (
+        admitted?.current === undefined ||
+        entry.value.type !== "File" ||
+        Option.isNone(initial.bytes)
+      )
+        return yield* copy.pipe(Effect.as(destination));
+
       const contents = initial.bytes.value;
       const current = admitted.current;
       const preserve = Effect.gen(function* () {
-        const previous = selectedDocument ? context.documentBackups.get(admitted) : undefined;
-        const donor = previous !== undefined && (yield* previous.current) ? previous : undefined;
-        yield* copy(donor?.file ?? normalized);
-        // Native copying preserves the same metadata as any other rollback copy. Check both
-        // independently named sources around that copy before installing this closure's snapshot.
-        if (
-          !(yield* current.pipe(Effect.withSpan("axm.publish.confirm-rollback-copy"))) ||
-          (donor !== undefined && !(yield* donor.current))
-        )
+        yield* copy;
+        if (!(yield* current.pipe(Effect.withSpan("axm.publish.confirm-rollback-copy"))))
           return yield* changed();
-        // Independently repeated workspace documents can share a verified backup donor.
-        // A locked native configuration only needs to preserve the bytes under its current claim.
-        if (!selectedDocument || donor !== undefined) return;
-        const stored = yield* admittedFileContent(fs, backup, "once").pipe(
+        if (!selectedDocument) return;
+        const stored = yield* admittedFileContent(fs, destination, "once").pipe(
           Effect.mapError(
             (cause) => new WorkspaceSnapshotError({ target: normalized, step: "copy", cause }),
           ),
@@ -479,17 +488,18 @@ export const protectTransition = (
           Buffer.compare(stored.value.copyBytes(), contents) !== 0
         )
           return yield* changed();
-        context.documentBackups.set(admitted, { file: backup, current: stored.value.current });
+        context.documentBackups.set(admitted, { file: destination, current: stored.value.current });
       });
-      yield* preserve.pipe(
+      return yield* preserve.pipe(
+        Effect.as(destination),
         Effect.onError(() =>
           (ledger.snapshotDir === undefined
             ? fs.remove(snapshotDir, { recursive: true, force: true })
-            : fs.remove(backup, { force: true })
+            : fs.remove(destination, { force: true })
           ).pipe(Effect.ignore),
         ),
       );
-    } else yield* copy(normalized);
+    });
     // If a broader directory is protected after one of its children, its
     // live tree already includes that earlier AXM write. Rewind those child
     // preimages in the backup before coalescing them into one boundary.

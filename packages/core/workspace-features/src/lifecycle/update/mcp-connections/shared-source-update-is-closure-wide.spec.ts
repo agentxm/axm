@@ -231,6 +231,16 @@ describe("Update a shared MCP source closure", () => {
               }),
             );
           }
+          const before = workspace.snapshot();
+          const unchanged = expectResolved(
+            yield* applyUpdateAcceptingExecutionChanges(
+              configuredUpdateRequest({ type: "mcp-server", nameFilters: [NAMED, SIBLING] }),
+            ),
+          );
+          expect(
+            unchanged.units.map((unit) => [unit.id, unit.message, unit.agentOutcomes]),
+          ).toEqual([[`mcp-server:${NAMED}`, "Resolution unchanged", undefined]]);
+          expect(workspace.snapshot()).toEqual(before);
           registry.writeMcp("context", [{ version: "1.0.0" }, { version: "2.0.0" }]);
 
           const resolution = expectResolved(

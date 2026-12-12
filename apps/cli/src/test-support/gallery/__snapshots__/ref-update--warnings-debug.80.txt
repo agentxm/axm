@@ -1,12 +1,12 @@
 Updated 4 extensions
-  27 already current, 3 not selected, in storefront, agents: claude-code, codex,
+  27 unchanged, 3 not selected, in storefront, agents: claude-code, codex,
   grok-cli, opencode, cursor
 
      Extension                     Version          Status
  ~   @acme/knowledge/development   2.3.0 to 2.4.0   updated
      6 files, agent_extensions/registry.agentxm.ai/@acme/knowledge/development
  ~   @acme/packs/maintenance       0.3.0            updated
- =     rules/complexity            0.1.0            already current
+ =     rules/complexity            0.1.0            unchanged
        3 files, agent_extensions/registry.agentxm.ai/rules/complexity
  ~     skills/prune                0.2.2            updated
        3 files, agent_extensions/registry.agentxm.ai/skills/prune
@@ -36,90 +36,90 @@ Updated 4 extensions
      @acme/skills/simplify 0.2.1 (required by @acme/packs/maintenance),
      published 21 Sep 2026 16:44 UTC
 
-Already current
+Unchanged
 
-     Extension                Version   Status            Detail
- =   @acme/skills/audit       0.1.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/audit
- =   @acme/packs/dev          0.3.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/packs/dev
- =   @acme/skills/check-1     1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-1
- =   @acme/skills/check-2     1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-2
- =   @acme/skills/check-3     1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-3
- =   @acme/skills/check-4     1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-4
- =   @acme/skills/check-5     1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-5
- =   @acme/skills/check-6     1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-6
- =   @acme/skills/check-7     1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-7
- =   @acme/skills/check-8     1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-8
- =   @acme/skills/check-9     1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-9
- =   @acme/skills/check-10    1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-10
- =   @acme/skills/check-11    1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-11
- =   @acme/skills/check-12    1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-12
- =   @acme/skills/check-13    1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-13
- =   @acme/skills/check-14    1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-14
- =   @acme/skills/check-15    1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-15
- =   @acme/skills/check-16    1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-16
- =   @acme/skills/check-17    1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-17
- =   @acme/skills/check-18    1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-18
- =   @acme/skills/check-19    1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-19
- =   @acme/skills/check-20    1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-20
- =   @acme/skills/check-21    1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-21
- =   @acme/skills/check-22    1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-22
- =   @acme/skills/check-23    1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-23
- =   @acme/skills/check-24    1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-24
- =   @acme/skills/check-25    1.0.0     already current   agent_extensions/
-                                                          registry.agentxm.ai/
-                                                          @acme/skills/check-25
+     Extension               Version   Status      Detail
+ =   @acme/skills/audit      0.1.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/audit
+ =   @acme/packs/dev         0.3.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   packs/dev
+ =   @acme/skills/check-1    1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-1
+ =   @acme/skills/check-2    1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-2
+ =   @acme/skills/check-3    1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-3
+ =   @acme/skills/check-4    1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-4
+ =   @acme/skills/check-5    1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-5
+ =   @acme/skills/check-6    1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-6
+ =   @acme/skills/check-7    1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-7
+ =   @acme/skills/check-8    1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-8
+ =   @acme/skills/check-9    1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-9
+ =   @acme/skills/check-10   1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-10
+ =   @acme/skills/check-11   1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-11
+ =   @acme/skills/check-12   1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-12
+ =   @acme/skills/check-13   1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-13
+ =   @acme/skills/check-14   1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-14
+ =   @acme/skills/check-15   1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-15
+ =   @acme/skills/check-16   1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-16
+ =   @acme/skills/check-17   1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-17
+ =   @acme/skills/check-18   1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-18
+ =   @acme/skills/check-19   1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-19
+ =   @acme/skills/check-20   1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-20
+ =   @acme/skills/check-21   1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-21
+ =   @acme/skills/check-22   1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-22
+ =   @acme/skills/check-23   1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-23
+ =   @acme/skills/check-24   1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-24
+ =   @acme/skills/check-25   1.0.0     unchanged   agent_extensions/
+                                                   registry.agentxm.ai/@acme/
+                                                   skills/check-25
 
 Not selected
 

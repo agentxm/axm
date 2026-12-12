@@ -1,4 +1,4 @@
-Updated 4 extensions  27 already current, 3 not selected
+Updated 4 extensions  27 unchanged, 3 not selected
 
      Extension                     Version          Status
  ~   @acme/knowledge/development   2.3.0 to 2.4.0   updated

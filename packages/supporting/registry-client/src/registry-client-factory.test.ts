@@ -5,6 +5,8 @@ import { pathToFileURL } from "node:url";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
+import { expectTypeOf } from "vitest";
+import type * as Config from "effect/Config";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -30,16 +32,15 @@ import type { ExtensionIndex } from "@agentxm/registry-protocol/unstable/registr
 import { exactVersion } from "./test-helpers.js";
 
 import {
+  RegistryAuthorityContext,
+  type RegistryClient,
   RegistryClientFactory,
   RegistryClientFactoryLive,
-  makeRegistryClientFactory,
-} from "./registry-client-factory.js";
-import { passThroughRegistryAuthorization } from "./testing.js";
-import {
-  RegistryAuthorityContext,
   RegistryHttpClient,
   RegistryRequestAuthorization,
-} from "./registry-transport.js";
+  makeRegistryClientFactory,
+} from "./index.js";
+import { passThroughRegistryAuthorization } from "./testing.js";
 
 const fileEndpoint = (directory: string) =>
   decodeRegistryEndpointSync(pathToFileURL(directory).href);
@@ -84,8 +85,11 @@ describe("RegistryClientFactory", () => {
     const namedRoot = nodePath.join(root, "my registry");
     mkdirSync(nodePath.join(namedRoot, "extensions", "@acme"), { recursive: true });
     return Effect.gen(function* () {
-      const factory = yield* RegistryClientFactory;
-      const client = yield* factory.forEndpoint(fileEndpoint(namedRoot));
+      const openClient = RegistryClientFactory.forEndpoint(fileEndpoint(namedRoot));
+      expectTypeOf(openClient).toEqualTypeOf<
+        Effect.Effect<RegistryClient, Config.ConfigError, RegistryClientFactory>
+      >();
+      const client = yield* openClient;
       expect((yield* client.ownerExists(decodeHandleSync("@acme"))).exists).toBe(true);
       const index = yield* client.getExtensionIndex({
         owner: decodeHandleSync("@acme"),

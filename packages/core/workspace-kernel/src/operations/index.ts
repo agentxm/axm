@@ -100,6 +100,7 @@ export {
   appendStartedUnit,
   recordJournalPhase,
   getOperationJournal,
+  journalElapsedMillis,
   makeOperationJournal,
   recordOperationJournal,
   type OperationJournalState,

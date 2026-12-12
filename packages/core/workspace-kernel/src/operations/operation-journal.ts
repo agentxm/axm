@@ -15,6 +15,7 @@
  */
 
 import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
@@ -27,7 +28,7 @@ import type { OperationAtomicity, OperationPhase, ResolvedUnit } from "./operati
 
 export interface OperationJournalState {
   /** Bounded timing facts only; no unit names or descriptions leave the journal. */
-  readonly startedAtMillis?: number;
+  readonly startedAtNanos?: bigint;
   readonly transitions?: ReadonlyArray<{
     readonly phase: OperationPhase;
     readonly elapsedMs: number;
@@ -72,12 +73,12 @@ export const recordOperationJournal = Effect.fnUntraced(function* (
   state: OperationJournalState,
 ): Effect.fn.Return<void, never, OperationJournal> {
   const service = yield* OperationJournal;
-  const startedAtMillis = yield* Clock.currentTimeMillis;
+  const startedAtNanos = yield* Clock.monotonicTimeNanos;
   yield* Ref.set(
     service.ref,
     Option.some({
       ...state,
-      startedAtMillis,
+      startedAtNanos,
       transitions: [{ phase: state.phase, elapsedMs: 0 }],
     }),
   );
@@ -89,17 +90,21 @@ const updateOperationJournal = (
 ): Effect.Effect<void, never, OperationJournal> =>
   Effect.flatMap(OperationJournal, (service) => Ref.update(service.ref, Option.map(update)));
 
+/** Whole elapsed milliseconds for phase history, including the terminal diagnostic. */
+export const journalElapsedMillis = (state: OperationJournalState | undefined, now: bigint) =>
+  Math.floor(Duration.toMillis(Duration.nanos(now - (state?.startedAtNanos ?? now))));
+
 /** Record the lifecycle phase the invocation has entered. */
 export const recordJournalPhase = Effect.fnUntraced(function* (
   phase: OperationPhase,
 ): Effect.fn.Return<void, never, OperationJournal> {
-  const now = yield* Clock.currentTimeMillis;
+  const now = yield* Clock.monotonicTimeNanos;
   yield* updateOperationJournal((state) => ({
     ...state,
     phase,
     transitions: [
       ...(state.transitions ?? []),
-      { phase, elapsedMs: Math.max(0, now - (state.startedAtMillis ?? now)) },
+      { phase, elapsedMs: journalElapsedMillis(state, now) },
     ].slice(-15),
   }));
 });

@@ -2,7 +2,7 @@ import { collectSensitiveStrings } from "@agentxm/host-primitives";
 import { errorClassForAppErrorCode, makeAppError, type AppError } from "../app-error/index.js";
 import type { CommandSettlementFailure } from "./telemetry.js";
 import { RegistryFailureObservation } from "@agentxm/registry-client";
-import { OperationJournal } from "@agentxm/workspace-kernel/operations";
+import { journalElapsedMillis, OperationJournal } from "@agentxm/workspace-kernel/operations";
 import { resolveUserAxmHome } from "@agentxm/workspace-kernel/workspace-state";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -312,11 +312,10 @@ export const prepareTerminalFailure = (
           elapsedMs: entry.elapsedMs,
         }) as const,
     );
-    const now = yield* Clock.currentTimeMillis;
     const terminalTransition = {
       operation: failure.operation,
       outcome: "failed",
-      elapsedMs: Math.max(0, now - (state?.startedAtMillis ?? now)),
+      elapsedMs: journalElapsedMillis(state, yield* Clock.monotonicTimeNanos),
     } satisfies NonNullable<TelemetryFailureReport["history"]>[number];
     return Option.some(
       yield* service.value.prepare(

@@ -2,12 +2,20 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import {
+  OperationJournal,
+  makeOperationJournal,
+  recordOperationJournal,
+} from "@agentxm/workspace-kernel/operations";
 import * as TestClock from "effect/testing/TestClock";
 import type { TelemetryFailureReport } from "../telemetry/payloads.js";
 import {
   DIAGNOSTIC_LIMITS,
   makeTerminalDiagnostics,
+  prepareTerminalFailure,
+  TerminalDiagnostics,
   writeLocalFailureRecord,
 } from "./terminal-diagnostics.js";
 
@@ -22,6 +30,36 @@ const failure: TelemetryFailureReport = {
 };
 
 describe("terminal diagnostics", () => {
+  it.effect("measures terminal history on the journal clock across a wall clock correction", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(10_000);
+      yield* recordOperationJournal({
+        name: "Publish",
+        description: Option.none(),
+        mode: "apply",
+        atomicity: { declared: "closure-atomic", applied: "closure-atomic" },
+        plannedUnits: [],
+        phase: "apply",
+        startedUnitIds: [],
+        resolved: [],
+        restoresOnFailure: false,
+      });
+      yield* TestClock.setTime(0);
+      yield* TestClock.adjust("250 millis");
+      const record = Option.getOrThrow(yield* prepareTerminalFailure(failure));
+      expect(record.failure.history).toEqual([
+        { operation: "workspace.apply", outcome: "started", elapsedMs: 0 },
+        { operation: "publish.upload", outcome: "failed", elapsedMs: 250 },
+      ]);
+    }).pipe(
+      Effect.provideServiceEffect(OperationJournal, makeOperationJournal),
+      Effect.provideServiceEffect(
+        TerminalDiagnostics,
+        makeTerminalDiagnostics({ eventIdFactory: () => EVENT_ID }),
+      ),
+    ),
+  );
+
   it.effect("retains redacted original causes from a mixed aggregate and terminates cycles", () =>
     Effect.gen(function* () {
       const secret = "SYNTHETIC_CREDENTIAL_74";

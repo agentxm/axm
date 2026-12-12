@@ -36,6 +36,13 @@ const decodeEnvelope = Schema.decodeUnknownOption(JsonEnvelopeSchema);
 /**
  * Structurally detects the current machine-output contract. `None` means the
  * document is malformed or uses an unsupported flat payload shape.
+ *
+ * @example
+ * ```ts
+ * import { detectMachineOutputDocumentKind } from "axm.sh/runtime"
+ *
+ * detectMachineOutputDocumentKind({ type: "version", name: "axm", version: "1.2.3" })
+ * ```
  */
 export const detectMachineOutputDocumentKind = (
   input: unknown,

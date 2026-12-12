@@ -141,8 +141,18 @@ const projectionSchema = Schema.Struct({
   Error: Schema.optional(Schema.NullOr(Schema.String)),
 });
 
-/** The pinned tree command caps all events at 10k. Large admitted captures use
- * one explicit projection, not a truncated first query followed by another. */
+/**
+ * The pinned tree command caps all events at 10k. Large admitted captures use
+ * one explicit projection, not a truncated first query followed by another. Invalid receipts
+ * or counts outside the capture limits fail with TraceEvidenceFailure.
+ *
+ * @example
+ * ```ts
+ * import { traceRetrievalPlan, type TraceReceipt } from "axm.sh/runtime"
+ *
+ * const plan = (receipt: TraceReceipt) => traceRetrievalPlan(receipt)
+ * ```
+ */
 export const traceRetrievalPlan = Effect.fnUntraced(function* (receiptInput: unknown) {
   const receipt = yield* Schema.decodeUnknownEffect(TraceReceiptSchema)(receiptInput).pipe(
     Effect.mapError(invalid),
@@ -200,8 +210,19 @@ interface ProjectedLog {
 }
 type ProjectedNode = ProjectedSpan | ProjectedLog;
 
-/** Fixed SeqQL projection only: validate every row and retain every node. Exact
- * receipt and aggregate integrity remain the existing inspector's responsibility. */
+/**
+ * Fixed SeqQL projection only: validate every row and retain every node. Exact
+ * receipt and aggregate integrity remain the existing inspector's responsibility. Tree
+ * responses pass through unchanged. Invalid receipts and incomplete or malformed projections
+ * fail with TraceEvidenceFailure.
+ *
+ * @example
+ * ```ts
+ * import { decodeTraceRetrieval, type TraceReceipt } from "axm.sh/runtime"
+ *
+ * const decode = (receipt: TraceReceipt, data: unknown) => decodeTraceRetrieval(receipt, data)
+ * ```
+ */
 export const decodeTraceRetrieval = Effect.fnUntraced(function* (
   receiptInput: unknown,
   input: unknown,
@@ -437,11 +458,21 @@ const workFields = [
   "deniedItems",
 ] as const;
 
-/** Status-only receipts cannot identify a delivery. Timing may inspect retained
- * spans from a completed producer that also reported loss. */
+/**
+ * Status-only receipts cannot identify a delivery. Timing may inspect retained
+ * spans from a completed producer that also reported loss. Fails with TraceEvidenceFailure
+ * for invalid, incomplete or lossy receipts. Set allowProducerLoss only for timing analysis.
+ *
+ * @example
+ * ```ts
+ * import { readCompletedTraceReceipt } from "axm.sh/runtime"
+ *
+ * const timingReceipt = (raw: unknown) => readCompletedTraceReceipt(raw, { allowProducerLoss: true })
+ * ```
+ */
 export const readCompletedTraceReceipt = Effect.fnUntraced(function* (
   receiptInput: unknown,
-  allowProducerLoss = false,
+  options: { readonly allowProducerLoss?: boolean | undefined } = {},
 ) {
   const receipt = yield* Schema.decodeUnknownEffect(TraceReceiptDocumentSchema)(receiptInput).pipe(
     Effect.mapError(invalid),
@@ -474,7 +505,7 @@ export const readCompletedTraceReceipt = Effect.fnUntraced(function* (
     receipt.unrecognizedSpanCount !== 0 ||
     receipt.unrecognizedAttributeCount !== 0 ||
     receipt.summaryOverflowCount !== 0;
-  if (producerLoss && !allowProducerLoss)
+  if (producerLoss && !options.allowProducerLoss)
     return yield* new TraceEvidenceFailure({
       code: "producer-loss",
       message: "The producer reported dropped, unrecognized, or unaccounted work.",
@@ -735,12 +766,23 @@ const readWorkSummaries = Effect.fnUntraced(function* (
   return work;
 });
 
-/** Retained intervals can still explain elapsed time when aggregate work is unknown. */
+/**
+ * Retained intervals can still explain elapsed time when aggregate work is unknown. Invalid
+ * receipts and missing retained spans fail with TraceEvidenceFailure. Unavailable summaries
+ * carry a status and null work.
+ *
+ * @example
+ * ```ts
+ * import { readTraceTimeline, type TraceReceipt } from "axm.sh/runtime"
+ *
+ * const timeline = (receipt: TraceReceipt, tree: unknown) => readTraceTimeline(receipt, tree)
+ * ```
+ */
 export const readTraceTimeline = Effect.fnUntraced(function* (
   receiptInput: unknown,
   tree: unknown,
 ) {
-  const receipt = yield* readCompletedTraceReceipt(receiptInput, true);
+  const receipt = yield* readCompletedTraceReceipt(receiptInput, { allowProducerLoss: true });
   const retained = yield* readRetainedSpans(receipt, tree);
   const spans = [];
   for (const span of retained.spans.values()) {
@@ -764,14 +806,25 @@ export const readTraceTimeline = Effect.fnUntraced(function* (
   return { receipt, spans, summaries };
 });
 
-/** Verify complete invocation evidence before optionally selecting a presentation subtree. */
+/**
+ * Verify complete invocation evidence before optionally selecting a presentation subtree.
+ * Reject invalid or incomplete evidence and unmet expectations with TraceEvidenceFailure.
+ *
+ * @example
+ * ```ts
+ * import { inspectLocalTrace, type TraceReceipt } from "axm.sh/runtime"
+ *
+ * const inspect = (receipt: TraceReceipt, tree: unknown) =>
+ *   inspectLocalTrace(receipt, tree, { spanId: receipt.spanId })
+ * ```
+ */
 export const inspectLocalTrace = Effect.fnUntraced(function* (
   receiptInput: unknown,
   treeInput: unknown,
   options: {
     readonly expected?: unknown;
-    readonly spanId?: string;
-    readonly maxNodes?: number;
+    readonly spanId?: string | undefined;
+    readonly maxNodes?: number | undefined;
   } = {},
 ) {
   const receipt = yield* readCompletedTraceReceipt(receiptInput);

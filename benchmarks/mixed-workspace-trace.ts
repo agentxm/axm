@@ -41,7 +41,7 @@ export async function readTimingTrace(file: string, processMillis: number) {
   const { receipt, spans, summaries } = await Effect.runPromise(
     Effect.gen(function* () {
       const input = yield* decode(fs.readFileSync(file, "utf8"));
-      const receipt = yield* readCompletedTraceReceipt(input, true);
+      const receipt = yield* readCompletedTraceReceipt(input, { allowProducerLoss: true });
       const retrieval = yield* traceRetrievalPlan(receipt);
       return yield* Effect.try(() =>
         execFileSync("mise", ["exec", "--", "seqcli", ...retrieval.args], {

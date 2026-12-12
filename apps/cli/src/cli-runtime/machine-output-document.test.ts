@@ -1,12 +1,13 @@
 import * as Option from "effect/Option";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
-import { detectMachineOutputDocumentKind } from "./machine-output-document.js";
-
-const kindOf = (input: unknown): string | undefined =>
-  Option.getOrUndefined(detectMachineOutputDocumentKind(input));
+import { detectMachineOutputDocumentKind, type MachineOutputDocumentKind } from "../machine-output-api.js";
 
 describe("machine-output document contract", () => {
+  it("rejects a flat payload with no document envelope", () => {
+    expect(detectMachineOutputDocumentKind({ status: "failed" })).toEqual(Option.none());
+  });
+
   it.each([
     [
       { ok: false, mode: "apply", outcome: "failed", result: { status: "failed" } },
@@ -17,6 +18,8 @@ describe("machine-output document contract", () => {
       "error-envelope-v1",
     ],
   ])("structurally detects %#", (document, expected) => {
-    expect(kindOf(document)).toBe(expected);
+    const result = detectMachineOutputDocumentKind(document);
+    expectTypeOf(result).toEqualTypeOf<Option.Option<MachineOutputDocumentKind>>();
+    expect(Option.getOrUndefined(result)).toBe(expected);
   });
 });

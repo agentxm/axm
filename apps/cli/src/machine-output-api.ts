@@ -3,6 +3,7 @@
 // `axm.sh/runtime` entry exports the schema and kind detector without loading
 // the command application's composition graph.
 export {
+  type MachineOutputDocumentKind,
   MachineOutputDocumentSchema,
   detectMachineOutputDocumentKind,
 } from "./cli-runtime/machine-output-document.js";

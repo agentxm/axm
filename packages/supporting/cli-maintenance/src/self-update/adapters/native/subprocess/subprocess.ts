@@ -39,11 +39,13 @@ export interface SubprocessService {
 }
 
 export class Subprocess extends ServiceMap.Service<Subprocess, SubprocessService>()(
-  "axm.sh/root/upgrade/subprocess",
+  "@agentxm/cli-maintenance/self-update/adapters/native/subprocess/subprocess",
 ) {}
 
 const defaultTimeoutMs = 120_000;
 const MAX_RETAINED_OUTPUT_BYTES = 8 * 1024;
+// Allow for control sequences and redaction before applying the evidence limit.
+const MAX_CAPTURE_BYTES = 64 * 1024;
 
 const ansiPattern =
   // eslint-disable-next-line no-control-regex -- intentionally strips terminal control sequences
@@ -70,11 +72,27 @@ export const sanitizeExternalOutput = (input: string): SanitizedOutput => {
   return { value, truncated: true };
 };
 
-const collectText = <E>(stream: Stream.Stream<Uint8Array, E>) =>
-  Stream.mkUint8Array(stream).pipe(Effect.map((bytes) => new TextDecoder("utf-8").decode(bytes)));
+// Keep draining a noisy installer. Omit an overflowing channel entirely so a
+// partial credential cannot reach redaction and a partial query cannot be parsed.
+const collectOutput = <E>(stream: Stream.Stream<Uint8Array, E>) =>
+  Effect.gen(function* () {
+    const bytes = new Uint8Array(MAX_CAPTURE_BYTES);
+    const size = yield* Stream.runFold(
+      stream,
+      () => 0,
+      (offset, chunk) => {
+        const next = offset + chunk.byteLength;
+        if (next <= bytes.byteLength) bytes.set(chunk, offset);
+        return next;
+      },
+    );
+    return size > bytes.byteLength
+      ? { value: "", truncated: true }
+      : sanitizeExternalOutput(new TextDecoder().decode(bytes.subarray(0, size)));
+  });
 
 const unavailableResult = (
-  executionState: "not-started" | "timed-out",
+  executionState: CommandResult["executionState"],
   detail: string,
 ): CommandResult => ({
   executionState,
@@ -95,6 +113,8 @@ const makeRunCommand =
             cwd: options?.cwd,
             env: { ...(options?.env ?? {}) },
             extendEnv: true,
+            stdin: "ignore",
+            forceKillAfter: "1 second",
           }),
         )
         .pipe(Effect.option);
@@ -105,38 +125,36 @@ const makeRunCommand =
         );
       }
 
-      const completed = yield* Effect.all(
+      return yield* Effect.all(
         {
-          stdout: collectText(spawned.value.stdout),
-          stderr: collectText(spawned.value.stderr),
-          exitCode: spawned.value.exitCode,
+          stdout: collectOutput(spawned.value.stdout),
+          stderr: collectOutput(spawned.value.stderr),
+          status: spawned.value.exitStatus,
         },
-        // eslint-disable-next-line axm-policy/no-unbounded-io -- fixed three-way join of scoped child stdout, stderr, and exit
-        { concurrency: "unbounded" },
+        { concurrency: 3 },
       ).pipe(
-        Effect.option,
+        Effect.match({
+          onFailure: () => unavailableResult("exited", "Failed to observe command completion"),
+          onSuccess: ({ stdout, stderr, status }): CommandResult => ({
+            executionState: "exited",
+            exitCode: status._tag === "Exited" ? Number(status.code) : null,
+            stdout: stdout.value,
+            stderr: status._tag === "Signaled" ? `Terminated by ${status.signal}` : stderr.value,
+            stdoutTruncated: stdout.truncated,
+            stderrTruncated: stderr.truncated,
+          }),
+        }),
         Effect.timeoutOrElse({
           duration: Duration.millis(timeoutMs),
-          orElse: () => Effect.succeed(Option.none()),
+          orElse: () =>
+            Effect.succeed(
+              unavailableResult(
+                "timed-out",
+                `Timed out executing ${CommandLine.display([command, ...args])}`,
+              ),
+            ),
         }),
       );
-      if (Option.isNone(completed)) {
-        return unavailableResult(
-          "timed-out",
-          `Timed out executing ${CommandLine.display([command, ...args])}`,
-        );
-      }
-
-      const stdout = sanitizeExternalOutput(completed.value.stdout);
-      const stderr = sanitizeExternalOutput(completed.value.stderr);
-      return {
-        executionState: "exited",
-        exitCode: Number(completed.value.exitCode),
-        stdout: stdout.value,
-        stderr: stderr.value,
-        stdoutTruncated: stdout.truncated,
-        stderrTruncated: stderr.truncated,
-      } satisfies CommandResult;
     }).pipe(Effect.scoped);
   };
 

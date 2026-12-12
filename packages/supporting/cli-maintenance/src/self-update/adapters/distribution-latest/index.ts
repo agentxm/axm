@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import type * as HttpClient from "effect/http/HttpClient";
+import * as HttpClient from "effect/http/HttpClient";
 
 import { normalizeExactVersion } from "../../domain/index.js";
 
@@ -33,7 +33,7 @@ const parseLatestReleaseVersion = (content: string): string | null =>
 /** Resolve the production distribution's stable version before fetching immutable assets. */
 export const resolveLatestReleaseVersion = (httpClient: HttpClient.HttpClient) =>
   Effect.gen(function* () {
-    const response = yield* httpClient
+    const response = yield* HttpClient.withScope(httpClient)
       .get(LATEST_RELEASE_URL, {
         headers: {
           Accept: "text/plain",
@@ -79,6 +79,7 @@ export const resolveLatestReleaseVersion = (httpClient: HttpClient.HttpClient) =
     }
     return version;
   }).pipe(
+    Effect.scoped,
     Effect.timeoutOrElse({
       duration: REQUEST_TIMEOUT,
       orElse: () => Effect.fail(new LatestReleaseError({ reason: "timeout" })),

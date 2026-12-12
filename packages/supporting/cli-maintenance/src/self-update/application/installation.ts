@@ -21,4 +21,4 @@ export interface InstallationInspectionService {
 export class InstallationInspection extends Context.Service<
   InstallationInspection,
   InstallationInspectionService
->()("@agentxm/cli-maintenance/self-update/InstallationInspection") {}
+>()("@agentxm/cli-maintenance/self-update/application/installation/InstallationInspection") {}

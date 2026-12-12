@@ -4,6 +4,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Sink from "effect/Sink";
 import * as PlatformError from "effect/PlatformError";
 import { Script } from "../../../domain/index.js";
 import { commandExited, makeUpgradeTrial } from "../testing.js";
@@ -68,10 +69,10 @@ describe("Script upgrade storage failures", () => {
             step === "lock-read" && file.endsWith(".upgrade.lock")
               ? Effect.fail(permissionDenied("readFileString"))
               : fs.readFileString(file, encoding),
-          writeFile: (file, content, options) =>
+          sink: (file, options) =>
             step === "stage-executable" && file.includes(".axm-upgrade-")
-              ? Effect.fail(permissionDenied("writeFile"))
-              : fs.writeFile(file, content, options),
+              ? Sink.fail(permissionDenied("sink"))
+              : fs.sink(file, options),
           copyFile: (source, destination) =>
             step === "protect-original"
               ? Effect.fail(permissionDenied("copyFile"))

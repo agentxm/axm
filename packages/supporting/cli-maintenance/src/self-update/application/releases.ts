@@ -35,4 +35,4 @@ export interface CliReleaseCatalogService {
 export class CliReleaseCatalog extends Context.Service<
   CliReleaseCatalog,
   CliReleaseCatalogService
->()("@agentxm/cli-maintenance/self-update/CliReleaseCatalog") {}
+>()("@agentxm/cli-maintenance/self-update/application/releases/CliReleaseCatalog") {}

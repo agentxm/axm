@@ -64,7 +64,7 @@ export interface PackageInstallerService {
 }
 
 export class PackageInstaller extends Context.Service<PackageInstaller, PackageInstallerService>()(
-  "@agentxm/cli-maintenance/self-update/PackageInstaller",
+  "@agentxm/cli-maintenance/self-update/application/package-installer/PackageInstaller",
 ) {}
 
 /** Record only an installation whose observed version passed application policy. */
@@ -76,4 +76,4 @@ export class InstallationRecorder extends Context.Service<
       executablePath: string | null,
     ) => Effect.Effect<void, UpgradeFailed>;
   }
->()("@agentxm/cli-maintenance/self-update/InstallationRecorder") {}
+>()("@agentxm/cli-maintenance/self-update/application/package-installer/InstallationRecorder") {}

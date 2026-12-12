@@ -52,12 +52,15 @@ export const applyScriptUpgrade = Effect.fn("cliMaintenance.applyScriptUpgrade")
             );
           }
           const base = { ...upgradeBaseFacts(input), executablePath: lease.targetPath };
-          const downloaded = yield* assets.read(input.release, input.binaryName);
-          const checksum = selectReleaseChecksum(downloaded.checksumManifest, input.binaryName);
+          const manifest = yield* assets.checksums(input.release.checksumAssetUrl);
+          const checksum = selectReleaseChecksum(manifest, input.binaryName);
           if (!checksum.valid) {
             return yield* new UpgradeFailed({ category: "validation", detail: checksum.detail });
           }
-          if (downloaded.sha256Hex !== checksum.sha256Hex) {
+          const staged = yield* observer.download(input.binaryName, (report) =>
+            lease.stage(assets.binary(input.release.binaryAssetUrl, report)),
+          );
+          if (staged.sha256Hex !== checksum.sha256Hex) {
             return yield* new UpgradeFailed({
               category: "validation",
               detail: `Checksum mismatch for ${input.binaryName}`,
@@ -66,7 +69,6 @@ export const applyScriptUpgrade = Effect.fn("cliMaintenance.applyScriptUpgrade")
               ],
             });
           }
-          const staged = yield* lease.stage(downloaded.bytes);
           const temporary = yield* installer.inspect(
             staged.path,
             "verification",

@@ -13,15 +13,7 @@ import { makeScriptReleaseAssets } from "../../adapters/native/script-installer/
 import { Subprocess } from "../../adapters/native/subprocess/subprocess.js";
 
 export const ScriptInstallationLive = Layer.mergeAll(
-  Layer.effect(
-    ScriptReleaseAssets,
-    Effect.gen(function* () {
-      return makeScriptReleaseAssets(
-        yield* HttpClient.HttpClient,
-        (yield* UpgradeExecutionObserver).download,
-      );
-    }),
-  ),
+  Layer.effect(ScriptReleaseAssets, Effect.map(HttpClient.HttpClient, makeScriptReleaseAssets)),
   Layer.effect(
     ScriptExecutableInstaller,
     Effect.gen(function* () {

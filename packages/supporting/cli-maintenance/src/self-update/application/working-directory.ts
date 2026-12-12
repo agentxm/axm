@@ -15,4 +15,4 @@ export interface UpgradeWorkingDirectoryService {
 export class UpgradeWorkingDirectory extends ServiceMap.Service<
   UpgradeWorkingDirectory,
   UpgradeWorkingDirectoryService
->()("@agentxm/cli-maintenance/self-update/UpgradeWorkingDirectory") {}
+>()("@agentxm/cli-maintenance/self-update/application/working-directory/UpgradeWorkingDirectory") {}

@@ -1,6 +1,7 @@
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type * as Scope from "effect/Scope";
+import type * as Stream from "effect/Stream";
 import type { CommandRecord } from "./evidence.js";
 import type { UpgradeFailed } from "./errors.js";
 
@@ -9,21 +10,16 @@ export interface ScriptReleaseSource {
   readonly checksumAssetUrl: string;
 }
 
-export interface DownloadedScriptRelease {
-  readonly bytes: Uint8Array;
-  readonly sha256Hex: string;
-  readonly checksumManifest: string;
-}
-
 export class ScriptReleaseAssets extends Context.Service<
   ScriptReleaseAssets,
   {
-    readonly read: (
-      source: ScriptReleaseSource,
-      binaryName: string,
-    ) => Effect.Effect<DownloadedScriptRelease, UpgradeFailed>;
+    readonly binary: (
+      url: string,
+      report: (received: number, total: number | undefined) => Effect.Effect<void>,
+    ) => Stream.Stream<Uint8Array, UpgradeFailed>;
+    readonly checksums: (url: string) => Effect.Effect<string, UpgradeFailed>;
   }
->()("@agentxm/cli-maintenance/self-update/ScriptReleaseAssets") {}
+>()("@agentxm/cli-maintenance/self-update/application/script-installer/ScriptReleaseAssets") {}
 
 interface ScriptExecutableObservation {
   readonly reportedVersion: string | null;
@@ -36,6 +32,7 @@ interface ScriptExecutableObservation {
  * normal completion without acceptance preserves the installed file and backup.
  */
 export interface StagedExecutable {
+  readonly sha256Hex: string;
   readonly path: string;
   readonly backupPath: string;
   readonly protectOriginal: Effect.Effect<void, UpgradeFailed>;
@@ -47,7 +44,7 @@ export interface StagedExecutable {
 export interface ExecutableReplacementLease {
   readonly targetPath: string;
   readonly stage: (
-    bytes: Uint8Array,
+    bytes: Stream.Stream<Uint8Array, UpgradeFailed>,
   ) => Effect.Effect<StagedExecutable, UpgradeFailed, Scope.Scope>;
 }
 
@@ -66,4 +63,6 @@ export interface ScriptExecutableInstallerService {
 export class ScriptExecutableInstaller extends Context.Service<
   ScriptExecutableInstaller,
   ScriptExecutableInstallerService
->()("@agentxm/cli-maintenance/self-update/ScriptExecutableInstaller") {}
+>()(
+  "@agentxm/cli-maintenance/self-update/application/script-installer/ScriptExecutableInstaller",
+) {}

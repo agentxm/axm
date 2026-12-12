@@ -14,7 +14,7 @@ export interface AxmSkillCompatibilityPolicyService {
 export class AxmSkillCompatibilityPolicy extends ServiceMap.Service<
   AxmSkillCompatibilityPolicy,
   AxmSkillCompatibilityPolicyService
->()("@agentxm/cli-maintenance/official-skill/AxmSkillCompatibilityPolicy") {}
+>()("@agentxm/cli-maintenance/official-skill/application/AxmSkillCompatibilityPolicy") {}
 
 /** The AXM compatibility policy did not evaluate the official AXM skill. */
 export class AxmSkillCompatibilityUnavailable extends Data.TaggedError(

@@ -24,7 +24,7 @@ export class UpdateCheckCache extends Context.Service<
     readonly read: () => Effect.Effect<Option.Option<CachedLatestRelease>, UpdateCheckUnavailable>;
     readonly write: (cache: CachedLatestRelease) => Effect.Effect<void, UpdateCheckUnavailable>;
   }
->()("@agentxm/cli-maintenance/self-update/UpdateCheckCache") {}
+>()("@agentxm/cli-maintenance/self-update/application/update-cache/UpdateCheckCache") {}
 
 /** The release host reports the current stable version from its latest-release redirect. */
 export class LatestReleaseCheck extends Context.Service<
@@ -32,4 +32,4 @@ export class LatestReleaseCheck extends Context.Service<
   {
     readonly check: () => Effect.Effect<string, UpdateCheckUnavailable>;
   }
->()("@agentxm/cli-maintenance/self-update/LatestReleaseCheck") {}
+>()("@agentxm/cli-maintenance/self-update/application/update-cache/LatestReleaseCheck") {}

@@ -5,6 +5,7 @@ import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Stream from "effect/Stream";
 import { UpgradeExecutionObserver } from "../../../application/index.js";
 import { makeScriptExecutableInstaller } from "./index.js";
 
@@ -74,7 +75,9 @@ describe("native executable replacement lifetime", () => {
           const lease = yield* installer.acquire(target);
           if (lease === null)
             return yield* Effect.die("The isolated fixture lock must be available");
-          const staged = yield* lease.stage(new TextEncoder().encode("updated executable"));
+          const staged = yield* lease.stage(
+            Stream.make(new TextEncoder().encode("updated executable")),
+          );
           yield* staged.protectOriginal;
           yield* staged.replace;
           return yield* Effect.never;

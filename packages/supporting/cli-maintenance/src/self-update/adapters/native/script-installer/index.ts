@@ -1,9 +1,13 @@
+import { createHash } from "node:crypto";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
+import type * as PlatformError from "effect/PlatformError";
 import * as Ref from "effect/Ref";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
 import * as semver from "semver";
 import {
   type ExecutableReplacementLease,
@@ -16,6 +20,7 @@ import { makeCommandRunner } from "../subprocess/command-evidence.js";
 import { acquireUpgradeLock, updateLockBackup } from "./lock.js";
 import { nativeUpgradeFailure } from "./failure.js";
 import { isNotFound } from "@agentxm/host-primitives";
+import { withWork } from "@agentxm/host-primitives/work-observation";
 
 /** Own only native resource lifetime; the application chooses replacement and acceptance. */
 export const makeScriptExecutableInstaller = (
@@ -95,11 +100,32 @@ export const makeScriptExecutableInstaller = (
                   }
                 }),
               );
-              yield* Effect.gen(function* () {
-                yield* fs.writeFile(temporaryPath, bytes);
-                if (process.platform !== "win32") yield* fs.chmod(temporaryPath, 0o755);
-              }).pipe(Effect.mapError((cause) => nativeUpgradeFailure("stage-executable", cause)));
+              const stageFailed = (cause: PlatformError.PlatformError) =>
+                nativeUpgradeFailure("stage-executable", cause);
+              const hash = createHash("sha256");
+              let size = 0;
+              yield* bytes.pipe(
+                Stream.tap((chunk) =>
+                  Effect.sync(() => {
+                    hash.update(chunk);
+                    size += chunk.byteLength;
+                  }),
+                ),
+                Stream.run(
+                  fs
+                    .sink(temporaryPath, { flag: "wx", mode: 0o600 })
+                    .pipe(Sink.mapError(stageFailed)),
+                ),
+              );
+              const sha256Hex = yield* Effect.sync(() => hash.digest("hex")).pipe(
+                withWork("axm.update.integrity", {
+                  attributes: { "axm.work.bytes": size, "axm.work.executed": 1 },
+                }),
+              );
+              if (process.platform !== "win32")
+                yield* fs.chmod(temporaryPath, 0o755).pipe(Effect.mapError(stageFailed));
               return {
+                sha256Hex,
                 path: temporaryPath,
                 backupPath,
                 protectOriginal: Effect.uninterruptible(

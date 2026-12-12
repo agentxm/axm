@@ -15,4 +15,6 @@ export interface InstallerInstructionsService {
 export class InstallerInstructions extends Context.Service<
   InstallerInstructions,
   InstallerInstructionsService
->()("@agentxm/cli-maintenance/self-update/InstallerInstructions") {}
+>()(
+  "@agentxm/cli-maintenance/self-update/application/installer-instructions/InstallerInstructions",
+) {}

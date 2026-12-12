@@ -36,6 +36,44 @@ describe("sanitizeExternalOutput", () => {
     }
   });
 
+  it.live("closes stdin and drains oversized channels without retaining partial evidence", () =>
+    Effect.gen(function* () {
+      const subprocess = yield* Subprocess;
+      const result = yield* subprocess.run(process.execPath, [
+        "-e",
+        `process.stdin.on('end', () => {
+          process.stdout.write('a'.repeat(1024 * 1024))
+          process.stderr.write('b'.repeat(1024 * 1024))
+        }).resume()`,
+      ]);
+      expect(result).toMatchObject({
+        executionState: "exited",
+        exitCode: 0,
+        stdout: "",
+        stderr: "",
+        stdoutTruncated: true,
+        stderrTruncated: true,
+      });
+    }).pipe(Effect.provide(testLayer)),
+  );
+
+  if (process.platform !== "win32") {
+    it.live("reports a signaled child separately from a timeout", () =>
+      Effect.gen(function* () {
+        const subprocess = yield* Subprocess;
+        const result = yield* subprocess.run(process.execPath, [
+          "-e",
+          "process.kill(process.pid, 'SIGTERM')",
+        ]);
+        expect(result).toMatchObject({
+          executionState: "exited",
+          exitCode: null,
+          stderr: "Terminated by SIGTERM",
+        });
+      }).pipe(Effect.provide(testLayer)),
+    );
+  }
+
   it.live("distinguishes exited, not-started, and timed-out commands", () =>
     Effect.gen(function* () {
       const subprocess = yield* Subprocess;

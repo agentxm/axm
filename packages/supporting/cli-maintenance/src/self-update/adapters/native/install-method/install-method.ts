@@ -51,7 +51,7 @@ export interface InstallMethodService {
 }
 
 export class InstallMethod extends ServiceMap.Service<InstallMethod, InstallMethodService>()(
-  "axm.sh/install-method/install-method/InstallMethod",
+  "@agentxm/cli-maintenance/self-update/adapters/native/install-method/install-method/InstallMethod",
 ) {}
 
 export interface InstallMethodInputs {

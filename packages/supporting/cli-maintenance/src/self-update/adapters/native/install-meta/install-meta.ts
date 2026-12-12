@@ -82,7 +82,7 @@ export interface InstallMetaService {
  * @experimental This API is unstable and may change without notice.
  */
 export class InstallMeta extends ServiceMap.Service<InstallMeta, InstallMetaService>()(
-  "axm.sh/install-meta/install-meta/InstallMeta",
+  "@agentxm/cli-maintenance/self-update/adapters/native/install-meta/install-meta/InstallMeta",
 ) {}
 
 // -----------------------------------------------------------------------------

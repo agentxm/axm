@@ -181,4 +181,5 @@ const handleWorkspaceUpdateBody = Effect.fn("Update.handleConfigured")(function*
     recovery,
     suggestions: updateSuggestions({ type: args.type, recovery, constraintRefused }),
   });
+  return resolution;
 });

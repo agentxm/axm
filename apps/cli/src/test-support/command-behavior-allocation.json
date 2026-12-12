@@ -5913,6 +5913,14 @@
     "migrate": {
       "flags": [
         {
+          "name": "all",
+          "rawHelp": {
+            "aliases": [],
+            "type": "boolean",
+            "required": false
+          }
+        },
+        {
           "name": "scope",
           "rawHelp": {
             "aliases": [],
@@ -5942,19 +5950,29 @@
           "name": "extension",
           "rawHelp": {
             "type": "string",
-            "required": true
+            "required": false
           }
         }
       ],
-      "relatedRequirements": ["cli/migrate/acts-on-deprecation"],
+      "relatedRequirements": [
+        "cli/migrate/acts-on-deprecation",
+        "cli/migrate/review-deprecated-extensions"
+      ],
       "parameterBindings": [
+        {
+          "parameters": ["flag:all"],
+          "requirements": ["cli/migrate/review-deprecated-extensions"]
+        },
         {
           "parameters": ["flag:scope"],
           "requirements": ["cli/installed-state-stays-in-selected-scope"]
         },
         {
           "parameters": ["flag:preview"],
-          "requirements": ["cli/migrate/acts-on-deprecation"],
+          "requirements": [
+            "cli/migrate/preview-is-pure",
+            "cli/migrate/review-deprecated-extensions"
+          ],
           "when": "The migration is previewed without changing workspace state."
         },
         {
@@ -10862,7 +10880,10 @@
           }
         }
       ],
-      "relatedRequirements": ["cli/update/bundled-source-routes-to-recovery"],
+      "relatedRequirements": [
+        "cli/update/bundled-source-routes-to-recovery",
+        "cli/migrate/review-deprecated-extensions"
+      ],
       "parameterBindings": [
         {
           "parameters": ["flag:scope"],

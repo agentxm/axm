@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
-import { Param, Argument, Command } from "effect/cli";
+import * as Option from "effect/Option";
+import { Param, Argument, Command, Flag } from "effect/cli";
 
 import { MigrateDeprecated } from "@agentxm/workspace-features/lifecycle";
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
@@ -10,16 +11,27 @@ import {
   setCommandSemanticProperties,
   summarizeCommandOutcome,
 } from "../../cli-runtime/index.js";
+import { makeAppError } from "../../app-error/index.js";
 import { failureToAppError } from "../../app-error/conversions.js";
 import { emitOperationResolution, operationResolutionSummary } from "../../operation-output.js";
 import { withOperationLifecycle } from "../../operation-lifecycle.js";
 import { withReleaseAgePosture, withRuntime, withWorkspace } from "../../runtime.js";
 import { withCommandCapabilities } from "../shared/command-capabilities.js";
 import { makePublicPositionalPlanInvocation } from "../shared/confirmation-recovery.js";
+import { handleBatch } from "./review.js";
 
 const config = {
   fqn: Argument.String("extension").pipe(
-    Param.withDescription("Installed deprecated registry extension FQN"),
+    Param.withDescription(
+      "Full name of a deprecated Registry extension. Omit to review the workspace.",
+    ),
+    Argument.optional,
+  ),
+  all: Flag.Boolean("all").pipe(
+    Param.withDescription(
+      "Apply recommended replacements and obsolete removals without opening the picker",
+    ),
+    Param.withDefault(false),
   ),
   scope: scopeFlag,
   preview: previewFlag,
@@ -49,23 +61,38 @@ const handleMigrate = (fqn: string, preview: boolean) =>
 export const migrateCommand = Command.make(
   "migrate",
   config,
-  ({ fqn, scope, preview, ignoreReleaseAge }) =>
-    handleMigrate(fqn, preview).pipe(
-      withReleaseAgePosture(ignoreReleaseAge),
-      withWorkspace(scope),
-      withRuntime(),
-    ),
+  ({ fqn, scope, preview, all, ignoreReleaseAge }) =>
+    (Option.isNone(fqn)
+      ? handleBatch(preview, all)
+      : all
+        ? Effect.fail(
+            makeAppError({ code: "usage", detail: "--all cannot be combined with an extension." }),
+          )
+        : handleMigrate(fqn.value, preview)
+    ).pipe(withReleaseAgePosture(ignoreReleaseAge), withWorkspace(scope), withRuntime()),
 ).pipe(
   withArgvTracking(config),
   withCommandCapabilities({
     preview: true,
     preapproval: null,
     trust: [],
-    inputs: "explicit",
+    inputs: "explicit-or-interactive-selection",
     effect: "workspace",
   }),
-  Command.withDescription("Replace a superseded extension or remove an obsolete one"),
+  Command.withDescription(
+    "Review deprecated extensions, install replacements or remove obsolete installations",
+  ),
+  Command.withShortDescription("Review, replace or remove deprecated extensions"),
   Command.withExamples([
+    {
+      command: "axm migrate",
+      description: "Choose which deprecated extensions to replace, remove or keep",
+    },
+    { command: "axm migrate --preview", description: "Preview all recommended migrations" },
+    {
+      command: "axm migrate --all",
+      description: "Apply recommended migrations and keep manual choices",
+    },
     { command: "axm migrate @acme/skills/review --preview", description: "Preview migration" },
     { command: "axm migrate @acme/skills/review", description: "Apply migration" },
   ]),

@@ -1,4 +1,5 @@
 /** Generate the seven typed update routes over one configured workspace sweep. */
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { Param, Argument, Command, Flag } from "effect/cli";
 import type { WorkspaceUpdatableType } from "@agentxm/workspace-features/lifecycle";
@@ -9,6 +10,7 @@ import {
   reinstallFlag,
   replaceUnrecordedFlag,
 } from "../../cli-flags/index.js";
+import { offerMigrationReview } from "../migrate/review.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 import {
@@ -65,9 +67,10 @@ export const makePerTypeUpdateCommand = (type: WorkspaceUpdatableType) => {
         flags: { preview, reinstall },
         selector: { resourceType: type, source, nameFilters: name },
       }).pipe(
-        withReleaseAgePosture(ignoreReleaseAge),
         withProjectionOutputPosture({ replaceUnrecorded, discardModified }),
         withWorkspace(scope),
+        Effect.flatMap(offerMigrationReview(scope)),
+        withReleaseAgePosture(ignoreReleaseAge),
         withRuntime(),
       ),
   ).pipe(

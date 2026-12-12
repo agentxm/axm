@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import { Param, Argument, Command } from "effect/cli";
 
 import {
@@ -8,6 +9,7 @@ import {
 } from "../../cli-flags/index.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
 
+import { offerMigrationReview } from "../migrate/review.js";
 import { scopeFlag } from "../../cli-flags/scope-flag.js";
 import {
   withProjectionOutputPosture,
@@ -40,16 +42,17 @@ export const updateCommand = Command.make(
   updateConfig,
   ({ source, scope, reinstall, preview, ignoreReleaseAge, replaceUnrecorded, discardModified }) =>
     handleUpdate({ source, reinstall, preview }).pipe(
-      withReleaseAgePosture(ignoreReleaseAge),
       withProjectionOutputPosture({ replaceUnrecorded, discardModified }),
       withWorkspace(scope),
+      Effect.flatMap(offerMigrationReview(scope)),
+      withReleaseAgePosture(ignoreReleaseAge),
       withRuntime(),
     ),
 ).pipe(
   withArgvTracking(updateConfig),
   withCommandCapabilities(previewableCapabilities("workspace", { trust: ["publisher-change"] })),
   Command.withDescription(
-    "Update installed extensions within their configured version constraints. Exact pins stay fixed.",
+    "Update installed extensions within their configured version constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions.",
   ),
   Command.withShortDescription("Update installed extensions within their version constraints"),
   Command.withExamples([

@@ -216,6 +216,7 @@ const reportTargeted = (
           : [retrySuggestion("Try the extension that did not update again", recovery)],
       ...(context === undefined ? {} : { targetedUpdate: contextForResolution(context, reported) }),
     });
+    return reported;
   });
 
 export const handleUpdate = (args: RootUpdateHandlerArgs) =>
@@ -263,5 +264,5 @@ const handleTargetedUpdateBody = Effect.fn("Update.handleTargeted")(function* (
     return;
   }
   const invocation = yield* targetedInvocation(args, source);
-  yield* reportTargeted(candidate, invocation, candidate.subjectType);
+  return yield* reportTargeted(candidate, invocation, candidate.subjectType);
 });

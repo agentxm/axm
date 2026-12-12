@@ -5386,7 +5386,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `cli/migrate/acts-on-deprecation`
 - Owner: `workspace-features`
-- Statement: A migration of an installed Registry extension shall replace a superseded source with an available same-type or cross-type successor as one plan, remove an obsolete source, and refuse a manual-choice reason, concealed successor, or Pack-owned member.
+- Statement: Migration shall plan selected Registry replacements and removals together, automatically replace only enabled superseded sources with available same-type or cross-type successors and remove obsolete sources, leave manual choices and Pack-owned members unchanged in automatic batches, and refuse those targets individually.
 - Class: functional
 - Role: experience
 - Product goals: `workspace-intent-fidelity`, `safe-repetition`
@@ -5407,6 +5407,19 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 - Boundary rationale: Production acquisition, state capture and settlement share a native temporary workspace and file Registry; accepted resolutions and realized output bytes are observed on disk.
 - Methods: example
 - Source: [`packages/core/workspace-features/src/lifecycle/migrate/preview-is-pure.spec.ts`](../packages/core/workspace-features/src/lifecycle/migrate/preview-is-pure.spec.ts)
+
+##### Review deprecated extensions together during update or migration
+
+- Requirement: `cli/migrate/review-deprecated-extensions`
+- Owner: `cli-e2e`
+- Statement: Interactive migration shall offer one editable review of replacements, removals and retained installations followed by confirmation, also offered after a successful interactive extension update with deprecation warnings, while unattended updates keep deprecated installations and workspace migration requires explicit --all to apply the recommendations or --preview to inspect them.
+- Class: functional
+- Role: experience
+- Product goals: `workspace-intent-fidelity`, `safe-repetition`, `machine-automation`
+- Boundary: process; selection: per-change
+- Boundary rationale: The built CLI reads a local Registry and writes a real workspace. Interactive examples exercise terminal input on macOS and Linux.
+- Methods: example
+- Source: [`apps/cli-e2e/src/migration-review.spec.ts`](../apps/cli-e2e/src/migration-review.spec.ts)
 
 ##### Configuring a Pack-supplied member declares no acquisition
 

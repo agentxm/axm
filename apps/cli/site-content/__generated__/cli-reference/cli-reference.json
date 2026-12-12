@@ -8600,7 +8600,7 @@
       {
         "name": "update",
         "aliases": [],
-        "description": "Update installed extensions within their configured version constraints. Exact pins stay fixed.",
+        "description": "Update installed extensions within their configured version constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions.",
         "arguments": [
           {
             "name": "extension",
@@ -8860,17 +8860,25 @@
       {
         "name": "migrate",
         "aliases": [],
-        "description": "Replace a superseded extension or remove an obsolete one",
+        "description": "Review deprecated extensions, install replacements or remove obsolete installations",
         "arguments": [
           {
             "name": "extension",
             "aliases": [],
             "type": "string",
-            "required": true,
-            "description": "Installed deprecated registry extension FQN"
+            "required": false,
+            "description": "Full name of a deprecated Registry extension. Omit to review the workspace."
           }
         ],
         "options": [
+          {
+            "name": "all",
+            "aliases": [],
+            "type": "boolean",
+            "required": false,
+            "description": "Apply recommended replacements and obsolete removals without opening the picker",
+            "default": false
+          },
           {
             "name": "scope",
             "aliases": [],
@@ -8899,6 +8907,18 @@
         ],
         "globalOptions": [],
         "examples": [
+          {
+            "command": "axm migrate",
+            "description": "Choose which deprecated extensions to replace, remove or keep"
+          },
+          {
+            "command": "axm migrate --preview",
+            "description": "Preview all recommended migrations"
+          },
+          {
+            "command": "axm migrate --all",
+            "description": "Apply recommended migrations and keep manual choices"
+          },
           {
             "command": "axm migrate @acme/skills/review --preview",
             "description": "Preview migration"

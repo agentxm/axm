@@ -31,7 +31,7 @@ export {
 } from "./install/install-extensions.js";
 
 // Uninstall: withdrawing extensions, as one use case behind every spelling.
-export { MigrateDeprecated } from "./migrate-deprecated.js";
+export { MigrateDeprecated, type MigrationRow } from "./migrate-deprecated.js";
 export {
   UninstallExtensions,
   type UninstallExtensionsRequest,

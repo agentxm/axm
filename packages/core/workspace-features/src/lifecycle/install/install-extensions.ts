@@ -217,7 +217,10 @@ type InstallExtensionsFailure =
 
 const EMPTY_DIAGNOSTICS: InstallDiagnostics = { resolutionLines: [], companionPackages: [] };
 
-const withInstallReleaseAge = <R>(plan: Plan<R>, evidence: Plan<R>["releaseAge"]): Plan<R> =>
+export const withInstallReleaseAge = <R>(
+  plan: Plan<R>,
+  evidence: Plan<R>["releaseAge"],
+): Plan<R> =>
   evidence === undefined
     ? plan
     : {

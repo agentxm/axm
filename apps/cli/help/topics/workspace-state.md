@@ -549,13 +549,25 @@ guidance. Either lifecycle flag can also be used alone; neither combines with
 separately. These checks may need network access; skipped or unavailable checks
 do not establish currency or lifecycle status.
 
-For a directly selected deprecated Registry extension, inspect its structured
-reason and replacement with `axm view <fqn> --json`. `axm migrate <fqn> --preview`
-plans replacement for a superseded selection or removal for an obsolete one.
-Apply `axm migrate <fqn>` only with authority for that change. A dependency
-selected by a pack must be changed through the owning pack. Unmaintained or
-other deprecations require a deliberate successor choice. Read `axm migrate
---help` for the installed version's supported cases and flags.
+After an interactive update reports deprecated extensions, AXM offers to
+review them together. Declining keeps your completed updates. Start a review
+separately with `axm migrate`. Use Up and Down to select an extension, Left
+and Right to choose Replace, Remove or Keep, Enter to review the combined
+plan and Esc to cancel. Confirm to apply the selected changes together.
+
+`axm migrate --preview` shows the recommended changes without writing.
+`axm migrate --all` applies those recommendations in the selected scope.
+AXM replaces enabled superseded extensions with available successors and
+removes obsolete ones. It keeps disabled superseded extensions, unavailable
+replacements, and unmaintained or other deprecations for manual review.
+Change Pack-owned members through their owning Pack. Inspect publisher
+guidance with `axm view <fqn> --json`. Replacement installs use the original
+Registry and workspace agents. Source-specific configuration is not copied.
+Hook and MCP execution changes still require separate acceptance.
+
+For one direct installation, preview with `axm migrate <fqn> --preview`
+and apply with `axm migrate <fqn>`. Non-interactive updates never choose
+migration actions. Use `--scope user` to review user installations.
 
 After an authorized repair, rerun the affected lint and convergence checks.
 Verify the actual result before reporting success; preserve failed prerequisites

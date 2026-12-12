@@ -324,12 +324,16 @@ export function reconcileInstructions(
     readonly transition?: undefined;
   },
 ): Effect.Effect<InstructionsReconciliation<void>, ReconcileFailure, ReconcileRequirements>;
-export function reconcileInstructions(
+export function reconcileInstructions<A, E, R>(
   args: ReconcileInstructionsArgs &
     SupersededInstructionsArgs & {
-      readonly transition?: Effect.Effect<unknown, unknown, unknown> | undefined;
+      readonly transition?: Effect.Effect<A, E, R> | undefined;
     },
-): Effect.Effect<InstructionsReconciliation<unknown>, unknown, unknown> {
+): Effect.Effect<
+  InstructionsReconciliation<A | void>,
+  E | ReconcileFailure | WorkspaceSettingsReadFailure,
+  R | ReconcileRequirements | SettingsReader | WorkspaceLocation
+> {
   return Effect.gen(function* () {
     const recorded = yield* readInstructionRows;
     const preflight = yield* observeInstructionProjection({

@@ -17,7 +17,7 @@ import { WorkspaceDirectoryError } from "./errors.js";
 
 import type { SelectedWorkspaceEntry } from "./scope.js";
 
-interface WorkspaceDirectoryCreation {
+interface WorkspaceDirectoryCreation<PrepareError, RecordError> {
   readonly nativeRoot: string;
   readonly workspaceDir: string;
   readonly target: string;
@@ -27,17 +27,20 @@ interface WorkspaceDirectoryCreation {
   readonly prepare?: (
     target: string,
     selected: SelectedWorkspaceEntry,
-  ) => Effect.Effect<void, unknown>;
+  ) => Effect.Effect<void, PrepareError>;
   /** Receipts owned by a scope that also cleans up partial creation and contention retries. */
   readonly created?: Map<string, ContainerIdentity>;
   /** A journal may perform I/O after mkdir. Its caller must independently confirm the result. */
-  readonly record?: (identity: ContainerIdentity) => Effect.Effect<void, unknown>;
+  readonly record?: (identity: ContainerIdentity) => Effect.Effect<void, RecordError>;
 }
 
 /** Select the absent parents once. A publication that will record ownership needs the
  * workspace-bound anchor before the first mkdir. Each exclusive mkdir still obtains its own claim. */
 export const prepareWorkspaceDirectories = Effect.fnUntraced(
-  function* (args: WorkspaceDirectoryCreation, captureOwnerAnchor: boolean) {
+  function* <PrepareError = never, RecordError = never>(
+    args: WorkspaceDirectoryCreation<PrepareError, RecordError>,
+    captureOwnerAnchor: boolean,
+  ) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const missing: string[] = [];
@@ -187,8 +190,9 @@ export const prepareWorkspaceDirectories = Effect.fnUntraced(
 );
 
 /** Only successful exclusive mkdir calls establish creation authority. */
-export const createWorkspaceDirectories = (args: WorkspaceDirectoryCreation) =>
-  Effect.map(prepareWorkspaceDirectories(args, false), (result) => result.createdDirectories);
+export const createWorkspaceDirectories = <PrepareError = never, RecordError = never>(
+  args: WorkspaceDirectoryCreation<PrepareError, RecordError>,
+) => Effect.map(prepareWorkspaceDirectories(args, false), (result) => result.createdDirectories);
 
 /** rmdir refuses foreign additions atomically, including additions after the identity check. */
 export const removeEmptyRuntimeDirectories = (identities: ReadonlyArray<ContainerIdentity>) =>

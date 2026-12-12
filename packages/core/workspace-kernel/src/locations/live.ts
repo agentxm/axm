@@ -20,9 +20,20 @@ const nativeVersion = (
   kind: "readable-file" | "readable-directory" | "directory-entries",
 ) =>
   Effect.gen(function* () {
+    const failure = (method: "stat" | "access") => (cause: unknown) =>
+      PlatformError.systemError({
+        _tag:
+          typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT"
+            ? "NotFound"
+            : "Unknown",
+        module: "FileSystem",
+        method,
+        pathOrDescriptor: file,
+        cause,
+      });
     const info = yield* Effect.tryPromise({
       try: () => stat(file, { bigint: true }),
-      catch: (cause) => cause,
+      catch: failure("stat"),
     });
     if (
       (kind === "readable-file" ? !info.isFile() : !info.isDirectory()) ||
@@ -37,7 +48,7 @@ const nativeVersion = (
             file,
             kind === "readable-directory" ? constants.R_OK | constants.X_OK : constants.R_OK,
           ),
-        catch: (cause) => cause,
+        catch: failure("access"),
       });
     const version = [
       info.dev,
@@ -52,18 +63,9 @@ const nativeVersion = (
     ].join("/");
     return { version, info };
   }).pipe(
-    Effect.catch((cause) =>
-      typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT"
-        ? Effect.fail(
-            PlatformError.systemError({
-              _tag: "NotFound",
-              module: "FileSystem",
-              method: "stat",
-              pathOrDescriptor: file,
-              cause,
-            }),
-          )
-        : Effect.succeed(undefined),
+    Effect.catchIf(
+      (failure) => failure.reason._tag !== "NotFound",
+      () => Effect.succeed(undefined),
     ),
   );
 

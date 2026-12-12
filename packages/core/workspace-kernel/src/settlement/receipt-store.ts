@@ -21,30 +21,30 @@ import { createdWorkspaceDirectories, selectedWorkspaceNativeRoots } from "./sco
  * Build receipt mutations under the caller's workspace locks and write authority. Map lock,
  * admission and filesystem failures through `mapFailure`.
  */
-export const makeReceiptStoreMutation = <E>(args: {
+export const makeReceiptStoreMutation = <E, AuthorizationError, WitnessError = never>(args: {
   readonly fs: FileSystem.FileSystem;
   readonly path: Path.Path;
   readonly removal: NativeEntryRemoval["Service"];
   readonly locks: WorkspaceFileWriteLocksService;
   readonly authorize: (
     target: string,
-  ) => Effect.Effect<ObservedNativeEntry, unknown, FileSystem.FileSystem | Path.Path>;
+  ) => Effect.Effect<ObservedNativeEntry, AuthorizationError, FileSystem.FileSystem | Path.Path>;
   /** Original native roots used by this authorizer, when the transaction can own the same selection. */
   readonly workspaceRoots?: {
     readonly ownerRoot: string;
     readonly roots: ReadonlyArray<string>;
     readonly witnesses?: Effect.Effect<
       ReadonlyArray<NativeAuthorityRootWitness> | undefined,
-      unknown,
+      WitnessError,
       FileSystem.FileSystem | Path.Path
     >;
   };
   readonly mapFailure: (target: string, cause: unknown) => E;
 }): ContainerReceiptMutation<E, never> => {
   const { fs, path } = args;
-  const settle = <A>(
+  const settle = <A, Failure>(
     target: string,
-    body: Effect.Effect<A, unknown, FileSystem.FileSystem | Path.Path | NativeEntryRemoval>,
+    body: Effect.Effect<A, Failure, FileSystem.FileSystem | Path.Path | NativeEntryRemoval>,
   ) =>
     body.pipe(
       Effect.provideService(FileSystem.FileSystem, fs),

@@ -4,11 +4,32 @@ import { execFile } from "node:child_process";
 import { userInfo } from "node:os";
 import { promisify } from "node:util";
 
+import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
 const execute = promisify(execFile);
+
+class AccountHomeUnavailable extends Data.TaggedError("AccountHomeUnavailable")<{
+  readonly message: string;
+  readonly cause: {
+    readonly reason:
+      | "account-home-unavailable"
+      | "account-query-config-unavailable"
+      | "account-query-failed"
+      | "account-home-response-invalid";
+    readonly code?: string | number;
+    readonly killed?: boolean;
+    readonly signal?: string | null;
+  };
+}> {}
+
+const invalidResponse = () =>
+  new AccountHomeUnavailable({
+    message: "Operating-system account home response is invalid",
+    cause: { reason: "account-home-response-invalid" },
+  });
 
 /** The account database owns this address; workspace environment overrides do not. */
 export const accountHome = Effect.gen(function* () {
@@ -21,7 +42,8 @@ export const accountHome = Effect.gen(function* () {
     return yield* Effect.try({
       try: () => userInfo().homedir,
       catch: () =>
-        new Error("Operating-system account home is unavailable", {
+        new AccountHomeUnavailable({
+          message: "Operating-system account home is unavailable",
           cause: { reason: "account-home-unavailable" },
         }),
     }).pipe(withWork("axm.native.account-home", { attributes: { "axm.work.executed": 1 } }));
@@ -43,7 +65,8 @@ export const accountHome = Effect.gen(function* () {
     .pipe(
       Effect.mapError(
         () =>
-          new Error("Operating-system account home query configuration is unavailable", {
+          new AccountHomeUnavailable({
+            message: "Operating-system account home query configuration is unavailable",
             cause: { reason: "account-query-config-unavailable" },
           }),
       ),
@@ -69,7 +92,8 @@ export const accountHome = Effect.gen(function* () {
       const killed = "killed" in failure ? failure.killed : undefined;
       const signal = "signal" in failure ? failure.signal : undefined;
       // execFile errors also contain command/output; retain only bounded process facts.
-      return new Error("Operating-system account home lookup failed", {
+      return new AccountHomeUnavailable({
+        message: "Operating-system account home lookup failed",
         cause: {
           reason: "account-query-failed",
           ...((typeof code === "number" && Number.isSafeInteger(code)) ||
@@ -86,16 +110,9 @@ export const accountHome = Effect.gen(function* () {
   }).pipe(Effect.withSpan("axm.process.account-home", { attributes: { "axm.work.executed": 1 } }));
   const home = yield* Effect.try({
     try: (): unknown => JSON.parse(stdout),
-    catch: () =>
-      new Error("Operating-system account home response is invalid", {
-        cause: { reason: "account-home-response-invalid" },
-      }),
+    catch: invalidResponse,
   });
   if (typeof home !== "string" || !path.isAbsolute(home) || home.includes("\u0000"))
-    return yield* Effect.fail(
-      new Error("Operating-system account home response is invalid", {
-        cause: { reason: "account-home-response-invalid" },
-      }),
-    );
+    return yield* invalidResponse();
   return home;
 }).pipe(Effect.scoped);

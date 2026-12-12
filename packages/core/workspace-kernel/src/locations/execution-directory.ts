@@ -3,6 +3,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
 import {
   CanonicalNativePath,
   NativeResolutionRoot,
@@ -71,7 +72,11 @@ export const selectExistingWorkspaceRoot = (selected: string) =>
         ),
       );
     if (info.type !== "Directory")
-      return yield* Effect.fail(new Error("The selected path is not a directory."));
+      return yield* PlatformError.badArgument({
+        module: "FileSystem",
+        method: "selectExistingWorkspaceRoot",
+        description: "The selected path is not a directory.",
+      });
     const selection: ExecutionDirectory = {
       root,
       fs,

@@ -63,8 +63,8 @@ interface RecordedFileSystemCall {
 export interface FileSystemRecording {
   /** Calls in completion order, optionally narrowed to a method and a path in either operand. */
   readonly calls: (filter?: {
-    readonly path?: string;
-    readonly method?: RecordedFileSystemMethod;
+    readonly path?: string | undefined;
+    readonly method?: RecordedFileSystemMethod | undefined;
   }) => ReadonlyArray<RecordedFileSystemCall>;
   /** Call counts by method for calls naming `path` in either operand. */
   readonly counts: (path: string) => Readonly<Partial<Record<RecordedFileSystemMethod, number>>>;
@@ -113,6 +113,19 @@ const names = (entry: RecordedFileSystemCall, path: string) =>
  * `FileSystem.make`, so each derived call is recorded through exactly the
  * primitives it performs. A `watch` stream records one entry when it ends.
  * Results and errors of `base` pass through unchanged.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect";
+ * import { makeRecordingFileSystem, makeMemoryFileSystem } from "@agentxm/test-support";
+ * const { fileSystem, recording } = makeRecordingFileSystem(makeMemoryFileSystem().fileSystem);
+ * Effect.gen(function* () {
+ *   yield* fileSystem.writeFileString("/tmp/a", "text");
+ *   recording.writes("/tmp/a"); // 1
+ *   recording.calls({ path: "/tmp/a" });
+ *   recording.reset();
+ * });
+ * ```
  */
 export const makeRecordingFileSystem = (
   base: FileSystem.FileSystem,
@@ -256,7 +269,24 @@ export const makeRecordingFileSystem = (
   };
 };
 
-/** Provide a recording `FileSystem` over `base`, with its `FileSystemRecorder` handle. */
+/**
+ * Provide a recording `FileSystem` over `base`, with its `FileSystemRecorder` handle.
+ * Construction preserves the base layer's errors and service requirements.
+ *
+ * @example
+ * ```ts
+ * import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+ * import * as Effect from "effect/Effect";
+ * import * as FileSystem from "effect/FileSystem";
+ * import { layerRecordingFileSystem, FileSystemRecorder } from "@agentxm/test-support";
+ * Effect.gen(function* () {
+ *   const fs = yield* FileSystem.FileSystem;
+ *   const record = yield* FileSystemRecorder;
+ *   yield* fs.readDirectory(".");
+ *   return record.counts(".");
+ * }).pipe(Effect.provide(layerRecordingFileSystem(NodeFileSystem.layer)));
+ * ```
+ */
 export const layerRecordingFileSystem = <E, R>(
   base: Layer.Layer<FileSystem.FileSystem, E, R>,
 ): Layer.Layer<FileSystem.FileSystem | FileSystemRecorder, E, R> =>

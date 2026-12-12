@@ -18,7 +18,6 @@ import * as Path from "effect/Path";
 
 import { describeKeyStep, type KeyStep } from "@agentxm/test-support/key-steps";
 import {
-  definedEntries,
   ptyActionOf,
   ptyIsSupported,
   replayPtyRun,
@@ -69,7 +68,7 @@ export const runUnderTerminal = (options: RunOptions) =>
         // A run is read at its last step; it does not wait for the command to end.
         exitTimeout: options.steps.length === 0 ? 15_000 : 1_500,
         env: {
-          ...definedEntries(parentEnv),
+          ...parentEnv,
           HOME: path.resolve(home),
           AXM_USER_HOME: path.resolve(home),
           CI: "",

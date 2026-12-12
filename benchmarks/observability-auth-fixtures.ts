@@ -17,9 +17,7 @@ export const prepareAuthObservabilityFixtures = Effect.fnUntraced(function* (opt
   readonly invoke: PrepareInvocation;
   readonly copy: (source: WorkspaceTemplate, destination: string) => WorkspaceTemplate;
 }) {
-  const server = yield* Effect.acquireRelease(startDeviceAuthServer("approved"), (server) =>
-    server.close.pipe(Effect.orDie),
-  );
+  const server = yield* startDeviceAuthServer({ initialOutcome: "approved" });
   const anonymous = options.copy(options.base, path.join(options.root, "anonymous"));
   fs.writeFileSync(
     path.join(anonymous.workspace, "axm.json"),

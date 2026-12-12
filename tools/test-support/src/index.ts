@@ -1,4 +1,5 @@
-export { makeMemoryFileSystem, type FileStore } from "./memory-file-system.js";
+export type { FileStore } from "./file-store.js";
+export { makeMemoryFileSystem } from "./memory-file-system.js";
 export { withoutNativeIo } from "./native-io-guard.js";
 export { makeNativeFileStore } from "./native-file-store.js";
 export { snapshotTree } from "./tree-snapshot.js";

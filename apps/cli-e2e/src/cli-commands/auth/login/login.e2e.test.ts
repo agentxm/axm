@@ -4,7 +4,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
-import { startDeviceAuthServer } from "@agentxm/test-support/auth-server";
+import { startDeviceAuthServer, type DeviceOutcome } from "@agentxm/test-support/auth-server";
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "@effect/vitest";
 import { createTempDir } from "@agentxm/client-e2e-utils";
@@ -23,11 +23,9 @@ export const executionBinding = {
 } as const;
 
 const invoke = (...args: Parameters<typeof runCli>) => Effect.tryPromise(() => runCli(...args));
-const fixture = (outcome: Parameters<typeof startDeviceAuthServer>[0] = "pending") =>
+const fixture = (outcome: DeviceOutcome = "pending") =>
   Effect.gen(function* () {
-    const auth = yield* Effect.acquireRelease(startDeviceAuthServer(outcome), (server) =>
-      server.close.pipe(Effect.orDie),
-    );
+    const auth = yield* startDeviceAuthServer({ initialOutcome: outcome });
     const home = yield* Effect.acquireRelease(Effect.sync(createTempDir), (directory) =>
       Effect.sync(directory.cleanup),
     );

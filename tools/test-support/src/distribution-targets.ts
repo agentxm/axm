@@ -53,7 +53,7 @@ const resolveHostBinaryName = (): string => {
  * just produced, and `cli-e2e:binary-smoke-artifact` tests an externally
  * identified artifact named by `AXM_BINARY_PATH`.
  */
-const resolveBinarySubject = (env: NodeJS.ProcessEnv): "artifact" | "compiled" => {
+const resolveBinarySubject = (env: Readonly<NodeJS.ProcessEnv>): "artifact" | "compiled" => {
   const declaredSubject = env["AXM_BINARY_SOURCE"];
 
   if (declaredSubject === undefined || declaredSubject.length === 0) {
@@ -78,8 +78,15 @@ const resolveBinarySubject = (env: NodeJS.ProcessEnv): "artifact" | "compiled" =
  * path is derived from the `cli:compile-host` output directory and `AXM_BINARY_PATH`
  * is ignored, because that target is cached and an ambient environment variable
  * is not part of its cache key.
+ * Throws for an unknown source or an unsupported compilation host.
+ *
+ * @example
+ * ```ts
+ * import { resolveBinaryPath } from "@agentxm/test-support/distribution-targets";
+ * resolveBinaryPath({ AXM_BINARY_SOURCE: "artifact", AXM_BINARY_PATH: "/tmp/axm" });
+ * ```
  */
-export const resolveBinaryPath = (env: NodeJS.ProcessEnv): string => {
+export const resolveBinaryPath = (env: Readonly<NodeJS.ProcessEnv>): string => {
   if (resolveBinarySubject(env) === "compiled") {
     return resolveHostBinaryPath();
   }
@@ -95,11 +102,31 @@ export const resolveBinaryPath = (env: NodeJS.ProcessEnv): string => {
   return identifiedArtifact;
 };
 
-/** Host binary staged by `cli:compile-host` for host lifecycle and smoke checks. */
+/**
+ * Host binary staged by `cli:compile-host` for host lifecycle and smoke checks.
+ * Throws for an unsupported host platform or architecture. No file existence check is
+ * performed.
+ *
+ * @example
+ * ```ts
+ * import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
+ * const binary = resolveHostBinaryPath();
+ * ```
+ */
 export const resolveHostBinaryPath = (): string =>
   path.join(hostBinaryDir, resolveHostBinaryName());
 
-export const resolveInstallMode = (env: NodeJS.ProcessEnv): InstallTestMode => {
+/**
+ * Select the installer shell. Missing or unknown modes use PowerShell on Windows and Bash on
+ * other platforms.
+ *
+ * @example
+ * ```ts
+ * import { resolveInstallMode } from "@agentxm/test-support/distribution-targets";
+ * resolveInstallMode({ AXM_INSTALL_TEST_MODE: "cmd" }); // "cmd"
+ * ```
+ */
+export const resolveInstallMode = (env: Readonly<NodeJS.ProcessEnv>): InstallTestMode => {
   const explicitMode = env["AXM_INSTALL_TEST_MODE"];
 
   if (explicitMode === "bash" || explicitMode === "powershell" || explicitMode === "cmd") {

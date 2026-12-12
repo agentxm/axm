@@ -2,9 +2,18 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
-import { makeRecordingFileSystem } from "./index.js";
+import { expectTypeOf } from "vitest";
+
+import {
+  FileSystemRecorder,
+  layerRecordingFileSystem,
+  makeMemoryFileSystem,
+  makeRecordingFileSystem,
+  withoutNativeIo,
+} from "./index.js";
 
 // The case runs against the host filesystem in a scoped temporary directory,
 // because the claims concern what the wrapped primitives physically perform.
@@ -43,4 +52,23 @@ describe("recording filesystem", () => {
       expect(recording.contentReads(missing)).toBe(1);
     }),
   );
+});
+
+it.effect("observes the actual filesystem service supplied to a guarded program", () => {
+  const { files, fileSystem } = makeMemoryFileSystem();
+  files.writeFile("/tmp/request", "read once");
+  const layer = layerRecordingFileSystem(Layer.succeed(FileSystem.FileSystem, fileSystem));
+  expectTypeOf(layer).toEqualTypeOf<Layer.Layer<FileSystem.FileSystem | FileSystemRecorder>>();
+
+  const program = Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const recording = yield* FileSystemRecorder;
+    expect(yield* fs.readFileString("/tmp/request")).toBe("read once");
+    expect(recording.contentReads("/tmp/request")).toBe(1);
+    recording.reset();
+    expect(recording.calls({ method: "readFile", path: undefined })).toEqual([]);
+  });
+  const guarded = withoutNativeIo(program);
+  expectTypeOf(guarded).toEqualTypeOf<typeof program>();
+  return guarded.pipe(Effect.provide(layer));
 });

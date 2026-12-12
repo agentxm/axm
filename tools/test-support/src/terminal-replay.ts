@@ -9,23 +9,34 @@
 import { Terminal } from "@xterm/headless";
 import * as Effect from "effect/Effect";
 
-export interface TerminalReplayOptions {
-  readonly columns?: number;
-  readonly rows?: number;
+/**
+ * A scoped terminal of the given size that is disposed when its scope closes.
+ * Use positive columns and rows. Emulator construction errors surface as defects.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect";
+ * import { makeTerminalReplay, replayBytes } from "@agentxm/test-support/terminal-replay";
+ * Effect.scoped(Effect.gen(function* () {
+ *   const screen = yield* makeTerminalReplay({ convertEol: true });
+ *   yield* replayBytes(screen, "Ready\n");
+ * }));
+ * ```
+ */
+export const makeTerminalReplay = ({
+  columns = 80,
+  rows = 24,
+  convertEol,
+}: {
+  readonly columns?: number | undefined;
+  readonly rows?: number | undefined;
   /**
    * Whether a bare line feed also returns the carriage. In-memory stream
    * doubles bypass the pseudo-terminal's ONLCR translation and need it; bytes
    * captured from a real pseudo-terminal already carry that translation.
    */
   readonly convertEol: boolean;
-}
-
-/** A scoped terminal of the given size that is disposed when its scope closes. */
-export const makeTerminalReplay = ({
-  columns = 80,
-  rows = 24,
-  convertEol,
-}: TerminalReplayOptions) =>
+}) =>
   Effect.acquireRelease(
     Effect.sync(
       () =>
@@ -40,16 +51,57 @@ export const makeTerminalReplay = ({
     (terminal) => Effect.sync(() => terminal.dispose()),
   );
 
-/** Interpret bytes, completing once the terminal has parsed all of them. */
+/**
+ * Interpret bytes, completing once the terminal has parsed all of them.
+ * Keep the terminal scope open until the write completes. Emulator errors surface as defects.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect";
+ * import { replayBytes, makeTerminalReplay } from "@agentxm/test-support/terminal-replay";
+ * Effect.scoped(Effect.gen(function* () {
+ *   const screen = yield* makeTerminalReplay({ convertEol: true });
+ *   yield* replayBytes(screen, "Ready\n");
+ * }));
+ * ```
+ */
 export const replayBytes = (terminal: Terminal, bytes: string) =>
   Effect.callback<void>((resume) => {
     terminal.write(bytes, () => resume(Effect.void));
   });
 
+/**
+ * Change the dimensions for subsequent writes to a live terminal. Use positive columns and
+ * rows. Emulator errors surface as defects.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect";
+ * import { resizeTerminal, makeTerminalReplay } from "@agentxm/test-support/terminal-replay";
+ * Effect.scoped(Effect.gen(function* () {
+ *   const screen = yield* makeTerminalReplay({ convertEol: true });
+ *   yield* resizeTerminal(screen, 100, 30);
+ * }));
+ * ```
+ */
 export const resizeTerminal = (terminal: Terminal, columns: number, rows: number) =>
   Effect.sync(() => terminal.resize(columns, rows));
 
-/** Logical lines that survive terminal-owned wrapping and scrollback, without trailing blank space. */
+/**
+ * Logical lines that survive terminal-owned wrapping and scrollback, without trailing blank space.
+ * Read a live terminal after any pending writes have completed.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect";
+ * import { terminalTranscript, makeTerminalReplay, replayBytes } from "@agentxm/test-support/terminal-replay";
+ * Effect.scoped(Effect.gen(function* () {
+ *   const screen = yield* makeTerminalReplay({ convertEol: true });
+ *   yield* replayBytes(screen, "Ready\n");
+ *   return terminalTranscript(screen); // "Ready"
+ * }));
+ * ```
+ */
 export const terminalTranscript = (terminal: Terminal): string => {
   const buffer = terminal.buffer.active;
   const lines: Array<string> = [];

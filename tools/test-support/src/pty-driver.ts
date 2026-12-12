@@ -12,8 +12,8 @@
  * reports the state the subject left behind rather than the state it ran in.
  */
 
-import type { PtyActionOutcome, PtyDriverResult } from "./pty.js";
-import { decodePtyDriverRequest, visibleText } from "./pty.js";
+import type { PtyActionOutcome, PtyDriverResult } from "./pty-protocol.js";
+import { decodePtyDriverRequest, visibleText } from "./pty-protocol.js";
 
 /** How long output must stop changing before a repaint counts as settled. */
 const QUIET_MS = 150;

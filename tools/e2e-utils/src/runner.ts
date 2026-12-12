@@ -5,7 +5,24 @@ import { fileURLToPath } from "node:url";
 import { execa } from "execa";
 
 import { withoutLocalGitEnvironment } from "./git-environment.js";
-import type { CliResult, RunCliOptions } from "./types.js";
+
+export interface CliResult {
+  readonly exitCode: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+export interface RunCliOptions {
+  readonly cwd?: string | undefined;
+  /** Undefined removes an inherited variable from the child environment. */
+  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+  /** Subprocess budget in milliseconds. Defaults to ten minutes. */
+  readonly timeout?: number | undefined;
+  /** Keep output exactly as written, including its final newline. */
+  readonly exactOutput?: boolean | undefined;
+  /** Close the read end of stdout at spawn, so the process's first stdout write fails. */
+  readonly closedStdout?: boolean | undefined;
+}
 
 // E2E commands run concurrently and can exceed two minutes under load even
 // when the command is healthy. Keep the subprocess budget aligned with the
@@ -18,10 +35,21 @@ const resolveArtifactPath = (artifactPath: string | URL): string =>
     ? fileURLToPath(artifactPath)
     : path.resolve(process.cwd(), artifactPath);
 
+/**
+ * Run a command in the isolated E2E environment. Git must be available when importing the
+ * runner. Setup errors may reject. Nonzero exits are returned with both output channels. An
+ * absent exit code maps to 1.
+ *
+ * @example
+ * ```ts
+ * import { runCommand } from "@agentxm/client-e2e-utils";
+ * const { exitCode, stdout } = await runCommand(process.execPath, ["--version"]);
+ * ```
+ */
 export const runCommand = async (
   command: string,
   args: ReadonlyArray<string>,
-  options: RunCliOptions,
+  options: RunCliOptions = {},
 ): Promise<CliResult> => {
   const {
     cwd = process.cwd(),
@@ -65,6 +93,18 @@ export const runCommand = async (
   };
 };
 
+/**
+ * Bind a built CLI script to the parent toolchain's Bun runtime. Each invocation rejects
+ * missing scripts or failed runtime discovery. Child failures are reported through the
+ * command result.
+ *
+ * @example
+ * ```ts
+ * import { createCliRunner } from "@agentxm/client-e2e-utils";
+ * const run = createCliRunner("./apps/cli/dist/src/main.js");
+ * await run(["--help"]);
+ * ```
+ */
 export const createCliRunner = (artifactPath: string | URL) => {
   // Resolve the real runtime before a test replaces HOME, PATH or cwd. A
   // version-manager shim belongs to the parent toolchain, not to the isolated
@@ -106,6 +146,18 @@ export const createCliRunner = (artifactPath: string | URL) => {
   };
 };
 
+/**
+ * Bind a compiled executable to the E2E runner. Pass a path or file URL. Each invocation
+ * rejects a missing artifact and returns the exit status and captured channels for a
+ * completed process.
+ *
+ * @example
+ * ```ts
+ * import { createBinaryRunner } from "@agentxm/client-e2e-utils";
+ * const run = createBinaryRunner(process.execPath);
+ * await run(["--version"], { exactOutput: true });
+ * ```
+ */
 export const createBinaryRunner =
   (artifactPath: string | URL) =>
   async (args: ReadonlyArray<string>, options: RunCliOptions = {}): Promise<CliResult> => {

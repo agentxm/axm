@@ -7,7 +7,6 @@
  */
 
 import {
-  definedEntries,
   runUnderPty,
   type PtyRunOptions,
   type PtyRunResult,
@@ -33,7 +32,7 @@ export const runCliUnderPty = (
   return runUnderPty(cliArtifact, args, {
     ...rest,
     env: {
-      ...definedEntries(parentEnv),
+      ...parentEnv,
       HOME: home,
       AXM_USER_HOME: home,
       // A prompt opens only when the invocation is interactive; the PTY

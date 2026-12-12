@@ -68,9 +68,7 @@ describe.skipIf(process.platform !== "darwin")("compiled macOS credential storag
           yield* checkedSecurity(["set-keychain-settings", "-lut", "120", keychain]);
           yield* checkedSecurity(["default-keychain", "-d", "user", "-s", keychain]);
           yield* checkedSecurity(["list-keychains", "-d", "user", "-s", keychain]);
-          const auth = yield* Effect.acquireRelease(startDeviceAuthServer("approved"), (server) =>
-            server.close.pipe(Effect.orDie),
-          );
+          const auth = yield* startDeviceAuthServer({ initialOutcome: "approved" });
           const signature = yield* Effect.tryPromise(() =>
             runCommand(
               "/usr/bin/codesign",

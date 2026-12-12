@@ -1,9 +1,14 @@
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
-import { createCliRunner } from "./runner.js";
+import {
+  createBinaryRunner,
+  createCliRunner,
+  createTempDir,
+  runCommand,
+  type CliResult,
+} from "./index.js";
 
 describe("CLI runtime isolation", () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -12,7 +17,7 @@ describe("CLI runtime isolation", () => {
   it.skipIf(process.platform === "win32")(
     "resolves the parent runtime before isolating HOME and preserves both child channels",
     async () => {
-      const root = fs.mkdtempSync(path.join(os.tmpdir(), "axm-runtime-isolation-"));
+      const { path: root, cleanup } = createTempDir("axm-runtime-isolation-");
       try {
         const bin = path.join(root, "bin");
         const parentHome = path.join(root, "parent-home");
@@ -72,8 +77,31 @@ process.exitCode = 7;
         expect(result.stdout).toBe(JSON.stringify({ home: isolatedHome, args: ["--json"] }));
         expect(result.stderr).toBe(JSON.stringify({ diagnostic: "actual child stderr" }));
       } finally {
-        fs.rmSync(root, { recursive: true, force: true });
+        cleanup();
       }
     },
   );
+});
+
+it("keeps exact output on request and drops repository-local Git settings", async () => {
+  const args = [
+    "--eval",
+    'console.log(process.env.GIT_DIR ?? "clean"); console.error("warning"); process.exitCode = 2;',
+  ] as const;
+  vi.stubEnv("GIT_DIR", "parent-repo");
+  try {
+    const result = await createBinaryRunner(process.execPath)(args, {
+      timeout: undefined,
+      exactOutput: true,
+    });
+    expectTypeOf(result).toEqualTypeOf<CliResult>();
+    expect(result).toEqual({ exitCode: 2, stdout: "clean\n", stderr: "warning\n" });
+    expect(await runCommand(process.execPath, args)).toEqual({
+      exitCode: 2,
+      stdout: "clean",
+      stderr: "warning",
+    });
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

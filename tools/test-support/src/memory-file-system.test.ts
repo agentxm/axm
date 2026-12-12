@@ -3,8 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
-import { makeMemoryFileSystem } from "./memory-file-system.js";
-import { makeNativeFileStore } from "./native-file-store.js";
+import { makeMemoryFileSystem, makeNativeFileStore } from "./index.js";
 
 for (const mode of ["disk", "memory"] as const) {
   describe(`filesystem contract (${mode})`, () => {

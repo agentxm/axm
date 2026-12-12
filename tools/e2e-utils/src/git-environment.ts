@@ -21,6 +21,17 @@ for (const key of ["GIT_EXEC_PATH", "GIT_CEILING_DIRECTORIES", "GIT_INTERNAL_SUP
   localGitVariables.add(key);
 }
 
+/**
+ * Copy defined variables for an independent Git repository, dropping local Git and command
+ * configuration. Importing the harness calls Git to discover its local variables and throws
+ * if that query fails.
+ *
+ * @example
+ * ```ts
+ * import { withoutLocalGitEnvironment } from "@agentxm/client-e2e-utils";
+ * withoutLocalGitEnvironment({ HOME: "/tmp", GIT_DIR: "/tmp/.git" }); // { HOME: "/tmp" }
+ * ```
+ */
 export const withoutLocalGitEnvironment = (
   environment: Readonly<Record<string, string | undefined>>,
 ): Record<string, string> =>

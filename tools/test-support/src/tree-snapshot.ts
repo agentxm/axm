@@ -1,11 +1,23 @@
 import * as path from "node:path";
 
-import type { FileStore } from "./memory-file-system.js";
+import type { FileStore } from "./file-store.js";
 import { makeNativeFileStore } from "./native-file-store.js";
 
 const encode = (bytes: Uint8Array): string => Buffer.from(bytes).toString("base64");
 
-/** Exact content of a directory tree, including empty directories and links. */
+/**
+ * Exact content of a directory tree, including empty directories and links.
+ * A missing or non-directory root yields an empty record. Other read errors throw. Defaults
+ * to the native filesystem.
+ *
+ * @example
+ * ```ts
+ * import { snapshotTree, makeMemoryFileSystem } from "@agentxm/test-support";
+ * const { files } = makeMemoryFileSystem();
+ * files.writeFile("/tmp/a", "A");
+ * snapshotTree("/tmp", files); // { a: "file:QQ==" }
+ * ```
+ */
 export const snapshotTree = (
   root: string,
   files: FileStore = makeNativeFileStore(),

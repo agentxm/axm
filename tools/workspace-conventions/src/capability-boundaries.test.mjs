@@ -6,7 +6,7 @@ import { after, before, test } from "node:test";
 import { ESLint } from "eslint";
 import tseslint from "typescript-eslint";
 
-import { capabilityBoundaries } from "./capability-boundaries.mjs";
+import { capabilityBoundaries, capabilityFileRules } from "./capability-boundaries.mjs";
 
 const sourceFiles = "{ts,tsx,mts,cts,js,jsx,mjs,cjs}";
 
@@ -24,6 +24,17 @@ const elements = [
   capability("backstage", "packages/*/shop/src/pricing"),
   capability("backstage", "packages/*/primitives/src/ids"),
 ];
+
+test("classifies tests before custom public entries and entries before role folders", () => {
+  const entry = { pattern: "packages/core/shop/src/pricing/domain/index.ts", category: "domain-api" };
+  const rules = capabilityFileRules(elements, [entry]);
+  assert.deepEqual(rules.slice(0, 3).map(({ category }) => category), [
+    "test",
+    "domain-api",
+    "domain",
+  ]);
+  assert.deepEqual(rules[1], entry);
+});
 
 const paths = {
   cartPolicy: "packages/core/shop/src/cart/domain/select.ts",

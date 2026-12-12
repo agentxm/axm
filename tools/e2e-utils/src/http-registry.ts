@@ -85,6 +85,7 @@ export interface HttpRegistry {
   readonly denyContent: (pluralAndName: string) => void;
   /** Make the next matching index read return a retryable response. */
   readonly failNextIndex: (pluralAndName: string) => void;
+  /** Clone a stored version. A missing source or unusable archive or manifest throws. */
   readonly copyVersion: (
     owner: string,
     plural: string,
@@ -92,41 +93,43 @@ export interface HttpRegistry {
     sourceVersion: string,
     targetVersion: string,
   ) => void;
+  /** Mark an existing version as yanked. Unknown versions are ignored. */
   readonly yank: (owner: string, plural: string, name: string, version: string) => void;
+  /** Terminate hung requests and stop listening. Rejects if shutdown fails. */
   readonly close: () => Promise<void>;
 }
 
 export interface HttpRegistryOptions {
   /** Hold a selected index response to observe independent resolution requests. */
-  readonly beforeIndexResponse?: (pluralAndName: string) => Promise<void> | void;
+  readonly beforeIndexResponse?: ((pluralAndName: string) => Promise<void> | void) | undefined;
   /** Test-only delay used to make an unordered pack upload fail deterministically. */
-  readonly publishDelayMsByPlural?: Readonly<Record<string, number>>;
+  readonly publishDelayMsByPlural?: Readonly<Record<string, number>> | undefined;
   /** Fail the first upload for each plural/name key, then allow recovery. */
-  readonly failPublishOnce?: ReadonlyArray<string>;
+  readonly failPublishOnce?: ReadonlyArray<string> | undefined;
   /** Reject every matching upload as invalid without creating a version. */
-  readonly rejectPublish?: ReadonlyArray<string>;
+  readonly rejectPublish?: ReadonlyArray<string> | undefined;
   /**
    * Store the first upload for each plural/name key and never respond — the
    * commit-before-response ambiguity a client cannot distinguish from a lost
    * request.
    */
-  readonly commitThenHangPublishOnce?: ReadonlyArray<string>;
+  readonly commitThenHangPublishOnce?: ReadonlyArray<string> | undefined;
   /** Commit then close the socket before headers, forcing ambiguous-dispatch readback. */
-  readonly commitThenDisconnectPublishOnce?: ReadonlyArray<string>;
+  readonly commitThenDisconnectPublishOnce?: ReadonlyArray<string> | undefined;
   /**
    * Accept the archive download for each `plural/name` key and never answer
    * it — the point at which one closure has settled and the next is in flight,
    * so an interruption lands mid-apply rather than mid-planning.
    */
-  readonly hangArchive?: ReadonlyArray<string>;
+  readonly hangArchive?: ReadonlyArray<string> | undefined;
   /** Reject a pack until every dependency named by its archive exists. */
-  readonly enforcePackDependencies?: boolean;
+  readonly enforcePackDependencies?: boolean | undefined;
   /** Observe an authorized archive request before its response is sent. */
-  readonly onArchiveRequest?: (pluralAndName: string) => void;
+  readonly onArchiveRequest?: ((pluralAndName: string) => void) | undefined;
   /** Return a deliberately unusable publish-preview contract or HTTP failure. */
-  readonly publishPreviewMode?: "unavailable" | "incomplete" | "missing" | "service-unavailable";
+  readonly publishPreviewMode?: "unavailable" | "incomplete" | "missing" | "service-unavailable" | undefined;
   /** Map bearer tokens to the owner whose private extensions they may read. */
-  readonly tokenOwners?: Readonly<Record<string, string>>;
+  readonly tokenOwners?: Readonly<Record<string, string>> | undefined;
   /**
    * Serve one signed-in session whose refresh tokens rotate with reuse
    * detection: a refresh token is good once, and presenting a spent one ends
@@ -137,7 +140,7 @@ export interface HttpRegistryOptions {
     readonly refreshToken: string;
     /** Hold each grant open this long, so concurrent invocations overlap it. */
     readonly grantDelayMs: number;
-  };
+  } | undefined;
   /**
    * Accept one CI identity token in an RFC 8693 token exchange whose audience
    * is this Registry, and issue `accessToken` as a workload token acting for
@@ -149,8 +152,8 @@ export interface HttpRegistryOptions {
     readonly subjectToken: string;
     readonly accessToken: string;
     readonly publisherName: string;
-    readonly refuse?: boolean;
-  };
+    readonly refuse?: boolean | undefined;
+  } | undefined;
 }
 
 const TOKEN_EXCHANGE_GRANT = "urn:ietf:params:oauth:grant-type:token-exchange";
@@ -370,6 +373,20 @@ const packDependencyConstraints = (archive: Buffer): Readonly<Record<string, unk
 /**
  * Starts a registry on an ephemeral loopback port. Extensions are keyed by
  * owner/plural/name and held in memory for the lifetime of the server.
+ * Requires IPv6 loopback. Listen or address discovery failures reject. Close the registry
+ * after the test, including when assertions fail.
+ *
+ * @example
+ * ```ts
+ * import { startHttpRegistry } from "@agentxm/client-e2e-utils/http-registry";
+ * const registry = await startHttpRegistry();
+ * try {
+ *   registry.failNextIndex("skills/example");
+ *   await fetch(registry.url + "/v1/extensions/@test/skills/example");
+ * } finally {
+ *   await registry.close();
+ * }
+ * ```
  */
 export const startHttpRegistry = async (
   options: HttpRegistryOptions = {},

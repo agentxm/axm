@@ -57,7 +57,7 @@ export const Keys = {
   escape: terminalKey(ESCAPE, "escape"),
   /** Ctrl-C. Raw mode suppresses SIGINT, so this arrives as a byte. */
   interrupt: controlKey("c"),
-} satisfies Readonly<Record<string, TerminalKey>>;
+} as const satisfies Readonly<Record<string, TerminalKey>>;
 
 /** The key a step names, by every name a step may use for it. */
 const stepKeys: Readonly<Record<string, TerminalKey>> = {
@@ -91,7 +91,16 @@ export type KeyStep =
   | { readonly _tag: "Press"; readonly key: TerminalKey; readonly label: string }
   | { readonly _tag: "Resize"; readonly size: TerminalSize };
 
-/** A terminal written as columns by rows, such as `80x24`. */
+/**
+ * A terminal written as columns by rows, such as `80x24`.
+ * Returns None unless both dimensions are positive integers.
+ *
+ * @example
+ * ```ts
+ * import { parseTerminalSize } from "@agentxm/test-support/key-steps";
+ * parseTerminalSize("80x24");
+ * ```
+ */
 export const parseTerminalSize = (text: string): Option.Option<TerminalSize> => {
   const [columns, rows, ...rest] = text.split("x").map(Number);
   return columns === undefined ||
@@ -137,7 +146,16 @@ const parseStep = (step: string): Result.Result<ReadonlyArray<KeyStep>, string> 
   return keyStep(step);
 };
 
-/** The steps a script names, or what is wrong with its first bad step. */
+/**
+ * The steps a script names, or what is wrong with its first bad step.
+ * Each repetition expands in memory. Use bounded scripts for terminal tests.
+ *
+ * @example
+ * ```ts
+ * import { parseKeySteps } from "@agentxm/test-support/key-steps";
+ * parseKeySteps("await:Ready,down*2,enter,size:80x24");
+ * ```
+ */
 export const parseKeySteps = (script: string): Result.Result<ReadonlyArray<KeyStep>, string> => {
   const steps: Array<KeyStep> = [];
   for (const step of script.split(",").filter((part) => part.length > 0)) {
@@ -148,7 +166,15 @@ export const parseKeySteps = (script: string): Result.Result<ReadonlyArray<KeySt
   return Result.succeed(steps);
 };
 
-/** A step as a heading over the frame it produced. */
+/**
+ * A step as a heading over the frame it produced.
+ *
+ * @example
+ * ```ts
+ * import { describeKeyStep } from "@agentxm/test-support/key-steps";
+ * describeKeyStep({ _tag: "Await", text: "Ready" }); // 'await "Ready"'
+ * ```
+ */
 export const describeKeyStep = (step: KeyStep): string => {
   switch (step._tag) {
     case "Await":

@@ -23,9 +23,7 @@ it.live(
         Effect.sync(makeEnvironmentProcessFixture),
         (value) => Effect.sync(value.cleanup),
       );
-      const server = yield* Effect.acquireRelease(startDeviceAuthServer("pending"), (value) =>
-        value.close.pipe(Effect.orDie),
-      );
+      const server = yield* startDeviceAuthServer({ initialOutcome: "pending" });
       yield* Effect.promise(async () => {
         fixture.writeProjectSettings({
           defaultRegistry: "test",
@@ -80,10 +78,7 @@ it.live(
         (value) => Effect.sync(value.cleanup),
       );
       const secondId = "tok_01h455vb4pexka56gq5w2r7cpd";
-      const server = yield* Effect.acquireRelease(
-        startDeviceAuthServer("approved", [secondId]),
-        (value) => value.close.pipe(Effect.orDie),
-      );
+      const server = yield* startDeviceAuthServer({ initialOutcome: "approved", additionalTokens: [secondId] });
       yield* Effect.promise(async () => {
         fixture.writeProjectSettings({
           defaultRegistry: "test",

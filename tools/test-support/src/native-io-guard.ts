@@ -19,7 +19,19 @@ const nativeIoFailure = (attempts: Array<string>, name: string) => () => {
   throw new Error(`Unexpected native I/O in memory world: ${name}`);
 };
 
-/** Detect native filesystem, process, socket, and network escapes after module loading. */
+/**
+ * Detect native filesystem, process, socket, and network escapes after module loading.
+ * Use within Vitest. Attempts to use guarded native APIs throw and fail the final assertion,
+ * even when the program handles the exception. The wrapped effect retains its typed errors
+ * and services.
+ *
+ * @example
+ * ```ts
+ * import { withoutNativeIo, makeMemoryFileSystem } from "@agentxm/test-support";
+ * const memory = makeMemoryFileSystem();
+ * withoutNativeIo(memory.fileSystem.exists("/tmp/config"));
+ * ```
+ */
 export const withoutNativeIo = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.acquireUseRelease(
     Effect.sync(() => {

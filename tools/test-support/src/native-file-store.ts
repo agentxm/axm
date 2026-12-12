@@ -2,8 +2,20 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
-import type { FileStore } from "./memory-file-system.js";
+import type { FileStore } from "./file-store.js";
 
+/**
+ * Access real files during synchronous fixture setup and inspection. I/O failures throw. Use
+ * disposable directories for writes and remove them after each test.
+ *
+ * @example
+ * ```ts
+ * import { makeNativeFileStore } from "@agentxm/test-support";
+ * const files = makeNativeFileStore();
+ * const dir = files.makeTempDirectory("axm-");
+ * files.remove(dir);
+ * ```
+ */
 export const makeNativeFileStore = (): FileStore => ({
   exists: fs.existsSync,
   makeDirectory: (target) => void fs.mkdirSync(target, { recursive: true }),

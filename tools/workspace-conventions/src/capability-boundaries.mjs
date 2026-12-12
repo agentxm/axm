@@ -68,6 +68,14 @@ const asList = (value) => (typeof value === "string" ? [value] : value);
  * `test-support` element), any declared role descriptors, then the domain,
  * application, adapters, and composition folders of each capability element.
  *
+ * Supply plugin-compatible descriptors. Pattern validation happens during linting.
+ *
+ * @example
+ * ```js
+ * import { capabilityFileRules } from "@agentxm/workspace-conventions/capability-boundaries";
+ * capabilityFileRules([{ type: "test-support", pattern: "tools/fixtures" }]);
+ * ```
+ *
  * @param {readonly ElementDescriptor[]} elements
  * @param {readonly FileDescriptor[]} [declaredRoles]
  * @returns {FileDescriptor[]}
@@ -105,6 +113,19 @@ export function capabilityFileRules(elements, declaredRoles = []) {
  *
  * The plugin applies the last matching policy, so the order is shared
  * allowances, `additionalAllows`, invariant denials, then `additionalDenials`.
+ *
+ * Provide an absolute root and install the boundaries plugin and TypeScript resolver.
+ * Invalid plugin settings can fail during ESLint configuration or execution.
+ *
+ * @example
+ * ```js
+ * import { capabilityBoundaries } from "@agentxm/workspace-conventions/capability-boundaries";
+ * capabilityBoundaries({
+ *   rootPath: import.meta.dirname,
+ *   elements: [{ type: "backstage", pattern: "packages/generic/ids/src" }],
+ *   files: ["packages/generic/ids/src/*.ts"],
+ * });
+ * ```
  *
  * @param {CapabilityBoundariesOptions} options
  * @returns {import("eslint").Linter.Config[]}

@@ -4,7 +4,7 @@ import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-type DeviceOutcome = "approved" | "denied" | "expired" | "pending";
+export type DeviceOutcome = "approved" | "denied" | "expired" | "pending";
 
 export class DeviceAuthServerError extends Data.TaggedError("DeviceAuthServerError")<{
   readonly operation: "listen" | "close";
@@ -50,10 +50,32 @@ const seededToken = Schema.decodeUnknownSync(FixtureToken)({
   lastUsedAt: null,
 });
 
-export const startDeviceAuthServer = (
-  initialOutcome: DeviceOutcome = "pending",
-  additionalTokens: ReadonlyArray<string> = [],
-) =>
+/**
+ * Start a loopback device authorization fixture in the current scope. Listening failures
+ * yield DeviceAuthServerError. The scope closes the server automatically and treats close
+ * failures as defects.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect";
+ * import { startDeviceAuthServer } from "@agentxm/test-support/auth-server";
+ * Effect.scoped(Effect.gen(function* () {
+ *   const server = yield* startDeviceAuthServer({ initialOutcome: "pending" });
+ *   server.setOutcome("approved");
+ *   const state = server.snapshot();
+ *   yield* server.reset;
+ *   return state;
+ * }));
+ * ```
+ */
+export const startDeviceAuthServer = ({
+  initialOutcome = "pending",
+  additionalTokens = [],
+}: {
+  readonly initialOutcome?: DeviceOutcome | undefined;
+  /** Extra token IDs present at startup and after each reset. */
+  readonly additionalTokens?: ReadonlyArray<string> | undefined;
+} = {}) =>
   Effect.gen(function* () {
     let outcome = initialOutcome;
     const initialTokens = [seededToken, ...additionalTokens.map((id) => ({ ...seededToken, id }))];
@@ -183,7 +205,8 @@ export const startDeviceAuthServer = (
         sendJson(404, { error: "not_found" });
       });
     });
-    yield* Effect.callback<void, DeviceAuthServerError>((resume) => {
+    yield* Effect.acquireRelease(
+      Effect.callback<void, DeviceAuthServerError>((resume) => {
       const onError = (cause: Error) =>
         resume(Effect.fail(new DeviceAuthServerError({ operation: "listen", cause })));
       server.once("error", onError);
@@ -191,11 +214,20 @@ export const startDeviceAuthServer = (
         server.off("error", onError);
         resume(Effect.void);
       });
-      return Effect.sync(() => {
-        server.off("error", onError);
-        if (!server.listening) server.close();
-      });
-    });
+    }),
+      // Only this finalizer can close the listener. A missing listener here
+      // violates ownership of the successfully acquired server.
+      () => Effect.callback<void>((resume) => {
+        server.close((cause) =>
+          resume(
+            cause
+              ? Effect.die(new DeviceAuthServerError({ operation: "close", cause }))
+              : Effect.void,
+          ),
+        );
+        server.closeIdleConnections();
+      }),
+    );
     const address = server.address();
     if (address === null || typeof address === "string")
       return yield* new DeviceAuthServerError({
@@ -205,25 +237,19 @@ export const startDeviceAuthServer = (
     return {
       url: `http://127.0.0.1:${address.port}`,
       seededTokenId,
+      /** Change how subsequent polls resolve. */
       setOutcome: (next: DeviceOutcome) => {
         outcome = next;
       },
+      /** Requests handled since startup or reset, in order. */
       requests: (): ReadonlyArray<DeviceAuthRequest> => requests.map((request) => ({ ...request })),
+      /** Read the current poll outcome and token set. */
       snapshot: () => ({ outcome, tokens: tokens.map((token) => ({ ...token })) }),
+      /** Restore seeded state and clear the request log between runs. */
       reset: Effect.sync(() => {
         outcome = initialOutcome;
         tokens = [...initialTokens];
         requests.length = 0;
-      }),
-      close: Effect.callback<void, DeviceAuthServerError>((resume) => {
-        server.close((cause) =>
-          resume(
-            cause
-              ? Effect.fail(new DeviceAuthServerError({ operation: "close", cause }))
-              : Effect.void,
-          ),
-        );
-        server.closeIdleConnections();
       }),
     };
   });

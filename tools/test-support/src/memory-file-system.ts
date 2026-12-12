@@ -5,30 +5,14 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
 
+import type { FileStore } from "./file-store.js";
+
 interface MemoryFileSystemCall {
   readonly method: string;
   readonly path: string;
 }
 
-type MemoryFileType = "directory" | "file" | "symlink";
-
-export interface FileStore {
-  readonly exists: (target: string) => boolean;
-  readonly makeDirectory: (target: string) => void;
-  readonly makeTempDirectory: (prefix: string) => string;
-  readonly readDirectory: (
-    target: string,
-  ) => ReadonlyArray<{ readonly name: string; readonly type: MemoryFileType }>;
-  readonly readFile: (target: string) => Uint8Array;
-  readonly readFileString: (target: string) => string;
-  readonly readLink: (target: string) => string;
-  readonly realPath: (target: string) => string;
-  readonly remove: (target: string) => void;
-  readonly type: (target: string) => MemoryFileType | undefined;
-  readonly writeFile: (target: string, content: string | Uint8Array) => void;
-}
-
-export interface MemoryFileSystem {
+interface MemoryFileSystem {
   readonly calls: ReadonlyArray<MemoryFileSystemCall>;
   readonly failures: ReadonlyArray<string>;
   readonly fileSystem: FileSystem.FileSystem;
@@ -44,7 +28,20 @@ const errorTag = (cause: unknown): PlatformError.SystemErrorTag => {
   return "Unknown";
 };
 
-/** A byte-backed Effect filesystem with no host fallback. */
+/**
+ * A byte-backed Effect filesystem with no host fallback.
+ * Use files for synchronous fixture setup and fileSystem for the program under test. Fixture
+ * I/O errors throw. Effect operations report platform errors. Watching files is unsupported
+ * and throws.
+ *
+ * @example
+ * ```ts
+ * import { makeMemoryFileSystem } from "@agentxm/test-support";
+ * const { files, fileSystem } = makeMemoryFileSystem();
+ * files.writeFile("/tmp/a", "hello");
+ * fileSystem.readFileString("/tmp/a");
+ * ```
+ */
 export const makeMemoryFileSystem = (): MemoryFileSystem => {
   const volume = new Volume();
   let sequence = 0;

@@ -3,6 +3,21 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
+/**
+ * Write a thirty-package inventory workspace into a disposable directory. Requires FileSystem
+ * and Path. Existing fixture files are replaced and filesystem failures propagate.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect";
+ * import * as FileSystem from "effect/FileSystem";
+ * import { prepareInventoryFixture } from "@agentxm/test-support/inventory-fixture";
+ * Effect.scoped(Effect.gen(function* () {
+ *   const fs = yield* FileSystem.FileSystem;
+ *   yield* prepareInventoryFixture(yield* fs.makeTempDirectoryScoped());
+ * }));
+ * ```
+ */
 export const prepareInventoryFixture = Effect.fnUntraced(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;

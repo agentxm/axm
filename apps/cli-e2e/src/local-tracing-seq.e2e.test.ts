@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
-import { startDeviceAuthServer } from "@agentxm/test-support/auth-server";
+import { startDeviceAuthServer, type DeviceOutcome } from "@agentxm/test-support/auth-server";
 import { defineExecutionBinding } from "@agentxm/specification-metadata";
 import { resolveHostBinaryPath } from "@agentxm/test-support/distribution-targets";
 import {
@@ -107,11 +107,9 @@ const configure = (home: string, registry: string) =>
       }) + "\n",
     );
   });
-const fixture = (outcome: Parameters<typeof startDeviceAuthServer>[0] = "approved") =>
+const fixture = (outcome: DeviceOutcome = "approved") =>
   Effect.gen(function* () {
-    const auth = yield* Effect.acquireRelease(startDeviceAuthServer(outcome), (server) =>
-      server.close.pipe(Effect.orDie),
-    );
+    const auth = yield* startDeviceAuthServer({ initialOutcome: outcome });
     const home = yield* temporary;
     yield* configure(home.path, auth.url);
     const environment = { ...rootEnvironment(home.path), ...(yield* sourceIdentity) };

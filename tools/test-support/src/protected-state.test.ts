@@ -1,7 +1,6 @@
 import { expect, it } from "vitest";
 
-import { makeMemoryFileSystem } from "./memory-file-system.js";
-import { WORKSPACE_PROTECTED_STATE, snapshotProtectedState } from "./protected-state.js";
+import { WORKSPACE_PROTECTED_STATE, makeMemoryFileSystem, snapshotProtectedState } from "./index.js";
 
 it("includes all protected workspace paths and their exact content", () => {
   const memory = makeMemoryFileSystem();

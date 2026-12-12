@@ -92,7 +92,11 @@ import {
 import { Verbosity, type VerbosityLevel } from "./cli-flags/index.js";
 
 import { operationExitCode } from "./operation-exit-code.js";
-import { NO_SCOPED_ROUTES, commandForScope } from "./root/shared/scoped-command.js";
+import {
+  NO_SCOPED_ROUTES,
+  commandForScope,
+  type AcceptsScope,
+} from "./root/shared/scoped-command.js";
 
 /**
  * Separates the parts of one cell or aside. The painter owns the separator
@@ -1225,7 +1229,7 @@ export interface OperationDocOptions {
    * names is addressed to the workspace by the same rule as every suggestion.
    * Absent where no command tree is in context, and nothing is addressed.
    */
-  readonly scopedRoutes?: ReadonlySet<string>;
+  readonly scopedRoutes?: AcceptsScope;
   /**
    * Conditions the operation reports after its ledger, such as a release-age
    * decision. Recovery actions follow them.

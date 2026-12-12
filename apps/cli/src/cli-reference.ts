@@ -37,12 +37,6 @@ export const CliReferenceDocumentSchema = Schema.Struct({
 
 export type CliReferenceDocument = typeof CliReferenceDocumentSchema.Type;
 
-/** The registered names of a command's own flags. */
-export const commandFlagNames = (command: CliCommand.Command.Any): ReadonlyArray<string> =>
-  commandSpec(command)
-    .flags.filter((flag) => flag.scope._tag === "Local")
-    .map((flag) => flag.name);
-
 const buildCommandReference = (command: CliCommand.Command.Any): CliCommandReference => {
   const spec = commandSpec(command);
   return {

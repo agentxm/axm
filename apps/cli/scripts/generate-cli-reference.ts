@@ -1,35 +1,27 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off — deterministic build-time generation.
-import * as fs from "node:fs";
-import * as path from "node:path";
-
-import { format as formatWithPrettier, resolveConfig as resolvePrettierConfig } from "prettier";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import { makeCliReferenceDocument, makeCliReferenceJsonSchema } from "../src/cli-reference.js";
 import { rootCommand } from "../src/app.js";
+import { runGeneration, writeGenerated } from "./generation.js";
 
-const cliRoot = path.resolve(import.meta.dirname, "..");
-const outputRoot = path.join(cliRoot, "site-content/__generated__/cli-reference");
-const packageJsonSchema = Schema.Struct({ version: Schema.String });
+const packageJson = Schema.fromJsonString(Schema.Struct({ version: Schema.NonEmptyString }));
+const writeReference = (name: string, document: unknown) =>
+  writeGenerated(
+    `site-content/__generated__/cli-reference/${name}`,
+    JSON.stringify(document),
+    "json",
+  );
 
-const readCliVersion = (): string => {
-  const parsed: unknown = JSON.parse(fs.readFileSync(path.join(cliRoot, "package.json"), "utf8"));
-  return Schema.decodeUnknownSync(packageJsonSchema, { onExcessProperty: "ignore" })(parsed)
-    .version;
-};
-
-const writeJson = async (name: string, value: unknown): Promise<void> => {
-  const outputPath = path.join(outputRoot, name);
-  const prettierConfig = (await resolvePrettierConfig(outputPath)) ?? {};
-  const formatted = await formatWithPrettier(JSON.stringify(value), {
-    ...prettierConfig,
-    filepath: outputPath,
-    parser: "json",
-  });
-  fs.mkdirSync(outputRoot, { recursive: true });
-  fs.writeFileSync(outputPath, formatted);
-  console.log(`Generated: ${path.relative(cliRoot, outputPath)}`);
-};
-
-await writeJson("cli-reference.json", makeCliReferenceDocument(rootCommand, readCliVersion()));
-await writeJson("cli-reference.schema.json", makeCliReferenceJsonSchema());
+runGeneration(
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const raw = yield* fs.readFileString(path.resolve(import.meta.dirname, "../package.json"));
+    const { version } = yield* Schema.decodeUnknownEffect(packageJson)(raw);
+    yield* writeReference("cli-reference.json", makeCliReferenceDocument(rootCommand, version));
+    yield* writeReference("cli-reference.schema.json", makeCliReferenceJsonSchema());
+  }),
+);

@@ -11,11 +11,11 @@
 // Runs under `bun --conditions=axm-source`, so every workspace package import
 // resolves to source and committed docs cannot drift behind stale dist output.
 
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off — build-time documentation generation script, not Effect code
-import * as fs from "node:fs";
-import * as path from "node:path";
-import { format as formatWithPrettier, resolveConfig as resolvePrettierConfig } from "prettier";
-
+import * as Console from "effect/Console";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import { formatGenerated, GenerationFailed, runGeneration } from "./generation.js";
 import {
   EXTENSION_TYPE_TABLE,
   extensionTypes,
@@ -28,9 +28,6 @@ import {
   rewriteManagedRegions,
   type TypeEnumerationRow,
 } from "./type-enumerations.js";
-
-const CLI_ROOT = path.join(import.meta.dirname, "..");
-const WORKSPACE_ROOT = path.join(CLI_ROOT, "../..");
 
 const TARGET_FILES = [
   "README.md",
@@ -59,25 +56,27 @@ const rows: ReadonlyArray<TypeEnumerationRow> = extensionTypes.map((type) => {
 
 const blocks = buildRegionBlocks(rows);
 
-const prettierFor = async (filePath: string, content: string): Promise<string> => {
-  const config = (await resolvePrettierConfig(filePath)) ?? {};
-  return formatWithPrettier(content, { ...config, filepath: filePath, parser: "markdown" });
-};
-
-let changed = 0;
-for (const relativePath of TARGET_FILES) {
-  const filePath = path.join(WORKSPACE_ROOT, relativePath);
-  const source = fs.readFileSync(filePath, "utf-8");
-  const { content, regions } = rewriteManagedRegions(source, blocks);
-  if (regions.length === 0) {
-    throw new Error(`${relativePath} declares no axm:<name> region`);
-  }
-  const formatted = await prettierFor(filePath, content);
-  if (formatted !== source) {
-    fs.writeFileSync(filePath, formatted);
-    changed += 1;
-  }
-}
-
-console.log(`Generated: extension type enumerations in ${TARGET_FILES.length} files`);
-if (changed > 0) console.log(`Rewrote: ${changed} file(s)`);
+runGeneration(
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = path.resolve(import.meta.dirname, "../../..");
+    let changed = 0;
+    for (const relativePath of TARGET_FILES) {
+      const filePath = path.join(root, relativePath);
+      const source = yield* fs.readFileString(filePath);
+      const { content, regions } = yield* Effect.fromResult(rewriteManagedRegions(source, blocks));
+      if (regions.length === 0)
+        return yield* new GenerationFailed({
+          message: `${relativePath} declares no axm:<name> region`,
+        });
+      const formatted = yield* formatGenerated(filePath, content, "markdown");
+      if (formatted !== source) {
+        yield* fs.writeFileString(filePath, formatted);
+        changed++;
+      }
+    }
+    yield* Console.log(`Generated: extension type enumerations in ${TARGET_FILES.length} files`);
+    if (changed > 0) yield* Console.log(`Rewrote: ${changed} file(s)`);
+  }),
+);

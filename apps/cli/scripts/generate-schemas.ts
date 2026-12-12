@@ -12,12 +12,11 @@
 // resolves to source and committed site-content cannot drift behind stale dist
 // output.
 
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off — build-time schema generation script, not Effect code
-import * as fs from "node:fs";
-import * as path from "node:path";
+import * as Console from "effect/Console";
+import * as Effect from "effect/Effect";
+import { runGeneration, writeGenerated } from "./generation.js";
 import * as JsonSchema from "effect/JsonSchema";
 import * as Schema from "effect/Schema";
-import { format as formatWithPrettier, resolveConfig as resolvePrettierConfig } from "prettier";
 import { SkillManifestSchema } from "@agentxm/extension-model/unstable/skills/manifest-schema";
 import { McpServerManifestSchema } from "@agentxm/extension-model/unstable/mcps/manifest-schema";
 import { SubagentManifestSchema } from "@agentxm/extension-model/unstable/subagents/manifest-schema";
@@ -31,69 +30,18 @@ import { LockfileSchema, SettingsSchema } from "@agentxm/workspace-kernel/worksp
 
 import { makeMachineOutputSchema } from "../src/machine-output-schemas.js";
 
-const CLI_ROOT = path.join(import.meta.dirname, "..");
-const SITE_CONTENT_SCHEMAS_DIR = path.join(CLI_ROOT, "site-content/__generated__/schemas");
-
-interface SchemaConfig {
-  name: string;
-  schema: Schema.Top;
-  outputDir: string;
-}
-
-const schemas: SchemaConfig[] = [
-  {
-    name: "axm-lock.schema.json",
-    schema: LockfileSchema,
-    outputDir: SITE_CONTENT_SCHEMAS_DIR,
-  },
-  {
-    name: "settings.schema.json",
-    schema: SettingsSchema,
-    outputDir: SITE_CONTENT_SCHEMAS_DIR,
-  },
-  {
-    name: "skill.schema.json",
-    schema: SkillManifestSchema,
-    outputDir: SITE_CONTENT_SCHEMAS_DIR,
-  },
-  {
-    name: "mcp.schema.json",
-    schema: McpServerManifestSchema,
-    outputDir: SITE_CONTENT_SCHEMAS_DIR,
-  },
-  {
-    name: "subagent.schema.json",
-    schema: SubagentManifestSchema,
-    outputDir: SITE_CONTENT_SCHEMAS_DIR,
-  },
-  {
-    name: "pack.schema.json",
-    schema: PackManifestSchema,
-    outputDir: SITE_CONTENT_SCHEMAS_DIR,
-  },
-  {
-    name: "rule.schema.json",
-    schema: RuleManifestSchema,
-    outputDir: SITE_CONTENT_SCHEMAS_DIR,
-  },
-  {
-    name: "hook.schema.json",
-    schema: HookManifestSchema,
-    outputDir: SITE_CONTENT_SCHEMAS_DIR,
-  },
-  {
-    name: "knowledge.schema.json",
-    schema: KnowledgeManifestSchema,
-    outputDir: SITE_CONTENT_SCHEMAS_DIR,
-  },
-  {
-    name: "agent-extensions.schema.json",
-    schema: AgentExtensionsMetadataSchema,
-    outputDir: SITE_CONTENT_SCHEMAS_DIR,
-  },
+const schemas: ReadonlyArray<readonly [string, Schema.Top]> = [
+  ["axm-lock.schema.json", LockfileSchema],
+  ["settings.schema.json", SettingsSchema],
+  ["skill.schema.json", SkillManifestSchema],
+  ["mcp.schema.json", McpServerManifestSchema],
+  ["subagent.schema.json", SubagentManifestSchema],
+  ["pack.schema.json", PackManifestSchema],
+  ["rule.schema.json", RuleManifestSchema],
+  ["hook.schema.json", HookManifestSchema],
+  ["knowledge.schema.json", KnowledgeManifestSchema],
+  ["agent-extensions.schema.json", AgentExtensionsMetadataSchema],
 ];
-
-let count = 0;
 
 // Effect emits `patternProperties` for `Schema.Record(KeyWithPattern, Value)`.
 // For the single-pattern shape that Record always produces, `propertyNames` + `additionalProperties`
@@ -209,32 +157,13 @@ const toDraft07SchemaFile = (schema: Schema.Top) => {
   );
 };
 
-for (const { name, schema, outputDir } of schemas) {
-  fs.mkdirSync(outputDir, { recursive: true });
+const writeSchema = (name: string, document: unknown) =>
+  writeGenerated(`site-content/__generated__/schemas/${name}`, JSON.stringify(document), "json");
 
-  const jsonSchema = toDraft07SchemaFile(schema);
-  const outputPath = path.join(outputDir, name);
-  const prettierConfig = (await resolvePrettierConfig(outputPath)) ?? {};
-  const formattedJsonSchema = await formatWithPrettier(JSON.stringify(jsonSchema), {
-    ...prettierConfig,
-    filepath: outputPath,
-    parser: "json",
-  });
-  fs.writeFileSync(outputPath, formattedJsonSchema);
-  console.log(`Generated: ${path.relative(CLI_ROOT, outputPath)}`);
-  count++;
-}
-
-const machineOutputPath = path.join(SITE_CONTENT_SCHEMAS_DIR, "machine-output.schema.json");
-const machineOutputConfig = (await resolvePrettierConfig(machineOutputPath)) ?? {};
-fs.writeFileSync(
-  machineOutputPath,
-  await formatWithPrettier(JSON.stringify(makeMachineOutputSchema()), {
-    ...machineOutputConfig,
-    filepath: machineOutputPath,
-    parser: "json",
+runGeneration(
+  Effect.gen(function* () {
+    for (const [name, schema] of schemas) yield* writeSchema(name, toDraft07SchemaFile(schema));
+    yield* writeSchema("machine-output.schema.json", makeMachineOutputSchema());
+    yield* Console.log(`\nGenerated ${schemas.length + 1} JSON schemas`);
   }),
 );
-count++;
-console.log(`Generated: ${path.relative(CLI_ROOT, machineOutputPath)}`);
-console.log(`\nGenerated ${count} JSON schemas`);

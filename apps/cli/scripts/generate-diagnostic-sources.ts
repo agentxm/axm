@@ -1,12 +1,9 @@
-import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as Console from "effect/Console";
+import { runGeneration, writeGenerated } from "./generation.js";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { format, resolveConfig } from "prettier";
 
 class DiagnosticCatalogFailed extends Data.TaggedError("DiagnosticCatalogFailed")<{
   readonly detail: string;
@@ -41,7 +38,6 @@ const generate = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const root = path.resolve(import.meta.dirname, "../../..");
-  const output = path.join(root, "apps/cli/src/__generated__/diagnostic-sources.ts");
   const catalog = [];
   for (const [module, directory, exported] of packages) {
     const packageRoot = path.join(root, directory);
@@ -56,7 +52,7 @@ const generate = Effect.gen(function* () {
       Effect.gen(function* () {
         for (const name of (yield* fs.readDirectory(path.join(packageRoot, relative))).sort()) {
           const filename = `${relative}/${name}`;
-          const info = yield* fs.stat(path.join(packageRoot, filename));
+          const info = yield* fs.lstat(path.join(packageRoot, filename));
           if (info.type === "Directory") {
             if (name !== "test-support" && name !== "testing") yield* visit(filename);
           } else if (
@@ -100,14 +96,7 @@ const generate = Effect.gen(function* () {
  * Only owned production source names and line bounds; no source contents or host paths.
  */\n`;
   const source = `${header}export const DIAGNOSTIC_SOURCES = ${JSON.stringify(catalog)} as const;\n`;
-  const formatted = yield* Effect.tryPromise({
-    try: async () => format(source, { ...(await resolveConfig(output)), filepath: output }),
-    catch: (cause) =>
-      new DiagnosticCatalogFailed({ detail: "Could not format source catalog", cause }),
-  });
-  yield* fs.makeDirectory(path.dirname(output), { recursive: true });
-  yield* fs.writeFileString(output, formatted);
-  yield* Console.log(`Generated diagnostic source catalog for ${catalog.length} owned packages`);
+  yield* writeGenerated("src/__generated__/diagnostic-sources.ts", source, "typescript");
 });
 
-NodeRuntime.runMain(generate.pipe(Effect.provide(NodeServices.layer)));
+runGeneration(generate);

@@ -119,6 +119,7 @@
       "dependsOn": ["^build"],
       "inputs": [
         "{projectRoot}/scripts/generate-e2e-extension-matrix.ts",
+        "{projectRoot}/scripts/generation.ts",
         "{workspaceRoot}/packages/core/extension-model/src/unstable/extensions/common.ts",
         "{workspaceRoot}/packages/core/workspace-kernel/src/agent-adapters/configured-agent-outcomes.ts",
         "{workspaceRoot}/.prettierrc.json",
@@ -163,6 +164,7 @@
       "cache": true,
       "inputs": [
         "{projectRoot}/scripts/generate-type-enumerations.ts",
+        "{projectRoot}/scripts/generation.ts",
         "{projectRoot}/scripts/type-enumerations.ts",
         "{workspaceRoot}/packages/core/workspace-kernel/src/agent-adapters/region-fences.ts",
         "{workspaceRoot}/packages/core/extension-model/src/unstable/extensions/common.ts",
@@ -211,6 +213,7 @@
       "inputs": [
         "{projectRoot}/help/topics/*.md",
         "{projectRoot}/scripts/generate-help-topics.ts",
+        "{projectRoot}/scripts/generation.ts",
         "{projectRoot}/scripts/type-enumerations.ts",
         "{workspaceRoot}/packages/core/workspace-kernel/src/agent-adapters/region-fences.ts",
         {
@@ -251,6 +254,7 @@
       "inputs": [
         "{projectRoot}/scripts/bundled-axm-skill-contract.ts",
         "{projectRoot}/scripts/generate-bundled-axm-skill.ts",
+        "{projectRoot}/scripts/generation.ts",
         "{projectRoot}/scripts/type-enumerations.ts",
         "{workspaceRoot}/packages/core/workspace-kernel/src/agent-adapters/region-fences.ts",
         "{workspaceRoot}/packages/supporting/cli-maintenance/src/official-skill/domain/policy.ts",
@@ -289,6 +293,7 @@
         "production",
         "^production",
         "{projectRoot}/scripts/generate-schemas.ts",
+        "{projectRoot}/scripts/generation.ts",
         "{workspaceRoot}/.prettierrc.json",
         "toolchain",
         {
@@ -322,6 +327,7 @@
         "production",
         "^production",
         "{projectRoot}/scripts/generate-cli-reference.ts",
+        "{projectRoot}/scripts/generation.ts",
         "{projectRoot}/package.json",
         "{workspaceRoot}/.prettierrc.json",
         "toolchain",
@@ -356,6 +362,7 @@
         "production",
         "^production",
         "{projectRoot}/scripts/generate-agent-catalog.ts",
+        "{projectRoot}/scripts/generation.ts",
         "{workspaceRoot}/.prettierrc.json",
         "toolchain",
         {
@@ -571,6 +578,7 @@
         "^production",
         "!{projectRoot}/src/__generated__/diagnostic-sources.ts",
         "{projectRoot}/scripts/generate-diagnostic-sources.ts",
+        "{projectRoot}/scripts/generation.ts",
         "{workspaceRoot}/packages/**/src/**/*",
         "{workspaceRoot}/packages/**/package.json",
         "{projectRoot}/package.json",

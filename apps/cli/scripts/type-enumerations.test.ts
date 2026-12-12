@@ -1,3 +1,4 @@
+import * as Result from "effect/Result";
 import { describe, expect, it } from "vitest";
 
 import { REGION_NAMES } from "@agentxm/workspace-kernel/agent-adapters";
@@ -29,11 +30,18 @@ it("replaces only the region body and reports what it touched", () => {
   const source =
     "# Title\n\nIntro paragraph.\n\n<!-- axm:extension-type-list -->\n\nstale content\n\n" +
     "<!-- /axm:extension-type-list -->\n\nOutro.\n";
-  const { content, regions } = rewriteManagedRegions(source, blocks);
+  const { content, regions } = Result.getOrThrow(rewriteManagedRegions(source, blocks));
 
   expect(regions).toEqual(["extension-type-list"]);
   expect(content).toContain("Intro paragraph.");
   expect(content).toContain("Outro.");
   expect(content).toContain(blocks["extension-type-list"]);
   expect(content).not.toContain("stale content");
+});
+
+it.each([
+  "<!-- axm:extension-type-list -->",
+  "<!-- axm:extension-type-list -->\n<!-- axm:extension-type-list -->\n<!-- /axm:extension-type-list -->",
+])("rejects a missing or duplicated fence in %s", (source) => {
+  expect(Result.isFailure(rewriteManagedRegions(source, buildRegionBlocks([])))).toBe(true);
 });

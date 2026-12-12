@@ -10,6 +10,8 @@
  * the block shapes and the rewriter are unit-testable without a filesystem.
  */
 
+import * as Result from "effect/Result";
+import { GenerationFailed } from "./generation.js";
 import { scanFences, type FenceLine } from "@agentxm/workspace-kernel/agent-adapters";
 
 /** One extension type, flattened to just what the prose blocks need. */
@@ -101,13 +103,13 @@ export interface RegionRewrite {
 /**
  * Replaces the body of every build-time region present in `source`. A region
  * the document does not open is left alone; an opened region without its own
- * closing fence, or opened twice, throws rather than guessing where the body
+ * closing fence, or opened twice, fails rather than guessing where the body
  * ends. Fences inside fenced code blocks are not fences.
  */
 export const rewriteManagedRegions = (
   source: string,
   blocks: Readonly<Record<BuildTimeRegionName, string>>,
-): RegionRewrite => {
+): Result.Result<RegionRewrite, GenerationFailed> => {
   let content = source;
   const regions: Array<BuildTimeRegionName> = [];
 
@@ -117,17 +119,23 @@ export const rewriteManagedRegions = (
     const open = opens[0];
     if (open === undefined) continue;
     if (opens.length > 1) {
-      throw new Error(`Managed region '${region}' is opened more than once`);
+      return Result.fail(
+        new GenerationFailed({ message: `Managed region '${region}' is opened more than once` }),
+      );
     }
     const close = fences.find(({ edge, start }) => edge === "close" && start >= open.end);
     if (close === undefined) {
-      throw new Error(`Managed region '${region}' is missing its <!-- /axm:${region} --> marker`);
+      return Result.fail(
+        new GenerationFailed({
+          message: `Managed region '${region}' is missing its <!-- /axm:${region} --> marker`,
+        }),
+      );
     }
     content = `${content.slice(0, open.end)}\n${blocks[region]}\n\n${content.slice(close.start)}`;
     regions.push(region);
   }
 
-  return { content, regions };
+  return Result.succeed({ content, regions });
 };
 
 /**

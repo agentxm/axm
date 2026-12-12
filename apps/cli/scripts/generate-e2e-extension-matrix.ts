@@ -11,22 +11,13 @@
 
 // Runs under `bun --conditions=axm-source`, so every workspace package import
 // resolves to source and the emitted matrix cannot drift behind stale dist output.
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off — build-time generation script, not Effect code
-import * as fs from "node:fs";
-import * as path from "node:path";
-import { format as formatWithPrettier, resolveConfig as resolvePrettierConfig } from "prettier";
 
+import { runGeneration, writeGenerated } from "./generation.js";
 import {
   EXTENSION_TYPE_TABLE,
   extensionTypes,
 } from "@agentxm/extension-model/unstable/extensions/common";
 import { EXTENSION_CONFIGURED_AGENT_POLICY } from "@agentxm/workspace-kernel/agent-adapters";
-
-const PROJECT_ROOT = path.join(import.meta.dirname, "..");
-const OUTPUT_PATH = path.join(
-  PROJECT_ROOT,
-  "../cli-e2e/src/__generated__/extension-type-matrix.ts",
-);
 
 // Publishability is not emitted: each e2e suite carries its own total record of
 // per-type publishers keyed by the emitted type union.
@@ -66,14 +57,6 @@ export type ExtensionTypeMatrixRow = (typeof EXTENSION_TYPE_MATRIX)[number];
 export type MatrixExtensionType = ExtensionTypeMatrixRow["type"];
 `;
 
-fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
-
-const prettierConfig = (await resolvePrettierConfig(OUTPUT_PATH)) ?? {};
-const formatted = await formatWithPrettier(source, {
-  ...prettierConfig,
-  filepath: OUTPUT_PATH,
-  parser: "typescript",
-});
-
-fs.writeFileSync(OUTPUT_PATH, formatted);
-console.log(`Generated: ${path.relative(PROJECT_ROOT, OUTPUT_PATH)}`);
+runGeneration(
+  writeGenerated("../cli-e2e/src/__generated__/extension-type-matrix.ts", source, "typescript"),
+);

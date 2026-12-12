@@ -2,17 +2,7 @@ import * as os from "node:os";
 import { fileURLToPath } from "node:url";
 import type { InlineConfig } from "vitest/node";
 
-type TestReportingOptions = {
-  /** Nx project whose test target runs this configuration. */
-  readonly project: string;
-  /**
-   * Results directory under `test-results/`; defaults to the project name so
-   * `targetDefaults.test.outputs` matches. A project with more than one test
-   * target names each suite distinctly.
-   */
-  readonly suite?: string;
-  readonly runtimeMode?: "source" | "built";
-};
+import type { EvidenceInputs } from "./specification-evidence.js";
 
 /** The workspace root, which owns `test-results/` and the paths receipts name. */
 const workspaceRoot = fileURLToPath(new URL("../../../", import.meta.url));
@@ -35,11 +25,34 @@ export const failureSummaryReporter: [string, { readonly repoRoot: string }] = [
   { repoRoot: workspaceRoot },
 ];
 
+/**
+ * Configure per-suite evidence, coverage and reporters for Vitest. Give each target a
+ * distinct suite directory. An invalid AXM_WORKSPACE_OPERATION_COVERAGE value throws.
+ *
+ * @example
+ * ```ts
+ * import { makeTestReporting, purposeSetupFile } from "@agentxm/test-reporting/reporting";
+ * const config = {
+ *   ...makeTestReporting({ project: "test-support" }),
+ *   setupFiles: [purposeSetupFile],
+ * };
+ * ```
+ */
 export const makeTestReporting = ({
   project,
   suite = project,
   runtimeMode = "built",
-}: TestReportingOptions): Pick<InlineConfig, "outputFile" | "reporters" | "coverage"> => {
+}: {
+  /** Nx project whose test target runs this configuration. */
+  readonly project: string;
+  /**
+   * Results directory under `test-results/`; defaults to the project name so
+   * `targetDefaults.test.outputs` matches. A project with more than one test
+   * target names each suite distinctly.
+   */
+  readonly suite?: string | undefined;
+  readonly runtimeMode?: EvidenceInputs["runtimeMode"] | undefined;
+}): Pick<InlineConfig, "outputFile" | "reporters" | "coverage"> => {
   const outputDirectory = `${workspaceRoot}test-results/${suite}/`;
   const requestedRevision = process.env["AXM_WORKSPACE_OPERATION_COVERAGE"];
   if (requestedRevision && requestedRevision !== "1" && !/^[0-9a-f]{40}$/u.test(requestedRevision))

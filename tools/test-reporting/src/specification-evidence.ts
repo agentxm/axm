@@ -5,11 +5,20 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { expandOutputs } from "nx/src/native";
 
-import * as Result from "effect/Result";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { TEST_PURPOSES } from "./test-purpose.js";
 
+/**
+ * Return the SHA-256 digest in lowercase hexadecimal. Strings are hashed as UTF-8.
+ *
+ * @example
+ * ```ts
+ * import { digestContent } from "@agentxm/test-reporting/specification-evidence";
+ * digestContent("hello");
+ * ```
+ */
 export const digestContent = (content: string | Uint8Array): string =>
   createHash("sha256").update(content).digest("hex");
 
@@ -47,7 +56,11 @@ const FileEvidence = Schema.Struct({
   pending: count,
   moduleFailed: Schema.Boolean,
   filtered: Schema.Boolean,
-});
+}).check(
+  Schema.makeFilter(
+    (file) => file.tests === file.passed + file.failed + file.skipped + file.pending,
+  ),
+);
 const EvidenceRunSchema = Schema.Struct({
   format: Schema.Literal(3),
   suite: Schema.NonEmptyString,
@@ -72,25 +85,18 @@ export type EvidenceFile = typeof FileEvidence.Type;
 export type EvidenceInputs = typeof InputSnapshot.Type;
 export type ReceiptPurpose = EvidenceFile["purpose"];
 
-const parseEvidenceRun = (text: string): EvidenceRun | undefined => {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-  const decoded = Schema.decodeUnknownResult(EvidenceRunSchema)(value);
-  if (Result.isFailure(decoded)) return undefined;
-  if (
-    decoded.success.files.some(
-      (file) => file.tests !== file.passed + file.failed + file.skipped + file.pending,
-    )
-  )
-    return undefined;
-  return decoded.success;
-};
+const parseEvidenceRun = Schema.decodeOption(Schema.fromJsonString(EvidenceRunSchema));
 
-/** Content, modes, links, additions and deletions participate in the identity. */
+/**
+ * Hash unique repository-relative paths in sorted order, including modes, bytes and link
+ * targets. Missing files contribute a marker. Other I/O failures throw.
+ *
+ * @example
+ * ```ts
+ * import { digestFiles } from "@agentxm/test-reporting/specification-evidence";
+ * digestFiles(process.cwd(), ["package.json", "pnpm-lock.yaml"]);
+ * ```
+ */
 export const digestFiles = (repoRoot: string, files: readonly string[]): string => {
   const hash = createHash("sha256");
   for (const file of [...new Set(files)].sort()) {
@@ -130,7 +136,7 @@ const outputFiles = (repoRoot: string, directory: string): string[] => {
 };
 
 export interface EvidenceInputOptions {
-  readonly runtimeMode?: EvidenceInputs["runtimeMode"];
+  readonly runtimeMode?: EvidenceInputs["runtimeMode"] | undefined;
   /**
    * Prerequisite outputs resolved by Nx for the actual execution target.
    * Undefined means resolution failed, never an empty-but-verified runtime.
@@ -140,12 +146,16 @@ export interface EvidenceInputOptions {
 }
 
 /**
- * Conservative repository-wide invalidation is deliberate: no inferred import
- * graph can establish every file read by repository and command specifications.
- * Built runtime outputs are separate inputs because built-mode tests load
- * them; Nx resolves the actual target's prerequisite outputs, so unrelated
- * compilation does not invalidate the receipt. node_modules is represented by the lockfile, assuming a
- * frozen installation.
+ * Fingerprint a Git workspace and the runtime used by one test target. Source mode covers the
+ * whole repository. Built mode also hashes the resolved prerequisite outputs. Missing output
+ * declarations mark the runtime unresolved. Requires a frozen install and a Git checkout with
+ * HEAD. Git, Nx and filesystem errors throw.
+ *
+ * @example
+ * ```ts
+ * import { captureEvidenceInputs } from "@agentxm/test-reporting/specification-evidence";
+ * captureEvidenceInputs(process.cwd(), { runtimeMode: "source", runtimeOutputs: undefined });
+ * ```
  */
 export const captureEvidenceInputs = (
   repoRoot: string,
@@ -186,6 +196,18 @@ export const captureEvidenceInputs = (
   };
 };
 
+/**
+ * Compare source and runtime fingerprints independently of revision. An unresolved runtime on
+ * either side always yields false.
+ *
+ * @example
+ * ```ts
+ * import { sameEvidenceInputs, type EvidenceInputs } from "@agentxm/test-reporting/specification-evidence";
+ * declare const before: EvidenceInputs;
+ * declare const after: EvidenceInputs;
+ * sameEvidenceInputs(before, after);
+ * ```
+ */
 export const sameEvidenceInputs = (left: EvidenceInputs, right: EvidenceInputs): boolean =>
   left.runtimeResolved &&
   right.runtimeResolved &&
@@ -193,6 +215,17 @@ export const sameEvidenceInputs = (left: EvidenceInputs, right: EvidenceInputs):
   left.runtimeDigest === right.runtimeDigest &&
   left.runtimeMode === right.runtimeMode;
 
+/**
+ * Read native execution receipts under test-results. Missing receipts are skipped. Malformed
+ * JSON, obsolete formats and inconsistent test counts produce issues. Filesystem errors
+ * propagate.
+ *
+ * @example
+ * ```ts
+ * import { readEvidenceRuns } from "@agentxm/test-reporting/specification-evidence";
+ * readEvidenceRuns(process.cwd()).issues;
+ * ```
+ */
 export const readEvidenceRuns = (
   repoRoot: string,
 ): {
@@ -208,9 +241,9 @@ export const readEvidenceRuns = (
     const receipt = path.join(directory, entry.name, "evidence.json");
     if (!fs.existsSync(receipt)) continue;
     const run = parseEvidenceRun(fs.readFileSync(receipt, "utf8"));
-    if (run === undefined)
+    if (Option.isNone(run))
       issues.push(`Invalid execution evidence: test-results/${entry.name}/evidence.json`);
-    else runs.push(run);
+    else runs.push(run.value);
   }
   return { runs, issues };
 };

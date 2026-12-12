@@ -12,7 +12,7 @@ interface Options {
 }
 
 /** One failed test as the summary names it. */
-export interface TestFailure {
+interface TestFailure {
   /** The test file, relative to the repository root. */
   readonly file: string;
   /** The test's name with the suites it sits in. */
@@ -38,7 +38,7 @@ const REASON_WIDTH = 200;
  * The summary's lines: a count, then each file with its failed tests beneath
  * it and the reason beneath each test. No failures, no lines.
  */
-export const failureSummary = (failures: ReadonlyArray<TestFailure>): ReadonlyArray<string> => {
+const failureSummary = (failures: ReadonlyArray<TestFailure>): ReadonlyArray<string> => {
   if (failures.length === 0) return [];
   const files = [...new Set(failures.map((failure) => failure.file))];
   return [
@@ -59,7 +59,7 @@ export const failureSummary = (failures: ReadonlyArray<TestFailure>): ReadonlyAr
 };
 
 /** Every failed test of the run, and each file that failed before any test ran. */
-export const failuresOf = (
+const failuresOf = (
   modules: ReadonlyArray<TestModule>,
   repoRoot: string,
 ): ReadonlyArray<TestFailure> =>

@@ -167,12 +167,20 @@ describe("repository execution inputs", () => {
       "test-results/cli/evidence.json",
       JSON.stringify({ ...evidenceRun, format: 1, files: [{ source: "x.spec.ts" }] }),
     );
+    write(root, "test-results/truncated/evidence.json", "{");
+    write(
+      root,
+      "test-results/totals/evidence.json",
+      JSON.stringify({ ...evidenceRun, files: evidenceRun.files.map((file) => ({ ...file, passed: 2 })) }),
+    );
     write(root, "test-results/workspace/evidence.json", JSON.stringify(evidenceRun));
     expect(readEvidenceRuns(root)).toEqual({
       runs: [evidenceRun],
       issues: [
         "Invalid execution evidence: test-results/cli/evidence.json",
         "Invalid execution evidence: test-results/extension-lifecycle/evidence.json",
+        "Invalid execution evidence: test-results/totals/evidence.json",
+        "Invalid execution evidence: test-results/truncated/evidence.json",
       ],
     });
   });

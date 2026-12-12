@@ -227,7 +227,7 @@ export const prepareNativeAuthorityRoots = <R = never>(
         initial ? yield* selectedExecutionDirectory : undefined,
       );
     });
-    if (initial) return Effect.succeed(yield* capture);
+    if (initial) return yield* Effect.map(capture, Effect.succeed);
     // Deferred selection must still use the original filesystem rather than an overlay.
     return yield* Effect.cached(
       capture.pipe(Effect.provide(yield* Effect.context<Effect.Services<typeof capture>>())),

@@ -457,7 +457,7 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
             mutation,
           );
         yield* updateContainerReceipts(location.runtimeDir, record, mutation);
-        if (forgetAt._tag === "Failure") return yield* Effect.fail(forgetAt.failure);
+        if (forgetAt._tag === "Failure") return yield* forgetAt.failure;
         yield* forgetUnits(forgotten, forgetAt.success);
       }),
     );
@@ -693,7 +693,7 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
           // Only the writer's current directory and authority can discharge parent preparation.
           // With several possible native roots the child still selects its own narrowest root.
           const { address } = yield* authorize(parent, "children");
-          if (address.kind === "directory" && address.referentPath === parent) return Effect.void;
+          if (address.kind === "directory" && address.referentPath === parent) return;
         }
         const admission = yield* authorize(args.path);
         const { address } = admission;
@@ -706,8 +706,8 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
           admission,
           eligible,
         );
-        if (ownerAnchor === undefined || createdDirectories.length === 0) return Effect.void;
-        return recordCreatedDirectories({
+        if (ownerAnchor === undefined || createdDirectories.length === 0) return;
+        return {
           capture: {
             target,
             physicalPath: address.entryPath,
@@ -716,8 +716,10 @@ export const makeNativeInsertionAuthority = Effect.gen(function* () {
             eligible,
           },
           createdDirectories,
-        });
-      }),
+        };
+      }).pipe(
+        Effect.map((prepared) => (prepared ? recordCreatedDirectories(prepared) : Effect.void)),
+      ),
     );
   const retireCreatedDirectories: NativeWriteAuthorityService["retireCreatedDirectories"] = (
     args,

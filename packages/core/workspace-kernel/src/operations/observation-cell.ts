@@ -136,12 +136,13 @@ export const retainWorkspaceRead = <A, E, R>(
   select: Effect.Effect<Effect.Effect<A, E>, never, R>,
   retained: Effect.Effect<A, E>,
 ) =>
-  Effect.gen(function* () {
-    const selection = yield* compatibleObservationPhase();
-    if (selection === undefined) return retained;
-    const shared = yield* select;
-    return Effect.suspend(() => (selection.phase.isActive() ? shared : retained));
-  });
+  Effect.flatMap(compatibleObservationPhase(), (selection) =>
+    selection === undefined
+      ? Effect.succeed(retained)
+      : Effect.map(select, (shared) =>
+          Effect.suspend(() => (selection.phase.isActive() ? shared : retained)),
+        ),
+  );
 
 /** Explicit syntax inputs need no physical observation capability. */
 export const hasWorkspaceDocumentObservation = Effect.map(

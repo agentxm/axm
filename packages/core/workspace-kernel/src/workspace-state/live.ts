@@ -13,6 +13,7 @@ import { NativeEntryRemoval } from "../locations/index.js";
  * @packageDocumentation
  */
 
+import * as Context from "effect/Context";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -184,11 +185,10 @@ export const makeProjectSourceConfigurationReader = (args: {
   readonly projectRoot: WorkspaceStateOptions["projectRoot"];
   readonly builtInSources: NonNullable<WorkspaceStateOptions["builtInSources"]>;
 }) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
-    const config = yield* ConfigProvider.ConfigProvider;
+  Effect.map(Effect.context<FileSystem.FileSystem | Path.Path>(), (services) => {
+    const fs = Context.get(services, FileSystem.FileSystem);
+    const path = Context.get(services, Path.Path);
+    const config = Context.get(services, ConfigProvider.ConfigProvider);
     const invocation = <A, E>(body: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path>) =>
       body.pipe(
         Effect.provide(services),

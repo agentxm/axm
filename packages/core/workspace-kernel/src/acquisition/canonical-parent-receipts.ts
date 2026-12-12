@@ -14,23 +14,25 @@ export const prepareCanonicalParents = (args: {
 }) =>
   Effect.gen(function* () {
     const authority = yield* NativeWriteAuthority;
-    const record = yield* prepareNativeParentDirectories(authority, {
+    return yield* prepareNativeParentDirectories(authority, {
       path: args.canonicalPath,
       unit: parentUnit,
       eligible: args.eligible,
     });
-    // Publication must complete before the directory receipt gains authority.
-    return record.pipe(
-      Effect.mapError(
-        (cause) =>
-          new PackageMaterializationFailed({
-            path: args.canonicalPath,
-            step: "record-parent-creation",
-            cause,
-          }),
-      ),
-    );
   }).pipe(
+    // Publication must complete before the directory receipt gains authority.
+    Effect.map((record) =>
+      record.pipe(
+        Effect.mapError(
+          (cause) =>
+            new PackageMaterializationFailed({
+              path: args.canonicalPath,
+              step: "record-parent-creation",
+              cause,
+            }),
+        ),
+      ),
+    ),
     Effect.mapError(
       (cause) =>
         new PackageMaterializationFailed({

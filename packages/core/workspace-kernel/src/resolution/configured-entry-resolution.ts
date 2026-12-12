@@ -254,11 +254,11 @@ export const prepareConfiguredRegistryEntry = (
   | Path.Path
 > =>
   Effect.gen(function* () {
-    if (isWorkspaceSourceLocator(source)) return Effect.succeed(Option.none());
+    if (isWorkspaceSourceLocator(source)) return;
 
     const resolvedSource =
       classifiedSource ?? (yield* classifyConfiguredSource(name, source, expectedType));
-    if (resolvedSource.type !== "registry") return Effect.succeed(Option.none());
+    if (resolvedSource.type !== "registry") return;
 
     const parsedPattern = yield* configuredRegistryDeclaration(name, source, expectedType);
     const owner = parsedPattern?.owner ?? Option.getOrUndefined(resolvedSource.owner);
@@ -283,30 +283,36 @@ export const prepareConfiguredRegistryEntry = (
         : Option.none(),
     );
     const evaluation = yield* releaseAgeEvaluation.read;
-    return Effect.gen(function* () {
-      const providers = yield* SourceHostProviders;
-      const resolution = yield* providers.resolveNamedRegistry(resolvedSource, {
-        name: registryName,
-        type: expectedType,
-        owner,
-        versionRange: selectionRange ?? versionRange,
-        releaseAgeEvaluation: evaluation,
-        ...(Option.isSome(accepted) ? { accepted: accepted.value } : {}),
+    return { resolvedSource, registryName, owner, versionRange, accepted, evaluation };
+  }).pipe(
+    Effect.map((selection) => {
+      if (selection === undefined) return Effect.succeedNone;
+      const { resolvedSource, registryName, owner, versionRange, accepted, evaluation } = selection;
+      return Effect.gen(function* () {
+        const providers = yield* SourceHostProviders;
+        const resolution = yield* providers.resolveNamedRegistry(resolvedSource, {
+          name: registryName,
+          type: expectedType,
+          owner,
+          versionRange: selectionRange ?? versionRange,
+          releaseAgeEvaluation: evaluation,
+          ...(Option.isSome(accepted) ? { accepted: accepted.value } : {}),
+        });
+        const acceptedVersion =
+          Option.isSome(accepted) &&
+          (resolution.kind === "selected" || resolution.kind === "exempted") &&
+          resolution.ref.version === accepted.value.version &&
+          resolution.ref.publisherBindingId === accepted.value.publisherBindingId
+            ? accepted.value.version
+            : undefined;
+        return Option.some({
+          ...resolution,
+          versionRange,
+          ...(acceptedVersion === undefined ? {} : { acceptedVersion }),
+        });
       });
-      const acceptedVersion =
-        Option.isSome(accepted) &&
-        (resolution.kind === "selected" || resolution.kind === "exempted") &&
-        resolution.ref.version === accepted.value.version &&
-        resolution.ref.publisherBindingId === accepted.value.publisherBindingId
-          ? accepted.value.version
-          : undefined;
-      return Option.some({
-        ...resolution,
-        versionRange,
-        ...(acceptedVersion === undefined ? {} : { acceptedVersion }),
-      });
-    });
-  });
+    }),
+  );
 
 interface ConfiguredEntryRequest<T extends ExtensionType> {
   readonly type: T;
@@ -334,184 +340,190 @@ export const prepareConfiguredEntry = <T extends ExtensionType>({
     const typeLabel = extensionTypeSentenceLabels[expectedType];
 
     if (isWorkspaceSourceLocator(source)) {
-      const ref = yield* resolveConfiguredWorkspaceRef(name, source, expectedType);
-      if (!isExpected(ref)) {
-        return yield* new ExtensionResolutionFailed({
-          category: "internal",
-          detail: `Workspace ${typeLabel} resolution returned ${ref.type}`,
-        });
-      }
-      return Effect.succeed({ ref, versionRange: Option.none<VersionRange>() });
+      const resolution = Effect.flatMap(
+        resolveConfiguredWorkspaceRef(name, source, expectedType),
+        (ref) =>
+          isExpected(ref)
+            ? Effect.succeed({ ref, versionRange: Option.none<VersionRange>() })
+            : new ExtensionResolutionFailed({
+                category: "internal",
+                detail: `Workspace ${typeLabel} resolution returned ${ref.type}`,
+              }),
+      );
+      return yield* Effect.map(resolution, Effect.succeed);
     }
 
     const resolvedSource =
       classifiedSource ?? (yield* classifyConfiguredSource(name, source, expectedType));
-    const resolveRegistry = yield* prepareConfiguredRegistryEntry(
+    return yield* prepareConfiguredRegistryEntry(
       name,
       source,
       expectedType,
       releaseAgeEvaluation,
       selectionRange,
       resolvedSource,
-    );
-    return Effect.gen(function* () {
-      const registry = yield* resolveRegistry;
-      if (Option.isSome(registry)) {
-        const resolved = yield* settleRegistryResolution(registry.value);
-        const ref = resolved.ref;
-        if (!isExpected(ref)) {
-          return yield* new ExtensionResolutionFailed({
-            category: "internal",
-            detail: `Registry returned a non-${typeLabel}`,
-          });
-        }
-        return { ...resolved, ref };
-      }
-
-      const providers = yield* SourceHostProviders;
-
-      const parsedPattern = parseSourceQualifiedRegistrySourcePatternParts(source);
-      const requestedOwner =
-        parsedPattern?.type === toExtensionTypePlural(expectedType)
-          ? Option.some(parsedPattern.owner)
-          : Option.none();
-      // A configured path names the selected member; accepted distribution
-      // context identifies the source root whose declarations still govern it.
-      const accepted =
-        expectedType === "skill" &&
-        (resolvedSource.type === "local" || resolvedSource.type === "git")
-          ? yield* acceptedResolutionRef({ type: "skill", name })
-          : Option.none();
-      const path = yield* Path.Path;
-      const workspace = yield* WorkspaceLocation;
-      const selectedLocalPath =
-        resolvedSource.type === "local"
-          ? path.resolve(workspace.baseDir, resolvedSource.path)
-          : undefined;
-      const distribution =
-        Option.isSome(accepted) &&
-        accepted.value.refType === "local" &&
-        resolvedSource.type === "local" &&
-        path.resolve(accepted.value.source.path) === selectedLocalPath
-          ? accepted.value.distribution
-          : undefined;
-      const acceptedGitSkill =
-        Option.isSome(accepted) &&
-        accepted.value.refType === "git-hosted" &&
-        resolvedSource.type === "git" &&
-        printSourceParams(accepted.value.source) === printSourceParams(resolvedSource) &&
-        accepted.value.distribution !== undefined
-          ? accepted.value
-          : undefined;
-      const discoverySource =
-        resolvedSource.type === "local" &&
-        selectedLocalPath !== undefined &&
-        distribution !== undefined
-          ? {
-              ...resolvedSource,
-              path: path.resolve(
-                selectedLocalPath,
-                ...[distribution.componentPath, distribution.packageRoot].flatMap((part) =>
-                  part
-                    .split("/")
-                    .filter((segment) => segment !== ".")
-                    .map(() => ".."),
-                ),
-              ),
+    ).pipe(
+      Effect.map((resolveRegistry) =>
+        Effect.gen(function* () {
+          const registry = yield* resolveRegistry;
+          if (Option.isSome(registry)) {
+            const resolved = yield* settleRegistryResolution(registry.value);
+            const ref = resolved.ref;
+            if (!isExpected(ref)) {
+              return yield* new ExtensionResolutionFailed({
+                category: "internal",
+                detail: `Registry returned a non-${typeLabel}`,
+              });
             }
-          : acceptedGitSkill !== undefined
-            ? { ...acceptedGitSkill.source, subPath: Option.none<string>() }
-            : resolvedSource;
-      const configuredMcp =
-        expectedType === "mcp-server"
-          ? (yield* SettingsReader.entries("mcp-server"))[name]
-          : undefined;
-      const nativeComponent =
-        configuredMcp?.kind === "sourced" && configuredMcp.source === source
-          ? configuredMcp.nativeComponent
-          : undefined;
-      const selectedNames =
-        nativeComponent !== undefined
-          ? [nativeComponent.name]
-          : acceptedGitSkill?.sourcePath !== undefined
-            ? [acceptedGitSkill.sourcePath]
-            : selectedLocalPath !== undefined &&
-                discoverySource.type === "local" &&
-                distribution !== undefined
-              ? [
-                  path
-                    .relative(discoverySource.path, selectedLocalPath)
-                    .split(path.sep)
-                    .join("/") || ".",
-                ]
-              : [name];
-      const refs = yield* providers
-        .find(discoverySource, {
-          ...(acceptedHttpSkill === undefined ? {} : { acceptedHttpSkill }),
-          names: selectedNames,
-          type: expectedType,
-          owner: requestedOwner,
-          versionRange: Option.none(),
-        })
-        .pipe(
-          Effect.mapError((cause) =>
-            cause._tag === "ConfigError"
-              ? cause
-              : new ExtensionResolutionFailed({
-                  category: "internal",
-                  detail: `Failed to resolve configured ${typeLabel} "${name}"`,
-                  ...(expectedType === "knowledge"
-                    ? {}
-                    : {
-                        suggestions: [
-                          {
-                            description: `Verify the configured source is reachable and still contains the ${typeLabel}.`,
-                          },
-                        ],
-                      }),
-                  cause,
-                }),
-          ),
-        );
+            return { ...resolved, ref };
+          }
 
-      const matches = refs
-        .filter(isExpected)
-        .filter((entry: ExtensionRef) =>
-          nativeComponent === undefined
-            ? extensionRefName(entry) === name
-            : entry.type === "mcp-server" &&
-              (entry.refType === "local" || entry.refType === "git-hosted") &&
-              entry.nativeComponent?.name === nativeComponent.name &&
-              entry.nativeComponent.configPath === nativeComponent.configPath &&
-              entry.nativeComponent.format === nativeComponent.format,
-        );
-      if (matches.length > 1)
-        return yield* new ExtensionResolutionFailed({
-          category: "conflict",
-          detail: `Configured ${typeLabel} "${name}" matches multiple source components`,
-        });
-      const ref = matches[0];
-      if (ref === undefined) {
-        return yield* new ExtensionResolutionFailed({
-          category: "not_found",
-          detail: `Configured ${typeLabel} "${name}" could not be found in its source`,
-          ...(expectedType === "knowledge"
-            ? {}
-            : {
-                suggestions: [
-                  {
-                    description: `Verify the configured source still contains the ${typeLabel} or update axm.json.`,
-                  },
-                ],
-              }),
-        });
-      }
+          const providers = yield* SourceHostProviders;
 
-      return {
-        ref,
-        versionRange: Option.none<VersionRange>(),
-      };
-    });
+          const parsedPattern = parseSourceQualifiedRegistrySourcePatternParts(source);
+          const requestedOwner =
+            parsedPattern?.type === toExtensionTypePlural(expectedType)
+              ? Option.some(parsedPattern.owner)
+              : Option.none();
+          // A configured path names the selected member; accepted distribution
+          // context identifies the source root whose declarations still govern it.
+          const accepted =
+            expectedType === "skill" &&
+            (resolvedSource.type === "local" || resolvedSource.type === "git")
+              ? yield* acceptedResolutionRef({ type: "skill", name })
+              : Option.none();
+          const path = yield* Path.Path;
+          const workspace = yield* WorkspaceLocation;
+          const selectedLocalPath =
+            resolvedSource.type === "local"
+              ? path.resolve(workspace.baseDir, resolvedSource.path)
+              : undefined;
+          const distribution =
+            Option.isSome(accepted) &&
+            accepted.value.refType === "local" &&
+            resolvedSource.type === "local" &&
+            path.resolve(accepted.value.source.path) === selectedLocalPath
+              ? accepted.value.distribution
+              : undefined;
+          const acceptedGitSkill =
+            Option.isSome(accepted) &&
+            accepted.value.refType === "git-hosted" &&
+            resolvedSource.type === "git" &&
+            printSourceParams(accepted.value.source) === printSourceParams(resolvedSource) &&
+            accepted.value.distribution !== undefined
+              ? accepted.value
+              : undefined;
+          const discoverySource =
+            resolvedSource.type === "local" &&
+            selectedLocalPath !== undefined &&
+            distribution !== undefined
+              ? {
+                  ...resolvedSource,
+                  path: path.resolve(
+                    selectedLocalPath,
+                    ...[distribution.componentPath, distribution.packageRoot].flatMap((part) =>
+                      part
+                        .split("/")
+                        .filter((segment) => segment !== ".")
+                        .map(() => ".."),
+                    ),
+                  ),
+                }
+              : acceptedGitSkill !== undefined
+                ? { ...acceptedGitSkill.source, subPath: Option.none<string>() }
+                : resolvedSource;
+          const configuredMcp =
+            expectedType === "mcp-server"
+              ? (yield* SettingsReader.entries("mcp-server"))[name]
+              : undefined;
+          const nativeComponent =
+            configuredMcp?.kind === "sourced" && configuredMcp.source === source
+              ? configuredMcp.nativeComponent
+              : undefined;
+          const selectedNames =
+            nativeComponent !== undefined
+              ? [nativeComponent.name]
+              : acceptedGitSkill?.sourcePath !== undefined
+                ? [acceptedGitSkill.sourcePath]
+                : selectedLocalPath !== undefined &&
+                    discoverySource.type === "local" &&
+                    distribution !== undefined
+                  ? [
+                      path
+                        .relative(discoverySource.path, selectedLocalPath)
+                        .split(path.sep)
+                        .join("/") || ".",
+                    ]
+                  : [name];
+          const refs = yield* providers
+            .find(discoverySource, {
+              ...(acceptedHttpSkill === undefined ? {} : { acceptedHttpSkill }),
+              names: selectedNames,
+              type: expectedType,
+              owner: requestedOwner,
+              versionRange: Option.none(),
+            })
+            .pipe(
+              Effect.mapError((cause) =>
+                cause._tag === "ConfigError"
+                  ? cause
+                  : new ExtensionResolutionFailed({
+                      category: "internal",
+                      detail: `Failed to resolve configured ${typeLabel} "${name}"`,
+                      ...(expectedType === "knowledge"
+                        ? {}
+                        : {
+                            suggestions: [
+                              {
+                                description: `Verify the configured source is reachable and still contains the ${typeLabel}.`,
+                              },
+                            ],
+                          }),
+                      cause,
+                    }),
+              ),
+            );
+
+          const matches = refs
+            .filter(isExpected)
+            .filter((entry: ExtensionRef) =>
+              nativeComponent === undefined
+                ? extensionRefName(entry) === name
+                : entry.type === "mcp-server" &&
+                  (entry.refType === "local" || entry.refType === "git-hosted") &&
+                  entry.nativeComponent?.name === nativeComponent.name &&
+                  entry.nativeComponent.configPath === nativeComponent.configPath &&
+                  entry.nativeComponent.format === nativeComponent.format,
+            );
+          if (matches.length > 1)
+            return yield* new ExtensionResolutionFailed({
+              category: "conflict",
+              detail: `Configured ${typeLabel} "${name}" matches multiple source components`,
+            });
+          const ref = matches[0];
+          if (ref === undefined) {
+            return yield* new ExtensionResolutionFailed({
+              category: "not_found",
+              detail: `Configured ${typeLabel} "${name}" could not be found in its source`,
+              ...(expectedType === "knowledge"
+                ? {}
+                : {
+                    suggestions: [
+                      {
+                        description: `Verify the configured source still contains the ${typeLabel} or update axm.json.`,
+                      },
+                    ],
+                  }),
+            });
+          }
+
+          return {
+            ref,
+            versionRange: Option.none<VersionRange>(),
+          };
+        }),
+      ),
+    );
   });
 
 /**

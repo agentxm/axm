@@ -545,26 +545,8 @@ const prepareUpdateIntent = <T extends InstallableExtensionType, TIntent>(
           forceCanonical: true,
         })
       : Option.none();
-    const select = (
-      origin: "Accepted" | "Configured",
-      { ref, versionRange, releaseAge }: ResolvedConfiguredEntry<ExtensionRef>,
-    ) => {
-      if (!isExtensionRefOfType(ref, args.type))
-        return installRefused({
-          category: "internal",
-          detail: `${origin} ${args.type} resolution returned ${ref.type}`,
-        });
-      return Effect.succeed({
-        kind: "selected",
-        intent: args.makeIntent(ref, versionRange, args.reinstall),
-        subject: { ref, versionRange },
-        holdbacks: releaseAge?.holdbacks ?? [],
-        bypasses: releaseAge?.bypasses ?? [],
-        warnings: [],
-      } as const);
-    };
     if (Option.isSome(accepted) && accepted.value.ref.refType !== "registry") {
-      return select("Accepted", accepted.value);
+      return { ready: accepted.value };
     }
     const acceptedRegistry = Option.flatMap(accepted, ({ ref }) =>
       ref.refType === "registry" ? Option.some(ref) : Option.none(),
@@ -606,7 +588,7 @@ const prepareUpdateIntent = <T extends InstallableExtensionType, TIntent>(
           acceptedFromDeclaredGitSource(acceptedSource.source, gitSource)
         ) {
           // The accepted package already names this exact commit.
-          return select("Accepted", { ref: acceptedSource, versionRange: Option.none() });
+          return { ready: { ref: acceptedSource, versionRange: Option.none<VersionRange>() } };
         }
         if (assessment.kind === "branch")
           fallback = yield* atAdvertisedGitRevision(gitSource, assessment.commit, fallback);
@@ -617,13 +599,12 @@ const prepareUpdateIntent = <T extends InstallableExtensionType, TIntent>(
             acceptedFromDeclaredGitSource(acceptedSource.source, gitSource)
           ) {
             const newer = assessment.kind === "tag" ? assessment.newerTag : undefined;
-            return Effect.succeed({
-              kind: "selector_held",
-              message:
+            return {
+              held:
                 newer === undefined
                   ? `${args.name} is pinned to Git ${assessment.kind} ${selector} and is unchanged`
                   : `${args.name} is pinned to Git tag ${selector}; newer tag ${newer} is available`,
-            } as const);
+            };
           }
         }
       }
@@ -637,56 +618,82 @@ const prepareUpdateIntent = <T extends InstallableExtensionType, TIntent>(
       selectionRange,
       declaredSource,
     );
-    return Effect.gen(function* () {
-      const registryResolution = yield* resolveRegistry;
-      if (Option.isSome(registryResolution)) {
-        const resolution = registryResolution.value;
-        if (resolution.kind === "not_found") {
-          return yield* installRefused({
-            category: "not_found",
-            detail: `Configured extension "${resolution.target}" could not be found in its source`,
-            suggestions: configuredNotFoundSuggestions(resolution.target),
+    return { resolveRegistry, fallback, acceptedRegistry };
+  }).pipe(
+    Effect.map((prepared) => {
+      const select = (
+        origin: "Accepted" | "Configured",
+        { ref, versionRange, releaseAge }: ResolvedConfiguredEntry<ExtensionRef>,
+      ) => {
+        if (!isExtensionRefOfType(ref, args.type))
+          return installRefused({
+            category: "internal",
+            detail: `${origin} ${args.type} resolution returned ${ref.type}`,
           });
-        }
-        if (resolution.kind === "version_unsatisfied") {
-          return yield* installRefused({
-            category: "conflict",
-            title: "No compatible version",
-            detail: `${resolution.target} has no visible version satisfying ${resolution.requestedRange}`,
-          });
-        }
-        const subject = {
-          target: resolution.target,
-          requestedRange: Option.getOrUndefined(resolution.versionRange),
-          currentVersion: resolution.acceptedVersion,
-        };
-        if (resolution.kind === "policy_held") {
+        return Effect.succeed({
+          kind: "selected",
+          intent: args.makeIntent(ref, versionRange, args.reinstall),
+          subject: { ref, versionRange },
+          holdbacks: releaseAge?.holdbacks ?? [],
+          bypasses: releaseAge?.bypasses ?? [],
+          warnings: [],
+        } as const);
+      };
+      if (prepared.ready !== undefined) return select("Accepted", prepared.ready);
+      if (prepared.held !== undefined)
+        return Effect.succeed({ kind: "selector_held", message: prepared.held } as const);
+      const { resolveRegistry, fallback, acceptedRegistry } = prepared;
+      return Effect.gen(function* () {
+        const registryResolution = yield* resolveRegistry;
+        if (Option.isSome(registryResolution)) {
+          const resolution = registryResolution.value;
+          if (resolution.kind === "not_found") {
+            return yield* installRefused({
+              category: "not_found",
+              detail: `Configured extension "${resolution.target}" could not be found in its source`,
+              suggestions: configuredNotFoundSuggestions(resolution.target),
+            });
+          }
+          if (resolution.kind === "version_unsatisfied") {
+            return yield* installRefused({
+              category: "conflict",
+              title: "No compatible version",
+              detail: `${resolution.target} has no visible version satisfying ${resolution.requestedRange}`,
+            });
+          }
+          const subject = {
+            target: resolution.target,
+            requestedRange: Option.getOrUndefined(resolution.versionRange),
+            currentVersion: resolution.acceptedVersion,
+          };
+          if (resolution.kind === "policy_held") {
+            return {
+              kind: "policy_held",
+              holdbacks: [releaseAgeRecord(subject, resolution.candidate)],
+            } as const;
+          }
+          if (Option.isSome(acceptedRegistry)) {
+            yield* requireAcceptedRegistryContent(acceptedRegistry.value, resolution.ref);
+          }
           return {
-            kind: "policy_held",
-            holdbacks: [releaseAgeRecord(subject, resolution.candidate)],
+            ...(yield* select("Configured", resolution)),
+            ...releaseAgeRecords(subject, resolution, resolution.ref.version),
+            warnings:
+              resolution.newestVisible === undefined
+                ? []
+                : heldBackReleaseWarnings({
+                    subject: resolution.target,
+                    latestVersion: resolution.newestVisible,
+                    selectedVersion: resolution.ref.version,
+                    contributors: args.effective?.contributors ?? [],
+                  }),
           } as const;
         }
-        if (Option.isSome(acceptedRegistry)) {
-          yield* requireAcceptedRegistryContent(acceptedRegistry.value, resolution.ref);
-        }
-        return {
-          ...(yield* select("Configured", resolution)),
-          ...releaseAgeRecords(subject, resolution, resolution.ref.version),
-          warnings:
-            resolution.newestVisible === undefined
-              ? []
-              : heldBackReleaseWarnings({
-                  subject: resolution.target,
-                  latestVersion: resolution.newestVisible,
-                  selectedVersion: resolution.ref.version,
-                  contributors: args.effective?.contributors ?? [],
-                }),
-        } as const;
-      }
-      const resolved = yield* fallback;
-      return yield* select("Configured", resolved);
-    });
-  });
+        const resolved = yield* fallback;
+        return yield* select("Configured", resolved);
+      });
+    }),
+  );
 
 const resolveUpdateIntent = <T extends InstallableExtensionType, TIntent>(
   args: ConfiguredUpdateIntentArgs<T, TIntent>,

@@ -12,7 +12,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import { PackageUrlPartsSchema } from "@agentxm/extension-model/unstable/packaging/package-url";
 import { sharedListing } from "./reader-io.js";
-import type { PackageDetector, ProjectEntries } from "./types.js";
+import type { PackageDetector } from "./types.js";
 
 const purlEquivalence = Schema.toEquivalence(PackageUrlPartsSchema);
 
@@ -27,10 +27,9 @@ const purlEquivalence = Schema.toEquivalence(PackageUrlPartsSchema);
 export const listProjectEntries = (projectDir: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const entries: ProjectEntries = yield* Effect.cached(
+    return yield* Effect.cached(
       fs.readDirectory(projectDir).pipe(Effect.map(sharedListing), Effect.option),
     );
-    return entries;
   });
 
 /**

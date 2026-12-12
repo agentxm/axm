@@ -262,14 +262,15 @@ const makeWorkspaceReadFactory = Effect.gen(function* () {
             initialSettings = undefined;
           });
           const retain = <A, E, R>(load: Effect.Effect<A, E, R>, enabled = true) =>
-            Effect.gen(function* () {
-              let shared = enabled ? yield* Effect.cached(load) : undefined;
-              if (enabled)
-                retirements.add(() => {
-                  shared = undefined;
-                });
-              return Effect.suspend(() => shared ?? load);
-            });
+            enabled
+              ? Effect.map(Effect.cached(load), (cached) => {
+                  let shared: typeof cached | undefined = cached;
+                  retirements.add(() => {
+                    shared = undefined;
+                  });
+                  return Effect.suspend(() => shared ?? load);
+                })
+              : Effect.succeed(load);
           const loadState = (scope: "project" | "user") => {
             const selected = location[initializedDocuments];
             const same = selected?.fileSystem === readFileSystem && selected.path === selectedPath;

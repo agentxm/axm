@@ -208,9 +208,8 @@ export const atAdvertisedGitRevision = <A, E, R>(
   commit: string,
   read: Effect.Effect<A, E, R>,
 ): Effect.Effect<Effect.Effect<A, E, R | Scope.Scope>> =>
-  Effect.gen(function* () {
-    const transport = yield* selectedGitTransportFingerprint;
-    return Effect.provideServiceEffect(
+  Effect.map(selectedGitTransportFingerprint, (transport) =>
+    Effect.provideServiceEffect(
       read,
       GitDiscoveryCheckouts,
       selectedCheckout.pipe(
@@ -223,8 +222,8 @@ export const atAdvertisedGitRevision = <A, E, R>(
               : select(url, ref, ports),
         ),
       ),
-    );
-  });
+    ),
+  );
 
 /** Keep one pinned checkout while the locator passes its selected components to planning. */
 export const pinGitLocatorSelection = (providers: SourceHostProvidersService) =>

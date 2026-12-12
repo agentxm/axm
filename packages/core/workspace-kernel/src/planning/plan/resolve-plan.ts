@@ -77,7 +77,7 @@ import { isExecutionCandidateFresh, type ExecutionCandidate } from "./execution-
 import { enterPhase, withPhaseSpan } from "./operation-phase.js";
 import { readinessBlockersOf, type prepareExecutionCandidate } from "./prepare-candidate.js";
 import { scanPlanReadiness } from "../operations/scan-plan-readiness.js";
-import { isSourceResolutionFailure } from "../../sources/index.js";
+import { isSourceResolutionFailure, SourceNotResolvable } from "../../sources/index.js";
 import { resolutionFailureToStepFailure } from "../resolution-step-failure.js";
 
 import {
@@ -380,9 +380,14 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
               if (denial !== undefined) return { ref, key, failure: denial };
               const childScope = yield* Scope.fork(acquisitionScope);
               const attempted = yield* Effect.gen(function* () {
-                const reservation = Option.isSome(scratchBudget)
-                  ? yield* scratchBudget.value.reserve(MAX_ACQUIRED_TREE_BYTES)
-                  : undefined;
+                // HTTP and Registry own the lifetime of shared trees. Reserve
+                // per transition only for directories this transition retains.
+                const reservation =
+                  ref.refType !== "http" &&
+                  ref.refType !== "registry" &&
+                  Option.isSome(scratchBudget)
+                    ? yield* scratchBudget.value.reserve(MAX_ACQUIRED_TREE_BYTES)
+                    : undefined;
                 const files = yield* observeUnit(
                   {
                     id:
@@ -404,7 +409,13 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
               if (Result.isSuccess(attempted)) return { ref, key, files: attempted.success };
 
               yield* Scope.close(childScope, Exit.fail(attempted.failure));
-              const cause = attempted.failure;
+              const error = attempted.failure;
+              const cause =
+                error instanceof SourceNotResolvable &&
+                (error.cause instanceof OperationScratchLimitExceeded ||
+                  error.cause instanceof AcquiredTreeLimitExceeded)
+                  ? error.cause
+                  : error;
               // The scratch and tree budgets are this pipeline's own limits;
               // a source-resolution failure reads as the kernel renders it
               // wherever else it surfaces.

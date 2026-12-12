@@ -18,10 +18,14 @@ import {
   makePreparationResource,
 } from "../../../workspace-state/index.js";
 import { SourceNetworkFailure, SourceNotResolvable } from "../../errors.js";
-import { coalesceSuccessful, sharedAcquisitions } from "../../shared-acquisitions.js";
+import {
+  coalesceSuccessful,
+  sharedAcquisitions,
+  acquireArchiveDirectory,
+} from "../../shared-acquisitions.js";
 import { RegistryContentAccess } from "./content-access.js";
 
-export const extractRegistryArchive = Effect.fnUntraced(function* (archiveBytes: Uint8Array) {
+const unpack = Effect.fnUntraced(function* (archiveBytes: Uint8Array) {
   const fs = yield* FileSystem.FileSystem;
   const tmpDir = yield* Effect.acquireRelease(
     fs.makeTempDirectory({ prefix: "axm-registry-package-" }).pipe(
@@ -49,6 +53,8 @@ export const extractRegistryArchive = Effect.fnUntraced(function* (archiveBytes:
 
   return tmpDir;
 });
+
+export const extractRegistryArchive = (bytes: Uint8Array) => acquireArchiveDirectory(unpack(bytes));
 
 const packages = makePreparationResource((scope) => ({
   extractOnce: sharedAcquisitions<string>(scope),

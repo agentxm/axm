@@ -44,6 +44,7 @@ import {
   type SourceResolutionFailure,
 } from "./errors.js";
 import { makeWorkspaceObservation } from "../operations/index.js";
+import { acquireArchiveDirectory } from "./shared-acquisitions.js";
 import { ArtifactHttpClient } from "./http-download.js";
 import {
   createHttpSourceHostProvider,
@@ -375,38 +376,44 @@ export const SourceHostProvidersLive: Layer.Layer<
         if (ref.refType !== "local" && retained === undefined) return files;
         // Path sources are mutable. The transition consumes captured bytes,
         // while its normal under-lock freshness check still covers the path.
-        const directory = yield* Effect.acquireRelease(
-          fs.makeTempDirectory({ prefix: "axm-acquired-path-" }).pipe(
-            Effect.mapError(
-              (cause) =>
-                new SourceNetworkFailure({
-                  detail: "Temporary path-source directory could not be created",
-                  cause,
-                }),
+        const copy = Effect.gen(function* () {
+          const directory = yield* Effect.acquireRelease(
+            fs.makeTempDirectory({ prefix: "axm-acquired-path-" }).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new SourceNetworkFailure({
+                    detail: "Temporary path-source directory could not be created",
+                    cause,
+                  }),
+              ),
             ),
-          ),
-          (scratch) => fs.remove(scratch, { recursive: true }).pipe(Effect.ignore),
-        );
-        yield* copyExtensionDirectory(files.packageDirectory ?? files.directory, directory).pipe(
-          Effect.withSpan(
-            ref.refType === "local"
-              ? "SourceHostProviders.captureLocalPackage"
-              : "SourceHostProviders.captureRetainedPackage",
-          ),
-          Effect.provide(depLayer),
-          Effect.mapError((cause) =>
-            cause instanceof DirectoryCopyLimitExceeded
-              ? new SourceNotResolvable({
-                  category: "validation",
-                  detail: `Path-source content exceeds the ${cause.limit} ${cause.resource} copy limit`,
-                  cause,
-                })
-              : new SourceNetworkFailure({
-                  detail: "Path-source content could not be captured",
-                  cause,
-                }),
-          ),
-        );
+            (scratch) => fs.remove(scratch, { recursive: true }).pipe(Effect.ignore),
+          );
+          yield* copyExtensionDirectory(files.packageDirectory ?? files.directory, directory).pipe(
+            Effect.withSpan(
+              ref.refType === "local"
+                ? "SourceHostProviders.captureLocalPackage"
+                : "SourceHostProviders.captureRetainedPackage",
+            ),
+            Effect.provide(depLayer),
+            Effect.mapError((cause) =>
+              cause instanceof DirectoryCopyLimitExceeded
+                ? new SourceNotResolvable({
+                    category: "validation",
+                    detail: `Path-source content exceeds the ${cause.limit} ${cause.resource} copy limit`,
+                    cause,
+                  })
+                : new SourceNetworkFailure({
+                    detail: "Path-source content could not be captured",
+                    cause,
+                  }),
+            ),
+          );
+          return directory;
+        });
+        const directory = yield* ref.refType === "http"
+          ? acquireArchiveDirectory(copy).pipe(Effect.provide(depLayer))
+          : copy;
         return files.componentPath === undefined
           ? { directory, scratchRoot: directory }
           : {

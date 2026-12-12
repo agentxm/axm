@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
-import * as Scope from "effect/Scope";
+import type * as Scope from "effect/Scope";
 import { NetworkDisabled } from "@agentxm/host-primitives";
 import { makeWorkspaceObservation, observationInputIdentity } from "../../operations/index.js";
 import { makePreparationResource } from "../../workspace-state/index.js";
@@ -10,7 +10,12 @@ import type { HttpSource } from "@agentxm/extension-model/unstable/sources/types
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import type { HttpArtifactSnapshot } from "@agentxm/extension-model/unstable/sources/http-artifact";
 import { discoverConventionRefs } from "./convention-discovery.js";
-import { AcceptedSourceAcquisitions, sharedAcquisitions } from "../shared-acquisitions.js";
+import {
+  AcceptedSourceAcquisitions,
+  sharedAcquisitions,
+  retainOnSuccess,
+  acquireArchiveDirectory,
+} from "../shared-acquisitions.js";
 import type { SourceHostProvider } from "@agentxm/extension-model/unstable/sources/source-host-provider";
 import {
   MAX_ACQUIRED_TREE_ENTRIES,
@@ -201,19 +206,17 @@ export const findHttpSource = (
         continue;
       }
       const packages = yield* publicArtifacts;
-      const inspect = Effect.gen(function* () {
-        const reservation = yield* budget.reserve(MAX_ACQUIRED_TREE_BYTES);
-        const discover = acquireHttpOffer(offer, { maxEntries: remainingEntries });
+      const read = Effect.gen(function* () {
+        const reservation =
+          accepted === undefined ? yield* budget.reserve(MAX_ACQUIRED_TREE_BYTES) : undefined;
         const acquired =
           accepted === undefined
-            ? yield* packages === undefined
-                ? discover
-                : Effect.provideService(discover, Scope.Scope, packages.scope)
+            ? yield* acquireHttpOffer(offer, { maxEntries: remainingEntries })
             : { snapshot: accepted, directory: yield* acceptedDirectory(accepted) };
         const measured = yield* observeAcquiredTree(acquired.directory, {
           maxEntries: remainingEntries,
         });
-        yield* reservation.settle(measured.bytes);
+        if (reservation !== undefined) yield* reservation.settle(measured.bytes);
         if (packages !== undefined && accepted === undefined)
           yield* packages.acquire(
             yield* artifactKey(acquired.snapshot),
@@ -252,6 +255,10 @@ export const findHttpSource = (
             ),
         }),
       );
+      const inspect =
+        packages !== undefined && accepted === undefined
+          ? retainOnSuccess(packages.scope, read)
+          : read;
       // During one read phase all consumers of a direct archive see one
       // offer. Each still selects its own package and component from it.
       const acquired = yield* packages !== undefined &&
@@ -337,7 +344,9 @@ const acceptedDirectory = (snapshot: HttpArtifactSnapshot) =>
     const shared =
       (yield* publicArtifacts) ??
       Option.getOrUndefined(yield* Effect.serviceOption(AcceptedSourceAcquisitions));
-    const acquire = Effect.map(acquireAcceptedHttpPackage(snapshot), ({ directory }) => directory);
+    const acquire = acquireArchiveDirectory(
+      Effect.map(acquireAcceptedHttpPackage(snapshot), ({ directory }) => directory),
+    );
     return shared === undefined
       ? yield* acquire
       : yield* shared.acquire(yield* artifactKey(snapshot), acquire);

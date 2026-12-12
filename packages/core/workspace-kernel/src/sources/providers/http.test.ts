@@ -86,6 +86,55 @@ describe("HTTP discovery scratch admission", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  it.effect(
+    "holds capacity until a shared directory is released, even after its first reader returns",
+    () =>
+      Effect.gen(function* () {
+        const budget = yield* makeOperationScratchBudget(MAX_ACQUIRED_TREE_BYTES);
+        const first = {
+          type: "http",
+          kind: "archive",
+          url: new URL("https://example.test/first.zip"),
+        } as const;
+        const second = { ...first, url: new URL("https://example.test/second.zip") };
+        const requests: string[] = [];
+        const client = HttpClient.make((request) =>
+          Effect.sync(() => {
+            requests.push(request.url);
+            return HttpClientResponse.fromWeb(
+              request,
+              new Response(
+                zipSync({
+                  "one/SKILL.md": new TextEncoder().encode(
+                    "---\nname: one\ndescription: A test\n---\n# Test\n",
+                  ),
+                }),
+              ),
+            );
+          }),
+        );
+        const provider = createHttpSourceHostProvider();
+        const read = (source: typeof first) => provider.find(source, options).pipe(Effect.scoped);
+        yield* Effect.gen(function* () {
+          yield* Effect.gen(function* () {
+            const [ref] = yield* read(first);
+            if (ref?.refType !== "http") throw new Error("Missing selected package");
+            yield* provider.fetch(first, ref).pipe(Effect.scoped);
+            expect(yield* Effect.result(read(second))).toMatchObject({
+              _tag: "Failure",
+              failure: { detail: expect.stringContaining("scratch limit") },
+            });
+            expect(requests).toEqual([first.url.href]);
+          }).pipe(withPreparationResources, Effect.scoped);
+          yield* read(second);
+          expect(requests).toEqual([first.url.href, second.url.href]);
+        }).pipe(
+          Effect.provideService(ArtifactHttpClient, client),
+          Effect.provideService(OperationScratchBudget, budget),
+        );
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("retains each offer's reservation and refuses the next offer before download", () =>
     Effect.gen(function* () {
       const bytes = new TextEncoder().encode("# Review\n");

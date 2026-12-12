@@ -130,15 +130,23 @@ export const packCliPackage = (options: {
         fs.readFileString(file).pipe(Effect.flatMap(Schema.decodeUnknownEffect(manifestJson)));
       const execute = (cwd: string, command: string, args: ReadonlyArray<string>) =>
         Effect.gen(function* () {
-          const code = yield* processes.exitCode(
-            ChildProcess.make(command, args, { cwd, stdout: "ignore", stderr: "inherit" }),
+          const child = yield* processes.spawn(
+            ChildProcess.make(command, args, {
+              cwd,
+              stdin: "ignore",
+              stdout: "ignore",
+              stderr: "inherit",
+              forceKillAfter: "1 second",
+            }),
           );
-          if (code !== 0) {
+          const status = yield* child.exitStatus;
+          if (status._tag === "Signaled" || status.code !== 0) {
+            const reason = status._tag === "Signaled" ? status.signal : `exit ${status.code}`;
             return yield* new CliPackageError({
-              message: `CLI packaging failed: ${command} ${args.join(" ")} (exit ${code}).`,
+              message: `CLI packaging failed: ${command} ${args.join(" ")} (${reason}).`,
             });
           }
-        });
+        }).pipe(Effect.scoped);
       const unpack = (tarball: string, destination: string) =>
         execute(staging, "tar", ["-xzf", tarball, "--strip-components=1", "-C", destination]);
       const packWorkspace = (name: string, directory: string) =>

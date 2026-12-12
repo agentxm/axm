@@ -1,7 +1,5 @@
 import { createHash } from "node:crypto";
 import { symlink } from "node:fs/promises";
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Cause from "effect/Cause";
@@ -332,8 +330,7 @@ const main = Effect.gen(function* () {
     });
 });
 
-const invokedPath = process.argv[1];
-if (invokedPath !== undefined && fileURLToPath(import.meta.url) === resolve(invokedPath))
+if (import.meta.main)
   NodeRuntime.runMain(
     main.pipe(
       Effect.provide(NodeServices.layer),

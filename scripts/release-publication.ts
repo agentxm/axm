@@ -8,7 +8,7 @@ import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as HttpClientError from "effect/http/HttpClientError";
-import type * as HttpClientResponse from "effect/http/HttpClientResponse";
+import { PublicationHttpError } from "./release-http.js";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -77,39 +77,6 @@ export const releaseCohortTarballPath = Effect.fn("Release.releaseCohortTarballP
 
 export const contentIntegrity = (bytes: Uint8Array): string =>
   `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
-
-export class PublicationHttpError extends Error {
-  readonly _tag = "PublicationHttpError";
-  readonly retryable: boolean;
-
-  constructor(
-    message: string,
-    readonly status: number,
-    readonly retryAfterMs?: number,
-  ) {
-    super(message);
-    this.retryable = status === 429 || status >= 500;
-  }
-}
-
-const retryAfterMilliseconds = (value: string | null, now: number): number | undefined => {
-  if (value === null) return undefined;
-  const seconds = Number(value);
-  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1_000;
-  const date = Date.parse(value);
-  return Number.isFinite(date) ? Math.max(0, date - now) : undefined;
-};
-
-export const publicationHttpError = (
-  owner: string,
-  response: Pick<HttpClientResponse.HttpClientResponse, "status" | "headers">,
-  now: number,
-): PublicationHttpError =>
-  new PublicationHttpError(
-    `${owner}: HTTP ${response.status}.`,
-    response.status,
-    retryAfterMilliseconds(response.headers["retry-after"] ?? null, now),
-  );
 
 const isDeadlineAbort = (error: unknown): boolean =>
   error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
@@ -202,6 +169,13 @@ export interface ImmutablePublicationObservation {
   readonly maxDelayMs?: number;
 }
 
+// Wall time is reserved for HTTP dates. Cohort budgets include time spent
+// queued behind earlier reads, even across system clock corrections.
+const elapsedMillis = (startedAtNanos: bigint) =>
+  Effect.map(Clock.monotonicTimeNanos, (now) =>
+    Math.floor(Duration.toMillis(Duration.nanos(now - startedAtNanos))),
+  );
+
 export const observePublication = Effect.fn("Release.observePublication")(function* <
   Value,
   E,
@@ -212,16 +186,14 @@ export const observePublication = Effect.fn("Release.observePublication")(functi
   readonly matches: (value: Value) => boolean;
   readonly conflicts?: (value: Value) => boolean;
   readonly timeoutMs?: number;
-  /** Shared cohort deadline; startedAt is when that budget began. */
-  readonly deadlineAt?: number;
-  readonly startedAt?: number;
+  /** Omit for a standalone read. Cohort reads share the same time origin. */
+  readonly startedAtNanos?: bigint;
   readonly initialDelayMs?: number;
   readonly maxDelayMs?: number;
   readonly retryError?: (error: E) => boolean;
 }) {
-  const enteredAt = yield* Clock.currentTimeMillis;
-  const startedAt = input.startedAt ?? enteredAt;
-  const deadlineAt = input.deadlineAt ?? startedAt + (input.timeoutMs ?? 90_000);
+  const startedAtNanos = input.startedAtNanos ?? (yield* Clock.monotonicTimeNanos);
+  const deadlineMs = input.timeoutMs ?? 90_000;
   const state = yield* Ref.make<{
     readonly attempts: number;
     readonly observation: PublicationObservation;
@@ -229,23 +201,23 @@ export const observePublication = Effect.fn("Release.observePublication")(functi
   }>({ attempts: 0, observation: { kind: "unobserved" } });
   const timeout = Effect.gen(function* () {
     const last = yield* Ref.get(state);
-    const now = yield* Clock.currentTimeMillis;
     return yield* Effect.fail(
       new PublicationReadbackTimeout({
         publication: input.name,
         phase: "readback",
         attempts: last.attempts,
-        elapsedMs: now - startedAt,
-        deadlineMs: deadlineAt - startedAt,
+        elapsedMs: yield* elapsedMillis(startedAtNanos),
+        deadlineMs,
         lastObservation: last.observation,
         ...(last.failure === undefined ? {} : { cause: last.failure }),
       }),
     );
   });
-  if (enteredAt >= deadlineAt) return yield* timeout;
+  const remaining = deadlineMs - (yield* elapsedMillis(startedAtNanos));
+  if (remaining <= 0) return yield* timeout;
 
   const attempt = Effect.gen(function* () {
-    if ((yield* Clock.currentTimeMillis) >= deadlineAt) return yield* timeout;
+    if ((yield* elapsedMillis(startedAtNanos)) >= deadlineMs) return yield* timeout;
     yield* Ref.update(state, (last) => ({ ...last, attempts: last.attempts + 1 }));
     const observed = yield* Effect.result(input.read);
     if (Result.isFailure(observed)) {
@@ -294,7 +266,7 @@ export const observePublication = Effect.fn("Release.observePublication")(functi
       (error): error is PublicationPending => error instanceof PublicationPending,
       () => timeout,
     ),
-    Effect.timeoutOrElse({ duration: deadlineAt - enteredAt, orElse: () => timeout }),
+    Effect.timeoutOrElse({ duration: remaining, orElse: () => timeout }),
   );
 });
 
@@ -315,31 +287,29 @@ const preflightPublications = Effect.fn("Release.preflightPublications")(functio
   observation: ImmutablePublicationObservation,
   concurrency: number,
 ) {
-  const startedAt = yield* Clock.currentTimeMillis;
+  const startedAtNanos = yield* Clock.monotonicTimeNanos;
   const deadlineMs = observation.preflightTimeoutMs ?? 90_000;
-  const deadlineAt = startedAt + deadlineMs;
   const prepared = yield* Effect.forEach(
     publications,
     (publication) =>
       Effect.gen(function* () {
-        const now = yield* Clock.currentTimeMillis;
+        const remaining = deadlineMs - (yield* elapsedMillis(startedAtNanos));
         const timeout = (attempts: number) =>
           Effect.gen(function* () {
-            const finishedAt = yield* Clock.currentTimeMillis;
             return yield* Effect.fail(
               new PublicationReadbackTimeout({
                 publication: publication.name,
                 phase: "preflight",
                 attempts,
-                elapsedMs: finishedAt - startedAt,
+                elapsedMs: yield* elapsedMillis(startedAtNanos),
                 deadlineMs,
                 lastObservation: { kind: "unobserved" },
               }),
             );
           });
-        if (now >= deadlineAt) return yield* timeout(0);
+        if (remaining <= 0) return yield* timeout(0);
         const existing = yield* publication.read.pipe(
-          Effect.timeoutOrElse({ duration: deadlineAt - now, orElse: () => timeout(1) }),
+          Effect.timeoutOrElse({ duration: remaining, orElse: () => timeout(1) }),
         );
         return { publication, existing };
       }),
@@ -372,8 +342,7 @@ export const publishImmutableCohort = Effect.fn("Release.publishImmutableCohort"
       return { publication, submission };
     }),
   );
-  const startedAt = yield* Clock.currentTimeMillis;
-  const deadlineAt = startedAt + (observation.timeoutMs ?? 90_000);
+  const startedAtNanos = yield* Clock.monotonicTimeNanos;
   const published = yield* Effect.forEach(
     pending.filter((candidate) => candidate !== undefined),
     (candidate) =>
@@ -384,8 +353,7 @@ export const publishImmutableCohort = Effect.fn("Release.publishImmutableCohort"
         matches: (value) => value === candidate.publication.integrity,
         conflicts: (value) => value !== null && value !== candidate.publication.integrity,
         retryError: isTransientPublicationError,
-        startedAt,
-        deadlineAt,
+        startedAtNanos,
       }).pipe(
         Effect.mapError((cause) =>
           Result.isFailure(candidate.submission)

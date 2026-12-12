@@ -8,7 +8,7 @@ import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import { releaseHttpLayer } from "./release-http.js";
 import {
   inspectLatestRelease,
   publishReleaseDistribution,
@@ -357,8 +357,7 @@ const program = Effect.scoped(
 NodeRuntime.runMain(
   program.pipe(
     Effect.tapCause((cause) => Console.error(Cause.pretty(cause))),
-    Effect.provide([NodeServices.layer, FetchHttpClient.layer]),
-    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error", cache: "no-store" }),
+    Effect.provide([NodeServices.layer, releaseHttpLayer]),
   ),
   { disableErrorReporting: true },
 );

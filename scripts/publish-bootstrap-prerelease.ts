@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import { releaseHttpLayer } from "./release-http.js";
 import * as semver from "semver";
 import { requireFullSha } from "./release-identity.js";
 import {
@@ -245,8 +245,7 @@ const program = Effect.scoped(
 NodeRuntime.runMain(
   program.pipe(
     Effect.tapCause((cause) => Console.error(Cause.pretty(cause))),
-    Effect.provide([NodeServices.layer, FetchHttpClient.layer]),
-    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error", cache: "no-store" }),
+    Effect.provide([NodeServices.layer, releaseHttpLayer]),
   ),
   { disableErrorReporting: true },
 );

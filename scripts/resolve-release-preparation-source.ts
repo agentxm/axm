@@ -6,7 +6,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import { releaseHttpLayer } from "./release-http.js";
 import { validateRunnerCommandFile } from "./classify-ci-changes.js";
 import { requireFullSha } from "./release-identity.js";
 import { validateReleasePreparationSource } from "./release-preflight.js";
@@ -54,8 +54,7 @@ const program = Effect.gen(function* () {
 NodeRuntime.runMain(
   program.pipe(
     Effect.tapCause((cause) => Console.error(Cause.pretty(cause))),
-    Effect.provide([NodeServices.layer, FetchHttpClient.layer]),
-    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error", cache: "no-store" }),
+    Effect.provide([NodeServices.layer, releaseHttpLayer]),
   ),
   { disableErrorReporting: true },
 );

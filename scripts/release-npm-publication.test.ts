@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "@effect/vitest";
+import { releaseHttpLayer } from "./release-http.js";
 import * as Random from "effect/Random";
 import * as TestClock from "effect/testing/TestClock";
 import * as HttpClient from "effect/http/HttpClient";
@@ -45,12 +46,11 @@ const withFetch = <A, E, R>(
   fetcher: Fetcher,
 ) =>
   program.pipe(
-    Effect.provide(FetchHttpClient.layer),
+    Effect.provide(releaseHttpLayer),
     Effect.provideService(
       FetchHttpClient.Fetch,
       Object.assign(fetcher, { preconnect: () => undefined }),
     ),
-    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error", cache: "no-store" }),
   );
 
 describe("npm download readiness", () => {
@@ -125,6 +125,7 @@ describe("npm publication observations", () => {
       const result = yield* withFetch(
         readNpmPublication("@agentxm/new-capability", "1.2.3"),
         async (url, init) => {
+          expect(init).toMatchObject({ redirect: "error", cache: "no-store" });
           expect(new URL(String(url)).searchParams.get("write")).toBe("true");
           expect(new Headers(init?.headers).get("cache-control")).toBe("no-cache");
           return Response.json({
@@ -150,6 +151,18 @@ describe("npm publication observations", () => {
           Response.json({ "dist-tags": { latest: "1.2.4" }, versions: {} }),
         ),
       ).toEqual({ packageExists: true, latest: "1.2.4", integrity: null });
+    }),
+  );
+
+  it.effect("closes an unread response when the status establishes absence", () =>
+    Effect.gen(function* () {
+      const aborted = vi.fn();
+      const missing = yield* withFetch(readNpmPublication("axm.sh", "1.2.3"), async (_, init) => {
+        init?.signal?.addEventListener("abort", aborted, { once: true });
+        return new Response("unread", { status: 404 });
+      });
+      expect(missing.packageExists).toBe(false);
+      expect(aborted).toHaveBeenCalledOnce();
     }),
   );
 

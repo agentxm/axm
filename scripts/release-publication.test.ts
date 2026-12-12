@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "@effect/vitest";
 import { join } from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as FileSystem from "effect/FileSystem";
+import * as Clock from "effect/Clock";
+import * as Deferred from "effect/Deferred";
 import * as Random from "effect/Random";
 import * as TestClock from "effect/testing/TestClock";
 import * as Effect from "effect/Effect";
@@ -124,6 +126,53 @@ describe("immutable release publication", () => {
       ).toBe(failure);
       expect(write).not.toHaveBeenCalled();
     }),
+  );
+
+  it.effect.each(["preflight", "readback"] as const)(
+    "preserves the shared %s deadline when the wall clock regresses",
+    (phase) =>
+      Effect.gen(function* () {
+        // Move wall readings independently of the test scheduler's pending sleeps.
+        const clock = yield* Clock.Clock;
+        let wall = 10_000;
+        const now = () => wall;
+        const started = yield* Deferred.make<void>();
+        let submitted = false;
+        const fiber = yield* Effect.forkChild(
+          Effect.flip(
+            publishImmutable({
+              name: "candidate",
+              integrity,
+              read: Effect.gen(function* () {
+                if (!submitted && phase === "readback") return null;
+                yield* Deferred.succeed(started, undefined);
+                return yield* Effect.never;
+              }),
+              publish: Effect.sync(() => {
+                submitted = true;
+              }),
+              observation: { timeoutMs: 100, preflightTimeoutMs: 100 },
+            }),
+          ).pipe(
+            Effect.provideService(Clock.Clock, {
+              ...clock,
+              currentTimeMillisUnsafe: now,
+              currentTimeMillis: Effect.sync(now),
+            }),
+          ),
+        );
+        yield* Deferred.await(started);
+        wall = 0;
+        yield* TestClock.adjust(100);
+        expect(yield* Fiber.join(fiber)).toMatchObject({
+          _tag: "PublicationReadbackTimeout",
+          attempts: 1,
+          phase,
+          deadlineMs: 100,
+          elapsedMs: 100,
+        });
+        expect(submitted).toBe(phase === "readback");
+      }),
   );
 
   it.effect("does not treat an unverified write as complete", () =>

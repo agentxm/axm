@@ -14,7 +14,8 @@ import {
   readHomebrewFormula,
   submitHomebrewFormula,
 } from "./release-homebrew.js";
-import { PublicationHttpError, SupersededRelease } from "./release-publication.js";
+import { PublicationHttpError } from "./release-http.js";
+import { SupersededRelease } from "./release-publication.js";
 
 const fixtureToken = "homebrew-publication-fixture";
 

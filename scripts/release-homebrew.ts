@@ -1,21 +1,16 @@
-import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import type * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Redacted from "effect/Redacted";
-import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import type * as ChildProcess from "effect/process/ChildProcess";
+import { readReleaseResponse } from "./release-http.js";
 import { foreignGitEnvironment } from "./release-foreign-git.js";
 import { formulaVersion } from "./release-formula.js";
 import { runReleaseCommand } from "./release-process.js";
-import {
-  guardPublicationVersion,
-  publicationHttpError,
-  releaseBoundaryError,
-} from "./release-publication.js";
+import { guardPublicationVersion, releaseBoundaryError } from "./release-publication.js";
 
 export const HOMEBREW_TAP_REMOTE = "https://github.com/agentxm/homebrew-tap.git";
 const FORMULA_PATH = "Formula/axm.rb";
@@ -24,27 +19,20 @@ export const loadHomebrewPublicationToken = (provider: ConfigProvider.ConfigProv
   Config.Redacted("HOMEBREW_TAP_TOKEN").parse(provider);
 
 export const readHomebrewFormula = (token: Redacted.Redacted<string>) =>
-  Effect.gen(function* () {
-    const response = yield* HttpClient.execute(
-      HttpClientRequest.get(
-        "https://api.github.com/repos/agentxm/homebrew-tap/contents/Formula/axm.rb?ref=main",
-      ).pipe(
-        HttpClientRequest.bearerToken(token),
-        HttpClientRequest.setHeaders({
-          Accept: "application/vnd.github.raw+json",
-          "Cache-Control": "no-cache",
-          "X-GitHub-Api-Version": "2026-03-10",
-        }),
-      ),
-    );
-    if (response.status !== 200) {
-      const now = yield* Clock.currentTimeMillis;
-      return yield* Effect.fail(
-        publicationHttpError("Homebrew formula query failed", response, now),
-      );
-    }
-    return yield* response.text;
-  }).pipe(Effect.timeout(30_000));
+  readReleaseResponse(
+    "Homebrew formula query failed",
+    HttpClientRequest.get(
+      "https://api.github.com/repos/agentxm/homebrew-tap/contents/Formula/axm.rb?ref=main",
+    ).pipe(
+      HttpClientRequest.bearerToken(token),
+      HttpClientRequest.setHeaders({
+        Accept: "application/vnd.github.raw+json",
+        "Cache-Control": "no-cache",
+        "X-GitHub-Api-Version": "2026-03-10",
+      }),
+    ),
+    (response) => response.text,
+  );
 
 /** Foreign tap Git state plus a command-scoped push credential that never reaches Git config. */
 export const homebrewTapPushEnvironment = (token: Redacted.Redacted<string>) => ({

@@ -1,9 +1,8 @@
-import * as Clock from "effect/Clock";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as HttpClient from "effect/http/HttpClient";
+import { isMissingPublication, readReleaseResponse } from "./release-http.js";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import {
   contentIntegrity,
@@ -11,7 +10,6 @@ import {
   type ImmutablePublicationObservation,
   isTransientPublicationError,
   observePublication,
-  publicationHttpError,
   PublicationIntegrityConflict,
   PublicationUnconfirmed,
   ReleaseBoundaryFailed,
@@ -58,26 +56,18 @@ export const verifyNpmDownload = Effect.fn("Release.verifyNpmDownload")(function
         return yield* new ReleaseBoundaryFailed({
           cause: new Error(`Unexpected npm tarball host: ${coordinate}.`),
         });
-      return yield* Effect.gen(function* () {
-        const response = yield* HttpClient.execute(
-          HttpClientRequest.get(url.href).pipe(
-            HttpClientRequest.setHeader("cache-control", "no-cache"),
-          ),
-        );
-        if (response.status === 404) {
-          yield* Effect.logInfo(`npm tarball not yet downloadable: ${coordinate}`);
-          return null;
-        }
-        if (response.status !== 200)
-          return yield* Effect.fail(
-            publicationHttpError(
-              `npm tarball download failed for ${coordinate}`,
-              response,
-              yield* Clock.currentTimeMillis,
-            ),
-          );
-        return contentIntegrity(new Uint8Array(yield* response.arrayBuffer));
-      }).pipe(Effect.timeout(30_000));
+      return yield* readReleaseResponse(
+        `npm tarball download failed for ${coordinate}`,
+        HttpClientRequest.get(url.href).pipe(
+          HttpClientRequest.setHeader("cache-control", "no-cache"),
+        ),
+        (response) =>
+          Effect.map(response.arrayBuffer, (bytes) => contentIntegrity(new Uint8Array(bytes))),
+      ).pipe(
+        Effect.catchIf(isMissingPublication, () =>
+          Effect.logInfo(`npm tarball not yet downloadable: ${coordinate}`).pipe(Effect.as(null)),
+        ),
+      );
     }),
     matches: (value) => value === input.integrity,
     conflicts: (value) => value !== null && value !== input.integrity,
@@ -108,19 +98,9 @@ const readNpmMetadata = Effect.fn("Release.readNpmMetadata")(function* (name: st
   const request = HttpClientRequest.get(
     `https://registry.npmjs.org/${encodeURIComponent(name)}?write=true`,
   ).pipe(HttpClientRequest.setHeader("cache-control", "no-cache"));
-  return yield* Effect.gen(function* () {
-    const response = yield* HttpClient.execute(request);
-    if (response.status === 404) return null;
-    if (response.status !== 200)
-      return yield* Effect.fail(
-        publicationHttpError(
-          `npm existence query failed for ${name}`,
-          response,
-          yield* Clock.currentTimeMillis,
-        ),
-      );
-    return yield* Schema.decodeUnknownEffect(NpmMetadata)(yield* response.json);
-  }).pipe(Effect.timeout(30_000));
+  return yield* readReleaseResponse(`npm existence query failed for ${name}`, request, (response) =>
+    Effect.flatMap(response.json, Schema.decodeUnknownEffect(NpmMetadata)),
+  ).pipe(Effect.catchIf(isMissingPublication, () => Effect.succeed(null)));
 });
 
 /** Public existence is necessary for OIDC setup; it does not prove publisher permissions. */

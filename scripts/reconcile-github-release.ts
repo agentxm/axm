@@ -2,17 +2,14 @@ import * as Cause from "effect/Cause";
 import * as Console from "effect/Console";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import * as HttpClient from "effect/http/HttpClient";
+import { isMissingPublication, readReleaseResponse, releaseHttpLayer } from "./release-http.js";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import { githubReleaseNotes } from "./release-notes.js";
-import { publicationHttpError } from "./release-publication.js";
 import {
   ensureExactDraftRelease,
   publishExactDraftRelease,
@@ -43,29 +40,26 @@ const program = Effect.gen(function* () {
     });
     const token = yield* Config.Redacted("GH_TOKEN");
     const request = (route: string) =>
-      HttpClient.execute(
-        HttpClientRequest.get(`https://api.github.com/repos/${repository}/${route}`).pipe(
-          HttpClientRequest.bearerToken(token),
-          HttpClientRequest.setHeaders({
-            Accept: "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-          }),
-        ),
+      HttpClientRequest.get(`https://api.github.com/repos/${repository}/${route}`).pipe(
+        HttpClientRequest.bearerToken(token),
+        HttpClientRequest.setHeaders({
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+        }),
       );
-    const readTag = Effect.gen(function* () {
-      const response = yield* request(`git/ref/tags/${encodeURIComponent(tag)}`);
-      if (response.status === 404) return null;
-      if (response.status !== 200)
-        return yield* Effect.fail(
-          publicationHttpError("GitHub tag query failed", response, yield* Clock.currentTimeMillis),
-        );
-      const ref = yield* Schema.decodeUnknownEffect(Ref)(yield* response.json);
-      return yield* releaseValidation("Validate release tag target", () => {
-        if (ref.object.type !== "commit")
-          throw new Error(`Release tag ${tag} must point directly to a commit.`);
-        return ref.object.sha;
-      });
-    }).pipe(Effect.timeout(30_000));
+    const readTag = readReleaseResponse(
+      "GitHub tag query failed",
+      request(`git/ref/tags/${encodeURIComponent(tag)}`),
+      (response) =>
+        Effect.gen(function* () {
+          const ref = yield* Schema.decodeUnknownEffect(Ref)(yield* response.json);
+          return yield* releaseValidation("Validate release tag target", () => {
+            if (ref.object.type !== "commit")
+              throw new Error(`Release tag ${tag} must point directly to a commit.`);
+            return ref.object.sha;
+          });
+        }),
+    ).pipe(Effect.catchIf(isMissingPublication, () => Effect.succeed(null)));
     const host = {
       read: Effect.all(
         {
@@ -73,18 +67,11 @@ const program = Effect.gen(function* () {
           release: readGitHubReleaseByTag({
             tag,
             readPage: (page) =>
-              Effect.gen(function* () {
-                const response = yield* request(`releases?per_page=100&page=${page}`);
-                if (response.status !== 200)
-                  return yield* Effect.fail(
-                    publicationHttpError(
-                      "GitHub release inventory query failed",
-                      response,
-                      yield* Clock.currentTimeMillis,
-                    ),
-                  );
-                return yield* response.json;
-              }).pipe(Effect.timeout(30_000)),
+              readReleaseResponse(
+                "GitHub release inventory query failed",
+                request(`releases?per_page=100&page=${page}`),
+                (response) => response.json,
+              ),
           }),
         },
         { concurrency: 2 },
@@ -146,8 +133,7 @@ const program = Effect.gen(function* () {
 NodeRuntime.runMain(
   program.pipe(
     Effect.tapCause((cause) => Console.error(Cause.pretty(cause))),
-    Effect.provide([NodeServices.layer, FetchHttpClient.layer]),
-    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error", cache: "no-store" }),
+    Effect.provide([NodeServices.layer, releaseHttpLayer]),
   ),
   { disableErrorReporting: true },
 );

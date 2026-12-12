@@ -1,9 +1,8 @@
 /**
  * Which configured registry supplies a skill or subagent named without one.
  *
- * A bare name or an unqualified `@owner/name` says nothing about which
- * registry hosts it, so every configured host is probed in order and the
- * first that answers wins. Each probe is reported as a `RegistryLookupProbe`.
+ * An unqualified locator uses the effective default registry. A named
+ * request with one bound host only needs a probe for fresh discovery.
  *
  * @experimental This API is unstable and may change without notice.
  */
@@ -76,11 +75,16 @@ export interface ConfiguredRegistryLookup {
   readonly options: Option.Option<RegistryResolutionOptions>;
 }
 
-/** Probe every host configured under `sourceName` for the named extension. */
+export interface BoundRegistryLookup {
+  readonly source: RegistrySource;
+  readonly probe: ReturnType<typeof probeConfiguredRegistrySource>;
+}
+
+/** Bind the requested Registry before looking up a package on it. */
 export const resolveConfiguredRegistrySource: (
   args: ConfiguredRegistryLookup,
 ) => Effect.Effect<
-  RegistrySource,
+  RegistrySource | BoundRegistryLookup,
   OperationRefused | Config.ConfigError,
   RegistrySourceProbeRequirements
 > = Effect.fnUntraced(function* (args: ConfiguredRegistryLookup) {
@@ -103,9 +107,17 @@ export const resolveConfiguredRegistrySource: (
         cause,
       }),
     ),
-  )).filter((source) => source.name === sourceName);
+  ))
+    .filter((source) => source.name === sourceName)
+    .map(({ name, location }): RegistrySource => ({
+      type: "registry",
+      name,
+      location,
+      owner: Option.some(args.owner),
+    }));
 
-  if (registrySources.length === 0) {
+  const [source] = registrySources;
+  if (source === undefined) {
     return yield* installRefused({
       category: "not_found",
       detail: `No registry source is configured for owner "${args.owner}"`,
@@ -114,6 +126,17 @@ export const resolveConfiguredRegistrySource: (
     });
   }
 
+  const probe = probeConfiguredRegistrySource(args, registrySources);
+  if (registrySources.length === 1 && Option.isSome(args.extensionName)) {
+    return { source, probe };
+  }
+  return yield* probe;
+});
+
+const probeConfiguredRegistrySource = Effect.fnUntraced(function* (
+  args: ConfiguredRegistryLookup,
+  registrySources: ReadonlyArray<RegistrySource>,
+) {
   const registryClients = yield* RegistryClientFactory;
   for (const registrySource of registrySources) {
     const client = yield* registryClients.forEndpoint(registrySource.location);
@@ -142,12 +165,7 @@ export const resolveConfiguredRegistrySource: (
           reason: Option.none<string>(),
         });
       }
-      return {
-        type: "registry" as const,
-        name: registrySource.name,
-        location: registrySource.location,
-        owner: Option.some(args.owner),
-      } satisfies RegistrySource;
+      return registrySource;
     }
 
     if (Option.isSome(args.options)) {

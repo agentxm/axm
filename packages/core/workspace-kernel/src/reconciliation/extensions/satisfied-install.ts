@@ -1,13 +1,4 @@
-/**
- * Fresh proof that an install would preserve both accepted intent and physical output.
- *
- * The proof is composed from pieces that a batch observation of many entries
- * shares, so one entry's preflight and the batch decide by the same predicate:
- * which refs and desired nodes may settle at all, whether a declaration
- * re-declares the recorded intent, whether a resolved ref restores the
- * accepted resolution, the row each native observer is asked for, and the
- * native predicate the observer's answer must meet.
- */
+/** Fresh proof that an install preserves accepted intent and physical output. */
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -42,49 +33,17 @@ export interface InstallDeclaration {
   readonly versionRange: Option.Option<string>;
 }
 
-/** What the settings declaration of one desired node states, read from that node. */
-export interface SettledDeclarationFacts {
-  readonly name: string;
-  /** Whether a settings origin declares exactly the node's own source. */
-  readonly declaredInSettings: boolean;
-  /** The Registry range the node's source states; absent for any other source. */
-  readonly versionRange: string | undefined;
-}
-
-/**
- * Whether a ref names content an install may find already in place. Local
- * paths are mutable, so their materializer must validate source reuse;
- * authored content and connection configuration have separate contracts.
- */
-export const refMaySettle = (ref: ExtensionRef): boolean =>
-  ref.refType !== "workspace" && ref.refType !== "local" && ref.type !== "mcp-server";
-
-/** The node's source when it is an enabled external desired node, else nothing. */
-export const settleableSource = (node: DesiredExtensionNode): string | undefined =>
-  !node.enabled || node.identity.authority === "workspace" || node.identity.authority === "bundled"
-    ? undefined
-    : node.source;
-
-export const declarationFactsOf = (
-  node: DesiredExtensionNode,
-  source: string,
-): SettledDeclarationFacts => ({
-  name: node.name,
-  declaredInSettings: node.origins.some(
-    (origin) => origin.type === "settings" && origin.source === source,
-  ),
-  versionRange: parseRegistrySourceRef(source)?.versionRange,
-});
-
-/** Whether `declaration`, when an install makes one, re-declares the recorded intent. */
+/** Whether installing a declared selection would change recorded intent. */
 export const redeclaresIntent = (
   declaration: InstallDeclaration | undefined,
-  facts: SettledDeclarationFacts,
+  node: DesiredExtensionNode,
 ): boolean =>
   declaration === undefined ||
-  (declaration.name === facts.name &&
-    facts.declaredInSettings &&
-    Option.getOrUndefined(declaration.versionRange) === facts.versionRange);
+  (declaration.name === node.name &&
+    node.source !== undefined &&
+    node.origins.some((origin) => origin.type === "settings" && origin.source === node.source) &&
+    Option.getOrUndefined(declaration.versionRange) ===
+      parseRegistrySourceRef(node.source)?.versionRange);
 
 const packManifestIdentity = (ref: PackRef) =>
   computePackManifestContentIdentity({
@@ -119,13 +78,13 @@ export const restoresAcceptedResolution = (
   });
 
 /** The observation a Pack's usable canonical package settles with: it projects nothing itself. */
-export const settledPackObservation: ConfiguredExtensionObservation = {
+const settledPackObservation: ConfiguredExtensionObservation = {
   agentOutcomes: [],
   nativeLocations: [],
 };
 
 /** The row a native observer is asked for an entry whose canonical package is usable. */
-export const satisfiedInstallRow = (
+const satisfiedInstallRow = (
   name: string,
   canonical: AcceptedCanonicalObservation,
 ): ConfiguredAgentOutcomesRequest["rows"][number] => ({
@@ -141,7 +100,7 @@ export const satisfiedInstallRow = (
  * owned or declared unit, or an absent one nothing consumes and no shared
  * skills policy requires.
  */
-export const nativeOutputCurrent = (
+const nativeOutputCurrent = (
   observation: ConfiguredExtensionObservation | undefined,
 ): observation is ConfiguredExtensionObservation =>
   observation !== undefined &&
@@ -169,7 +128,12 @@ export const observeSatisfiedInstall = (args: {
   prepareWorkspaceRead(
     "documents",
     Effect.gen(function* () {
-      if (args.force === true || !refMaySettle(args.ref))
+      if (
+        args.force === true ||
+        args.ref.refType === "workspace" ||
+        args.ref.refType === "local" ||
+        args.ref.type === "mcp-server"
+      )
         return Option.none<ConfiguredExtensionObservation>();
       const name = extensionRefName(args.ref);
       const desired = yield* DesiredStateReader;
@@ -177,9 +141,13 @@ export const observeSatisfiedInstall = (args: {
       const node = evaluation.graph.nodes.find(
         (node) => node.type === args.ref.type && node.name === name,
       );
-      const source = node === undefined ? undefined : settleableSource(node);
-      if (node === undefined || source === undefined) return Option.none();
-      if (!redeclaresIntent(args.declaration, declarationFactsOf(node, source)))
+      if (
+        !node?.enabled ||
+        node.source === undefined ||
+        node.identity.authority === "workspace" ||
+        node.identity.authority === "bundled" ||
+        !redeclaresIntent(args.declaration, node)
+      )
         return Option.none();
       const accepted = yield* acceptedLockedResolutionRef({ type: node.type, name });
       if (Option.isNone(accepted) || !(yield* restoresAcceptedResolution(args.ref, accepted.value)))

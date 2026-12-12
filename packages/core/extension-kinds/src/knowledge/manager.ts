@@ -102,10 +102,7 @@ import {
   makeWorkspaceRelativePath,
 } from "@agentxm/extension-model/unstable/path-types";
 
-import {
-  readPackageForPlanning,
-  withSharedGitDiscoveryCheckouts,
-} from "@agentxm/workspace-kernel/sources";
+import { withSharedGitDiscoveryCheckouts } from "@agentxm/workspace-kernel/sources";
 import {
   KNOWLEDGE_SOURCE_DIR,
   type KnowledgeManifest,
@@ -285,11 +282,12 @@ export const KnowledgeManagerLive = Layer.effect(
         // A reuse decision without a walked tree keeps the independent source-hash fallback.
         let walkedHash: SourceHash | undefined;
         // Reuse is judged against canonicalPath; acquired bytes go to stagedPath.
+        const accepted = yield* lockfile.entry("knowledge", ref.knowledge.name);
         const acquired = yield* acquireCanonicalForRef({
           ref,
           baseDir,
           canonicalPath,
-          accepted: yield* lockfile.entry("knowledge", ref.knowledge.name),
+          accepted,
           force,
           stage: { baseDir: tempDir, destinationPath: stagedPath },
           validationFiles: "package-content",
@@ -332,6 +330,7 @@ export const KnowledgeManagerLive = Layer.effect(
             baseDir,
             canonicalPath,
             sourceLocation: stagedRoot,
+            previous: { root: canonicalPath, accepted: Option.getOrUndefined(accepted) },
             ...(nativeInsertionEligible
               ? { prepareParents: prepareCanonicalParents({ canonicalPath, eligible: true }) }
               : {}),
@@ -915,7 +914,7 @@ export const KnowledgeManagerLive = Layer.effect(
               Effect.gen(function* () {
                 const source =
                   ref.refType === "registry"
-                    ? yield* readPackageForPlanning(sources, ref)
+                    ? (yield* sources.fetch(ref)).directory
                     : ref.refType === "http"
                       ? (yield* sources.acquireForTransition(ref)).directory
                       : fromFileLocation(ref.location);

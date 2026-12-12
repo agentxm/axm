@@ -1,6 +1,6 @@
 /**
  * Planning decides from its observation of an accepted Registry Hook's
- * package: a drifted Pack member is still acquired, and preparing another
+ * package: a changed Pack member is preserved, and preparing another
  * release projects that release's manifest rather than the accepted one.
  */
 import { Hash } from "node:crypto";
@@ -172,7 +172,7 @@ describe("Hook install planning of an accepted Registry Hook", () => {
 });
 
 describe("Pack install planning of an accepted Registry Hook member", () => {
-  it.effect("settles a drifted member's acquisition from one observation", () =>
+  it.effect("preserves the whole Pack when the accepted Hook contains a personal file", () =>
     Effect.gen(function* () {
       const installed = world();
       installed.registry.writeHook(HOOK, [{ version: "1.0.0" }]);
@@ -193,13 +193,15 @@ describe("Pack install planning of an accepted Registry Hook member", () => {
         "Local drift.\n",
       );
 
-      const candidate = yield* installed.workspace.provide(InstallExtensions.prepare(packRequest));
-
-      expect(
-        candidate.execution.plan.jobs
-          .flatMap((job) => job.steps)
-          .flatMap((step) => (step.acquisitionRefs ?? []).map((ref) => `${ref.type}:${ref.name}`)),
-      ).toEqual([`hook:${HOOK}`]);
+      const before = installed.workspace.snapshot();
+      const refusal = yield* installed.workspace
+        .provide(InstallExtensions.prepare(packRequest))
+        .pipe(Effect.flip);
+      expect(refusal).toMatchObject({
+        category: "conflict",
+        detail: expect.stringContaining("Preserve the whole installed directory"),
+      });
+      expect(installed.workspace.snapshot()).toEqual(before);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

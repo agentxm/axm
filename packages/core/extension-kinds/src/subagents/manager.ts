@@ -22,6 +22,7 @@ import {
 } from "@agentxm/workspace-kernel/locations";
 import {
   AcceptedResolutionWriter,
+  DesiredStateReader,
   LockfileReader,
   SettingsReader,
   observeWorkspaceSubagentPackage,
@@ -86,7 +87,7 @@ import {
   acquiredDirectoryForRef,
   retireCanonicalDirectory,
 } from "@agentxm/workspace-kernel/acquisition";
-import { readPackageForPlanning, SourceHostProviders } from "@agentxm/workspace-kernel/sources";
+import { SourceHostProviders } from "@agentxm/workspace-kernel/sources";
 import type {
   ConfiguredAgentOutcome,
   JobStepArtifactTarget,
@@ -379,7 +380,7 @@ export const SubagentManagerLive = Layer.effect(
             const directory =
               ref.refType === "http"
                 ? (yield* sources.acquireForTransition(ref)).directory
-                : yield* readPackageForPlanning(sources, ref);
+                : (yield* sources.fetch(ref)).directory;
             return yield* readPackage(directory);
           });
         return yield* readPackage(fromFileLocation(ref.location));
@@ -1228,9 +1229,16 @@ export const SubagentManagerLive = Layer.effect(
       listMaterializable: () =>
         Effect.gen(function* () {
           const phase = yield* workspaceReadPhaseFor(location);
+          const desired = phase?.readers.desired ?? (yield* DesiredStateReader);
+          const { inputs } = yield* desired.evaluate();
+          // Keep configured row order without scanning installed packages during each readback.
+          const entries = Object.entries(inputs.settings.subagents ?? {}).sort(([a], [b]) =>
+            a.localeCompare(b),
+          );
           return yield* listMaterializableFromDisk({
             type: "subagent",
             records: phase?.records ?? records,
+            configured: Object.fromEntries(entries),
             env: {
               fs: phase?.fileSystem ?? fs,
               path,

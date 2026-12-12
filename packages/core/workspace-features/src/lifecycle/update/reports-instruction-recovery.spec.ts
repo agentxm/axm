@@ -58,14 +58,8 @@ for (const [kind, route] of [
     const versions = [{ version: "1.0.0", body: "Guidance." }];
     if (kind === "rule") registry.writeRule("policy", versions);
     else registry.writeKnowledge("policy", versions);
-    registry.writePack("toolkit", [
-      {
-        version: "1.0.0",
-        dependencies: {
-          [`@acme/${kind === "rule" ? "rules" : "knowledge"}/policy`]: "^1.0.0",
-        },
-      },
-    ]);
+    const dependencies = { [`@acme/${kind === "rule" ? "rules" : "knowledge"}/policy`]: "^1.0.0" };
+    registry.writePack("toolkit", [{ version: "1.0.0", dependencies }]);
     const request = installRequest({
       type: "pack",
       subject: { kind: "source", source: "@acme/packs/toolkit" },
@@ -84,6 +78,11 @@ for (const [kind, route] of [
       .provide(
         Effect.gen(function* () {
           yield* applyInstall(request);
+          if (route !== "install")
+            registry.writePack("toolkit", [
+              { version: "1.0.0", dependencies },
+              { version: "1.1.0", dependencies },
+            ]);
           const alias = path.join(workspace.root, "CLAUDE.md");
           fs.unlinkSync(alias);
           const before = workspace.snapshot();

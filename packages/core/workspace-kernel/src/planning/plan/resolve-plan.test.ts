@@ -841,6 +841,60 @@ describe("previewOrApply", () => {
     },
   );
 
+  it.effect("reports a known failure and its recovery while the independent unit proceeds", () =>
+    Effect.gen(function* () {
+      const failure = new StepFailure({
+        category: "network",
+        detail: "Registry unavailable",
+        retryable: true,
+        suggestions: [{ description: "Check the Registry connection" }],
+      });
+      const candidate = yield* prepareExecutionCandidate({
+        _tag: "Plan",
+        name: "Update skills",
+        description: Option.none(),
+        jobs: [
+          {
+            concurrency: 1,
+            executionPolicy: "best-effort",
+            steps: [
+              {
+                readiness: "ready",
+                label: "offline",
+                subjects: [{ type: "skill", name: "offline", unavailable: failure }],
+                run: Effect.fail(failure),
+              },
+              {
+                readiness: "ready",
+                label: "independent",
+                run: Effect.succeed({ result: "success", message: "updated" }),
+              },
+            ],
+          },
+        ],
+      } satisfies Plan);
+      const interaction = ResolvePlanInteractionTest({
+        presentPlan: (plan) =>
+          Effect.sync(() => {
+            expect(plan.jobs[0]?.steps[0]).toMatchObject({ readiness: "error", failure });
+          }),
+      });
+      const preview = yield* resolveExecutionCandidate(candidate, previewPlanExecution).pipe(
+        Effect.provide(interaction.layer),
+      );
+      const result = yield* resolveExecutionCandidate(candidate, preapprovedPlanExecution);
+      for (const resolution of [preview, result]) {
+        expect(resolution.units[0]).toMatchObject({
+          state: "failed",
+          message: expect.stringContaining(failure.detail),
+          error: failure,
+        });
+      }
+      expect(result.units[1]?.state).toBe("committed");
+      expect(deriveOperationOutcome(result)).toBe("partial");
+    }).pipe(Effect.provide(makeTestContext().layer)),
+  );
+
   it.effect("a fail-fast job with a readiness error applies none of its ready steps", () => {
     let appliedCount = 0;
     const context = makeTestContext();

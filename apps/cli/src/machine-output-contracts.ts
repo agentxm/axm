@@ -151,7 +151,7 @@ const planFamily = {
     preflight:
       "Feature step readiness, source authority, ownership, risk and exact-candidate revalidation.",
     postcondition:
-      "Feature-owned transactional postconditions and fresh configured-target observations; retain independently committed units on verification failure.",
+      "Verify affected targets and retain independent commits on failure. Unchanged updates assess the selected resolution and intent only.",
     evidence:
       "OperationResolution preconditions, riskConditions, units, agentOutcomes, footprint and failure.",
     modes:

@@ -47,6 +47,7 @@ import {
   WorkspaceReadTest,
   MockWorkspaceTransactionScope,
   TEST_TREE_INTEGRITY,
+  treeIntegrityOfSync,
   describeTestFailure,
   exactVersion,
   extensionName,
@@ -76,6 +77,16 @@ const makeLocalSubagentRef = (name: string, sourcePath: string): LocalSubagentRe
   location: `file://${sourcePath}`,
   sourcePath: `sources/${name}`,
 });
+
+const acceptedPlanner = (sourceDir: string): SubagentLockEntry => {
+  const tree = treeIntegrityOfSync(sourceDir);
+  return {
+    source: { type: "path", path: decodeRelativePathSync("sources/planner") },
+    identity: { owner: handle("@acme"), name: extensionName("planner") },
+    resolved: { tree },
+    treeIntegrity: tree,
+  };
+};
 
 const makeSubagentContent = (name: string, description: string) =>
   `You are a ${name}. ${description}`;
@@ -326,6 +337,7 @@ describe("SubagentManager", () => {
           Effect.provide(
             makeTestLayer({
               axmDir,
+              lockedSubagents: { planner: acceptedPlanner(sourceDir) },
               agents: [codingAgentForId("claude-code"), codingAgentForId("cursor")],
             }),
           ),
@@ -424,14 +436,7 @@ describe("SubagentManager", () => {
             axmDir,
             agents: [codingAgentForId("claude-code")],
             configuredSubagents: { planner: { source: "path:sources/planner", enabled: true } },
-            lockedSubagents: {
-              planner: {
-                source: { type: "path", path: decodeRelativePathSync("sources/planner") },
-                identity: { owner: handle("@acme"), name: extensionName("planner") },
-                resolved: { tree: TEST_TREE_INTEGRITY },
-                treeIntegrity: TEST_TREE_INTEGRITY,
-              },
-            },
+            lockedSubagents: { planner: acceptedPlanner(sourceDir) },
           }),
         ),
       );
@@ -561,14 +566,7 @@ describe("SubagentManager", () => {
               axmDir,
               agents: [agent],
               configuredSubagents: { planner: { source: "path:sources/planner", enabled: true } },
-              lockedSubagents: {
-                planner: {
-                  source: { type: "path", path: decodeRelativePathSync("sources/planner") },
-                  identity: { owner: handle("@acme"), name: extensionName("planner") },
-                  resolved: { tree: TEST_TREE_INTEGRITY },
-                  treeIntegrity: TEST_TREE_INTEGRITY,
-                },
-              },
+              lockedSubagents: { planner: acceptedPlanner(sourceDir) },
             }),
           ),
           Effect.ensuring(

@@ -35,9 +35,9 @@ export interface AcquiredSourceFiles extends ExtensionFiles {
   readonly scratchRoot?: string;
 }
 
-/** A current, integrity-verified local Skill can satisfy exactly its advertised HTTP offer. */
+/** An accepted Skill ref identifies one immutable HTTP offer. */
 export interface SourceFindOptions extends FindOptions {
-  readonly verifiedHttpSkill?: Extract<
+  readonly acceptedHttpSkill?: Extract<
     ExtensionRef,
     { readonly refType: "http"; readonly type: "skill" }
   >;
@@ -63,14 +63,10 @@ export interface SourceHostProvidersService {
     source: RegistrySource,
     options: NamedRegistryFindOptions,
   ) => Effect.Effect<NamedRegistryResolution, SourceResolutionFailure, Scope.Scope>;
-  /** Fetch and materialize extension files for a discovered ref. */
+  /** Fetch extension files for read-only consumption. Pinned Registry trees can be shared within one operation. */
   readonly fetch: (
     ref: ExtensionRef,
   ) => Effect.Effect<ExtensionFiles, SourceResolutionFailure, Scope.Scope>;
-  /** Read-only, pinned Registry workspace planning can retain a validated extraction. */
-  readonly inspectRegistry?: (
-    ref: Extract<ExtensionRef, { refType: "registry" }>,
-  ) => Effect.Effect<string, SourceResolutionFailure, Scope.Scope>;
   /** Acquire an immutable tree for a workspace transition before its lock. */
   readonly acquireForTransition: (
     ref: ExtensionRef,
@@ -90,12 +86,6 @@ export class SourceHostProviders extends ServiceMap.Service<
   SourceHostProviders,
   SourceHostProvidersService
 >()("@agentxm/workspace-kernel/sources/service/SourceHostProviders") {}
-
-/** Inspect a package through the provider that owns its actual authorization and source ports. */
-export const readPackageForPlanning = (sources: SourceHostProvidersService, ref: ExtensionRef) =>
-  ref.refType === "registry" && sources.inspectRegistry !== undefined
-    ? sources.inspectRegistry(ref)
-    : sources.fetch(ref).pipe(Effect.map((files) => files.directory));
 
 // -----------------------------------------------------------------------------
 // Clone URL Building

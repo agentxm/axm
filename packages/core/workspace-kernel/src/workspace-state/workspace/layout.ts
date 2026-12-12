@@ -130,10 +130,9 @@ const validateExistingAuthoredRoot = (
   type: ExtensionType,
   root: AbsolutePath,
   readDirectory: FileSystem.FileSystem["readDirectory"],
-  rootEntry: FileSystem.FileSystem["lstat"],
 ): Effect.Effect<void, WorkspaceLayoutError> =>
   Effect.gen(function* () {
-    const entry = yield* rootEntry(root).pipe(
+    const entry = yield* fs.lstat(root).pipe(
       Effect.map(Option.some),
       Effect.catchIf(isNotFound, () => Effect.succeedNone),
       Effect.mapError((cause) =>
@@ -241,7 +240,6 @@ export const resolveProjectWorkspaceLayout = (
   settings: Settings,
   inspection?: {
     readonly readDirectory?: FileSystem.FileSystem["readDirectory"];
-    readonly entry?: FileSystem.FileSystem["lstat"];
     readonly confirmed?: (root: string) => Effect.Effect<boolean>;
   },
 ): Effect.Effect<ProjectWorkspaceLayout, WorkspaceLayoutError, FileSystem.FileSystem | Path.Path> =>
@@ -267,7 +265,6 @@ export const resolveProjectWorkspaceLayout = (
         extensionType,
         root,
         inspection?.readDirectory ?? fs.readDirectory,
-        inspection?.entry ?? fs.lstat,
       ).pipe(Effect.withSpan("Workspace.validateAuthoredRoot"));
     }
 

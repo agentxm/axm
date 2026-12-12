@@ -237,20 +237,13 @@ manifests are workspace configuration and may be edited directly.
 
 ## Accepted external resolutions
 
-The [lockfile](lockfile.md) records the immutable external source and resolution
-accepted at acquisition. A satisfying resolution remains stable during install and sync. An incompatible accepted
-identity blocks reconciliation until an explicit resolution transition.
-Missing canonical content can be reacquired only from that exact identity when
-the source can still reproduce it. Update, not sync, owns advancement.
+The [lockfile](lockfile.md) records accepted external source identities. An
+incompatible resolution blocks reconciliation until an explicit transition.
+Update owns advancement. Capabilities without an external source have no
+fabricated resolution row.
 
-Registry, Git, and path sources use source-appropriate immutable identity.
-When a mutable source no longer reproduces the locked identity, sync and
-reinstall block rather than substituting different bytes. Desired capabilities
-without an external source have no fabricated resolution row.
-
-The accepted lock makes later package-tree drift an authority violation for the
-affected content. Drift blocks reads, projection, and mutation preflight until
-explicit `reinstall`, `update`, or `fork` establishes valid authority again.
+[Installed package recovery](lockfile.md#installed-package-recovery)
+distinguishes an absent package directory from a damaged one.
 Package-tree identity remains exact across paths and bytes; it does not
 normalize line endings or formatter output. AXM detects drift but does not
 create or modify `.gitattributes`, editor configuration, or formatter policy to

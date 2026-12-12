@@ -251,8 +251,11 @@ source-relative path, for example `axm knowledge install
 https://example.com/extensions.zip --name handbook`. An archive URL can also
 select `#extension=knowledge%2Fhandbook`; the existing `#skill=` selector remains
 accepted. Standalone HTTPS `SKILL.md` documents and well-known skill indexes
-remain skill-specific. Restore and reinstall verify the accepted archive digest;
-explicit update is required to accept changed upstream bytes.
+remain skill-specific. To repeat an archive install, include the original entry
+selector. AXM can reuse a saved selection only when the request uniquely
+identifies the package and component. The parent URL alone cannot distinguish
+siblings. Restore and reinstall verify the accepted archive digest. Use an
+explicit update to accept changed upstream bytes.
 Workspace-authored, bundled, inline, and command-history state do not belong in
 the lockfile; for projections it holds only the digests described above, in the
 `[projections.<kind>]` tables after the bindings.
@@ -362,15 +365,37 @@ may add `/agent_extensions/** -text` to its own `.gitattributes`, but that rule
 does not prevent other tools from changing acquired files and is not an
 integrity guarantee.
 
-Sync may resolve a desired external extension once when no accepted row exists.
-After acceptance, repeated install and sync use that exact identity; update may
-advance it. If the source can no longer reproduce the locked identity, AXM
-blocks that affected work instead of substituting current bytes.
+## Recover an installed package
 
-Repeating install at the same accepted constraint restores missing or drifted
-acquired content. Ordinary sync and activation refuse to overwrite present
-drift. A valid, fully installed closure needs no source resolution or fetch on
-repeated install; restoring missing bytes may require network access.
+A fully satisfied repeat install at the same constraint needs no new lookup,
+download, prompt, or write. If only an owned agent link is missing, use
+`axm sync` to restore it. Leave the installed package in place.
+
+When the entire installed package directory is absent, repeat install and
+sync restore only the exact package recorded in `axm.lock`. This may require
+network access. If AXM cannot verify the locked snapshot, it stops. A first
+sync with no accepted record may still resolve a new declaration.
+
+A directory with one missing file, a local edit, or an unexpected addition
+is a conflict, even for a missing MCP manifest or an edited `SKILL.md`.
+AXM preserves the package. `axm update --reinstall` can refresh an intact
+copy at the locked resolution. It grants no permission to erase changes.
+
+1. Check the reported path against the package record. Several extensions
+   may share it. If ownership, permissions, or a link target is uncertain,
+   stop and ask the workspace owner. Never move the original source, an
+   agent link, or the whole `agent_extensions/` tree.
+2. With authority over the affected package, move its entire installed
+   directory to a new private location outside the managed tree. Preserve
+   its contents and permissions. Keep `axm.json` and `axm.lock` in place.
+3. Preview the affected configured root, then apply the reviewed change.
+   For a directly installed skill, run `axm sync @acme/skills/review --preview`,
+   then `axm sync @acme/skills/review` with your skill's identity.
+   For a Pack member, select its owning Pack. Use the original scope,
+   adding `--scope user` for a user installation.
+4. Keep the saved directory for comparison. Verify the restored state with
+   `axm check` on the same root. To maintain edits, fork the restored package
+   and apply the changes you want to the authored copy.
 
 ## Unsupported lockfile versions
 
@@ -539,6 +564,11 @@ projection findings. Select `--scope user` only for the user workspace. Inspect
 `axm list --json` for management and `axm sync --preview --fail-on-change --json`
 for convergence; a preview changes nothing. Use each finding's rule ID and
 suggested recovery instead of deleting files by guessed ownership.
+
+`axm update --preview` shows permitted changes to the selected resolutions
+and constraints. An unchanged update can leave a missing agent link untouched.
+If your automation relied on update for repair, check convergence separately
+and run `axm sync` for approved changes.
 
 When currency is relevant, `axm list --outdated --json` checks for updates.
 Use `axm list --deprecated --archived --json` to find installations that are

@@ -32,9 +32,7 @@ import {
 } from "@agentxm/workspace-kernel/sources";
 import {
   SettingsReader,
-  WorkspaceRecords,
-  configuredRowsByName,
-  enabledConfiguredEntries,
+  acquisitionConfiguredEntries,
 } from "@agentxm/workspace-kernel/workspace-state";
 
 import { expandGlobs } from "@agentxm/extension-model/unstable/extensions/name-patterns";
@@ -155,13 +153,10 @@ export const resolveConfiguredUpdateSelection = Effect.fnUntraced(function* (
     return { _tag: "All" } satisfies ConfiguredUpdateSelection;
   }
 
-  const records = yield* WorkspaceRecords;
-  const configured = yield* records
-    .rows(selector.resourceType)
-    .pipe(Effect.map(configuredRowsByName));
-  const entries: ReadonlyArray<SelectedEntry> = enabledConfiguredEntries(configured).map(
-    ([name, entry]) => [name, entry.source] as const,
-  );
+  const configured = yield* (yield* SettingsReader).entries(selector.resourceType);
+  const entries: ReadonlyArray<SelectedEntry> = acquisitionConfiguredEntries(configured)
+    .map(([name, entry]) => [name, entry.source] as const)
+    .sort(([a], [b]) => a.localeCompare(b));
 
   const sourceValue = Option.getOrUndefined(selector.source);
   const sourceFiltered =

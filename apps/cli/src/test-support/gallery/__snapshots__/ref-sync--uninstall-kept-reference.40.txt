@@ -1,5 +1,5 @@
 Uninstalled 2 extensions
-  1 already current, in this project
+  1 unchanged, in this project
 
  -   @acme/packs/review-kit
      2.1.0, removed,

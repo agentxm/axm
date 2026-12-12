@@ -58,7 +58,8 @@ const appendReadinessWarning = <Output>(
   };
 };
 
-const errorStepMessage = (error: StepFailure): string => `${error.detail} (${error.category})`;
+export const errorStepMessage = (error: StepFailure): string =>
+  `${error.detail} (${error.category})`;
 
 const stepEvidence = (step: PlannedJobStep<unknown, unknown>) => ({
   ...(step.transitions === undefined ? {} : { transitions: step.transitions }),

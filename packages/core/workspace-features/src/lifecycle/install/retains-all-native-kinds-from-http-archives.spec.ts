@@ -17,7 +17,9 @@ import {
   LockfileSchema,
   acquiredPackageRelativePath,
   AcceptedResolutionWriter,
+  withPreparationResources,
 } from "@agentxm/workspace-kernel/workspace-state";
+import { InstallExtensions } from "./install-extensions.js";
 import { localLifecycleRows } from "./test-helpers.js";
 import {
   applyInstallAcceptingExecutionChanges,
@@ -28,6 +30,8 @@ import { applySyncAcceptingExecutionChanges } from "../../testing/sync-fixture.j
 import {
   applyUpdateAcceptingExecutionChanges,
   configuredUpdateRequest,
+  expectResolved,
+  previewUpdate,
 } from "../update/test-helpers.js";
 import { httpArtifactDigest } from "@agentxm/workspace-kernel/sources";
 import { applyUninstall, uninstallRequest } from "../uninstall/test-helpers.js";
@@ -36,7 +40,7 @@ export const specification = defineSpecification({
   requirement: "cli/install/retains-all-native-kinds-from-http-archives",
   title: "Every native extension kind retains its HTTPS archive package at the source address",
   statement:
-    "HTTPS ZIP and tar installs shall retain complete packages for all seven native kinds, share a package root across co-located selections in project and user scopes until its final consumer is removed, replay only the accepted artifact bytes, and advance those bytes only on explicit update.",
+    "HTTPS ZIP and tar installs shall retain complete packages for all seven native kinds, share a package root across co-located selections in project and user scopes until its final consumer is removed, restore a wholly absent root from an unambiguous named repeat using only the accepted artifact bytes, and advance those bytes only on explicit update.",
   class: "functional",
   role: "experience",
   goals: ["extension-adoption", "workspace-intent-fidelity", "trustworthy-distribution"],
@@ -68,12 +72,19 @@ describe("Native HTTPS archive package retention", () => {
             return HttpClientResponse.fromWeb(request, new Response(bytes));
           }),
         );
+        const instructions = scope === "project" && layout === "shared";
         const workspace = yield* Effect.acquireRelease(
           Effect.sync(() =>
             makeLifecycleFixture({
               scope,
               sources: "live",
-              settings: { agents: ["claude-code"] },
+              settings: {
+                agents: ["claude-code"],
+                ...(instructions
+                  ? { instructionFiles: { fileName: "AGENTS.md", gitignoreAliases: false } }
+                  : {}),
+              },
+              ...(instructions ? { files: { "AGENTS.md": "Handwritten workspace notes.\n" } } : {}),
               httpClient: Layer.succeed(HttpClient.HttpClient, client),
             }),
           ),
@@ -190,6 +201,41 @@ describe("Native HTTPS archive package retention", () => {
             }
           }
           const lockBytes = fs.readFileSync(path.join(workspace.workspaceRoot, "axm.lock"), "utf8");
+          if (layout === "separate") {
+            for (const type of ["skill", "mcp-server", "pack"] as const) {
+              fs.rmSync(retained(type), { recursive: true });
+              const restored = yield* workspace.provide(
+                applyInstallAcceptingExecutionChanges(
+                  installRequest({
+                    type,
+                    subject: { kind: "source", source: url },
+                    names: [nameFor(type)],
+                  }),
+                ),
+              );
+              expect(deriveOperationOutcome(restored), type).toBe("applied");
+              expect(fs.readFileSync(path.join(retained(type), "companion.txt"), "utf8")).toBe(
+                "Complete native package.\n",
+              );
+              expect(fs.readFileSync(path.join(workspace.workspaceRoot, "axm.lock"), "utf8")).toBe(
+                lockBytes,
+              );
+            }
+          }
+          const beforeBareRequest = requests;
+          const bareRefusal = yield* workspace.provide(
+            Effect.flip(
+              InstallExtensions.select(
+                installRequest({
+                  type: "skill",
+                  subject: { kind: "source", source: url },
+                  all: false,
+                }),
+              ),
+            ),
+          );
+          expect(bareRefusal).toMatchObject({ category: "usage" });
+          expect(requests).toBe(beforeBareRequest);
           const removePayloads = () => {
             for (const root of new Set(installableExtensionTypes.map(retained)))
               fs.rmSync(root, { recursive: true, force: true });
@@ -238,15 +284,24 @@ describe("Native HTTPS archive package retention", () => {
           const updated = bytes;
           bytes = original;
           yield* workspace.provide(applySyncAcceptingExecutionChanges());
-          bytes = updated;
+          // One mutable offer per read phase, even when both phases retain
+          // immutable snapshots in the same operation.
           const advanced = yield* workspace.provide(
-            applyUpdateAcceptingExecutionChanges(configuredUpdateRequest({})),
+            Effect.gen(function* () {
+              const request = configuredUpdateRequest({});
+              const before = requests;
+              const preview = expectResolved(yield* previewUpdate(request));
+              expect(deriveOperationOutcome(preview)).toBe("previewed");
+              expect(requests - before).toBe(1);
+              bytes = updated;
+              const result = expectResolved(yield* applyUpdateAcceptingExecutionChanges(request));
+              // The instruction symlink probe retires the Rule's read phase.
+              // Hook and Knowledge then share one fresh offer.
+              expect(requests - before).toBe(instructions ? 3 : 2);
+              return result;
+            }).pipe(withPreparationResources),
           );
-          expect(advanced._tag).toBe("Resolved");
-          if (advanced._tag === "Resolved")
-            expect(deriveOperationOutcome(advanced.resolution), JSON.stringify(advanced)).toBe(
-              "applied",
-            );
+          expect(deriveOperationOutcome(advanced), JSON.stringify(advanced)).toBe("applied");
           expectPayloads("Updated native package.\n");
           const accepted = Schema.encodeSync(LockfileSchema)(
             yield* workspace.provide(Effect.flatMap(LockfileReader, (reader) => reader.lockfile)),

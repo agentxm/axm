@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -588,10 +589,8 @@ export const runObservabilityBenchmark = (repoRoot: string) =>
       ] as const)
         if (manifest.sourceDiffPath !== undefined)
           fs.copyFileSync(manifest.sourceDiffPath, path.join(output, label + "-source.diff"));
-      const root = fs.mkdtempSync(path.join(os.tmpdir(), "axm-observability-"));
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => fs.rmSync(root, { recursive: true, force: true })),
-      );
+      const files = yield* FileSystem.FileSystem;
+      const root = yield* files.makeTempDirectoryScoped({ prefix: "axm-observability-" });
       const samples: ObservationSample[] = [];
       const fixtureChecks: Array<{
         scenario: string;

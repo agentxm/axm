@@ -21,6 +21,7 @@ import { execFileSync } from "node:child_process";
 import { captureEvidenceInputs } from "@agentxm/test-reporting/specification-evidence";
 import { fileURLToPath } from "node:url";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -577,9 +578,9 @@ NodeRuntime.runMain(
         const artifacts = path.join(run, scenario.id);
         fs.mkdirSync(artifacts, { recursive: true });
         const record = path.join(artifacts, "filesystem.json");
-        const startedAtMillis = Date.now();
+        const startedAtMillis = yield* Clock.currentTimeMillis;
         const result = yield* invoke(fixture, scenario.args, { record, ...scenario });
-        const endedAtMillis = Date.now();
+        const endedAtMillis = yield* Clock.currentTimeMillis;
         const finalHome = homeState();
         const after = state(finalHome);
         if (scenario.preserveState || scenario.args.includes("--preview")) {

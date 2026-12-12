@@ -102,21 +102,26 @@ export const startLifecycleRegistry = Effect.fnUntraced(function* (
   fixtureRoot: string,
   archiveBodyDelayMs: number,
 ) {
-  let recording = false;
-  let records: Array<RequestRecord> = [];
-  let activeArchiveBodies = 0;
-  let peakActiveArchiveBodies = 0;
+  let current:
+    | {
+        records: RequestRecord[];
+        active: number;
+        peak: number;
+      }
+    | undefined;
   const clock = yield* Clock.Clock;
   const serve = yield* FiberSet.makeRuntime();
   const server = http.createServer((request, response) => {
+    // A delayed response belongs to the interval in which its request arrived.
+    const sample = current;
     const url = new URL(request.url ?? "/", "http://benchmark.test");
     const segments = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
     const method = request.method ?? "UNKNOWN";
     const startedAtMs = performance.now();
     let requestKey = `${method} ${url.pathname}`;
     const finish = (status: number, bytes: number, archiveBody: boolean): void => {
-      if (recording) {
-        records.push({
+      if (sample) {
+        sample.records.push({
           startedAtMs,
           finishedAtMs: performance.now(),
           key: requestKey,
@@ -133,13 +138,20 @@ export const startLifecycleRegistry = Effect.fnUntraced(function* (
       archiveBody = false,
     ) => {
       const byteLength = Buffer.byteLength(body);
-      if (archiveBody && method === "GET") {
-        activeArchiveBodies += 1;
-        peakActiveArchiveBodies = Math.max(peakActiveArchiveBodies, activeArchiveBodies);
+      const archive = archiveBody && method === "GET";
+      if (archive && sample) {
+        sample.active += 1;
+        sample.peak = Math.max(sample.peak, sample.active);
+        const release = () => {
+          response.off("close", release);
+          response.off("finish", release);
+          sample.active -= 1;
+        };
+        response.once("close", release);
+        response.once("finish", release);
       }
       response.once("finish", () => {
-        if (archiveBody && method === "GET") activeArchiveBodies -= 1;
-        finish(status, method === "HEAD" ? 0 : byteLength, archiveBody && method === "GET");
+        finish(status, method === "HEAD" ? 0 : byteLength, archive);
       });
       response.writeHead(status, {
         "content-type": contentType,
@@ -345,14 +357,12 @@ export const startLifecycleRegistry = Effect.fnUntraced(function* (
   return {
     url,
     reset: (record) => {
-      recording = record;
-      records = [];
-      activeArchiveBodies = 0;
-      peakActiveArchiveBodies = 0;
+      current = record ? { records: [], active: 0, peak: 0 } : undefined;
     },
-    timeline: () => [...records],
+    timeline: () => current?.records.slice() ?? [],
     metrics: () => {
-      if (!recording) return null;
+      if (!current) return null;
+      const { records, peak } = current;
       const keys = new Set(records.map((record) => record.key));
       const latestStatuses = new Map<string, number>();
       let retryAttempts = 0;
@@ -373,7 +383,7 @@ export const startLifecycleRegistry = Effect.fnUntraced(function* (
         archiveBytes: records
           .filter((record) => record.archiveBody)
           .reduce((bytes, record) => bytes + record.responseBytes, 0),
-        peakActiveArchiveBodies,
+        peakActiveArchiveBodies: peak,
         byStatus: Object.fromEntries(
           [...new Set(records.map((record) => record.status))].map((status) => [
             String(status),

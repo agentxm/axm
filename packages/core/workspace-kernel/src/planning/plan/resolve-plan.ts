@@ -188,7 +188,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
           [
             ...Option.toArray(candidate.plan.description),
             "Apply checks the staged files and refuses replacements that would widen permissions.",
-          ].join(" "),
+          ].join("\n"),
         ),
       }
     : candidate.plan;

@@ -3,6 +3,7 @@
 export {
   buildAuthoredExtensionStep,
   buildInstallOperation,
+  planIndividualInstall,
   buildUnchangedUpdateStep,
   buildUninstallOperation,
   classifyInstallChange,

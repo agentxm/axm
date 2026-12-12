@@ -7,6 +7,7 @@ import {
   LifecyclePostconditionViolated,
   ScaffoldedExtensionUnresolved,
   type ArtifactChange,
+  installRefused,
   StepFailure,
   type JobStepArtifact,
   type JobStepResult,
@@ -469,7 +470,7 @@ const runInstallOperation = Effect.fnUntraced(
   function* <TRef extends ExtensionRef, TMaterialization, F, R>(
     manager: InstallMaterialization<TRef, TMaterialization, CallerStepFailure<F>, R>,
     args: InstallOperationArgs<TRef, TMaterialization, F, R>,
-    projection: MaterializationProjection<CallerStepFailure<F>, R>,
+    projection: MaterializationProjection<CallerStepFailure<F>, R> | undefined,
   ): Effect.fn.Return<JobStepResult, CallerStepFailure<F> | StepFailure, R | RecipeRequirements> {
     const target = targetFromRef(args.ref);
     // The write-free preflight shares one document view; it ends before the
@@ -553,6 +554,11 @@ const runInstallOperation = Effect.fnUntraced(
             }),
       } satisfies JobStepResult;
     }
+    if (projection === undefined)
+      return yield* new StepFailure({
+        category: "conflict",
+        detail: `The previously satisfied ${toLabel(target)} changed. Retry the install to review it.`,
+      });
     return yield* withPublishedPackageReads(undefined, (observePublished) =>
       Effect.gen(function* () {
         const { value: transaction, footprint } = yield* observeFootprint(
@@ -775,6 +781,33 @@ export const buildInstallOperation = <
         warnings: lifecycleWarnings,
       } satisfies PlannedJobStep<R | RecipeRequirements>);
 };
+
+/** A direct, independently projected package can prove it needs no Registry
+ * access. Recheck at execution with no authority to fall through to a write.
+ * A shared writer must admit all its contributors together. */
+export const planIndividualInstall = <
+  TRef extends Extract<ExtensionRef, { readonly type: "skill" | "subagent" }>,
+  TMaterialization,
+  F = never,
+  R = never,
+>(
+  manager: InstallMaterialization<TRef, TMaterialization, CallerStepFailure<F>, R>,
+  args: InstallOperationArgs<TRef, TMaterialization, F, R>,
+) =>
+  Effect.gen(function* () {
+    const step = buildInstallOperation(manager, args);
+    if (args.ref.refType !== "registry" || step.readiness === "error") return step;
+    const satisfied = yield* observeSatisfiedInstall(args).pipe(
+      Effect.mapError((cause) => installRefused({ category: cause.category, detail: cause.detail, cause })),
+    );
+    if (Option.isNone(satisfied)) return step;
+    return {
+      ...step,
+      exposureRefs: [],
+      acquisitionRefs: [],
+      run: runInstallOperation(manager, args, undefined),
+    };
+  });
 
 /** Report only what selection established. No installation or native evidence is implied. */
 export const buildUnchangedUpdateStep = (

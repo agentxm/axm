@@ -13,6 +13,8 @@ import { installableExtensionTypes } from "@agentxm/extension-model/unstable/ext
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { SourceHostProviders } from "@agentxm/workspace-kernel/sources";
 import { PlanSources } from "@agentxm/workspace-kernel/planning";
+import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
+import { InstallExtensions } from "../index.js";
 
 import { makeGitSkillRepository } from "../../testing/git-repositories.js";
 import { writeLocalSkillPackage, writeMinimalPackage } from "../../testing/local-packages.js";
@@ -160,7 +162,11 @@ describe("Repeat installs are safe", () => {
                 resolveNamedRegistry: unexpected,
                 fetch: unexpected,
               }),
-              Effect.provideService(PlanSources, { ...planSources, acquire: unexpected }),
+              Effect.provideService(PlanSources, {
+                ...planSources,
+                acquire: unexpected,
+                withAccess: route === "skill" ? unexpected : planSources.withAccess,
+              }),
             );
             expect(deriveOperationOutcome(repeated), JSON.stringify(repeated)).toBe("no-op");
             expect(durableState(world)).toEqual(before);
@@ -169,6 +175,24 @@ describe("Repeat installs are safe", () => {
         .pipe(Effect.provide(NodeServices.layer));
     },
   );
+
+  it.effect("a repeat with no admission cannot start exposing content after planning", () => {
+    const world = makeInstallWorld();
+    cleanups.push(world.cleanup);
+    world.registry.writeSkill("member", [{ version: "1.0.0", body: "Accepted member." }]);
+    return world.workspace.provide(
+      Effect.gen(function* () {
+        const request = installRequest({ type: "skill", subject: { kind: "source", source: "@acme/skills/member@^1.0.0" } });
+        yield* applyInstall(request);
+        const candidate = yield* InstallExtensions.prepare(request);
+        fs.unlinkSync(nodePath.join(world.workspace.root, ".claude/skills/member"));
+        const before = durableState(world);
+        const { resolution } = yield* InstallExtensions.previewOrApply(candidate, preapprovedPlanExecution);
+        expect(deriveOperationOutcome(resolution)).toMatch(/blocked|failed/u);
+        expect(durableState(world)).toEqual(before);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer));
+  });
 
   it.effect.each(["missing-member", "changed-pack"] as const)(
     "explicit install respects the accepted closure when %s despite newer releases",

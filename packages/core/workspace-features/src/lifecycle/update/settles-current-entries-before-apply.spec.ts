@@ -20,6 +20,7 @@ import {
   applyInstall,
   applyInstallAcceptingExecutionChanges,
   installRequest,
+  fileRegistryPackagePath,
   makeInstallWorld,
 } from "../../testing/install-world.js";
 import { makeGitSkillRepository, serveBareRepository } from "../../testing/git-repositories.js";
@@ -30,9 +31,9 @@ import { UpdateExtensions } from "./update-extensions.js";
 
 export const specification = defineSpecification({
   requirement: "cli/update/settles-current-entries-before-apply",
-  title: "Update reports current entries as already current without planning work for them",
+  title: "Update reports unchanged resolutions without inspecting installed outputs",
   statement:
-    "When a configured update resolves a selected entry from a Registry, Git or HTTP source to its accepted resolution and that entry's canonical content and native output are current, it shall report the entry as already current without acquiring, exposing or writing anything for it, a preview shall show it as already current, with any warning it carries, rather than as a planned change, and entries that advance or have drifted shall be applied in the same operation. An entry whose install planning refuses it or warns about it although its content is current, such as a Rule or Knowledge bundle while a managed region of .gitignore is malformed, shall be reported with that refusal or warning, as it is when the entry is planned. Components of one retained package shall be reported already current together or planned together.",
+    "When selected constraints, bindings, accepted identity and dependencies are unchanged, update and preview shall report the resolution unchanged without acquiring or exposing the entry, certifying its installation, repairing drift or replaying install-time diagnostics. Update shall retain selection warnings and refusals and plan material changes with all affected owners and dependencies.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "workspace-intent-fidelity"],
@@ -40,11 +41,8 @@ export const specification = defineSpecification({
   boundaryRationale:
     "Production lifecycle, acquisition and settlement services read and mutate a native temporary workspace installed from a file Registry, a locally served Git repository and an in-memory HTTP client; accepted rows, canonical packages and native projections are observed on disk.",
   methods: ["example"],
-  derivedFrom: [
-    "cli/update/advances-resolution-within-intent",
-    "workspace/reconciliation/settled-installs-agree-with-install-preflight",
-  ],
-  supersedes: [],
+  derivedFrom: ["cli/update/advances-resolution-within-intent"],
+  supersedes: ["workspace/reconciliation/settled-installs-agree-with-install-preflight"],
   assumptions: [],
   openQuestions: [],
 });
@@ -65,7 +63,7 @@ const ENTRIES = [
 const STEADY = ["skill:steady", "skill:deprecated", "rule:steady", "knowledge:steady"];
 
 it.effect(
-  "reports current entries as already current while advancing and drifted entries are applied",
+  "advances only the selected change and leaves unrelated output drift for sync",
   () => {
     const { workspace, registry, cleanup } = makeInstallWorld({
       settings: { agents: ["claude-code"], instructionFiles: { fileName: "AGENTS.md" } },
@@ -136,7 +134,7 @@ it.effect(
                 ["rule:steady", true],
                 ["knowledge:steady", true],
                 ["skill:advancing", false],
-                ["skill:drifted", false],
+                ["skill:drifted", true],
               ]),
             );
             // A current entry keeps its Registry lifecycle warning.
@@ -172,14 +170,14 @@ it.effect(
               "rule:steady": "unchanged",
               "knowledge:steady": "unchanged",
               "skill:advancing": "committed",
-              "skill:drifted": "committed",
+              "skill:drifted": "unchanged",
             });
             expect(acquired).toEqual(["advancing"]);
             expect(workspace.readFile("axm.lock")).toContain('version = "1.1.0"');
             expect(workspace.readFile(".claude/skills/advancing/SKILL.md")).toContain(
               "Advanced guidance.",
             );
-            expect(workspace.exists(".claude/skills/drifted/SKILL.md")).toBe(true);
+            expect(workspace.exists(".claude/skills/drifted/SKILL.md")).toBe(false);
             expect(steadyFiles.map((file) => workspace.readFile(file))).toEqual(steadyBytes);
           }).pipe(
             Effect.provideService(PlanSources, {
@@ -198,123 +196,53 @@ it.effect(
   { timeout: 60_000 }, // Installs every settling type, advances and drifts some, then updates.
 );
 
-/** Set the configured agents. */
-const configureAgents = (root: string, agents: ReadonlyArray<string>) => {
-  const file = nodePath.join(root, "axm.json");
-  const settings: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
-  fs.writeFileSync(
-    file,
-    JSON.stringify({ ...(typeof settings === "object" ? settings : {}), agents }, null, 2),
-  );
-};
+it.effect.each([
+  { path: ".gitignore", text: "dist/\n# axm:instruction-aliases\n/CLAUDE.md\n" },
+  { path: "CLAUDE.md", text: "Written by hand.\n" },
+  { path: ".claude/settings.json", text: "{" },
+])("leaves an unrelated install-time problem in $path for diagnostics", ({ path, text }) => {
+  const { workspace, registry, cleanup } = makeInstallWorld({
+    settings: { agents: ["claude-code"], instructionFiles: { fileName: "AGENTS.md" } },
+  });
+  const accepted = [{ version: "1.0.0", body: "Accepted guidance." }];
+  return workspace
+    .provide(
+      Effect.gen(function* () {
+        fs.mkdirSync(nodePath.join(workspace.root, ".git"));
+        for (const type of ["rule", "hook", "knowledge"] as const) {
+          if (type === "rule") registry.writeRule("steady", accepted);
+          if (type === "hook") registry.writeHook("steady", accepted);
+          if (type === "knowledge") registry.writeKnowledge("steady", accepted);
+          yield* applyInstallAcceptingExecutionChanges(
+            installRequest({
+              type,
+              subject: { kind: "source", source: `@acme/${toExtensionTypePlural(type)}/steady` },
+            }),
+          );
+        }
+        const target = nodePath.join(workspace.root, path);
+        fs.rmSync(target, { force: true });
+        fs.writeFileSync(target, text);
+        const before = workspace.snapshot();
 
-/**
- * Conditions in which an install planner refuses, or warns about, an entry
- * whose content is current, and what the update reports for that entry.
- */
-const REFUSALS: ReadonlyArray<{
-  readonly condition: string;
-  readonly change: (root: string) => void;
-  /** Unit id, state, and text its blocking detail, error or warnings contain. */
-  readonly reported: ReadonlyArray<readonly [string, string, string]>;
-}> = [
-  {
-    condition: "a managed region of .gitignore is malformed",
-    change: (root) =>
-      // An opening fence without its closing fence.
-      fs.writeFileSync(
-        nodePath.join(root, ".gitignore"),
-        "dist/\n# axm:instruction-aliases\n/CLAUDE.md\n",
-      ),
-    reported: [
-      ["rule:steady:planning-error", "blocked", "malformed AXM region fences"],
-      ["knowledge:steady:planning-error", "blocked", "malformed AXM region fences"],
-    ],
-  },
-  {
-    condition: "an unrecorded file occupies an instruction route",
-    change: (root) => {
-      fs.rmSync(nodePath.join(root, "CLAUDE.md"));
-      fs.writeFileSync(nodePath.join(root, "CLAUDE.md"), "Written by hand.\n");
-    },
-    reported: [
-      ["rule:steady:planning-error", "blocked", "exists with different content"],
-      ["knowledge:steady:planning-error", "blocked", "exists with different content"],
-    ],
-  },
-  {
-    condition: "no configured agent can take the subagent or the skill",
-    change: (root) => configureAgents(root, ["codemaker"]),
-    reported: [
-      ["subagent:steady", "blocked", "No configured runtime can realize subagent steady"],
-      ["skill:steady", "unchanged", "Skipping non-installable configured agents: codemaker"],
-    ],
-  },
-  {
-    condition: "an agent's hook settings cannot be read",
-    change: (root) => fs.writeFileSync(nodePath.join(root, ".claude/settings.json"), "{"),
-    reported: [
-      [
-        "hook:steady:planning-error",
-        "failed",
-        "Hook native locations cannot realize the proposed content",
-      ],
-    ],
-  },
-];
+        const candidate = yield* UpdateExtensions.prepare(configuredUpdateRequest({}));
+        if (candidate.outcome !== "planned") throw new Error(candidate.outcome);
+        const applied = (yield* UpdateExtensions.previewOrApply(
+          candidate,
+          preapprovedPlanExecution,
+        )).resolution;
 
-const PLANNED_TYPES = ["skill", "subagent", "rule", "hook", "knowledge"] as const;
-
-it.effect.each(REFUSALS)(
-  "reports what install planning reports for a current entry when $condition",
-  ({ change, reported }) => {
-    const { workspace, registry, cleanup } = makeInstallWorld({
-      settings: { agents: ["claude-code"], instructionFiles: { fileName: "AGENTS.md" } },
-    });
-    const accepted = [{ version: "1.0.0", body: "Accepted guidance." }];
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          fs.mkdirSync(nodePath.join(workspace.root, ".git"));
-          for (const type of PLANNED_TYPES) {
-            if (type === "skill") registry.writeSkill("steady", accepted);
-            if (type === "subagent") registry.writeSubagent("steady", accepted);
-            if (type === "rule") registry.writeRule("steady", accepted);
-            if (type === "hook") registry.writeHook("steady", accepted);
-            if (type === "knowledge") registry.writeKnowledge("steady", accepted);
-            yield* applyInstallAcceptingExecutionChanges(
-              installRequest({
-                type,
-                subject: { kind: "source", source: `@acme/${toExtensionTypePlural(type)}/steady` },
-              }),
-            );
-          }
-          change(workspace.root);
-
-          const candidate = yield* UpdateExtensions.prepare(configuredUpdateRequest({}));
-          if (candidate.outcome !== "planned") throw new Error(candidate.outcome);
-          const applied = (yield* UpdateExtensions.previewOrApply(
-            candidate,
-            preapprovedPlanExecution,
-          )).resolution;
-
-          for (const [id, state, text] of reported) {
-            const unit = applied.units.find((candidate) => candidate.id === id);
-            expect([id, unit?.state]).toEqual([id, state]);
-            expect(
-              [
-                unit?.blocking?.detail ?? "",
-                unit?.error?.detail ?? "",
-                ...(unit?.warnings ?? []),
-              ].some((reportedText) => reportedText.includes(text)),
-            ).toBe(true);
-          }
-          expect(deriveOperationOutcome(applied)).not.toBe("no-op");
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
-  },
-);
+        expect(deriveOperationOutcome(applied)).toBe("no-op");
+        expect(applied.units).toHaveLength(3);
+        for (const unit of applied.units) {
+          expect(unit.state).toBe("unchanged");
+          expect(unit.warnings ?? []).toEqual([]);
+        }
+        expect(workspace.snapshot()).toEqual(before);
+      }),
+    )
+    .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
+});
 
 /** A skill named `review` served from an HTTP URL or a Git branch. */
 const servedSkill = (kind: "HTTP" | "Git") =>
@@ -388,11 +316,8 @@ it.effect.each(["HTTP", "Git"] as const)(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-// Components of one retained package share one accepted snapshot, so one
-// cannot advance while another stays current; a planner refusal of one is
-// what plans a package whose other component was found current.
 it.effect(
-  "plans every component of a retained package when one of them is planned",
+  "does not plan either component of an unchanged shared package for instruction drift",
   () =>
     Effect.gen(function* () {
       const world = yield* Effect.acquireRelease(
@@ -449,8 +374,11 @@ it.effect(
           const preview = (yield* UpdateExtensions.previewOrApply(candidate, previewPlanExecution))
             .resolution;
 
-          expect(steps.filter((step) => step.settled !== undefined)).toEqual([]);
-          expect(preview.units.map((unit) => unit.label)).toEqual(["skills/shared, rules/shared"]);
+          expect(steps.map((step) => step.settled)).toEqual([true, true]);
+          expect(preview.units.map((unit) => unit.label)).toEqual([
+            "skills/shared",
+            "rules/shared",
+          ]);
         }),
       );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -516,7 +444,7 @@ it.effect.each([
   { type: "rule", label: "Rule" },
   { type: "knowledge", label: "Knowledge bundle" },
 ] as const)(
-  "reports a current $label a Pack supplies with the instruction refusal when a managed region of .gitignore is malformed",
+  "keeps unchanged $label supplied by a Pack independent from unrelated instruction drift",
   ({ type }) => {
     const { workspace, registry, cleanup } = makeInstallWorld({
       settings: { agents: ["claude-code"], instructionFiles: { fileName: "AGENTS.md" } },
@@ -554,11 +482,9 @@ it.effect.each([
             preapprovedPlanExecution,
           )).resolution;
 
-          expect(candidate.settled).toBeUndefined();
           expect(applied.units.map((unit) => [unit.id, unit.state])).toEqual([
-            [`${type}:member`, "blocked"],
+            [`${type}:member`, "unchanged"],
           ]);
-          expect(applied.units[0]?.blocking?.detail).toContain("malformed AXM region fences");
         }),
       )
       .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
@@ -606,7 +532,7 @@ it.effect("keeps the warning that holds a current skill below its newest release
             step.settled !== undefined,
             step.readiness === "ready" ? step.message : undefined,
           ]),
-        ).toEqual([["skill:review", true, held]]);
+        ).toEqual([["skill:review", true, `Resolution unchanged; ${held}`]]);
         expect(applied.units.map((unit) => [unit.id, unit.state, unit.warnings ?? []])).toEqual([
           ["skill:review", "unchanged", [held]],
         ]);
@@ -614,3 +540,79 @@ it.effect("keeps the warning that holds a current skill below its newest release
     )
     .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
 });
+
+it.effect("compares local source bytes and refuses a source changed after selection", () => {
+  const { workspace, cleanup } = makeInstallWorld();
+  const source = writeLocalSkillPackage(workspace.root, { name: "mutable" });
+  return workspace
+    .provide(
+      Effect.gen(function* () {
+        yield* applyInstall(installRequest({ subject: { kind: "source", source } }));
+        const request = configuredUpdateRequest({ type: "skill" });
+        const initial = yield* UpdateExtensions.prepare(request);
+        if (initial.outcome !== "planned") throw new Error(initial.outcome);
+        expect(
+          initial.execution.plan.jobs.flatMap((job) => job.steps.map((step) => step.settled)),
+        ).toEqual([true]);
+        fs.appendFileSync(nodePath.join(source, "src/SKILL.md"), "\nNew guidance.\n");
+        const changed = workspace.snapshot();
+        const stale = yield* UpdateExtensions.previewOrApply(initial, preapprovedPlanExecution);
+        expect(stale.resolution.blocking?.class).toBe("stale-candidate");
+        expect(workspace.snapshot()).toEqual(changed);
+        const advance = expectResolved(yield* applyUpdate(request));
+        expect(advance.units.map((unit) => [unit.id, unit.state])).toEqual([
+          ["skill:mutable", "committed"],
+        ]);
+        expect(workspace.readFile(".claude/skills/mutable/SKILL.md")).toContain("New guidance.");
+      }),
+    )
+    .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
+});
+
+it.effect(
+  "preview and apply preserve an edited advancing package and allow independent work",
+  () => {
+    const { workspace, registry, cleanup } = makeInstallWorld();
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          const accepted = [{ version: "1.0.0", body: "Accepted guidance." }];
+          for (const name of ["changed", "other"]) {
+            registry.writeSkill(name, accepted);
+            yield* applyInstall(
+              installRequest({ subject: { kind: "source", source: `@acme/skills/${name}` } }),
+            );
+            registry.writeSkill(name, [
+              ...accepted,
+              { version: "1.1.0", body: "Advanced guidance." },
+            ]);
+          }
+          const root = fileRegistryPackagePath(registry, "skills", "changed");
+          workspace.writeFile(`${root}/notes.txt`, "User data.\n");
+          const before = workspace.snapshot();
+          const candidate = yield* UpdateExtensions.prepare(configuredUpdateRequest({}));
+          if (candidate.outcome !== "planned") throw new Error(candidate.outcome);
+          const preview = (yield* UpdateExtensions.previewOrApply(candidate, previewPlanExecution))
+            .resolution;
+          expect(preview.units.map((unit) => [unit.id, unit.state])).toEqual([
+            ["skill:changed", "blocked"],
+            ["skill:other", "ready"],
+          ]);
+          expect(preview.units[0]?.blocking?.detail).toContain(root);
+          expect(workspace.snapshot()).toEqual(before);
+          const applied = expectResolved(yield* applyUpdate(configuredUpdateRequest({})));
+          expect(deriveOperationOutcome(applied)).toBe("partial");
+          expect(applied.units.map((unit) => [unit.id, unit.state])).toEqual([
+            ["skill:changed", "blocked"],
+            ["skill:other", "committed"],
+          ]);
+          expect(workspace.readFile(`${root}/notes.txt`)).toBe("User data.\n");
+          expect(workspace.readFile(`${root}/src/SKILL.md`)).toContain("Accepted guidance.");
+          expect(workspace.readFile(".claude/skills/other/SKILL.md")).toContain(
+            "Advanced guidance.",
+          );
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
+  },
+);

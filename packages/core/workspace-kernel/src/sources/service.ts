@@ -35,9 +35,9 @@ export interface AcquiredSourceFiles extends ExtensionFiles {
   readonly scratchRoot?: string;
 }
 
-/** A current, integrity-verified local Skill can satisfy exactly its advertised HTTP offer. */
+/** An accepted Skill ref identifies one immutable HTTP offer. */
 export interface SourceFindOptions extends FindOptions {
-  readonly verifiedHttpSkill?: Extract<
+  readonly acceptedHttpSkill?: Extract<
     ExtensionRef,
     { readonly refType: "http"; readonly type: "skill" }
   >;

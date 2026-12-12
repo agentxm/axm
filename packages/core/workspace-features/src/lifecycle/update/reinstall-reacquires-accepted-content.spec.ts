@@ -11,6 +11,7 @@ import { toExtensionTypePlural } from "@agentxm/extension-model/unstable/extensi
 import {
   applyInstallAcceptingExecutionChanges,
   installRequest,
+  fileRegistryPackagePath,
   makeInstallWorld,
 } from "../../testing/install-world.js";
 import { writeLocalSkillPackage } from "../../testing/local-packages.js";
@@ -29,7 +30,7 @@ export const specification = defineSpecification({
   requirement: "cli/update/reinstall-reacquires-accepted-content",
   title: "Update reinstall reacquires an accepted source without bypassing selection policies",
   statement:
-    "Root and typed updates with --reinstall shall reacquire already accepted external content even when its selected version is unchanged, for all seven extension types. Ordinary updates shall reuse usable accepted Registry content at that version. Reinstall preview shall describe the same acquisition without writing workspace state. A reinstall shall preserve desired constraints and Pack ownership, remain subject to release-age and publisher approval policies, and reject a candidate made stale by intervening material changes without overwriting them.",
+    "Root and typed updates with --reinstall shall reacquire already accepted external content even when its selected version is unchanged, for all seven extension types. Ordinary updates shall report unchanged resolutions without inspecting installed outputs. Reinstall shall preserve a present but inconsistent accepted tree and require recovery before replacement. Reinstall preview shall describe the same acquisition without writing workspace state. A reinstall shall preserve desired constraints and Pack ownership, remain subject to release-age and publisher approval policies, and reject a candidate made stale by intervening material changes without overwriting them.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "safe-repetition"],
@@ -48,9 +49,14 @@ describe("Update reacquisition", () => {
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
-  it.effect.each(["configured", "targeted"] as const)(
-    "%s reinstall refuses changed Registry bytes under the accepted version",
-    (route) => {
+  it.effect.each([
+    { route: "configured", damage: "upstream" },
+    { route: "targeted", damage: "upstream" },
+    { route: "configured", damage: "installed" },
+    { route: "targeted", damage: "installed" },
+  ])(
+    "$route reinstall refuses changed $damage bytes under the accepted version",
+    ({ route, damage }) => {
       const { workspace, registry, cleanup } = makeInstallWorld();
       cleanups.push(cleanup);
       const source = "@acme/skills/review";
@@ -61,9 +67,16 @@ describe("Update reacquisition", () => {
             yield* applyInstallAcceptingExecutionChanges(
               installRequest({ type: "skill", subject: { kind: "source", source } }),
             );
-            registry.writeSkill("review", [
-              { version: "1.0.0", body: "Different immutable content." },
-            ]);
+            if (damage === "installed") {
+              workspace.writeFile(
+                `${fileRegistryPackagePath(registry, "skills", "review")}/src/SKILL.md`,
+                "Local edits.\n",
+              );
+            } else {
+              registry.writeSkill("review", [
+                { version: "1.0.0", body: "Different immutable content." },
+              ]);
+            }
             const before = workspace.snapshot();
             const request =
               route === "configured"
@@ -190,6 +203,14 @@ describe("Update reacquisition", () => {
                 yield* observe(applyUpdateAcceptingExecutionChanges(request(false))),
               );
               expect(deriveOperationOutcome(ordinary), JSON.stringify(ordinary)).toBe("no-op");
+              expect(
+                ordinary.units.map((unit) => [
+                  unit.state,
+                  unit.agentOutcomes,
+                  unit.artifact?.nativeLocations,
+                  unit.message,
+                ]),
+              ).toEqual([["unchanged", undefined, undefined, "Resolution unchanged"]]);
               expect(yield* Ref.get(acquired)).toEqual([]);
               expect(world.workspace.snapshot()).toEqual(before);
 

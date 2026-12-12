@@ -21,11 +21,11 @@ import {
  */
 
 import * as Effect from "effect/Effect";
+import { updatePresentation } from "./configured.js";
 import type * as Path from "effect/Path";
 import type * as FileSystem from "effect/FileSystem";
 
 import {
-  operationPresentation,
   type JobStepResult,
   type Plan,
   type PlannedJobStep,
@@ -137,10 +137,7 @@ export const wrapTargetedUpdatePlan = (args: {
       ...args.plan,
       name: `Update ${args.context.public.target.fqn}`,
       description: args.plan.description,
-      presentation: operationPresentation(
-        { imperative: "update", past: "Updated", gerund: "Updating" },
-        args.context.public.target.type,
-      ),
+      presentation: updatePresentation(args.context.public.target.type),
       jobs: [{ concurrency: 1, steps: [graphStep] }],
     } satisfies Plan<InstallStepRequirements>;
   });

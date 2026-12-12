@@ -132,13 +132,13 @@ export const bindHttpPackageRef = (
   }
 };
 
-/** Local content and native output were verified for this name, source entry and accepted snapshot. */
-const verifiedOffer = (
+/** Compare the current offer with the accepted source, entry and snapshot. */
+const acceptedOffer = (
   source: HttpSource,
   offer: HttpPackageOffer,
   selection: SourceFindOptions,
 ) => {
-  const ref = selection.verifiedHttpSkill;
+  const ref = selection.acceptedHttpSkill;
   if (
     ref === undefined ||
     source.kind !== "index" ||
@@ -191,9 +191,9 @@ export const findHttpSource = (
     for (const offer of offers) {
       if (source.kind === "index" && source.entry !== undefined && source.entry !== offer.name)
         continue;
-      const verified = accepted === undefined ? verifiedOffer(source, offer, options) : undefined;
-      if (verified !== undefined) {
-        refs.push(verified);
+      const matching = accepted === undefined ? acceptedOffer(source, offer, options) : undefined;
+      if (matching !== undefined) {
+        refs.push(matching);
         continue;
       }
       const acquired = yield* Effect.gen(function* () {

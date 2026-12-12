@@ -122,8 +122,8 @@ import { observeSourceRefContentKey } from "@agentxm/workspace-kernel/acquisitio
 
 /** One pack graph transition and the policy that governs it. */
 export interface PackInstallIntent extends PackGraphSelectionRequest {
-  /** The enclosing sweep selected this graph before collecting all native contributors. */
-  readonly preparedSelection?: PackGraphSelection;
+  /** Update selected this graph before collecting native contributors. */
+  readonly selectedUpdate?: PackGraphSelection;
   /** All aggregate sources selected by the enclosing install, for preflight only. */
   readonly projectionRefs?: ReadonlyArray<ExtensionRef>;
   readonly nonInteractive: boolean;
@@ -619,7 +619,7 @@ const scannedManifests = (
 };
 
 /** Select a Pack once, before the enclosing install prepares shared native units. */
-const preparePackInstallGraph = (intent: PackInstallIntent) =>
+export const preparePackInstallGraph = (intent: PackInstallIntent) =>
   selectPackGraphCapturing(intent).pipe(
     Effect.mapError((cause) => {
       if (cause._tag === "OperationRefused") return cause;
@@ -662,10 +662,10 @@ export const planPackInstall: (
     // A selection this call makes hands over the manifests its authority scan
     // read for workspace-authored members; one prepared elsewhere hands none.
     const { selection, memberManifests } =
-      intent.preparedSelection === undefined
+      intent.selectedUpdate === undefined
         ? yield* preparePackInstallGraph(intent)
         : {
-            selection: intent.preparedSelection,
+            selection: intent.selectedUpdate,
             memberManifests: [] satisfies ReadonlyArray<ScannedMemberManifest>,
           };
     if (selection.kind === "authority-blocked") {
@@ -949,7 +949,12 @@ export const planPackInstall: (
                 nativeInsertionEligible:
                   desiredReachability(graph, targetFromRef(ref)).decision === "not-reached",
                 declaration: { name: ref.pack.name, versionRange: intent.versionRange },
-                ...(intent.forceCanonical === true ? { force: true } : {}),
+                // Path and Git packages may change companions without a
+                // manifest change. Materialize the selected update snapshot.
+                force:
+                  intent.forceCanonical === true ||
+                  (intent.selectedUpdate !== undefined &&
+                    (ref.refType === "local" || ref.refType === "git-hosted")),
                 buildArtifact: ({ change }) =>
                   Effect.succeed(registrySourceArtifact({ ref, scope: location.scope, change })),
               }),

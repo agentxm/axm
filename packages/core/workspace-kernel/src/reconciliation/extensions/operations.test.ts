@@ -24,7 +24,7 @@ import { RegistryTransportTest } from "@agentxm/registry-client/testing";
 import {
   buildAuthoredExtensionStep,
   buildInstallOperation,
-  buildSettledInstallStep,
+  buildUnchangedUpdateStep,
   buildUninstallOperation,
 } from "./operations.js";
 import type { CallerStepFailure } from "./operations.js";
@@ -243,7 +243,7 @@ describe("buildInstallOperation", () => {
   );
 });
 
-describe("buildSettledInstallStep", () => {
+describe("buildUnchangedUpdateStep", () => {
   const name = extensionName("review");
   const registryRef = (lifecycleWarnings: ReadonlyArray<string>): RegistrySkillRef => ({
     type: "skill",
@@ -262,29 +262,6 @@ describe("buildSettledInstallStep", () => {
     packages: [],
     lifecycleWarnings,
     skill: { name, description: Option.none(), metadata: Option.none() },
-  });
-  const settled = (ref: RegistrySkillRef) => ({
-    type: "skill" as const,
-    name,
-    acceptedRef: ref,
-    acceptedContentKey: "accepted",
-    declaration: { name, declaredInSettings: true, versionRange: undefined },
-    canonicalPath: "agent_extensions/@acme/skills/review",
-    scope: "project" as const,
-    packageKey: "package",
-    observation: {
-      agentOutcomes: [
-        {
-          extensionType: "skill" as const,
-          name,
-          agentId: "claude-code",
-          outcome: "current" as const,
-          reasonCode: "verified-native-unit" as const,
-          reason: "Selected native units match desired content.",
-        },
-      ],
-      nativeLocations: [],
-    },
   });
   const unusedManager = {
     isInstalled: () => Effect.die("a settled install never asks"),
@@ -305,7 +282,12 @@ describe("buildSettledInstallStep", () => {
         declaration: { name, versionRange: Option.none() },
         toStepFailure,
       });
-      const step = buildSettledInstallStep({ ref, settled: settled(ref) });
+      const step = buildUnchangedUpdateStep({
+        ref,
+        name,
+        scope: "project",
+        packageKey: "package",
+      });
       expect(step).toMatchObject({
         key: install.key,
         label: install.label,
@@ -318,19 +300,16 @@ describe("buildSettledInstallStep", () => {
       expect(step).not.toHaveProperty("acquisitionRefs");
       expect(step).not.toHaveProperty("exposureRefs");
       const artifact = {
-        path: "agent_extensions/@acme/skills/review",
+        path: "agent_extensions/registry.agentxm.ai/@acme/skills/review",
         scope: "project",
         change: "unchanged",
         version: "1.0.0",
-        agents: ["claude-code"],
-        agentOutcomes: settled(ref).observation.agentOutcomes,
-        nativeLocations: [],
       };
       expect(step.artifact).toEqual(artifact);
       if (step.readiness === "error") throw new Error(step.errorMessage);
       expect(yield* step.run).toEqual({
         result: "success",
-        message: "Applied install operation",
+        message: "Resolution unchanged",
         disposition: "unchanged",
         artifact,
       });

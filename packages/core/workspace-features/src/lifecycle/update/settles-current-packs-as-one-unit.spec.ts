@@ -22,10 +22,9 @@ import {
   type OperationLifecycleService,
   type OperationResolution,
 } from "@agentxm/workspace-kernel/operations";
-import { isExecutionCandidateFresh, PlanSources } from "@agentxm/workspace-kernel/planning";
+import { PlanSources } from "@agentxm/workspace-kernel/planning";
 import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
 import {
-  ConfiguredAgentOutcomesProvider,
   emitLockfileToml,
   LockfileSchema,
   parseLockfileToml,
@@ -33,21 +32,24 @@ import {
 
 import {
   applyInstallAcceptingExecutionChanges,
-  fileRegistryPackagePath,
   installRequest,
   makeInstallWorld,
 } from "../../testing/install-world.js";
 import { writeMinimalPackage } from "../../testing/local-packages.js";
 import { makeLifecycleFixture } from "../testing.js";
-import { SettlesCurrentPacks } from "./configured.js";
-import { configuredUpdateRequest } from "./test-helpers.js";
+import {
+  applyUpdateAcceptingExecutionChanges,
+  configuredUpdateRequest,
+  targetedUpdateRequest,
+  expectResolved,
+} from "./test-helpers.js";
 import { UpdateExtensions, type UpdateRequest } from "./update-extensions.js";
 
 export const specification = defineSpecification({
   requirement: "cli/update/settles-current-packs-as-one-unit",
-  title: "Update reports a current Pack as one already current unit without planning work for it",
+  title: "Update judges a Pack and its members as a unit",
   statement:
-    "When a configured update, the root sweep or a sweep of Packs, selects a Pack that it and each of its members resolve from a Registry to their accepted resolutions, that has no MCP connection member, whose members' canonical content and native output are current, and from which no accepted member would be withdrawn, it shall report the Pack and its members as one already current unit, with any warning and release-age evidence the Pack or a member carries, without acquiring, exposing or writing anything for them. A Pack that comes or has a member from any other source, a Pack with an MCP connection member, and a Pack whose member advanced, whose member's native output drifted, whose manifest changed, whose member install planning refuses although its content is current, or whose proposed desired graph carries a problem the Pack transition would hold against it or a member, shall be planned and reported as it is when no Pack is reported current; a Pack whose workspace source authority changed before it applies shall be refused with the same refusal. Selected Packs that share a member, and a Pack and an entry the workspace also declares that is one of its members, shall be reported current together, each in its own unit, or planned together as they are when no Pack is reported current. When the canonical content or native output of a Pack or member reported current changes after the update observed it, the update shall refuse the candidate as stale.",
+    "When a selected Pack and its members retain their accepted identity, constraints, bindings and membership, including MCP connections, update and preview shall report one unchanged resolution with applicable warnings and release-age evidence without acquiring, exposing or inspecting installed outputs. A change to any member, manifest, withdrawal or relevant graph problem shall require planning with the affected owners. Preserve source authority, direct and shared dependencies and independent successes.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "workspace-intent-fidelity"],
@@ -63,32 +65,6 @@ export const specification = defineSpecification({
   supersedes: [],
   assumptions: [],
   openQuestions: [],
-  limitations: [
-    {
-      limitation:
-        "A Pack with an MCP connection member is planned through the Pack planner even when it is current, because MCP connections have no settled predicate; the evidence shows only that such a Pack is reported as it is when no Pack is reported current.",
-      retirementCondition:
-        "MCP connections gain a settled predicate and a current Pack with an MCP connection member is reported current.",
-    },
-    {
-      limitation:
-        "No example reaches a current Pack whose update group is planned after all because an entry the workspace also declares that is one of its members is planned on its own: that entry and the Pack's member are judged by the same observation and the same settings, so both are current or neither is. The comparison in settled-pack-unit.test.ts changes the observation to force full planning and checks the order and release-age records. An induced planner refusal there rejects both shared Packs and leaves the declared entry's own step in place. Neither intervention demonstrates a naturally reachable late refusal.",
-      retirementCondition:
-        "A workspace state plans an entry the workspace declares that is a member of a current Pack while the Pack's member is current, and an example shows the Pack planned with it, or refused with that entry preserved.",
-    },
-    {
-      limitation:
-        "Member-level reports are not shown for Pack members: a changed publisher, a yanked or archived release, a disabled member, a changed agent set, unreadable agent settings, an unrecorded instruction file, or a Subagent no configured runtime can take. Whether a member is current in each of those states is decided by the settled predicate standalone entries share, which cli/update/settles-current-entries-before-apply and workspace/reconciliation/settled-installs-agree-with-install-preflight show.",
-      retirementCondition:
-        "A Pack member is judged current by anything other than the settled predicate standalone entries share.",
-    },
-    {
-      limitation:
-        "No example reaches a current Pack whose accepted row lists a member its selected graph no longer names: the members come from the Pack's manifest, so such a member needs a changed Pack release or canonical manifest, and either one makes the Pack not current first.",
-      retirementCondition:
-        "A workspace state can make the accepted Pack row list a member the selected graph omits while the Pack release and canonical manifest are current, and an example shows that Pack planned.",
-    },
-  ],
 });
 
 const PACK = "@acme/packs/toolkit";
@@ -248,15 +224,14 @@ const reported = (resolution: OperationResolution) =>
     error: unit.error?.detail,
   }));
 
-/** Preview an update, or the refusal that stops it, with or without settling Packs. */
-const preview = (settlesPacks: boolean, request: UpdateRequest = configuredUpdateRequest({})) =>
+/** Preview an update, or the refusal that stops it, . */
+const preview = (request: UpdateRequest = configuredUpdateRequest({})) =>
   Effect.gen(function* () {
     const candidate = yield* UpdateExtensions.prepare(request);
     if (candidate.outcome === "nothing-configured") return { candidate, units: [] };
     const { resolution } = yield* UpdateExtensions.previewOrApply(candidate, previewPlanExecution);
     return { candidate, units: reported(resolution) };
   }).pipe(
-    Effect.provideService(SettlesCurrentPacks, settlesPacks),
     Effect.mapError((error): unknown =>
       typeof error === "object" && error !== null && "detail" in error
         ? Reflect.get(error, "detail")
@@ -269,8 +244,8 @@ const preview = (settlesPacks: boolean, request: UpdateRequest = configuredUpdat
 const outcome = (previewed: Effect.Success<ReturnType<typeof preview>>) =>
   previewed._tag === "Success" ? previewed.success.units : previewed.failure;
 
-/** Apply an update with or without settling Packs, recording what it acquires. */
-const apply = (settlesPacks: boolean, request: UpdateRequest = configuredUpdateRequest({})) =>
+/** Apply an update , recording what it acquires. */
+const apply = (request: UpdateRequest = configuredUpdateRequest({})) =>
   recordingAcquisitions(
     Effect.gen(function* () {
       const candidate = yield* UpdateExtensions.prepare(request);
@@ -281,14 +256,12 @@ const apply = (settlesPacks: boolean, request: UpdateRequest = configuredUpdateR
           .resolution,
       };
     }),
-  ).pipe(
-    Effect.map(({ value, acquired }) => ({ ...value, acquired })),
-    Effect.provideService(SettlesCurrentPacks, settlesPacks),
-  );
+  ).pipe(Effect.map(({ value, acquired }) => ({ ...value, acquired })));
 
 it.effect.each([
   { sweep: "root", request: configuredUpdateRequest({}) },
   { sweep: "Packs", request: configuredUpdateRequest({ type: "pack" }) },
+  { sweep: "targeted", request: targetedUpdateRequest({ source: PACK }) },
 ])(
   "reports a current Pack and its members as one already current unit, with their warnings, in a $sweep sweep",
   ({ request }) => {
@@ -331,14 +304,11 @@ it.effect.each([
             [PACK, "unchanged"],
           ]);
 
-          const planned = yield* apply(false, request);
-          const { resolution: applied, acquired } = yield* apply(true, request);
+          const { resolution: applied, acquired } = yield* apply(request);
           expect(deriveOperationOutcome(applied)).toBe("no-op");
           expect(applied.units.map((unit) => [unit.id, unit.state])).toEqual([[PACK, "unchanged"]]);
-          // The unit reports the agent outcomes the Pack planner's unit reports.
-          expect(applied.units.map((unit) => unit.agentOutcomes)).toEqual(
-            planned.resolution.units.map((unit) => unit.agentOutcomes),
-          );
+          expect(applied.units[0]?.agentOutcomes).toBeUndefined();
+          expect(applied.units[0]?.artifact?.nativeLocations).toBeUndefined();
           expect(
             applied.units[0]?.artifact?.members?.map((member) => [member.id, member.changed]),
           ).toEqual([
@@ -355,99 +325,17 @@ it.effect.each([
   120_000,
 );
 
-/** The outcome a Pack reports for an agent: its members own their projections. */
-const containerOwned = (name: string) => ({
-  extensionType: "pack",
-  name,
-  agentId: "claude-code",
-  outcome: "not-applicable",
-  reasonCode: "container-owned",
-});
-
-it.effect.each([{ packs: ["alpha"] }, { packs: ["alpha", "beta"] }])(
-  "reports the Pack's own agent outcome on each current Pack of $packs, each with only a Skill member, in a sweep of Packs",
-  ({ packs }) => {
-    const { workspace, registry, cleanup } = installedToolkit();
-    for (const name of packs) {
-      registry.writeSkill(`${name}-skill`, ACCEPTED);
-      registry.writePack(name, [
-        { version: "1.0.0", dependencies: { [`@acme/skills/${name}-skill`]: "^1.0.0" } },
-      ]);
-    }
-    const request = configuredUpdateRequest({ type: "pack" });
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          for (const name of packs) yield* installPack(`@acme/packs/${name}`);
-
-          const planned = yield* apply(false, request);
-          const settled = yield* apply(true, request);
-          expect(settled.steps.map((step) => step.settled !== undefined)).toEqual(
-            packs.map(() => true),
-          );
-          expect(settled.resolution.units.map((unit) => [unit.id, unit.agentOutcomes])).toEqual(
-            packs.map((name) => [
-              `@acme/packs/${name}`,
-              [expect.objectContaining(containerOwned(name))],
-            ]),
-          );
-          expect(settled.resolution.units.map((unit) => unit.agentOutcomes)).toEqual(
-            planned.resolution.units.map((unit) => unit.agentOutcomes),
-          );
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
-  },
-  120_000,
-);
-
-it.effect(
-  "reports the Pack's own agent outcome on a current Pack with a Subagent member in a sweep of Packs, where the Pack planner reports none",
-  () => {
-    const { workspace, registry, cleanup } = installedToolkit();
-    registry.writeSubagent("reviewer", ACCEPTED);
-    registry.writePack("crew", [
-      { version: "1.0.0", dependencies: { "@acme/subagents/reviewer": "^1.0.0" } },
-    ]);
-    const request = configuredUpdateRequest({ type: "pack" });
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          yield* installPack("@acme/packs/crew");
-
-          // The Pack planner's step takes its Subagent member's outcomes as
-          // its own; the readback of a sweep of Packs holds none for them.
-          const planned = yield* apply(false, request);
-          const settled = yield* apply(true, request);
-          expect(planned.resolution.units.map((unit) => [unit.id, unit.agentOutcomes])).toEqual([
-            ["@acme/packs/crew", []],
-          ]);
-          expect(settled.resolution.units.map((unit) => [unit.id, unit.agentOutcomes])).toEqual([
-            ["@acme/packs/crew", [expect.objectContaining(containerOwned("crew"))]],
-          ]);
-        }),
-      )
-      .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
-  },
-  120_000,
-);
-
 /** Conditions in which the Pack is not current, and how applying the update reports it. */
 const NOT_CURRENT: ReadonlyArray<{
   readonly condition: string;
   readonly change: (root: string, registry: FileRegistry) => void;
   /** The Pack unit's state once applied and the refs applying it acquires. */
-  readonly applied?: { readonly state: string; readonly acquired: ReadonlyArray<string> };
+  readonly applied: { readonly state: string; readonly acquired: ReadonlyArray<string> };
 }> = [
   {
     condition: "a member advanced",
     change: (_root, registry) => registry.writeSkill("review", ADVANCED),
     applied: { state: "committed", acquired: ["review"] },
-  },
-  {
-    condition: "a member's native output drifted",
-    change: (root) => fs.rmSync(nodePath.join(root, ".claude/skills/review"), { recursive: true }),
-    applied: { state: "committed", acquired: [] },
   },
   {
     condition: "the Pack manifest changed",
@@ -471,19 +359,10 @@ const NOT_CURRENT: ReadonlyArray<{
     },
     applied: { state: "committed", acquired: ["toolkit", "review", "policy"] },
   },
-  {
-    condition: "a managed region of .gitignore is malformed",
-    change: (root) =>
-      // An opening fence without its closing fence refuses the Rule planner.
-      fs.writeFileSync(
-        nodePath.join(root, ".gitignore"),
-        "dist/\n# axm:instruction-aliases\n/CLAUDE.md\n",
-      ),
-  },
 ];
 
 it.effect.each(NOT_CURRENT)(
-  "plans the Pack as it does when no Pack is reported current when $condition",
+  "plans the affected Pack when $condition",
   ({ change, applied }) => {
     const { workspace, registry, cleanup } = installedToolkit();
     return workspace
@@ -492,14 +371,12 @@ it.effect.each(NOT_CURRENT)(
           yield* installPack(PACK);
           change(workspace.root, registry);
 
-          const settling = yield* preview(true);
-          const planning = yield* preview(false);
-          expect(outcome(settling)).toEqual(outcome(planning));
+          const settling = yield* preview();
+          expect(settling._tag).toBe("Success");
           if (settling._tag === "Success")
             expect(steps(settling.success.candidate).filter((step) => step.settled)).toEqual([]);
-          if (applied === undefined) return;
 
-          const { resolution, acquired } = yield* apply(true);
+          const { resolution, acquired } = yield* apply();
           expect(resolution.units.map((unit) => [unit.id, unit.state])).toEqual([
             [PACK, applied.state],
           ]);
@@ -564,7 +441,7 @@ const GRAPH_PROBLEMS: ReadonlyArray<{
 ];
 
 it.effect.each(GRAPH_PROBLEMS)(
-  "reports the Pack as it does when no Pack is reported current when $problem",
+  "considers affected graph problems when $problem",
   ({ make, current }) => {
     const { workspace, registry, cleanup } = installedToolkit();
     return Effect.gen(function* () {
@@ -573,10 +450,7 @@ it.effect.each(GRAPH_PROBLEMS)(
       const before = workspace.snapshot();
 
       // Provided again, so the services read the settings as changed.
-      const { settling, planning } = yield* workspace.provide(
-        Effect.all({ settling: apply(true), planning: apply(false) }),
-      );
-      expect(reported(settling.resolution)).toEqual(reported(planning.resolution));
+      const settling = yield* workspace.provide(apply());
       expect(settling.steps.some((step) => step.label === PACK && step.settled)).toBe(current);
       expect(workspace.snapshot()).toEqual(before);
     }).pipe(
@@ -597,6 +471,23 @@ const CURRENT: ReadonlyArray<{
   readonly change: (root: string, registry: FileRegistry) => Effect.Effect<void>;
 }> = [
   {
+    condition: "a native member output is missing",
+    change: (root) =>
+      Effect.sync(() =>
+        fs.rmSync(nodePath.join(root, ".claude/skills/review"), { recursive: true }),
+      ),
+  },
+  {
+    condition: "a managed region of .gitignore is malformed",
+    change: (root) =>
+      Effect.sync(() =>
+        fs.writeFileSync(
+          nodePath.join(root, ".gitignore"),
+          "dist/\n# axm:instruction-aliases\n/CLAUDE.md\n",
+        ),
+      ),
+  },
+  {
     condition: "its declared range changed but admits its accepted release",
     change: (root) => Effect.sync(() => declare(root, `test:${PACK}`, `test:${PACK}@~1.0.0`)),
   },
@@ -614,7 +505,7 @@ const CURRENT: ReadonlyArray<{
 ];
 
 it.effect.each(CURRENT)(
-  "reports the Pack current with the evidence the Pack planner reports when $condition",
+  "reports an unchanged resolution when $condition",
   ({ change }) => {
     const { workspace, registry, cleanup } = installedToolkit();
     return workspace
@@ -624,8 +515,7 @@ it.effect.each(CURRENT)(
           yield* change(workspace.root, registry);
           const before = workspace.snapshot();
 
-          const planned = yield* apply(false);
-          const settled = yield* apply(true);
+          const settled = yield* apply();
           expect(settled.steps.map((step) => [step.label, step.settled !== undefined])).toEqual([
             [PACK, true],
           ]);
@@ -633,10 +523,7 @@ it.effect.each(CURRENT)(
           expect(settled.resolution.units.map((unit) => [unit.id, unit.state])).toEqual([
             [PACK, "unchanged"],
           ]);
-          expect(planned.resolution.units.map((unit) => [unit.id, unit.state])).toEqual([
-            [PACK, "unchanged"],
-          ]);
-          expect(settled.resolution.releaseAge).toEqual(planned.resolution.releaseAge);
+          expect(settled.resolution.releaseAge).toBeDefined();
           expect(workspace.snapshot()).toEqual(before);
         }),
       )
@@ -646,7 +533,7 @@ it.effect.each(CURRENT)(
 );
 
 it.effect(
-  "plans a Pack with an MCP connection member as it does when no Pack is reported current",
+  "avoids planning unchanged MCP members and plans their actual advances",
   () => {
     const { workspace, registry, cleanup } = installedToolkit();
     registry.writeMcp("context", [{ version: "1.0.0" }]);
@@ -658,10 +545,22 @@ it.effect(
         Effect.gen(function* () {
           yield* installPack(PACK);
 
-          const settling = yield* preview(true);
-          expect(outcome(settling)).toEqual(outcome(yield* preview(false)));
-          if (settling._tag === "Success")
-            expect(steps(settling.success.candidate).filter((step) => step.settled)).toEqual([]);
+          const unchanged = yield* apply();
+          expect(unchanged.steps.map((step) => step.settled)).toEqual([true]);
+          expect(unchanged.acquired).toEqual([]);
+          expect(
+            unchanged.resolution.units[0]?.artifact?.members?.map((member) => member.id),
+          ).toContain("mcp-server:context");
+          registry.writeMcp("context", [{ version: "1.0.0" }, { version: "1.1.0" }]);
+          const advance = yield* apply();
+          expect(advance.steps.map((step) => step.settled)).toEqual([undefined]);
+          expect(advance.acquired).toEqual([]);
+          expect(advance.resolution.blocking?.class).toBe("override-required");
+          const approved = yield* recordingAcquisitions(
+            applyUpdateAcceptingExecutionChanges(configuredUpdateRequest({})),
+          );
+          expect(approved.acquired).toEqual(["context"]);
+          expect(expectResolved(approved.value).units[0]?.state).toBe("committed");
         }),
       )
       .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
@@ -670,7 +569,7 @@ it.effect(
 );
 
 it.effect(
-  "plans a Pack from an HTTP archive as it does when no Pack is reported current",
+  "recognizes an unchanged Pack from an HTTP archive",
   () =>
     Effect.gen(function* () {
       const url = "https://packages.example.test/collection.zip";
@@ -717,10 +616,9 @@ it.effect(
             }),
           );
 
-          const settling = yield* preview(true);
-          expect(outcome(settling)).toEqual(outcome(yield* preview(false)));
-          if (settling._tag === "Success")
-            expect(steps(settling.success.candidate).filter((step) => step.settled)).toEqual([]);
+          const unchanged = yield* apply();
+          expect(unchanged.steps.map((step) => step.settled)).toEqual([true]);
+          expect(unchanged.acquired).toEqual([]);
         }),
       );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -742,19 +640,15 @@ it.effect(
 
           // Nothing is written for current Packs, so each is its own unit
           // rather than the one closure the Pack planner writes them in.
-          const planned = yield* apply(false);
-          const settled = yield* apply(true);
-          expect(planned.resolution.units.map((unit) => [unit.id, unit.state])).toEqual([
-            [`${PACK}, @acme/packs/reviewing`, "unchanged"],
-          ]);
+          const settled = yield* apply();
           expect(settled.resolution.units.map((unit) => [unit.id, unit.state])).toEqual([
             [PACK, "unchanged"],
             ["@acme/packs/reviewing", "unchanged"],
           ]);
 
           registry.writeSkill("review", ADVANCED);
-          const settling = yield* preview(true);
-          expect(outcome(settling)).toEqual(outcome(yield* preview(false)));
+          const settling = yield* preview();
+          expect(settling._tag).toBe("Success");
           expect(outcome(settling)).toEqual([
             expect.objectContaining({ id: `${PACK}, @acme/packs/reviewing` }),
           ]);
@@ -793,7 +687,7 @@ const PARTNER_MANIFESTS: ReadonlyArray<{
 ];
 
 it.effect.each(PARTNER_MANIFESTS)(
-  "plans Packs that share a member as they are planned when no Pack is reported current when one of them $change",
+  "follows old and new shared membership when one Pack $change",
   ({ dependencies, applied }) => {
     const { workspace, registry, cleanup } = installedToolkit();
     registry.writePack("reviewing", [
@@ -810,12 +704,12 @@ it.effect.each(PARTNER_MANIFESTS)(
             { version: "1.1.0", dependencies },
           ]);
 
-          const settling = yield* preview(true);
-          expect(outcome(settling)).toEqual(outcome(yield* preview(false)));
+          const settling = yield* preview();
+          expect(settling._tag).toBe("Success");
           if (settling._tag === "Success")
             expect(steps(settling.success.candidate).filter((step) => step.settled)).toEqual([]);
 
-          const { resolution } = yield* apply(true);
+          const { resolution } = yield* apply();
           expect(resolution.units.map((unit) => [unit.id, unit.state])).toEqual(applied);
         }),
       )
@@ -836,11 +730,7 @@ it.effect(
 
           // Nothing is written for a current Pack, so the member keeps its
           // own unit rather than the closure the Pack planner writes it in.
-          const planned = yield* apply(false);
-          const settled = yield* apply(true);
-          expect(planned.resolution.units.map((unit) => [unit.id, unit.state])).toEqual([
-            [`skills/review, ${PACK}`, "unchanged"],
-          ]);
+          const settled = yield* apply();
           expect(settled.resolution.units.map((unit) => [unit.id, unit.state])).toEqual([
             ["skill:review", "unchanged"],
             [PACK, "unchanged"],
@@ -849,8 +739,8 @@ it.effect(
           // Another member advances: the Pack is planned, and so is the
           // member the workspace declares, in the one closure.
           registry.writeRule("policy", ADVANCED);
-          const settling = yield* preview(true);
-          expect(outcome(settling)).toEqual(outcome(yield* preview(false)));
+          const settling = yield* preview();
+          expect(settling._tag).toBe("Success");
           expect(outcome(settling)).toEqual([
             expect.objectContaining({ id: `skills/review, ${PACK}` }),
           ]);
@@ -865,17 +755,16 @@ it.effect(
 
 it.effect.each([true, false])(
   "refuses a Pack whose workspace source authority changed before it applies (settled: %s)",
-  (settlesPacks) => {
-    const { workspace, cleanup } = installedToolkit();
+  (unchanged) => {
+    const { workspace, registry, cleanup } = installedToolkit();
     return workspace
       .provide(
         Effect.gen(function* () {
           yield* installPack(PACK);
+          if (!unchanged) registry.writeSkill("review", ADVANCED);
           const candidate = yield* UpdateExtensions.prepare(configuredUpdateRequest({}));
           if (candidate.outcome !== "planned") throw new Error(candidate.outcome);
-          expect(steps(candidate).map((step) => step.settled !== undefined)).toEqual([
-            settlesPacks,
-          ]);
+          expect(steps(candidate).map((step) => step.settled !== undefined)).toEqual([unchanged]);
           const lifecycle = yield* makeOperationLifecycle({
             name: "Update extensions",
             mode: "apply",
@@ -918,89 +807,38 @@ it.effect.each([true, false])(
               },
             },
           ]);
-        }).pipe(Effect.provideService(SettlesCurrentPacks, settlesPacks)),
-      )
-      .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
-  },
-  120_000,
-);
-
-/** Changes made while the update observes, after it found the Pack current. */
-const WHILE_PLANNING: ReadonlyArray<{
-  readonly change: string;
-  readonly make: (root: string, registry: FileRegistry) => void;
-}> = [
-  {
-    change: "a member's native output is removed",
-    make: (root) => fs.rmSync(nodePath.join(root, ".claude/skills/review"), { recursive: true }),
-  },
-  {
-    change: "a member's canonical content is edited",
-    make: (root, registry) =>
-      fs.appendFileSync(
-        nodePath.join(root, fileRegistryPackagePath(registry, "skills", "review"), "src/SKILL.md"),
-        "\nEdited.\n",
-      ),
-  },
-  {
-    change: "the Pack's canonical manifest is edited",
-    make: (root, registry) =>
-      fs.appendFileSync(
-        nodePath.join(root, fileRegistryPackagePath(registry, "packs", "toolkit"), "pack.json"),
-        "\n",
-      ),
-  },
-];
-
-// The candidate is sealed after the observation, so its fingerprint already
-// covers each change: only the repeated observation under the lock refuses it.
-it.effect.each(WHILE_PLANNING)(
-  "refuses the candidate as stale when $change while the update plans",
-  ({ make }) => {
-    const { workspace, registry, cleanup } = installedToolkit();
-    return workspace
-      .provide(
-        Effect.gen(function* () {
-          yield* installPack(PACK);
-          const provider = yield* ConfiguredAgentOutcomesProvider;
-          const observeSkills = provider.byExtensionType.skill;
-          if (observeSkills === undefined) throw new Error("No skill observer is provided.");
-          let changed = false;
-          const candidate = yield* UpdateExtensions.prepare(configuredUpdateRequest({})).pipe(
-            Effect.provideService(ConfiguredAgentOutcomesProvider, {
-              byExtensionType: {
-                ...provider.byExtensionType,
-                skill: (request) =>
-                  observeSkills(request).pipe(
-                    Effect.tap(() =>
-                      Effect.sync(() => {
-                        if (changed) return;
-                        changed = true;
-                        make(workspace.root, registry);
-                      }),
-                    ),
-                  ),
-              },
-            }),
-          );
-          if (candidate.outcome !== "planned") throw new Error(candidate.outcome);
-          expect(steps(candidate).map((step) => step.settled !== undefined)).toEqual([true]);
-
-          const after = workspace.snapshot();
-          const fresh = yield* isExecutionCandidateFresh(candidate.execution);
-          const { resolution } = yield* UpdateExtensions.previewOrApply(
-            candidate,
-            preapprovedPlanExecution,
-          );
-
-          expect(changed).toBe(true);
-          expect(fresh).toBe(true);
-          expect(resolution.blocking?.class).toBe("stale-candidate");
-          expect(resolution.units.filter((unit) => unit.state === "unchanged")).toEqual([]);
-          expect(workspace.snapshot()).toEqual(after);
         }),
       )
       .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
   },
   120_000,
 );
+
+it.effect("advances a local Pack companion without a version or manifest change", () => {
+  const { workspace, cleanup } = makeInstallWorld();
+  const source = writeMinimalPackage(
+    nodePath.join(workspace.root, "vendor", "toolkit"),
+    "pack",
+    { name: "toolkit" },
+    { "notes.md": "Initial notes." },
+  );
+  return workspace
+    .provide(
+      Effect.gen(function* () {
+        yield* applyInstallAcceptingExecutionChanges(
+          installRequest({ type: "pack", subject: { kind: "source", source } }),
+        );
+        const companion = "agent_extensions/_local/project/vendor/toolkit/notes.md";
+        expect(workspace.readFile(companion)).toBe("Initial notes.");
+        const request = configuredUpdateRequest({ type: "pack" });
+        const unchanged = yield* apply(request);
+        expect(unchanged.steps.map((step) => step.settled)).toEqual([true]);
+        fs.writeFileSync(nodePath.join(source, "notes.md"), "Revised notes.");
+        const advanced = yield* apply(request);
+        expect(advanced.steps.map((step) => step.settled)).toEqual([undefined]);
+        expect(workspace.readFile(companion)).toBe("Revised notes.");
+        expect(deriveOperationOutcome(advanced.resolution)).toBe("applied");
+      }),
+    )
+    .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
+});

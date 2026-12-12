@@ -35,7 +35,7 @@ const encode = (text: string) => new TextEncoder().encode(text);
 const skill = (name: string, text: string) => encode(`---\nname: ${name}\n---\n${text}\n`);
 
 it.effect(
-  "two verified indexed Skills select the current publisher offers once and read payloads only for changed identities or local drift",
+  "two accepted indexed Skills select offers once and read payloads only for changed identities",
   () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -192,32 +192,28 @@ it.effect(
             const canonical = fs.realpathSync(active);
             fs.appendFileSync(path.join(canonical, "SKILL.md"), "\nLocal change.\n");
             traffic.length = 0;
-            const stale = yield* UpdateExtensions.previewOrApply(
+            const unchanged = yield* UpdateExtensions.previewOrApply(
               selected,
               preapprovedPlanExecution,
             );
-            expect(stale.resolution.blocking?.class).toBe("stale-candidate");
+            expect(unchanged.resolution.units.map((unit) => unit.state)).toEqual([
+              "unchanged",
+              "unchanged",
+            ]);
+            expect(fs.readFileSync(path.join(canonical, "SKILL.md"), "utf8")).toContain(
+              "Local change.",
+            );
             expect(traffic).toEqual([]);
 
             const review = `${origin}/review/SKILL.md`;
             const original = payload.get(review);
             if (original === undefined) throw new Error("Missing fixture payload");
             yield* prepare;
-            expect(traffic.filter(({ url }) => url === index)).toEqual([
-              { url: index, bytes: indexBytes().byteLength },
-            ]);
-            expect(traffic.filter(({ url }) => url === review)).toEqual([
-              { url: review, bytes: original.byteLength },
-            ]);
-            expect(traffic.some(({ url }) => url.includes("/ship/"))).toBe(false);
-            fs.writeFileSync(path.join(canonical, "SKILL.md"), original);
-
+            expect(traffic).toEqual([{ url: index, bytes: indexBytes().byteLength }]);
             fs.unlinkSync(path.join(canonical, "SKILL.md"));
             traffic.length = 0;
             yield* prepare;
-            expect(traffic.filter(({ url }) => url === review)).toEqual([
-              { url: review, bytes: original.byteLength },
-            ]);
+            expect(traffic).toEqual([{ url: index, bytes: indexBytes().byteLength }]);
             fs.writeFileSync(path.join(canonical, "SKILL.md"), original);
 
             const changed = offers[0];

@@ -13,6 +13,8 @@ import { instructionReadinessDetail } from "@agentxm/workspace-kernel/projection
 import { instructionReadiness } from "./instruction-readiness.js";
 import {
   acceptedLockedCanonicalPath,
+  verifyPackageRemoval,
+  LockfileReader,
   acceptedLockedResolutionRef,
   DesiredStateReader,
   freezeWorkspaceValue,
@@ -23,6 +25,7 @@ import {
 } from "@agentxm/workspace-kernel/workspace-state";
 import {
   groupRetainedPackageSteps,
+  kernelFailureToStepFailure,
   StepFailureConversion,
 } from "@agentxm/workspace-kernel/reconciliation";
 import { withPublisherTrust, type ReconstructedAcceptedRef } from "./publisher-binding.js";
@@ -42,6 +45,7 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
     // each frozen when recorded; publisher trust and the source switch
     // reconstruct only targets missing here.
     const reconstructed: Array<ReconstructedAcceptedRef> = [];
+    const conversion = yield* StepFailureConversion;
     // Every acceptance a plan proposes is classified against the accepted
     // resolution here, so the root, per-type, locator, and configured routes
     // share one publisher-trust rule instead of restating it five times.
@@ -68,21 +72,15 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
                 step.sourceBinding === undefined
                   ? refs
                   : [step.sourceBinding.ref, ...(step.sourceBinding.members ?? [])];
-              const canonicalPaths = yield* Effect.forEach(boundRefs, (ref) =>
-                acceptedLockedCanonicalPath({
-                  type: ref.type,
-                  name: ref.type === "mcp-server" ? ref.server.name : ref.name,
-                }).pipe(
-                  Effect.map(Option.toArray),
-                  Effect.mapError((cause) =>
-                    installRefused({
-                      category: "internal",
-                      detail: `Accepted path for ${ref.name} could not be read`,
-                      cause,
-                    }),
-                  ),
-                ),
-              );
+              const targetOf = (ref: ExtensionRef) => ({
+                type: ref.type,
+                name:
+                  ref.type === "mcp-server"
+                    ? step.sourceBinding?.extensionType === "mcp-server"
+                      ? step.sourceBinding.target
+                      : ref.server.name
+                    : ref.name,
+              });
               const acquisitionRefs = yield* Effect.filter(refs, (ref) =>
                 Effect.gen(function* () {
                   if (ref.refType === "workspace") return false;
@@ -92,10 +90,7 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
                   // Git or HTTP entry current plans it as a settled step, which
                   // names nothing to acquire.
                   if (reinstall || ref.refType !== "registry") return true;
-                  const target = {
-                    type: ref.type,
-                    name: ref.type === "mcp-server" ? ref.server.name : ref.name,
-                  };
+                  const target = targetOf(ref);
                   const inspectionRefused = (cause: unknown) =>
                     installRefused({
                       category: "internal",
@@ -164,10 +159,55 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
                   return offersOtherContent(accepted);
                 }),
               );
+              // Check replacement authority before offering the write. A damaged
+              // root blocks only this unit, leaving independent updates eligible.
+              const canonicalPaths: Array<string> = [];
+              for (const ref of boundRefs) {
+                const target = targetOf(ref);
+                const unreadable = (cause: unknown) =>
+                  installRefused({
+                    category: "internal",
+                    detail: `Accepted path for ${ref.name} could not be read`,
+                    cause,
+                  });
+                const prior = yield* acceptedLockedCanonicalPath(target).pipe(
+                  Effect.mapError(unreadable),
+                );
+                if (Option.isNone(prior)) continue;
+                canonicalPaths.push(prior.value);
+                if (
+                  !acquisitionRefs.some(
+                    (candidate) => candidate.type === ref.type && candidate.name === ref.name,
+                  )
+                )
+                  continue;
+                const row = yield* (yield* LockfileReader)
+                  .acceptedEntry(target.type, target.name)
+                  .pipe(Effect.mapError(unreadable));
+                const verified = yield* Effect.result(
+                  verifyPackageRemoval(prior.value, Option.getOrUndefined(row)),
+                );
+                if (Result.isFailure(verified)) {
+                  return {
+                    ...(step.key === undefined ? {} : { key: step.key }),
+                    ...(step.subjects === undefined
+                      ? {}
+                      : {
+                          subjects: step.subjects.map((subject) => ({
+                            ...subject,
+                            unavailable: "planning-error" as const,
+                          })),
+                        }),
+                    label: step.label,
+                    readiness: "error" as const,
+                    errorMessage: kernelFailureToStepFailure(verified.failure).detail,
+                  } satisfies PlannedJobStep<R>;
+                }
+              }
               return {
                 ...step,
                 acquisitionRefs,
-                materialPaths: [...(step.materialPaths ?? []), ...canonicalPaths.flat()],
+                materialPaths: [...(step.materialPaths ?? []), ...canonicalPaths],
               };
             }),
           );
@@ -212,7 +252,6 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
         }
       : sourceAware;
     const acceptedWriter = yield* AcceptedResolutionWriter;
-    const conversion = yield* StepFailureConversion;
     const location = yield* WorkspaceLocation;
     return {
       ...gated,

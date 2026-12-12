@@ -71,7 +71,7 @@ it.effect(
             ["knowledge/handbook", false],
             ["@acme/packs/toolkit", true],
           ]);
-          // Native settlement, readiness and the advancing contributor share their tree.
+          // Only the advancing contributor requires readiness.
           expect(observed.filter((kind) => kind === INSTRUCTION_DISCOVERY)).toHaveLength(1);
         }),
       )
@@ -79,7 +79,7 @@ it.effect(
   },
 );
 
-it.effect("full planning reports the failed readiness read for a current Rule", () => {
+it.effect("full planning reports the failed readiness read for an advancing Rule", () => {
   const { workspace, registry, cleanup } = makeInstallWorld({
     settings: { agents: ["claude-code"], instructionFiles: { fileName: "AGENTS.md" } },
   });
@@ -93,6 +93,7 @@ it.effect("full planning reports the failed readiness read for a current Rule", 
             subject: { kind: "source", source: "@acme/rules/style" },
           }),
         );
+        registry.writeRule("style", [...accepted, { version: "1.1.0", body: "Advanced." }]);
         const failure = new SettingsIoError({
           path: "axm.json",
           cause: "instruction settings unavailable",

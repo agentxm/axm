@@ -1,3 +1,4 @@
+import { CurrentWorkObserver } from "@agentxm/host-primitives/work-observation";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -56,7 +57,87 @@ const scoped = <A, E>(
   effect: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path | Scope.Scope>,
 ) => effect.pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
+const ownerPair = Effect.gen(function* () {
+  const fixture = yield* makeFixture;
+  const audit = fixture.owner("audit");
+  const build = fixture.owner("build");
+  const a = ownerGroup(audit);
+  const b = ownerGroup(build);
+  const authority = yield* makeRecordingNativeWriteAuthority;
+  const observe = (raw: string, overrides: Partial<NativeHookConfigArgs> = {}) => {
+    const args = fixture.args({
+      declarations: [audit, build],
+      rendered: { PreToolUse: [a, b] },
+      dryRun: true,
+      ...overrides,
+    });
+    return fixture
+      .write(raw)
+      .pipe(Effect.andThen(reconcileNativeHookConfig(args)), Effect.provide(authority.layer));
+  };
+  return { a, b, observe, contents: fixture.contents };
+});
+
 describe("native Hook configuration runs", () => {
+  it.effect.each([
+    { matcher: false, version: false, current: ["audit", "build"] },
+    { matcher: true, version: false, current: ["audit"] },
+    { matcher: false, version: true, current: [] },
+  ])(
+    "skips redundant renders with changed matcher $matcher and missing version $version",
+    ({ matcher, version, current }) =>
+      scoped(
+        Effect.gen(function* () {
+          const { a, b, observe, contents } = yield* ownerPair;
+          const raw = settings({
+            PreToolUse: [a, foreignGroup, matcher ? { ...b, matcher: "Read" } : b],
+          });
+          let emptyRenders = 0;
+          const result = yield* observe(raw, version ? { configVersion: 1 } : {}).pipe(
+            Effect.provideService(CurrentWorkObserver, {
+              detailSelected: () => false,
+              record: ({ kind, attributes }) => {
+                if (kind === "axm.render.native" && attributes["axm.work.count"] === 0)
+                  emptyRenders++;
+              },
+            }),
+          );
+          expect(result.changed).toBe(matcher || version);
+          expect(result.observedNames).toEqual(current);
+          expect(yield* contents).toBe(raw);
+          expect(emptyRenders).toBe(result.changed ? 0 : 1);
+        }),
+      ),
+  );
+
+  it.effect("refuses duplicates exposed by selecting one owner from shared groups", () =>
+    scoped(
+      Effect.gen(function* () {
+        const { a, b, observe } = yield* ownerPair;
+        const rendered = { PreToolUse: [a, { hooks: [...a.hooks, ...b.hooks] }] };
+        const failure = yield* observe(settings(rendered), { rendered }).pipe(Effect.flip);
+        expect(failure).toMatchObject({
+          _tag: "HookConfigInvalid",
+          detail: "Duplicate Hook registration for PreToolUse",
+        });
+      }),
+    ),
+  );
+
+  it.effect("checks owner edits even when duplicate event keys hide the combined edit", () =>
+    scoped(
+      Effect.gen(function* () {
+        const { a, b, observe } = yield* ownerPair;
+        // The parser reads the last occurrence and the editor addresses the first.
+        const raw = settings({ PreToolUse: [a, b], other: [b, { ...a, matcher: "Read" }] }).replace(
+          '"other"',
+          '"PreToolUse"',
+        );
+        expect(yield* observe(raw)).toMatchObject({ changed: false, observedNames: ["build"] });
+      }),
+    ),
+  );
+
   it.effect.each([true, false])(
     "each Hook source checks overlap without reopening the admitted native target in dry run %s",
     (dryRun) =>

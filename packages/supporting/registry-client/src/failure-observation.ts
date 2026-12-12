@@ -6,4 +6,4 @@ import type { RegistryClientFailure } from "./errors.js";
 export class RegistryFailureObservation extends Context.Service<
   RegistryFailureObservation,
   { readonly failed: (failure: RegistryClientFailure) => Effect.Effect<void> }
->()("@agentxm/registry-client/RegistryFailureObservation") {}
+>()("@agentxm/registry-client/failure-observation/RegistryFailureObservation") {}

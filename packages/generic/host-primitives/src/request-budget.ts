@@ -23,7 +23,7 @@ interface OperationRequestBudgetService {
 export class OperationRequestBudget extends ServiceMap.Service<
   OperationRequestBudget,
   OperationRequestBudgetService
->()("@agentxm/host-primitives/OperationRequestBudget") {}
+>()("@agentxm/host-primitives/request-budget/OperationRequestBudget") {}
 
 /**
  * Limit concurrent requests within the current scope, both globally and per

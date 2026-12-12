@@ -20,7 +20,6 @@
  */
 
 import * as ServiceMap from "effect/Context";
-import { randomUUID } from "node:crypto";
 import type * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -148,7 +147,10 @@ export const makeRegistryClientFactory = Effect.fn("RegistryClientFactory.make")
     readonly path: Path.Path;
     readonly authorization: RegistryRequestAuthorizationService;
   }) {
-    const fileAuthority = new RegistryAuthorityContext({ id: randomUUID(), generation: 0 });
+    const fileAuthority = new RegistryAuthorityContext({
+      id: globalThis.crypto.randomUUID(),
+      generation: 0,
+    });
     // Cache availability belongs to this invocation. A failed cache configuration
     // disables remote archive clients without preventing file, lifecycle, or auth
     // operations that never use the cache. Every remote client shares this result
@@ -203,7 +205,9 @@ export const makeRegistryClientFactory = Effect.fn("RegistryClientFactory.make")
           readonly resume: Effect.Effect<void>;
         }
       | undefined
-    >(`@agentxm/registry-client/read-phase/${randomUUID()}`, { defaultValue: () => undefined });
+    >(`@agentxm/registry-client/read-phase/${globalThis.crypto.randomUUID()}`, {
+      defaultValue: () => undefined,
+    });
     const currentPhase = Effect.map(owner, (phase) => phase?.current());
     const newGeneration = (scope: Scope.Closeable) =>
       Effect.gen(function* () {
@@ -274,7 +278,7 @@ export const makeRegistryClientFactory = Effect.fn("RegistryClientFactory.make")
         let policy = "default";
         if (options?.requestPolicy !== undefined) {
           const existing = policyIds.get(options.requestPolicy);
-          policy = existing ?? randomUUID();
+          policy = existing ?? globalThis.crypto.randomUUID();
           policyIds.set(options.requestPolicy, policy);
           policies.set(policy, options.requestPolicy);
         }

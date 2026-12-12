@@ -34,9 +34,7 @@ export const collectResolutionMetadataPages = Effect.fnUntraced(function* (
   for (let pageRound = 0; pageRound < 1_000; pageRound += 1) {
     const response = yield* exchange(submitted);
     if (!resolutionMetadataResponseMatchesRequest(submitted, response)) {
-      return yield* Effect.fail(
-        incompatible("Registry batch metadata response does not match its request."),
-      );
+      return yield* incompatible("Registry batch metadata response does not match its request.");
     }
 
     const next = new Map<string, PendingPage>();
@@ -44,7 +42,7 @@ export const collectResolutionMetadataPages = Effect.fnUntraced(function* (
     for (const outcome of response.results) {
       const item = submittedByKey.get(outcome.key);
       if (item === undefined) {
-        return yield* Effect.fail(incompatible("Registry batch response has an extra result."));
+        return yield* incompatible("Registry batch response has an extra result.");
       }
       const previous = pending.get(item.key);
       if (previous !== undefined && outcome.outcome === "restart-required") {
@@ -52,9 +50,7 @@ export const collectResolutionMetadataPages = Effect.fnUntraced(function* (
         continue;
       }
       if (previous !== undefined && outcome.outcome !== "metadata") {
-        return yield* Effect.fail(
-          incompatible("Registry batch metadata changed during version pagination."),
-        );
+        return yield* incompatible("Registry batch metadata changed during version pagination.");
       }
       if (outcome.outcome !== "metadata") {
         completed.set(item.key, outcome);
@@ -66,9 +62,7 @@ export const collectResolutionMetadataPages = Effect.fnUntraced(function* (
         (outcome.page.revision !== previous.first.page.revision ||
           outcome.page.publisherBindingId !== previous.first.page.publisherBindingId)
       ) {
-        return yield* Effect.fail(
-          incompatible("Registry version pages disagree on their representation."),
-        );
+        return yield* incompatible("Registry version pages disagree on their representation.");
       }
       const first = previous?.first ?? outcome;
       const versions = [...(previous?.versions ?? []), ...outcome.page.versions];
@@ -82,7 +76,7 @@ export const collectResolutionMetadataPages = Effect.fnUntraced(function* (
       }
       const seenTokens = previous?.seenTokens ?? new Set<string>();
       if (seenTokens.has(token)) {
-        return yield* Effect.fail(incompatible("Registry repeated a version continuation token."));
+        return yield* incompatible("Registry repeated a version continuation token.");
       }
       next.set(item.key, {
         item: previous?.item ?? item,
@@ -98,7 +92,7 @@ export const collectResolutionMetadataPages = Effect.fnUntraced(function* (
       for (const item of request.items) {
         const outcome = completed.get(item.key);
         if (outcome === undefined) {
-          return yield* Effect.fail(incompatible("Registry batch metadata result is missing."));
+          return yield* incompatible("Registry batch metadata result is missing.");
         }
         results.push(outcome);
       }
@@ -119,5 +113,5 @@ export const collectResolutionMetadataPages = Effect.fnUntraced(function* (
     pending = next;
   }
 
-  return yield* Effect.fail(incompatible("Registry version history exceeds the page budget."));
+  return yield* incompatible("Registry version history exceeds the page budget.");
 });

@@ -10,7 +10,7 @@
 
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { RegistryAuthorityContext } from "./registry-transport.js";
 import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -1208,7 +1208,9 @@ export const createLocalRegistryClient = (
   const openContent = makeAccessibleContent(
     client.validateExtensionAccessBatch,
     readAdmittedArchive,
-    Effect.succeed(new RegistryAuthorityContext({ id: randomUUID(), generation: 0 })),
+    Effect.succeed(
+      new RegistryAuthorityContext({ id: globalThis.crypto.randomUUID(), generation: 0 }),
+    ),
   );
   // With a single item and no caller-supplied callback, the admission's bytes
   // are the response for both exact identities and freshly selected ranges.

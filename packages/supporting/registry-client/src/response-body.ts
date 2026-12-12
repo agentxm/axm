@@ -2,6 +2,7 @@ import { RegistryRequestAttempt } from "./request-attempt.js";
 import { validatedResponseRequestId } from "./request-identity.js";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as Effect from "effect/Effect";
+import type * as Scope from "effect/Scope";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -76,11 +77,12 @@ const retainResponseBody = (response: HttpClientResponse.HttpClientResponse) =>
 /**
  * Capture non-success Registry response bodies before a generated or raw
  * endpoint adapter decodes them. HttpClientResponse caches the consumed bytes,
- * so the endpoint decoder still observes the same response.
+ * so the endpoint decoder still observes the same response. Run the complete
+ * decode in the attempt scope to release refused and unread bodies on exit.
  */
 export const captureRegistryErrorResponseBodies = (
   client: HttpClient.HttpClient,
-): HttpClient.HttpClient =>
+): HttpClient.HttpClient.With<HttpClientError.HttpClientError, Scope.Scope> =>
   client.pipe(
     HttpClient.mapRequestEffect((request) =>
       Effect.map(Effect.serviceOption(RegistryRequestAttempt), (attempt) =>
@@ -108,6 +110,7 @@ export const captureRegistryErrorResponseBodies = (
           : Effect.succeed(response),
       ),
     ),
+    HttpClient.withScope,
   );
 
 /**

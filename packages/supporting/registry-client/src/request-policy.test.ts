@@ -3,6 +3,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Ref from "effect/Ref";
+import type * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
@@ -14,6 +15,7 @@ import { RegistryClientError } from "./__generated__/registry-client.js";
 import { RegistryRequestFailed, type RegistryRequestMetadata } from "./errors.js";
 import {
   executeRegistryRequest,
+  RegistryRetryObservation,
   type RegistryRequestPolicy,
   type RegistryRequestReplaySafety,
 } from "./request-policy.js";
@@ -41,8 +43,8 @@ const mapError = (error: unknown) =>
     cause: error,
   });
 
-const execute = <A, E, R>(
-  effect: Effect.Effect<A, E, R>,
+const execute = <A, E>(
+  effect: Effect.Effect<A, E, RegistryRequestAttempt | Scope.Scope>,
   options?: {
     readonly replaySafety?: RegistryRequestReplaySafety;
     readonly policy?: RegistryRequestPolicy;
@@ -96,9 +98,8 @@ describe("executeRegistryRequest", () => {
 
       const second = yield* execute(Ref.set(secondStarted, true).pipe(Effect.as("second"))).pipe(
         Effect.provideService(OperationRequestBudget, budget),
-        Effect.forkChild,
+        Effect.forkChild({ startImmediately: true }),
       );
-      yield* Effect.yieldNow;
       expect(yield* Ref.get(secondStarted)).toBe(false);
 
       yield* Deferred.succeed(releaseBody, undefined);
@@ -122,25 +123,38 @@ describe("executeRegistryRequest", () => {
     }),
   );
 
-  it.effect("honors typed 429 retry guidance before the next attempt", () =>
+  it.effect("releases each attempt before honoring the typed 429 retry delay", () =>
     Effect.gen(function* () {
       const attempts = yield* Ref.make(0);
+      const released = yield* Ref.make(0);
+      const waiting = yield* Deferred.make<string>();
+      const ended = yield* Ref.make<ReadonlyArray<string>>([]);
       const fiber = yield* execute(
-        Ref.updateAndGet(attempts, (count) => count + 1).pipe(
-          Effect.flatMap((attempt) =>
-            attempt === 1 ? Effect.fail(rateLimited(2)) : Effect.succeed("ok"),
-          ),
-        ),
-      ).pipe(Effect.forkChild);
+        Effect.gen(function* () {
+          yield* Effect.addFinalizer(() => Ref.update(released, (n) => n + 1));
+          const attempt = yield* Ref.updateAndGet(attempts, (count) => count + 1);
+          if (attempt === 1) return yield* Effect.fail(rateLimited(2));
+          return "ok";
+        }),
+      ).pipe(
+        Effect.provideService(RegistryRetryObservation, {
+          waiting: ({ requestId }) => Deferred.succeed(waiting, requestId).pipe(Effect.asVoid),
+          ended: (requestId) => Ref.update(ended, (ids) => [...ids, requestId]),
+        }),
+        Effect.forkChild,
+      );
 
-      yield* Effect.yieldNow;
-      expect(yield* Ref.get(attempts)).toBe(1);
+      const requestId = yield* Deferred.await(waiting);
+      expect(yield* Ref.get(released)).toBe(1);
       yield* TestClock.adjust("1999 millis");
       expect(yield* Ref.get(attempts)).toBe(1);
+      expect(yield* Ref.get(ended)).toEqual([]);
       yield* TestClock.adjust("1 millis");
 
       expect(yield* Fiber.join(fiber)).toBe("ok");
       expect(yield* Ref.get(attempts)).toBe(2);
+      expect(yield* Ref.get(released)).toBe(2);
+      expect(yield* Ref.get(ended)).toEqual([requestId]);
     }),
   );
 
@@ -160,14 +174,16 @@ describe("executeRegistryRequest", () => {
 
   it.effect("preserves cancellation during an in-flight request", () =>
     Effect.gen(function* () {
+      const started = yield* Deferred.make<void>();
       const interruptions = yield* Ref.make(0);
       const fiber = yield* execute(
-        Effect.never.pipe(
+        Deferred.succeed(started, undefined).pipe(
+          Effect.andThen(Effect.never),
           Effect.onInterrupt(() => Ref.update(interruptions, (count) => count + 1)),
         ),
       ).pipe(Effect.forkChild);
 
-      yield* Effect.yieldNow;
+      yield* Deferred.await(started);
       yield* Fiber.interrupt(fiber);
 
       expect(yield* Ref.get(interruptions)).toBe(1);

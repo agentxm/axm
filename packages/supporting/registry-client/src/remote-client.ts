@@ -1,6 +1,5 @@
 import { RegistryRequestAttempt } from "./request-attempt.js";
 import type { RegistryAuthorityContext } from "./registry-transport.js";
-// @effect-diagnostics anyUnknownInErrorContext:off — generated HTTP response errors are translated to typed registry failures by this registry adapter
 /**
  * Remote HTTPS registry client.
  *
@@ -18,6 +17,7 @@ import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Effect from "effect/Effect";
+import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -378,10 +378,14 @@ const contentLength = (response: HttpClientResponse.HttpClientResponse): number 
  * admitted; typed failures retain the response evidence for the caller.
  */
 const downloadArchive = Effect.fnUntraced(function* (
-  http: HttpClient.HttpClient,
+  http: HttpClient.HttpClient.With<HttpClientError.HttpClientError, Scope.Scope>,
   path: string,
   onProgress: GetExtensionPackageArgs["onProgress"],
-): Effect.fn.Return<Uint8Array, HttpClientError.HttpClientError | RegistryOperationFailed> {
+): Effect.fn.Return<
+  Uint8Array,
+  HttpClientError.HttpClientError | RegistryOperationFailed,
+  Scope.Scope
+> {
   const attempt = Option.map(yield* Effect.serviceOption(RegistryRequestAttempt), ({ n, of }) => ({
     n,
     of,
@@ -458,7 +462,7 @@ export const createRemoteRegistryClient = (
     HttpClient.mapRequest(HttpClientRequest.setHeader("x-agentxm-usage-purpose", "verification")),
   );
   const executeRemoteRequest = <A, E>(
-    effect: Effect.Effect<A, E>,
+    effect: Effect.Effect<A, E, Scope.Scope>,
     args: {
       readonly operation: string;
       readonly purpose: RegistryRequestPurpose;
@@ -1229,10 +1233,7 @@ export const createRemoteRegistryClient = (
           Effect.flatMap((response) =>
             decodePublicationSetResponse(response).pipe(
               Effect.flatMap((decoded) =>
-                Effect.try({
-                  try: () => validatePublicationSetResponse(args.candidates, decoded),
-                  catch: (cause) => cause,
-                }),
+                Effect.try(() => validatePublicationSetResponse(args.candidates, decoded)),
               ),
               Effect.mapError(
                 (cause) =>

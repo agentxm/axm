@@ -1,5 +1,5 @@
-// @effect-diagnostics anyUnknownInErrorContext:off — generated HTTP response errors are normalized by this registry adapter
 import * as Effect from "effect/Effect";
+import type * as Scope from "effect/Scope";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
@@ -183,15 +183,15 @@ export const makeRegistryLifecycleClient = (
       httpClient.pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl(endpoint.href))),
     ),
   );
-  const runAdminCall = <A, R>(
-    effect: Effect.Effect<A, unknown, R>,
+  const runAdminCall = <A, E>(
+    effect: Effect.Effect<A, E, Scope.Scope>,
     args: {
       readonly operation: string;
       readonly method: string;
       readonly path: string;
       readonly replaySafety: RegistryRequestReplaySafety;
     },
-  ): Effect.Effect<A, RegistryClientFailure, R> =>
+  ): Effect.Effect<A, RegistryClientFailure> =>
     executeRegistryRequest(effect, {
       operation: args.operation,
       request: {

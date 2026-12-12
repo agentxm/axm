@@ -30,7 +30,7 @@ export const makeAccessibleContent =
         const checked = yield* Effect.result(validate(args));
         const current = yield* authorityContext;
         if (authority.id !== current.id || authority.generation !== current.generation) continue;
-        if (Result.isFailure(checked)) return yield* Effect.fail(checked.failure);
+        if (Result.isFailure(checked)) return yield* checked.failure;
         const results = checked.success;
         if (results.length !== args.length)
           return yield* new RegistryRequestFailed({
@@ -67,7 +67,7 @@ export const makeAccessibleContent =
                     category: "conflict",
                     detail: "Content was not included in this admission scope.",
                   });
-                if (Result.isFailure(admission)) return yield* Effect.fail(admission.failure);
+                if (Result.isFailure(admission)) return yield* admission.failure;
                 return yield* Effect.acquireUseRelease(
                   Effect.forkIn(
                     verifyAuthority.pipe(

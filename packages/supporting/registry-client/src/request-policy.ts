@@ -6,6 +6,7 @@ import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import type * as Scope from "effect/Scope";
 import * as Exit from "effect/Exit";
 import type * as Tracer from "effect/Tracer";
 import * as Option from "effect/Option";
@@ -277,8 +278,8 @@ const withRequestPolicyMetadata = (
   }
 };
 
-export const executeRegistryRequest = Effect.fnUntraced(function* <A, E, R>(
-  effect: Effect.Effect<A, E, R>,
+export const executeRegistryRequest = Effect.fnUntraced(function* <A, E>(
+  effect: Effect.Effect<A, E, RegistryRequestAttempt | Scope.Scope>,
   args: {
     readonly operation: string;
     readonly purpose?: RegistryRequestPurpose;
@@ -288,9 +289,8 @@ export const executeRegistryRequest = Effect.fnUntraced(function* <A, E, R>(
     readonly mapError: (error: E, nowMillis: number) => RegistryClientFailure;
     readonly policy?: RegistryRequestPolicy;
   },
-  // The policy owns the attempt, so it satisfies the service the governed work
-  // reads rather than leaving it for the caller to provide.
-): Effect.fn.Return<A, RegistryClientFailure, Exclude<R, RegistryRequestAttempt>> {
+  // The policy owns attempt evidence and releases response bodies before each retry.
+): Effect.fn.Return<A, RegistryClientFailure> {
   const policy = args.policy ?? DEFAULT_REGISTRY_REQUEST_POLICY;
   const maxAttempts = Math.max(1, policy.maxAttempts);
   const replaySafe = isReplaySafe(args.replaySafety);
@@ -316,7 +316,11 @@ export const executeRegistryRequest = Effect.fnUntraced(function* <A, E, R>(
       "axm.work.executed": 1,
     });
     return yield* effect;
-  }).pipe(Effect.timeout(policy.requestTimeout), Effect.withSpan("axm.registry.attempt"));
+  }).pipe(
+    Effect.scoped,
+    Effect.timeout(policy.requestTimeout),
+    Effect.withSpan("axm.registry.attempt"),
+  );
   const attempt = Option.match(budget, {
     onNone: () => completeAttempt,
     onSome: (service) => service.withAttempt(new URL(args.request.url).origin, completeAttempt),
@@ -434,7 +438,7 @@ export const executeRegistryRequest = Effect.fnUntraced(function* <A, E, R>(
                   yield* observer.value
                     .failed(finalFailure)
                     .pipe(Effect.catchCause(() => Effect.void));
-                return yield* Effect.fail(finalFailure);
+                return yield* finalFailure;
               }),
             ),
           ),

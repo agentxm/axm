@@ -15,4 +15,4 @@ export class RegistryRequestAttempt extends Context.Service<
       readonly requestId?: string;
     }) => Effect.Effect<void>;
   }
->()("@agentxm/registry-client/request-policy/RegistryRequestAttempt") {}
+>()("@agentxm/registry-client/request-attempt/RegistryRequestAttempt") {}

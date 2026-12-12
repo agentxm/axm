@@ -87,20 +87,22 @@ const makePackageArgs = (name = "test-skill", version?: string) => ({
 
 /** Archive transport cases supply valid admission separately; callback authority has its own contract evidence. */
 const makeArchiveHttpClient = (
-  handler: (request: HttpClientRequest.HttpClientRequest) => Response,
+  handler: (request: HttpClientRequest.HttpClientRequest, signal: AbortSignal) => Response,
 ) =>
-  makeMockHttpClient((request) =>
+  makeMockHttpClient((request, signal) =>
     new URL(request.url).pathname === "/v1/resolutions"
       ? admittedContentResponse(request)
-      : handler(request),
+      : handler(request, signal),
   );
 
 /**
  * Create a mock HTTP client that routes to a handler based on the request.
  */
-const makeMockHttpClient = (handler: (request: HttpClientRequest.HttpClientRequest) => Response) =>
-  HttpClient.make((request) =>
-    Effect.sync(() => HttpClientResponse.fromWeb(request, handler(request))),
+const makeMockHttpClient = (
+  handler: (request: HttpClientRequest.HttpClientRequest, signal: AbortSignal) => Response,
+) =>
+  HttpClient.make((request, _url, signal) =>
+    Effect.sync(() => HttpClientResponse.fromWeb(request, handler(request, signal))),
   );
 
 /**
@@ -493,13 +495,14 @@ describe("getExtensionPackage", () => {
 
   it.effect("rejects an oversized archive from its response length before consuming the body", () =>
     Effect.gen(function* () {
-      const httpClient = makeArchiveHttpClient(
-        () =>
-          new Response(new Uint8Array([1]), {
-            status: 200,
-            headers: { "content-length": String(MAX_BUFFERED_ARCHIVE_BYTES + 1) },
-          }),
-      );
+      const signals: AbortSignal[] = [];
+      const httpClient = makeArchiveHttpClient((_request, signal) => {
+        signals.push(signal);
+        return new Response(new Uint8Array([1]), {
+          status: 200,
+          headers: { "content-length": String(MAX_BUFFERED_ARCHIVE_BYTES + 1) },
+        });
+      });
       const client = createRemoteRegistryClient(BASE_URL, httpClient);
       const failure = yield* client
         .getExtensionPackage({
@@ -513,6 +516,7 @@ describe("getExtensionPackage", () => {
         .pipe(Effect.flip);
 
       expect(failure.category).toBe("quota");
+      expect(signals.map((signal) => signal.aborted)).toEqual([true]);
     }),
   );
 

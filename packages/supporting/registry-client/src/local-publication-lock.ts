@@ -56,9 +56,9 @@ const errorCode = (cause: unknown) =>
     : undefined;
 
 const ownerIsActive = (owner: Owner, lockPath: string) =>
-  Effect.try({ try: () => process.kill(owner.pid, 0), catch: (cause) => cause }).pipe(
+  Effect.try(() => process.kill(owner.pid, 0)).pipe(
     Effect.as(true),
-    Effect.catch((cause) => {
+    Effect.catch(({ cause }) => {
       const code = errorCode(cause);
       if (code === "ESRCH") return Effect.succeed(false);
       if (code === "EPERM") return Effect.succeed(true);

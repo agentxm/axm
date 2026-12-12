@@ -74,29 +74,14 @@ import { kernelFailureToStepFailure } from "@agentxm/workspace-kernel/reconcilia
 import {
   makeInlineMcpDefinition,
   matchesInlineMcpEntry,
-  parseInlineMcpEnv,
-  parseInlineMcpHeaders,
+  type InlineMcpDefinitionInput,
 } from "./definition.js";
 
 const plural = (count: number, singular: string): string =>
   `${String(count)} ${singular}${count === 1 ? "" : "s"}`;
 
-export interface AddInlineMcpServerRequest {
+export interface AddInlineMcpServerRequest extends InlineMcpDefinitionInput {
   readonly name: string;
-  readonly connection?: unknown;
-  readonly transport?: McpConnection["transport"];
-  readonly args?: ReadonlyArray<string>;
-  readonly cwd?: string;
-  readonly headerEnv?: ReadonlyArray<string>;
-  readonly auth?: McpAuth;
-  /** One literal executable token. Arguments are separate. */
-  readonly command?: string;
-  /** Inline remote streamable-HTTP URL. */
-  readonly url?: string;
-  /** `NAME` or `NAME=VALUE` inputs; a bare name becomes an environment reference. */
-  readonly env: ReadonlyArray<string>;
-  /** `NAME=VALUE` headers for a remote server. */
-  readonly headers: ReadonlyArray<string>;
 }
 
 /** The inline definition a request settles into, before it is planned. */
@@ -181,9 +166,7 @@ const prepareAddInlineMcpServer = (
 
     const settings = yield* SettingsReader;
     const location = yield* WorkspaceLocation;
-    const env = yield* parseInlineMcpEnv(request.env);
-    const headers = yield* parseInlineMcpHeaders(request.headers, request.headerEnv);
-    const definition = yield* makeInlineMcpDefinition(request, headers, env);
+    const definition = yield* Effect.fromResult(makeInlineMcpDefinition(request));
     const configured = yield* settings.entries("mcp-server");
     const existing = configured[request.name];
     if (

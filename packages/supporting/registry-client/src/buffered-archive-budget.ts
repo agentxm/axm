@@ -23,6 +23,17 @@ export class OperationBufferedArchiveBudget extends ServiceMap.Service<
   OperationBufferedArchiveBudgetService
 >()("@agentxm/registry-client/buffered-archive-budget/OperationBufferedArchiveBudget") {}
 
+/**
+ * Reserve memory for archive collection and copying. Capacity must be a positive safe
+ * multiple of twice the maximum archive size or the effect dies.
+ *
+ * @example
+ * ```ts
+ * import { makeOperationBufferedArchiveBudget, MAX_OPERATION_BUFFERED_ARCHIVE_BYTES } from "@agentxm/registry-client"
+ *
+ * makeOperationBufferedArchiveBudget(MAX_OPERATION_BUFFERED_ARCHIVE_BYTES)
+ * ```
+ */
 export const makeOperationBufferedArchiveBudget = Effect.fnUntraced(function* (
   capacityBytes: number,
 ): Effect.fn.Return<OperationBufferedArchiveBudgetService> {
@@ -62,6 +73,10 @@ export const makeOperationBufferedArchiveBudget = Effect.fnUntraced(function* (
   } satisfies OperationBufferedArchiveBudgetService;
 });
 
+/**
+ * Reserve a slot when a budget is installed. The underlying effect retains its success,
+ * failure and services.
+ */
 export const withBufferedArchiveBudget = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<A, E, R> =>

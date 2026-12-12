@@ -13,6 +13,7 @@
  */
 
 import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as Data from "effect/Data";
 import * as DateTime from "effect/DateTime";
@@ -43,10 +44,8 @@ import {
   registryWire,
   captureRegistryErrorResponseBodies,
   getString,
-  isHttpClientError,
   isRegistryClientError,
   isRegistryClientFailure,
-  isSchemaError,
   isTransientRegistryError,
   mapRegistryFailure,
   retainedRegistryResponseBody,
@@ -411,7 +410,7 @@ const postTokenForm = (
   const client = makePlainAuthClient(httpClient, endpoint);
   return client.AuthExchangeToken({ payload: body }).pipe(
     Effect.catch((error) => {
-      const oauthCode = isRegistryClientError("AuthExchangeToken400")(error)
+      const oauthCode = isRegistryClientError(error, "AuthExchangeToken400")
         ? getOAuthErrorCode(error.cause)
         : undefined;
       return Effect.fail(
@@ -738,9 +737,9 @@ const TOKEN_ENDPOINT_DEADLINE = Duration.seconds(30);
  *   attempt.
  */
 const refreshAnswer = (error: unknown): "refused" | "unusable" | "undecided" => {
-  if (isRegistryClientError("AuthExchangeToken400")(error)) return "refused";
-  if (isSchemaError(error)) return "unusable";
-  if (!isHttpClientError(error) || error.response === undefined) return "undecided";
+  if (isRegistryClientError(error, "AuthExchangeToken400")) return "refused";
+  if (Schema.isSchemaError(error)) return "unusable";
+  if (!HttpClientError.isHttpClientError(error) || error.response === undefined) return "undecided";
   const status = error.response.status;
   if (status >= 200 && status < 300) return "unusable";
   return (status === 401 || status === 403) &&
@@ -763,9 +762,9 @@ const exchangeAnswer = (endpoint: HttpRegistryEndpoint, error: unknown): Registr
     url: registryRequestUrl(endpoint, "/v1/auth/token"),
   } as const;
   if (
-    isRegistryClientError("AuthExchangeToken400")(error) ||
-    isRegistryClientError("AuthExchangeToken500")(error) ||
-    isRegistryClientError("AuthExchangeToken503")(error)
+    isRegistryClientError(error, "AuthExchangeToken400") ||
+    isRegistryClientError(error, "AuthExchangeToken500") ||
+    isRegistryClientError(error, "AuthExchangeToken503")
   ) {
     const status = error.response.status;
     return new RegistryRequestFailed({
@@ -777,7 +776,7 @@ const exchangeAnswer = (endpoint: HttpRegistryEndpoint, error: unknown): Registr
       },
     });
   }
-  if (isHttpClientError(error) && error.response !== undefined) {
+  if (HttpClientError.isHttpClientError(error) && error.response !== undefined) {
     return new RegistryRequestFailed({
       category: "internal",
       detail: `The token endpoint answered HTTP ${String(error.response.status)} outside its contract.`,
@@ -785,8 +784,8 @@ const exchangeAnswer = (endpoint: HttpRegistryEndpoint, error: unknown): Registr
     });
   }
   return new RegistryRequestFailed({
-    category: isSchemaError(error) ? "internal" : "network",
-    detail: isSchemaError(error)
+    category: Schema.isSchemaError(error) ? "internal" : "network",
+    detail: Schema.isSchemaError(error)
       ? "The token endpoint answered outside its contract."
       : "The token endpoint could not be reached.",
     metadata: { request },
@@ -879,7 +878,7 @@ export const TokenExchangeLive = Layer.effect(
           observeAuthRequest("workload-exchange"),
           Effect.mapError((error) =>
             workloadTokenUnavailable(
-              isRegistryClientError("AuthExchangeToken400")(error)
+              isRegistryClientError(error, "AuthExchangeToken400")
                 ? "exchange_refused"
                 : "exchange_unavailable",
               registryOrigin,
@@ -924,6 +923,17 @@ export const TokenExchangeLive = Layer.effect(
   }),
 );
 
+/**
+ * Supply an offline exchange that rejects grants and refreshes by default. Revocation
+ * succeeds unless overridden.
+ *
+ * @example
+ * ```ts
+ * import { TokenExchangeTest } from "@agentxm/registry-access/testing"
+ *
+ * TokenExchangeTest()
+ * ```
+ */
 export const TokenExchangeTest = (overrides?: Partial<TokenExchangeService>) =>
   Layer.succeed(TokenExchange, {
     exchangeWorkloadToken: (_subjectToken, endpoint) =>
@@ -943,6 +953,16 @@ export const TokenExchangeTest = (overrides?: Partial<TokenExchangeService>) =>
 // Test layer factory
 // -----------------------------------------------------------------------------
 
+/**
+ * Supply an offline client. Override expected calls to replace the default test responses.
+ *
+ * @example
+ * ```ts
+ * import { AuthClientTest } from "@agentxm/registry-access/testing"
+ *
+ * AuthClientTest()
+ * ```
+ */
 export const AuthClientTest = (overrides?: Partial<AuthClientService>) =>
   Layer.succeed(AuthClient, {
     buildAuthorizeUrl: (_endpoint, { redirectUri }) =>

@@ -975,6 +975,17 @@ export const CredentialStoreSessionLive = Layer.effect(
 // Test layer factory
 // -----------------------------------------------------------------------------
 
+/**
+ * Create an isolated in-memory credential store. Disallowing persistence makes saves fail
+ * with the production policy error.
+ *
+ * @example
+ * ```ts
+ * import { CredentialStoreTest } from "@agentxm/registry-access/testing"
+ *
+ * CredentialStoreTest({ allowsPersistedCredentials: false })
+ * ```
+ */
 export const CredentialStoreTest = (options: {
   readonly initialData?: CredentialFile | undefined;
   readonly allowsPersistedCredentials?: boolean | undefined;

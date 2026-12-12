@@ -32,6 +32,10 @@ type LogoutOutcome =
 /** `normalizeHandle("@unknown")` — the anonymous credential sentinel. */
 const ANONYMOUS_HANDLE = "@unknown";
 
+/**
+ * Clear the selected session after attempting revocation. Local storage failures propagate
+ * and the result reports whether revocation was confirmed.
+ */
 export const logout = Effect.fn("Logout.run")(function* (registry: SelectedRegistry) {
   const exchange = yield* TokenExchange;
   const credentials = yield* CredentialStore;

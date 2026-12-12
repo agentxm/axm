@@ -27,6 +27,10 @@ export const revokeToken = Effect.fn("Tokens.revoke")(function* (
   return { tokenId };
 });
 
+/**
+ * Read a page of token metadata for a signed-in registry. Authentication and registry
+ * failures propagate.
+ */
 export const listTokens = Effect.fn("Tokens.list")(function* (
   registry: SelectedRegistry,
   page?: { readonly limit?: number; readonly cursor?: string },

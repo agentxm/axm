@@ -56,6 +56,16 @@ export interface DeviceLoginInteractionTestState {
   readonly copyToClipboardCalls: Array<string>;
 }
 
+/**
+ * Record browser and clipboard requests. Unconfigured actions return false.
+ *
+ * @example
+ * ```ts
+ * import { DeviceLoginInteractionTest } from "@agentxm/registry-access/testing"
+ *
+ * const { layer, state } = DeviceLoginInteractionTest()
+ * ```
+ */
 export const DeviceLoginInteractionTest = (overrides?: Partial<DeviceLoginInteractionService>) => {
   const state: DeviceLoginInteractionTestState = {
     openBrowserCalls: [],

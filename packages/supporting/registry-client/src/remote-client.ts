@@ -514,7 +514,7 @@ export const createRemoteRegistryClient = (
         // an uncatchable defect out of Effect.map.
         Effect.map((response) => Option.some(response)),
         Effect.catch((e) =>
-          isRegistryClientError("ExtensionsGet404")(e)
+          isRegistryClientError(e, "ExtensionsGet404")
             ? Effect.succeed(Option.none<ExtensionsGet200>())
             : Effect.fail(e),
         ),
@@ -578,7 +578,7 @@ export const createRemoteRegistryClient = (
             );
           }),
           Effect.catch((error) =>
-            isRegistryClientError("ExtensionsGetVersion404")(error)
+            isRegistryClientError(error, "ExtensionsGetVersion404")
               ? Effect.succeed(Option.none<ExactExtensionVersion>())
               : Effect.fail(error),
           ),

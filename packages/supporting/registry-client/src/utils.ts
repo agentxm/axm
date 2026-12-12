@@ -23,6 +23,10 @@ import type {
 // Lifecycle warnings
 // -----------------------------------------------------------------------------
 
+/**
+ * Report archival and release withdrawal for an index and one of its versions. Active
+ * releases have no warnings.
+ */
 export const extensionLifecycleWarnings = (
   index: ExtensionIndex,
   version: VersionEntry,

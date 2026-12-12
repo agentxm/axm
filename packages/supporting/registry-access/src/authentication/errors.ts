@@ -61,6 +61,16 @@ export class SignedOut extends Data.TaggedError("SignedOut")<{
   readonly cause?: unknown;
 }> {}
 
+/**
+ * Describe a missing or rejected session at the given registry, retaining an optional cause.
+ *
+ * @example
+ * ```ts
+ * import { signedOut } from "@agentxm/registry-access/authentication"
+ *
+ * signedOut("https://registry.example.test")
+ * ```
+ */
 export const signedOut = (
   registryUrl: string,
   cause?: unknown,
@@ -232,6 +242,16 @@ export type RegistryAccessFailure =
   | AuthExchangeFailed
   | WorkloadTokenUnavailable;
 
+/**
+ * Recognize authentication and credential failures owned by registry access.
+ *
+ * @example
+ * ```ts
+ * import { isRegistryAccessFailure, signedOut } from "@agentxm/registry-access/authentication"
+ *
+ * isRegistryAccessFailure(signedOut("https://registry.example.test"))
+ * ```
+ */
 export const isRegistryAccessFailure = (error: unknown): error is RegistryAccessFailure =>
   error instanceof RegistryAccessFailed ||
   error instanceof SignedOut ||

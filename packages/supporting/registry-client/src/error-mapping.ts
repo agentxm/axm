@@ -10,7 +10,10 @@
  */
 
 import * as HttpClientError from "effect/http/HttpClientError";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
 
 import { isLoopbackHostname } from "@agentxm/host-primitives";
 
@@ -35,32 +38,12 @@ export const getString = (obj: unknown, field: string): string | undefined => {
   return typeof value === "string" ? value : undefined;
 };
 
-// -----------------------------------------------------------------------------
-// RegistryClientError Predicate
-// -----------------------------------------------------------------------------
-
-/**
- * Create a type predicate that matches a specific RegistryClientError tag.
- *
- * Usage:
- * ```ts
- * Effect.catchIf(isRegistryClientError("ExtensionsGet404"), ...)
- * ```
- */
-export const isRegistryClientError =
-  <Tag extends string>(tag: Tag) =>
-  (e: unknown): e is RegistryClientError<Tag, unknown> =>
-    Predicate.isTagged(e, tag);
-
-// -----------------------------------------------------------------------------
-// HttpClientError Predicate
-// -----------------------------------------------------------------------------
-
-/**
- * Type predicate for HttpClientError.
- */
-export const isHttpClientError = (e: unknown): e is HttpClientError.HttpClientError =>
-  HttpClientError.isHttpClientError(e);
+/** Check the generated transport evidence before narrowing to a response tag. */
+export const isRegistryClientError = <Tag extends string>(
+  error: unknown,
+  tag: Tag,
+): error is RegistryClientError<Tag, unknown> =>
+  isAnyRegistryClientError(error) && error._tag === tag;
 
 /**
  * The typed failure a transport layer settled on before the request left.
@@ -101,17 +84,11 @@ export const isTransientRegistryError = (e: unknown): boolean => {
   if (!HttpClientError.isHttpClientError(e)) return false;
   if (e.reason._tag === "TransportError") return isTransientTransportError(e);
   // Retaining HTTP evidence must not make a deterministic schema mismatch retryable.
-  if (e.reason._tag === "DecodeError" && isSchemaError(e.reason.cause)) return false;
+  if (e.reason._tag === "DecodeError" && Schema.isSchemaError(e.reason.cause)) return false;
   // A 5xx the client could not decode is still a 5xx: the failure is the
   // server's, whatever shape its body arrived in.
   return (e.response?.status ?? 0) >= 500;
 };
-
-/**
- * Type predicate for SchemaError from effect/Schema.
- */
-export const isSchemaError = (e: unknown): boolean =>
-  e !== null && e !== undefined && typeof e === "object" && "_tag" in e && e._tag === "SchemaError";
 
 // -----------------------------------------------------------------------------
 // Network Diagnostics
@@ -161,17 +138,15 @@ const buildNetworkSuggestions = (baseUrl: string): ReadonlyArray<SuggestedAction
  */
 export const getTag = (e: unknown): string | undefined => getString(e, "_tag");
 
-/**
- * Check if an unknown value is a RegistryClientError (has _tag, request, response fields).
- */
-export const isAnyRegistryClientError = (e: unknown): e is RegistryClientError<string, unknown> =>
-  e !== null &&
-  e !== undefined &&
-  typeof e === "object" &&
-  !HttpClientError.isHttpClientError(e) &&
-  "_tag" in e &&
-  "response" in e &&
-  "request" in e;
+/** Recognize the request, response and decoded cause of a generated client failure. */
+export const isAnyRegistryClientError = (error: unknown): error is RegistryClientError<string, unknown> =>
+  typeof error === "object" && error !== null &&
+  !HttpClientError.isHttpClientError(error) &&
+  "_tag" in error && typeof error._tag === "string" &&
+  "cause" in error &&
+  "request" in error && HttpClientRequest.isHttpClientRequest(error.request) &&
+  "response" in error && Predicate.hasProperty(error.response, HttpClientResponse.TypeId) &&
+  error.response[HttpClientResponse.TypeId] === HttpClientResponse.TypeId;
 
 /**
  * Check if an unknown value has a _tag ending with the given suffix.

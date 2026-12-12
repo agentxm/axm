@@ -170,6 +170,16 @@ export const PendingDeviceLoginStoreLive = Layer.effect(
   }),
 );
 
+/**
+ * Store pending sign-in state in memory, starting empty unless an initial request is supplied.
+ *
+ * @example
+ * ```ts
+ * import { PendingDeviceLoginStoreTest } from "@agentxm/registry-access/testing"
+ *
+ * PendingDeviceLoginStoreTest()
+ * ```
+ */
 export const PendingDeviceLoginStoreTest = (initial?: PendingDeviceLogin) =>
   Layer.effect(
     PendingDeviceLoginStore,

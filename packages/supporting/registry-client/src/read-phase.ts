@@ -74,6 +74,10 @@ export interface RegistryReadPhaseService {
   ) => Effect.Effect<Option.Option<ExtensionIndex>, RegistryClientFailure | Config.ConfigError>;
 }
 
+/**
+ * Create an isolated index read cache for the supplied authority and lookup. The cache
+ * captures lookup services and exposes failures on reads.
+ */
 export const makeRegistryReadPhase = <R>(
   authorityContext: (
     endpoint: RegistryEndpoint,

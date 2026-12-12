@@ -16,6 +16,9 @@ import {
 const displayArgument = (argument: string): string =>
   /^[A-Za-z0-9_./:@=-]+$/u.test(argument) ? argument : `'${argument.replaceAll("'", "'\\''")}'`;
 
+/**
+ * Format an installer command for display, quoting arguments with spaces.
+ */
 export const formatRecommendedCommand = (command: RecommendedCommand): string => {
   const [flag, script] = command.args;
   if (
@@ -142,6 +145,16 @@ export const UpgradeAssessmentResultSchema = Schema.Struct({
 });
 export type UpgradeAssessmentResult = typeof UpgradeAssessmentResultSchema.Type;
 
+/**
+ * Describe the selected installer for terminal output, including unknown installations.
+ *
+ * @example
+ * ```ts
+ * import { methodLabel } from "@agentxm/cli-maintenance/self-update/adapters/cli"
+ *
+ * methodLabel("npm")
+ * ```
+ */
 export const methodLabel = (method: ResultInstallMethod): string => {
   switch (method) {
     case "script":
@@ -366,6 +379,10 @@ const assessmentOutcome = (
   }
 };
 
+/**
+ * Convert an upgrade settlement into the command report, including any refusal or failed
+ * verification.
+ */
 export const toUpgradeAssessment = (input: UpgradeSettlement): UpgradeAssessmentResult => {
   const availability = input.availability;
   const details = [...input.result.details, ...previewDetails(input.previewIntent)];

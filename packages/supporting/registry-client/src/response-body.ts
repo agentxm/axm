@@ -12,7 +12,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 const decodeUnknownJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
-const recoverBodyText = (text: string): unknown => {
+export const recoverRegistryResponseBodyText = (text: string): unknown => {
   const decoded = decodeUnknownJson(text);
   return Option.isSome(decoded) ? decoded.value : text;
 };
@@ -64,7 +64,7 @@ const retainResponseBody = (response: HttpClientResponse.HttpClientResponse) =>
         Object.defineProperty(response, retainedResponseBodyKey, {
           configurable: false,
           enumerable: false,
-          value: recoverBodyText(text),
+          value: recoverRegistryResponseBodyText(text),
           writable: false,
         });
         return response;
@@ -110,6 +110,10 @@ export const captureRegistryErrorResponseBodies = (
     ),
   );
 
+/**
+ * Return the body captured before generated decoding, falling back to the supplied value
+ * when absent.
+ */
 export const retainedRegistryResponseBody = (
   response: HttpClientResponse.HttpClientResponse,
   fallback: unknown,
@@ -118,7 +122,6 @@ export const retainedRegistryResponseBody = (
     ? Reflect.get(response, retainedResponseBodyKey)
     : fallback;
 
-export const recoverRegistryResponseBodyText = (text: string): unknown => recoverBodyText(text);
 
 /** Keep HTTP evidence when a generated response schema rejects a valid JSON body. */
 export const preserveRegistryResponse = <A, E, R>(

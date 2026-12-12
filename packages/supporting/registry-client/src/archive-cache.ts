@@ -455,6 +455,17 @@ export const makeArchiveCache = Effect.fnUntraced(function* (
   return { load, read, write, status, verify, prune: () => prune("explicit") };
 });
 
+/**
+ * Open the user archive cache with host filesystem and path services. Configuration failures
+ * propagate.
+ *
+ * @example
+ * ```ts
+ * import { makeUserArchiveCache } from "@agentxm/registry-client"
+ *
+ * makeUserArchiveCache()
+ * ```
+ */
 export const makeUserArchiveCache = Effect.fnUntraced(function* (): Effect.fn.Return<
   ArchiveCache,
   Config.ConfigError,

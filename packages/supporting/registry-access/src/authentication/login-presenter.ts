@@ -143,6 +143,17 @@ export interface AuthLoginPresenterTestState {
   readonly sessionReplacementPrompts: Array<true>;
 }
 
+/**
+ * Record prompts, handoffs and progress without a terminal. Enable abandonWaits to exercise
+ * cancellation.
+ *
+ * @example
+ * ```ts
+ * import { AuthLoginPresenterTest } from "@agentxm/registry-access/testing"
+ *
+ * AuthLoginPresenterTest({ abandonWaits: true })
+ * ```
+ */
 export const AuthLoginPresenterTest = (overrides?: {
   readonly confirmSessionReplacement?: AuthLoginPresenterService["confirmSessionReplacement"];
   readonly awaitHuman?: AuthLoginPresenterService["awaitHuman"];

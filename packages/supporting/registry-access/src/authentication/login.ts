@@ -167,6 +167,10 @@ const isResumableDeviceLogin = (
     ? Effect.map(DateTime.isPast(pending.value.expiresAt), (expired) => !expired)
     : Effect.succeed(false);
 
+/**
+ * Start or resume sign-in for the selected registry. Invalid requests, interaction failures
+ * and failed exchanges remain typed failures.
+ */
 export const login = Effect.fn("Login.run")(function* (
   request: LoginRequest,
   registry: SelectedRegistry,

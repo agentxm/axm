@@ -1,6 +1,8 @@
 /** Installation facts and upgrade decisions owned by CLI maintenance. */
 export { selectReleaseChecksum, acceptsScriptExecutable } from "./script-verification.js";
 export {
+  methodName,
+  methodExecutablePath,
   Script,
   Homebrew,
   Npm,
@@ -17,7 +19,7 @@ export {
   normalizeExactVersion,
   decideUpgrade,
   resolvePlatformBinary,
-  supportedMethod,
+  isSupportedMethod,
   type PlatformBinaryInfo,
   type UpgradeAction,
   type VersionRelation,
@@ -31,7 +33,6 @@ export {
   type StartupCheckContext,
 } from "./startup-check.js";
 
-export { methodName, methodExecutablePath } from "./installation.js";
 export {
   verifyPackageInstallation,
   verifyHomebrewInstallation,

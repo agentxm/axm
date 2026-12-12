@@ -66,6 +66,16 @@ export const InstallMethodLiteral = Schema.Literals([
 });
 export type InstallMethodName = typeof InstallMethodLiteral.Type;
 
+/**
+ * Return the protocol name of the detected installer, falling back to unknown.
+ *
+ * @example
+ * ```ts
+ * import { methodName, Unknown } from "@agentxm/cli-maintenance/self-update/domain"
+ *
+ * methodName(new Unknown())
+ * ```
+ */
 export const methodName = (method: InstallMethodType): InstallMethodName | "unknown" => {
   switch (method._tag) {
     case "Script":
@@ -83,6 +93,16 @@ export const methodName = (method: InstallMethodType): InstallMethodName | "unkn
   }
 };
 
+/**
+ * Return the executable attributed to the installer, or null if no path was observed.
+ *
+ * @example
+ * ```ts
+ * import { methodExecutablePath, Script } from "@agentxm/cli-maintenance/self-update/domain"
+ *
+ * methodExecutablePath(new Script({ execPath: "/bin/axm" }))
+ * ```
+ */
 export const methodExecutablePath = (method: InstallMethodType): string | null => {
   switch (method._tag) {
     case "Script":

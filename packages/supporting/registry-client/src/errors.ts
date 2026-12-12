@@ -132,6 +132,9 @@ export class RegistryOperationUnsupported extends Data.TaggedError("RegistryOper
 export type RegistryClientFailure =
   RegistryProblem | RegistryRequestFailed | RegistryOperationFailed | RegistryOperationUnsupported;
 
+/**
+ * Recognize the registry client’s typed failures and exclude unrelated errors.
+ */
 export const isRegistryClientFailure = (error: unknown): error is RegistryClientFailure =>
   error instanceof RegistryProblem ||
   error instanceof RegistryRequestFailed ||

@@ -76,8 +76,6 @@ export { retainedRegistryResponseBody } from "./response-body.js";
 export {
   getString,
   isRegistryClientError,
-  isHttpClientError,
-  isSchemaError,
   isTransientRegistryError,
 } from "./error-mapping.js";
 

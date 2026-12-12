@@ -27,6 +27,9 @@ export const shouldSkipStartupCheck = (context: StartupCheckContext): boolean =>
 
 const CACHE_TTL = Duration.minutes(60);
 
+/**
+ * Check whether the last validated release is older than the one-hour startup cache lifetime.
+ */
 export const isReleaseCacheStale = (validatedAt: DateTime.Utc, now: DateTime.Utc): boolean =>
   DateTime.isLessThan(DateTime.addDuration(validatedAt, CACHE_TTL), now);
 

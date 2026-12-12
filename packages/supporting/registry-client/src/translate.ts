@@ -1,3 +1,4 @@
+import { getString } from "./error-mapping.js";
 import { validatedResponseRequestId } from "./request-identity.js";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Schema from "effect/Schema";
@@ -21,15 +22,6 @@ const decodeExtensionLintFailedError = Schema.decodeUnknownOption(ExtensionLintF
 const decodeExtensionIdentityMismatchError = Schema.decodeUnknownOption(
   ExtensionIdentityMismatchErrorEncoded,
 );
-
-const getStringField = (value: unknown, field: string): string | undefined => {
-  if (value === null || value === undefined || typeof value !== "object") {
-    return undefined;
-  }
-
-  const fieldValue: unknown = Reflect.get(value, field);
-  return typeof fieldValue === "string" ? fieldValue : undefined;
-};
 
 export const httpStatusToCategory = (status: number, code?: string): RegistryErrorCategory => {
   switch (status) {
@@ -135,7 +127,7 @@ const browserSessionRecovery = (body: unknown): SuggestedAction => {
 const planLimitRecovery = (body: unknown): SuggestedAction => {
   const details =
     typeof body === "object" && body !== null ? Reflect.get(body, "details") : undefined;
-  const upgradeUrl = getStringField(details, "upgradeUrl");
+  const upgradeUrl = getString(details, "upgradeUrl");
   const url =
     upgradeUrl !== undefined && URL.canParse(upgradeUrl) ? new URL(upgradeUrl) : undefined;
   return {
@@ -193,7 +185,7 @@ const hasRecovery = (code: string): code is keyof typeof FORBIDDEN_RECOVERIES =>
  * this client cannot decode still gets the guidance its code deserves.
  */
 const forbiddenSuggestedAction = (body: unknown): SuggestedAction | undefined => {
-  const code = getStringField(body, "code");
+  const code = getString(body, "code");
   if (code === undefined || !hasRecovery(code)) return undefined;
   const recovery = FORBIDDEN_RECOVERIES[code];
   return typeof recovery === "function" ? recovery(body) : recovery;
@@ -255,7 +247,7 @@ const lifecycleSuggestedAction = (problem: ProblemDetails): SuggestedAction | un
     };
   }
   if (problem["code"] !== "lifecycle_blocked") return undefined;
-  const reason = getStringField(problem, "reason");
+  const reason = getString(problem, "reason");
   if (reason === "archived") {
     return {
       description: "Unarchive the extension with axm unarchive, then retry.",
@@ -294,6 +286,10 @@ const problemSuggestions = (
   ];
 };
 
+/**
+ * Map an HTTP failure and any available response body into a registry problem. Unknown
+ * bodies retain the status-based category.
+ */
 export const registryErrorToProblem = (
   body: unknown,
   response: HttpClientResponse.HttpClientResponse,
@@ -306,7 +302,7 @@ export const registryErrorToProblem = (
   const problem: ProblemDetails = Option.getOrElse(decodeProblem(body), () => ({
     type: "about:blank",
   }));
-  const code = getStringField(problem, "code");
+  const code = getString(problem, "code");
   const status = response.status;
   const category = httpStatusToCategory(status, code);
   const suggestions = [

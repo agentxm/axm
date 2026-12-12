@@ -3,7 +3,6 @@ import * as Option from "effect/Option";
 import {
   decideUpgrade,
   resolvePlatformBinary,
-  supportedMethod,
   type InstallMethodType,
   type PlatformBinaryInfo,
   type UpgradeAction,
@@ -78,11 +77,10 @@ export const prepareUpgrade: (
     platform: platform.value,
     method: inspected.method,
     resolution,
-    selectedAction: decideUpgrade(
-      resolution.versionRelation,
-      request.reinstall,
-      supportedMethod(inspected.method),
-    ),
+    selectedAction: decideUpgrade(resolution.versionRelation, {
+      reinstall: request.reinstall,
+      method: inspected.method,
+    }),
     detectionCommands: inspected.commands,
   };
 });

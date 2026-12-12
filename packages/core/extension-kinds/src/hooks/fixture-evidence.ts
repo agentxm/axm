@@ -15,6 +15,9 @@ import {
   type HookTestResult,
 } from "@agentxm/workspace-kernel/operations";
 
+/**
+ * Locate hook fixture receipts below the runtime directory without accessing the filesystem.
+ */
 export const hookReceiptDirectory = (path: Path.Path, runtimeDir: string): string =>
   path.join(runtimeDir, "hook-tests");
 
@@ -25,6 +28,10 @@ const receiptLocationHash = makeSelectedSourceHash();
 const configurationBytes = (values: Readonly<Record<string, unknown>>) =>
   JSON.stringify(Object.entries(values).sort(([left], [right]) => left.localeCompare(right)));
 
+/**
+ * Fingerprint the effective hook settings. A package root enables reuse within the selected
+ * observation source.
+ */
 export const observeHookConfigurationHash = (
   values: Readonly<Record<string, unknown>>,
   packageRoot?: string,
@@ -35,6 +42,16 @@ export const observeHookConfigurationHash = (
     packageRoot,
   );
 
+/**
+ * Derive a stable receipt filename from the package root.
+ *
+ * @example
+ * ```ts
+ * import { hookReceiptFilename } from "@agentxm/extension-kinds/hooks"
+ *
+ * hookReceiptFilename("/workspace/review")
+ * ```
+ */
 export const hookReceiptFilename = (root: string): string =>
   `${createHash("sha256").update(root).digest("hex")}.json`;
 
@@ -54,6 +71,10 @@ const captureReceipt = (runtimeDir: string, packageRoot: string) =>
     }),
   );
 
+/**
+ * Compare recorded fixture evidence with current inputs. Missing, invalid and stale receipts
+ * remain distinct, and filesystem errors propagate.
+ */
 export const readHookEvidence = Effect.fn("Hook.readEvidence")(function* (args: {
   readonly runtimeDir: string;
   readonly packageRoot: string;

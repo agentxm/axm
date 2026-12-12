@@ -15,6 +15,17 @@ export class OperationExtractionBudget extends ServiceMap.Service<
   OperationExtractionBudgetService
 >()("@agentxm/registry-client/extraction-budget/OperationExtractionBudget") {}
 
+/**
+ * Limit concurrent archive extractions. A capacity other than a positive safe integer causes
+ * a defect.
+ *
+ * @example
+ * ```ts
+ * import { makeOperationExtractionBudget } from "@agentxm/registry-client"
+ *
+ * makeOperationExtractionBudget(2)
+ * ```
+ */
 export const makeOperationExtractionBudget = Effect.fnUntraced(function* (
   capacity: number,
 ): Effect.fn.Return<OperationExtractionBudgetService> {

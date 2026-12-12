@@ -1,4 +1,4 @@
-import { supportedMethod, type InstallMethodType } from "../../../domain/index.js";
+import { isSupportedMethod, type InstallMethodType } from "../../../domain/index.js";
 import type { RecommendedCommand } from "../../../application/index.js";
 
 export const HOMEBREW_TAP = "agentxm/tap";
@@ -24,7 +24,7 @@ export const packageManagerCommand = (
     case "Pnpm":
       return recommended("pnpm", ["add", "-g", `${NPM_PACKAGE}@${targetVersion}`]);
     case "Yarn":
-      return supportedMethod(method)
+      return isSupportedMethod(method)
         ? recommended("yarn", ["global", "add", `${NPM_PACKAGE}@${targetVersion}`])
         : null;
     case "Script":

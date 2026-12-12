@@ -20,6 +20,16 @@ const AxmSkillCompatibilityRecoveryStepSchema = Schema.Struct({
 });
 type AxmSkillCompatibilityRecoveryStep = typeof AxmSkillCompatibilityRecoveryStepSchema.Type;
 
+/**
+ * Display target versions with fallback text for missing versions.
+ *
+ * @example
+ * ```ts
+ * import { formatAxmSkillCompatibilityTarget } from "@agentxm/cli-maintenance/official-skill/domain"
+ *
+ * formatAxmSkillCompatibilityTarget({ targetCliVersion: "1.2.3", targetSkillVersion: null })
+ * ```
+ */
 export const formatAxmSkillCompatibilityTarget = (target: {
   readonly targetCliVersion: string | null;
   readonly targetSkillVersion: string | null;
@@ -75,6 +85,9 @@ export const renderAxmSkillRecovery = (
   return { ...recovery, nextAction: steps[0]?.command ?? null, steps };
 };
 
+/**
+ * Include actionable recovery steps in a compatibility report, preserving the original verdict.
+ */
 export const renderAxmSkillCompatibility = (
   compatibility: AxmSkillCompatibility,
 ): AxmSkillCompatibilityReport => ({

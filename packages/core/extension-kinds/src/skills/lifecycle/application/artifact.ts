@@ -8,6 +8,10 @@ const gitHostedSourceOrigin = (ref: GitHostedSkillRef): string => {
   return ref.source.url.href;
 };
 
+/**
+ * Describe the recorded Git tree and directory for a Git-hosted skill. Other sources yield
+ * undefined.
+ */
 export const gitHostedSkillArtifactSource = (ref: SkillExtensionRef) => {
   if (ref.refType !== "git-hosted") return undefined;
 

@@ -148,6 +148,10 @@ export const packUpdateGroups = (args: {
   return groups;
 };
 
+/**
+ * Select graph problems that affect the chosen packs and the proposed changes. An empty
+ * selection of problems has no blockers.
+ */
 export const relevantPackConstraintProblems = (args: {
   readonly graph: DesiredStateGraph;
   readonly prospectivePacks: ReadonlyArray<PackRef>;

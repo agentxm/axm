@@ -98,6 +98,17 @@ const comparatorSetIsBounded = (comparators: ReadonlyArray<semver.Comparator>): 
   return hasLowerBound && hasUpperBound;
 };
 
+/**
+ * Check for a bounded semantic version range. Malformed and unbounded ranges return an
+ * invalid result.
+ *
+ * @example
+ * ```ts
+ * import { validateAxmSkillCliVersionRange } from "@agentxm/cli-maintenance/official-skill/domain"
+ *
+ * validateAxmSkillCliVersionRange(">=1.0.0 <2.0.0")
+ * ```
+ */
 export const validateAxmSkillCliVersionRange = (
   value: string,
 ): AxmSkillCliVersionRangeValidation => {
@@ -195,6 +206,10 @@ const withRecovery = (
   recovery: deriveRecovery(compatibility, authority),
 });
 
+/**
+ * Evaluate the declared CLI range against the candidate and return recovery guidance for
+ * incompatibility.
+ */
 export const evaluateAxmSkillCompatibility = (
   input: AxmSkillCompatibilityInput,
 ): AxmSkillCompatibility => {

@@ -1,3 +1,4 @@
+import * as HttpClientError from "effect/http/HttpClientError";
 import { OperationRequestBudget } from "@agentxm/host-primitives";
 import { RegistryFailureObservation } from "./failure-observation.js";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -14,7 +15,6 @@ import * as ServiceMap from "effect/Context";
 
 import {
   isAnyRegistryClientError,
-  isHttpClientError,
   isTransientTransportError,
 } from "./error-mapping.js";
 import {
@@ -98,10 +98,10 @@ interface RetryEvidence {
 }
 
 const retryEvidence = (error: unknown): RetryEvidence | undefined => {
-  if (isHttpClientError(error) && error.reason._tag === "StatusCodeError") {
+  if (HttpClientError.isHttpClientError(error) && error.reason._tag === "StatusCodeError") {
     return { response: error.reason.response, body: undefined };
   }
-  if (isHttpClientError(error)) return undefined;
+  if (HttpClientError.isHttpClientError(error)) return undefined;
   if (isAnyRegistryClientError(error)) {
     return { response: error.response, body: error.cause };
   }
@@ -110,7 +110,7 @@ const retryEvidence = (error: unknown): RetryEvidence | undefined => {
 
 const isRetryableRegistryError = (error: unknown): boolean => {
   if (Cause.isTimeoutError(error)) return true;
-  if (isHttpClientError(error)) {
+  if (HttpClientError.isHttpClientError(error)) {
     if (error.reason._tag === "TransportError") return isTransientTransportError(error);
     if (error.reason._tag !== "StatusCodeError") return false;
   }

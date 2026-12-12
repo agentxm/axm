@@ -1,9 +1,9 @@
+import * as Schema from "effect/Schema";
+import * as HttpClientError from "effect/http/HttpClientError";
 import type { SuggestedAction } from "@agentxm/registry-protocol/unstable/suggested-action";
 import {
   carriedRegistryFailure,
   isAnyRegistryClientError,
-  isHttpClientError,
-  isSchemaError,
   mapNetworkError,
 } from "./error-mapping.js";
 import {
@@ -28,10 +28,10 @@ export interface RegistryFailureContext {
 }
 
 const incompatibleResponse = (
-  error: Parameters<typeof isHttpClientError>[0],
+  error: unknown,
   context: RegistryFailureContext,
 ): RegistryRequestFailed => {
-  if (!isHttpClientError(error)) {
+  if (!HttpClientError.isHttpClientError(error)) {
     return new RegistryRequestFailed({
       reason: "response-decode",
       category: "internal",
@@ -69,10 +69,10 @@ const incompatibleResponse = (
 };
 
 const requestConstructionError = (
-  error: Parameters<typeof isHttpClientError>[0],
+  error: unknown,
   context: RegistryFailureContext,
 ): RegistryRequestFailed => {
-  if (!isHttpClientError(error)) {
+  if (!HttpClientError.isHttpClientError(error)) {
     return new RegistryRequestFailed({
       reason: "request-construction",
       category: "internal",
@@ -110,7 +110,7 @@ export const mapRegistryFailure = (
     });
   }
 
-  if (isHttpClientError(error)) {
+  if (HttpClientError.isHttpClientError(error)) {
     switch (error.reason._tag) {
       case "StatusCodeError":
         return registryErrorToProblem(
@@ -139,7 +139,7 @@ export const mapRegistryFailure = (
     }
   }
 
-  if (isSchemaError(error)) {
+  if (Schema.isSchemaError(error)) {
     return new RegistryRequestFailed({
       reason: "response-decode",
       category: "internal",

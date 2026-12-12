@@ -16,6 +16,17 @@ export const normalizeExactVersion = (requestedVersion: string): string | null =
     : null;
 };
 
+/**
+ * Compare the installed version to a valid semantic version. An invalid local version gives
+ * unknown-local. An invalid target can throw.
+ *
+ * @example
+ * ```ts
+ * import { classifyVersionRelation } from "@agentxm/cli-maintenance/self-update/domain"
+ *
+ * classifyVersionRelation("1.0.0", "1.2.0")
+ * ```
+ */
 export const classifyVersionRelation = (
   localVersion: string | null,
   targetVersion: string,
@@ -46,24 +57,45 @@ const SUPPORTED_TARGETS: ReadonlyArray<PlatformBinaryInfo> = [
   { platform: "win32", arch: "x64", binaryName: "axm-windows-x64.exe" },
 ];
 
+/**
+ * Look up a distribution binary by host and architecture. Unsupported combinations yield None.
+ *
+ * @example
+ * ```ts
+ * import { resolvePlatformBinary } from "@agentxm/cli-maintenance/self-update/domain"
+ *
+ * resolvePlatformBinary("linux", "x64")
+ * ```
+ */
 export const resolvePlatformBinary = (platform: string, arch: string) => {
   const target = SUPPORTED_TARGETS.find(
     (candidate) => candidate.platform === platform && candidate.arch === arch,
   );
-  return target === undefined ? Option.none<PlatformBinaryInfo>() : Option.some(target);
+  return Option.fromUndefinedOr(target);
 };
 
 export type UpgradeAction = "noop-current" | "noop-newer" | "refuse" | "mutate" | "manual";
 
+/** Whether this installation has a supported automated upgrade path. */
+export const isSupportedMethod = (method: InstallMethodType): boolean =>
+  method._tag !== "Unknown" && (method._tag !== "Yarn" || method.managerMajorVersion === 1);
+
+/**
+ * Apply downgrade and reinstall policy before checking installer support. Unsupported
+ * installers require a manual upgrade.
+ *
+ * @example
+ * ```ts
+ * import { decideUpgrade, Yarn } from "@agentxm/cli-maintenance/self-update/domain"
+ *
+ * decideUpgrade("current", { reinstall: true, method: new Yarn({ importUrl: "file:///axm", managerMajorVersion: 1 }) })
+ * ```
+ */
 export const decideUpgrade = (
   relation: VersionRelation,
-  reinstall: boolean,
-  supportedMethod: boolean,
+  options: { readonly reinstall: boolean; readonly method: InstallMethodType },
 ): UpgradeAction => {
-  if (relation === "local-newer") return reinstall ? "refuse" : "noop-newer";
-  if (relation === "current" && !reinstall) return "noop-current";
-  return supportedMethod ? "mutate" : "manual";
+  if (relation === "local-newer") return options.reinstall ? "refuse" : "noop-newer";
+  if (relation === "current" && !options.reinstall) return "noop-current";
+  return isSupportedMethod(options.method) ? "mutate" : "manual";
 };
-
-export const supportedMethod = (method: InstallMethodType): boolean =>
-  method._tag !== "Unknown" && (method._tag !== "Yarn" || method.managerMajorVersion === 1);

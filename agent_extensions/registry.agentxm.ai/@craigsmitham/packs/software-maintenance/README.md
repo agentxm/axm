@@ -1,6 +1,6 @@
 # Software maintenance
 
-A standing rule to minimize conceptual complexity and seven explicitly invoked skills for software maintenance.
+A standing rule to minimize conceptual complexity and eight explicitly invoked skills for software maintenance.
 
 Keep software dependable, supportable, understandable, and economical to change
 by selecting worthwhile maintenance, preserving live obligations, and verifying
@@ -29,11 +29,12 @@ axm install @craigsmitham/skills/modularize
 
 ## Choose an outcome
 
-All seven skill identities are under `@craigsmitham/skills/`.
+All eight skill identities are under `@craigsmitham/skills/`.
 
 | Skill | Choose it when… | Desired outcome |
 | --- | --- | --- |
 | `assess` | You need to choose worthwhile maintenance in a bounded scope. | Evidence-supported priorities, prerequisites, and visible uncertainty; assessment only. |
+| `align` | Code has drifted from applicable requirements or guidance. | Verified conformance to requirements, with justified departures from guidance made explicit. |
 | `stabilize` | Behavior, tests, builds, or environments are unreliable or materially weak. | Corrected failures or weaknesses and trustworthy evidence of the correction. |
 | `refresh` | Dependencies, platforms, toolchains, or external contracts are changing. | A supportable, compatible configuration and completed justified migrations. |
 | `prune` | Elements no longer justify their continued presence. | A smaller, coherent system that preserves remaining obligations. |
@@ -57,6 +58,7 @@ in an opportunity question does not authorize edits.
 | Find opportunities | Direct request |
 | --- | --- |
 | `What maintenance opportunities does $assess identify in our checkout flow?` | `$assess our checkout flow and recommend the next maintenance priority` (assessment only) |
+| `Where does our API need to $align with the published error contract?` | `$align our API error responses with the published contract` |
 | `Where could we $stabilize our build and test pipeline?` | `$stabilize the intermittent failures in our build and test pipeline` |
 | `What opportunities do we have to $refresh our runtime and dependencies?` | `$refresh our runtime and dependencies to a compatible supported configuration` |
 | `What could we safely $prune from our legacy import pipeline?` | `$prune the retired importer and its exclusive supporting machinery` |
@@ -96,13 +98,13 @@ skills' behavioral effectiveness or guarantee codebase health.
 
 ## Companion skills and migration
 
-`align`, `reconcile`, `reuse`, and `generalize` remain independently available.
-Alignment constrains maintenance; reconciliation resolves shared meaning;
-reuse targets capability substitution; generalization serves concrete intended
-cases. `spot-sprawl` remains a narrower assessment of avoidable maintenance burden.
+`reconcile`, `reuse`, and `generalize` remain independently available.
+Use `reconcile` to resolve differences in meaning, `reuse` to adopt an existing
+capability, and `generalize` to support additional concrete cases.
+`spot-sprawl` remains a narrower assessment of avoidable maintenance burden.
 These companions are not dependencies of this pack.
 
-Version 0.2.0 replaces four members of the 0.1.0 pack. See the
+Version 0.4.0 restores `align` after its removal in 0.2.0. See the
 [changelog](CHANGELOG.md) for exact membership and retention instructions.
 Existing direct installations can retain companion skills independently of
 pack membership. The discipline packs and their knowledge remain separately
@@ -127,7 +129,7 @@ This is an original synthesis of complementary practices:
 The original pack drew organizational inspiration from
 [Peter Drucker's renewal practices](https://drucker.institute/wp-content/uploads/2018/08/Reading_Drucker-on-Creating-an-Innovative-Culture.pdf).
 That inspiration remains relevant to purposeful abandonment and improvement.
-The seven-skill composition and sequencing are this pack's design, not a
+The eight-skill composition and sequencing are this pack's design, not a
 framework attributed to Drucker or an empirically established optimal set.
 Each skill’s README explains its own sources and their limits.
 

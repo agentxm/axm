@@ -2,7 +2,7 @@
   "$schema": "https://axm.sh/schemas/rule.schema.json",
   "owner": "@craigsmitham",
   "name": "minimize-conceptual-complexity",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Guide software changes toward fewer concepts, clearer ownership and simpler designs while preserving required behavior and quality.",
   "type": "rule",
   "title": "Minimize conceptual complexity",

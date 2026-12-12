@@ -273,6 +273,31 @@ describe("SubagentManager", () => {
       },
     );
 
+    it.effect("refuses an unreadable native destination in preview and before publication", () => {
+      const sourceDir = nodePath.join(tmpDir, "source/planner");
+      writeSubagentPackage(sourceDir, "planner", "Plans work");
+      const projectDir = nodePath.join(tmpDir, "project");
+      const native = nodePath.join(projectDir, ".claude/agents/planner.md");
+      // A directory at the planned file path fails reads even for a privileged runner.
+      nodeFs.mkdirSync(native, { recursive: true });
+      return Effect.gen(function* () {
+        const manager = yield* SubagentManager;
+        const ref = makeLocalSubagentRef("planner", sourceDir);
+        const preview = yield* manager
+          .projectionObservation(ref, { sourceRoot: sourceDir })
+          .pipe(Effect.flip);
+        const install = yield* manager.materializeInstall({ ref }).pipe(Effect.flip);
+        for (const failure of [preview, install]) {
+          expect(failure).toMatchObject({
+            _tag: "SubagentDefinitionInvalid",
+            detail: `Cannot read planned Subagent file ${native}`,
+          });
+        }
+        expect(nodeFs.existsSync(nodePath.join(projectDir, "agent_extensions"))).toBe(false);
+        expect(nodeFs.statSync(native).isDirectory()).toBe(true);
+      }).pipe(Effect.provide(makeTestLayer({ axmDir: nodePath.join(projectDir, ".axm") })));
+    });
+
     it.effect("rejects incompatible shared readers before canonical publication", () => {
       const sourceDir = nodePath.join(tmpDir, "source/planner");
       writeSubagentPackage(sourceDir, "planner", "Plans work");

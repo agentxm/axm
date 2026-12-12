@@ -6,7 +6,11 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
-import { fromFileLocation, isLexicallyWithin } from "@agentxm/host-primitives";
+import {
+  fromFileLocation,
+  isLexicallyWithin,
+  readFileStringIfPresent,
+} from "@agentxm/host-primitives";
 import {
   selectSubagentImplementation,
   type DecodedSubagentPackage,
@@ -624,10 +628,20 @@ export const SubagentManagerLive = Layer.effect(
       );
     const stageRows = (changes: ReadonlyArray<ProjectionRowChange>) =>
       changes.length === 0 ? Effect.void : accepted.withBatch(accepted.stageProjections(changes));
-    /** The bytes a planned destination holds now, or `None` when it cannot be read. */
+    /** Only a missing destination can be planned as a new file. */
+    const readPlannedFile = (reader: FileSystem.FileSystem, destination: string) =>
+      readFileStringIfPresent(reader, destination).pipe(
+        Effect.mapError(
+          (cause) =>
+            new SubagentDefinitionInvalid({
+              detail: `Cannot read planned Subagent file ${destination}`,
+              cause,
+            }),
+        ),
+      );
     const readDestination = (destination: string) =>
       Effect.flatMap(workspaceReadPhaseFor(location), (phase) =>
-        (phase?.fileSystem ?? fs).readFileString(destination).pipe(Effect.option),
+        readPlannedFile(phase?.fileSystem ?? fs, destination),
       );
     /**
      * Refuse before any write when a planned destination holds a file AXM has
@@ -640,7 +654,7 @@ export const SubagentManagerLive = Layer.effect(
       pkg: PreparedPackage,
       configuredAgents?: ReadonlyArray<string>,
       unrecorded: "refuse" | "report" = "refuse",
-      read: (destination: string) => Effect.Effect<Option.Option<string>> = readDestination,
+      read: typeof readDestination = readDestination,
     ) =>
       Effect.gen(function* () {
         const targets = yield* preparedTargets(ref, pkg, configuredAgents);
@@ -697,7 +711,7 @@ export const SubagentManagerLive = Layer.effect(
         let validations = 0;
         const validateWith = (
           root: string,
-          read: (destination: string) => Effect.Effect<Option.Option<string>>,
+          read: typeof readDestination,
           observed?: WalkedFileText,
         ) =>
           Effect.gen(function* () {
@@ -1165,7 +1179,7 @@ export const SubagentManagerLive = Layer.effect(
           const decision = yield* decideWholeFileWrite({
             recorded,
             gen: file.gen,
-            bytes: kept ?? (yield* readFs.readFileString(destination).pipe(Effect.option)),
+            bytes: kept ?? (yield* readPlannedFile(readFs, destination)),
             rendered: file.content,
             replaceUnrecorded: replaceUnrecorded === true,
           });

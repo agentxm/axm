@@ -6,7 +6,10 @@ import {
 import { FirstWorkContext } from "./workspace-observation-first-receipt.js";
 /** Reconcile public inputs, material decisions and direct owners on the exact measured source. */
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as FileSystem from "effect/FileSystem";
+import { sha256File } from "../scripts/sha256-file.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -148,6 +151,7 @@ const processDecision = (
 };
 
 const program = Effect.gen(function* () {
+  const files = yield* FileSystem.FileSystem;
   const reportPath = process.env["AXM_WORKSPACE_ROUTE_REPORT"] ?? latest();
   if (reportPath === undefined) throw new Error("Run the source workspace route campaign first.");
   const report = decode(campaign, reportPath);
@@ -191,27 +195,23 @@ const program = Effect.gen(function* () {
     issues.push("Missing compiled artifact hashes.");
   for (const [identifier, expected] of Object.entries(hashes ?? {})) {
     const file = identifier.startsWith("file:") ? fileURLToPath(identifier) : identifier;
-    if (!fs.existsSync(file)) {
+    if (!(yield* files.exists(file))) {
       issues.push("A measured compiled artifact is absent.");
       continue;
     }
-    const digest = yield* Effect.promise(async () => {
-      const h = createHash("sha256");
-      for await (const bytes of fs.createReadStream(file)) h.update(bytes);
-      return h.digest("hex");
-    });
+    const digest = yield* sha256File(files, file);
     if (digest !== expected) issues.push("A measured compiled artifact changed after execution.");
   }
   const processes = new Map(report.observations.map((o) => [o.scenario, o]));
-  const invalidFile = report.observations
-    .filter((o) => {
-      const file = path.resolve(path.dirname(reportPath), o.filesystem);
+  const invalidFile = (yield* Effect.filter(report.observations, (observation) =>
+    Effect.gen(function* () {
+      const file = path.resolve(path.dirname(reportPath), observation.filesystem);
       return (
-        !fs.existsSync(file) ||
-        o.filesystemSha256 !== createHash("sha256").update(fs.readFileSync(file)).digest("hex")
+        !(yield* files.exists(file)) ||
+        observation.filesystemSha256 !== (yield* sha256File(files, file))
       );
-    })
-    .map((o) => o.scenario);
+    }),
+  )).map((observation) => observation.scenario);
   if (invalidFile.length)
     issues.push(invalidFile.length + " physical recorder receipts lack valid content hashes.");
   const projectedState = new Map<
@@ -800,4 +800,4 @@ const program = Effect.gen(function* () {
   if (process.env["AXM_WORKSPACE_EVIDENCE_FINAL"] === "1" && issues.length)
     throw new Error(issues.join("\n"));
 });
-await Effect.runPromise(program);
+NodeRuntime.runMain(program.pipe(Effect.provide(NodeFileSystem.layer)));

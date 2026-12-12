@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { sha256File } from "./sha256-file.js";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Console from "effect/Console";
@@ -6,7 +6,6 @@ import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import * as Stream from "effect/Stream";
 
 export const EXPECTED_BINARY_ASSETS = [
   "axm-darwin-arm64",
@@ -50,17 +49,6 @@ const expectedBinaryNames: ReadonlySet<string> = new Set(EXPECTED_BINARY_ASSETS)
 export class ReleaseAssetError extends Data.TaggedError("ReleaseAssetError")<{
   readonly message: string;
 }> {}
-
-// The platform digest API takes a complete buffer. Stream the large native
-// executables through one incremental SHA-256 state per open file instead.
-const sha256File = (fs: FileSystem.FileSystem, file: string) =>
-  fs.stream(file).pipe(
-    Stream.runFold(
-      () => createHash("sha256"),
-      (hash, chunk) => hash.update(chunk),
-    ),
-    Effect.map((hash) => hash.digest("hex")),
-  );
 
 const parseChecksumManifest = Effect.fnUntraced(function* (content: string) {
   const entries = new Map<string, string>();

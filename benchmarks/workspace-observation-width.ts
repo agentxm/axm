@@ -1,3 +1,4 @@
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 /** Compare source checkouts with the same public wide repository and file Registry. */
 import { execFileSync } from "node:child_process";
 import { captureEvidenceInputs } from "@agentxm/test-reporting/specification-evidence";
@@ -39,7 +40,7 @@ const sources = [
   { name: "candidate", root: checkout },
 ];
 
-await Effect.runPromise(
+NodeRuntime.runMain(
   Effect.scoped(
     Effect.gen(function* () {
       const revisions = Object.fromEntries(

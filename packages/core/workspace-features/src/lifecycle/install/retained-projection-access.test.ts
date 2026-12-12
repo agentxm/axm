@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { CurrentWorkObserver } from "@agentxm/host-primitives/work-observation";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -7,7 +8,11 @@ import { applyPlanExecution, deriveOperationOutcome } from "@agentxm/workspace-k
 import { InstallExtensions } from "./install-extensions.js";
 import { EnableExtension } from "../activation/set-activation.js";
 import { applyActivation } from "../activation/test-helpers.js";
-import { installRequest, makeInstallWorld } from "../../testing/install-world.js";
+import {
+  applyInstallAcceptingExecutionChanges,
+  installRequest,
+  makeInstallWorld,
+} from "../../testing/install-world.js";
 import { addConfiguredAgent } from "../../testing/sync-fixture.js";
 import { uninstallRequest } from "../uninstall/test-helpers.js";
 import { UninstallExtensions } from "../uninstall/uninstall-extensions.js";
@@ -25,6 +30,49 @@ const acceptedExecution = applyPlanExecution({
  * the recheck through separate planners.
  */
 describe("Current access to retained shared-output contributors", () => {
+  it.effect("reviews retained Hooks together and requests consent only for the new Hook", () => {
+    const { workspace, registry, cleanup } = makeInstallWorld();
+    for (const name of ["alpha", "beta", "gamma"]) registry.writeHook(name, [{ version: "1.0.0" }]);
+    const request = (name: string) =>
+      installRequest({ type: "hook", subject: { kind: "source", source: `@acme/hooks/${name}` } });
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          for (const name of ["alpha", "beta"]) {
+            const installed = yield* applyInstallAcceptingExecutionChanges(request(name));
+            expect(deriveOperationOutcome(installed)).toBe("applied");
+          }
+          const edits: Array<number | undefined> = [];
+          const review = InstallExtensions.prepare(request("gamma")).pipe(
+            Effect.map(({ execution }) => {
+              const risks = execution.plan.riskConditions ?? [];
+              expect(risks).not.toContainEqual(expect.objectContaining({ level: "blocked" }));
+              return risks.flatMap((risk) =>
+                risk.level === "override-required"
+                  ? (risk.executionChanges ?? []).map(({ name }) => name)
+                  : [],
+              );
+            }),
+          );
+          const changes = yield* review.pipe(
+            Effect.provideService(CurrentWorkObserver, {
+              detailSelected: () => false,
+              record: ({ kind, attributes }) => {
+                if (kind === "axm.render.native") edits.push(attributes["axm.work.count"]);
+              },
+            }),
+          );
+          expect(changes).toEqual(["gamma"]);
+          // One proposal changes the file. One review checks both retained registrations.
+          expect(edits.filter((count) => count === 0)).toHaveLength(1);
+
+          fs.rmSync(path.join(workspace.root, ".claude/settings.json"));
+          expect((yield* review).sort()).toEqual(["alpha", "beta", "gamma"]);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(cleanup)));
+  });
+
   for (const [kind, operation] of [
     ...(
       ["install", "enable", "pack-install", "pack-drop", "add-agent", "uninstall-missing"] as const

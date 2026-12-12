@@ -92,6 +92,7 @@ describe("Registry eligibility at exposure", () => {
     "local-contention",
     "ten-warm-revoked-during-acquisition",
     "ten-warm-denied-in-order",
+    "denied-across-registry-aliases",
     "hundred-and-one-distinct",
   ] as const) {
     const processContention =
@@ -107,7 +108,8 @@ describe("Registry eligibility at exposure", () => {
         const requests: string[] = [];
         const batchSizes: number[] = [];
         const acquisitionRevokes = scenario === "ten-warm-revoked-during-acquisition";
-        const orderedDenial = scenario === "ten-warm-denied-in-order";
+        const aliases = scenario === "denied-across-registry-aliases";
+        const orderedDenial = aliases || scenario === "ten-warm-denied-in-order";
         const warm = acquisitionRevokes || orderedDenial;
         const revokes = scenario === "revoked-during-confirmation" || acquisitionRevokes;
         const distinct = warm ? 10 : scenario === "hundred-and-one-distinct" ? 101 : 1;
@@ -124,6 +126,7 @@ describe("Registry eligibility at exposure", () => {
                 archives.set(name, archive);
                 return {
                   ...ref,
+                  source: aliases && i % 2 === 1 ? { ...ref.source, name: "pack" } : ref.source,
                   name,
                   skill: { ...ref.skill, name },
                   integrity: warm
@@ -269,7 +272,7 @@ describe("Registry eligibility at exposure", () => {
               category: "not_found",
             });
             expect([...prepared.keys()]).toEqual(["review-0"]);
-            expect(batchSizes).toEqual([distinct]);
+            expect(batchSizes).toEqual(aliases ? [5, 5] : [distinct]);
             expect(acquired).toEqual([]);
             return;
           }

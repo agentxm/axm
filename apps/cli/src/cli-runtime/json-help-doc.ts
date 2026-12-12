@@ -2,7 +2,6 @@ import { CommandCapabilitiesAnnotation } from "../root/shared/command-capabiliti
 import {
   OutputContractSummarySchema,
   outputContractSummary,
-  type OutputContractSummary,
 } from "../output-discovery.js";
 import type { ParameterRecord } from "../cli-parameters.js";
 import * as ServiceMap from "effect/Context";
@@ -17,43 +16,6 @@ import { axmGlobalFlags } from "../cli-flags/index.js";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type { FlagDoc, HelpDoc } from "effect/cli/HelpDoc";
-
-type JsonFlagDoc = ParameterRecord;
-type JsonArgDoc = ParameterRecord;
-
-interface JsonSubcommandDoc {
-  readonly name: string;
-  readonly alias?: string | undefined;
-  readonly shortDescription?: string | undefined;
-  readonly description?: string | undefined;
-}
-
-interface JsonSubcommandGroupDoc {
-  readonly group?: string | undefined;
-  readonly commands: ReadonlyArray<JsonSubcommandDoc>;
-}
-
-interface JsonExampleDoc {
-  readonly command: string;
-  readonly description?: string | undefined;
-}
-
-export interface JsonHelpDoc {
-  readonly type: "help";
-  readonly description: string;
-  readonly usage: string;
-  readonly flags: ReadonlyArray<JsonFlagDoc>;
-  readonly inheritedFlags?: ReadonlyArray<JsonFlagDoc> | undefined;
-  readonly globalFlags?: ReadonlyArray<JsonFlagDoc> | undefined;
-  readonly args?: ReadonlyArray<JsonArgDoc> | undefined;
-  readonly subcommands?: ReadonlyArray<JsonSubcommandGroupDoc> | undefined;
-  readonly examples?: ReadonlyArray<JsonExampleDoc> | undefined;
-  readonly learnMore?: string | undefined;
-  readonly output?: OutputContractSummary | undefined;
-}
-
-const JsonFlagDocSchema = ParameterSchema;
-const JsonArgDocSchema = ParameterSchema;
 
 const JsonSubcommandDocSchema = Schema.Struct({
   name: Schema.String,
@@ -76,15 +38,17 @@ export const JsonHelpDocSchema = Schema.Struct({
   type: Schema.Literal("help"),
   description: Schema.String,
   usage: Schema.String,
-  flags: Schema.Array(JsonFlagDocSchema),
-  inheritedFlags: Schema.optional(Schema.Array(JsonFlagDocSchema)),
-  globalFlags: Schema.optional(Schema.Array(JsonFlagDocSchema)),
-  args: Schema.optional(Schema.Array(JsonArgDocSchema)),
+  flags: Schema.Array(ParameterSchema),
+  inheritedFlags: Schema.optional(Schema.Array(ParameterSchema)),
+  globalFlags: Schema.optional(Schema.Array(ParameterSchema)),
+  args: Schema.optional(Schema.Array(ParameterSchema)),
   subcommands: Schema.optional(Schema.Array(JsonSubcommandGroupDocSchema)),
   examples: Schema.optional(Schema.Array(JsonExampleDocSchema)),
   learnMore: Schema.optional(Schema.String),
   output: Schema.optional(OutputContractSummarySchema),
 });
+
+export type JsonHelpDoc = typeof JsonHelpDocSchema.Type;
 
 export const JsonVersionDocSchema = Schema.Struct({
   type: Schema.Literal("version"),
@@ -92,7 +56,7 @@ export const JsonVersionDocSchema = Schema.Struct({
   version: Schema.String,
 });
 
-const toJsonFlagDoc = (flag: FlagDoc): JsonFlagDoc => ({
+const toJsonFlagDoc = (flag: FlagDoc): ParameterRecord => ({
   name: flag.name,
   aliases: flag.aliases,
   type: flag.type,

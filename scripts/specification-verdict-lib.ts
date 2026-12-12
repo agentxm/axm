@@ -49,18 +49,10 @@ const DISPOSITIONS = [
 ] as const;
 type Disposition = (typeof DISPOSITIONS)[number];
 
-/** One explained removal: why an identity no longer states a requirement. */
-export interface DispositionEntry {
-  readonly requirement: string;
-  readonly disposition: Disposition;
-  /** The successor identity; required for `superseded-by`. */
-  readonly successor?: string;
-  readonly basis: string;
-}
-
 const DispositionEntrySchema = Schema.Struct({
   requirement: Schema.NonEmptyString,
   disposition: Schema.Literals(DISPOSITIONS),
+  /** The replacement requirement identity for a superseded entry. */
   successor: Schema.optionalKey(Schema.NonEmptyString),
   basis: Schema.NonEmptyString,
 }).pipe(
@@ -72,6 +64,9 @@ const DispositionEntrySchema = Schema.Struct({
     ),
   ),
 );
+
+/** The reason an identity no longer states a requirement. */
+export type DispositionEntry = typeof DispositionEntrySchema.Type;
 
 const DispositionLedgerSchema = Schema.Array(DispositionEntrySchema);
 

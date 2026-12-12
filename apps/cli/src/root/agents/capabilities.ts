@@ -15,9 +15,7 @@ import {
   CapabilityVerificationAgeSchema,
   type CapabilityVerificationAge,
   NativeReadLocationSchema,
-  type NativeReadLocation,
   type Agent,
-  type AgentCatalogCapability,
 } from "@agentxm/extension-model/unstable/agent-capabilities";
 import { emitResult, count, tableDoc, type ViewColumn } from "../../screen/index.js";
 import { withArgvTracking } from "../../cli-runtime/index.js";
@@ -29,30 +27,21 @@ import { failureToAppError } from "../../app-error/conversions.js";
 
 const NONE = "-";
 
-interface AgentCapabilityItem {
-  readonly type: string;
-  /** Canonical extension capability identifier. */
-  readonly capabilityKey: string;
-  /** Vendor surface: native, plugin, either `-deprecated`, or none. */
-  readonly native: string;
-  /** AXM integration: supported, planned, unsupported, unknown, or writer. */
-  readonly axm: string;
-  readonly locations: ReadonlyArray<NativeReadLocation>;
-  readonly scopes: string;
-  readonly assessment: AgentCatalogCapability;
-  readonly freshness: CapabilityVerificationAge | null;
-}
-
 const AgentCapabilityItemSchema = Schema.Struct({
   type: Schema.String,
+  /** Canonical extension capability identifier. */
   capabilityKey: Schema.String,
+  /** Vendor surface, including deprecated native and plugin integrations. */
   native: Schema.String,
+  /** AXM integration status for this capability. */
   axm: Schema.String,
   locations: Schema.Array(NativeReadLocationSchema),
   scopes: Schema.String,
   assessment: AgentCatalogCapabilitySchema,
   freshness: Schema.NullOr(CapabilityVerificationAgeSchema),
 });
+
+type AgentCapabilityItem = typeof AgentCapabilityItemSchema.Type;
 
 export const AgentCapabilitiesOutputSchema = Schema.Struct({
   agent: Schema.String,

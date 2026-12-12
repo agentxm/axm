@@ -471,7 +471,7 @@
           {
             "name": "update",
             "aliases": [],
-            "description": "Update configured skills to the newest versions their sources offer",
+            "description": "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.",
             "arguments": [
               {
                 "name": "name",
@@ -504,7 +504,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Reinstall content at its accepted resolution",
+                "description": "Reinstall the accepted resolution without overwriting local changes",
                 "default": false
               },
               {
@@ -553,7 +553,7 @@
               },
               {
                 "command": "axm skills update --reinstall --preview",
-                "description": "Preview forced reacquisition"
+                "description": "Preview reacquisition of the locked content"
               }
             ],
             "subcommands": []
@@ -1636,7 +1636,7 @@
           {
             "name": "update",
             "aliases": [],
-            "description": "Update configured MCP servers to the newest versions their sources offer",
+            "description": "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.",
             "arguments": [
               {
                 "name": "name",
@@ -1669,7 +1669,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Reinstall content at its accepted resolution",
+                "description": "Reinstall the accepted resolution without overwriting local changes",
                 "default": false
               },
               {
@@ -1718,7 +1718,7 @@
               },
               {
                 "command": "axm mcps update --reinstall --preview",
-                "description": "Preview forced reacquisition"
+                "description": "Preview reacquisition of the locked content"
               }
             ],
             "subcommands": []
@@ -2816,7 +2816,7 @@
           {
             "name": "update",
             "aliases": [],
-            "description": "Update configured subagents to the newest versions their sources offer",
+            "description": "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.",
             "arguments": [
               {
                 "name": "name",
@@ -2849,7 +2849,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Reinstall content at its accepted resolution",
+                "description": "Reinstall the accepted resolution without overwriting local changes",
                 "default": false
               },
               {
@@ -2898,7 +2898,7 @@
               },
               {
                 "command": "axm subagents update --reinstall --preview",
-                "description": "Preview forced reacquisition"
+                "description": "Preview reacquisition of the locked content"
               }
             ],
             "subcommands": []
@@ -3962,7 +3962,7 @@
           {
             "name": "update",
             "aliases": [],
-            "description": "Update configured rules to the newest versions their sources offer",
+            "description": "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.",
             "arguments": [
               {
                 "name": "name",
@@ -3995,7 +3995,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Reinstall content at its accepted resolution",
+                "description": "Reinstall the accepted resolution without overwriting local changes",
                 "default": false
               },
               {
@@ -4044,7 +4044,7 @@
               },
               {
                 "command": "axm rules update --reinstall --preview",
-                "description": "Preview forced reacquisition"
+                "description": "Preview reacquisition of the locked content"
               }
             ],
             "subcommands": []
@@ -4919,7 +4919,7 @@
           {
             "name": "update",
             "aliases": [],
-            "description": "Update configured hook extensions to the newest versions their sources offer",
+            "description": "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.",
             "arguments": [
               {
                 "name": "name",
@@ -4952,7 +4952,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Reinstall content at its accepted resolution",
+                "description": "Reinstall the accepted resolution without overwriting local changes",
                 "default": false
               },
               {
@@ -5001,7 +5001,7 @@
               },
               {
                 "command": "axm hooks update --reinstall --preview",
-                "description": "Preview forced reacquisition"
+                "description": "Preview reacquisition of the locked content"
               }
             ],
             "subcommands": []
@@ -6142,7 +6142,7 @@
           {
             "name": "update",
             "aliases": [],
-            "description": "Update configured knowledge bundles to the newest versions their sources offer",
+            "description": "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.",
             "arguments": [
               {
                 "name": "name",
@@ -6175,7 +6175,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Reinstall content at its accepted resolution",
+                "description": "Reinstall the accepted resolution without overwriting local changes",
                 "default": false
               },
               {
@@ -6227,7 +6227,7 @@
               },
               {
                 "command": "axm knowledge update --reinstall --preview",
-                "description": "Preview forced reacquisition"
+                "description": "Preview reacquisition of the locked content"
               }
             ],
             "subcommands": []
@@ -7476,7 +7476,7 @@
           {
             "name": "update",
             "aliases": [],
-            "description": "Update configured packs to the newest versions their sources offer",
+            "description": "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.",
             "arguments": [
               {
                 "name": "name",
@@ -7509,7 +7509,7 @@
                 "aliases": [],
                 "type": "boolean",
                 "required": false,
-                "description": "Reinstall content at its accepted resolution",
+                "description": "Reinstall the accepted resolution without overwriting local changes",
                 "default": false
               },
               {
@@ -7558,7 +7558,7 @@
               },
               {
                 "command": "axm packs update --reinstall --preview",
-                "description": "Preview forced reacquisition"
+                "description": "Preview reacquisition of the locked content"
               }
             ],
             "subcommands": []
@@ -8600,7 +8600,7 @@
       {
         "name": "update",
         "aliases": [],
-        "description": "Update installed extensions within their configured version constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions.",
+        "description": "Update selected extensions within their configured constraints. Exact pins stay fixed. Interactive updates offer to review deprecated extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.",
         "arguments": [
           {
             "name": "extension",
@@ -8625,7 +8625,7 @@
             "aliases": [],
             "type": "boolean",
             "required": false,
-            "description": "Reinstall content at its accepted resolution",
+            "description": "Reinstall the accepted resolution without overwriting local changes",
             "default": false
           },
           {

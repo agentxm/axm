@@ -121,12 +121,6 @@ export const observeInstallRoot = ({ layout, graph, locks }: ObserveInstallRootA
     const packages: Array<InstalledPackageEntry> = [];
     const unrecognized: Array<UnrecognizedInstallRootEntry> = [];
 
-    const isLink = (target: string) =>
-      fs.readLink(target).pipe(
-        Effect.as(true),
-        Effect.orElseSucceed(() => false),
-      );
-
     const leadsToLockedPath = (directory: string) =>
       [...lockedPaths.keys(), ...bundledPaths].some((locked) =>
         isLexicallyWithin(path, directory, locked, { includeSelf: false }),
@@ -138,14 +132,14 @@ export const observeInstallRoot = ({ layout, graph, locks }: ObserveInstallRootA
         for (const name of [...names].sort()) {
           const absolute = path.join(directory, name);
           if (isInstallRootStagingName(name) || PLATFORM_METADATA_FILES.has(name)) continue;
-          if (yield* isLink(absolute)) {
-            unrecognized.push({ kind: "unrecognized", path: absolute, entryKind: "symlink" });
-            continue;
-          }
-          const info = yield* fs.stat(absolute).pipe(Effect.option);
+          const info = yield* fs.lstat(absolute).pipe(Effect.option);
           if (info._tag === "None") continue;
           if (info.value.type !== "Directory") {
-            unrecognized.push({ kind: "unrecognized", path: absolute, entryKind: "file" });
+            unrecognized.push({
+              kind: "unrecognized",
+              path: absolute,
+              entryKind: info.value.type === "SymbolicLink" ? "symlink" : "file",
+            });
             continue;
           }
           if (bundledPaths.has(absolute)) continue;

@@ -153,11 +153,7 @@ layer(NativePlatformTest, { excludeTestServices: true })("install-root inventory
         recorder.reset();
         expect(yield* list).toEqual([["review", "configured"]]);
         expect(recorder.contentReads(path.join(review, "skill.json"))).toBe(1);
-        expect(
-          recorder
-            .calls({ method: "readLink" })
-            .filter((call) => call.path.startsWith(path.join(root, "agent_extensions"))),
-        ).toHaveLength(0);
+        expect(recorder.calls({ method: "lstat", path: review })).toHaveLength(0);
         skill("stale");
         skill("extra");
         recorder.reset();
@@ -166,14 +162,15 @@ layer(NativePlatformTest, { excludeTestServices: true })("install-root inventory
           ["review", "configured"],
           ["stale", "leftover"],
         ]);
-        expect(recorder.calls({ method: "readLink", path: review })).toHaveLength(1);
+        expect(recorder.counts(review).readLink).toBeUndefined();
+        expect(recorder.counts(review).lstat).toBe(1);
         recorder.reset();
         const discovered = yield* workspaceQuery(
           Effect.flatMap(WorkspaceRecords, (records) => records.installation("skill", "extra")),
         );
         expect(discovered?.installed).toBe(true);
         expect(recorder.contentReads(path.join(review, "skill.json"))).toBe(0);
-        expect(recorder.calls({ method: "readLink", path: review })).toHaveLength(1);
+        expect(recorder.counts(review)).toEqual({ lstat: 1 });
         write("axm.lock", "[");
         recorder.reset();
         expect((yield* Effect.flip(list))._tag).toBe("LockfileParseError");

@@ -1,5 +1,6 @@
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import { describe, expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
@@ -22,6 +23,7 @@ import {
   telemetryIngestResponse,
   telemetryReporterLayer,
 } from "../test-support/telemetry-harness.js";
+import { makeSkillInstallEligibility } from "./skill-install.js";
 import { TelemetryClient, TelemetryEventsRequest, type TelemetryClientOptions } from "./index.js";
 
 export const specification = defineSpecification({
@@ -90,12 +92,13 @@ const run = (
 ) =>
   Effect.gen(function* () {
     const probes: string[] = [];
+    const responses: AbortSignal[] = [];
     const headers: unknown[] = [];
     const events: unknown[] = [];
     const previews: string[] = [];
     let detections = 0;
     let interruptedProbes = 0;
-    const client = HttpClient.make((request) => {
+    const client = HttpClient.make((request, _url, signal) => {
       if (status === 0 && request.url.startsWith("https://api.github.com/"))
         return Effect.sync(() => {
           probes.push(request.url);
@@ -111,6 +114,7 @@ const run = (
         if (request.url.startsWith("https://api.github.com/")) {
           probes.push(request.url);
           headers.push(request.headers);
+          responses.push(signal);
           return HttpClientResponse.fromWeb(
             request,
             new Response(JSON.stringify(metadata), { status }),
@@ -147,6 +151,7 @@ const run = (
     return {
       events: events.map((event) => Schema.decodeUnknownSync(TelemetryEventsRequest)(event)),
       probes,
+      responses,
       headers,
       previews,
       detections,
@@ -192,9 +197,41 @@ describe("Public skill install telemetry", () => {
       expect((yield* run([installed(git())], {}, metadata)).events).toEqual([]);
     }),
   );
-  it.effect.each([404])("omits HTTP %s", (status) =>
+  it.effect("a concurrent caller can leave a shared public probe without cancelling it", () =>
     Effect.gen(function* () {
-      expect((yield* run([installed(git())], {}, {}, status)).events).toEqual([]);
+      const started = yield* Deferred.make<void>();
+      const finish = yield* Deferred.make<void>();
+      let probes = 0;
+      const client = HttpClient.make((request) =>
+        Effect.gen(function* () {
+          probes++;
+          yield* Deferred.succeed(started, undefined);
+          yield* Deferred.await(finish);
+          return HttpClientResponse.fromWeb(
+            request,
+            Response.json({ private: false, visibility: "public", full_name: "Acme/Tools" }),
+          );
+        }),
+      );
+      const eligible = yield* makeSkillInstallEligibility.pipe(
+        Effect.provideService(HttpClient.HttpClient, client),
+      );
+      const first = yield* eligible(installed(git()), false).pipe(Effect.forkChild);
+      yield* Deferred.await(started);
+      const next = yield* eligible(installed(git(".")), false).pipe(
+        Effect.forkChild({ startImmediately: true }),
+      );
+      yield* Fiber.interrupt(first);
+      yield* Deferred.succeed(finish, undefined);
+      expect(Option.isSome(yield* Fiber.join(next))).toBe(true);
+      expect(probes).toBe(1);
+    }),
+  );
+  it.effect("releases an unread 404 response and reuses its negative evidence", () =>
+    Effect.gen(function* () {
+      const result = yield* run([installed(git()), installed(git("."))], {}, {}, 404);
+      expect(result.events).toEqual([]);
+      expect(result.responses.map((signal) => signal.aborted)).toEqual([true]);
     }),
   );
   it.effect.each([

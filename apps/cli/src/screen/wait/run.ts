@@ -111,13 +111,10 @@ export const runWait = <A, E, R>(
       });
     const value = yield* terminal === undefined
       ? awaited
-      : Effect.raceFirst(awaited, controls(terminal));
+      : Effect.raceFirst(awaited, Effect.scoped(controls(terminal)));
     const elapsed = Duration.toMillis(
       Duration.nanos((yield* Clock.monotonicTimeNanos) - startedAtNanos),
     );
     yield* surface(waitSettled(view, elapsed));
     return value;
-  }).pipe(
-    Effect.onExit((exit) => failedWait(view, surface, exit)),
-    Effect.scoped,
-  );
+  }).pipe(Effect.onExit((exit) => failedWait(view, surface, exit)));

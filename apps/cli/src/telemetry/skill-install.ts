@@ -1,7 +1,7 @@
 import type { InstalledSkill } from "@agentxm/workspace-features/lifecycle";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Ref from "effect/Ref";
+import * as Cache from "effect/Cache";
 import * as Schema from "effect/Schema";
 import * as Result from "effect/Result";
 import * as HttpClient from "effect/http/HttpClient";
@@ -55,32 +55,27 @@ const validSkillPath = (value: string): boolean =>
 
 /** Invocation-local memo, discarded with its reporter. No persisted visibility evidence. */
 export const makeSkillInstallEligibility = Effect.gen(function* () {
-  const http = yield* HttpClient.HttpClient;
-  const probes = yield* Ref.make(new Map<string, Effect.Effect<Option.Option<string>>>());
-  const publicRepository = (repository: string) =>
-    Effect.gen(function* () {
-      const key = repository.toLowerCase();
-      const probe = yield* Effect.cached(
-        Effect.gen(function* () {
-          const response = yield* http.execute(
-            HttpClientRequest.get(`https://api.github.com/repos/${key}`, {
-              headers: { accept: "application/vnd.github+json" },
-            }),
-          );
-          if (response.status !== 200) return Option.none<string>();
-          const metadata = yield* Schema.decodeUnknownEffect(PublicRepository)(
-            yield* response.json,
-          );
-          if (metadata.full_name.toLowerCase() !== key) return Option.none<string>();
-          return Option.some(`https://github.com/${metadata.full_name}`);
-        }).pipe(Effect.catchCause(() => Effect.succeed(Option.none<string>()))),
-      );
-      const selected = yield* Ref.modify(probes, (memo) => {
-        const existing = memo.get(key);
-        return existing === undefined ? [probe, new Map(memo).set(key, probe)] : [existing, memo];
-      });
-      return yield* selected;
-    });
+  const http = HttpClient.withScope(yield* HttpClient.HttpClient);
+  const probes = yield* Cache.make({
+    // One entry per distinct installed GitHub repository, including negative evidence.
+    // The reporter owns this finite input set for just one invocation.
+    capacity: Number.POSITIVE_INFINITY,
+    lookup: (key: string) =>
+      Effect.gen(function* () {
+        const response = yield* http.execute(
+          HttpClientRequest.get(`https://api.github.com/repos/${key}`, {
+            headers: { accept: "application/vnd.github+json" },
+          }),
+        );
+        if (response.status !== 200) return Option.none<string>();
+        const metadata = yield* Schema.decodeUnknownEffect(PublicRepository)(yield* response.json);
+        if (metadata.full_name.toLowerCase() !== key) return Option.none<string>();
+        return Option.some(`https://github.com/${metadata.full_name}`);
+      }).pipe(
+        Effect.scoped,
+        Effect.catch(() => Effect.succeed(Option.none<string>())),
+      ),
+  });
 
   return (
     installed: InstalledSkill,
@@ -125,7 +120,7 @@ export const makeSkillInstallEligibility = Effect.gen(function* () {
         return Option.none();
       const repository = githubRepository(ref.source.url);
       if (Option.isNone(repository)) return Option.none();
-      const repositoryUrl = yield* publicRepository(repository.value);
+      const repositoryUrl = yield* Cache.get(probes, repository.value.toLowerCase());
       if (Option.isNone(repositoryUrl)) return Option.none();
       return Option.some({
         skill: { kind: "git", repositoryUrl: repositoryUrl.value, skillPath: ref.sourcePath },

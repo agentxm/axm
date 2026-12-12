@@ -143,7 +143,17 @@ describe("Startup update suppression", () => {
           return response;
         }),
       );
-      yield* withUpdateCheck(Deferred.await(observed), {
+      let released = false;
+      const command = Deferred.await(observed).pipe(
+        Effect.andThen(
+          Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              released = true;
+            }),
+          ),
+        ),
+      );
+      yield* withUpdateCheck(command, {
         localVersion: "1.0.0",
         inputs: {
           args: ["list"],
@@ -154,6 +164,7 @@ describe("Startup update suppression", () => {
         },
       }).pipe(Effect.provide(servicesFor(home, "0", http)));
       expect(requests).toEqual(["https://releases.axm.sh/latest.txt"]);
+      expect(released).toBe(false);
     }).pipe(Effect.ensuring(Effect.sync(() => fs.rmSync(home, { recursive: true, force: true }))));
   });
 });

@@ -19,6 +19,7 @@ import type { OutputWriteFailed } from "./screen/streams.js";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Scope from "effect/Scope";
 import {
   checkStartupUpdate,
   type LatestReleaseCheck,
@@ -114,14 +115,14 @@ export const withUpdateCheck = <A, E, R>(
     readonly printNotification?: NotificationPrinter | undefined;
   },
 ): Effect.Effect<A, E | OutputWriteFailed, R | UpdateCheckCache | LatestReleaseCheck | Output> =>
-  Effect.scoped(
+  Effect.scopedWith((scope) =>
     Effect.gen(function* () {
       if (yield* NetworkDisabled) return yield* program;
       const context = yield* skipContext(options.inputs);
       const outcome = yield* checkStartupUpdate({
         localVersion: options.localVersion,
         context,
-      });
+      }).pipe(Scope.provide(scope));
       if (outcome._tag === "Skipped" || Option.isNone(outcome.notification)) {
         return yield* program;
       }

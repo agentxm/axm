@@ -1,4 +1,4 @@
-import { ask, canPrompt } from "./index.js";
+import { ask, canPrompt, waitForHandoff } from "./index.js";
 import { describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
@@ -89,4 +89,30 @@ describe("Output interaction availability", () => {
       Effect.scoped,
     );
   });
+
+  it.effect("settling an interactive wait keeps caller resources alive", () =>
+    Effect.gen(function* () {
+      let released = false;
+      const handoff = Effect.acquireRelease(Effect.succeed("ready"), () =>
+        Effect.sync(() => {
+          released = true;
+        }),
+      );
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const screen = yield* Output;
+          const result = yield* waitForHandoff(
+            screen,
+            { subject: "review", label: "Review", detail: "review", status: "Waiting", brief: [] },
+            handoff,
+          );
+          expect(result).toBe("ready");
+          expect(released).toBe(false);
+        }),
+      );
+      expect(released).toBe(true);
+    }).pipe(
+      Effect.provide(makeLayer({ stderrIsTTY: true, nonInteractive: false }, () => undefined)),
+    ),
+  );
 });

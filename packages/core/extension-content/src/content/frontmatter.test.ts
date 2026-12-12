@@ -3,7 +3,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest";
-import { parseFrontmatterSync } from "./frontmatter.js";
+import { parseFrontmatterSync } from "../index.js";
 
 describe("parseFrontmatterSync", () => {
   it("preserves delimiter-like text inside opaque YAML values", () => {

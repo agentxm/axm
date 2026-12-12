@@ -7,7 +7,7 @@ import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 
 import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions/handle";
-import { readExtensionManifest, readExtensionManifestCapture } from "./manifest-file.js";
+import { readExtensionManifest, readExtensionManifestCapture } from "../index.js";
 
 const skillManifest = { owner: "@acme", type: "skill", name: "review", version: "1.0.0" };
 

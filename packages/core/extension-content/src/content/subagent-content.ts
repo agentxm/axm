@@ -79,7 +79,7 @@ const nativeFormats: Readonly<Record<string, NativeSubagentContent["format"]>> =
  */
 export const nativeSubagentFormat = (
   agentId: string,
-): NativeSubagentContent["format"] | undefined => nativeFormats[agentId];
+): NativeSubagentContent["format"] | undefined => Object.hasOwn(nativeFormats, agentId) ? nativeFormats[agentId] : undefined;
 
 export type ResolvedSubagentImplementation =
   | {

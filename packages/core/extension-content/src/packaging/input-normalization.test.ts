@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import { exactVersion, extensionName, handle } from "../test-helpers.js";
 import {
   normalizePublishInput,
+  resolveManifest,
   type ManifestIdentity,
   ArchiveGuardrailError,
   defaultReadEntry,
@@ -47,6 +48,21 @@ const knowledgeArchive = () =>
       ),
     },
   ]);
+
+it.effect("resolves the requested root manifest without treating another kind as a fallback", () =>
+  Effect.gen(function* () {
+    const archive = yield* validateArchive(knowledgeArchive());
+    const source = {
+      entries: archive.entries,
+      readEntry: (file: string) => archive.readEntry(file),
+    };
+    const resolved = yield* resolveManifest({ ...source, type: "knowledge" });
+    expect(resolved.fileName).toBe("knowledge.json");
+    expect(resolved.identity).toEqual(makeDeclaredIdentity({ type: "knowledge" }));
+    const missing = yield* Effect.flip(resolveManifest({ ...source, type: "skill" }));
+    expect(missing.code).toBe("manifest_missing");
+  }),
+);
 
 describe("normalizePublishInput", () => {
   it.effect("keeps custom reader calls fresh and isolated from the owned archive", () =>

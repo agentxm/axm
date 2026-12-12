@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
-import { parseSkillMd } from "./skill-content.js";
+import { parseSkillMd } from "../index.js";
 
 describe("parseSkillMd", () => {
   it("returns Some metadata when frontmatter has metadata field", () => {

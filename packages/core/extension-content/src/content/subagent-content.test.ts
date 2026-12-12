@@ -3,7 +3,15 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import { describe, expect, it, layer } from "@effect/vitest";
-import { loadSubagentPackage, parseNativeSubagent } from "./subagent-content.js";
+import { loadSubagentPackage, nativeSubagentFormat, parseNativeSubagent } from "../index.js";
+
+it("selects the agent's native syntax without guessing for unsupported agents", () => {
+  expect(nativeSubagentFormat("claude-code")).toBe("markdown");
+  expect(nativeSubagentFormat("codex")).toBe("toml");
+  expect(nativeSubagentFormat("kiro-cli")).toBe("json");
+  expect(nativeSubagentFormat("unknown-agent")).toBeUndefined();
+  expect(nativeSubagentFormat("toString")).toBeUndefined();
+});
 
 layer(NodeServices.layer, { excludeTestServices: true })(
   "contained subagent package loading",

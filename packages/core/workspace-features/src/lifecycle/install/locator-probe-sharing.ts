@@ -5,8 +5,9 @@
  * installable type, each asking for that type alone. A broad walk of the same
  * tree finds each type's packages in the same order, and every failure a
  * typed walk can raise is also raised by the broad one, so a successful broad
- * walk answers every unfiltered typed question. A failed one answers none:
- * each type then reads its own walk and fails or drops out as it would alone.
+ * walk answers every unfiltered typed question. Only expected source failures
+ * justify falling back to separate walks. Defects and interruptions propagate,
+ * including those alongside an expected failure.
  */
 
 import * as Cause from "effect/Cause";
@@ -36,9 +37,9 @@ export const locatorProbeSources = (
       ? sources.find(source, { ...options, type: "*" }).pipe(
           Effect.matchCauseEffect({
             onFailure: (cause) =>
-              Cause.hasInterruptsOnly(cause)
-                ? Effect.failCause(cause)
-                : sources.find(source, options, accepted),
+              cause.reasons.length > 0 && cause.reasons.every(Cause.isFailReason)
+                ? sources.find(source, options, accepted)
+                : Effect.failCause(cause),
             onSuccess: (refs) => Effect.succeed(refs.filter((ref) => ref.type === options.type)),
           }),
         )

@@ -11,6 +11,7 @@ import * as nodePath from "node:path";
 import { vi } from "vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, describe, expect, it } from "@effect/vitest";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -23,7 +24,8 @@ import {
 } from "@agentxm/workspace-kernel/workspace-state";
 import { findRetainedSourceComponents } from "./retained-source-components.js";
 import { OperationRefused } from "@agentxm/workspace-kernel/operations";
-import { SourceHostProviders } from "@agentxm/workspace-kernel/sources";
+import { SourceHostProviders, SourceNotResolvable } from "@agentxm/workspace-kernel/sources";
+import { SourceHostProvidersTest } from "@agentxm/workspace-kernel/sources/testing";
 
 import {
   writeAgentSkillDirectory,
@@ -187,6 +189,35 @@ describe("locator probes keep the refusals of their own readings", () => {
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
+
+  it.effect("falls back only on expected refusals and preserves mixed failures", () =>
+    Effect.gen(function* () {
+      const rejected = Cause.fail(
+        new SourceNotResolvable({ category: "validation", detail: "invalid source" }),
+      );
+      const defect = Cause.die(new Error("provider invariant"));
+      const interrupted = Cause.interrupt();
+      const providers = yield* SourceHostProviders;
+      const probe = (cause: typeof rejected) =>
+        locatorProbeSources({
+          ...providers,
+          find: (_source, options) =>
+            options.type === "*" ? Effect.failCause(cause) : Effect.succeed([]),
+        }).find({ type: "local", path: "source" }, broad("skill"));
+
+      expect(yield* probe(rejected)).toEqual([]);
+      for (const cause of [
+        defect,
+        interrupted,
+        Cause.combine(rejected, defect),
+        Cause.combine(rejected, interrupted),
+      ]) {
+        const result = yield* Effect.exit(probe(cause));
+        expect(result._tag).toBe("Failure");
+        if (result._tag === "Failure") expect(result.cause.reasons).toEqual(cause.reasons);
+      }
+    }).pipe(Effect.provide(SourceHostProvidersTest())),
+  );
 
   it.effect("fails on a duplicate identity within one type as that type's probe alone does", () => {
     const world = makeInstallWorld();

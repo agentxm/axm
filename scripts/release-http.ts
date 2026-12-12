@@ -37,10 +37,10 @@ export const isMissingPublication = (error: unknown) =>
   error instanceof PublicationHttpError && error.status === 404;
 
 /** One attempt owns the entire exchange, including unread status bodies. */
-export const readReleaseResponse = <A, E, R>(
+export const readReleaseResponse = <A, E>(
   owner: string,
   request: HttpClientRequest.HttpClientRequest,
-  read: (response: HttpClientResponse.HttpClientResponse) => Effect.Effect<A, E, R>,
+  read: (response: HttpClientResponse.HttpClientResponse) => Effect.Effect<A, E>,
 ) =>
   Effect.gen(function* () {
     const client = HttpClient.withScope(yield* HttpClient.HttpClient);

@@ -228,6 +228,8 @@ interface InstallMcpServerOperationArgs {
    * normalizes `axm.json` there.
    */
   readonly entryJustPublished?: boolean;
+  /** Sync may restore an accepted path package but cannot advance it. */
+  readonly expectedTreeIntegrity?: TreeIntegrity;
 }
 
 /**

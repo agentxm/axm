@@ -59,6 +59,7 @@ import {
 import {
   settingsEntries,
   type Settings,
+  type TreeIntegrity,
   acceptedResolutionRef,
   lockEntryToSourceParams,
   lockEntryVersion,
@@ -386,6 +387,7 @@ const buildMcpServerSyncOperation = ({
   scope,
   adapter,
   entryJustPublished,
+  expectedTreeIntegrity,
 }: {
   readonly manager: McpServerManagerService;
   readonly ref: McpServerExtensionRef;
@@ -397,6 +399,7 @@ const buildMcpServerSyncOperation = ({
   readonly adapter: StepFailureConversionService;
   /** The caller published this connection's entry just before running the step. */
   readonly entryJustPublished: boolean;
+  readonly expectedTreeIntegrity: TreeIntegrity | undefined;
 }): PlannedJobStep<SyncStepRequirements | McpConnectionInstallRequirements> => {
   const target = targetFromRef(ref);
   const lifecycleWarnings = extensionRefLifecycleWarnings(ref);
@@ -426,6 +429,7 @@ const buildMcpServerSyncOperation = ({
           nonInteractive: true,
           force,
           ...(entryJustPublished ? { entryJustPublished: true } : {}),
+          ...(expectedTreeIntegrity === undefined ? {} : { expectedTreeIntegrity }),
         },
       })
       .pipe(Effect.mapError(adapter.toStepFailure)),
@@ -879,7 +883,7 @@ export const collectMaterializeSteps = (
           const resolved = yield* Effect.gen(function* () {
             const usable = yield* usableCanonical;
             if (Option.isSome(usable)) {
-              return { ref: usable.value.ref, versionRange: Option.none(), restoresAccepted: true };
+              return { ref: usable.value.ref, versionRange: Option.none() };
             }
             if (accepted !== undefined) {
               const immutable = yield* acceptedResolutionRef({
@@ -891,7 +895,6 @@ export const collectMaterializeSteps = (
                 return {
                   ref: immutable.value,
                   versionRange: Option.none(),
-                  restoresAccepted: true,
                 };
               }
             }
@@ -905,10 +908,7 @@ export const collectMaterializeSteps = (
               unassessed.push({ type: node.type, name: node.name, reason });
               return yield* syncRefused({ category: "validation", detail: reason });
             }
-            return {
-              ...(yield* resolveDesiredNodeRef(node, observation, releaseAgeEvaluation)),
-              restoresAccepted: false,
-            };
+            return yield* resolveDesiredNodeRef(node, observation, releaseAgeEvaluation);
           });
           let ref = resolved.ref;
           if (
@@ -1031,7 +1031,10 @@ export const collectMaterializeSteps = (
           } satisfies MaterializationTransition;
           return {
             ref,
-            restoresAccepted: resolved.restoresAccepted,
+            expectedTreeIntegrity:
+              ref.refType === "local" && accepted?.source.type === "path"
+                ? accepted.treeIntegrity
+                : undefined,
             nativeLocations: materializationObservation.nativeLocations,
             ...(materializationObservation.targets === undefined
               ? {}
@@ -1261,7 +1264,7 @@ export const collectMaterializeSteps = (
         if (ref.refType !== "local") return;
         const target = targetFromRef(ref);
         const entry = bySubject.get(desiredNodeKey(target.type, target.name));
-        if (!entry?.restoresAccepted) return;
+        if (entry?.expectedTreeIntegrity === undefined) return;
         const canonical = yield* acceptedCanonicalObservation({
           type: target.type,
           name: target.name,
@@ -1538,10 +1541,11 @@ export const collectMaterializeSteps = (
           ),
           ...skillSteps,
           ...materializingKind("mcp-server").map(
-            ({ ref, node, force, transitionLabel, nativeLocations }) =>
+            ({ ref, node, force, transitionLabel, nativeLocations, expectedTreeIntegrity }) =>
               desiredActivation(ref)
                 ? buildMcpServerSyncOperation({
                     manager: mcpManager,
+                    expectedTreeIntegrity,
                     ref,
                     sourceKey: desiredMcpSourceKey(node.identity),
                     entryJustPublished:
@@ -1554,6 +1558,7 @@ export const collectMaterializeSteps = (
                     adapter: args.adapter,
                   })
                 : buildMaterializeOperation(mcpManager, {
+                    validateMaterialized: () => validateAcceptedLocalMaterialization(ref),
                     ref,
                     force,
                     desiredActivation: false,

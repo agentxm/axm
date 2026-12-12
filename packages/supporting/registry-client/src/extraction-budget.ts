@@ -1,9 +1,7 @@
 import * as Effect from "effect/Effect";
-import * as Cause from "effect/Cause";
-import * as Exit from "effect/Exit";
 import * as Semaphore from "effect/Semaphore";
 import * as ServiceMap from "effect/Context";
-import { captureWork } from "@agentxm/host-primitives/work-observation";
+import { observeAdmission } from "@agentxm/host-primitives/work-observation";
 
 export interface OperationExtractionBudgetService {
   readonly withExtraction: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
@@ -35,29 +33,13 @@ export const makeOperationExtractionBudget = Effect.fnUntraced(function* (
   const semaphore = yield* Semaphore.make(capacity);
   return {
     withExtraction: (effect) =>
-      Effect.uninterruptibleMask((restore) =>
-        Effect.gen(function* () {
-          const capture = yield* captureWork;
-          const admission = capture?.begin("axm.admission.extraction", {
-            attributes: { "axm.admission.capacity": capacity, "axm.admission.unit": "permits" },
-          });
-          const end = (exit: Exit.Exit<unknown, unknown>) =>
-            Effect.sync(() =>
-              admission?.finish(
-                Exit.isSuccess(exit)
-                  ? "success"
-                  : Cause.hasInterruptsOnly(exit.cause)
-                    ? "interrupted"
-                    : "failure",
-              ),
-            );
-          const admitted = semaphore.withPermits(1)(
-            end(Exit.void).pipe(
-              Effect.andThen(effect.pipe(Effect.withSpan("axm.archive.extraction"))),
-            ),
-          );
-          return yield* Effect.onExit(restore(admitted), end);
-        }),
+      observeAdmission(
+        "axm.admission.extraction",
+        (entered) =>
+          semaphore.withPermits(1)(
+            Effect.andThen(entered, effect.pipe(Effect.withSpan("axm.archive.extraction"))),
+          ),
+        capacity,
       ),
   } satisfies OperationExtractionBudgetService;
 });

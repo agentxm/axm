@@ -330,6 +330,46 @@ export const captureWork: Effect.Effect<WorkCapture | undefined> = Effect.withFi
   },
 );
 
+const outcomeOf = (exit: Exit.Exit<unknown, unknown>): WorkOutcome =>
+  Exit.isSuccess(exit)
+    ? "success"
+    : Cause.hasInterruptsOnly(exit.cause)
+      ? "interrupted"
+      : "failure";
+
+/**
+ * Measure every admission, including uncontended entries. Run `entered` first
+ * inside the lock. Admission ends before the protected work and is never its
+ * parent span. The lock still owns cancellation and release.
+ */
+export const observeAdmission = <A, E, R>(
+  kind: Extract<WorkKind, `axm.admission.${string}`>,
+  transition: (entered: Effect.Effect<void>) => Effect.Effect<A, E, R>,
+  capacity?: number,
+): Effect.Effect<A, E, R> =>
+  Effect.flatMap(captureWork, (capture) => {
+    if (capture === undefined) return transition(Effect.void);
+    return Effect.uninterruptibleMask((restore) =>
+      Effect.suspend(() => {
+        const work = capture.begin(kind, {
+          attributes:
+            capacity === undefined
+              ? {}
+              : {
+                  "axm.admission.capacity": capacity,
+                  "axm.admission.unit":
+                    kind === "axm.admission.buffered-archive" ? "bytes" : "permits",
+                },
+        });
+        const entered = Effect.sync(() => work.finish("success"));
+        // WorkHandle.finish is idempotent if we already entered the lock.
+        return restore(Effect.suspend(() => transition(entered))).pipe(
+          Effect.onExit((exit) => Effect.sync(() => work.finish(outcomeOf(exit)))),
+        );
+      }),
+    );
+  });
+
 /**
  * Observe a single occurrence while preserving the effect's result, failures,
  * interruption and services. Without an observer the effect runs unchanged.
@@ -375,11 +415,7 @@ export const withWork: {
             Effect.onExit((exit) =>
               Effect.sync(() =>
                 work.finish(
-                  Exit.isSuccess(exit)
-                    ? "success"
-                    : Cause.hasInterruptsOnly(exit.cause)
-                      ? "interrupted"
-                      : "failure",
+                  outcomeOf(exit),
                   Exit.isFailure(exit)
                     ? { "axm.failure.kind": failureKind(exit.cause) }
                     : undefined,

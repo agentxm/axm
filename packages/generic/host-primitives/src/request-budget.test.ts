@@ -10,6 +10,22 @@ import { makeOperationRequestBudget } from "./index.js";
 import { CurrentWorkObserver } from "./work-observation.js";
 
 describe("OperationRequestBudget", () => {
+  it.effect("leaves the caller’s scoped resources alive after returning the origin permit", () =>
+    Effect.gen(function* () {
+      const budget = yield* makeOperationRequestBudget({ invocation: 1, origin: 1 });
+      const released = yield* Ref.make(false);
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* budget.withAttempt(
+            "https://registry.example.test",
+            Effect.addFinalizer(() => Ref.set(released, true)),
+          );
+          expect(yield* Ref.get(released)).toBe(false);
+        }),
+      );
+      expect(yield* Ref.get(released)).toBe(true);
+    }),
+  );
   for (const boundary of ["origin", "invocation"] as const) {
     it.effect(`keeps queued work admissible when cancelled at ${boundary} acquisition`, () =>
       Effect.gen(function* () {

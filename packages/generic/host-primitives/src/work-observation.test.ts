@@ -5,6 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Exit from "effect/Exit";
 import {
   CurrentWorkObserver,
+  observeAdmission,
   recordWork,
   withWork,
   type WorkObserver,
@@ -64,6 +65,27 @@ describe("work observation", () => {
       expect(results.success).toBe("product result");
       expect(results.failure).toEqual(Exit.fail("product failure"));
       expect(Exit.hasInterrupts(results.interrupted)).toBe(true);
+    }),
+  );
+});
+
+describe("admission observation", () => {
+  it.effect("ends at lock entry or the failed wait, independently of the protected work", () =>
+    Effect.gen(function* () {
+      const facts: WorkFact[] = [];
+      const observer: WorkObserver = {
+        record: (fact) => facts.push(fact),
+        detailSelected: () => false,
+      };
+      const attempt = (wait: Effect.Effect<void, string>) =>
+        observeAdmission("axm.admission.transaction-ledger", (entered) =>
+          wait.pipe(Effect.andThen(entered), Effect.andThen(Effect.fail("work failed"))),
+        ).pipe(Effect.provideService(CurrentWorkObserver, observer), Effect.exit);
+
+      expect(yield* attempt(Effect.fail("wait failed"))).toEqual(Exit.fail("wait failed"));
+      expect(Exit.hasInterrupts(yield* attempt(Effect.interrupt))).toBe(true);
+      expect(yield* attempt(Effect.void)).toEqual(Exit.fail("work failed"));
+      expect(facts.map((fact) => fact.outcome)).toEqual(["failure", "interrupted", "success"]);
     }),
   );
 });

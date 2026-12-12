@@ -2,12 +2,10 @@
 
 import * as ServiceMap from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Cause from "effect/Cause";
-import * as Exit from "effect/Exit";
 import * as RcMap from "effect/RcMap";
 import * as Semaphore from "effect/Semaphore";
-import type * as Scope from "effect/Scope";
-import { captureWork } from "./work-observation.js";
+import * as Scope from "effect/Scope";
+import { observeAdmission } from "./work-observation.js";
 
 interface OperationRequestBudgetService {
   readonly capacity: number;
@@ -56,31 +54,17 @@ export const makeOperationRequestBudget = (limits: {
       capacity: number,
       effect: Effect.Effect<A, E, R>,
     ) =>
-      Effect.uninterruptibleMask((restore) =>
-        Effect.gen(function* () {
-          const capture = yield* captureWork;
-          const admission = capture?.begin(kind, {
-            attributes: { "axm.admission.capacity": capacity, "axm.admission.unit": "permits" },
-          });
-          const end = (exit: Exit.Exit<unknown, unknown>) =>
-            Effect.sync(() =>
-              admission?.finish(
-                Exit.isSuccess(exit)
-                  ? "success"
-                  : Cause.hasInterruptsOnly(exit.cause)
-                    ? "interrupted"
-                    : "failure",
-              ),
-            );
-          const admitted = semaphore.withPermits(1)(end(Exit.void).pipe(Effect.andThen(effect)));
-          return yield* Effect.onExit(restore(admitted), end);
-        }),
+      observeAdmission(
+        kind,
+        (entered) => semaphore.withPermits(1)(Effect.andThen(entered, effect)),
+        capacity,
       );
     return {
       capacity: limits.invocation,
       withAttempt: (origin, effect) =>
-        Effect.scoped(
-          Effect.flatMap(RcMap.get(origins, origin), (originSemaphore) =>
+        // Only the origin borrow belongs to this attempt. Work may use the caller’s Scope.
+        Effect.scopedWith((borrow) =>
+          Effect.flatMap(Scope.provide(borrow)(RcMap.get(origins, origin)), (originSemaphore) =>
             admitted(
               originSemaphore,
               "axm.admission.request-origin",

@@ -180,9 +180,18 @@ describe("Completed producer receipts", () => {
           const receiver = yield* localTracingCollector();
           const receipt = join(directory, "receipt.json");
           yield* withLocalTracing(
-            annotateInvocationTrace({ "axm.command.route": "list" }).pipe(
-              Effect.withSpan("axm.cli.command"),
-            ),
+            Effect.gen(function* () {
+              yield* annotateInvocationTrace({ "axm.command.route": "list" });
+              yield* Effect.void.pipe(
+                Effect.withSpan("axm.layout.confirm-authored-directory"),
+                Effect.withSpan("axm.observation.phase", {
+                  attributes: {
+                    "axm.observation.boundary": "stable",
+                    "axm.observation.mode": "observations",
+                  },
+                }),
+              );
+            }).pipe(Effect.withSpan("axm.cli.command")),
             {
               AXM_TRACE: "1",
               AXM_TRACE_ENDPOINT: receiver.endpoint,
@@ -209,15 +218,24 @@ describe("Completed producer receipts", () => {
             traceSpanIdsSha256(received.map((span) => span.spanId)),
           );
           const aggregates = receiver.logs();
-          expect(aggregates).toHaveLength(1);
-          expect(aggregates[0]?.attributes).toContainEqual({
-            key: "axm.summary.kind",
-            value: { stringValue: "axm.cli.command" },
-          });
-          expect(aggregates[0]?.attributes).toContainEqual({
+          expect(aggregates).toHaveLength(3);
+          const attributesFor = (kind: string) =>
+            aggregates.find((aggregate) =>
+              aggregate.attributes.some(
+                ({ key, value }) => key === "axm.summary.kind" && value["stringValue"] === kind,
+              ),
+            )?.attributes;
+          expect(attributesFor("axm.cli.command")).toContainEqual({
             key: "axm.command.route",
             value: { stringValue: "list" },
           });
+          expect(attributesFor("axm.layout.confirm-authored-directory")).toBeDefined();
+          expect(attributesFor("axm.observation.phase")).toEqual(
+            expect.arrayContaining([
+              { key: "axm.observation.boundary", value: { stringValue: "stable" } },
+              { key: "axm.observation.mode", value: { stringValue: "observations" } },
+            ]),
+          );
           expect(actual.aggregateEventCount).toBe(aggregates.length);
           const scalar = Schema.decodeUnknownSync(
             Schema.Union([Schema.String, Schema.Number, Schema.Boolean]),
@@ -306,6 +324,8 @@ describe("Completed producer receipts", () => {
         yield* withLocalTracing(
           Effect.annotateCurrentSpan({
             "axm.private-unrecognized": "PRIVATE_VALUE",
+            "axm.observation.boundary": "PRIVATE_BOUNDARY",
+            "axm.observation.mode": "PRIVATE_MODE",
             "axm.work.count": -1,
             "axm.command.route": "private-customer-route",
           }).pipe(Effect.withSpan("axm.publish.file")),
@@ -318,8 +338,10 @@ describe("Completed producer receipts", () => {
         const actual = Schema.decodeUnknownSync(Schema.fromJsonString(TraceReceiptSchema))(
           yield* Effect.promise(() => readFile(receipt, "utf8")),
         );
-        expect(actual.unrecognizedAttributeCount).toBe(3);
+        expect(actual.unrecognizedAttributeCount).toBe(5);
         expect(receiver.bodies.join("")).not.toContain("PRIVATE_VALUE");
+        expect(receiver.bodies.join("")).not.toContain("PRIVATE_BOUNDARY");
+        expect(receiver.bodies.join("")).not.toContain("PRIVATE_MODE");
         expect(receiver.bodies.join("")).not.toContain("private-customer-route");
         expect(receiver.bodies.join("")).not.toContain("axm.private-unrecognized");
       }),

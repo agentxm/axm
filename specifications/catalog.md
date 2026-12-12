@@ -9272,7 +9272,7 @@ Workspace state always reflects explicitly expressed intent, authority, and owne
 
 - Requirement: `workspace/locations/identity-distinguishes-entry-and-referent`
 - Owner: `workspace-kernel`
-- Statement: AXM shall coalesce aliases of one native entry while preserving distinct leaf links, refuse physical escapes and conflicting workspace authorities before mutation, and prohibit overlapping source and output trees.
+- Statement: AXM shall coalesce aliases of one native entry while preserving distinct leaf links, attribute listings to the directory the native filesystem reads, recognize a linked axm.json as a foreign workspace marker only while its target exists, refuse physical escapes and conflicting workspace authorities before mutation, and prohibit overlapping source and output trees.
 - Class: functional
 - Role: supporting
 - Product goals: `workspace-intent-fidelity`, `safe-repetition`

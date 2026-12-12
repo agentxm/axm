@@ -203,16 +203,18 @@ it.effect(
       const link = path.join(second, "link");
       yield* fs.symlink(path.join(first, "child"), link);
       const viaLink = link + path.sep + "..";
+      const native = yield* fs.readDirectory(viaLink);
+      const readParent = native.includes("actual") ? first : second;
       yield* withWorkspaceDirectoryReads(
         {},
         Effect.gen(function* () {
           const names = yield* captureNativeDirectoryNames(viaLink, { requireSearch: true });
-          expect([...names.names].sort()).toEqual(["actual", "child"]);
+          expect([...names.names].sort()).toEqual([...native].sort());
           expect((yield* selectDirectoryListings(new Map([[second, names]]))).size).toBe(0);
           const selected = yield* captureNativeDirectoryNames(viaLink, { requireSearch: true });
-          expect([...selected.names].sort()).toEqual(["actual", "child"]);
+          expect([...selected.names].sort()).toEqual([...native].sort());
           expect([...(yield* readNativeDirectoryNames(second))].sort()).toEqual(["link", "local"]);
-          yield* fs.writeFileString(path.join(first, "added"), "contents");
+          yield* fs.writeFileString(path.join(readParent, "added"), "contents");
           expect(yield* readNativeDirectoryNames(viaLink)).toContain("added");
         }),
       );

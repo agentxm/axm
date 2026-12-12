@@ -75,6 +75,26 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect("a positive access probe alone cannot turn a dangling link into a workspace", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fs.makeTempDirectoryScoped();
+    const settings = path.join(directory, "axm.json");
+    const target = path.join(directory, "future.json");
+    yield* fs.symlink(target, settings);
+    const check = hasForeignWorkspaceMarker(directory).pipe(
+      Effect.provideService(FileSystem.FileSystem, {
+        ...fs,
+        exists: (file) => (file === settings ? Effect.succeed(true) : fs.exists(file)),
+      }),
+    );
+    expect(yield* check).toBe(false);
+    yield* fs.writeFileString(target, "{}");
+    expect(yield* check).toBe(true);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect(
   "weak or different filesystem witnesses never authorize reuse of missing native markers",
   () =>

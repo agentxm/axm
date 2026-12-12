@@ -177,6 +177,11 @@ it.effect.each([
           if (coupled && !direct) {
             const members = update.units[0]?.artifact?.members ?? [];
             expect(members.map((member) => member.id)).toEqual(packs);
+            // CodeStudio's lowercase spelling may resolve to the same directory entry.
+            expect(workspace.snapshot()).not.toHaveProperty(["agents.md"]);
+            const aliases = workspace.exists("agents.md")
+              ? ["AGENTS.md", "CLAUDE.md", "agents.md"]
+              : ["AGENTS.md", "CLAUDE.md"];
             for (const member of members) {
               const changed = both || member.id === "@acme/packs/reviewing";
               expect(member.changed, member.id).toBe(changed);
@@ -188,7 +193,7 @@ it.effect.each([
                 projection?.artifact.nativeLocations?.[0]?.aliases.map((alias) =>
                   path.basename(alias),
                 ),
-              ).toEqual(["AGENTS.md", "CLAUDE.md"]);
+              ).toEqual(aliases);
               expect(projection).toMatchObject({
                 id: "projection:aggregate-units",
                 changed,

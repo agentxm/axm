@@ -1,4 +1,8 @@
-import { observeHookConfigurationHash, hookReceiptFilename, hookReceiptDirectory } from "@agentxm/extension-kinds/hooks";
+import {
+  observeHookConfigurationHash,
+  hookReceiptFilename,
+  hookReceiptDirectory,
+} from "@agentxm/extension-kinds/hooks";
 import {
   HookFixtureResultSchema,
   type HookTestResult,

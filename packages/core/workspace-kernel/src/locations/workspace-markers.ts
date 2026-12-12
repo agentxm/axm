@@ -29,10 +29,19 @@ const inspectWorkspaceMarkers = (
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const settings = path.join(directory, "axm.json");
-    if (options?.allowRuntimeDirectory) return status(yield* fs.exists(settings));
+    // An access probe may succeed for a dangling link on Windows. Follow the
+    // settings link before accepting a positive probe as a workspace claim.
+    const settingsPresent = Effect.gen(function* () {
+      if (!(yield* fs.exists(settings))) return false;
+      return yield* fs.stat(settings).pipe(
+        Effect.as(true),
+        Effect.catchIf(isNotFound, () => Effect.succeed(false)),
+      );
+    });
+    if (options?.allowRuntimeDirectory) return status(yield* settingsPresent);
     const runtime = path.join(directory, ".axm");
     const live = Effect.gen(function* () {
-      if (yield* fs.exists(settings)) return "foreign" as const;
+      if (yield* settingsPresent) return "foreign" as const;
       return status(yield* fs.exists(runtime));
     });
     // Publication changes its immediate directory. Its one live marker check needs no version receipt.

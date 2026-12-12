@@ -334,9 +334,4 @@ const program = Effect.gen(function* () {
   );
 });
 
-NodeRuntime.runMain(
-  program.pipe(
-    Effect.provide(FetchHttpClient.layer),
-    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error", cache: "no-store" }),
-  ),
-);
+NodeRuntime.runMain(program.pipe(Effect.provide(FetchHttpClient.layer)));

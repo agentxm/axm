@@ -74,10 +74,7 @@ const probe = (
       worktree: owner,
       api: controller?.api ?? "",
       ...(upstream && port ? { upstream, port, profile: proxyProfile } : {}),
-    }).pipe(
-      Effect.provide(FetchHttpClient.layer),
-      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error", cache: "no-store" }),
-    ),
+    }).pipe(Effect.provide(FetchHttpClient.layer)),
   );
 const origins = new Map<string, string>();
 const seedKey = (c: QualityCase) =>

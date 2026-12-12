@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { defineSpecification } from "@agentxm/specification-metadata";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Schema from "effect/Schema";
@@ -40,6 +42,9 @@ const ToxicInput = Schema.Struct({
 });
 type StoredProxy = typeof ProxyInput.Type & { toxics: Array<typeof ToxicInput.Type> };
 
+const asRequest = (input: string | URL | Request, init?: RequestInit) =>
+  input instanceof Request ? new Request(input, init) : new Request(String(input), init);
+
 const fixture = (failSecondToxic = false) => {
   const proxies = new Map<string, StoredProxy>();
   const requests: Array<{ method: string; path: string }> = [];
@@ -47,10 +52,7 @@ const fixture = (failSecondToxic = false) => {
   let additions = 0;
   const fetcher: typeof globalThis.fetch = Object.assign(
     async (input: string | URL | Request, init?: RequestInit) => {
-      const request =
-        input instanceof Request
-          ? new Request(input, init)
-          : new Request(typeof input === "string" ? input : input.href, init);
+      const request = asRequest(input, init);
       const path = new URL(request.url).pathname;
       requests.push({ method: request.method, path });
       if (path === "/proxies" && request.method === "POST") {
@@ -86,7 +88,6 @@ const fixture = (failSecondToxic = false) => {
     controlNetwork(options).pipe(
       Effect.provide(FetchHttpClient.layer),
       Effect.provideService(FetchHttpClient.Fetch, fetcher),
-      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error", cache: "no-store" }),
     );
   return { proxies, requests, enabledOnCreate, run };
 };
@@ -156,6 +157,51 @@ describe("local registry network profiles", () => {
           { latency, jitter },
           { latency, jitter },
         ]);
+      }),
+  );
+
+  it.effect(
+    "aborts a stalled profile request and removes the disabled listener before returning",
+    () =>
+      Effect.gen(function* () {
+        const waiting = yield* Deferred.make<void>();
+        const events: string[] = [];
+        const fetcher: typeof globalThis.fetch = Object.assign(
+          async (input: string | URL | Request, init?: RequestInit) => {
+            const request = asRequest(input, init);
+            expect(request.redirect).toBe("error");
+            const path = new URL(request.url).pathname;
+            if (request.method === "GET") return new Response(null, { status: 404 });
+            if (path === "/proxies") {
+              events.push("created");
+              return new Response(null, { status: 201 });
+            }
+            if (request.method === "DELETE") {
+              events.push("deleted");
+              return new Response(null, { status: 204 });
+            }
+            return new Promise<Response>((_, reject) => {
+              request.signal.addEventListener(
+                "abort",
+                () => {
+                  events.push("aborted");
+                  reject(request.signal.reason);
+                },
+                { once: true },
+              );
+              Deferred.doneUnsafe(waiting, Effect.void);
+            });
+          },
+          { preconnect: () => undefined },
+        );
+        const worker = yield* controlNetwork(start).pipe(
+          Effect.provide(FetchHttpClient.layer),
+          Effect.provideService(FetchHttpClient.Fetch, fetcher),
+          Effect.forkChild,
+        );
+        yield* Deferred.await(waiting);
+        yield* Fiber.interrupt(worker);
+        expect(events).toEqual(["created", "aborted", "deleted"]);
       }),
   );
 

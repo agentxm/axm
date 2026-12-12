@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
@@ -112,18 +114,17 @@ export const controlNetwork = (options: {
     const api = yield* loopbackOrigin(options.api);
     const name = `axm-registry-${createHash("sha256").update(options.worktree).digest("hex").slice(0, 20)}`;
     const route = `/proxies/${name}`;
-    const client = yield* HttpClient.HttpClient;
-    const request = (method: "GET" | "POST" | "DELETE", path: string, body?: unknown) =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          let req = HttpClientRequest.make(method)(`${api.origin}${path}`);
-          if (body !== undefined)
-            req = HttpClientRequest.bodyText(JSON.stringify(body), "application/json")(req);
-          const response = yield* client.execute(req);
-          const text = yield* response.text;
-          return { status: response.status, text };
-        }),
-      ).pipe(Effect.timeout("5 seconds"));
+    const client = HttpClient.withScope(yield* HttpClient.HttpClient);
+    // Enforce the loopback policy for every caller, including benchmark campaigns.
+    const send = (request: HttpClientRequest.HttpClientRequest) =>
+      client
+        .execute(request)
+        .pipe(
+          Effect.provideService(FetchHttpClient.RequestInit, {
+            redirect: "error",
+            cache: "no-store",
+          }),
+        );
     const requireStatus = (response: { readonly status: number }, status: number) =>
       response.status === status
         ? Effect.void
@@ -133,11 +134,33 @@ export const controlNetwork = (options: {
             }),
           );
     const read = Effect.gen(function* () {
-      const response = yield* request("GET", route);
+      const response = yield* send(HttpClientRequest.get(`${api.origin}${route}`));
       if (response.status === 404) return undefined;
       yield* requireStatus(response, 200);
-      return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Proxy))(response.text);
-    });
+      return yield* Schema.decodeUnknownEffect(Proxy)(yield* response.json);
+    }).pipe(Effect.scoped, Effect.timeout("5 seconds"));
+    const write = (request: HttpClientRequest.HttpClientRequest, status: number) => {
+      // Only the status is authoritative. Close the response before the next
+      // request even if the server never finishes writing the optional body.
+      return send(request).pipe(
+        Effect.flatMap((response) => requireStatus(response, status)),
+        Effect.scoped,
+        Effect.interruptible,
+        Effect.timeout("5 seconds"),
+      );
+    };
+    const post = (
+      path: string,
+      body: Toxic | Omit<Proxy, "toxics"> | { readonly enabled: boolean },
+      status = 200,
+    ) =>
+      write(
+        HttpClientRequest.post(`${api.origin}${path}`).pipe(
+          HttpClientRequest.bodyText(JSON.stringify(body), "application/json"),
+        ),
+        status,
+      );
+    const remove = write(HttpClientRequest.delete(`${api.origin}${route}`), 204);
     const describe = (proxy: Proxy | undefined) => ({
       owner: name,
       api: api.origin,
@@ -149,7 +172,7 @@ export const controlNetwork = (options: {
     const existing = yield* read;
     if (options.action === "status") return describe(existing);
     if (options.action === "stop") {
-      if (existing !== undefined) yield* requireStatus(yield* request("DELETE", route), 204);
+      if (existing !== undefined) yield* remove;
       return describe(undefined);
     }
     if (existing !== undefined)
@@ -178,32 +201,37 @@ export const controlNetwork = (options: {
     const listen = `${upstream.hostname}:${port}`;
     const profile = options.profile ?? "typical";
     // Disabled until every toxic is installed: partial setup must never admit unshaped traffic.
-    yield* requireStatus(
-      yield* request("POST", "/proxies", {
-        name,
-        listen,
-        upstream: `${upstream.hostname}:${upstream.port || 80}`,
-        enabled: false,
-      }),
-      201,
+    return yield* Effect.acquireUseRelease(
+      post(
+        "/proxies",
+        {
+          name,
+          listen,
+          upstream: `${upstream.hostname}:${upstream.port || 80}`,
+          enabled: false,
+        },
+        201,
+      ),
+      () =>
+        Effect.gen(function* () {
+          for (const toxic of profileToxics(profile)) {
+            yield* post(`${route}/toxics`, toxic);
+          }
+          yield* post(route, { enabled: true });
+          const active = yield* read;
+          if (
+            active === undefined ||
+            identifyProfile(active) !== profile ||
+            active.listen !== listen ||
+            active.name !== name ||
+            active.upstream !== `${upstream.hostname}:${upstream.port || 80}`
+          ) {
+            return yield* new NetworkControlError({
+              message: "Proxy readback did not match the requested profile.",
+            });
+          }
+          return describe(active);
+        }),
+      (_, exit) => (Exit.isSuccess(exit) ? Effect.void : remove),
     );
-    return yield* Effect.gen(function* () {
-      for (const toxic of profileToxics(profile)) {
-        yield* requireStatus(yield* request("POST", `${route}/toxics`, toxic), 200);
-      }
-      yield* requireStatus(yield* request("POST", route, { enabled: true }), 200);
-      const active = yield* read;
-      if (
-        active === undefined ||
-        identifyProfile(active) !== profile ||
-        active.listen !== listen ||
-        active.name !== name ||
-        active.upstream !== `${upstream.hostname}:${upstream.port || 80}`
-      ) {
-        return yield* new NetworkControlError({
-          message: "Proxy readback did not match the requested profile.",
-        });
-      }
-      return describe(active);
-    }).pipe(Effect.onError(() => request("DELETE", route).pipe(Effect.ignore)));
   });

@@ -1,4 +1,7 @@
-import { realpathSync } from "node:fs";
+import * as ConfigProvider from "effect/ConfigProvider";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as FileSystem from "effect/FileSystem";
+import * as Config from "effect/Config";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
@@ -46,14 +49,15 @@ const program = Effect.gen(function* () {
       message: "Only start accepts upstream, port, and profile options.",
     });
   }
-  const worktree = yield* Effect.try({
-    try: () => realpathSync(fileURLToPath(new URL("..", import.meta.url))),
-    catch: () => new NetworkControlError({ message: "Cannot resolve this worktree's root." }),
-  });
+  const fs = yield* FileSystem.FileSystem;
+  const worktree = yield* fs.realPath(fileURLToPath(new URL("..", import.meta.url)));
+  const api = yield* Config.String("AXM_REGISTRY_NETWORK_API").pipe(
+    Config.withDefault("http://127.0.0.1:8474"),
+  );
   const result = yield* controlNetwork({
     action,
     worktree,
-    api: process.env["AXM_REGISTRY_NETWORK_API"] ?? "http://127.0.0.1:8474",
+    api,
     ...(args.values.upstream === undefined ? {} : { upstream: args.values.upstream }),
     ...(args.values.port === undefined ? {} : { port: Number(args.values.port) }),
     ...(args.values.profile === undefined
@@ -67,7 +71,10 @@ const program = Effect.gen(function* () {
 
 NodeRuntime.runMain(
   program.pipe(
-    Effect.provide(FetchHttpClient.layer),
-    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error", cache: "no-store" }),
+    Effect.provideService(
+      ConfigProvider.ConfigProvider,
+      ConfigProvider.fromEnv({ preserveEmptyStrings: true }),
+    ),
+    Effect.provide([NodeFileSystem.layer, FetchHttpClient.layer]),
   ),
 );

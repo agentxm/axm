@@ -128,10 +128,20 @@ export const packCliPackage = (options: {
       yield* fs.makeDirectory(packageRoot);
       const readManifest = (file: string) =>
         fs.readFileString(file).pipe(Effect.flatMap(Schema.decodeUnknownEffect(manifestJson)));
-      const execute = (cwd: string, command: string, args: ReadonlyArray<string>) =>
+      const execute = (
+        cwd: string,
+        command: string,
+        args: ReadonlyArray<string>,
+        env?: ChildProcess.CommandOptions["env"],
+      ) =>
         Effect.gen(function* () {
           const code = yield* processes.exitCode(
-            ChildProcess.make(command, args, { cwd, stdout: "ignore", stderr: "inherit" }),
+            ChildProcess.make(command, args, {
+              cwd,
+              ...(env === undefined ? {} : { env, extendEnv: true }),
+              stdout: "ignore",
+              stderr: "inherit",
+            }),
           );
           if (code !== 0) {
             return yield* new CliPackageError({
@@ -141,25 +151,30 @@ export const packCliPackage = (options: {
         });
       const unpack = (tarball: string, destination: string) =>
         execute(staging, "tar", ["-xzf", tarball, "--strip-components=1", "-C", destination]);
-      const packWorkspace = (name: string, directory: string) =>
+      const packWorkspace = (
+        name: string,
+        directory: string,
+        env?: ChildProcess.CommandOptions["env"],
+      ) =>
         Effect.gen(function* () {
           const source = yield* readManifest(
             path.join(options.repository, directory, "package.json"),
           );
           const manifest = yield* Schema.decodeUnknownEffect(manifestFields)(source);
-          yield* execute(options.repository, "pnpm", [
-            "--filter",
-            name,
-            "pack",
-            "--pack-destination",
-            staging,
-          ]);
+          yield* execute(
+            options.repository,
+            "pnpm",
+            ["--filter", name, "pack", "--pack-destination", staging],
+            env,
+          );
           return path.join(
             staging,
             `${name.replace(/^@/u, "").replace(/\//gu, "-")}-${manifest.version}.tgz`,
           );
         });
-      const cliTarball = yield* packWorkspace("axm.sh", "apps/cli");
+      const cliTarball = yield* packWorkspace("axm.sh", "apps/cli", {
+        AXM_PACK_EMBEDDED_DEPENDENCIES: options.internalPackages.map(({ name }) => name).join(","),
+      });
       yield* unpack(cliTarball, packageRoot);
       const cli = yield* readManifest(path.join(packageRoot, "package.json"));
       // Pack sequentially: pnpm owns shared workspace metadata and each pack consumes built output.

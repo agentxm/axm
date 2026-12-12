@@ -58,9 +58,9 @@ describe("Settled reinstall skill acquisitions", () => {
             expect(deriveOperationOutcome(repeated.resolution)).toBe("no-op");
             expect(repeated.installedSkills).toEqual([]);
             const fs = yield* FileSystem.FileSystem;
-            yield* fs.writeFileString(
-              `${workspace.root}/.claude/skills/review/SKILL.md`,
-              "---\nname: review\ndescription: Damaged retained skill.\n---\nUnaccepted content.\n",
+            yield* fs.rename(
+              `${workspace.root}/agent_extensions/_local/project/vendor/review`,
+              `${workspace.root}/preserved-review`,
             );
             const before = workspace.snapshot();
             const candidate = yield* UpdateExtensions.prepare(request);

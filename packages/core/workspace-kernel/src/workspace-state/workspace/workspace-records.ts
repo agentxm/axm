@@ -25,7 +25,7 @@ import { observeInstallRoot, type InstallRootInventory } from "./install-root.js
 import type { WorkspaceReadModel } from "../observed/service.js";
 import { canonicalPathForAcceptedExtension } from "./canonical-observation.js";
 import { acceptedRowKey } from "./accepted-reachability.js";
-import { lockEntries } from "./entry-accessors.js";
+import { lockEntries, settingsEntries } from "./entry-accessors.js";
 import type { Warning } from "../observed/diagnostics.js";
 import { WorkspaceLocation, type WorkspaceLocationService } from "./location.js";
 import { LockfileReader, type LockfileReaderService } from "./lockfile-reader.js";
@@ -42,7 +42,7 @@ import {
   ConfiguredAgentOutcomesProvider,
   type WorkspaceReadViewReaders,
 } from "./configured-agent-outcomes-provider.js";
-import { readScopedModel } from "./state-cells.js";
+import { readModelFor } from "./state-cells.js";
 
 type Read<A> = Effect.Effect<A, WorkspaceStateReadFailure, FileSystem.FileSystem | Path.Path>;
 
@@ -63,10 +63,15 @@ export const makeWorkspaceRecords = (
 ): WorkspaceRecordsService => {
   // The canonical paths, installed roots and subject model describe the selected
   // workspace. Its native outcome provider is consulted independently on detailed demand.
-  const loadInputs = (selected?: DesiredStateEvaluation) =>
+  type Selection = {
+    readonly evaluation: DesiredStateEvaluation;
+    readonly unconfigured?: string | undefined;
+  };
+  const loadInputs = (selected?: Selection) =>
     Effect.gen(function* () {
       const path = yield* Path.Path;
-      const evaluation = selected ?? (yield* desiredState.evaluate());
+      const evaluation = selected?.evaluation ?? (yield* desiredState.evaluate());
+      const unconfigured = selected?.unconfigured;
       const graph = evaluation.graph;
       const layout = yield* Ref.get(location.layout);
       const accepted =
@@ -90,9 +95,17 @@ export const makeWorkspaceRecords = (
           locks: { lockfile: Effect.succeed(accepted) },
         })
       );
-      const model = yield* (
-        view?.model ?? readScopedModel(location, location.runtimeDir, Effect.succeed)
-      );
+      const model = yield* unconfigured === undefined
+        ? (view?.model ?? readModelFor(location, location.scope))
+        : readModelFor(location, location.scope, undefined, {
+            name: unconfigured,
+            // A terminal "src" can denote the content folder of the parent package.
+            excludedPackages: new Set(
+              installRoot.packages
+                .filter((entry) => entry.reached && path.basename(entry.path) !== "src")
+                .map((entry) => entry.path),
+            ),
+          });
       const settings = Option.getOrElse(yield* model.state.settings, createDefaultSettings);
       const configuredAgents = settings.agents ?? [];
       return { path, graph, expectedPaths, installRoot, model, configuredAgents };
@@ -101,12 +114,12 @@ export const makeWorkspaceRecords = (
   const observeInputs = makeWorkspaceObservation<
     Inputs,
     Effect.Error<ReturnType<typeof loadInputs>>,
-    WorkspaceLocationService
+    string | undefined
   >();
   const observeRows = makeWorkspaceObservation<
     ReadonlyArray<WorkspaceRecordRow>,
     SettingsReadError | LockfileReadError,
-    InstallableExtensionType
+    string
   >();
   const withScoped = <A>(
     use: (facts: {
@@ -116,13 +129,13 @@ export const makeWorkspaceRecords = (
         type: InstallableExtensionType,
       ) => Effect.Effect<ReadonlyArray<WorkspaceRecordRow>, SettingsReadError | LockfileReadError>;
     }) => Effect.Effect<A, SettingsReadError | LockfileReadError>,
-    selected?: DesiredStateEvaluation,
+    selected?: Selection,
   ): Read<A> =>
     Effect.gen(function* () {
       const { path, graph, expectedPaths, installRoot, model, configuredAgents } = yield* view ===
       undefined
         ? loadInputs(selected)
-        : observeInputs(location, loadInputs(selected));
+        : observeInputs(selected?.unconfigured, loadInputs(selected));
       const project = (type: InstallableExtensionType) => {
         const load = Effect.suspend(() =>
           projectWorkspaceRecords(model, type, {
@@ -136,7 +149,10 @@ export const makeWorkspaceRecords = (
         );
         return view === undefined
           ? load
-          : observeRows(type, load).pipe(Effect.map((rows) => structuredClone(rows)));
+          : observeRows(
+              selected?.unconfigured === undefined ? type : `${type}:${selected.unconfigured}`,
+              load,
+            ).pipe(Effect.map((rows) => structuredClone(rows)));
       };
       return yield* use({ configuredAgents, diagnostics: model.diagnostics, project });
     });
@@ -147,7 +163,7 @@ export const makeWorkspaceRecords = (
       ...(agents === undefined ? {} : { agents }),
     });
 
-  const rows = (type: InstallableExtensionType, selected?: DesiredStateEvaluation) =>
+  const rows = (type: InstallableExtensionType, selected?: Selection) =>
     withScoped(({ project }) => project(type), selected);
   const installation: WorkspaceRecordsService["installation"] = (type, name) =>
     Effect.gen(function* () {
@@ -172,9 +188,15 @@ export const makeWorkspaceRecords = (
             return { name, installed: true, paths: [path.relative(location.baseDir, root)] };
         }
       }
-      // A different physical route, a native-only entry or an unreadable directory
-      // requires the inventory's scanner diagnostics and attribution.
-      return (yield* rows(type, evaluation)).find((row) => row.name === name);
+      // Reached packages cannot supply an unmanaged occurrence. A native
+      // entry contributes its own observed name, independently of ownership.
+      const unconfigured =
+        node === undefined &&
+        settingsEntries[type].entry(evaluation.inputs.settings, name)._tag === "None";
+      return (yield* rows(type, {
+        evaluation,
+        unconfigured: unconfigured ? name : undefined,
+      })).find((row) => row.name === name);
     });
 
   return {

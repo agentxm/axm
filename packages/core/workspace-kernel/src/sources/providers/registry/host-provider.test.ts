@@ -18,13 +18,6 @@ import { WorkspaceFileWriteLocksLive } from "../../../settlement/live.js";
 import { WorkspaceStateTest } from "../../../workspace-state/testing.js";
 import { CurrentOperationUnit } from "../../../operations/index.js";
 import { prepareWorkspaceRead } from "../../../workspace-state/index.js";
-import { makePlanningPackageReader } from "./prepared-package.js";
-import {
-  readPackageForPlanning,
-  SourceHostProviders,
-  type SourceHostProvidersService,
-} from "../../service.js";
-import { SourceHostProvidersTest } from "../../testing.js";
 import { RegistryContentAccess } from "./content-access.js";
 import { RegistryClientFactoryTest, OfflineHttpClient } from "@agentxm/registry-client/testing";
 import type * as Path from "effect/Path";
@@ -176,7 +169,8 @@ describe("Registry archive integrity", () => {
             ),
           ),
         );
-        const original = skillRef(skillArchive());
+        const archive = skillArchive();
+        const original = skillRef(archive);
         if (original.refType !== "registry")
           throw new Error("Fixture requires pinned Registry content");
         let generation = 0;
@@ -184,66 +178,37 @@ describe("Registry archive integrity", () => {
         let downloads = 0;
         let validations = 0;
         const folders: string[] = [];
-        const client = packageClient(notImplemented);
-        const transport = yield* RegistryClientFactory;
-        const factory = RegistryClientFactory.of({
-          ...transport,
-          forEndpoint: () =>
-            Effect.succeed({
-              ...client,
-              validateExtensionAccessBatch: (items) =>
-                Effect.sync(() => {
-                  expect(items).toHaveLength(1);
-                  validations++;
-                  return [
-                    denied
-                      ? Result.fail(
-                          new RegistryOperationFailed({
-                            category: "forbidden",
-                            detail: "Withdrawn",
-                          }),
-                        )
-                      : Result.succeed(undefined),
-                  ];
-                }),
+        const refused = new RegistryOperationFailed({ category: "forbidden", detail: "Withdrawn" });
+        const provider = createLocalRegistrySourceHostProvider({
+          ...packageClient(() =>
+            Effect.gen(function* () {
+              if (denied) return yield* refused;
+              downloads++;
+              return { archive };
             }),
+          ),
+          validateExtensionAccessBatch: (items) =>
+            Effect.sync(() => {
+              expect(items).toHaveLength(1);
+              validations++;
+              return [denied ? Result.fail(refused) : Result.succeed(undefined)];
+            }),
+        });
+        const factory = RegistryClientFactory.of({
+          ...(yield* RegistryClientFactory),
           authorityContext: () =>
             Effect.sync(() => new RegistryAuthorityContext({ id: "reader", generation })),
         });
-        const fetch: SourceHostProvidersService["fetch"] = (ref) =>
-          Effect.gen(function* () {
-            if (denied)
-              return yield* new RegistryOperationFailed({
-                category: "forbidden",
-                detail: "Withdrawn",
-              });
-            const directory = yield* fs.makeTempDirectoryScoped();
-            yield* fs.writeFileString(
-              nodePath.join(directory, "selection.txt"),
-              ref.name + "/" + generation,
-            );
-            folders.push(directory);
-            downloads++;
-            return { directory };
-          }).pipe(
-            Effect.mapError((cause) =>
-              cause instanceof RegistryOperationFailed
-                ? cause
-                : new RegistryOperationFailed({
-                    category: "internal",
-                    detail: "Fixture staging failed",
-                    cause,
-                  }),
-            ),
+        const read = (ref: ExtensionRef = original) =>
+          provider.fetch(testSource, ref).pipe(
+            Effect.provideService(FileSystem.FileSystem, fs),
+            Effect.map(({ directory }) => {
+              folders.push(directory);
+              return directory;
+            }),
           );
-        const source = SourceHostProvidersTest({
-          fetch,
-          inspectRegistry: makePlanningPackageReader(factory, fetch),
-        });
         yield* Effect.scoped(
           Effect.gen(function* () {
-            const providers = yield* SourceHostProviders;
-            const read = (ref: ExtensionRef = original) => readPackageForPlanning(providers, ref);
             const external = prepareWorkspaceRead("live-source", read());
             yield* prepareWorkspaceRead(
               "observations",
@@ -253,8 +218,8 @@ describe("Registry archive integrity", () => {
                   { concurrency: 2 },
                 );
                 expect(next).toBe(first);
-                expect(yield* fs.readFileString(nodePath.join(first, "selection.txt"))).toBe(
-                  original.name + "/0",
+                expect(yield* fs.readFileString(nodePath.join(first, "src/SKILL.md"))).toContain(
+                  "# Review",
                 );
                 expect([downloads, validations]).toEqual([1, 0]);
                 expect(yield* external).toBe(first);
@@ -264,40 +229,50 @@ describe("Registry archive integrity", () => {
                 expect([downloads, validations]).toEqual([1, 2]);
                 denied = false;
                 generation++;
-                expect(yield* external).not.toBe(first);
+                const current = yield* external;
+                expect(current).not.toBe(first);
                 expect([downloads, validations]).toEqual([2, 2]);
                 expect(yield* read({ ...original, publisherBindingId: "hbnd_rotated" })).not.toBe(
-                  first,
+                  current,
                 );
-                expect(yield* read({ ...original, integrity: Option.none() })).not.toBe(first);
-                expect(
-                  yield* read().pipe(
+                expect(yield* read({ ...original, integrity: Option.none() })).not.toBe(current);
+                const admitted = (body: Uint8Array) =>
+                  read().pipe(
                     Effect.provideService(RegistryContentAccess, {
-                      read: () => Effect.die("Fixture provider fetches through its physical read"),
+                      read: () =>
+                        denied ? Effect.fail(refused) : Effect.succeed({ archive: body }),
                     }),
-                  ),
-                ).not.toBe(first);
-                expect(downloads).toBe(5);
+                  );
+                denied = true;
+                expect(yield* Effect.flip(admitted(archive))).toBe(refused);
+                denied = false;
+                expect(yield* Effect.flip(admitted(new Uint8Array([0])))).toMatchObject({
+                  detail: "Integrity mismatch for skill:my-skill@1.0.0",
+                });
+                expect(downloads).toBe(4);
               }),
             );
             expect(yield* fs.exists(folders[0] ?? "")).toBe(true);
             yield* prepareWorkspaceRead("observations", read());
-            expect(downloads).toBe(6);
+            expect(downloads).toBe(5);
             const visible = (unitId: string) =>
               Effect.scoped(read().pipe(Effect.provideService(CurrentOperationUnit, { unitId })));
             yield* prepareWorkspaceRead(
               "observations",
               Effect.gen(function* () {
                 const offered = yield* visible("collect");
-                const distinct = yield* visible("second progress receiver");
-                expect(distinct).not.toBe(offered);
-                expect(yield* fs.exists(distinct)).toBe(false);
+                expect(yield* visible("second progress receiver")).toBe(offered);
                 expect(yield* external).toBe(offered);
                 expect(yield* fs.exists(offered)).toBe(true);
-                expect([downloads, validations]).toEqual([8, 3]);
+                expect([downloads, validations]).toEqual([6, 3]);
               }),
             );
-          }).pipe(Effect.provide(Layer.merge(state, source))),
+          }).pipe(
+            Effect.provideService(RegistryClientFactory, factory),
+            Effect.provide(
+              Layer.mergeAll(state, makeTestAxmSkillGate(), RegistryResolutionPolicyTest),
+            ),
+          ),
         );
         for (const directory of folders) expect(yield* fs.exists(directory)).toBe(false);
       }).pipe(

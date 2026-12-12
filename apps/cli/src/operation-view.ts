@@ -811,8 +811,7 @@ const planRow = (
   );
 
 /**
- * The groups a ledger folds because they repeat one outcome: the units that
- * were already current and the ones the selection left out. Verbose level
+ * The ledger folds unchanged units and those left out of the selection. Verbose level
  * lists them instead, which is what the fold's hint names.
  */
 const FOLD_HINT = VERBOSE_LIST_HINT;
@@ -863,8 +862,7 @@ const untriedFold = (presentation: OperationPresentation, untried: number): Fold
 });
 
 /**
- * Each group folds into a line of its own, so neither the already-current nor
- * the not-selected count is lost.
+ * Each group folds into its own line to keep both counts visible.
  */
 const foldedLedger = (
   columns: ReadonlyArray<LedgerColumn>,
@@ -1599,9 +1597,16 @@ export const planDoc = (
   if (steps.length === 0) return [];
   const presentation = presentationOf(plan);
   const risks = plan.riskConditions ?? [];
-  const gated = risks.some((risk) => risk.level === "confirmable");
-  const { detailed } = ledgerViewPolicy(options.verbosity);
-  if (options.mode === "apply" && !gated && !detailed) return [];
+  // Both kinds can open the same approval prompt. Show the full candidate
+  // before the question, even with quiet output.
+  const gated = risks.some(
+    (risk) =>
+      risk.level === "confirmable" ||
+      (risk.level === "override-required" && risk.policy === "accept-execution-changes"),
+  );
+  const detailed =
+    (options.mode === "apply" && gated) || ledgerViewPolicy(options.verbosity).detailed;
+  if (options.mode === "apply" && !detailed) return [];
   const plannedChanges = steps.filter((step) => step.artifact?.change !== "unchanged");
   const changing = plannedChanges.filter((step) => step.readiness !== "error");
   const unchanged = steps.filter((step) => step.artifact?.change === "unchanged").length;

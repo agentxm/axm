@@ -155,7 +155,7 @@ your input:
 ```bash
 axm sync                             # Realize extensions declared by axm.json
 axm install @acme/skills/code-review # Install a single extension
-axm update                           # Pull latest versions
+axm update                           # Advance within configured constraints
 axm list                             # Inventory extensions across all types
 axm list --outdated                  # Show extensions with available updates
 axm list --deprecated                # Show deprecated installed extensions

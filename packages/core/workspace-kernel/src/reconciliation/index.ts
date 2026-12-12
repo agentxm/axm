@@ -3,7 +3,8 @@
 export {
   buildAuthoredExtensionStep,
   buildInstallOperation,
-  buildSettledInstallStep,
+  planIndividualInstall,
+  buildUnchangedUpdateStep,
   buildUninstallOperation,
   classifyInstallChange,
   forecastInstallChange,
@@ -44,12 +45,9 @@ export {
 export { projectionExposureRefs } from "./projection-exposure.js";
 export { buildPackMemberStep, type PackMemberRef } from "./extensions/pack-member-step.js";
 export {
-  observeSettledInstalls,
-  settledInstallFor,
-  settledInstallsStillCurrent,
-  type SettledInstall,
-  type SettledInstalls,
-} from "./extensions/settled-installs.js";
+  unchangedResolution,
+  type UnchangedResolution,
+} from "./extensions/unchanged-resolution.js";
 export {
   registrySourceArtifact,
   registrySourcePath,

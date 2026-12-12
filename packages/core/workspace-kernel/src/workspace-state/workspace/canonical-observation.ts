@@ -4,6 +4,7 @@ import {
 } from "./extension-manifest.js";
 import { makeWorkspaceObservation, observationInputIdentity } from "../../operations/index.js";
 import type { HttpArtifactSnapshot } from "@agentxm/extension-model/unstable/sources/http-artifact";
+import { isNotFound } from "@agentxm/host-primitives";
 import { isHttpLockEntry } from "./lock-entry.js";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -641,6 +642,15 @@ export const judgeCanonicalBeforeContent = (
 
 type CanonicalPreContentJudgement = ReturnType<typeof judgeCanonicalBeforeContent>;
 
+/** A dangling link or failed probe cannot authorize an absent-package restore. */
+export const acquiredRootStatus = (root: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const entry = yield* Effect.result(fs.lstat(root));
+    if (Result.isFailure(entry)) return isNotFound(entry.failure) ? "missing" : "corrupt";
+    return entry.success.type === "Directory" ? "directory" : "corrupt";
+  });
+
 /**
  * Observe a canonical extension's content against its desired and accepted
  * state, also handing the caller the manifest text the observation read. The
@@ -678,8 +688,11 @@ const observeCanonicalContent = ({
     const { root, desired } = judged;
     const workspaceAuthored = desired.identity.authority === "workspace";
     const bundled = desired.identity.authority === "bundled";
-    const exists = yield* fs.exists(root).pipe(Effect.orElseSucceed(() => false));
-    if (!exists) {
+    if (accepted !== undefined && !workspaceAuthored && !bundled) {
+      const status = yield* acquiredRootStatus(root);
+      if (status !== "directory")
+        return uncaptured({ type: desired.type, name: desired.name, status, path: root });
+    } else if (!(yield* fs.exists(root).pipe(Effect.orElseSucceed(() => false)))) {
       return uncaptured({ type: desired.type, name: desired.name, status: "missing", path: root });
     }
 

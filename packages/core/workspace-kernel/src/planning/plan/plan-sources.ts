@@ -10,7 +10,8 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import { sourceRefContentKey } from "../../acquisition/index.js";
+import { NetworkDisabled } from "@agentxm/host-primitives";
+import { AcquiredContent, sourceRefContentKey } from "../../acquisition/index.js";
 import { StepFailure } from "../../operations/index.js";
 import {
   RegistryContentAccess,
@@ -131,9 +132,11 @@ export const makePlanSources: Effect.Effect<
                           detail: "Registry admission results do not match the submitted batch.",
                         }),
                       );
-                    else if (Result.isFailure(result))
+                    else if (Result.isFailure(result)) {
+                      // Ordered projection readers encounter the original refusal at its own item.
                       failures.set(key, resolutionFailureToStepFailure(result.failure));
-                    else nextReaders.set(key, content.read);
+                      nextReaders.set(key, () => Effect.fail(result.failure));
+                    } else nextReaders.set(key, content.read);
                   }
                   // Keep callback failures distinct from admission failures; each Registry scope closes on exit.
                   return yield* Effect.exit(run(index + 1, nextReaders, callback));
@@ -141,12 +144,13 @@ export const makePlanSources: Effect.Effect<
             ),
           );
           if (Result.isFailure(admitted)) {
-            for (const { ref } of group)
-              failures.set(
-                sourceRefContentKey(ref),
-                resolutionFailureToStepFailure(admitted.failure),
-              );
-            return yield* run(index + 1, readers, callback);
+            const nextReaders = new Map(readers);
+            for (const { ref } of group) {
+              const key = sourceRefContentKey(ref);
+              failures.set(key, resolutionFailureToStepFailure(admitted.failure));
+              nextReaders.set(key, () => Effect.fail(admitted.failure));
+            }
+            return yield* run(index + 1, nextReaders, callback);
           }
           return yield* Exit.isFailure(admitted.success)
             ? Effect.failCause(admitted.success.cause)
@@ -156,3 +160,34 @@ export const makePlanSources: Effect.Effect<
     });
   return { acquire: sources.acquireForTransition, withAccess } satisfies PlanSourcesService;
 });
+
+/** Admit a known series of exact reads at one HTTP Registry together. The reader
+ * still decides the order and stops at the first failure. */
+export const withRegistryPackageReads = <A, E, R>(
+  refs: ReadonlyArray<ExtensionRef>,
+  prepare: Effect.Effect<A, E, R>,
+) =>
+  Effect.gen(function* () {
+    const first = refs[0];
+    if (
+      refs.length < 2 ||
+      first?.refType !== "registry" ||
+      first.source.location.transport !== "http" ||
+      !refs.every(
+        (ref): ref is Extract<ExtensionRef, { refType: "registry" }> =>
+          ref.refType === "registry" &&
+          ref.source.location.href === first.source.location.href &&
+          ref.source.name === first.source.name &&
+          Option.isSome(ref.integrity),
+      ) ||
+      (yield* NetworkDisabled) ||
+      Option.isSome(yield* Effect.serviceOption(AcquiredContent)) ||
+      Option.isSome(yield* Effect.serviceOption(RegistryContentAccess))
+    )
+      return yield* prepare;
+    const sources = yield* Effect.serviceOption(PlanSources);
+    if (Option.isNone(sources)) return yield* prepare;
+    return yield* sources.value
+      .withAccess(refs, () => prepare)
+      .pipe(Effect.withSpan("Registry.acquirePlanningPackage"));
+  });

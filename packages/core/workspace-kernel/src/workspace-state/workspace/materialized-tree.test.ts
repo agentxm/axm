@@ -10,6 +10,7 @@ import * as Layer from "effect/Layer";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import {
+  verifyPackageRemoval,
   computeMaterializedTreeDigests,
   computeMaterializedTreeIntegrity,
   computeMaterializedTreeIntegrityReading,
@@ -17,6 +18,31 @@ import {
 import { computePackageContentHash } from "./package-hash.js";
 
 const layer = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
+
+it.effect("checks copied file modes at preview and actual directory modes at publication", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const installed = yield* fs.makeTempDirectoryScoped();
+    const incoming = yield* fs.makeTempDirectoryScoped();
+    for (const root of [installed, incoming]) {
+      yield* fs.writeFileString(path.join(root, "notes"), "same");
+      yield* fs.chmod(path.join(root, "notes"), 0o600);
+    }
+    yield* fs.chmod(installed, 0o700);
+    yield* fs.chmod(incoming, 0o755);
+    const accepted = { treeIntegrity: yield* computeMaterializedTreeIntegrity(installed) };
+    yield* verifyPackageRemoval(installed, accepted, { source: incoming });
+    const widened = { category: "conflict", reason: expect.stringContaining("widen permissions") };
+    expect(
+      yield* Effect.flip(verifyPackageRemoval(installed, accepted, { staged: incoming })),
+    ).toMatchObject(widened);
+    yield* fs.chmod(path.join(incoming, "notes"), 0o644);
+    expect(
+      yield* Effect.flip(verifyPackageRemoval(installed, accepted, { source: incoming })),
+    ).toMatchObject(widened);
+  }).pipe(Effect.provide(layer)),
+);
 
 describe("computeMaterializedTreeIntegrity", () => {
   it.effect("retains the persisted digest for a mixed package tree", () =>

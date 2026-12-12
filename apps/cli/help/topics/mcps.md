@@ -42,9 +42,10 @@ manifest is required. For duplicate names in a repository, select
 `--mcp-server plugins/review#context` with the exact package path.
 
 AXM retains the complete package unchanged and activates only selected
-connections. Several aliases share the accepted package snapshot; updating one
-advances the shared source and reconciles its connections. Reinstall restores
-the accepted snapshot. Removing the last connection releases its package.
+connections. When an update advances a shared package, AXM reconciles all
+its connections. A missing file in that package affects every alias. See
+`axm help workspace-state` for recovery. Removing the last connection releases
+its package.
 
 Supported portable connections declare `streamable-http` or `sse` explicitly.
 AXM preserves that transport and literal URL/header values, and reports a host

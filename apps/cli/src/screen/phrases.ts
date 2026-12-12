@@ -29,7 +29,7 @@ export const unitState = (state: UnitState): string => {
     case "committed":
       return "changed";
     case "unchanged":
-      return "already current";
+      return "unchanged";
     case "failed":
       return "failed";
     case "rolled-back":
@@ -293,7 +293,7 @@ export const plannedArtifactChange = (value: ArtifactChange): string => {
     case "updated":
       return "update";
     case "unchanged":
-      return "already current";
+      return "unchanged";
     case "removed":
       return "remove";
     default:
@@ -308,7 +308,7 @@ export const artifactChange = (value: ArtifactChange): string => {
     case "updated":
       return "updated";
     case "unchanged":
-      return "already current";
+      return "unchanged";
     case "removed":
       return "removed";
     default:
@@ -383,17 +383,17 @@ export const subjectHeader = (presentation: OperationPresentation): string =>
 export const scopePhrase = (scope: "project" | "user", project?: string): string =>
   scope === "user" ? "for this user" : project === undefined ? "in this project" : `in ${project}`;
 
-/**
- * What a plan ledger's verdict states: the change it would make. Units that
- * are already current are not part of the claim; they are part of its aside.
- */
+const unchangedVerdict = (presentation: OperationPresentation): string =>
+  presentation.verb.unchanged ?? "Already up to date";
+
+/** The headline counts proposed changes. Unchanged units belong in its aside. */
 export const planVerdict = (
   presentation: OperationPresentation,
   mode: "preview" | "apply",
   changing: number,
 ): string =>
   changing === 0
-    ? "Already up to date"
+    ? unchangedVerdict(presentation)
     : `${mode === "preview" ? "Would" : "Ready to"} ${presentation.verb.imperative} ${subjectCount(presentation, changing)}`;
 
 export const outcomeHeadline = (
@@ -412,7 +412,9 @@ export const outcomeHeadline = (
     case "no-op":
       return {
         claim:
-          counts.total === 0 ? `Nothing to ${presentation.verb.imperative}` : "Already up to date",
+          counts.total === 0
+            ? `Nothing to ${presentation.verb.imperative}`
+            : unchangedVerdict(presentation),
       };
     case "partial":
       return { claim: `Partially ${presentation.verb.past.toLowerCase()}` };

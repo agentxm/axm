@@ -5,7 +5,6 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import * as Scope from "effect/Scope";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import { fromFileLocation } from "@agentxm/host-primitives";
@@ -35,7 +34,7 @@ import {
   type Plan,
   type PlanRiskCondition,
 } from "../../operations/index.js";
-import { readPackageForPlanning, SourceHostProviders } from "../../sources/index.js";
+import { SourceHostProviders } from "../../sources/index.js";
 import {
   ConfiguredAgentOutcomesProvider,
   DesiredStateReader,
@@ -140,11 +139,6 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
     if (step.readiness === "error") continue;
     yield* Effect.scoped(
       Effect.gen(function* () {
-        // Local names of one exact, warning-free Registry MCP package reviewed outside
-        // an operation unit read the same verified content: the fetched tree lives
-        // until this step's refs are reviewed. Each name makes its own reuse decision.
-        const stepScope = yield* Scope.Scope;
-        const fetchedDirectories = new Map<string, string>();
         const reviewedRefs = new Set<string>();
         for (const ref of step.exposureRefs ?? []) {
           if (ref.refType === "workspace" || (ref.type !== "hook" && ref.type !== "mcp-server"))
@@ -178,12 +172,6 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
             ),
           ].sort();
           if (targets.length === 0) continue;
-          const sharedContent =
-            ref.type === "mcp-server" &&
-            ref.refType === "registry" &&
-            Option.isSome(ref.integrity) &&
-            (ref.lifecycleWarnings ?? []).length === 0 &&
-            outsideOperationUnit;
           const change = yield* Effect.scoped(
             Effect.gen(function* () {
               const prior = yield* lock.acceptedEntry(ref.type, name);
@@ -261,23 +249,7 @@ const reviewExposure = Effect.fnUntraced(function* (plan: Plan<unknown, unknown>
                     category: "internal",
                     detail: "Executable source content is unavailable for review.",
                   });
-                const fetch = readPackageForPlanning(sources.value, ref);
-                if (sources.value.inspectRegistry !== undefined || !sharedContent)
-                  return {
-                    root: yield* fetch,
-                    reused: Option.none<TreeIntegrity>(),
-                    canonicalDiverged,
-                  };
-                const key = yield* observeSourceRefContentKey(ref);
-                const existing = fetchedDirectories.get(key);
-                if (existing !== undefined)
-                  return {
-                    root: existing,
-                    reused: Option.none<TreeIntegrity>(),
-                    canonicalDiverged,
-                  };
-                const root = yield* fetch.pipe(Scope.provide(stepScope));
-                fetchedDirectories.set(key, root);
+                const root = (yield* sources.value.fetch(ref)).directory;
                 return { root, reused: Option.none<TreeIntegrity>(), canonicalDiverged };
               });
               const sourceRoot = source.root;

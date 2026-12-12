@@ -116,7 +116,13 @@ export const validateWorkspaceReadRoot = Effect.fnUntraced(function* (
 // Per-scope wiring
 // ---------------------------------------------------------------------------
 
+export interface UnconfiguredSubject {
+  readonly name: string;
+  readonly excludedPackages: ReadonlySet<string>;
+}
+
 interface BuildScopeDeps {
+  readonly unconfigured?: UnconfiguredSubject | undefined;
   readonly loaders?: ScopedStateLoaders;
   readonly nativeDirectoryInputs: NativeDirectoryInputs;
   readonly scope: Scope;
@@ -232,12 +238,14 @@ const buildScope = Effect.fn("workspace.read-model.build-scope")(function* (deps
           workspaceRoot,
           diagnostics,
           layout: layoutResult.success,
+          excludedPackages: deps.unconfigured?.excludedPackages,
         }),
   );
   const agentDirScanner = (type: "skill" | "subagent") =>
     captureScan(
       makeAgentDirScanner({
         type,
+        subjectName: deps.unconfigured?.name,
         nativeDirectoryInputs: deps.nativeDirectoryInputs,
         fs: scannerFs,
         path,
@@ -453,6 +461,7 @@ const buildScope = Effect.fn("workspace.read-model.build-scope")(function* (deps
 export const makeWorkspaceReadModel = Effect.fn("workspace.read-model.make")(function* (
   scope: Scope,
   loaders?: ScopedStateLoaders,
+  unconfigured?: UnconfiguredSubject,
 ): Effect.fn.Return<
   WorkspaceReadModel,
   WorkspaceRootEscape,
@@ -491,6 +500,7 @@ export const makeWorkspaceReadModel = Effect.fn("workspace.read-model.make")(fun
   );
 
   return yield* buildScope({
+    unconfigured,
     ...(loaders === undefined ? {} : { loaders }),
     nativeDirectoryInputs: config.nativeDirectoryInputs,
     scope,

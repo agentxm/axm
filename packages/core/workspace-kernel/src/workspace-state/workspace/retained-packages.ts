@@ -170,12 +170,44 @@ const portableAddress = (address: string): Result.Result<string, SourceAddressIn
   return Result.succeed(segments.join("/"));
 };
 
+/** Index complete path segments. Only overlapping boundaries need an ordered
+ * search: the diagnostic names the earliest conflicting contributor. */
+export const packageBoundaries = (
+  separator: string,
+  same: (left: PackageAddressClaim, right: PackageAddressClaim) => boolean,
+) => {
+  const roots = new Map<string, PackageAddressClaim>();
+  const parents = new Set<string>();
+  const add = (claim: PackageAddressClaim, path: string) => {
+    const root = path.endsWith(separator) ? path : path + separator;
+    const existing = roots.get(root);
+    if (existing !== undefined && same(existing, claim)) return undefined;
+    let overlap = existing !== undefined || parents.has(root);
+    for (let i = root.indexOf(separator); i < root.length - 1; i = root.indexOf(separator, i + 1)) {
+      const parent = root.slice(0, i + 1);
+      if (roots.has(parent)) overlap = true;
+      parents.add(parent);
+    }
+    if (overlap) {
+      for (const [other, prior] of roots) {
+        if ((root.startsWith(other) || other.startsWith(root)) && !same(prior, claim)) return prior;
+      }
+    }
+    roots.set(root, claim);
+    return undefined;
+  };
+  return { add, claims: () => [...roots.values()] };
+};
+
 /** Refuse aliases and overlapping payload boundaries before a candidate mutates content. */
 export const validatePackageAddressClaims = (
   claims: ReadonlyArray<PackageAddressClaim>,
   root = "",
-): Result.Result<void, SourceAddressInvalid> => {
-  const seen: Array<PackageAddressClaim & { readonly folded: string }> = [];
+): Result.Result<ReadonlyArray<PackageAddressClaim>, SourceAddressInvalid> => {
+  const boundaries = packageBoundaries(
+    "/",
+    (a, b) => a.packageKey === b.packageKey && a.address === b.address,
+  );
   for (const claim of claims) {
     if (new TextEncoder().encode(`${root}/${claim.address}`).length > 4095)
       return Result.fail(
@@ -186,20 +218,13 @@ export const validatePackageAddressClaims = (
       );
     const folded = portableAddress(claim.address);
     if (Result.isFailure(folded)) return Result.fail(folded.failure);
-    for (const prior of seen) {
-      if (prior.packageKey === claim.packageKey && prior.address === claim.address) continue;
-      if (
-        prior.folded === folded.success ||
-        prior.folded.startsWith(`${folded.success}/`) ||
-        folded.success.startsWith(`${prior.folded}/`)
-      )
-        return Result.fail(
-          new SourceAddressInvalid({
-            detail: `Retained package source addresses overlap: ${prior.packageKey} at ${prior.address} and ${claim.packageKey} at ${claim.address}; select distinct complete package boundaries`,
-          }),
-        );
-    }
-    seen.push({ ...claim, folded: folded.success });
+    const prior = boundaries.add(claim, folded.success);
+    if (prior !== undefined)
+      return Result.fail(
+        new SourceAddressInvalid({
+          detail: `Retained package source addresses overlap: ${prior.packageKey} at ${prior.address} and ${claim.packageKey} at ${claim.address}; select distinct complete package boundaries`,
+        }),
+      );
   }
-  return Result.succeed(undefined);
+  return Result.succeed(boundaries.claims());
 };

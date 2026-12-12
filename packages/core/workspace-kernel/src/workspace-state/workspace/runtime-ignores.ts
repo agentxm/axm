@@ -7,6 +7,10 @@ import { readFileStringIfPresent, writeFileAtomic } from "@agentxm/host-primitiv
 import { protectWorkspacePath, recordFilePublication } from "../../settlement/index.js";
 import { RuntimeIgnoreWriteError } from "./errors.js";
 
+/**
+ * Add missing runtime exclusions to the workspace .gitignore. Report read, protection or
+ * publication failures.
+ */
 export const ensureWorkspaceTransientIgnores = (workspaceRoot: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

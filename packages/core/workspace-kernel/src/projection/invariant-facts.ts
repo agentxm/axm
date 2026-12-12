@@ -166,6 +166,7 @@ const observationStatus = (observation: ProjectionUnitObservation): ProjectionOb
   return "stale";
 };
 
+/** Interpret one projection unit in the requested scope for invariant checking. */
 export const makeProjectionInvariantFact = (
   unit: ProjectionUnitObservation,
   scope: WorkspaceScope,

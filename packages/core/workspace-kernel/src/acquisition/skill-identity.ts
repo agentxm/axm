@@ -7,6 +7,10 @@ import type { SkillExtensionRef } from "@agentxm/extension-model/unstable/extens
 import { readSkillDirectoryName } from "../workspace-state/index.js";
 import { acquiredFilesForRef } from "./acquired-content.js";
 
+/**
+ * Read the skill's native directory name from selected content. Unacquired Registry content
+ * yields None.
+ */
 export const skillDirectoryNameForRef = (ref: SkillExtensionRef) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;

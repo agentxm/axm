@@ -182,6 +182,7 @@ export const instructionStateIsCurrent = (snapshot: InstructionProjectionSnapsho
 /** The typed failure a readiness preflight can surface. */
 export type InstructionReadinessFailure = InstructionMaintenanceFailure;
 
+/** Render the reason an instruction surface is unready for reconciliation. */
 export const instructionReadinessDetail = (failure: InstructionReadinessFailure): string =>
   failure._tag === "InstructionMaintenanceFailed"
     ? failure.detail

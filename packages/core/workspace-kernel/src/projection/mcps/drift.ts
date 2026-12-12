@@ -26,6 +26,10 @@ const normalizeForCompare = (value: unknown): unknown => {
 
 const normalize = (value: unknown): string => JSON.stringify(normalizeForCompare(value));
 
+/**
+ * Compare the projected and observed native MCP entries and report drift, including a missing
+ * entry.
+ */
 export const diffAgentEntry = (
   expected: ExpectedAgentEntry,
   actual: Readonly<Record<string, unknown>> | undefined,

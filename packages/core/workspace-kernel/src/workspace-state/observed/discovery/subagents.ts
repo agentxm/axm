@@ -84,6 +84,10 @@ const detectedFiles = (
 const scanFailed = (agent: AgentDescriptor) => (error: unknown) =>
   new SubagentScanFailed({ agentName: agent.name, cause: error });
 
+/**
+ * Discover each agent's subagent files for a project. Report inaccessible scans as
+ * SubagentScanFailed.
+ */
 export const scanAllSubagentFiles = (projectDir: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

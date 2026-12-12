@@ -24,6 +24,10 @@ const VariableSchema = Schema.Struct({
   isSecret: McpRegistryInputSchema.fields.isSecret,
   placeholder: McpRegistryInputSchema.fields.placeholder,
 });
+/**
+ * Decode declared variables, returning an empty record for omission and undefined for a
+ * malformed declaration.
+ */
 export const mcpInputVariables = (
   input: McpRegistryInput,
 ): Readonly<Record<string, typeof VariableSchema.Type>> | undefined => {
@@ -142,6 +146,10 @@ export const substituteMcpVariables = (
   return first === undefined ? "" : normalizeMcpValue({ template: [first, ...segments.slice(1)] });
 };
 
+/**
+ * Bind inputs for one selected distribution, collecting invalid bindings and unverifiable values
+ * alongside the resolved arguments.
+ */
 export const resolveMcpInputs = (
   candidate: McpDistributionCandidate,
   bindings: ReadonlyArray<McpBinding>,

@@ -84,6 +84,10 @@ export const captureNativeArtifactLocations = (args: {
     return { readers, locationSet };
   });
 
+/**
+ * Derive the observed locations and reader availability for a native artifact in the selected
+ * scope.
+ */
 export const nativeArtifactLocationOutcomes = (args: {
   readonly workspaceRoot: string;
   readonly scope: WorkspaceScope;

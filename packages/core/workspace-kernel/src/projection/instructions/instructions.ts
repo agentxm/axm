@@ -269,6 +269,7 @@ const gitignoreGeneration = (
   file: string,
 ): Effect.Effect<ProjectionDigest> => projectionGeneration([GITIGNORE_UNIT, ...patterns], file);
 
+/** Apply instruction filename and ignore-policy defaults to the selected settings. */
 export const resolveInstructionsConfig = (
   config: InstructionsConfig | undefined,
 ): ResolvedInstructionsConfig => ({
@@ -336,6 +337,10 @@ const resolveInstructionTargetShape = (args: {
   };
 };
 
+/**
+ * Select the primary instruction target and write mechanism or return a skip reason for
+ * unsupported conventions.
+ */
 export const resolveInstructionTarget = (args: {
   readonly instructions: AgentInstructionsDescriptor | undefined;
   readonly sourceFileName: string;
@@ -714,6 +719,10 @@ const discoverInstructionTree = (
   });
 };
 
+/**
+ * Probe symlink support at the workspace root, returning false when the filesystem refuses the
+ * probe.
+ */
 export const probeSymlinkSupport = (workspaceRoot: string) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -2089,6 +2098,10 @@ export const instructionProjectionRemovalEffects = (
     plannedInstructionChanges(snapshot, "remove").flatMap(instructionChangeEffect(snapshot)),
   );
 
+/**
+ * Describe native locations affected by reconciling or removing an observed instruction
+ * projection.
+ */
 export const instructionProjectionNativeLocations = (
   snapshot: InstructionProjectionSnapshot,
   mode: "reconcile" | "remove",
@@ -3067,6 +3080,10 @@ const observedCompleteGitignoreRegion = (
   );
 };
 
+/**
+ * Withdraw the managed instruction ignore entries, honoring dry runs. Native read and write
+ * failures propagate.
+ */
 export const removeInstructionsGitignore = (args: {
   readonly workspaceRoot: string;
   readonly rows: InstructionProjectionRows;

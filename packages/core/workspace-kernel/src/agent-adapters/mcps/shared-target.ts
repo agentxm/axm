@@ -226,6 +226,10 @@ export const resolveSharedMcpContainer = (args: {
   };
 };
 
+/**
+ * Negotiate one shared MCP writer for all readers. Empty or incompatible groups return a
+ * conflict describing the failed axis.
+ */
 export const resolveSharedMcpTarget = (args: {
   readonly members: ReadonlyArray<SharedMcpTargetMember>;
   readonly transport: SharedMcpTransport;

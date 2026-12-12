@@ -35,6 +35,10 @@ export interface NativeRootPortBinding {
     readonly content?: { readonly root: NativeEntryAddress; readonly file: NativeEntryAddress };
   };
 }
+/**
+ * Check whether captured root evidence still belongs to the active filesystem, path and spelling
+ * services.
+ */
 export const matchesRootPort = (binding: NativeRootPortBinding | ObservedNativeEntry) =>
   Effect.gen(function* () {
     const ports = rootPorts in binding ? binding[rootPorts] : undefined;
@@ -234,6 +238,10 @@ export const captureNativeAuthorityRoots = (
     ),
   );
 
+/**
+ * Prepare root witnesses for selection or first demand, preferring any witnesses shared by the
+ * enclosing admission.
+ */
 export const prepareNativeAuthorityRoots = <R = never>(
   roots: ReadonlyArray<string>,
   shared?: Effect.Effect<ReadonlyArray<NativeAuthorityRootWitness> | undefined, never, R>,

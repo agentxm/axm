@@ -56,6 +56,7 @@ export const isHttpLockEntry = <E extends LockEntry>(
 ): entry is Extract<E, { readonly source: { readonly type: "http" } }> =>
   entry.source.type === "http";
 
+/** Narrow a decoded lock entry to the Registry variant and its publisher binding. */
 export const isRegistryLockEntry = <E extends LockEntry>(
   entry: E,
 ): entry is Extract<E, { readonly source: { readonly type: "registry" } }> =>
@@ -165,6 +166,10 @@ function lockEntrySource(
   return { type: "local", path: entry.source.path };
 }
 
+/**
+ * Derive a package path source from an accepted lock entry, retaining its original source
+ * authority.
+ */
 export const extensionPathSourceFromLockEntry = (
   entry: LockEntry,
 ): Exclude<ExtensionPathSource, { readonly refType: "workspace" }> => {

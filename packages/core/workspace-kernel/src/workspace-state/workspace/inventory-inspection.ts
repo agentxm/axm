@@ -14,6 +14,10 @@ import {
   type ConfiguredAgentOutcomesRequest,
 } from "./configured-agent-outcomes-provider.js";
 
+/**
+ * Enrich inventory rows with native agent outcomes. Failed observations produce blocked outcomes
+ * with unavailable evidence.
+ */
 export const inspectExtensionInventory = Effect.fn("WorkspaceRecords.inspectExtensionInventory")(
   function* (
     inventory: ExtensionInventory,

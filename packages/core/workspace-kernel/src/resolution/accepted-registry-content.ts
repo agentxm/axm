@@ -6,6 +6,10 @@ import { ExtensionResolutionFailed } from "./errors.js";
 
 type RegistryRef = Extract<ExtensionRef, { readonly refType: "registry" }>;
 
+/**
+ * Allow authorization to refresh only for the accepted version and integrity. Different content
+ * fails with ExtensionResolutionFailed.
+ */
 export const requireAcceptedRegistryContent = <T extends RegistryRef>(
   accepted: RegistryRef,
   selected: T,

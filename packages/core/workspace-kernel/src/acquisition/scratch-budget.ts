@@ -52,6 +52,10 @@ interface HeldState {
   readonly settled: boolean;
 }
 
+/**
+ * Allocate a shared scratch budget in bytes. A capacity outside the positive safe integer range
+ * causes a defect when run.
+ */
 export const makeOperationScratchBudget = (
   capacity: number,
 ): Effect.Effect<OperationScratchBudgetService> =>

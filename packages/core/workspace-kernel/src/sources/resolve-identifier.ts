@@ -346,6 +346,10 @@ const resolveFromCandidates = (
     } satisfies ResolvedIdentifier;
   });
 
+/**
+ * Resolve a workspace or Registry identifier, rejecting ambiguous or unavailable matches
+ * according to the requested resource type.
+ */
 export const resolveIdentifier = (args: ResolveIdentifierArgs) =>
   Effect.gen(function* () {
     const trimmed = args.input.trim();
@@ -453,6 +457,10 @@ const resolveInstalledIdentifier = (args: {
     return yield* resolveFromCandidates(trimmed, args.resourceType, "installed", candidates);
   });
 
+/**
+ * Prefer the installed name, falling back to trimmed input only for a missing match. Other
+ * resolution failures propagate.
+ */
 export const resolveInstalledIdentifierNameOrInput = (args: {
   readonly input: string;
   readonly resourceType: IdentifierResourceType;

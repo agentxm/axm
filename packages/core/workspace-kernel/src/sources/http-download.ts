@@ -18,6 +18,7 @@ export class ArtifactHttpClient extends Context.Service<
 >()("@agentxm/workspace-kernel/sources/ArtifactHttpClient") {}
 
 const digest = Schema.decodeUnknownSync(ArtifactDigestSchema);
+/** Hash the exact artifact bytes as a SHA-256 content identity. */
 export const httpArtifactDigest = (bytes: Uint8Array): ArtifactDigest =>
   digest(`sha256:${createHash("sha256").update(bytes).digest("hex")}`);
 

@@ -37,6 +37,7 @@ import {
   type TreeIntegrity,
 } from "../workspace-state/index.js";
 
+/** Derive sibling staging and backup paths from a canonical package path. */
 export const canonicalMaterializationPaths = (canonicalPath: string) => ({
   stagingPath: `${canonicalPath}.axm-staging`,
   backupPath: `${canonicalPath}.axm-backup`,
@@ -316,6 +317,10 @@ export const replaceCanonicalDirectoryWithInspection = <A, E, R>(
     Effect.andThen(publishRecoveredCanonicalDirectory(args)),
   );
 
+/**
+ * Replace a canonical directory using the supplied staging action. Propagate staging errors and
+ * failed publication or recovery.
+ */
 export const replaceCanonicalDirectory = <E, R>(
   args: ReplaceCanonicalDirectoryArgs<E, R>,
 ): Effect.Effect<
@@ -397,6 +402,10 @@ export interface MaterializedPackageValidation<E, R> {
   ) => Effect.Effect<void, E, R | FileSystem.FileSystem | Path.Path>;
 }
 
+/**
+ * Validate a materialized root and compute its tree digest. Propagate validation and
+ * tree-integrity failures.
+ */
 export const inspectMaterializedPackage = <E, R>(
   root: string,
   { validate, validationFiles }: MaterializedPackageValidation<E, R>,
@@ -448,6 +457,10 @@ export interface MaterializeExternalPackageArgs<
   };
 }
 
+/**
+ * Copy and verify external content before publication. Copy, validation and replacement failures
+ * remain distinct.
+ */
 export const materializeExternalPackageWithTreeIntegrity = Effect.fnUntraced(function* <
   E = never,
   R = never,

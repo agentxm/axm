@@ -145,6 +145,7 @@ export const readCurrentWorkspaceDocumentText = (port: FileSystem.FileSystem, fi
       : yield* port.readFileString(file);
   });
 
+/** Read text through the selected filesystem within a transaction, preserving platform errors. */
 export const readTransactionFileText = (
   file: string,
   port: FileSystem.FileSystem,

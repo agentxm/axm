@@ -155,6 +155,10 @@ const isSubject = (
     (subject) => subject.type === node.type && subject.name === node.name,
   ) === true;
 
+/**
+ * Select desired nodes by subject, target or type. A Pack target includes its members and an
+ * invalid target selects nothing.
+ */
 export const selectedDesiredNodes = (
   graph: DesiredStateGraph,
   selection: SyncSelection,
@@ -222,6 +226,10 @@ export const scopedProblems = (
   });
 };
 
+/**
+ * Return the external Pack name whose resolution can be recovered, or undefined for unrelated or
+ * workspace-owned problems.
+ */
 export const recoverableExternalPackName = (
   graph: DesiredStateGraph,
   problem: DesiredStateGraph["problems"][number],

@@ -123,6 +123,9 @@ const isSourceError = (error: unknown): error is SourceError =>
   error instanceof SourceNetworkFailure ||
   error instanceof GitOperationFailed;
 
+/**
+ * Narrow unknown input to a recognized source-resolution failure before inspecting its category.
+ */
 export const isSourceResolutionFailure = (error: unknown): error is SourceResolutionFailure =>
   isSourceError(error) ||
   error instanceof ConfigError ||

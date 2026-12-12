@@ -6,6 +6,10 @@ import {
 } from "../locations/index.js";
 import type { OperationResolution, ResolvedUnit } from "./operation-resolution.js";
 
+/**
+ * Keep planned or committed native effects and downgrade claims for blocked, unchanged or
+ * unverified work.
+ */
 export const settledUnitNativeLocations = (
   unit: ResolvedUnit<unknown>,
   mode: OperationResolution<unknown>["mode"],
@@ -31,6 +35,7 @@ export const settledUnitNativeLocations = (
     };
   });
 
+/** Merge native location outcomes after accounting for each unit's settlement. */
 export const operationNativeLocations = (
   resolution: OperationResolution<unknown>,
 ): ReadonlyArray<NativeLocationOutcome> =>

@@ -30,9 +30,11 @@ export const readSelectedFileText = (port: FileSystem.FileSystem, file: string) 
       .pipe(Effect.provideService(SelectedText, { file, port }));
   });
 
+/** Check whether the active text selection names this exact filesystem port and file. */
 export const selectedFileTextMatches = (port: FileSystem.FileSystem, file: string) =>
   Effect.map(SelectedText, (selection) => selection?.port === port && selection.file === file);
 
+/** Compute the SHA-256 hex digest of the original file bytes and account for the hashing work. */
 export const preimageDigest = (bytes: Uint8Array) =>
   withWork(Effect.sync(() => createHash("sha256").update(bytes).digest("hex")), "axm.hash.preimage", {
       attributes: { "axm.work.count": 1, "axm.work.bytes": bytes.byteLength },
@@ -64,6 +66,7 @@ export const selectedPublicationDigests = (fs: FileSystem.FileSystem) =>
     };
   });
 
+/** Digest published UTF-8 text and retain its identity for the active transaction, if any. */
 export const digestPublishedText = (fs: FileSystem.FileSystem, file: string, text: string) =>
   Effect.gen(function* () {
     const ports = yield* publications;
@@ -77,6 +80,10 @@ export const digestPublishedText = (fs: FileSystem.FileSystem, file: string, tex
     return digest;
   });
 
+/**
+ * Reuse a verified publication digest for equal bytes on the same port and file, otherwise run
+ * the supplied calculation.
+ */
 export const digestUsingPublication = (
   fs: FileSystem.FileSystem,
   file: string,

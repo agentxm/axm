@@ -68,6 +68,10 @@ export interface BaseManagerMembersArgs<
   }) => Effect.Effect<TFacts, ExtensionManagerFailure, R>;
 }
 
+/**
+ * Bind common installation checks and retained-package transitions to a manager. Missing or
+ * mismatched retained content fails its postcondition.
+ */
 export const makeBaseManagerMembers = <
   T extends InstallableExtensionType,
   TFacts,
@@ -96,7 +100,7 @@ export const makeBaseManagerMembers = <
   materializeRetained: ({ target }: { readonly target: TargetFor<T> }) =>
     Effect.gen(function* () {
       const canonical = yield* usableAcceptedCanonical({ type: args.type, name: target.name });
-      if (Option.isNone(canonical) || !isExtensionRefOfType(args.type)(canonical.value.ref)) {
+      if (Option.isNone(canonical) || !isExtensionRefOfType(canonical.value.ref, args.type)) {
         return yield* new LifecyclePostconditionViolated({
           postcondition: "materialize-observable",
           targetType: args.type,
@@ -179,6 +183,10 @@ export const captureManagerServices = Effect.gen(function* () {
   };
 });
 
+/**
+ * Enumerate accepted candidates of one kind from the supplied names and propagate manager read
+ * failures.
+ */
 export const listMaterializableFromAccepted = <T extends InstallableExtensionType>(args: {
   readonly type: T;
   readonly names: Effect.Effect<

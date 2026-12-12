@@ -16,15 +16,19 @@ import type { WorkspaceLayout } from "./layout.js";
 
 const USER_WORKSPACE_DISPLAY_ROOT = `${AXM_DIR_NAME}/${USER_WORKSPACE_DIRECTORY}`;
 
+/** Prefix a workspace-relative display name with the user workspace directory in user scope. */
 export const workspaceFileDisplayPath = (scope: WorkspaceScope, file: string): string =>
   scope === "project" ? file : `${USER_WORKSPACE_DISPLAY_ROOT}/${file}`;
 
+/** Locate the settings document for display in the selected scope. */
 export const settingsDisplayPath = (scope: WorkspaceScope): string =>
   workspaceFileDisplayPath(scope, SETTINGS_FILENAME);
 
+/** Locate the lockfile for display in the selected scope. */
 export const lockfileDisplayPath = (scope: WorkspaceScope): string =>
   workspaceFileDisplayPath(scope, LOCKFILE_NAME);
 
+/** Display the root of acquired packages relative to the selected project's root or user home. */
 export const acquiredRootDisplayPath = (scope: WorkspaceScope): string =>
   workspaceFileDisplayPath(scope, ACQUIRED_EXTENSIONS_DIR);
 

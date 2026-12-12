@@ -98,6 +98,10 @@ export interface AcquiredCanonical {
   readonly publishedFiles?: ReadonlyMap<string, Uint8Array>;
 }
 
+/**
+ * Acquire and verify the canonical package for one reference, preserving transfer, integrity,
+ * validation and replacement failures.
+ */
 export const acquireCanonicalForRef = <E = never>(
   args: AcquireCanonicalArgs<E>,
 ): Effect.Effect<

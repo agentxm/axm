@@ -60,6 +60,10 @@ export const decodeMcpServerManifestRead = <R>(
     return structuredClone(value);
   });
 
+/**
+ * Read a required manifest file. Absence and I/O errors fail with McpConfigIoFailed, malformed
+ * content with McpConfigInvalid.
+ */
 export const decodeMcpServerManifestAt = (
   manifestPath: string,
 ): Effect.Effect<McpServerManifest, McpConfigIoFailed | McpConfigInvalid, FileSystem.FileSystem> =>

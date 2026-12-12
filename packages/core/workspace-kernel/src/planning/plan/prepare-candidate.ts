@@ -253,6 +253,10 @@ const prepareExecutionCandidateInPlanning = Effect.fnUntraced(function* <Require
   return yield* sealExecutionCandidate(yield* augmentExecutionPlan(plan, options));
 });
 
+/**
+ * Seal an immutable candidate in a workspace observation phase. Preparation and fingerprint
+ * failures prevent review or execution.
+ */
 export const prepareExecutionCandidate = <Requirements, Output>(
   plan: Plan<Requirements, Output>,
   options?: PrepareExecutionCandidateOptions,

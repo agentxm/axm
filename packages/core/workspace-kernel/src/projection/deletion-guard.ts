@@ -14,6 +14,10 @@ export type DeletionDecision =
   | { readonly _tag: "delete" }
   | { readonly _tag: "retain"; readonly reason: "modified" | "unrecorded" };
 
+/**
+ * Decide whether an absent or recorded file can be removed. Never discard an existing unrecorded
+ * file.
+ */
 export const decideOutputDeletion = (args: {
   /** `None` when the path is already absent. */
   readonly bytes: Option.Option<string>;

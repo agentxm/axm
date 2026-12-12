@@ -73,6 +73,10 @@ export const resolveNativeReadLocation = <Location extends NativeReadLocation>(
   };
 };
 
+/**
+ * Resolve a descriptor's applicable native directories in the selected scope, applying skill
+ * directory overrides.
+ */
 export const resolveDeclaredNativeLocations = (
   path: Path.Path,
   descriptor: AgentDescriptor,

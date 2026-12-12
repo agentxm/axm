@@ -168,6 +168,10 @@ const inspectManifestPackageEntries = (
     return { kind: "manifest", standing: "offered", directory, identity, manifest };
   });
 
+/**
+ * Read one package manifest from a directory, honoring an optional requested type and default
+ * owner. Resolution failures remain typed.
+ */
 export const inspectExtensionPackage = (
   directory: string,
   defaultOwner: Option.Option<Handle> = Option.none(),
@@ -303,6 +307,10 @@ const rejectAmbiguousDuplicates = (candidates: ReadonlyArray<DiscoveredExtension
     return candidates;
   });
 
+/**
+ * Discover matching packages under a source root or fail with SourceNotResolvable when selection
+ * cannot be verified.
+ */
 export const discoverExtensionPackages = (
   root: string,
   filter: ExtensionPackageFilter,

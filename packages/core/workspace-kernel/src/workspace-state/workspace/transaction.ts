@@ -10,6 +10,10 @@ import {
   independentWorkspaceReads,
 } from "./workspace-operations.js";
 
+/**
+ * Guard the transition after admission and independently verify its durable result. Guard,
+ * transition, validation and settlement failures propagate.
+ */
 export const runWorkspaceTransaction = <A, E, R, VerifyE = E, VerifyR = R, GuardE = E, GuardR = R>({
   precondition,
   transition,

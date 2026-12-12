@@ -144,6 +144,10 @@ const addType = (
   }
 };
 
+/**
+ * Project one resolved MCP declaration into an agent's dialect. An incompatible connection
+ * yields an unsupported result with a reason.
+ */
 export const projectExpectedEntry = (args: ProjectExpectedEntryArgs): ExpectedAgentEntry => {
   const connection = args.entry.connection;
   if (connection === undefined)

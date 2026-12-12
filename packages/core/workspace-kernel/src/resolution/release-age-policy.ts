@@ -29,6 +29,10 @@ import { ExtensionResolutionFailed } from "./errors.js";
  */
 export type HeldReleasePolicy = "preserve-or-block" | "continue";
 
+/**
+ * Return the granted or matching release-age exemption, or undefined when the age policy still
+ * applies.
+ */
 export const releaseAgeExemptionForIdentity = (
   evaluation: ReleaseAgeEvaluation,
   identity: ExtensionFqnParts,

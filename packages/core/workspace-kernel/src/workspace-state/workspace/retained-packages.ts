@@ -80,6 +80,7 @@ const retainedPackageSourceForRef = (
   };
 };
 
+/** Identify the retained package backing an external reference independently of its consumer. */
 export const retainedPackageKeyForRef = (
   ref: Exclude<ExtensionRef, { readonly refType: "workspace" }>,
 ): string => retainedPackageKey(retainedPackageSourceForRef(ref));
@@ -111,6 +112,10 @@ export interface PackageAddressClaim {
   readonly address: string;
 }
 
+/**
+ * Pair the package's relative install address with its retention key or report
+ * SourceAddressInvalid.
+ */
 export const packageAddressClaimForRef = (
   ref: Exclude<ExtensionRef, { readonly refType: "workspace" }>,
 ): Result.Result<PackageAddressClaim, SourceAddressInvalid> =>
@@ -119,6 +124,7 @@ export const packageAddressClaimForRef = (
     (address) => ({ address, packageKey: retainedPackageKeyForRef(ref) }),
   );
 
+/** Collect every accepted package's address claim, failing on the first invalid address. */
 export const acceptedPackageAddressClaims = (
   lockfile: Lockfile,
 ): Result.Result<ReadonlyArray<PackageAddressClaim>, SourceAddressInvalid> => {

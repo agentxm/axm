@@ -479,6 +479,7 @@ export const defaultOperationPresentation: OperationPresentation = {
   subject: { singular: "change", plural: "changes" },
 };
 
+/** Use a plan's vocabulary or the default wording for a generic change. */
 export const presentationOf = (plan: {
   readonly presentation?: OperationPresentation;
 }): OperationPresentation => plan.presentation ?? defaultOperationPresentation;

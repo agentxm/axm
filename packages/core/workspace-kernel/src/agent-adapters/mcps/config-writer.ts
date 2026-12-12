@@ -605,6 +605,10 @@ export const writePreparedAgentMcpConfig = (
     );
   });
 
+/**
+ * Publish one MCP entry under native write authority. Admission, syntax and I/O failures stay in
+ * the native failure channel.
+ */
 export const writeAgentMcpConfig = (
   args: WriteAgentMcpConfigArgs,
 ): Effect.Effect<

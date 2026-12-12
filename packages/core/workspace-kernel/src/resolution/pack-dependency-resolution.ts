@@ -543,6 +543,10 @@ const partitionDependencies = (dependencies: PackMemberConstraintMap) => {
   return { groups, unsupported };
 };
 
+/**
+ * Resolve Pack dependencies under the given release-age policy, propagating resolution failures
+ * and custom resolver errors.
+ */
 export const resolvePackDependenciesWithReleaseAge = <E = never, R = never>(
   pack: PackRef,
   sources: SourceHostProvidersService,

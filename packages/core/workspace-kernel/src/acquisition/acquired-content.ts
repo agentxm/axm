@@ -91,6 +91,7 @@ const contentKeyFor = (ref: ExtensionRef, transport: () => string): string => {
   }
 };
 
+/** Identify selected source content for reuse within a workspace transition. */
 export const sourceRefContentKey = (ref: ExtensionRef): string =>
   contentKeyFor(ref, gitTransportContextFingerprint);
 

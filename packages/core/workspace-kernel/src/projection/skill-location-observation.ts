@@ -24,6 +24,10 @@ import { CodingAgentRepository } from "./agents/coding-agent-repository.js";
 import { deriveSkillOutputSources } from "./output-authority.js";
 import { nativeArtifactLocationOutcomes } from "./native-artifact-locations.js";
 
+/**
+ * Observe configured skill locations and report per-extension agent outcomes for the requested
+ * state.
+ */
 export const observeConfiguredSkillLocations = (request: ConfiguredAgentOutcomesRequest) =>
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;

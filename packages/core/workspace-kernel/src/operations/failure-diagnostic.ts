@@ -40,6 +40,10 @@ export class FailureOperation extends Context.Service<FailureOperation, string>(
   "axm/FailureOperation",
 ) {}
 
+/**
+ * Attach the operation name to failure causes and the trace span while preserving the program's
+ * effect channels.
+ */
 export const inFailureOperation =
   (operation: string) =>
   <A, E, R>(program: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>

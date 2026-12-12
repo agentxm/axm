@@ -40,6 +40,10 @@ interface OutputAuthorityInputs {
   readonly settings: Settings;
 }
 
+/**
+ * Derive the authority for agent outputs from workspace settings, layout and accepted
+ * resolutions.
+ */
 export const deriveAgentOutputAuthority = (args: OutputAuthorityInputs): AgentOutputAuthority => {
   const declaredMcpNames = new Set<string>();
   const expectedHooks: HookNativeDeclaration[] = [];
@@ -160,6 +164,10 @@ const declaredSubagentNames = (
   return names;
 };
 
+/**
+ * Collect accepted and workspace-authored subagent names from one desired state evaluation or
+ * propagate its read failure.
+ */
 export const captureSubagentOutputNames = () =>
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;

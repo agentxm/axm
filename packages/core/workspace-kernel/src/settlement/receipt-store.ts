@@ -17,6 +17,10 @@ import { recordCreatedDirectory, recordFilePublication } from "./footprint-recor
 import { retireWorkspacePath } from "./retirement.js";
 import { createdWorkspaceDirectories, selectedWorkspaceNativeRoots } from "./scope.js";
 
+/**
+ * Build receipt mutations under the caller's workspace locks and write authority. Map lock,
+ * admission and filesystem failures through `mapFailure`.
+ */
 export const makeReceiptStoreMutation = <E>(args: {
   readonly fs: FileSystem.FileSystem;
   readonly path: Path.Path;

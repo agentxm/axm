@@ -24,13 +24,25 @@ export const CommandInvocationSchema = Schema.Struct({
 });
 export type CommandInvocation = typeof CommandInvocationSchema.Type;
 
+/**
+ * Mark a value as safe to display in a recovery command. The caller must already know it
+ * contains no secrets.
+ */
 export const publicRecoveryValue = (value: string): CommandInvocationValue => ({
   _tag: "Public",
   value,
 });
 
+/**
+ * Mark a protected argument without retaining its contents. This prevents replay of the
+ * invocation.
+ */
 export const protectedRecoveryValue = (): CommandInvocationValue => ({ _tag: "Protected" });
 
+/**
+ * Withhold URL credentials and sensitive query values from recovery commands. Only pass locators
+ * whose non-URL forms are public.
+ */
 export const credentialFreeLocatorRecoveryValue = (value: string): CommandInvocationValue => {
   try {
     const parsed = new URL(value);
@@ -45,16 +57,19 @@ export const credentialFreeLocatorRecoveryValue = (value: string): CommandInvoca
   }
 };
 
+/** Pair a named option with its classified value for later shell rendering. */
 export const recoveryOption = (
   flag: string,
   value: CommandInvocationValue,
 ): CommandInvocationArgument => ({ _tag: "Option", flag, value });
 
+/** Preserve a positional value's classification and order when rebuilding a command. */
 export const recoveryPositional = (value: CommandInvocationValue): CommandInvocationArgument => ({
   _tag: "Positional",
   value,
 });
 
+/** Record whether to include a value-free switch in a recovery command. */
 export const recoverySwitch = (flag: string, enabled: boolean): CommandInvocationArgument => ({
   _tag: "Switch",
   flag,

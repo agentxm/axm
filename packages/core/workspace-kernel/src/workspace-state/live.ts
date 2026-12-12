@@ -253,6 +253,10 @@ export const makeProjectSourceConfigurationReader = (args: {
     });
   });
 
+/**
+ * Read the selected project's source configuration once, propagating workspace document
+ * failures.
+ */
 export const readProjectSourceConfiguration = (
   args: Parameters<typeof makeProjectSourceConfigurationReader>[0],
 ) => Effect.flatten(makeProjectSourceConfigurationReader(args));

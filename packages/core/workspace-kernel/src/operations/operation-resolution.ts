@@ -273,6 +273,7 @@ export interface UnitStateCounts {
   readonly warnings: number;
 }
 
+/** Count resolved units by state, including zero counts for states that did not occur. */
 export const countUnitStates = (units: ReadonlyArray<ResolvedUnit<unknown>>): UnitStateCounts => {
   let planned = 0;
   let ready = 0;
@@ -371,6 +372,7 @@ export const deriveOperationOutcome = (
 // Unit construction from plan machinery
 // -----------------------------------------------------------------------------
 
+/** Identify a step by its stable key, falling back to its label when unkeyed. */
 export const unitIdOf = (step: { readonly key?: string; readonly label: string }): string =>
   step.key ?? step.label;
 
@@ -527,6 +529,7 @@ export interface MakeOperationResolutionArgs<Output> {
   readonly suggestions?: ReadonlyArray<FailureSuggestedAction> | undefined;
 }
 
+/** Assemble a resolution from settled units and the operation evidence available to the caller. */
 export const makeOperationResolution = <Output = never>(
   args: MakeOperationResolutionArgs<Output>,
 ): OperationResolution<Output> => ({

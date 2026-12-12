@@ -16,6 +16,9 @@ export const McpValueSchema = Schema.Union([
 });
 export type McpValue = typeof McpValueSchema.Type;
 
+/**
+ * Normalize templates by coalescing adjacent text and collapsing empty or single-segment values.
+ */
 export const normalizeMcpValue = (value: McpValue): McpValue => {
   if (typeof value === "string" || "env" in value) return value;
   const segments: Array<string | typeof EnvironmentReference.Type> = [];

@@ -113,6 +113,10 @@ export const requestedPlanExecution = (options: {
         recovery: options.recovery,
       });
 
+/**
+ * Request application with an explicit approval strategy. Policy overrides default to the empty
+ * set.
+ */
 export const applyPlanExecution = (options: {
   readonly approval: ConfirmableRiskApproval;
   readonly acceptedPolicies?: ReadonlySet<PlanPolicyId>;
@@ -163,6 +167,10 @@ const confirmationRecoveryInvocation = (
   ],
 });
 
+/**
+ * Render an approval retry or return undefined if any part of the invocation prevents safe
+ * replay.
+ */
 export const renderConfirmationRecoveryCommand = (
   recovery: CommandInvocation,
   options: {
@@ -171,6 +179,10 @@ export const renderConfirmationRecoveryCommand = (
   },
 ): string | undefined => renderCommandInvocation(confirmationRecoveryInvocation(recovery, options));
 
+/**
+ * Suggest a retry with the required switches, omitting the command if it cannot be replayed
+ * safely.
+ */
 export const namedPolicyRecoverySuggestions = (
   recovery: CommandInvocation,
   requiredFlags: ReadonlyArray<string>,

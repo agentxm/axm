@@ -43,6 +43,10 @@ const workspaceSourceError = (
 ): WorkspaceSourceInvalid =>
   new WorkspaceSourceInvalid({ source, detail, ...(cause === undefined ? {} : { cause }) });
 
+/**
+ * Resolve a validated workspace package name and check its type, location and manifest. Invalid
+ * selectors, escaping paths and failed content hashes fail the effect.
+ */
 export const resolveWorkspaceExtensionRef = (args: {
   readonly settingsName: string;
   readonly source: string;

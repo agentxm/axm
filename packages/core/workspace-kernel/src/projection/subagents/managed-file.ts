@@ -12,6 +12,10 @@ export interface SubagentProvenance {
   readonly kind: "workspace-authored" | "acquired";
 }
 
+/**
+ * Describe where a subagent implementation originated using its resolved reference and source
+ * path.
+ */
 export const subagentProvenance = (
   ref: SubagentExtensionRef,
   sourcePath: string,

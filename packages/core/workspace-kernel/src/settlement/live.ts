@@ -125,6 +125,10 @@ const makeFilesystemScope = Effect.fnUntraced(function* (
   return service;
 });
 
+/**
+ * Allocate a filesystem transaction scope for one workspace. Reuse it across operations that
+ * must share the same admission permit.
+ */
 export const makeWorkspaceTransactionScope = Effect.fnUntraced(function* (
   paths: WorkspaceTransactionPaths,
   lock?: WorkspaceTransitionLock,
@@ -157,6 +161,10 @@ export const WorkspaceTransactionScopesLive: Layer.Layer<
   }),
 );
 
+/**
+ * Provide a shared transaction scope backed by the native transition lock for these workspace
+ * paths.
+ */
 export const WorkspaceTransactionScopeLive = (
   paths: WorkspaceTransactionPaths,
 ): Layer.Layer<

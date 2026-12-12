@@ -211,6 +211,10 @@ export const knowledgeRegionGeneration = (args: {
     ),
   ]);
 
+/**
+ * Update or preview the managed Knowledge region when instruction management is enabled.
+ * Propagate region, snapshot and write refusals.
+ */
 export const reconcileKnowledgeDiscovery = (args: {
   readonly scopeRoot: string;
   readonly ownerRoot: string;

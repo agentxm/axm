@@ -75,8 +75,10 @@ const recordRowsByName = <R extends { readonly name: string }>(
   for (const row of rows) result[row.name] = row;
   return result;
 };
+/** Index explicitly configured inventory rows by name. Supply rows for one extension type. */
 export const configuredRowsByName = (rows: ReadonlyArray<WorkspaceRecordRow>) =>
   recordRowsByName(configuredRecordRows(rows));
+/** Index explicit and implicit installations by name within one extension type. */
 export const installedRowsByName = (rows: ReadonlyArray<WorkspaceRecordRow>) =>
   recordRowsByName(installedRecordRows(rows));
 

@@ -20,7 +20,12 @@ import { AGENT_DESCRIPTORS } from "@agentxm/extension-model/unstable/agents/regi
 import type { AgentDescriptor } from "@agentxm/extension-model/unstable/agents/types";
 import type { ConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 
-/** @experimental This API is unstable and may change without notice. */
+/**
+ * Bind a descriptor and optional directory overrides to an adapter. Each capability reports its
+ * own unsupported or misconfigured state.
+ *
+ * @experimental This API is unstable and may change without notice.
+ */
 export const codingAgentFromDescriptor = (
   descriptor: AgentDescriptor,
   inputs: NativeDirectoryInputs = { skillsDirectoryOverrides: {} },
@@ -91,7 +96,12 @@ export const codingAgentFromDescriptor = (
   return agent;
 };
 
-/** @experimental This API is unstable and may change without notice. */
+/**
+ * Build the native adapter for a known configurable agent ID, using the supplied directory
+ * overrides.
+ *
+ * @experimental This API is unstable and may change without notice.
+ */
 export const codingAgentForId = (
   id: ConfigurableAgentId,
   inputs: NativeDirectoryInputs = { skillsDirectoryOverrides: {} },

@@ -167,6 +167,7 @@ const declarationForEntry = (
     : declarations.find(({ root }) => scriptWithin(script, root));
 };
 
+/** Narrow a native hook entry to one matched by a supplied declaration. */
 export const isDeclaredHookEntry = (
   value: unknown,
   declarations: ReadonlyArray<HookNativeDeclaration>,
@@ -220,6 +221,10 @@ export const readHookSettingsObservation = (
     };
   });
 
+/**
+ * Read individual declared hooks from native settings. Invalid JSON or hook shapes fail with
+ * HookConfigInvalid.
+ */
 export const readDeclaredHookUnits = (
   configPath: string,
   settingsKey: string,
@@ -252,6 +257,10 @@ const selectDeclaredHookGroups = (
   return selected;
 };
 
+/**
+ * Select the native groups containing declared hooks, failing with HookConfigInvalid on
+ * malformed settings.
+ */
 export const readDeclaredHookGroups = (
   configPath: string,
   settingsKey: string,

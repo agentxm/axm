@@ -242,6 +242,10 @@ interface DrainState {
 
 const operationCounter = MutableRef.make(0);
 
+/**
+ * Allocate an operation's event stream, sequence counter and drain latch. Settle once after the
+ * last unit.
+ */
 export const makeOperationLifecycle = Effect.fnUntraced(function* (args: {
   readonly name: string;
   readonly mode: OperationMode;
@@ -317,9 +321,11 @@ export const publishOperationEvent = (make: OperationEventInput): Effect.Effect<
     () => Effect.void,
   );
 
+/** Announce a phase change to the current lifecycle, if present. */
 export const publishPhaseStarted = (phase: typeof OperationPhaseSchema.Type): Effect.Effect<void> =>
   publishOperationEvent((seq, atMs) => ({ _tag: "PhaseStarted", seq, atMs, phase }));
 
+/** Report a blocking condition and its subject when a lifecycle is listening. */
 export const publishWaiting = (wait: {
   readonly blockingClass: typeof BlockingClassSchema.Type;
   readonly subject: string;
@@ -327,6 +333,7 @@ export const publishWaiting = (wait: {
 }): Effect.Effect<void> =>
   publishOperationEvent((seq, atMs) => ({ _tag: "Waiting", seq, atMs, ...wait }));
 
+/** Close the reported wait for this subject. Without a lifecycle this does nothing. */
 export const publishWaitEnded = (subject: string): Effect.Effect<void> =>
   publishOperationEvent((seq, atMs) => ({ _tag: "WaitEnded", seq, atMs, subject }));
 

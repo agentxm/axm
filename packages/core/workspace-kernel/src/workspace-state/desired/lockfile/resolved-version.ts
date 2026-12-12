@@ -5,6 +5,10 @@ import { LockfileResolvedVersionInvalid } from "./errors.js";
 
 const decodeVersion = Schema.decodeUnknownEffect(VersionSchema);
 
+/**
+ * Validate an exact version in a named lockfile field or fail with
+ * LockfileResolvedVersionInvalid.
+ */
 export const validateExactResolvedVersion = (field: string, value: string) =>
   decodeVersion(value).pipe(
     Effect.asVoid,

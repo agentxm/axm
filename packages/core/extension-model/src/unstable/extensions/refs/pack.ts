@@ -48,6 +48,13 @@ type SourceInheritedPackMembers = {
  * matched by declared identity, so exactly one match is the member and any
  * other count leaves the dependency unresolved in this source view.
  *
+ * @example
+ * ```ts
+ * import { sourceInheritedMembersNamed, type LocalPackRef } from "@agentxm/extension-model/unstable/extensions/refs/pack";
+ * declare const pack: LocalPackRef;
+ * sourceInheritedMembersNamed(pack, { type: "skill", owner: "@acme", name: "review" });
+ * ```
+ *
  * @experimental
  */
 export const sourceInheritedMembersNamed = (

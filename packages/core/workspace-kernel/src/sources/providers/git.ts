@@ -263,6 +263,10 @@ const inheritOrMakeSelection = Effect.flatMap(
   Option.match({ onSome: Effect.succeed, onNone: () => makeGitCheckoutSelection }),
 );
 
+/**
+ * Reuse Git discovery checkouts for the caller's scope while preserving the wrapped program's
+ * errors.
+ */
 export const withSharedGitDiscoveryCheckouts = <A, E, R>(
   body: Effect.Effect<A, E, R>,
 ): Effect.Effect<A, E, R | Scope.Scope> =>

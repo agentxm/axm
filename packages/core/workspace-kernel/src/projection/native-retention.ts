@@ -266,6 +266,7 @@ export const captureNativeRetentionWitnesses = (
     );
   });
 
+/** Verify retained native artifacts against their witnesses or fail with ProjectionIoFailed. */
 export const validateNativeRetentionWitnesses = (
   witnesses: ReadonlyArray<NativeRetentionWitness>,
   context: NativeRetentionContext,

@@ -42,6 +42,7 @@ export interface SkillDirPaths {
   readonly skillSrcPath: AbsolutePath;
 }
 
+/** Locate a skill by sanitized name in the selected layout. An invalid acquired address throws. */
 export const computeSkillPathsForLayout = (
   join: (...paths: string[]) => string,
   layout: WorkspaceLayout,

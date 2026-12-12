@@ -298,5 +298,9 @@ export const selectConfiguredNativeReaderCheck = (args: NativeReaderSelection) =
       Effect.asVoid(validateReaders(selection, { ...args, ...proposal })),
   );
 
+/**
+ * Check the proposed native document against every configured reader. Incompatible readers fail
+ * with McpConfigInvalid.
+ */
 export const checkConfiguredNativeReaders = (args: NativeReaderSelection & NativeReaderProposal) =>
   Effect.flatMap(selectConfiguredNativeReaderCheck(args), (check) => check(args));

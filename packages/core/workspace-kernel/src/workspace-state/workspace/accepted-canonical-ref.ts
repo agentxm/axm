@@ -122,6 +122,7 @@ const removablePackageRoot = (
   path: string | undefined,
 ) => (desired.identity.authority === "workspace" || sharedPackage === true ? undefined : path);
 
+/** Return a removable root only for an observed external package with no other binding. */
 export const removableAcceptedCanonicalPath = (
   canonical: Option.Option<AcceptedCanonicalObservation>,
 ): Option.Option<string> =>
@@ -666,6 +667,10 @@ export const acceptedCanonicalObservationWalking = (
     ({ observed, treeWalk }) => ({ observed, treeWalk }),
   );
 
+/**
+ * Observe the accepted canonical package when present. Preserve workspace read and resolution
+ * errors.
+ */
 export const acceptedCanonicalObservation = (
   args: AcceptedCanonicalRefArgs,
 ): Effect.Effect<
@@ -775,6 +780,7 @@ const asUsable = (
       })
     : Option.none();
 
+/** Keep only usable accepted observations with a known root. Read failures remain failures. */
 export const usableAcceptedCanonicalObservation = (
   args: AcceptedCanonicalRefArgs,
 ): Effect.Effect<
@@ -851,6 +857,10 @@ export const observeDesiredUsableCanonical = (
     return { observed, usable: yield* usableFrom(observed, undefined, manifest), manifest };
   });
 
+/**
+ * Resolve a usable accepted package with its reference. Unavailable content yields None and read
+ * failures propagate.
+ */
 export const usableAcceptedCanonical = (
   args: UsableAcceptedCanonicalArgs,
 ): Effect.Effect<
@@ -903,6 +913,10 @@ export const usableAcceptedCanonicalCapturing = (
     ),
   );
 
+/**
+ * Return the reference for usable canonical content, preserving absence and resolution failures
+ * separately.
+ */
 export const usableAcceptedCanonicalRef = (
   args: UsableAcceptedCanonicalArgs,
 ): Effect.Effect<

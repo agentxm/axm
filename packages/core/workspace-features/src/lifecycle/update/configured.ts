@@ -572,12 +572,11 @@ const prepareUpdateIntent = <T extends InstallableExtensionType, TIntent>(
           forceCanonical: true,
         })
       : Option.none();
-    const isExpected = isExtensionRefOfType(args.type);
     const select = (
       origin: "Accepted" | "Configured",
       { ref, versionRange, releaseAge }: ResolvedConfiguredEntry<ExtensionRef>,
     ) => {
-      if (!isExpected(ref))
+      if (!isExtensionRefOfType(ref, args.type))
         return installRefused({
           category: "internal",
           detail: `${origin} ${args.type} resolution returned ${ref.type}`,

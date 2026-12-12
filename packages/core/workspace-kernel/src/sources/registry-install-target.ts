@@ -89,6 +89,10 @@ const parseBareName = (
   });
 };
 
+/**
+ * Parse a Registry install target with the supplied defaults. Invalid input returns a parse
+ * error.
+ */
 export const parseRegistryInstallTarget = (
   input: string,
   options: ParseRegistryInstallTargetOptions,

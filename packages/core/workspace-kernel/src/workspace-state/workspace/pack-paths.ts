@@ -7,6 +7,10 @@ export interface PackDirPath {
   readonly canonicalPath: AbsolutePath;
 }
 
+/**
+ * Locate a Pack in its workspace layout. The acquired package address must be valid or path
+ * construction throws.
+ */
 export const computePackPathsForLayout = (
   join: (...paths: string[]) => string,
   layout: WorkspaceLayout,

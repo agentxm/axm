@@ -53,6 +53,10 @@ export const computeSourceHash = (
  * default calculation owns the SHA-256 algorithm and its work attribution. */
 const contentDigest = makeWorkspaceContentCalculation((input) => computeSourceHash(input));
 
+/**
+ * Create a hash reader for selected source text, sharing the calculation within a workspace
+ * observation.
+ */
 export const makeSelectedSourceHash = (work: HashWork = "axm.hash.content") =>
   (work === "axm.hash.content"
     ? contentDigest

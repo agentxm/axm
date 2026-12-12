@@ -116,6 +116,10 @@ export function targetFromRef(ref: ExtensionRef): ExtensionTarget {
   return ref.type === "pack" ? { type: "pack", name, owner: ref.owner } : { type: ref.type, name };
 }
 
+/**
+ * Select the Registry lifecycle notices carried by a reference or return undefined when none
+ * apply.
+ */
 export const extensionRefRegistryLifecycle = (ref: ExtensionRef) => {
   if (ref.refType !== "registry") return undefined;
   if (ref.archival === undefined && ref.deprecation === undefined) return undefined;
@@ -157,6 +161,7 @@ export const installProjectionOptions = (
 export const toTypedLabel = (type: ExtensionTarget["type"], name: string): string =>
   `${toExtensionTypePlural(type)}/${name}`;
 
+/** Format a typed target label, qualifying Pack names with their owner. */
 export const toLabel = (target: ExtensionTarget): string =>
   target.type === "pack"
     ? `${target.owner}/${toTypedLabel(target.type, target.name)}`

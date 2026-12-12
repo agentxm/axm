@@ -77,6 +77,7 @@ export const NativeLocationOutcomeSchema = Schema.Struct({
 });
 export type NativeLocationOutcome = typeof NativeLocationOutcomeSchema.Type;
 
+/** Identify creation, update and removal outcomes that represent native mutations. */
 export const isNativeMutation = ({ state }: NativeLocationOutcome) =>
   state === "created" || state === "updated" || state === "removed";
 

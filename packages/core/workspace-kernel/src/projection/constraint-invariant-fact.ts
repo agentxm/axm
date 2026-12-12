@@ -166,6 +166,10 @@ export const makeProspectiveExtensionConstraintFacts = (args: {
     .sort((left, right) => left.subject.identity.localeCompare(right.subject.identity));
 };
 
+/**
+ * Combine a desired extension identity and an observed constraint mismatch into a diagnostic
+ * fact.
+ */
 export const makeExtensionConstraintInvariantFact = (
   desired: Pick<DesiredExtensionNode, "type" | "name" | "identity">,
   observation: CanonicalConstraintMismatchObservation,

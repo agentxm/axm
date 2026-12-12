@@ -81,6 +81,10 @@ export const installedInventoryItem = (
 ): ExtensionInventory["items"][number] | undefined =>
   inventory.items.find((item) => item.name === node.name && item.installed);
 
+/**
+ * Compare observed installations and native projections with desired state, preserving the
+ * supplied observer's failures.
+ */
 export const observeMaterializationCurrency = <E>({
   location,
   records,

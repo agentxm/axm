@@ -946,6 +946,7 @@ const inspectConnection = (args: InspectDesiredMcpServerArgs) =>
     );
   });
 
+/** Inspect the desired MCP connection across native targets and preserve typed inspection failures. */
 export const inspectDesiredMcpServer: InspectDesiredMcpServer = (args) =>
   Effect.map(inspectConnection(args), (observed) => copyMcpInspection(observed.inspection));
 

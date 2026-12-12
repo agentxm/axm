@@ -403,6 +403,10 @@ export const buildInlineMcpServerSyncOperation = ({
   }).pipe(Effect.mapError(adapter.toStepFailure)),
 });
 
+/**
+ * Plan Knowledge reconciliation from the supplied observations or prepare it on demand.
+ * Propagate settings failures and record projection refusals in the step.
+ */
 export const collectKnowledgeStep: (args: {
   readonly proposedRefs?: ReadonlyArray<ExtensionRef>;
   readonly nativeProjection?: NativeProjectionOptions;
@@ -741,6 +745,7 @@ export const collectCleanupStep: (args: {
   });
 });
 
+/** Plan the hook reconciliation step when needed, adapting observed failures for the operation. */
 export const collectHooksStep = Effect.fn("Sync.collectHooksStep")(function* (args: {
   readonly proposedRefs?: ReadonlyArray<ExtensionRef>;
   readonly facts: ReadonlyArray<ProjectionInvariantFact>;
@@ -838,6 +843,10 @@ export const collectHooksStep = Effect.fn("Sync.collectHooksStep")(function* (ar
   });
 });
 
+/**
+ * Plan managed instruction reconciliation for the proposed references and configured agents,
+ * preserving preparation failures.
+ */
 export const collectInstructionStep = Effect.fn("Sync.collectInstructionStep")(function* (args: {
   readonly proposedRefs?: ReadonlyArray<ExtensionRef>;
   readonly configuredAgents?: ReadonlyArray<string>;
@@ -1174,6 +1183,7 @@ export const collectInstructionStep = Effect.fn("Sync.collectInstructionStep")(f
 // Rule materialization and instruction reconciliation are ordered explicitly in
 // the plan so aliases are updated only after canonical content is current.
 
+/** Assemble the ordered synchronization jobs and evidence into one workspace plan. */
 export const makeSyncPlan = <R>({
   graph,
   scope,

@@ -31,6 +31,7 @@ const resolveUserWorkspaceRootPure = (
   homeDir: string,
 ): string => pathJoin(resolveUserAxmHomePure(pathJoin, homeDir), USER_WORKSPACE_DIRECTORY);
 
+/** Resolve the absolute user home or report a configuration failure. */
 export const resolveUserHome = (): Effect.Effect<AbsolutePath, Config.ConfigError, Path.Path> =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
@@ -38,6 +39,7 @@ export const resolveUserHome = (): Effect.Effect<AbsolutePath, Config.ConfigErro
     return makeAbsolutePath(path, home);
   });
 
+/** Resolve AXM's absolute application directory or fail on invalid home configuration. */
 export const resolveUserAxmHome = (): Effect.Effect<AbsolutePath, Config.ConfigError, Path.Path> =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
@@ -45,6 +47,7 @@ export const resolveUserAxmHome = (): Effect.Effect<AbsolutePath, Config.ConfigE
     return makeAbsolutePath(path, home);
   });
 
+/** Resolve the user workspace under AXM home or report a home configuration failure. */
 export const resolveUserWorkspaceRoot = (): Effect.Effect<
   AbsolutePath,
   Config.ConfigError,
@@ -64,6 +67,9 @@ export const getProjectRuntimeDir = (
     return makeAbsolutePath(path, path.join(projectRoot, AXM_DIR_NAME));
   });
 
+/**
+ * Resolve the selected scope's workspace files. User scope propagates home configuration errors.
+ */
 export const locateWorkspace = (
   scope: WorkspaceScope,
   projectRoot: AbsolutePath,

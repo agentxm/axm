@@ -73,6 +73,10 @@ export const configuredMcpCapability = (agentId: string): ConfiguredMcpCapabilit
   return isConfiguredMcpCapability(capability) ? capability : undefined;
 };
 
+/**
+ * Select declared writer locations with a valid server path and attribution, skipping incomplete
+ * locations.
+ */
 export const declaredMcpWriterTargets = (
   capability: ConfiguredMcpCapability,
 ): ReadonlyArray<{

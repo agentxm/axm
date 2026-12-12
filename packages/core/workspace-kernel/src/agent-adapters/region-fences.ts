@@ -14,6 +14,7 @@ import * as Option from "effect/Option";
 export const REGION_NAMES = ["rules", "knowledge", "instruction-aliases"] as const;
 export type RegionName = (typeof REGION_NAMES)[number];
 
+/** Narrow an exact, case-sensitive fence name to the managed region vocabulary. */
 export const isRegionName = (value: string): value is RegionName =>
   REGION_NAMES.some((name) => name === value);
 

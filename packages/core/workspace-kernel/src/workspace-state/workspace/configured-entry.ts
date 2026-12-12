@@ -13,6 +13,7 @@ export interface ConfiguredEntryEnabledState {
 const isConfiguredEntryEnabled = (entry: ConfiguredEntryEnabledState): boolean =>
   entry.enabled !== false;
 
+/** Enumerate active entries in declaration order, treating inherited activation as enabled. */
 export const enabledConfiguredEntries = <TEntry extends ConfiguredEntryEnabledState>(
   entries: Readonly<Record<string, TEntry>>,
 ): ReadonlyArray<readonly [string, TEntry]> =>
@@ -37,6 +38,10 @@ const isAcquisitionEntry = <TEntry extends ConfiguredEntryAcquisitionState>(
   entry: TEntry,
 ): entry is AcquisitionEntry<TEntry> => entry.kind !== "configuration";
 
+/**
+ * Enumerate enabled or retained acquisition entries, excluding preference-only Pack member
+ * configuration.
+ */
 export const acquisitionConfiguredEntries = <TEntry extends ConfiguredEntryAcquisitionState>(
   entries: Readonly<Record<string, TEntry>>,
   retainedNames: ReadonlySet<string> = new Set(),

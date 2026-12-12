@@ -1,6 +1,7 @@
 /** Native command shape shared by workspace projection and bounded export. */
 import type { HookEntryDialect } from "@agentxm/extension-model/unstable/agent-capabilities";
 
+/** Render a command group with the target dialect's timeout units, matcher and naming rules. */
 export const renderNativeHookGroup = (
   dialect: HookEntryDialect,
   args: {

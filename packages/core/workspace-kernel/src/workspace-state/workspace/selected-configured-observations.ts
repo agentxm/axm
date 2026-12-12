@@ -20,6 +20,10 @@ import { observeCanonicalExtensionCapturing } from "./canonical-observation.js";
 /** Types whose observer selects aggregate contributors from the desired graph. */
 const aggregateContributorTypes: ReadonlySet<string> = new Set(["rule", "knowledge", "hook"]);
 
+/**
+ * Inspect selected configured targets against the prepared or current desired graph, including
+ * activation failures.
+ */
 export const observeConfiguredTargets = Effect.fnUntraced(
   function* (
     targets: ReadonlyArray<Pick<ExtensionTarget, "type" | "name">>,

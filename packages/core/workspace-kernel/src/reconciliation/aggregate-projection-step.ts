@@ -397,5 +397,9 @@ export const planProjections = (
     ? undefined
     : { owners, finalize: (children) => finalizeProjections(owners, children) };
 
+/**
+ * Combine the projection plans owned by Pack participants or return undefined when no work is
+ * contributed.
+ */
 export const packProjections = (args: AggregateProjections) =>
   Effect.map(aggregateOwners(args), planProjections);

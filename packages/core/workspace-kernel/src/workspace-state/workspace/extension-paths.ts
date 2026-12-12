@@ -201,6 +201,10 @@ export const bundledSkillCanonicalRoot = (
     ),
   );
 
+/**
+ * Compute the canonical package and source paths for a sanitized name. Throws for an invalid
+ * acquired address. Validate untrusted sources with `acquiredPackageRelativePath` first.
+ */
 export const computeExtensionPathsForLayout = (
   join: (...paths: string[]) => string,
   layout: WorkspaceLayout,

@@ -12,6 +12,10 @@ const CurrentObservations = Context.Reference<TransactionObservations | undefine
   { defaultValue: () => undefined },
 );
 
+/**
+ * Share observations within one admission and release them on every exit, preserving the body's
+ * errors and service requirements.
+ */
 export const withTransactionObservations = <A, E, R>(
   admission: object,
   body: Effect.Effect<A, E, R>,

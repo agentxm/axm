@@ -132,7 +132,7 @@ const resolveRegistryInstallRefs = <T extends InstallableExtensionType>(
           ),
           Effect.flatMap((entry) => {
             const ref = entry.ref;
-            return isExtensionRefOfType(type)(ref)
+            return isExtensionRefOfType(ref, type)
               ? Effect.succeed({ ...entry, ref })
               : Effect.fail(
                   installRefused({

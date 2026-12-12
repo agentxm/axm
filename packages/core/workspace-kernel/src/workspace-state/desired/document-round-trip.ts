@@ -46,6 +46,10 @@ const CurrentDocumentBatch = Context.Reference<ActiveDocumentBatch | undefined>(
   { defaultValue: () => undefined },
 );
 
+/**
+ * Run with the supplied document batch if present and preserve the original effect's result and
+ * errors.
+ */
 export const withDocumentRoundTripBatch = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
   batch: DocumentRoundTripBatch | undefined,

@@ -1078,6 +1078,10 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
   });
 });
 
+/**
+ * Preview or apply a sealed candidate. Interaction and admission failures propagate. Step
+ * failures are carried by the resolution.
+ */
 export const resolveExecutionCandidate = <Requirements, Output>(
   candidate: ExecutionCandidate<Requirements, Output>,
   execution: PlanExecution,

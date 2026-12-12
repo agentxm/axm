@@ -101,6 +101,10 @@ interface Waiter {
   readonly reject: (error: Error) => void;
 }
 
+/**
+ * Spawn a contention worker at an isolated fixture root. Await its events and stop it during
+ * cleanup. Process errors reject pending waits.
+ */
 export const startWorkspaceTransitionProcess = (root: string, label: "first" | "second") => {
   const child = spawn(
     process.execPath,

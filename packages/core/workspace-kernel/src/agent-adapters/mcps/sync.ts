@@ -281,6 +281,10 @@ interface McpProjectionAdoption extends McpAdoptionPreimage {
   readonly serversPath: McpServersPath;
 }
 
+/**
+ * Check that a proposed write covers the adopted file and any requested format and server key
+ * path.
+ */
 export const projectionCoversMcpAdoption = (
   write: McpTargetWrite,
   adoption: McpAdoptionPreimage,

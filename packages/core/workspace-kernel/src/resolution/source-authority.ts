@@ -77,6 +77,10 @@ const blocked = (
   },
 });
 
+/**
+ * Judge a requested source against current workspace authorship and any explicit replacement
+ * permission.
+ */
 export const evaluateSourceAuthority = (input: SourceAuthorityInput): SourceAuthorityDecision => {
   const configured = input.configured;
   if (

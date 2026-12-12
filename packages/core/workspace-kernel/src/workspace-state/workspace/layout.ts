@@ -236,6 +236,10 @@ export const resolveAuthoredDirectories = (
     return roots;
   });
 
+/**
+ * Resolve authored directories under an absolute project root. Invalid layouts fail with
+ * WorkspaceLayoutError.
+ */
 export const resolveProjectWorkspaceLayout = (
   projectRoot: AbsolutePath,
   settings: Settings,
@@ -290,6 +294,7 @@ export const resolveProjectWorkspaceLayout = (
     };
   });
 
+/** Derive the user workspace and acquired package directories from an absolute home directory. */
 export const resolveUserWorkspaceLayout = (
   userHome: AbsolutePath,
   settings: Settings = {},

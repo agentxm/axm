@@ -66,6 +66,10 @@ export type McpDistributionCandidate =
       readonly remote: McpRegistryRemoteTransport;
     };
 
+/**
+ * Enumerate package and remote choices in manifest order within each group, deriving their
+ * stable selection IDs.
+ */
 export const mcpDistributionCandidates = (
   manifest: McpServerManifest,
 ): ReadonlyArray<McpDistributionCandidate> => [
@@ -152,6 +156,10 @@ export const selectMcpDistribution = (args: {
   };
 };
 
+/**
+ * Select the command and argument layout for a supported package or return the reason the runner
+ * cannot be used.
+ */
 export const mcpRunner = (
   pkg: McpRegistryPackage,
 ):

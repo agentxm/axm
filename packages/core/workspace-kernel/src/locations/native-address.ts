@@ -317,6 +317,10 @@ const resolveReferentWith = (
     }
   });
 
+/**
+ * Resolve a physical referent with an explicit absent flag. Unreadable ancestors fail with
+ * NativeLocationError.
+ */
 export const resolveNativeReferentStatus = (target: string) =>
   resolveReferentWith(target, existingNativeSpelling);
 
@@ -384,6 +388,10 @@ export const sameObservedNativeEntry = (
   );
 };
 
+/**
+ * Resolve the physical entry address, including an absent target. Unreadable paths fail with
+ * NativeLocationError.
+ */
 export const resolveNativeEntry = (
   target: string,
 ): Effect.Effect<NativeEntryAddress, NativeLocationError, FileSystem.FileSystem | Path.Path> =>
@@ -605,6 +613,9 @@ export const readNativeEntryKind = (
   });
 
 // Admission roots are capability prefixes, not arbitrary live aliases.
+/**
+ * Observe a native entry with its address and available metadata. Propagate resolution failures.
+ */
 export const resolveObservedNativeEntry = (target: string) => observeEntry(target);
 
 /** One selected target and any bounded ordinary root its missing suffix actually visited. */
@@ -625,6 +636,10 @@ export const resolveNativeTargetAndRoots = (target: string, roots: readonly stri
 const contains = (path: Path.Path, parent: string, child: string): boolean =>
   isLexicallyWithin(path, parent, child, { windowsPrefix: true });
 
+/**
+ * Test lexical containment in either direction. Resolve physical aliases before using this for a
+ * physical overlap check.
+ */
 export const pathsOverlap = (path: Path.Path, left: string, right: string): boolean =>
   contains(path, left, right) || contains(path, right, left);
 

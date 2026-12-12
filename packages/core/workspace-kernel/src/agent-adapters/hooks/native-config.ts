@@ -65,6 +65,10 @@ export interface NativeHookConfigArgs {
   readonly dryRun?: boolean;
 }
 
+/**
+ * Reconcile a hook document under native authority and report its location outcome. Invalid
+ * settings or failed native writes fail the operation.
+ */
 export const reconcileNativeHookConfig = (args: NativeHookConfigArgs) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

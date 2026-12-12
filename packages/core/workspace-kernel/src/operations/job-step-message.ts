@@ -7,11 +7,16 @@
 import type { DeprecationView } from "@agentxm/extension-model/unstable/extensions/deprecation";
 import type { OperationWarning } from "./plan.js";
 
+/** Append warnings in their original order, leaving the message unchanged when there are none. */
 export const appendWarningsToMessage = (
   message: string,
   warnings: ReadonlyArray<string>,
 ): string => (warnings.length === 0 ? message : `${message}; ${warnings.join("; ")}`);
 
+/**
+ * Render the deprecation reason, available replacement and applicable recovery guidance for one
+ * extension.
+ */
 export const formatDeprecationWarning = (
   extensionRef: string,
   deprecation: DeprecationView,
@@ -39,6 +44,7 @@ export const formatDeprecationWarning = (
     : `${extensionRef} is deprecated: ${guidance.join(". ")}. ${action}`;
 };
 
+/** Render structured deprecation advice and leave an existing text warning unchanged. */
 export const warningText = (warning: OperationWarning): string =>
   typeof warning === "string"
     ? warning

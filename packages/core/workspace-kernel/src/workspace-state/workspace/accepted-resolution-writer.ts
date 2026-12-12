@@ -107,6 +107,10 @@ export const stableJson = (value: unknown): string =>
 const stableCompare = (left: unknown, right: unknown): boolean =>
   stableJson(left) === stableJson(right);
 
+/**
+ * Compare lock entries by their stored facts. A missing current entry never matches a
+ * replacement.
+ */
 export const lockEntrySemanticallyEqual = <TEntry>(
   current: TEntry | undefined,
   next: TEntry,

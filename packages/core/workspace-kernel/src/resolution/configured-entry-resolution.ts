@@ -118,6 +118,10 @@ const resolveConfiguredWorkspaceRef = (name: string, source: string, expectedTyp
     });
   });
 
+/**
+ * Turn a Registry selection into a resolved reference and its policy evidence. Unavailable,
+ * conflicting or held releases fail resolution.
+ */
 export const settleRegistryResolution = (resolution: ConfiguredRegistryResolution) =>
   Effect.gen(function* () {
     if (resolution.kind === "not_found") {
@@ -510,6 +514,10 @@ export const prepareConfiguredEntry = <T extends ExtensionType>({
     });
   });
 
+/**
+ * Prepare and resolve a configured entry of the expected type. Source and policy refusals fail
+ * the effect.
+ */
 export const resolveConfiguredEntry = <T extends ExtensionType>(
   request: ConfiguredEntryRequest<T>,
 ) => prepareConfiguredEntry(request).pipe(Effect.flatten);

@@ -25,6 +25,7 @@ export const MaterializationTransitionSchema = Schema.Struct({
 }).annotate({ identifier: "MaterializationTransition" });
 export type MaterializationTransition = typeof MaterializationTransitionSchema.Type;
 
+/** Render the source and version transition for display, spelling out unknown downgrade status. */
 export const materializationTransitionLabel = (transition: MaterializationTransition): string => {
   const source = (endpoint: typeof MaterializationEndpointSchema.Type) =>
     endpoint.source.kind === "workspace"

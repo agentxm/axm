@@ -301,16 +301,6 @@ const executeDependencyAwareJob = Effect.fnUntraced(function* <Requirements, Out
   );
 });
 
-/**
- * Apply a plan by iterating jobs and executing step run closures.
- *
- * Readiness errors in ordered jobs gate the complete plan. A job may explicitly
- * opt into best-effort execution for independent siblings, including siblings
- * blocked during preparation. Runtime failures still block
- * all subsequent jobs.
- *
- * Never fails — catches StepFailure and converts to error results.
- */
 /** Identity of a unit whose run closure is starting. */
 interface StartedJobStep {
   readonly key?: string;
@@ -324,6 +314,16 @@ export interface ApplyPlanOptions<Output> {
   readonly onStepCompleted?: (step: CompletedJobStep<Output>) => Effect.Effect<void>;
 }
 
+/**
+ * Apply a plan by iterating jobs and executing step run closures.
+ *
+ * Readiness errors in ordered jobs gate the complete plan. A job may explicitly
+ * opt into best-effort execution for independent siblings, including siblings
+ * blocked during preparation. Runtime failures still block
+ * all subsequent jobs.
+ *
+ * Never fails — catches StepFailure and converts to error results.
+ */
 export const applyPlan = Effect.fn("Plan.applyPlan")(function* <Requirements, Output>(
   plan: Plan<Requirements, Output>,
   options?: ApplyPlanOptions<Output>,

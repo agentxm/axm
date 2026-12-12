@@ -38,6 +38,10 @@ import type { Diagnostics } from "../diagnostics.js";
 // operations in flight; fs-helpers.test.ts verifies the aggregate limit.
 export const SCANNER_IO_CONCURRENCY = 16;
 
+/**
+ * Wrap scanner reads in a shared concurrency limit without changing the filesystem's failure
+ * types.
+ */
 export const makeScannerFileSystem = (fs: FileSystem.FileSystem) =>
   Effect.gen(function* () {
     const permits = yield* Semaphore.make(SCANNER_IO_CONCURRENCY);

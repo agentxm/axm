@@ -373,6 +373,7 @@ export const proposedPackageRefs = <R>(step: PlannedJobStep<R>) =>
           : [step.sourceBinding.ref, ...(step.sourceBinding.members ?? [])]),
       ];
 
+/** Collect retention keys for the external packages proposed by a planned step. */
 export const retainedPackageKeysForStep = <R>(step: PlannedJobStep<R>) =>
   proposedPackageRefs(step).flatMap((ref) =>
     ref.refType === "workspace" ? [] : [retainedPackageKeyForRef(ref)],

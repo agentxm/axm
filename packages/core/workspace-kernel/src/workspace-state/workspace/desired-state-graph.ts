@@ -118,6 +118,10 @@ export const UNCONSTRAINED_DESIRED_NODE: DesiredExtensionNode["constraint"] = Re
   contributors: [],
 });
 
+/**
+ * Narrow a settled node to one whose source can be resolved independently of inline
+ * configuration.
+ */
 export const isSourcedDesiredExtension = <N extends SettledExtensionNode>(
   node: N,
 ): node is N & { readonly source: string } => node.authority !== "inline";

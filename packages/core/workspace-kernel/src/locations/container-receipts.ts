@@ -625,6 +625,9 @@ const receiptDigest = (text: string, source?: ReceiptSource) =>
     ? sha256(text)
     : digestAdmittedText(source.fs, source.file, text, sha256(text));
 
+/**
+ * Pair original text with its receipt digest, reusing eligible evidence for the supplied source.
+ */
 export const digestText = (raw: string, source?: ReceiptSource): Effect.Effect<DigestedText> =>
   Effect.map(receiptDigest(raw, source), (hash) => new DigestedText(raw, hash));
 
@@ -755,6 +758,7 @@ export interface ContainerReceiptMutation<E, R> {
   ) => Effect.Effect<void, E, R>;
 }
 
+/** Locate the native container receipt store under the selected workspace runtime directory. */
 export const containerReceiptPath = (path: Path.Path, workspaceDir: string): string =>
   path.join(workspaceDir, "projection-containers.json");
 
@@ -839,6 +843,7 @@ const readContainerReceiptsText = (
     };
   });
 
+/** Read the workspace's native container receipts, propagating location and decoding failures. */
 export const readContainerReceipts = (
   workspaceDir: string,
 ): Effect.Effect<ContainerReceipts, NativeLocationError, FileSystem.FileSystem | Path.Path> =>
@@ -1038,6 +1043,10 @@ const storeSteps = (
   return steps;
 };
 
+/**
+ * Apply one receipt change under the store lock. Propagate location errors and failures from the
+ * supplied mutation port.
+ */
 export const updateContainerReceipts = <E, R>(
   workspaceDir: string,
   change: ReceiptChange,

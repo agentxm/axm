@@ -38,6 +38,7 @@
     "includedScripts": []
   },
   "dependencies": {
+    "@effect/platform-node": "catalog:",
     "@xterm/headless": "6.0.0",
     "effect": "catalog:",
     "memfs": "^4.80.0",
@@ -45,7 +46,6 @@
   },
   "devDependencies": {
     "@agentxm/test-reporting": "workspace:*",
-    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/bun": "catalog:",
     "@typescript/native": "catalog:",

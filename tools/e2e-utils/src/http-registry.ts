@@ -1,3 +1,4 @@
+import { startHttpFixture } from "./http-fixture.js";
 /**
  * A minimal HTTP registry for end-to-end tests.
  *
@@ -1188,19 +1189,10 @@ export const startHttpRegistry = async (
     });
   });
 
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    // IPv6 loopback isolates the journal from unrelated IPv4 service probes.
-    server.listen(0, "::1", () => resolve());
-  });
-
-  const address = server.address();
-  if (address === null || typeof address === "string") {
-    throw new Error("Failed to determine HTTP registry address");
-  }
-
+  // IPv6 loopback isolates the journal from unrelated IPv4 service probes.
+  const { url, close } = await startHttpFixture(server, "::1");
   return {
-    url: `http://[::1]:${address.port}`,
+    url,
     publishes,
     requests,
     requestStarts,
@@ -1260,12 +1252,6 @@ export const startHttpRegistry = async (
     resumeArchive: (pluralAndName) => {
       hangingArchives.delete(pluralAndName);
     },
-    close: () =>
-      new Promise<void>((resolve, reject) => {
-        // A commit-then-hang upload leaves its socket open on purpose; close
-        // must not wait for it.
-        server.closeAllConnections();
-        server.close((error) => (error ? reject(error) : resolve()));
-      }),
+    close,
   };
 };

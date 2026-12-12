@@ -20,8 +20,11 @@
  * resolution is already the package manager's business.
  */
 
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
+import { VerificationFailed } from "./verification-process.js";
 
 import {
   createProjectGraphAsync,
@@ -199,16 +202,6 @@ const declaredDependencies = (manifest: Readonly<Record<string, unknown>>): Read
   return names;
 };
 
-const declarationFilesIn = (directory: string, found: string[] = []): string[] => {
-  if (!existsSync(directory)) return found;
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const child = join(directory, entry.name);
-    if (entry.isDirectory()) declarationFilesIn(child, found);
-    else if (entry.name.endsWith(".d.ts")) found.push(child);
-  }
-  return found;
-};
-
 /** Directories one project's `build` target writes, as Nx resolves them. */
 const buildOutputsOf = (node: ProjectGraphProjectNode): ReadonlyArray<string> => {
   const target = node.data.targets?.["build"];
@@ -223,43 +216,63 @@ const buildOutputsOf = (node: ProjectGraphProjectNode): ReadonlyArray<string> =>
  * `build` target declares. A project whose output is absent is reported as
  * unbuilt rather than silently passing.
  */
-export const readBuiltDeclarationSubjects = async (
-  root: string = nxWorkspaceRoot,
-): Promise<{
-  readonly subjects: ReadonlyArray<DeclarationSubject>;
-  readonly unbuilt: ReadonlyArray<string>;
-}> => {
-  const graph = await createProjectGraphAsync({ exitOnError: false });
+export const readBuiltDeclarationSubjects = Effect.fnUntraced(function* (root = nxWorkspaceRoot) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const graph = yield* Effect.tryPromise({
+    try: () => createProjectGraphAsync({ exitOnError: false }),
+    catch: (cause) =>
+      new VerificationFailed({ detail: "Cannot read the Nx project graph.", cause }),
+  });
+  const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
   const subjects: DeclarationSubject[] = [];
   const unbuilt: string[] = [];
   for (const node of Object.values(graph.nodes).sort((left, right) =>
     left.name.localeCompare(right.name),
   )) {
-    const outputs = buildOutputsOf(node);
+    const outputs = yield* Effect.try({
+      try: () => buildOutputsOf(node),
+      catch: (cause) =>
+        new VerificationFailed({ detail: `Cannot resolve build outputs for ${node.name}.`, cause }),
+    });
     if (outputs.length === 0) continue;
-    const manifestPath = join(node.data.root, "package.json");
-    const absoluteManifest = join(root, manifestPath);
-    if (!existsSync(absoluteManifest)) continue;
-    const parsed: unknown = JSON.parse(readFileSync(absoluteManifest, "utf8"));
+    const manifestPath = path.join(node.data.root, "package.json");
+    const absoluteManifest = path.join(root, manifestPath);
+    if (!(yield* fs.exists(absoluteManifest))) continue;
+    const parsed = yield* decodeManifest(yield* fs.readFileString(absoluteManifest));
     if (!isRecord(parsed) || typeof parsed["name"] !== "string") continue;
-    // An output directory that is not there means the project was never
-    // built, and a guard that skipped it would pass on nothing. One that is
-    // there but carries no declarations is ordinary: an application build
-    // emits runtime files only.
-    if (!outputs.some((output) => existsSync(join(root, output)))) {
+
+    // A missing build and an application emitting no declarations are distinct.
+    const directories = yield* Effect.filter(
+      outputs.map((output) => path.join(root, output)),
+      (directory) => fs.exists(directory),
+    );
+    if (directories.length === 0) {
       unbuilt.push(node.name);
       continue;
     }
-    const files = outputs.flatMap((output) => declarationFilesIn(join(root, output)));
+    const declarations: { path: string; text: string }[] = [];
+    const pending = [...directories];
+    for (const directory of pending) {
+      for (const entry of yield* fs.readDirectoryEntries(directory)) {
+        const absolute = path.join(directory, entry.name);
+        if (entry.type === "Directory") {
+          pending.push(absolute);
+          continue;
+        }
+        if (!entry.name.endsWith(".d.ts")) continue;
+        declarations.push({
+          path: path.relative(root, absolute).replaceAll("\\", "/"),
+          text: yield* fs.readFileString(absolute),
+        });
+      }
+    }
     subjects.push({
       packageName: parsed["name"],
       manifestPath,
       declared: declaredDependencies(parsed),
-      declarations: files.map((file) => ({
-        path: relative(root, file).replaceAll("\\", "/"),
-        text: readFileSync(file, "utf8"),
-      })),
+      declarations,
     });
   }
   return { subjects, unbuilt };
-};
+});

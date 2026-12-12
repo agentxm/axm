@@ -12,6 +12,8 @@
  * a hand-maintained inventory of packages, areas, or directories.
  */
 
+import * as Effect from "effect/Effect";
+import { VerificationFailed } from "./verification-process.js";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -174,18 +176,12 @@ const workspaceFromGraph = async (graph: ProjectGraph, root: string): Promise<Wo
   });
 };
 
-let liveWorkspace: Promise<Workspace> | undefined;
-
-/**
- * The working tree as the Nx project graph sees it, memoized per process.
- * Scripts use this; it may consult the Nx daemon.
- */
-export const readWorkspace = (): Promise<Workspace> => {
-  liveWorkspace ??= createProjectGraphAsync({ exitOnError: false }).then((graph) =>
-    workspaceFromGraph(graph, nxWorkspaceRoot),
-  );
-  return liveWorkspace;
-};
+/** Capture one graph and file map per verification. Nx may consult its daemon. */
+export const readWorkspace = Effect.tryPromise({
+  try: async () =>
+    workspaceFromGraph(await createProjectGraphAsync({ exitOnError: false }), nxWorkspaceRoot),
+  catch: (cause) => new VerificationFailed({ detail: "Cannot read the Nx workspace.", cause }),
+});
 
 const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set(["node_modules", "dist", "out-tsc"]);
 

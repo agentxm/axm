@@ -1,3 +1,4 @@
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as FileSystem from "effect/FileSystem";
 import * as Data from "effect/Data";
@@ -19,11 +20,7 @@ class ArtifactVerificationFailure extends Data.TaggedError("ArtifactVerification
 }> {}
 
 const verification = Effect.gen(function* () {
-  const { subjects, unbuilt } = yield* Effect.tryPromise({
-    try: () => readBuiltDeclarationSubjects(),
-    catch: (cause) =>
-      new ArtifactVerificationFailure({ message: "Cannot inspect built declarations.", cause }),
-  });
+  const { subjects, unbuilt } = yield* readBuiltDeclarationSubjects();
   if (unbuilt.length > 0 || subjects.length === 0) {
     return yield* new ArtifactVerificationFailure({
       message: `Every buildable project must be built before declaration verification. Missing: ${unbuilt.join(", ") || "all declaration subjects"}.`,
@@ -65,7 +62,7 @@ const verification = Effect.gen(function* () {
   );
 });
 
-await Effect.runPromise(
+NodeRuntime.runMain(
   verification.pipe(
     Effect.provide(releaseSnapshotLayer().pipe(Layer.provideMerge(NodeServices.layer))),
   ),

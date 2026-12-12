@@ -11,6 +11,10 @@
  *   bun verify-source-hygiene.ts
  */
 
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as Console from "effect/Console";
+import * as Effect from "effect/Effect";
+import { VerificationFailed } from "./verification-process.js";
 import {
   findAxmEnvironmentContractViolations,
   findSourceHygieneViolations,
@@ -21,35 +25,37 @@ import {
 } from "./verify-source-hygiene-lib.js";
 import { readWorkspace } from "./workspace-discovery.js";
 
-const workspace = await readWorkspace();
-const violations = findSourceHygieneViolations(workspace);
-const environmentContractViolations = findAxmEnvironmentContractViolations(workspace);
+const verify = Effect.gen(function* () {
+  const workspace = yield* readWorkspace;
+  const inspect = <A>(check: () => A) =>
+    Effect.try({
+      try: check,
+      catch: (cause) =>
+        new VerificationFailed({ detail: "Cannot inspect workspace sources.", cause }),
+    });
+  const violations = yield* inspect(() => findSourceHygieneViolations(workspace));
+  const environment = yield* inspect(() => findAxmEnvironmentContractViolations(workspace));
+  const taxonomy = yield* inspect(() => findTestTaxonomyViolations(workspace));
+  const issues = [
+    ...(violations.length
+      ? ["Source hygiene violations found:", ...violations.map(formatViolation)]
+      : []),
+    ...(environment.length
+      ? [
+          "AXM environment contract violations found:",
+          ...environment.map(formatAxmEnvironmentContractViolation),
+        ]
+      : []),
+    ...(taxonomy.length
+      ? ["Test taxonomy violations found:", ...taxonomy.map(formatTestTaxonomyViolation)]
+      : []),
+  ];
+  if (issues.length) return yield* new VerificationFailed({ detail: issues.join("\n") });
+  yield* Console.log("Verified authored sources contain no forbidden control bytes.");
+  yield* Console.log(
+    "Verified production AXM environment literals have classified reference rows.",
+  );
+  yield* Console.log("Verified test and specification filenames follow the discovery rules.");
+});
 
-if (violations.length > 0) {
-  console.error("Source hygiene violations found:");
-  for (const violation of violations) {
-    console.error(`  ${formatViolation(violation)}`);
-  }
-  process.exit(1);
-}
-
-if (environmentContractViolations.length > 0) {
-  console.error("AXM environment contract violations found:");
-  for (const violation of environmentContractViolations) {
-    console.error(`  ${formatAxmEnvironmentContractViolation(violation)}`);
-  }
-  process.exit(1);
-}
-
-const taxonomyViolations = findTestTaxonomyViolations(workspace);
-if (taxonomyViolations.length > 0) {
-  console.error("Test taxonomy violations found:");
-  for (const violation of taxonomyViolations) {
-    console.error(`  ${formatTestTaxonomyViolation(violation)}`);
-  }
-  process.exit(1);
-}
-
-console.log("Verified authored sources contain no forbidden control bytes.");
-console.log("Verified production AXM environment literals have classified reference rows.");
-console.log("Verified test and specification filenames follow the discovery rules.");
+NodeRuntime.runMain(verify);

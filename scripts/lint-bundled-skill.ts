@@ -18,7 +18,15 @@
  * Any other status is a tool failure and is propagated verbatim.
  */
 
-import { spawnSync } from "node:child_process";
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Effect from "effect/Effect";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as Console from "effect/Console";
+import * as Schema from "effect/Schema";
+import { ChildProcessSpawner } from "effect/process/ChildProcessSpawner";
+import { runScriptCommand } from "./command-output.js";
+import { VerificationFailed } from "./verification-process.js";
 import { fileURLToPath } from "node:url";
 
 import { createAxmLocalInvocation } from "./axm-local-shared.js";
@@ -36,46 +44,19 @@ const BUNDLED_SKILL_ROOT = "skills/axm";
 /** `axm lint` statuses that mean the linter ran: success and `ExitCode.Issues`. */
 const LINT_COMPLETED_STATUSES: ReadonlySet<number> = new Set([0, 1]);
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const readString = (record: Readonly<Record<string, unknown>>, key: string): string => {
-  const value = record[key];
-  return typeof value === "string" ? value : "";
+const decodeLint = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(
+    Schema.Struct({
+      result: Schema.Struct({
+        findings: Schema.Array(Schema.Record(Schema.String, Schema.Unknown)),
+      }),
+    }),
+  ),
+);
+const locates = (finding: Readonly<Record<string, unknown>>, root: string): boolean => {
+  const read = (key: string) => (typeof finding[key] === "string" ? finding[key] : "");
+  return `${read("path")} ${read("displayRoot")}`.replaceAll("\\", "/").includes(root);
 };
-
-const readFindings = (payload: unknown): ReadonlyArray<Record<string, unknown>> => {
-  if (!isRecord(payload)) {
-    throw new Error("lint output is not a JSON object");
-  }
-  const result = payload["result"];
-  if (!isRecord(result)) {
-    throw new Error("lint output has no `result` object");
-  }
-  const findings = result["findings"];
-  if (!Array.isArray(findings)) {
-    throw new Error("lint output has no `result.findings` array");
-  }
-  const entries: ReadonlyArray<unknown> = findings;
-  return entries.filter(isRecord);
-};
-
-const parseFindings = (raw: string): ReadonlyArray<Record<string, unknown>> => {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return readFindings(parsed);
-  } catch (cause) {
-    const detail = cause instanceof Error ? cause.message : String(cause);
-    console.error(`Could not read \`axm lint --json\` output: ${detail}`);
-    console.error(raw);
-    process.exit(1);
-  }
-};
-
-const locates = (finding: Readonly<Record<string, unknown>>, root: string): boolean =>
-  `${readString(finding, "path")} ${readString(finding, "displayRoot")}`
-    .replaceAll("\\", "/")
-    .includes(root);
 
 const invocation = createAxmLocalInvocation({
   scriptPath: fileURLToPath(import.meta.url),
@@ -84,41 +65,42 @@ const invocation = createAxmLocalInvocation({
   env: process.env,
 });
 
-const lint = spawnSync(invocation.command, invocation.args, {
-  cwd: invocation.cwd,
-  env: invocation.env,
-  encoding: "utf8",
-  // Result output is captured; diagnostic output is inherited so a failing or
-  // never-started lint run is visible in the caller's log.
-  stdio: ["ignore", "pipe", "inherit"],
+const lint = Effect.gen(function* () {
+  const { status, stdout } = yield* runScriptCommand(
+    yield* ChildProcessSpawner,
+    ChildProcess.make(invocation.command, invocation.args, {
+      cwd: invocation.cwd,
+      env: invocation.env,
+      stderr: "inherit",
+    }),
+    16 * 1024 * 1024,
+  );
+  if (status._tag === "Signaled")
+    return yield* new VerificationFailed({
+      detail: `\`axm lint\` was terminated by signal ${status.signal}.`,
+    });
+  if (!LINT_COMPLETED_STATUSES.has(status.code)) {
+    yield* Console.error(
+      `\`axm lint\` exited with status ${status.code}; ${BUNDLED_SKILL_ROOT} was not linted.`,
+    );
+    process.exitCode = status.code;
+    return;
+  }
+  const { result } = yield* decodeLint(stdout).pipe(
+    Effect.mapError(
+      (cause) => new VerificationFailed({ detail: "Cannot decode the axm lint result.", cause }),
+    ),
+  );
+  const errors = result.findings.filter(
+    (finding) => finding["severity"] === "error" && locates(finding, BUNDLED_SKILL_ROOT),
+  );
+  if (errors.length > 0) {
+    for (const finding of errors) yield* Console.error(JSON.stringify(finding, null, 2));
+    return yield* new VerificationFailed({
+      detail: `Bundled AXM skill has ${errors.length} lint error(s).`,
+    });
+  }
+  yield* Console.log(`Bundled AXM skill passed lint (${BUNDLED_SKILL_ROOT})`);
 });
 
-if (lint.error != null) {
-  throw lint.error;
-}
-
-if (lint.status === null) {
-  console.error(`\`axm lint\` was terminated by signal ${lint.signal ?? "unknown"}.`);
-  process.exit(1);
-}
-
-if (!LINT_COMPLETED_STATUSES.has(lint.status)) {
-  console.error(
-    `\`axm lint\` exited with status ${lint.status}; ${BUNDLED_SKILL_ROOT} was not linted.`,
-  );
-  process.exit(lint.status);
-}
-
-const skillErrors = parseFindings(lint.stdout).filter(
-  (finding) => readString(finding, "severity") === "error" && locates(finding, BUNDLED_SKILL_ROOT),
-);
-
-if (skillErrors.length > 0) {
-  console.error(`Bundled AXM skill has ${skillErrors.length} lint error(s):`);
-  for (const finding of skillErrors) {
-    console.error(JSON.stringify(finding, null, 2));
-  }
-  process.exit(1);
-}
-
-console.log(`Bundled AXM skill passed lint (${BUNDLED_SKILL_ROOT})`);
+NodeRuntime.runMain(lint.pipe(Effect.provide(NodeServices.layer)));

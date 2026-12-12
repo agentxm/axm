@@ -1,6 +1,9 @@
 #!/usr/bin/env bun
 
-import { spawnSync } from "node:child_process";
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Effect from "effect/Effect";
+import * as ChildProcess from "effect/process/ChildProcess";
 import { fileURLToPath } from "node:url";
 
 import { createAxmLocalInvocation } from "./axm-local-shared.js";
@@ -14,14 +17,18 @@ const invocation = createAxmLocalInvocation({
   env: process.env,
 });
 
-const result = spawnSync(invocation.command, invocation.args, {
-  cwd: invocation.cwd,
-  env: invocation.env,
-  stdio: "inherit",
+const run = Effect.gen(function* () {
+  const child = yield* ChildProcess.make(invocation.command, invocation.args, {
+    cwd: invocation.cwd,
+    env: invocation.env,
+    stdin: "inherit",
+    stdout: "inherit",
+    stderr: "inherit",
+    detached: false,
+    forceKillAfter: "5 seconds",
+  });
+  const status = yield* child.exitStatus;
+  process.exitCode = status._tag === "Exited" ? status.code : 1;
 });
 
-if (result.error != null) {
-  throw result.error;
-}
-
-process.exit(result.status ?? 1);
+NodeRuntime.runMain(run.pipe(Effect.scoped, Effect.provide(NodeServices.layer)));

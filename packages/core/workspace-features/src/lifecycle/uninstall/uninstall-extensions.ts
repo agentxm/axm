@@ -24,6 +24,7 @@ import {
   collectCleanupStep,
   buildReconciliationClosure,
   StepFailureConversion,
+  type ResolveInstallRequirements,
 } from "@agentxm/workspace-kernel/reconciliation";
 import {
   CodingAgentRepository,
@@ -45,6 +46,8 @@ import {
   operationPresentation,
   type ConfiguredAgentOperation,
   type OperationResolution,
+  type OperationJournal,
+  type ResolvePlanInteraction,
   type Plan,
   type PlanExecution,
   OperationRefused,
@@ -82,7 +85,7 @@ import {
   parseSubagentUninstallRequest,
   planSubagentUninstall,
 } from "@agentxm/extension-kinds/subagents";
-import type { InstallExecutionFailure, PrepareInstallRequirements } from "../install/vocabulary.js";
+import type { InstallExecutionFailure } from "../install/vocabulary.js";
 import { resolveRootUninstallIntent } from "./root-intent.js";
 import { refuseUndesiredInstalledTarget, typedUninstallSelector } from "./undesired-target.js";
 
@@ -134,7 +137,7 @@ interface UninstallExtensionsCandidate<
 type UninstallExtensionsFailure = OperationRefused | InstallExecutionFailure;
 
 /** Everything settling a removal reads before it freezes a candidate. */
-export type PrepareUninstallRequirements = PrepareInstallRequirements | PackUninstallRequirements;
+export type PrepareUninstallRequirements = PackUninstallRequirements | ResolveInstallRequirements;
 
 interface PlannedUninstall {
   readonly names: ReadonlyArray<string>;
@@ -593,7 +596,7 @@ const previewOrApplyUninstallExtensions = (
 ): Effect.Effect<
   OperationResolution,
   UninstallExtensionsFailure,
-  PrepareUninstallRequirements | PlanSources
+  PrepareUninstallRequirements | PlanSources | OperationJournal | ResolvePlanInteraction
 > => resolveExecutionCandidate(candidate.execution, execution);
 
 /**

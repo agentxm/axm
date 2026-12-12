@@ -49,11 +49,10 @@ import {
 } from "./extensions/operations.js";
 import {
   extensionRefLifecycleWarnings,
-  makeConfiguredReleaseAgePolicy,
+  ExtensionResolutionFailed,
   resolveConfiguredEntry,
   type ConfiguredReleaseAgePolicy,
   normalizeReleaseAgeRecords,
-  ReleaseAgePosture,
   type ResolvedConfiguredEntry,
 } from "../resolution/index.js";
 import {
@@ -444,9 +443,9 @@ const buildMcpServerSyncOperation = ({
   };
 };
 
-/** Resolving desired entries also reads accepted records and the operation's release policy. */
+/** Resolution reads accepted records and uses the policy already selected for the operation. */
 export type ConfiguredEntryResolutionRequirements =
-  Effect.Services<ReturnType<typeof resolveConfiguredEntry>> | WorkspaceRecords | ReleaseAgePosture;
+  Effect.Services<ReturnType<typeof resolveConfiguredEntry>> | WorkspaceRecords;
 
 /**
  * Resolve one desired node's configured entry, annotating the failure with
@@ -539,8 +538,8 @@ type CurrentDesiredStateEvaluation = Effect.Success<
 >;
 
 interface MaterializeStepCollectionArgs {
-  /** Assess present local sources only; never resolve or restore unavailable content. */
-  readonly localOnly?: boolean;
+  /** Mutating callers select the invocation policy. Local assessment cannot select releases. */
+  readonly releaseAgeEvaluation: ConfiguredReleaseAgePolicy | "local-only";
   readonly selection?: SyncSelection;
   readonly desiredState?: DesiredStateGraph;
   /** The settings document `desiredState` was derived from, when it is a proposal. */
@@ -613,7 +612,6 @@ export const collectMaterializeSteps = (
   | PackManager
   | KnowledgeManager
   | McpServerManager
-  | McpConnectionInstallRequirements
   | Path.Path
   | ProjectionParticipantRequirements
   | RuleManager
@@ -640,12 +638,18 @@ export const collectMaterializeSteps = (
     const path = yield* Path.Path;
     const providers = yield* SourceHostProviders;
     const unassessed: Array<{ type: ExtensionType; name: string; reason: string }> = [];
-    // Passive assessment cannot select Registry releases and has no mutation
-    // override flag. Keep the shared resolver's policy conservative without
-    // requiring the CLI's mutation-only posture service.
-    const releaseAgeEvaluation = yield* args.localOnly === true
-      ? makeConfiguredReleaseAgePolicy().pipe(Effect.provideService(ReleaseAgePosture, "enforce"))
-      : makeConfiguredReleaseAgePolicy();
+    const localOnly = args.releaseAgeEvaluation === "local-only";
+    const releaseAgeEvaluation: ConfiguredReleaseAgePolicy = localOnly
+      ? {
+          evaluatedAt: yield* DateTime.now,
+          read: Effect.fail(
+            new ExtensionResolutionFailed({
+              category: "validation",
+              detail: "Local assessment cannot select a Registry release",
+            }),
+          ),
+        }
+      : args.releaseAgeEvaluation;
     const configuredMcpServerEntries =
       args.settings === undefined
         ? yield* settings.entries("mcp-server")
@@ -883,7 +887,7 @@ export const collectMaterializeSteps = (
           if (conflict !== undefined)
             return yield* syncRefused({ category: "conflict", detail: conflict });
           const forceCanonical = observation.status !== "usable";
-          if (args.localOnly === true && forceCanonical) {
+          if (localOnly && forceCanonical) {
             const reason = canonicalObservationFactText(node, observation);
             unassessed.push({ type: node.type, name: node.name, reason });
             return yield* syncRefused({ category: "validation", detail: reason });
@@ -907,7 +911,7 @@ export const collectMaterializeSteps = (
               }
             }
             if (
-              args.localOnly === true &&
+              localOnly &&
               node.identity.authority !== "workspace" &&
               node.identity.authority !== "bundled"
             ) {
@@ -1083,7 +1087,7 @@ export const collectMaterializeSteps = (
     );
     // With nothing reconcilable in the selection, the first blocker is the
     // operation's own refusal; beside reconcilable work it is a blocked step.
-    if (args.localOnly !== true && !reconciled.some((entry) => entry.materialize)) {
+    if (!localOnly && !reconciled.some((entry) => entry.materialize)) {
       const blocked = problemBlocked[0];
       if (blocked !== undefined) {
         return yield* syncRefused({
@@ -1506,7 +1510,7 @@ export const collectMaterializeSteps = (
         )).flat()
       : [];
     return {
-      ...(args.localOnly === true ? { unassessed } : {}),
+      ...(localOnly ? { unassessed } : {}),
       ...(preparedHookProjection === undefined ? {} : { preparedHookProjection }),
       ...(preparedRulePlans === undefined ? {} : { preparedRulePlans }),
       ...(preparedKnowledgePlans === undefined ? {} : { preparedKnowledgePlans }),

@@ -3,6 +3,7 @@ import {
   withNativeConfigObservationView,
   type HookNativeDeclaration,
 } from "../agent-adapters/index.js";
+import { makeConfiguredReleaseAgePolicy } from "../resolution/index.js";
 import { combineNativeLocationOutcomes, type NativeLocationOutcome } from "../locations/index.js";
 /**
  * Realizing an activation change, for every extension type through one
@@ -239,6 +240,7 @@ export const prepareEnabledRealization = Effect.fnUntraced(function* (
 ) {
   const { inventoryObservations: _unobserved, ...materialization } = yield* collectMaterializeSteps(
     {
+      releaseAgeEvaluation: yield* makeConfiguredReleaseAgePolicy(),
       desiredState: args.proposal.after,
       settings: args.proposal.settings,
       selection: args.selection,

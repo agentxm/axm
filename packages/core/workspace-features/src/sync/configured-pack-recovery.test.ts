@@ -3,6 +3,7 @@
  * member has present content that differs from its accepted resolution, over
  * a real workspace with a `file://` Registry.
  */
+import { makeConfiguredReleaseAgePolicy } from "@agentxm/workspace-kernel/resolution";
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
 import * as Effect from "effect/Effect";
@@ -78,6 +79,7 @@ const planRecovery = (workspace: SyncFixture) =>
         const graph = (yield* DesiredStateReader.evaluation).graph;
         const adapter = yield* StepFailureConversion;
         const recovery = yield* collectConfiguredPackRecovery({
+          releaseAgeEvaluation: yield* makeConfiguredReleaseAgePolicy(),
           selection: { target: Option.none(), types: [] },
           adapter,
           graph,

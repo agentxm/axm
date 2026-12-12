@@ -73,6 +73,10 @@ import {
   type WorkspaceOperations,
   type DesiredStateGraph,
 } from "@agentxm/workspace-kernel/workspace-state";
+import {
+  makeConfiguredReleaseAgePolicy,
+  type ReleaseAgePosture,
+} from "@agentxm/workspace-kernel/resolution";
 import type { FootprintRecorder } from "@agentxm/workspace-kernel/settlement";
 
 import {
@@ -102,6 +106,7 @@ type SyncWorkspaceRequirements =
   | WorkspaceOperations
   | ConfiguredAgentOutcomesProvider
   | ConfiguredEntryResolutionRequirements
+  | ReleaseAgePosture
   | FootprintRecorder
   | HookManager
   | PackManager
@@ -278,6 +283,7 @@ const planWorkspaceMaterialization = (args: {
       const graph = evaluation.graph;
       const { inventoryObservations: _unobserved, ...materialization } =
         yield* collectMaterializeSteps({
+          releaseAgeEvaluation: yield* makeConfiguredReleaseAgePolicy(),
           currentEvaluation: evaluation,
           ...(args.selection === undefined ? {} : { selection: args.selection }),
           ...(args.configuredAgents === undefined
@@ -479,13 +485,17 @@ const prepareSyncWorkspace = (
             { name: planName, materialPaths: evaluatedPaths },
             location,
           );
+          // A single cutoff governs both recovery and the rest of this sync.
+          const releaseAgeEvaluation = yield* makeConfiguredReleaseAgePolicy();
           const packRecovery = yield* collectConfiguredPackRecovery({
+            releaseAgeEvaluation,
             selection,
             adapter: conversion,
             graph,
           });
           const planningGraph = packRecovery?.graph ?? graph;
           const collected = yield* collectMaterializeSteps({
+            releaseAgeEvaluation,
             selection,
             desiredState: graph,
             ...(packRecovery === undefined ? {} : { packRecovery }),
@@ -662,7 +672,7 @@ export const SyncWorkspace = {
         const collected = yield* collectMaterializeSteps({
           selection,
           desiredState: graph,
-          localOnly: true,
+          releaseAgeEvaluation: "local-only",
           adapter,
         });
         const supplemental = yield* collectSupplementalSyncSteps({

@@ -3,6 +3,7 @@
  * current output authority, not with the proposal it is planning. Runs the
  * production step collection over a real temporary workspace.
  */
+import { makeConfiguredReleaseAgePolicy } from "@agentxm/workspace-kernel/resolution";
 import { isDeepStrictEqual } from "node:util";
 
 import * as Effect from "effect/Effect";
@@ -51,6 +52,7 @@ describe("Materialization planning's desired-state evaluation", () => {
             const proposed = yield* agentOutputAuthorityFrom(Effect.succeed(proposal));
             const adapter = yield* StepFailureConversion;
             const collected = yield* collectMaterializeSteps({
+              releaseAgeEvaluation: yield* makeConfiguredReleaseAgePolicy(),
               desiredState: proposal.graph,
               settings,
               selection: { target: Option.none(), types: [] },

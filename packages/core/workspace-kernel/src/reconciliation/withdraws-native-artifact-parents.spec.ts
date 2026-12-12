@@ -97,16 +97,17 @@ describe("native artifact parent withdrawal", () => {
         });
         const observed: FileSystem.FileSystem = {
           ...fs,
-          readFileString: (name, encoding) =>
+          // The captured workspace view derives text reads from this byte reader.
+          readFile: (name) =>
             parentState === "unreadable-output" && name === target
               ? Effect.fail(
                   PlatformError.systemError({
                     _tag: "PermissionDenied",
                     module: "FileSystem",
-                    method: "readFileString",
+                    method: "readFile",
                   }),
                 )
-              : fs.readFileString(name, encoding),
+              : fs.readFile(name),
           lstat: (name) =>
             Effect.gen(function* () {
               if (

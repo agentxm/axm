@@ -13,7 +13,9 @@
     "generate:registry-client": {
       "cache": true,
       "inputs": [
-        "{projectRoot}/scripts/generate-registry-client.ts",
+        "{workspaceRoot}/scripts/generate-openapi.ts",
+        "{workspaceRoot}/scripts/verification-process.ts",
+        "{workspaceRoot}/scripts/command-output.ts",
         "{projectRoot}/specs/registry-openapi.json",
         "{workspaceRoot}/.prettierrc.json",
         "toolchain",
@@ -34,8 +36,8 @@
       "outputs": ["{projectRoot}/src/__generated__/registry-client.ts"],
       "executor": "nx:run-commands",
       "options": {
-        "command": "bun scripts/generate-registry-client.ts",
-        "cwd": "packages/supporting/registry-client"
+        "command": "bun scripts/generate-openapi.ts registry",
+        "cwd": "."
       }
     },
     "sync:registry-spec": {

@@ -83,7 +83,9 @@
     "generate:telemetry-client": {
       "cache": true,
       "inputs": [
-        "{projectRoot}/scripts/generate-telemetry-client.ts",
+        "{workspaceRoot}/scripts/generate-openapi.ts",
+        "{workspaceRoot}/scripts/verification-process.ts",
+        "{workspaceRoot}/scripts/command-output.ts",
         "{projectRoot}/specs/telemetry-openapi.json",
         "{workspaceRoot}/.prettierrc.json",
         "toolchain",
@@ -108,8 +110,8 @@
       "outputs": ["{projectRoot}/src/telemetry/__generated__/telemetry-client.ts"],
       "executor": "nx:run-commands",
       "options": {
-        "command": "bun scripts/generate-telemetry-client.ts",
-        "cwd": "apps/cli"
+        "command": "bun scripts/generate-openapi.ts telemetry",
+        "cwd": "."
       }
     },
     "generate:e2e-extension-matrix": {

@@ -852,9 +852,9 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
         }).pipe(Effect.mapError(sourceAssessmentFailed(candidate.fqn)));
         if (current.fingerprint !== planned.fingerprint) {
           return yield* publishRefused({
-              category: "conflict",
-              detail: `Publish source state changed after planning for ${candidate.fqn}; no upload was attempted.`,
-            });
+            category: "conflict",
+            detail: `Publish source state changed after planning for ${candidate.fqn}; no upload was attempted.`,
+          });
         }
       }).pipe(
         Effect.withSpan("axm.publish.validate-source", {

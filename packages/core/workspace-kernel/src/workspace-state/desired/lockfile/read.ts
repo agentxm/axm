@@ -82,10 +82,10 @@ export const decodeLockfileDocument = Effect.fnUntraced(function* (
       observedVersion !== LOCKFILE_VERSION
     ) {
       return yield* new LockfileVersionUnsupported({
-          path,
-          observedVersion,
-          supportedVersion: LOCKFILE_VERSION,
-        });
+        path,
+        observedVersion,
+        supportedVersion: LOCKFILE_VERSION,
+      });
     }
   }
   return yield* Schema.decodeUnknownEffect(LockfileSchema)(parsed, {

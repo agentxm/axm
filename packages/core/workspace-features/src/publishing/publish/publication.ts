@@ -88,9 +88,9 @@ const packDependencyDescriptors = Effect.fn("Publish.packDependencyDescriptors")
       );
       if (parsed.type === "pack") {
         return yield* publishRefused({
-            category: "validation",
-            detail: `Pack dependency ${fqn} is not a valid non-pack dependency.`,
-          });
+          category: "validation",
+          detail: `Pack dependency ${fqn} is not a valid non-pack dependency.`,
+        });
       }
       return {
         owner: parsed.owner,
@@ -246,13 +246,13 @@ export const previewPublishCandidates = Effect.fn("Publish.previewCandidates")(f
       pack.findings.filter((finding) => finding.severity === "error"),
     );
     return yield* publishRefused({
-        category: "validation",
-        detail:
-          packErrors[0]?.message ??
-          "The registry blocked the complete publication set before any upload.",
-        suggestions: packErrors.flatMap((finding) => finding.suggestions),
-        cause: preview,
-      });
+      category: "validation",
+      detail:
+        packErrors[0]?.message ??
+        "The registry blocked the complete publication set before any upload.",
+      suggestions: packErrors.flatMap((finding) => finding.suggestions),
+      cause: preview,
+    });
   }
 
   const resultsByTarget = new Map<string, PublicationCandidateResult>();
@@ -265,7 +265,9 @@ export const previewPublishCandidates = Effect.fn("Publish.previewCandidates")(f
   for (const result of preview.candidates) {
     const key = publishTargetKey(result.target);
     if (resultsByTarget.has(key)) {
-      return yield* internal("The registry returned an incompatible authoritative publish preview.");
+      return yield* internal(
+        "The registry returned an incompatible authoritative publish preview.",
+      );
     }
     resultsByTarget.set(key, result);
   }
@@ -277,7 +279,9 @@ export const previewPublishCandidates = Effect.fn("Publish.previewCandidates")(f
       const result = resultsByTarget.get(publishTargetKey(candidate));
       const visibilityInput = visibilityByTarget.get(publishTargetKey(candidate));
       if (result === undefined || visibilityInput === undefined) {
-        return yield* internal("The registry returned an incomplete authoritative publish preview.");
+        return yield* internal(
+          "The registry returned an incomplete authoritative publish preview.",
+        );
       }
       return {
         ...candidate,

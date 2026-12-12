@@ -1,5 +1,4 @@
 /** Native definition parsing and package selection shared by every subagent workflow. */
-// @effect-diagnostics anyUnknownInErrorContext:off — package readers preserve caller-owned read errors
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

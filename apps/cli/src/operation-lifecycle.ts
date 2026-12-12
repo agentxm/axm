@@ -75,7 +75,10 @@ import {
 import { observeLifecycleForTracing } from "./cli-runtime/lifecycle-tracing.js";
 import { annotateInvocationTrace } from "./cli-runtime/trace-invocation.js";
 
-import { WorkspaceLocation } from "@agentxm/workspace-kernel/workspace-state";
+import {
+  WorkspaceLocation,
+  withPreparationResources,
+} from "@agentxm/workspace-kernel/workspace-state";
 
 import {
   FootprintRecorder,
@@ -187,6 +190,7 @@ export const withLiveOperation = <A, E, R>(
           }),
         ),
         withSharedGitDiscoveryCheckouts,
+        withPreparationResources,
         Effect.provideService(OperationRequestBudget, requestBudget),
         Effect.provideService(OperationExtractionBudget, extractionBudget),
         Effect.provideService(OperationBufferedArchiveBudget, bufferedArchiveBudget),

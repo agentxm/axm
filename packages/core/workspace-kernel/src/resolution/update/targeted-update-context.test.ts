@@ -5,7 +5,6 @@ import {
   ProjectionRowsTest,
   SHARED_MEMBER,
   SHARED_MEMBER_PIN,
-  configuredRow,
   desiredConstraintOf,
   sharedMemberGraph,
 } from "../../workspace-state/testing.js";
@@ -18,9 +17,6 @@ const target = {
   name: "review",
   fqn: "@acme/skills/review",
 };
-
-const configuredPack = (name: string, source: string) =>
-  configuredRow({ type: "pack", name, source });
 
 const graph = (
   nodes: ReadonlyArray<DesiredExtensionNode>,
@@ -75,14 +71,29 @@ layer(ProjectionRowsTest())("classifyTargetedUpdate", (it) => {
             },
           ]),
         ]),
-        configuredPacks: [configuredPack("toolkit", "workspace")],
+        configuredPacks: { toolkit: { source: "workspace", enabled: true } },
         configuredOwner: "@acme",
       });
 
       expect(context.public).toMatchObject({
         authority: "blocked",
         blocker: "source-authority",
+        packs: [{ configuredName: "toolkit", source: "workspace" }],
       });
+    }),
+  );
+
+  it.effect("keeps a qualified Pack declaration and excludes a disabled owner", () =>
+    Effect.gen(function* () {
+      const packs = {
+        alpha: { source: "agentxm:@acme/packs/alpha", enabled: true },
+        beta: { source: "@acme/packs/beta", enabled: false },
+      };
+      const graph = yield* sharedMemberGraph(SHARED_MEMBER_PIN.inside, { packs });
+      const context = yield* classifyTargetedUpdate({ target, graph, configuredPacks: packs });
+      expect(context.public.packs).toMatchObject([
+        { fqn: "@acme/packs/alpha", configuredName: "alpha", source: "registry" },
+      ]);
     }),
   );
 
@@ -101,7 +112,7 @@ layer(ProjectionRowsTest())("classifyTargetedUpdate", (it) => {
             },
           ],
         ),
-        configuredPacks: [],
+        configuredPacks: {},
       });
 
       expect(context.public.blocker).toBe("incomplete-graph");
@@ -117,7 +128,7 @@ layer(ProjectionRowsTest())("targeted update fingerprints", (it) => {
           target: { type: "skill", name: SHARED_MEMBER.name, fqn: SHARED_MEMBER.fqn },
           graph,
           ...(explicitRange === undefined ? {} : { explicitRange }),
-          configuredPacks: [],
+          configuredPacks: {},
         }),
       ),
     );

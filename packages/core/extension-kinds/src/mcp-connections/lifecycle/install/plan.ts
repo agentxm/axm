@@ -65,7 +65,6 @@ import type { McpServerExtensionRef } from "@agentxm/extension-model/unstable/ex
 import type { Source } from "@agentxm/extension-model/unstable/sources/types";
 import type { VersionRange } from "@agentxm/extension-model/unstable/version-constraints";
 import {
-  readPackageForPlanning,
   SourceHostProviders,
   resolveSource,
   parseRegistryInstallTarget,
@@ -603,7 +602,7 @@ export const planMcpServerInstall: (
       // package does not change any input of the active workspace decision.
       const manifestPath =
         ref.refType === "registry"
-          ? yield* readPackageForPlanning(yield* SourceHostProviders, ref)
+          ? (yield* (yield* SourceHostProviders).fetch(ref)).directory
           : fromFileLocation(ref.location);
       const nativeComponent =
         ref.refType === "local" || ref.refType === "git-hosted" ? ref.nativeComponent : undefined;

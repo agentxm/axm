@@ -74,6 +74,7 @@ export interface CanonicalExtensionsScannerDeps {
   readonly workspaceRoot: string;
   readonly diagnostics: Diagnostics;
   readonly layout: WorkspaceLayout;
+  readonly excludedPackages?: ReadonlySet<string> | undefined;
 }
 
 /**
@@ -292,7 +293,8 @@ const inspectAcquiredDirectory = (
       .filter(
         (entry) => !DISCOVERY_SKIPPED_DIRECTORIES.has(entry) && !isInstallRootStagingName(entry),
       )
-      .map((entry) => deps.path.join(dir, entry));
+      .map((entry) => deps.path.join(dir, entry))
+      .filter((child) => !deps.excludedPackages?.has(child));
     // A frontier already admits sixteen directories; classification within
     // one directory stays serial instead of opening another fan-out level.
     const children = yield* filterDirectories(

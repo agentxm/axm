@@ -105,7 +105,7 @@ describe("Activation follows desired state", () => {
           if (result._tag === "Resolved") {
             expect(result.resolution.failure).toMatchObject({
               category: "conflict",
-              suggestions: [{ description: expect.stringContaining("explicit install") }],
+              detail: expect.stringContaining("move it aside before running axm sync"),
             });
           }
           expect(world.workspace.snapshot()).toEqual(before);

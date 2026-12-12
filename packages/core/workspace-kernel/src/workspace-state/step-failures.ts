@@ -477,7 +477,7 @@ const workspaceStateFailureToStepFailure = (error: WorkspaceStateFailure): StepF
       });
     case "MaterializedTreeInvalid":
       return makeStepFailure({
-        category: "validation",
+        category: error.category ?? "validation",
         detail: `Installed package files are invalid at ${error.root}: ${error.reason}`,
         cause: error.cause,
       });

@@ -97,8 +97,8 @@ it.live(
           { argv: ["agents", "capabilities", "claude-code"], expected: [], outcome: "completed" },
           { argv: ["cache", "status"], expected: [], outcome: "completed" },
           { argv: ["sync", "--preview"], expected: ["unlocked", "unlocked"], outcome: "no-op" },
-          { argv: ["update"], expected: ["unlocked", "locked"], outcome: "no-op" },
-          { argv: ["update", "--verbose"], expected: ["unlocked", "locked"], outcome: "no-op" },
+          { argv: ["update"], expected: [], outcome: "no-op" },
+          { argv: ["update", "--verbose"], expected: [], outcome: "no-op" },
         ]) {
           phases.length = 0;
           stdout.mockClear();

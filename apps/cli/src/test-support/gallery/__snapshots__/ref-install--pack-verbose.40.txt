@@ -16,7 +16,7 @@ Installed 1 pack and 2 members
        registry.agentxm.ai/@acme/skills/
        incident-review
  =     @acme/knowledge/runbooks
-       5.2.0, already current, 3 files,
+       5.2.0, unchanged, 3 files,
        agent_extensions/
        registry.agentxm.ai/@acme/
        knowledge/runbooks

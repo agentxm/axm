@@ -1,4 +1,4 @@
-Uninstalled 2 extensions  1 already current, in this project
+Uninstalled 2 extensions  1 unchanged, in this project
 
      Extension                     Version   Status    Detail
  -   @acme/packs/review-kit        2.1.0     removed   agent_extensions/review-kit

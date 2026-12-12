@@ -20,6 +20,8 @@ import {
 import type { GitSource, Source } from "@agentxm/extension-model/unstable/sources/types";
 import {
   WorkspaceLocation,
+  acquiredRootStatus,
+  preservePackageAdvice,
   computeExtensionPathsForLayout,
   extensionPathSourceFromLockEntry,
   observeMaterializedTreeIntegrity,
@@ -35,6 +37,24 @@ import {
 import { installRefused } from "@agentxm/workspace-kernel/operations";
 import { sourceResolutionRefused } from "@agentxm/workspace-kernel/reconciliation";
 import { matchesInstallSelector } from "./selection.js";
+
+const retainedPackageExists = (root: string, entry: { readonly treeIntegrity: string }) =>
+  Effect.gen(function* () {
+    const status = yield* acquiredRootStatus(root);
+    if (status === "missing") return false;
+    if (
+      status === "directory" &&
+      Option.contains(
+        yield* Effect.option(observeMaterializedTreeIntegrity(root)),
+        entry.treeIntegrity,
+      )
+    )
+      return true;
+    return yield* installRefused({
+      category: "conflict",
+      detail: `The retained package at ${root} has changed. ${preservePackageAdvice}`,
+    });
+  });
 
 /** Discover additional components of retained Git packages at their accepted commits. */
 const findRetainedGitComponents = (source: GitSource, type: ExtensionType) =>
@@ -81,8 +101,7 @@ const findRetainedGitComponents = (source: GitSource, type: ExtensionType) =>
         toExtensionTypePlural(binding.type),
         entry.identity.name,
       ).canonicalPath;
-      const integrity = yield* Effect.option(observeMaterializedTreeIntegrity(canonical));
-      if (Option.exists(integrity, (observed) => observed === entry.treeIntegrity)) {
+      if (yield* retainedPackageExists(canonical, entry)) {
         const found = yield* sources
           .find(
             { type: "local", path: canonical },
@@ -203,9 +222,8 @@ export const findRetainedSourceComponents = (source: Source, type: ExtensionType
         toExtensionTypePlural(binding.type),
         entry.identity.name,
       ).canonicalPath;
-      const integrity = yield* Effect.option(observeMaterializedTreeIntegrity(canonical));
       let discoveryRoot: string = canonical;
-      if (Option.isNone(integrity) || integrity.value !== entry.treeIntegrity) {
+      if (!(yield* retainedPackageExists(canonical, entry))) {
         if (entry.source.type !== "path")
           return yield* installRefused({
             category: "conflict",

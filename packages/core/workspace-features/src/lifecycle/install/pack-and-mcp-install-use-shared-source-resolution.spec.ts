@@ -81,8 +81,6 @@ describe("Pack and MCP shared source resolution", () => {
             subject: { kind: "source", source },
           });
           expect(deriveOperationOutcome(yield* applyInstall(request))).toBe("applied");
-          // The repeat re-acquires the package from disk, but an identical
-          // tree is not a change (see `cli/install/reinstall-is-idempotent`).
           const repeated = yield* applyInstall(request);
           expect(deriveOperationOutcome(repeated), JSON.stringify(repeated)).toBe("no-op");
           expect(JSON.stringify(readSettings(created.workspace))).toContain(
@@ -103,44 +101,32 @@ describe("Pack and MCP shared source resolution", () => {
           const settings = created.workspace.readFile("axm.json");
           const support = nodePath.join(retained, "support");
           const companion = nodePath.join(support, "companion.txt");
-          for (const missing of [manifest, companion, support, retained]) {
-            fs.rmSync(missing, { recursive: true });
-            const restored = yield* applyInstall(named);
-            expect(deriveOperationOutcome(restored), JSON.stringify(restored)).toBe("applied");
-            expect(fs.readFileSync(manifest)).toEqual(
-              fs.readFileSync(nodePath.join(source, "mcp.json")),
-            );
-            expect(fs.readFileSync(companion, "utf8")).toBe("Accepted companion");
-            expect(created.workspace.readFile("axm.lock")).toBe(lock);
-            expect(created.workspace.readFile("axm.json")).toBe(settings);
-          }
-
           fs.rmSync(manifest);
           // Whole-directory publication must not reset more restrictive permissions.
           for (const path of [retained, support, companion]) {
             const mode = fs.statSync(path).mode & 0o777;
             const changed = mode ^ 0o040;
             fs.chmodSync(path, changed);
-            expect(deriveOperationOutcome(yield* applyInstall(named)), path).toBe("failed");
+            expect(yield* Effect.flip(applyInstall(named)), path).toMatchObject({
+              category: "conflict",
+            });
             expect(fs.statSync(path).mode & 0o777).toBe(changed);
             expect(fs.existsSync(manifest)).toBe(false);
             fs.chmodSync(path, mode);
           }
           const alias = nodePath.join(created.workspace.root, "personal.txt");
           fs.linkSync(companion, alias);
-          expect(deriveOperationOutcome(yield* applyInstall(named))).toBe("failed");
+          expect(yield* Effect.flip(applyInstall(named))).toMatchObject({ category: "conflict" });
           expect(fs.statSync(companion).ino).toBe(fs.statSync(alias).ino);
           expect(fs.existsSync(manifest)).toBe(false);
           fs.unlinkSync(alias);
           fs.writeFileSync(companion, "Edited");
-          expect(deriveOperationOutcome(yield* applyInstall(named))).toBe("failed");
+          expect(yield* Effect.flip(applyInstall(named))).toMatchObject({ category: "conflict" });
           expect(fs.readFileSync(companion, "utf8")).toBe("Edited");
           fs.writeFileSync(companion, "Accepted companion");
           const personal = nodePath.join(retained, "personal.txt");
           fs.writeFileSync(personal, "Personal");
-          const refused = yield* applyInstall(named);
-          expect(fs.existsSync(personal), JSON.stringify(refused)).toBe(true);
-          expect(deriveOperationOutcome(refused)).toBe("failed");
+          expect(yield* Effect.flip(applyInstall(named))).toMatchObject({ category: "conflict" });
           expect(fs.readFileSync(personal, "utf8")).toBe("Personal");
           expect(fs.existsSync(manifest)).toBe(false);
           expect(created.workspace.readFile("axm.lock")).toBe(lock);

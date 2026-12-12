@@ -71,13 +71,13 @@ import {
   withRegistryExposure,
 } from "./registry-exposure.js";
 import { PlanSources } from "./plan-sources.js";
-import { applyPlan } from "./apply-plan.js";
+import { applyPlan, errorStepMessage } from "./apply-plan.js";
 import { verifyConfiguredAgentOutcomes } from "./configured-agent-outcomes.js";
 import { isExecutionCandidateFresh, type ExecutionCandidate } from "./execution-candidate.js";
 import { enterPhase, withPhaseSpan } from "./operation-phase.js";
 import { readinessBlockersOf, type prepareExecutionCandidate } from "./prepare-candidate.js";
 import { scanPlanReadiness } from "../operations/scan-plan-readiness.js";
-import { isSourceResolutionFailure } from "../../sources/index.js";
+import { isSourceResolutionFailure, SourceNotResolvable } from "../../sources/index.js";
 import { resolutionFailureToStepFailure } from "../resolution-step-failure.js";
 
 import {
@@ -170,7 +170,43 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
   yield* FootprintRecorder;
 
   const mode = execution.request.mode;
-  const candidatePlan = candidate.plan;
+  // Registry selection identifies a release, but only its staged files
+  // establish which permissions a replacement would grant.
+  const pendingPermissions =
+    mode === "preview" &&
+    candidate.plan.jobs.some((job) =>
+      job.steps.some(
+        (step) =>
+          step.artifact?.change === "updated" &&
+          acquisitionRefsForStep(step).some((ref) => ref.refType !== "local"),
+      ),
+    );
+  const candidatePlan = pendingPermissions
+    ? {
+        ...candidate.plan,
+        description: Option.some(
+          [
+            ...Option.toArray(candidate.plan.description),
+            "Apply checks the staged files and refuses replacements that would widen permissions.",
+          ].join(" "),
+        ),
+      }
+    : candidate.plan;
+  // A known refusal can follow live integrity checks in a shared transaction.
+  // Present the first known cause without changing apply's ordered checks.
+  const forecast = candidatePlan.jobs.map((job) => ({
+    ...job,
+    steps: job.steps.map((step) => {
+      if (step.readiness === "error") return step;
+      const failure = step.subjects?.find(
+        ({ unavailable }) => unavailable instanceof StepFailure,
+      )?.unavailable;
+      return failure instanceof StepFailure
+        ? { ...step, readiness: "error" as const, errorMessage: errorStepMessage(failure), failure }
+        : step;
+    }),
+  }));
+  const forecastUnits = plannedUnits(forecast);
   const operations = candidate.configuredAgentOperations;
   const readiness = scanPlanReadiness({
     ...candidatePlan,
@@ -205,7 +241,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
       ? {}
       : { preconditions: candidatePlan.preconditions }),
     ...(riskConditions.length === 0 ? {} : { riskConditions }),
-    plannedUnits: plannedUnits(candidatePlan.jobs),
+    plannedUnits: forecastUnits,
     phase: "planning",
     startedUnitIds: [],
     resolved: [],
@@ -221,7 +257,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
     makeOperationResolution<Output>({
       ...resolutionBase,
       atomicity: { declared: atomicity, applied: "closure-atomic" },
-      units: over.units ?? plannedUnits(candidatePlan.jobs),
+      units: over.units ?? forecastUnits,
       blocking: over.blocking,
       declined: over.declined,
       failure: over.failure,
@@ -233,7 +269,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
     yield* enterPhase("preview");
   }
   const hasConfirmableRisk = riskConditions.some((condition) => condition.level === "confirmable");
-  const present = interaction.presentPlan(candidatePlan, { mode });
+  const present = interaction.presentPlan({ ...candidatePlan, jobs: forecast }, { mode });
   yield* mode === "preview" ? withPhaseSpan("preview", present) : present;
 
   // Hard blockers dominate preview, overrides, and confirmation.
@@ -268,7 +304,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
     return makeOperationResolution<Output>({
       ...resolutionBase,
       atomicity: { declared: atomicity, applied: "closure-atomic" },
-      units: plannedUnits(candidatePlan.jobs),
+      units: forecastUnits,
     });
   }
 
@@ -303,7 +339,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
     return makeOperationResolution<Output>({
       ...resolutionBase,
       atomicity: { declared: atomicity, applied: "closure-atomic" },
-      units: plannedUnits(candidatePlan.jobs),
+      units: forecastUnits,
       blocking: {
         class: "override-required",
         subject: first?.id ?? candidatePlan.name,
@@ -365,9 +401,14 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
               if (denial !== undefined) return { ref, key, failure: denial };
               const childScope = yield* Scope.fork(acquisitionScope);
               const attempted = yield* Effect.gen(function* () {
-                const reservation = Option.isSome(scratchBudget)
-                  ? yield* scratchBudget.value.reserve(MAX_ACQUIRED_TREE_BYTES)
-                  : undefined;
+                // HTTP and Registry own the lifetime of shared trees. Reserve
+                // per transition only for directories this transition retains.
+                const reservation =
+                  ref.refType !== "http" &&
+                  ref.refType !== "registry" &&
+                  Option.isSome(scratchBudget)
+                    ? yield* scratchBudget.value.reserve(MAX_ACQUIRED_TREE_BYTES)
+                    : undefined;
                 const files = yield* observeUnit(
                   {
                     id:
@@ -389,7 +430,13 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
               if (Result.isSuccess(attempted)) return { ref, key, files: attempted.success };
 
               yield* Scope.close(childScope, Exit.fail(attempted.failure));
-              const cause = attempted.failure;
+              const error = attempted.failure;
+              const cause =
+                error instanceof SourceNotResolvable &&
+                (error.cause instanceof OperationScratchLimitExceeded ||
+                  error.cause instanceof AcquiredTreeLimitExceeded)
+                  ? error.cause
+                  : error;
               // The scratch and tree budgets are this pipeline's own limits;
               // a source-resolution failure reads as the kernel renders it
               // wherever else it surfaces.
@@ -487,7 +534,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
         return makeOperationResolution<Output>({
           ...resolutionBase,
           atomicity: { declared: atomicity, applied: "closure-atomic" },
-          units: plannedUnits(candidatePlan.jobs),
+          units: forecastUnits,
           blocking: {
             class: "approval-required",
             subject: confirmable?.id ?? candidatePlan.name,
@@ -873,7 +920,7 @@ const resolveExecutionCandidateInScope = Effect.fn("resolveExecutionCandidate")(
     return makeOperationResolution<Output>({
       ...resolutionBase,
       atomicity: { declared: atomicity, applied: "closure-atomic" },
-      units: plannedUnits(candidatePlan.jobs),
+      units: forecastUnits,
       blocking: {
         class: "resource-conflict",
         subject: candidatePlan.name,

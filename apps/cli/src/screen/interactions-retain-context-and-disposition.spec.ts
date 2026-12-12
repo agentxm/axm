@@ -61,55 +61,62 @@ const harness = (quiet = false) =>
   });
 
 describe("durable interactions", () => {
-  it.effect(
-    "retains a required candidate and its risks before quiet approval, including details",
-    () =>
-      Effect.gen(function* () {
-        const h = yield* harness(true);
-        const layer = Layer.provideMerge(ResolvePlanInteractionLive, h.layer);
-        yield* Effect.gen(function* () {
-          const screen = yield* Output;
-          const interaction = yield* ResolvePlanInteraction;
-          const plan: Plan = {
-            _tag: "Plan",
-            name: "Replace source",
-            description: Option.none(),
-            riskConditions: [
-              {
-                level: "confirmable",
-                id: "source-change",
-                detail: "The authored source will be replaced.",
-              },
-            ],
-            jobs: [
-              {
-                concurrency: 1,
-                steps: [
-                  {
-                    readiness: "ready",
-                    label: "@acme/skills/review",
-                    run: Effect.succeed({ result: "success", message: "Applied" }),
-                  },
-                ],
-              },
-            ],
-          };
-          yield* interaction.presentPlan(plan, { mode: "apply" });
-          yield* h.terminal.inputKey("enter");
-          expect(
-            yield* interaction.confirmApplyChanges({ command: ["sync"], arguments: [] }, plan),
-          ).toBe("declined");
-          yield* checkDelivery(screen);
-          const terminal = yield* makeTerminalReplay({ rows: 4, convertEol: true });
-          yield* replayBytes(terminal, h.streams.state.stderr.join(""));
-          const text = terminalTranscript(terminal).replace(/\s+/gu, " ");
-          expect(text).toContain("The authored source will be replaced.");
-          expect(text.indexOf("@acme/skills/review")).toBeLessThan(text.indexOf("Apply changes?"));
-          expect(text).toContain("Replace source (@acme/skills/review). Apply changes?");
-          expect(text).toMatch(/Apply changes\?.*no/iu);
-          expect(text).not.toContain("Apply changes details");
-        }).pipe(Effect.provide(layer), Effect.scoped);
-      }),
+  it.effect.each([
+    {
+      level: "confirmable",
+      id: "source-change",
+      detail: "The authored source will be replaced.",
+    },
+    {
+      level: "override-required",
+      id: "external-execution-changes",
+      policy: "accept-execution-changes",
+      requiredFlag: "--accept-execution-changes",
+      detail: "The hook will run a new command.",
+    },
+  ] as const)("retains a required candidate and $level risk before quiet approval", (risk) =>
+    Effect.gen(function* () {
+      const h = yield* harness(true);
+      const layer = Layer.provideMerge(ResolvePlanInteractionLive, h.layer);
+      yield* Effect.gen(function* () {
+        const screen = yield* Output;
+        const interaction = yield* ResolvePlanInteraction;
+        const plan: Plan = {
+          _tag: "Plan",
+          name: "Replace source",
+          description: Option.none(),
+          riskConditions: [risk],
+          jobs: [
+            {
+              concurrency: 1,
+              steps: [
+                {
+                  readiness: "ready",
+                  label: "@acme/skills/review",
+                  run: Effect.succeed({ result: "success", message: "Applied" }),
+                },
+              ],
+            },
+          ],
+        };
+        yield* interaction.presentPlan(plan, { mode: "apply" });
+        yield* h.terminal.inputKey("enter");
+        expect(
+          yield* interaction.confirmApplyChanges({ command: ["sync"], arguments: [] }, plan),
+        ).toBe("declined");
+        yield* checkDelivery(screen);
+        const terminal = yield* makeTerminalReplay({ rows: 4, convertEol: true });
+        yield* replayBytes(terminal, h.streams.state.stderr.join(""));
+        const text = terminalTranscript(terminal).replace(/\s+/gu, " ");
+        expect(text).toContain(risk.detail);
+        expect(text).toContain("Replace source (@acme/skills/review). Apply changes?");
+        expect(text).toContain("@acme/skills/review");
+        expect(text.indexOf(risk.detail)).toBeLessThan(text.indexOf("Apply changes?"));
+        expect(text.indexOf("@acme/skills/review")).toBeLessThan(text.indexOf("Apply changes?"));
+        expect(text).toMatch(/Apply changes\?.*no/iu);
+        expect(text).not.toContain("Apply changes details");
+      }).pipe(Effect.provide(layer), Effect.scoped);
+    }),
   );
 
   for (const key of ["escape", "ctrl+c", "ctrl+d", "eof"]) {

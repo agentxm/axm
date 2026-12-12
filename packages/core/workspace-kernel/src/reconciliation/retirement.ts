@@ -19,6 +19,7 @@ import {
   computeExtensionPathsForLayout,
   extensionPathSourceFromLockEntry,
   computeMaterializedTreeIntegrity,
+  verifyPackageRemoval,
   acceptedRowReachability,
   validatePathSafety,
   lockEntrySemanticallyEqual,
@@ -308,12 +309,7 @@ export const collectUnreachableRetirementVerifying = (
                     detail: `Native registrations began referencing ${row.canonical} before retirement`,
                   });
               }
-              const integrity = yield* computeMaterializedTreeIntegrity(row.canonical);
-              if (integrity !== row.entry.treeIntegrity)
-                return yield* syncRefused({
-                  category: "conflict",
-                  detail: `Acquired content changed before retirement: ${row.canonical}`,
-                });
+              yield* verifyPackageRemoval(row.canonical, row.entry);
               yield* protectWorkspacePath(row.canonical);
               yield* fs.remove(row.canonical, { recursive: true }).pipe(
                 Effect.mapError((cause) =>

@@ -11,19 +11,9 @@
  * a blocked unit rather than failing the sweep, so one unreachable Registry
  * does not stop every other advance.
  *
- * An entry that resolves to its accepted resolution, and that an observation
- * made before the sweep found settled in place, is planned as a settled step
- * that acquires, exposes and writes nothing, and validation under the
- * workspace lock observes it again. Every other entry is planned through the
- * same per-type install planner the install routes use, because advancing an
- * accepted resolution is installing the version the source now offers.
- * Components of one retained package are settled together or planned
- * together, so a package that advances is still one closure. A Pack from a
- * Registry whose selected graph is current, every member included and none
- * of them an MCP connection, is planned as one settled unit in the same way;
- * a Pack with any member to plan is planned whole. Selected Packs that share
- * a member, and a Pack and a configured entry that is one of its members,
- * settle together or are planned together.
+ * Resolution decides whether anything changed. The install planners run
+ * only for changes and their affected dependencies. A Pack and its members
+ * share one decision, as do components of a retained package.
  *
  * Pack advances resolve first, so every entry is planned against one proposed
  * desired-state graph: a target that a direct declaration and a Pack both
@@ -36,7 +26,6 @@
 
 import { OperationRequestBudget } from "@agentxm/host-primitives";
 import * as Arr from "effect/Array";
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -105,7 +94,6 @@ import {
   toInstallableExtensionTypePlural,
 } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import {
-  extensionRefName,
   isExtensionRefOfType,
   type ExtensionRef,
 } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
@@ -141,12 +129,11 @@ import {
   proposedPackageRefs,
   retainedPackageKeysForStep,
   buildPackMemberStep,
-  buildSettledInstallStep,
-  settledInstallFor,
+  buildUnchangedUpdateStep,
+  unchangedResolution,
   toTypedLabel,
   StepFailureConversion,
-  type SettledInstall,
-  type SettledInstalls,
+  type UnchangedResolution,
   type StepFailureConversionService,
   type InstallStepRequirements,
 } from "@agentxm/workspace-kernel/reconciliation";
@@ -188,19 +175,8 @@ import {
 import { assessGitSelector } from "./git-selector.js";
 import { AXM_SKILL_FQN } from "@agentxm/cli-maintenance/official-skill/domain";
 import { InstructionMaintenanceFailed } from "@agentxm/workspace-kernel/projection";
-import { instructionReadiness } from "../instruction-readiness.js";
 
 export type WorkspaceUpdatableType = InstallableExtensionType;
-
-/**
- * Whether a sweep plans a current Pack as one settled unit. It always does;
- * a test turns this off to plan the same workspace through the Pack planner
- * and compare what the two report.
- */
-export const SettlesCurrentPacks = Context.Reference<boolean>(
-  "@agentxm/workspace-features/SettlesCurrentPacks",
-  { defaultValue: () => true },
-);
 
 /**
  * Everything sweeping the configured entries can fail with before a plan
@@ -222,7 +198,7 @@ interface PlannedUpdate {
 /** A current entry can still need its full planner when another component
  * advances the package. Packs sharing a member make this decision together. */
 interface CurrentUpdate {
-  readonly entries: ReadonlyArray<SettledInstall>;
+  readonly entries: ReadonlyArray<UnchangedResolution>;
   readonly groupPackages?: ReadonlyArray<string>;
   readonly keep: () => PlannedUpdate;
   readonly plan: Effect.Effect<
@@ -236,11 +212,6 @@ type UpdateCandidate = PlannedUpdate | CurrentUpdate;
 
 interface WorkspaceUpdateCollectionRequest extends WorkspaceUpdateNameSelection {
   readonly reinstall: boolean;
-  /**
-   * What the observation before the sweep found settled in place; empty when
-   * the sweep reacquires accepted content.
-   */
-  readonly settled: SettledInstalls;
   readonly entries: ReadonlyArray<readonly [string, { readonly source?: string | undefined }]>;
   readonly releaseAgeEvaluation: ConfiguredReleaseAgePolicy;
   /**
@@ -307,8 +278,6 @@ export type WorkspaceUpdatePlanResult =
   | {
       readonly _tag: "WorkspaceUpdatePlan";
       readonly plan: Plan<InstallStepRequirements>;
-      /** The entries the plan reports already current through settled steps. */
-      readonly settled: ReadonlyArray<SettledInstall>;
     };
 
 const noConfiguredMessage = (type: Option.Option<WorkspaceUpdatableType>): string =>
@@ -341,6 +310,7 @@ const workspaceSourceUnchangedPlan = (
           key: `${type}:${name}`,
           subjects: [{ type, name }],
           readiness: "ready",
+          settled: true,
           label: toTypedLabel(type, name),
           run: Effect.succeed({
             result: "success",
@@ -363,25 +333,28 @@ const workspacePlanningErrorPlan = (
   name: string,
   error: ConfiguredUpdateFailure,
   conversion: StepFailureConversionService,
-): Plan<InstallStepRequirements> => ({
-  _tag: "Plan",
-  name: `Block configured ${type} update`,
-  description: Option.some(`${name} could not be planned`),
-  jobs: [
-    {
-      concurrency: 1,
-      steps: [
-        {
-          key: `${type}:${name}:planning-error`,
-          subjects: [{ type, name, unavailable: "planning-error" }],
-          readiness: "ready",
-          label: toTypedLabel(type, name),
-          run: Effect.fail(conversion.toStepFailure(error)),
-        },
-      ],
-    },
-  ],
-});
+): Plan<InstallStepRequirements> => {
+  const failure = conversion.toStepFailure(error);
+  return {
+    _tag: "Plan",
+    name: `Block configured ${type} update`,
+    description: Option.some(`${name} could not be planned`),
+    jobs: [
+      {
+        concurrency: 1,
+        steps: [
+          {
+            key: `${type}:${name}:planning-error`,
+            subjects: [{ type, name, unavailable: failure }],
+            readiness: "ready",
+            label: toTypedLabel(type, name),
+            run: Effect.fail(failure),
+          },
+        ],
+      },
+    ],
+  };
+};
 
 const plannedUpdate = (
   plan: Plan<InstallStepRequirements>,
@@ -454,6 +427,7 @@ const selectorHeldPlan = (
       steps: [
         {
           readiness: "ready",
+          settled: true,
           subjects: [subject],
           label:
             subject.type === "mcp-server" ? subject.name : toTypedLabel(subject.type, subject.name),
@@ -535,7 +509,6 @@ const withStepWarnings = (
 };
 
 interface ConfiguredUpdateIntentArgs<T extends InstallableExtensionType, TIntent> {
-  readonly settled?: SettledInstall | undefined;
   readonly reinstall: boolean;
   readonly type: T;
   readonly name: string;
@@ -600,7 +573,10 @@ const prepareUpdateIntent = <T extends InstallableExtensionType, TIntent>(
       ? Option.some(decodeVersionRangeSync(acceptedRegistry.value.version))
       : args.effective?.range;
     const declaredSource = yield* classifyConfiguredSource(args.name, args.source, args.type);
-    const settled = args.settled?.acceptedRef;
+    const acceptedSource =
+      !args.reinstall && (declaredSource.type === "git" || declaredSource.type === "http")
+        ? Option.getOrUndefined(yield* acceptedResolutionRef({ type: args.type, name: args.name }))
+        : undefined;
     let fallback = Effect.suspend(() =>
       resolveConfiguredEntry({
         type: args.type,
@@ -609,39 +585,36 @@ const prepareUpdateIntent = <T extends InstallableExtensionType, TIntent>(
         releaseAgeEvaluation: args.releaseAgeEvaluation,
         selectionRange: args.effective?.range,
         classifiedSource: declaredSource,
-        verifiedHttpSkill:
-          !args.reinstall &&
+        acceptedHttpSkill:
           args.type === "skill" &&
-          settled?.refType === "http" &&
-          settled.type === "skill"
-            ? settled
+          acceptedSource?.refType === "http" &&
+          acceptedSource.type === "skill"
+            ? acceptedSource
             : undefined,
       }),
     );
     if (!args.reinstall && declaredSource.type === "git") {
       const gitSource = declaredSource;
       const selector = Option.getOrUndefined(gitSource.ref);
-      if (selector !== undefined || settled?.refType === "git-hosted") {
+      if (selector !== undefined || acceptedSource?.refType === "git-hosted") {
         const remote = yield* listRemoteRefs(gitSource.url.href);
         const assessment = assessGitSelector(selector, remote);
         if (
           assessment.kind === "branch" &&
-          settled?.refType === "git-hosted" &&
-          settled.gitCommitSha === assessment.commit &&
-          acceptedFromDeclaredGitSource(settled.source, gitSource)
+          acceptedSource?.refType === "git-hosted" &&
+          acceptedSource.gitCommitSha === assessment.commit &&
+          acceptedFromDeclaredGitSource(acceptedSource.source, gitSource)
         ) {
-          // This exact commit already supplied the selected package that local preflight verified.
-          return select("Accepted", { ref: settled, versionRange: Option.none() });
+          // The accepted package already names this exact commit.
+          return select("Accepted", { ref: acceptedSource, versionRange: Option.none() });
         }
         if (assessment.kind === "branch")
           fallback = yield* atAdvertisedGitRevision(gitSource, assessment.commit, fallback);
         if (assessment.kind === "tag" || assessment.kind === "commit") {
-          const accepted = yield* acceptedResolutionRef({ type: args.type, name: args.name });
           if (
-            Option.isSome(accepted) &&
-            accepted.value.refType === "git-hosted" &&
-            accepted.value.type === args.type &&
-            acceptedFromDeclaredGitSource(accepted.value.source, gitSource)
+            acceptedSource?.refType === "git-hosted" &&
+            acceptedSource.type === args.type &&
+            acceptedFromDeclaredGitSource(acceptedSource.source, gitSource)
           ) {
             const newer = assessment.kind === "tag" ? assessment.newerTag : undefined;
             return Effect.succeed({
@@ -719,14 +692,7 @@ const resolveUpdateIntent = <T extends InstallableExtensionType, TIntent>(
   args: ConfiguredUpdateIntentArgs<T, TIntent>,
 ) => prepareUpdateIntent(args).pipe(Effect.flatten);
 
-/**
- * A path, Git or HTTP source names content, not a version. An entry from one
- * that its kind's planner plans reacquires what its source offers now, and
- * the realized artifact says whether anything changed. A Git or HTTP entry
- * whose freshly resolved content is its accepted content and that is settled
- * in place is planned as a settled step instead, which acquires nothing; a
- * path entry always goes through its kind's planner.
- */
+/** An advancing path, Git or HTTP selection must use the selected bytes. */
 const reacquiresContent = (ref: ExtensionRef): boolean => ref.refType !== "registry";
 
 /** Each kind turns the selected ref into its own install intent and plan. */
@@ -735,8 +701,6 @@ interface EntryUpdateKind<T extends InstallableExtensionType, TIntent, RPlan> {
   readonly plan: (
     intent: TIntent,
   ) => Effect.Effect<Plan<InstallStepRequirements>, ConfiguredUpdateFailure, RPlan>;
-  /** The outcome message the kind's install step reports for an unchanged entry. */
-  readonly unchangedMessage?: (name: string) => string;
 }
 
 const resolveMcpServerIntent = (
@@ -787,7 +751,6 @@ const resolveMcpServerIntent = (
   });
 
 const preparePackRef = (
-  settled: SettledInstall | undefined,
   name: string,
   source: string,
   releaseAgeEvaluation: ConfiguredReleaseAgePolicy,
@@ -798,7 +761,6 @@ const preparePackRef = (
     const evaluation = yield* releaseAgeEvaluation.read;
     return yield* prepareUpdateIntent({
       type: "pack",
-      settled,
       reinstall,
       name,
       source,
@@ -816,18 +778,7 @@ const preparePackRef = (
     });
   });
 
-/** What settling a selected entry instead of planning it needs. */
-interface EntrySettlement {
-  readonly settled: SettledInstalls;
-  readonly unchangedMessage?: (name: string) => string;
-}
-
-/**
- * One entry's resolution as plans: a held entry as its hold, an entry that
- * resolves to its accepted resolution and was observed settled as a settled
- * step, and every other entry through its kind's planner. A settled entry
- * keeps the warnings, holdbacks and bypasses its resolution reported.
- */
+/** Only a change or a shared package transition needs an install plan. */
 const collectResolvedPlan = <TIntent, RResolution, RPlan extends WorkspaceUpdateCollectorContext>(
   resolution: Effect.Effect<
     ConfiguredUpdateResolution<TIntent>,
@@ -839,7 +790,7 @@ const collectResolvedPlan = <TIntent, RResolution, RPlan extends WorkspaceUpdate
   ) => Effect.Effect<Plan<InstallStepRequirements>, ConfiguredUpdateFailure, RPlan>,
   onError: (error: ConfiguredUpdateFailure) => Plan<InstallStepRequirements>,
   subject: { readonly type: InstallableExtensionType; readonly name: string },
-  settlement?: EntrySettlement,
+  reinstall: boolean,
 ) => {
   // One entry that cannot be planned is a blocked unit, not a failed sweep:
   // the other configured entries still have an advance to report. A
@@ -864,15 +815,13 @@ const collectResolvedPlan = <TIntent, RResolution, RPlan extends WorkspaceUpdate
     resolved: Extract<ConfiguredUpdateResolution<TIntent>, { kind: "selected" }>,
   ) =>
     Effect.gen(function* () {
-      if (settlement === undefined) return yield* planned(resolved);
+      if (reinstall) return yield* planned(resolved);
       const { ref, versionRange } = resolved.subject;
-      const name = extensionRefName(ref);
-      const entry = yield* settledInstallFor(settlement.settled, {
+      const entry = yield* unchangedResolution({
         ref,
-        declaration: { name, versionRange },
+        declaration: { name: subject.name, versionRange },
       });
       if (Option.isNone(entry)) return yield* planned(resolved);
-      const message = settlement.unchangedMessage?.(name);
       const source = artifactSourceOf(ref);
       return {
         entries: [entry.value],
@@ -880,14 +829,7 @@ const collectResolvedPlan = <TIntent, RResolution, RPlan extends WorkspaceUpdate
         keep: () =>
           withStepWarnings(
             {
-              steps: [
-                buildSettledInstallStep({
-                  ref,
-                  settled: entry.value,
-                  ...(message === undefined ? {} : { message }),
-                  ...(source === undefined ? {} : { source }),
-                }),
-              ],
+              steps: [buildUnchangedUpdateStep(entry.value, source)],
               holdbacks: resolved.holdbacks,
               bypasses: resolved.bypasses,
             },
@@ -897,16 +839,23 @@ const collectResolvedPlan = <TIntent, RResolution, RPlan extends WorkspaceUpdate
     });
   return blockOnFailure(
     resolution.pipe(
-      Effect.flatMap((resolved): Effect.Effect<UpdateCandidate, ConfiguredUpdateFailure, RPlan> =>
-        resolved.kind === "policy_held"
-          ? Effect.succeed<PlannedUpdate>({
-              steps: [],
-              holdbacks: resolved.holdbacks,
-              bypasses: [],
-            })
-          : resolved.kind === "selector_held"
-            ? Effect.succeed(plannedUpdate(selectorHeldPlan(subject, resolved.message)))
-            : settledOrPlanned(resolved),
+      Effect.flatMap(
+        (
+          resolved,
+        ): Effect.Effect<
+          UpdateCandidate,
+          ConfiguredUpdateFailure,
+          WorkspaceUpdateCollectorContext
+        > =>
+          resolved.kind === "policy_held"
+            ? Effect.succeed<PlannedUpdate>({
+                steps: [],
+                holdbacks: resolved.holdbacks,
+                bypasses: [],
+              })
+            : resolved.kind === "selector_held"
+              ? Effect.succeed(plannedUpdate(selectorHeldPlan(subject, resolved.message)))
+              : settledOrPlanned(resolved),
       ),
     ),
   );
@@ -975,18 +924,12 @@ const collectEntryPlans =
                     releaseAgeEvaluation: selection.releaseAgeEvaluation,
                     effective,
                     reinstall: selection.reinstall,
-                    settled: selection.settled.get(`${type}:${name}`),
                     makeIntent: kind.makeIntent,
                   }),
                   kind.plan,
                   (error) => workspacePlanningErrorPlan(type, name, error, conversion),
                   { type, name },
-                  {
-                    settled: selection.settled,
-                    ...(kind.unchangedMessage === undefined
-                      ? {}
-                      : { unchangedMessage: kind.unchangedMessage }),
-                  },
+                  selection.reinstall,
                 ),
               ),
         { concurrency: 16 },
@@ -1047,6 +990,7 @@ const collectMcpServerPlans = (
                   (intent) => planMcpServerInstall(intent),
                   (error) => workspacePlanningErrorPlan("mcp-server", name, error, conversion),
                   { type: "mcp-server", name },
+                  selection.reinstall,
                 ),
               ),
       { concurrency: 16 },
@@ -1061,40 +1005,30 @@ const rejectedPackCandidatePlan = (
   advance: SelectedPackAdvance,
   error: PackCandidateFailure,
   conversion: StepFailureConversionService,
-): Plan<InstallStepRequirements> => ({
-  _tag: "Plan",
-  name: `Block Pack candidate ${advance.name}`,
-  description: Option.none(),
-  jobs: [
-    {
-      concurrency: 1,
-      steps: [
-        {
-          key: `pack:${advance.name}:planning-error`,
-          subjects: [{ type: "pack", name: advance.name, unavailable: "planning-error" }],
-          readiness: "error",
-          label: toTypedLabel("pack", advance.name),
-          errorMessage: `Rejected candidate ${advance.identity}@${advance.intent.packToInstall.version} during preparation: ${error instanceof PackDependencyMissing ? `Dependency ${error.dependencyTarget} was not found` : error instanceof PackDependencyUnsatisfied ? `Dependency ${error.dependencyTarget} has no visible version satisfying ${error.constraint}` : conversion.toStepFailure(error).detail}. This group's accepted state is unchanged; inspect the named dependency and preview the targeted update after correcting its source or constraint.`,
-        },
-      ],
-    },
-  ],
-});
+): Plan<InstallStepRequirements> => {
+  const failure = conversion.toStepFailure(error);
+  return {
+    _tag: "Plan",
+    name: `Block Pack candidate ${advance.name}`,
+    description: Option.none(),
+    jobs: [
+      {
+        concurrency: 1,
+        steps: [
+          {
+            key: `pack:${advance.name}:planning-error`,
+            subjects: [{ type: "pack", name: advance.name, unavailable: failure }],
+            readiness: "error",
+            label: toTypedLabel("pack", advance.name),
+            errorMessage: `Rejected candidate ${advance.identity}@${advance.intent.packToInstall.version} during preparation: ${error instanceof PackDependencyMissing ? `Dependency ${error.dependencyTarget} was not found` : error instanceof PackDependencyUnsatisfied ? `Dependency ${error.dependencyTarget} has no visible version satisfying ${error.constraint}` : failure.detail}. This group's accepted state is unchanged; inspect the named dependency and preview the targeted update after correcting its source or constraint.`,
+          },
+        ],
+      },
+    ],
+  };
+};
 
-// A failed speculative read cannot settle an entry. Full planning retains the typed failure.
-const instructionsReady = instructionReadiness.pipe(
-  Effect.match({ onFailure: () => false, onSuccess: Option.isNone }),
-);
-
-/**
- * Collect the update plans of every selected Pack. A Pack whose selected
- * graph is current is planned as one settled unit when every selected Pack
- * of its update group is; a Pack of the group that is not selected, or whose
- * resolution failed, does not stop it, just as the Pack planner plans the
- * selected Packs without it. `instructionsReady` says whether instruction
- * reconciliation may proceed, which a Pack with a Rule or Knowledge member
- * needs before it can settle.
- */
+/** Resolve Packs together so changes and refusals follow shared dependencies. */
 const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
   Effect.gen(function* () {
     const location = yield* WorkspaceLocation;
@@ -1119,7 +1053,6 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
               } satisfies CollectedPackResolution),
             )
           : preparePackRef(
-              selection.settled.get(`pack:${name}`),
               name,
               entry.source,
               selection.releaseAgeEvaluation,
@@ -1222,7 +1155,6 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
     let readyAdvances = selected.filter((advance) => !blockedIdentities.has(advance.identity));
     let readyGraph = graph;
     let selectedPlans: ReadonlyArray<UpdateCandidate> = [];
-    const settlesPacks = yield* SettlesCurrentPacks;
     /** The Packs planned together with `identity`: its update group. */
     const groupOf = (identity: string): ReadonlyArray<string> =>
       groups.find((group) => group.packIdentities.includes(identity))?.packIdentities ?? [identity];
@@ -1264,12 +1196,10 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
           (yield* Effect.forEach(
             selections,
             ({ advance, result }) =>
-              settlesPacks && Result.isSuccess(result)
+              Result.isSuccess(result)
                 ? planSettledPack({
                     intent: advance.intent,
                     selection: result.success,
-                    settled: selection.settled,
-                    instructionsReady,
                   }).pipe(
                     Effect.map(
                       Option.match({
@@ -1299,7 +1229,7 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
               const planned = planPackInstall({
                 ...advance.intent,
                 desiredGraph: graphPlanned,
-                preparedSelection: result.success,
+                selectedUpdate: result.success,
                 projectionRefs,
               }).pipe(Effect.result);
               const settled = settledPlans.get(advance.identity);
@@ -1458,13 +1388,11 @@ const makeWorkspaceUpdateCollectors = (): ReadonlyArray<WorkspaceUpdateCollector
       makeIntent: (ref, versionRange) =>
         ({ refs: [{ ref, versionRange }] }) satisfies HookInstallIntent,
       plan: planHookInstall,
-      unchangedMessage: (name) => `Installed ${name}`,
     }),
     knowledge: collectEntryPlans("knowledge", {
       makeIntent: (ref, versionRange) =>
         ({ refs: [{ ref, versionRange }] }) satisfies KnowledgeInstallIntent,
       plan: planKnowledgeInstall,
-      unchangedMessage: (name) => `Installed ${name}`,
     }),
     "mcp-server": collectMcpServerPlans,
   } satisfies Record<WorkspaceEntryUpdatableType, WorkspaceUpdateCollector["collect"]>;
@@ -1479,6 +1407,17 @@ const collectorUnit = (type: WorkspaceUpdatableType) => ({
   label: `configured ${extensionTypePluralSentenceLabels[toInstallableExtensionTypePlural(type)]}`,
 });
 
+export const updatePresentation = (type?: WorkspaceUpdatableType) =>
+  operationPresentation(
+    {
+      imperative: "update",
+      past: "Updated",
+      gerund: "Updating",
+      unchanged: "No resolution changes",
+    },
+    type,
+  );
+
 export const makeWorkspaceUpdatePlan = (
   name: string,
   description: Option.Option<string>,
@@ -1490,10 +1429,7 @@ export const makeWorkspaceUpdatePlan = (
   name,
   description,
   executionCapabilities: WORKSPACE_UPDATE_EXECUTION_CAPABILITIES,
-  presentation: operationPresentation(
-    { imperative: "update", past: "Updated", gerund: "Updating" },
-    Option.getOrUndefined(type),
-  ),
+  presentation: updatePresentation(Option.getOrUndefined(type)),
   jobs: [{ concurrency: 1 as const, executionPolicy: "best-effort", steps }],
   ...(releaseAge === undefined ? {} : { releaseAge }),
 });
@@ -1508,18 +1444,10 @@ export interface WorkspaceUpdatePlanRequest {
   readonly names?: ReadonlyArray<string>;
   /** Whether the invoking surface can prompt while the planned advance runs. */
   readonly nonInteractive: boolean;
-  /**
-   * What an observation made before the sweep found settled in place. An
-   * entry that resolves to the accepted resolution it was observed against
-   * is planned as a settled step instead of through its kind's planner.
-   */
-  readonly settled: SettledInstalls;
 }
 
 const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdatePlanRequest) {
   const releaseAgeEvaluation = yield* makeConfiguredReleaseAgePolicy();
-  // Reacquiring accepted content settles nothing.
-  const settled: SettledInstalls = args.reinstall === true ? new Map() : args.settled;
   const accepted = retainedPackageBindings(yield* LockfileReader.lockfile);
   const priorGraph = yield* DesiredStateReader.graph;
   const components = accepted.flatMap((binding) => {
@@ -1562,7 +1490,6 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
         releaseAgeEvaluation,
         nonInteractive: args.nonInteractive,
         reinstall: args.reinstall === true,
-        settled,
       } satisfies WorkspaceUpdateCollectionRequest;
     });
   const selectedType = (type: WorkspaceUpdatableType) =>
@@ -1664,7 +1591,9 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
     }
     const alreadyPlanned = candidates.some((candidate) =>
       "entries" in candidate
-        ? candidate.entries.some((member) => member.type === node.type && member.name === node.name)
+        ? candidate.entries.some(
+            (member) => member.ref.type === node.type && member.name === node.name,
+          )
         : candidate.steps.some((step) =>
             proposedPackageRefs(step).some(
               (ref) => ref.type === node.type && ref.name === binding.entry.identity.name,
@@ -1694,21 +1623,14 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
         }).pipe(
           Effect.map((step): PlannedUpdate => ({ steps: [step], holdbacks: [], bypasses: [] })),
         );
-        // A derived member declares nothing of its own, so its install step
-        // would find it satisfied without re-declaring any intent.
-        const entry = yield* settledInstallFor(settled, { ref: resolved.ref });
+        if (args.reinstall === true) return yield* plan;
+        const entry = yield* unchangedResolution({ ref: resolved.ref });
         if (Option.isNone(entry)) return yield* plan;
         const source = artifactSourceOf(resolved.ref);
         return {
           entries: [entry.value],
           keep: () => ({
-            steps: [
-              buildSettledInstallStep({
-                ref: resolved.ref,
-                settled: entry.value,
-                ...(source === undefined ? {} : { source }),
-              }),
-            ],
+            steps: [buildUnchangedUpdateStep(entry.value, source)],
             holdbacks: [],
             bypasses: [],
           }),
@@ -1752,24 +1674,13 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
   for (const candidate of candidates) {
     if ("steps" in candidate) include(candidate);
   }
-  // Pack eligibility already checks this. A standalone current contributor
-  // must still report a malformed instruction region through its planner.
-  const contributor = (candidate: UpdateCandidate) =>
-    "entries" in candidate &&
-    candidate.groupPackages === undefined &&
-    candidate.entries.some(({ type }) => type === "rule" || type === "knowledge");
-  const requirePlanner = candidates.some(contributor) && !(yield* instructionsReady);
   let size: number;
   do {
     size = plannedPackages.size;
     for (const [index, candidate] of candidates.entries()) {
       if ("steps" in candidate) continue;
       const keys = candidate.groupPackages ?? candidate.entries.map((entry) => entry.packageKey);
-      if (
-        !(requirePlanner && contributor(candidate)) &&
-        !keys.some((key) => plannedPackages.has(key))
-      )
-        continue;
+      if (!keys.some((key) => plannedPackages.has(key))) continue;
       const planned = yield* candidate.plan;
       candidates[index] = planned;
       include(planned);
@@ -1820,7 +1731,6 @@ const sweepConfiguredEntries = Effect.fnUntraced(function* (args: WorkspaceUpdat
       args.type,
       releaseAge,
     ),
-    settled: candidates.flatMap((candidate) => ("entries" in candidate ? candidate.entries : [])),
   } satisfies WorkspaceUpdatePlanResult;
 });
 

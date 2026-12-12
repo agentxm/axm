@@ -244,10 +244,10 @@ Excluding only an instruction entry never removes an enabled bundle's concepts.
 reason. Edit `axm.json`, then run `axm sync --preview` and `axm sync`;
 there is no separate instruction-entry command.
 
-`axm sync` restores missing canonical content from exact locked registry
-versions or pinned git trees, treats local and workspace sources as
-authoritative, and reconciles the table without advancing versions. Use
-`axm sync --preview` to preview table changes. Unknown files are preserved.
+Sync reconciles the table without advancing accepted versions. A missing
+concept in an installed bundle is a package conflict. See
+`axm help workspace-state` to preserve the remaining files and restore the
+locked bundle.
 
 ## Discovery
 

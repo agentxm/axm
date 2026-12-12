@@ -1,5 +1,4 @@
 import { observeHookConfigurationHash, readHookEvidence } from "./fixture-evidence.js";
-import { readPackageForPlanning } from "@agentxm/workspace-kernel/sources";
 import { makeWorkspaceObservation } from "@agentxm/workspace-kernel/operations";
 import { resolveHookImplementation } from "@agentxm/extension-model/unstable/hooks/resolution";
 import { platform } from "node:os";
@@ -735,7 +734,7 @@ export const HookManagerLive = Layer.effect(
           observed.usable.contentKey === (yield* observeSourceRefContentKey(ref))
         )
           return { root: observed.usable.path, observed, captured };
-        return { root: yield* readPackageForPlanning(sources, ref), observed, captured: undefined };
+        return { root: (yield* sources.fetch(ref)).directory, observed, captured: undefined };
       });
     // A private scratch directory may be gone before a second decision asks for the
     // decoded manifest. The execution retains the decode, keyed by the issuing token.

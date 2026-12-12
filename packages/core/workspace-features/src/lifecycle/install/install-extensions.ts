@@ -314,6 +314,12 @@ const openedChoice = <Ref extends ExtensionRef, Settled, E0, R0>(
   settle: (choose: ChooseRefs) => choose(discovered, selection).pipe(Effect.flatMap(finish)),
 });
 
+const installSelection = <T extends InstallableExtensionType>(
+  type: T,
+  selectors: ReadonlyArray<string>,
+  { all, nonInteractive }: InstallExtensionsRequest,
+) => ({ type, selectors, all, nonInteractive });
+
 /** One source-backed type opened, retaining accepted identity for repeated requests. */
 const openSourceInstall = <T extends SourceInstallType>(
   type: T,
@@ -325,34 +331,32 @@ const openSourceInstall = <T extends SourceInstallType>(
     const parsedSource = yield* parseSourceInstallRequest(type, source, selectors);
     const names = selectors.length > 0 ? selectors : parsedSource.names;
     const parsed = { ...parsedSource, names };
+    const selection = installSelection(type, names, request);
     const { discovered, resolveSelected } = yield* openInstallCandidates(
-      type,
+      selection,
       parsed,
       discoverSourceRefs(type, parsed),
     );
     if (discovered.length === 0) return yield* missingSourceInstall(type, parsed);
-    return openedChoice(
-      discovered,
-      { type, selectors: names, all: request.all, nonInteractive: request.nonInteractive },
-      (selected) =>
-        Effect.gen(function* () {
-          const resolved = yield* resolveSelected(selected);
-          const refs =
-            resolved === undefined
-              ? finalizeInstallRefs(parsed, selected)
-              : resolved.refs.filter((entry) =>
-                  selected.some((ref) => extensionRefName(ref) === extensionRefName(entry.ref)),
-                );
-          return {
-            type,
-            settled: {
-              refs,
-              foundCount: discovered.length,
-              resolutionProbes: parsed.resolutionProbes,
-              releaseAge: resolved?.releaseAge,
-            },
-          };
-        }),
+    return openedChoice(discovered, selection, (selected) =>
+      Effect.gen(function* () {
+        const resolved = yield* resolveSelected(selected);
+        const refs =
+          resolved === undefined
+            ? finalizeInstallRefs(parsed, selected)
+            : resolved.refs.filter((entry) =>
+                selected.some((ref) => extensionRefName(ref) === extensionRefName(entry.ref)),
+              );
+        return {
+          type,
+          settled: {
+            refs,
+            foundCount: discovered.length,
+            resolutionProbes: parsed.resolutionProbes,
+            releaseAge: resolved?.releaseAge,
+          },
+        };
+      }),
     );
   });
 
@@ -399,8 +403,9 @@ const openTypeChoice = (
           effectiveSelectors.length > 0
             ? effectiveSelectors
             : Option.toArray(Option.orElse(parsed.localName, () => parsed.serverName));
+        const selection = installSelection(type, effectiveSelectors, request);
         const { discovered, resolveSelected } = yield* openInstallCandidates(
-          type,
+          selection,
           {
             ...sourceRequest,
             names: selectedNames,
@@ -413,31 +418,23 @@ const openTypeChoice = (
         if (discovered.length === 0) {
           yield* finalizeMcpServerInstallIntent(parsed, sourceRequest, discovered);
         }
-        return openedChoice(
-          discovered,
-          {
-            type,
-            selectors: effectiveSelectors,
-            all: request.all,
-            nonInteractive: request.nonInteractive,
-          },
-          (selected) =>
-            Effect.gen(function* () {
-              if (Option.isSome(request.localName) && selected.length > 1) {
-                return yield* installRefused({
-                  category: "usage",
-                  detail: "--as can only be used when installing one MCP server",
-                });
-              }
-              const selectedRegistry = yield* resolveSelected(selected);
-              return {
-                type: "mcp-server" as const,
-                parsed,
-                sourceRequest,
-                selectedRefs: selectedRegistry?.refs.map((entry) => entry.ref) ?? selected,
-                releaseAge: selectedRegistry?.releaseAge,
-              };
-            }),
+        return openedChoice(discovered, selection, (selected) =>
+          Effect.gen(function* () {
+            if (Option.isSome(request.localName) && selected.length > 1) {
+              return yield* installRefused({
+                category: "usage",
+                detail: "--as can only be used when installing one MCP server",
+              });
+            }
+            const selectedRegistry = yield* resolveSelected(selected);
+            return {
+              type: "mcp-server" as const,
+              parsed,
+              sourceRequest,
+              selectedRefs: selectedRegistry?.refs.map((entry) => entry.ref) ?? selected,
+              releaseAge: selectedRegistry?.releaseAge,
+            };
+          }),
         );
       }
       case "pack": {
@@ -448,8 +445,9 @@ const openTypeChoice = (
         const sourceRequest = yield* resolvePackSourceRequest(parsed);
         const effectiveSelectors =
           selectors.length > 0 ? selectors : Option.toArray(sourceRequest.packName);
+        const selection = installSelection(type, effectiveSelectors, request);
         const { discovered, resolveSelected, accepted } = yield* openInstallCandidates(
-          type,
+          selection,
           { ...sourceRequest, names: effectiveSelectors },
           discoverPackRefs(sourceRequest),
         );
@@ -459,28 +457,20 @@ const openTypeChoice = (
             detail: "No pack was found in the source",
           });
         }
-        return openedChoice(
-          discovered,
-          {
-            type,
-            selectors: effectiveSelectors,
-            all: request.all,
-            nonInteractive: request.nonInteractive,
-          },
-          (selected) =>
-            Effect.gen(function* () {
-              const selectedRegistry = yield* resolveSelected(selected);
-              return {
-                type: "pack" as const,
-                parsed,
-                sourceRequest,
-                selected,
-                selectedRefs: selectedRegistry?.refs.map((entry) => entry.ref) ?? selected,
-                releaseAge: selectedRegistry?.releaseAge,
-                releaseAgeEvaluation: selectedRegistry?.evaluation,
-                accepted,
-              };
-            }),
+        return openedChoice(discovered, selection, (selected) =>
+          Effect.gen(function* () {
+            const selectedRegistry = yield* resolveSelected(selected);
+            return {
+              type: "pack" as const,
+              parsed,
+              sourceRequest,
+              selected,
+              selectedRefs: selectedRegistry?.refs.map((entry) => entry.ref) ?? selected,
+              releaseAge: selectedRegistry?.releaseAge,
+              releaseAgeEvaluation: selectedRegistry?.evaluation,
+              accepted,
+            };
+          }),
         );
       }
     }

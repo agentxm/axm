@@ -4,7 +4,7 @@
  * Accepted dependency declarations keep graph knowledge independent of the
  * installed manifest. Recovery therefore selects physically missing Pack roots
  * as well as configured Packs that have never been accepted. Present drift is
- * refused by ordinary reconciliation and requires an explicit install.
+ * preserved until the user moves the conflicting package aside.
  *
  * Accepted Packs replay exact accepted members; newly desired members resolve
  * under their full source authority and effective constraints. Root and member
@@ -48,6 +48,7 @@ import {
 } from "@agentxm/extension-kinds/packs";
 import { acceptedResolutionIncompatibleText } from "@agentxm/workspace-kernel/projection";
 import {
+  acceptedPackageConflict,
   acceptedCanonicalObservation,
   acceptedLockedResolutionRef,
   observeDesiredCanonical,
@@ -219,7 +220,7 @@ export const collectConfiguredPackRecovery = (args: {
           releaseAgeEvaluation,
           nonInteractive: true,
           // Recovery is only for absent content or a first acceptance. Present
-          // drift remains an explicit install operation.
+          // drift requires preserving the conflicting package first.
           forceCanonical: true,
         }).pipe(
           Effect.map((resolve) => ({ name, resolve })),
@@ -275,7 +276,13 @@ export const collectConfiguredPackRecovery = (args: {
           // install's declared held-release policy.
           const selection = yield* selectPackGraph({ ...intent, desiredGraph: proposedGraph }).pipe(
             Effect.catchTag("OperationRefused", (failure) => Effect.fail(recoveryRefused(failure))),
+            Effect.catchTag("ExtensionResolutionFailed", (failure) =>
+              failure.category === "conflict" && failure.detail !== undefined
+                ? Effect.succeed({ kind: "conflict", detail: failure.detail } as const)
+                : Effect.fail(failure),
+            ),
           );
+          if (selection.kind === "conflict") return blocked(selection.detail);
           if (selection.kind === "authority-blocked") {
             return blocked(selection.blockers.map((fact) => fact.detail).join("; "));
           }
@@ -315,16 +322,8 @@ export const collectConfiguredPackRecovery = (args: {
             if (desired === undefined) continue;
             const canonical = yield* observeDesiredCanonical(desired);
             memberObservations.push(Object.freeze({ ref, observed: canonical }));
-            if (
-              canonical.accepted !== undefined &&
-              (canonical.observation.status === "corrupt" ||
-                canonical.observation.status === "incomplete" ||
-                canonical.observation.status === "materialization-mismatch")
-            ) {
-              return blocked(
-                `${ref.type} ${desired.name}: present package content differs from the accepted resolution; repeat its install to restore accepted content before syncing`,
-              );
-            }
+            const conflict = acceptedPackageConflict(canonical);
+            if (conflict !== undefined) return blocked(conflict);
           }
           const packStep = {
             ...(yield* recoveryStep({ ref: packRef, adapter: args.adapter })),

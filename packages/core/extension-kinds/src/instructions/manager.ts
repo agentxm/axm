@@ -1,4 +1,3 @@
-import { readPackageForPlanning } from "@agentxm/workspace-kernel/sources";
 import { makeWorkspaceObservation } from "@agentxm/workspace-kernel/operations";
 import { retireCanonicalDirectory } from "@agentxm/workspace-kernel/acquisition";
 import {
@@ -619,7 +618,7 @@ export const RuleManagerLive = Layer.effect(
               Effect.gen(function* () {
                 const source =
                   ref.refType === "registry"
-                    ? yield* readPackageForPlanning(sources, ref)
+                    ? (yield* sources.fetch(ref)).directory
                     : fromFileLocation(ref.location);
                 const nativeTarget = yield* target;
                 yield* assertNoPhysicalOverlap(source, nativeTarget.target.absolute).pipe(

@@ -30,8 +30,8 @@ state with:
 - adapter-owned native output observations.
 
 It resolves a desired external extension only when no accepted resolution
-exists, reacquires missing canonical content only from the exact locked
-identity, materializes bundled content, reconciles required owned outputs, and
+exists, restores absent packages from their locked identities, materializes
+bundled content, reconciles required owned outputs, and
 removes unreachable AXM-managed state only when desired-graph and ownership
 evidence are complete.
 
@@ -42,12 +42,10 @@ returns the `reconciliation-required` machine outcome and exit 1, while an
 empty plan returns no-op and exit 0. The assertion does not collapse planning,
 validation, source, or application blockers into drift.
 
-Ordinary sync may apply ready work without another approval because settings,
-authored Pack manifests, and accepted resolution already authorize the desired
-intent. Sync only realizes that intent; it does not establish, remove, or
-revise it. Intent-changing commands own exact-candidate approval instead. This
-permission depends on sync remaining transactional, stale-candidate protected,
-closure-local, rollback-safe, and truthful about partial convergence.
+Settings, authored Pack manifests, and accepted resolutions authorize the
+desired state. Intent changes require a separate command. Sync still enforces
+[external execution consent and Registry access](../workspace/execution.md#external-execution-and-current-registry-access),
+including approval to restore a missing external registration.
 
 ## Non-responsibilities
 
@@ -55,11 +53,6 @@ Sync does not change authored configuration, advance a satisfying accepted
 resolution, publish content, claim file artifacts without ownership evidence, or remove
 workspace-authored inventory merely because it is not desired. It does not
 choose between conflicting explicit choices.
-
-Present byte drift in acquired canonical content is preserved during ordinary
-sync but is not valid projection input. The affected semantic mutation closure
-blocks until explicit `axm update --reinstall`, `axm update`, or `axm fork` establishes valid
-authority again.
 
 Sync realizes configured agents, instruction-file behavior, and inline MCP
 definitions without inventing extension archives, canonical copies, or lock
@@ -75,11 +68,10 @@ A desired external extension without a lock row may resolve and verify once.
 Its lock row, canonical content, and affected owned outputs commit atomically.
 A satisfying locked resolution remains stable; update owns advancement.
 
-Sync and reinstall rematerialize only the immutable locked identity. If a Git
-or local-path source no longer reproduces that identity and canonical content
-is missing, the affected closure blocks. AXM never substitutes current source
-bytes. Missing, malformed, or incompatible lock authority is consequential and
-is never reconstructed from installed content or Pack member metadata.
+[Installed package recovery](../workspace/lockfile.md#installed-package-recovery)
+governs exact restoration. Sync may repair an owned agent output using an
+intact package. Missing, malformed, or incompatible lock authority is never
+reconstructed from installed content or Pack member metadata.
 
 A configured acquired Pack contributes dependencies from its matching accepted
 declaration. Missing installed files do not erase those relationships; restoring

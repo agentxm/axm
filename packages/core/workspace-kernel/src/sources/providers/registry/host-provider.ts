@@ -1,4 +1,3 @@
-import { RegistryContentAccess } from "./content-access.js";
 /**
  * Registry source host provider implementations.
  *
@@ -71,7 +70,8 @@ import type {
   RegistrySourceHost,
 } from "@agentxm/extension-model/unstable/sources/types";
 import { makeThrottledUnitProgress } from "../../../operations/index.js";
-import { extractExternalArchive } from "../../../acquisition/index.js";
+import { extractRegistryArchive, registryPackageDirectory } from "./prepared-package.js";
+
 type RegistryProviderRequirements =
   | FileSystem.FileSystem
   | Path.Path
@@ -192,31 +192,9 @@ const probeAxmSkillCompatibility = Effect.fnUntraced(function* (
     });
   }
 
-  const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const gate = yield* AxmSkillCandidateGate;
-  const tmpDir = yield* Effect.acquireRelease(
-    fs.makeTempDirectory({ prefix: "axm-registry-compatibility-" }).pipe(
-      Effect.mapError(
-        (cause) =>
-          new SourceNetworkFailure({
-            detail: "Temporary compatibility-probe directory could not be created",
-            cause,
-          }),
-      ),
-    ),
-    (directory) => fs.remove(directory, { recursive: true }).pipe(Effect.ignore),
-  );
-  yield* extractExternalArchive(archive, "zip", tmpDir).pipe(
-    Effect.mapError(
-      (cause) =>
-        new SourceNotResolvable({
-          category: "validation",
-          detail: "Registry archive cannot be materialized safely",
-          cause,
-        }),
-    ),
-  );
+  const tmpDir = yield* extractRegistryArchive(archive);
   const result = yield* gate.evaluate({
     ref: ref.value,
     packageRoot: tmpDir,
@@ -621,64 +599,8 @@ const fetchRegistryExtension = Effect.fnUntraced(function* (
       onProgress: (progress) => reportProgress(progress.done, progress.total, progress.attempt),
     }),
   });
-  const admitted = yield* Effect.serviceOption(RegistryContentAccess);
-  const {
-    archive: archiveBytes,
-    verified,
-    warnings,
-  } = yield* Option.isNone(admitted)
-    ? client.getExtensionPackage(packageArgs)
-    : packageArgs.exact === undefined
-      ? Effect.fail(
-          new SourceNotResolvable({
-            category: "conflict",
-            detail: "Admitted Registry content requires an exact accepted identity.",
-          }),
-        )
-      : admitted.value.read(ref, packageArgs);
-  if (warnings !== undefined) {
-    yield* Effect.forEach(warnings, (warning) => Effect.logWarning(warning), {
-      discard: true,
-    });
-  }
-
-  if (Option.isSome(expectedIntegrity)) {
-    if (
-      verified?.covers(archiveBytes, expectedIntegrity.value) !== true &&
-      Option.isNone(yield* VerifiedArchive.check(archiveBytes, expectedIntegrity.value))
-    ) {
-      return yield* new SourceNetworkFailure({
-        detail: `Integrity mismatch for ${type}:${name}@${version}`,
-      });
-    }
-  }
-
-  const fs = yield* FileSystem.FileSystem;
-  const tmpDir = yield* Effect.acquireRelease(
-    fs.makeTempDirectory({ prefix: "axm-registry-package-" }).pipe(
-      Effect.mapError(
-        (e) =>
-          new SourceNetworkFailure({
-            detail: "Temporary source directory could not be created",
-            cause: e,
-          }),
-      ),
-    ),
-    (dir) => fs.remove(dir, { recursive: true }).pipe(Effect.ignore),
-  );
-
-  yield* extractExternalArchive(archiveBytes, "zip", tmpDir).pipe(
-    Effect.mapError(
-      (cause) =>
-        new SourceNotResolvable({
-          category: "validation",
-          detail: "Registry archive cannot be materialized safely",
-          cause,
-        }),
-    ),
-  );
-
-  return { directory: tmpDir } satisfies ExtensionFiles;
+  const directory = yield* registryPackageDirectory(client, ref, packageArgs);
+  return { directory } satisfies ExtensionFiles;
 }, withBufferedArchiveBudget);
 
 // -----------------------------------------------------------------------------

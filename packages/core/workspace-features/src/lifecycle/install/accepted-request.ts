@@ -40,7 +40,9 @@ const sameSource = (left: Source, right: Source): boolean => {
         right.type === "http" &&
         left.url.href === right.url.href &&
         left.kind === right.kind &&
-        left.entry === right.entry
+        // Only a complete named repeat reaches this comparison. The desired
+        // binding supplies the selected archive entry when the URL omits it.
+        (left.entry === right.entry || (left.kind === "archive" && right.entry === undefined))
       );
     case "workspace":
       return false;
@@ -58,7 +60,7 @@ export const acceptedInstallRequestRefs = (args: {
   Effect.gen(function* () {
     if (args.names.length === 0 || args.names.some((name) => name.includes("*"))) return [];
     const graph = yield* DesiredStateReader.graph;
-    const refs: Array<ExtensionRef> = [];
+    const selections = [];
     for (const name of args.names) {
       const desired = graph.nodes.find(
         (node) => node.type === args.type && node.name === (args.localName ?? name),
@@ -71,11 +73,16 @@ export const acceptedInstallRequestRefs = (args: {
       if (range !== Option.getOrUndefined(args.versionRange)) return [];
       const source = yield* resolveSource(desired.source, { expectedType: args.type });
       if (!sameSource(source, args.source)) return [];
+      selections.push(desired);
+    }
+
+    // Finish matching the whole request before fetching any absent selection.
+    const refs: Array<ExtensionRef> = [];
+    for (const desired of selections) {
       const accepted = yield* acceptedConfiguredResolution({
         type: args.type,
         name: desired.name,
         desired,
-        forceCanonical: false,
       });
       if (Option.isNone(accepted)) return [];
       const ref = accepted.value.ref;

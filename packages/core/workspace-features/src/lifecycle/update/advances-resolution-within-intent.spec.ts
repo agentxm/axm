@@ -6,6 +6,8 @@ import * as DateTime from "effect/DateTime";
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import { FileSystemRecorder, layerRecordingFileSystem } from "@agentxm/test-support";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
@@ -64,7 +66,7 @@ export const specification = defineSpecification({
   requirement: "cli/update/advances-resolution-within-intent",
   title: "Update advances the accepted resolution within durable intent",
   statement:
-    "Update of a desired Registry extension shall advance its accepted resolution and realized content to the newest version within its effective constraint — the intersection of its durable direct constraint with the range of every Pack that requires it — without changing axm.json or any other extension, shall be a no-op when already current, and when that intersection admits no version shall change nothing and report a conflict naming every contributor. Every type-group spelling of update shall be the root sweep narrowed to one type, so a range never selects a yanked release, a release under the minimum age is taken only under a declared exemption or the one-shot override and is otherwise reported as held, an edited or missing canonical tree is reacquired and reported as updated, and an entry pinned to a Git tag or commit is held unchanged while a newer tag is reported, while an entry that follows a Git branch is a no-op that acquires nothing while it is current and its branch has not moved, and advances to the commit the branch moved to once it moves. A bare declaration, one qualified by the configured Registry it binds to, and one qualified by another alias of the same endpoint shall advance identically and keep the author's spelling, while a binding that moves to another Registry endpoint between planning and apply shall commit nothing.",
+    "Update of a desired Registry extension shall advance its accepted resolution and realized content to the newest version within its effective constraint — the intersection of its durable direct constraint with the range of every Pack that requires it — without changing axm.json or any other extension, shall be a no-op when already current, and when that intersection admits no version shall change nothing and report a conflict naming every contributor. Every type-group spelling of update shall be the root sweep narrowed to one type, so a range never selects a yanked release, a release under the minimum age is taken only under a declared exemption or the one-shot override and is otherwise reported as held, an unchanged resolution leaves missing or edited content untouched, and an entry pinned to a Git tag or commit is held unchanged while a newer tag is reported, while an entry that follows a Git branch is a no-op that acquires nothing while it is current and its branch has not moved, and advances to the commit the branch moved to once it moves. A bare declaration, one qualified by the configured Registry it binds to, and one qualified by another alias of the same endpoint shall advance identically and keep the author's spelling, while a binding that moves to another Registry endpoint between planning and apply shall commit nothing.",
   class: "functional",
   role: "experience",
   goals: ["extension-adoption", "workspace-intent-fidelity", "safe-repetition"],
@@ -683,7 +685,7 @@ describe.each(["targeted", "type-group"] as const)(
       },
     );
 
-    it.effect("reacquires a canonical tree that was edited after acceptance", () => {
+    it.effect("preserves an edited canonical tree when the selected release is unchanged", () => {
       const { workspace, registry } = world();
       return workspace
         .provide(
@@ -694,17 +696,14 @@ describe.each(["targeted", "type-group"] as const)(
             );
             workspace.writeFile(canonicalSkillDocument(registry), "# code-review\n\nTampered.\n");
 
+            const before = workspace.snapshot();
             const resolution = expectResolved(yield* update());
 
-            expect(deriveOperationOutcome(resolution)).toBe("applied");
-            expect(countUnitStates(resolution.units)).toMatchObject({ committed: 1, failed: 0 });
-            expect(workspace.readFile(canonicalSkillDocument(registry))).toContain(
-              "First guidance.",
-            );
-            expect(workspace.readFile(`.claude/skills/${REVIEW}/SKILL.md`)).toContain(
-              "First guidance.",
-            );
-            expect(workspace.readFile("axm.lock")).toContain('version = "1.0.0"');
+            expect(deriveOperationOutcome(resolution)).toBe("no-op");
+            expect(resolution.units).toMatchObject([
+              { state: "unchanged", message: "Resolution unchanged" },
+            ]);
+            expect(workspace.snapshot()).toEqual(before);
           }),
         )
         .pipe(Effect.provide(NodeServices.layer));
@@ -721,7 +720,18 @@ describe.each(["targeted", "type-group"] as const)(
             const unrelatedAccepted = lockSkill(workspace.readFile("axm.lock"), UNRELATED);
             expect(unrelatedAccepted).toBeDefined();
 
-            yield* update();
+            const recorder = yield* FileSystemRecorder;
+            recorder.reset();
+            const result = expectResolved(yield* update());
+            expect(deriveOperationOutcome(result)).toBe("applied");
+            const manifest = nodePath.join(
+              workspace.root,
+              "agent_extensions/_local/project/vendor",
+              UNRELATED,
+              "skill.json",
+            );
+            expect(recorder.calls().length).toBeGreaterThan(0);
+            expect(recorder.calls({ path: manifest }).map((call) => call.method)).toEqual([]);
 
             expect(JSON.stringify(readSettings(workspace))).toBe(settingsBefore);
             expect(workspace.readFile(`.claude/skills/${UNRELATED}/SKILL.md`)).toBe(
@@ -735,7 +745,11 @@ describe.each(["targeted", "type-group"] as const)(
             ).toContain(UNRELATED);
           }),
         )
-        .pipe(Effect.provide(NodeServices.layer));
+        .pipe(
+          Effect.provide(
+            Layer.merge(NodeServices.layer, layerRecordingFileSystem(NodeServices.layer)),
+          ),
+        );
     });
 
     if (route === "targeted") {

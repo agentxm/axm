@@ -7,6 +7,7 @@ import {
   LifecyclePostconditionViolated,
   ScaffoldedExtensionUnresolved,
   type ArtifactChange,
+  installRefused,
   StepFailure,
   type JobStepArtifact,
   type JobStepResult,
@@ -56,7 +57,8 @@ import {
 } from "../../workspace-state/index.js";
 import { declareMaterialization, recordMaterialization } from "./declaration.js";
 import { observeSatisfiedInstall } from "./satisfied-install.js";
-import type { SettledInstall } from "./settled-installs.js";
+import type { UnchangedResolution } from "./unchanged-resolution.js";
+import { registrySourcePath } from "./registry-source-artifact.js";
 import { LockfileReader } from "../../workspace-state/index.js";
 import * as Option from "effect/Option";
 
@@ -473,7 +475,7 @@ const runInstallOperation = Effect.fnUntraced(
   function* <TRef extends ExtensionRef, TMaterialization, F, R>(
     manager: InstallMaterialization<TRef, TMaterialization, CallerStepFailure<F>, R>,
     args: InstallOperationArgs<TRef, TMaterialization, F, R>,
-    projection: MaterializationProjection<CallerStepFailure<F>, R>,
+    projection: MaterializationProjection<CallerStepFailure<F>, R> | undefined,
   ): Effect.fn.Return<JobStepResult, CallerStepFailure<F> | StepFailure, R | RecipeRequirements> {
     const target = targetFromRef(args.ref);
     // The write-free preflight shares one document view; it ends before the
@@ -557,6 +559,11 @@ const runInstallOperation = Effect.fnUntraced(
             }),
       } satisfies JobStepResult;
     }
+    if (projection === undefined)
+      return yield* new StepFailure({
+        category: "conflict",
+        detail: `The previously satisfied ${toLabel(target)} changed. Retry the install to review it.`,
+      });
     return yield* withPublishedPackageReads(undefined, (observePublished) =>
       Effect.gen(function* () {
         const { value: transaction, footprint } = yield* observeFootprint(
@@ -780,58 +787,70 @@ export const buildInstallOperation = <
       } satisfies PlannedJobStep<R | RecipeRequirements>);
 };
 
-/**
- * Build the step for an install of `ref` that planning observed as settled.
- *
- * It keeps the key, label, readiness and lifecycle warnings the install step
- * for `ref` would have, carries no source, Registry, acquisition or exposure
- * binding, and is marked `settled`. Its artifact is kind-neutral: the
- * canonical path, scope, the version of a Registry ref, the source
- * provenance the caller derives from `ref`, and the agents, outcomes and
- * native locations the observation found. Running it only
- * returns that unchanged result; validation under the workspace lock repeats
- * the observation through `settledInstallsStillCurrent`.
- */
-export const buildSettledInstallStep = (args: {
-  readonly ref: ExtensionRef;
-  readonly settled: SettledInstall;
-  /** The outcome message the install step for `ref` would report. */
-  readonly message?: string;
-  /** The source provenance the kind reports for `ref`, which the caller derives from it. */
-  readonly source?: JobStepArtifact["source"];
-}): PlannedJobStep<never> => {
-  const target = targetFromRef(args.ref);
-  const companionPkgs = args.ref.refType === "registry" ? args.ref.packages : [];
-  const lifecycleWarnings = extensionRefLifecycleWarnings(args.ref);
-  const registryLifecycle = extensionRefRegistryLifecycle(args.ref);
-  const { agentOutcomes, nativeLocations } = args.settled.observation;
+/** A direct, independently projected package can prove it needs no Registry
+ * access. Recheck at execution with no authority to fall through to a write.
+ * A shared writer must admit all its contributors together. */
+export const planIndividualInstall = <
+  TRef extends Extract<ExtensionRef, { readonly type: "skill" | "subagent" }>,
+  TMaterialization,
+  F = never,
+  R = never,
+>(
+  manager: InstallMaterialization<TRef, TMaterialization, CallerStepFailure<F>, R>,
+  args: InstallOperationArgs<TRef, TMaterialization, F, R>,
+) =>
+  Effect.gen(function* () {
+    const step = buildInstallOperation(manager, args);
+    if (args.ref.refType !== "registry" || step.readiness === "error") return step;
+    const satisfied = yield* observeSatisfiedInstall(args).pipe(
+      Effect.mapError((cause) =>
+        installRefused({ category: cause.category, detail: cause.detail, cause }),
+      ),
+    );
+    if (Option.isNone(satisfied)) return step;
+    return {
+      ...step,
+      exposureRefs: [],
+      acquisitionRefs: [],
+      run: runInstallOperation(manager, args, undefined),
+    };
+  });
+
+/** Report only what selection established. No installation or native evidence is implied. */
+export const buildUnchangedUpdateStep = (
+  { ref, name, scope }: UnchangedResolution,
+  source?: JobStepArtifact["source"],
+): PlannedJobStep<never> & { readonly artifact: JobStepArtifact } => {
+  const target = ref.type === "mcp-server" ? { type: ref.type, name } : targetFromRef(ref);
+  const companionPkgs = ref.refType === "registry" ? ref.packages : [];
+  const lifecycleWarnings = extensionRefLifecycleWarnings(ref);
+  const registryLifecycle = extensionRefRegistryLifecycle(ref);
   const artifact: JobStepArtifact = {
-    path: args.settled.canonicalPath,
-    scope: args.settled.scope,
+    path: registrySourcePath(ref, scope),
+    scope,
     change: "unchanged",
-    ...(args.ref.refType === "registry" ? { version: args.ref.version } : {}),
-    ...(args.ref.type === "pack"
-      ? {}
-      : { agents: agentOutcomes.map(({ agentId }) => agentId), agentOutcomes, nativeLocations }),
-    ...(args.source === undefined ? {} : { source: args.source }),
+    ...(ref.refType === "registry" ? { version: ref.version } : {}),
+    ...(source === undefined ? {} : { source }),
     ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
   };
   const base = {
     key: toStepKey(target),
     subjects: [target],
-    label: toLabelWithCompanions(target, companionPkgs),
+    label:
+      target.type === "mcp-server" ? target.name : toLabelWithCompanions(target, companionPkgs),
+    materialPaths: sourceMaterialPaths(ref),
     artifact,
     settled: true as const,
     run: Effect.succeed({
       result: "success",
-      message: args.message ?? "Applied install operation",
+      message: "Resolution unchanged",
       disposition: "unchanged",
       artifact,
     } satisfies JobStepResult),
     ...(registryLifecycle === undefined ? {} : { registryLifecycle }),
   };
   return lifecycleWarnings.length === 0
-    ? ({ ...base, readiness: "ready" } satisfies PlannedJobStep)
+    ? ({ ...base, readiness: "ready", message: "Resolution unchanged" } satisfies PlannedJobStep)
     : ({
         ...base,
         readiness: "warn",

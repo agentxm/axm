@@ -1,112 +1,154 @@
 import {
   RegistryClientFactory,
+  VerifiedArchive,
   RegistryOperationFailed,
-  type ValidateExtensionAccessArgs,
+  type RegistryClient,
+  type GetExtensionPackageArgs,
 } from "@agentxm/registry-client";
 import { NetworkDisabled } from "@agentxm/host-primitives";
 import type { ExtensionRef } from "@agentxm/extension-model/unstable/extensions/refs/extension-ref";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import { AcquiredContent, sourceRefContentKey } from "../../../acquisition/index.js";
+import { extractExternalArchive, sourceRefContentKey } from "../../../acquisition/index.js";
+import { observationInputIdentity } from "../../../operations/index.js";
 import {
-  CurrentOperationUnit,
-  makeWorkspaceObservation,
-  observationInputIdentity,
-} from "../../../operations/index.js";
-import { makePreparationResource } from "../../../workspace-state/index.js";
-import type { SourceHostProvidersService } from "../../service.js";
-import { coalesceSuccessful, sharedAcquisitions } from "../../shared-acquisitions.js";
+  currentWorkspaceReadPhase,
+  makePreparationResource,
+} from "../../../workspace-state/index.js";
+import { SourceNetworkFailure, SourceNotResolvable } from "../../errors.js";
+import {
+  coalesceSuccessful,
+  sharedAcquisitions,
+  acquireArchiveDirectory,
+} from "../../shared-acquisitions.js";
 import { RegistryContentAccess } from "./content-access.js";
 
-const preparation = makePreparationResource(sharedAcquisitions<string>);
-const authorizations = makeWorkspaceObservation<
-  ReturnType<typeof coalesceSuccessful<string>>,
-  never,
-  void
->("documents");
+const unpack = Effect.fnUntraced(function* (archiveBytes: Uint8Array) {
+  const fs = yield* FileSystem.FileSystem;
+  const tmpDir = yield* Effect.acquireRelease(
+    fs.makeTempDirectory({ prefix: "axm-registry-package-" }).pipe(
+      Effect.mapError(
+        (e) =>
+          new SourceNetworkFailure({
+            detail: "Temporary source directory could not be created",
+            cause: e,
+          }),
+      ),
+    ),
+    (dir) => fs.remove(dir, { recursive: true }).pipe(Effect.ignore),
+  );
 
-/** Read-only planning consumers can share one private extraction of a pinned archive.
- * Each independent exposure checks current Registry eligibility. Mutating consumers
- * and scoped content callbacks obtain their own materials through the provider. */
-export const makePlanningPackageReader =
-  (factory: typeof RegistryClientFactory.Service, source: SourceHostProvidersService["fetch"]) =>
-  (ref: Extract<ExtensionRef, { refType: "registry" }>) =>
-    Effect.gen(function* () {
-      const fetch = Effect.suspend(() => source(ref)).pipe(Effect.map((files) => files.directory));
-      if (
-        Option.isNone(ref.integrity) ||
-        (ref.lifecycleWarnings?.length ?? 0) > 0 ||
-        (yield* NetworkDisabled)
-      )
-        return yield* fetch;
-      const resources = yield* preparation;
-      if (
-        !resources ||
-        Option.isSome(yield* Effect.serviceOption(AcquiredContent)) ||
-        Option.isSome(yield* Effect.serviceOption(RegistryContentAccess))
-      )
-        return yield* fetch;
-      const reportsProgress = Option.isSome(yield* Effect.serviceOption(CurrentOperationUnit));
-      const endpoint = ref.source.location;
-      const authority = yield* factory.authorityContext(endpoint);
-      const key = JSON.stringify([
-        observationInputIdentity(source),
-        observationInputIdentity(factory),
-        authority.id,
-        authority.generation,
-        sourceRefContentKey(ref),
-      ]);
-      const exact: ValidateExtensionAccessArgs = {
-        owner: ref.owner,
-        type: ref.type,
-        name: ref.name,
-        exact: {
-          version: ref.version,
-          integrity: ref.integrity.value,
-          publisherBindingId: ref.publisherBindingId,
-        },
-      };
-      const lookup = Effect.gen(function* () {
-        let acquired = false;
-        const directory = yield* resources(
-          key,
-          fetch.pipe(
-            Effect.withSpan("Registry.acquirePlanningPackage"),
-            Effect.tap(() =>
-              Effect.sync(() => {
-                acquired = true;
-              }),
-            ),
-          ),
-        );
-        if (!acquired) {
-          // A progress-bearing collector gets the provider's real download events.
-          // Its first download can serve a later read-only, independently admitted review.
-          if (reportsProgress) return yield* fetch;
-          const client = yield* factory.forEndpoint(endpoint);
-          const results = yield* client
-            .validateExtensionAccessBatch([exact])
-            .pipe(Effect.withSpan("Registry.confirmPlanningPackage"));
-          if (results.length !== 1 || !results[0])
-            return yield* new RegistryOperationFailed({
-              category: "internal",
-              detail: "Registry did not return the requested package admission.",
-            });
-          if (Result.isFailure(results[0])) return yield* Effect.fail(results[0].failure);
-        }
-        return directory;
+  yield* extractExternalArchive(archiveBytes, "zip", tmpDir).pipe(
+    Effect.mapError(
+      (cause) =>
+        new SourceNotResolvable({
+          category: "validation",
+          detail: "Registry archive cannot be materialized safely",
+          cause,
+        }),
+    ),
+  );
+
+  return tmpDir;
+});
+
+export const extractRegistryArchive = (bytes: Uint8Array) => acquireArchiveDirectory(unpack(bytes));
+
+const packages = makePreparationResource((scope) => ({
+  extractOnce: sharedAcquisitions<string>(scope),
+  inspectOnce: coalesceSuccessful<string>(),
+}));
+
+/** Only the private tree spans the operation. Eligibility ends with the current observation.
+ * An admitted reader always runs inside its own callback and verifies the delivered bytes. */
+export const registryPackageDirectory = Effect.fnUntraced(function* (
+  client: RegistryClient,
+  ref: Extract<ExtensionRef, { refType: "registry" }>,
+  args: GetExtensionPackageArgs,
+) {
+  const admitted = yield* Effect.serviceOption(RegistryContentAccess);
+  const read = Effect.gen(function* () {
+    const { archive, verified, warnings } = yield* Option.isNone(admitted)
+      ? client.getExtensionPackage(args)
+      : args.exact === undefined
+        ? Effect.fail(
+            new SourceNotResolvable({
+              category: "conflict",
+              detail: "Admitted Registry content requires an exact accepted identity.",
+            }),
+          )
+        : admitted.value.read(ref, args);
+    for (const warning of warnings ?? []) yield* Effect.logWarning(warning);
+    if (
+      args.exact !== undefined &&
+      verified?.covers(archive, args.exact.integrity) !== true &&
+      Option.isNone(yield* VerifiedArchive.check(archive, args.exact.integrity))
+    )
+      return yield* new SourceNetworkFailure({
+        detail: `Integrity mismatch for ${ref.type}:${ref.name}@${ref.version}`,
       });
-      const selected = yield* authorizations(
-        undefined,
-        Effect.sync(() => coalesceSuccessful<string>()),
-      );
-      const result = yield* reportsProgress ? lookup : selected(key, lookup, lookup);
-      const current = yield* factory.authorityContext(endpoint);
-      if (current.id !== authority.id || current.generation !== authority.generation)
+    return archive;
+  });
+  const fetch = Effect.flatMap(read, extractRegistryArchive);
+  const shared = yield* packages;
+  if (!shared || args.exact === undefined || (yield* NetworkDisabled)) return yield* fetch;
+
+  const endpoint = ref.source.location;
+  const factory = Option.getOrUndefined(yield* Effect.serviceOption(RegistryClientFactory));
+  const authority = factory && (yield* factory.authorityContext(endpoint));
+  const key = JSON.stringify([
+    observationInputIdentity(yield* FileSystem.FileSystem),
+    observationInputIdentity(factory ?? client),
+    authority?.id,
+    authority?.generation,
+    sourceRefContentKey(ref),
+  ]);
+  const lookup = Effect.gen(function* () {
+    let acquired = false;
+    const directory = yield* shared.extractOnce(
+      key,
+      fetch.pipe(
+        Effect.withSpan("Registry.acquirePlanningPackage"),
+        Effect.tap(() =>
+          Effect.sync(() => {
+            acquired = true;
+          }),
+        ),
+      ),
+    );
+    if (!acquired) {
+      const results = yield* client
+        .validateExtensionAccessBatch([args])
+        .pipe(Effect.withSpan("Registry.confirmPlanningPackage"));
+      if (results.length !== 1 || !results[0])
         return yield* new RegistryOperationFailed({
-          category: "conflict",
-          detail: "Registry authorization changed during package inspection.",
+          category: "internal",
+          detail: "Registry did not return the requested package admission.",
         });
-      return result;
-    });
+      if (Result.isFailure(results[0])) return yield* Effect.fail(results[0].failure);
+    }
+    return directory;
+  });
+  const phase = yield* currentWorkspaceReadPhase;
+  const directory =
+    Option.isSome(admitted) || (ref.lifecycleWarnings?.length ?? 0) > 0
+      ? yield* shared.extractOnce(key, extractRegistryArchive(yield* read))
+      : phase?.isActive()
+        ? yield* shared.inspectOnce(
+            JSON.stringify([observationInputIdentity(phase), key]),
+            lookup,
+            lookup,
+          )
+        : yield* lookup;
+  if (factory && authority) {
+    const current = yield* factory.authorityContext(endpoint);
+    if (current.id !== authority.id || current.generation !== authority.generation)
+      return yield* new RegistryOperationFailed({
+        category: "conflict",
+        detail: "Registry authorization changed during package inspection.",
+      });
+  }
+  return directory;
+});

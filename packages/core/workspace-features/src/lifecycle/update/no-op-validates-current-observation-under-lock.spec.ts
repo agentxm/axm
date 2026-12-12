@@ -10,9 +10,7 @@ import { expect, layer } from "@effect/vitest";
 
 import { defineSpecification } from "@agentxm/specification-metadata";
 import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
-import { isExecutionCandidateFresh } from "@agentxm/workspace-kernel/planning";
 import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
-import { ConfiguredAgentOutcomesProvider } from "@agentxm/workspace-kernel/workspace-state";
 
 import {
   applyInstallAcceptingExecutionChanges,
@@ -26,9 +24,9 @@ import { UpdateExtensions } from "./update-extensions.js";
 
 export const specification = defineSpecification({
   requirement: "cli/update/no-op-validates-current-observation-under-lock",
-  title: "Update does not report an entry already current from an observation that changed",
+  title: "Update validates the facts used to report an unchanged resolution",
   statement:
-    "When the canonical content, a native output or the instruction route of an entry a configured update found already current changes after the update observed it, during planning or after it, the update shall not report that entry as already current; it shall refuse the candidate as stale and write nothing.",
+    "A change to accepted resolution or declared intent after preparation shall invalidate an update candidate under the lock. Edits confined to unrelated canonical content, native outputs or instruction routes shall be preserved and shall not invalidate an unchanged resolution.",
   class: "functional",
   role: "experience",
   goals: ["safe-repetition", "workspace-intent-fidelity"],
@@ -36,10 +34,7 @@ export const specification = defineSpecification({
   boundaryRationale:
     "Production planning, validation under the workspace lock and settlement services read a native temporary workspace installed from a file Registry; the change is made on disk between planning and apply and the snapshot observes that nothing was written.",
   methods: ["example"],
-  derivedFrom: [
-    "cli/update/settles-current-entries-before-apply",
-    "cli/sync/no-op-convergence-validates-current-observation",
-  ],
+  derivedFrom: ["cli/update/settles-current-entries-before-apply"],
   supersedes: [],
   assumptions: [],
   openQuestions: [],
@@ -106,8 +101,27 @@ const CurrentWorkspaceLive = Layer.effect(
 const CHANGES: ReadonlyArray<{
   readonly change: string;
   readonly entry: string;
+  readonly stale?: boolean;
   readonly apply: (world: InstallWorld) => Restore;
 }> = [
+  {
+    change: "constraint changed",
+    entry: "skill:review",
+    stale: true,
+    apply: ({ workspace }) =>
+      rewrite(nodePath.join(workspace.root, "axm.json"), (text) =>
+        text.replace("@acme/skills/review", "@acme/skills/review@^2.0.0"),
+      ),
+  },
+  {
+    change: "accepted version changed",
+    entry: "skill:review",
+    stale: true,
+    apply: ({ workspace }) =>
+      rewrite(nodePath.join(workspace.root, "axm.lock"), (text) =>
+        text.replace('version = "1.0.0"', 'version = "2.0.0"'),
+      ),
+  },
   {
     change: "canonical content edited",
     entry: "skill:review",
@@ -143,8 +157,8 @@ layer(CurrentWorkspaceLive, { excludeTestServices: true, timeout: "2 minutes" })
   "Update validates entries found already current under the workspace lock",
   (it) => {
     it.effect.each(CHANGES)(
-      "refuses the candidate as stale when the $change",
-      ({ entry, apply }) =>
+      "validates only the selected resolution when $change",
+      ({ entry, apply, stale }) =>
         Effect.gen(function* () {
           const { world } = yield* CurrentWorkspace;
           const { workspace } = world;
@@ -165,68 +179,15 @@ layer(CurrentWorkspaceLive, { excludeTestServices: true, timeout: "2 minutes" })
                 Effect.ensuring(Effect.sync(restore)),
               );
 
-              expect(resolution.blocking?.class).toBe("stale-candidate");
-              expect(deriveOperationOutcome(resolution)).not.toBe("no-op");
-              expect(resolution.units.filter((unit) => unit.state === "unchanged")).toEqual([]);
-              expect(after).toEqual(changed);
-            }),
-          );
-        }),
-      60_000,
-    );
-
-    // The candidate is sealed after the observation, so its fingerprint
-    // already covers this change: only the repeated observation refuses it.
-    it.effect(
-      "refuses the candidate as stale when a native output is removed while the update plans",
-      () =>
-        Effect.gen(function* () {
-          const { world } = yield* CurrentWorkspace;
-          const { workspace } = world;
-          yield* workspace.provide(
-            Effect.gen(function* () {
-              const provider = yield* ConfiguredAgentOutcomesProvider;
-              const observeSkills = provider.byExtensionType.skill;
-              if (observeSkills === undefined) throw new Error("No skill observer is provided.");
-              let restore: Restore | undefined;
-              const candidate = yield* UpdateExtensions.prepare(configuredUpdateRequest({})).pipe(
-                Effect.provideService(ConfiguredAgentOutcomesProvider, {
-                  byExtensionType: {
-                    ...provider.byExtensionType,
-                    skill: (request) =>
-                      observeSkills(request).pipe(
-                        Effect.tap(() =>
-                          Effect.sync(() => {
-                            restore ??= moveAside(
-                              nodePath.join(workspace.root, ".claude/skills/review"),
-                              `${workspace.root}-review-aside`,
-                            );
-                          }),
-                        ),
-                      ),
-                  },
-                }),
-              );
-              if (candidate.outcome !== "planned") throw new Error(candidate.outcome);
-              const steps = candidate.execution.plan.jobs.flatMap((job) => job.steps);
-              expect(steps.find((step) => step.key === "skill:review")?.artifact?.change).toBe(
-                "unchanged",
-              );
-
-              const changed = workspace.snapshot();
-              const { fresh, resolution, after } = yield* Effect.gen(function* () {
-                const fresh = yield* isExecutionCandidateFresh(candidate.execution);
-                const { resolution } = yield* UpdateExtensions.previewOrApply(
-                  candidate,
-                  preapprovedPlanExecution,
+              if (stale) {
+                expect(resolution.blocking?.class).toBe("stale-candidate");
+                expect(resolution.units.filter((unit) => unit.state === "unchanged")).toEqual([]);
+              } else {
+                expect(deriveOperationOutcome(resolution)).toBe("no-op");
+                expect(resolution.units.find((unit) => unit.id === entry)?.message).toBe(
+                  "Resolution unchanged",
                 );
-                return { fresh, resolution, after: workspace.snapshot() };
-              }).pipe(Effect.ensuring(Effect.sync(() => restore?.())));
-
-              expect(restore).toBeDefined();
-              expect(fresh).toBe(true);
-              expect(resolution.blocking?.class).toBe("stale-candidate");
-              expect(resolution.units.filter((unit) => unit.state === "unchanged")).toEqual([]);
+              }
               expect(after).toEqual(changed);
             }),
           );

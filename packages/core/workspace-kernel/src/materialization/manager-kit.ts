@@ -32,7 +32,6 @@ import {
   SCANNER_IO_CONCURRENCY,
   usableAcceptedCanonical,
   usableAcceptedCanonicalRef,
-  type ConfiguredRecordRow,
   type DesiredExtensionNode,
   type ExtensionTarget,
   type SettingsReaderService,
@@ -238,37 +237,35 @@ export interface DiskRefEnvironment {
 export const listMaterializableFromDisk = <T extends InstallableExtensionType>(args: {
   readonly type: T;
   readonly records: WorkspaceRecordsService;
-  /** A caller composing disk and accepted refs may already have read the rows. */
-  readonly configured?: Readonly<Record<string, ConfiguredRecordRow>>;
+  /** Only the declaration and its activation decide which authored refs to resolve. */
+  readonly configured?: Readonly<
+    Record<string, { readonly source?: string | undefined; readonly enabled?: boolean | undefined }>
+  >;
   readonly env: DiskRefEnvironment;
 }): Effect.Effect<
   ReadonlyArray<RefFor<T>>,
   ExtensionManagerFailure,
   FileSystem.FileSystem | Path.Path
 > =>
-  (args.configured === undefined
-    ? args.records.rows(args.type).pipe(Effect.map(configuredRowsByName))
-    : Effect.succeed(args.configured)
-  ).pipe(
-    Effect.flatMap((configured) =>
-      Effect.forEach(
-        enabledConfiguredEntries(configured),
-        ([settingsName, entry]) =>
-          entry.source !== undefined && isWorkspaceSourceLocator(entry.source)
-            ? resolveWorkspaceExtensionRef({
-                settingsName,
-                source: entry.source,
-                expectedType: args.type,
-                layout: args.env.layout,
-                scope: args.env.scope,
-              }).pipe(
-                Effect.provideService(FileSystem.FileSystem, args.env.fs),
-                Effect.provideService(Path.Path, args.env.path),
-                Effect.map(Option.liftPredicate(isExtensionRefOfType(args.type))),
-              )
-            : Effect.succeed(Option.none<RefFor<T>>()),
-        { concurrency: SCANNER_IO_CONCURRENCY },
-      ),
-    ),
-    Effect.map((refs) => refs.filter(Option.isSome).map((ref) => ref.value)),
-  );
+  Effect.gen(function* () {
+    const configured = args.configured ?? configuredRowsByName(yield* args.records.rows(args.type));
+    const refs = yield* Effect.forEach(
+      enabledConfiguredEntries(configured),
+      ([settingsName, entry]) =>
+        entry.source !== undefined && isWorkspaceSourceLocator(entry.source)
+          ? resolveWorkspaceExtensionRef({
+              settingsName,
+              source: entry.source,
+              expectedType: args.type,
+              layout: args.env.layout,
+              scope: args.env.scope,
+            }).pipe(
+              Effect.provideService(FileSystem.FileSystem, args.env.fs),
+              Effect.provideService(Path.Path, args.env.path),
+              Effect.map(Option.liftPredicate(isExtensionRefOfType(args.type))),
+            )
+          : Effect.succeed(Option.none<RefFor<T>>()),
+      { concurrency: SCANNER_IO_CONCURRENCY },
+    );
+    return refs.filter(Option.isSome).map((ref) => ref.value);
+  });

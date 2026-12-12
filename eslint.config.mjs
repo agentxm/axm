@@ -1488,8 +1488,9 @@ export default [
   ),
   observationOwnerPolicy(
     "preparation-resource",
-    ["makePreparationResource"],
+    ["makePreparationResource", "withPreparationResources"],
     [
+      "apps/cli/src/operation-lifecycle.ts",
       "packages/core/workspace-kernel/src/workspace-state/index.ts",
       "packages/core/workspace-kernel/src/workspace-state/workspace/read-view.ts",
       "packages/core/workspace-kernel/src/sources/providers/registry/prepared-package.ts",
@@ -1524,7 +1525,6 @@ export default [
     "phase-lifetime",
     [
       "independentWorkspaceReads",
-      "withPreparationResources",
       "CurrentObservationScope",
       "LiveWorkspaceValues",
       "CurrentWorkspaceReadPhase",

@@ -12,8 +12,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { extractExternalArchive, sourceRefContentKey } from "../../../acquisition/index.js";
-import { CurrentObservationScope, observationInputIdentity } from "../../../operations/index.js";
-import { makePreparationResource } from "../../../workspace-state/index.js";
+import { observationInputIdentity } from "../../../operations/index.js";
+import { currentWorkspaceReadPhase, makePreparationResource } from "../../../workspace-state/index.js";
 import { SourceNetworkFailure, SourceNotResolvable } from "../../errors.js";
 import { coalesceSuccessful, sharedAcquisitions } from "../../shared-acquisitions.js";
 import { RegistryContentAccess } from "./content-access.js";
@@ -122,7 +122,7 @@ export const registryPackageDirectory = Effect.fnUntraced(function* (
     }
     return directory;
   });
-  const phase = yield* CurrentObservationScope;
+  const phase = yield* currentWorkspaceReadPhase;
   const directory =
     Option.isSome(admitted) || (ref.lifecycleWarnings?.length ?? 0) > 0
       ? yield* shared.extractOnce(key, extractRegistryArchive(yield* read))

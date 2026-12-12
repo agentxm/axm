@@ -1,3 +1,4 @@
+import * as Clock from "effect/Clock";
 /** Startup cache and background refresh through the compiled CLI's actual HTTPS URL. */
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -122,22 +123,28 @@ export const prepareStartupObservabilityFixtures = Effect.fnUntraced(function* (
   return cases.map((item): ObservabilityScenario => {
     const template = copyTemplate(options.view.template, path.join(options.root, item.name));
     let seeded = "";
-    const activate = Effect.sync(() => {
-      const file = path.join(template.home, cacheRelative);
-      fs.rmSync(file, { force: true });
-      seeded =
-        JSON.stringify({
-          schema: "axm.update-check-cache/v3",
-          source: "distribution-latest",
-          version: item.version,
-          validatedAt: new Date(
-            Date.now() - (item.cache === "stale" ? 2 * 60 * 60 * 1000 : 0),
-          ).toISOString(),
-        }) + "\n";
-      if (item.cache !== "missing") {
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, seeded);
-      }
+    const activate = Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      yield* Effect.try({
+        try: () => {
+          const file = path.join(template.home, cacheRelative);
+          fs.rmSync(file, { force: true });
+          seeded =
+            JSON.stringify({
+              schema: "axm.update-check-cache/v3",
+              source: "distribution-latest",
+              version: item.version,
+              validatedAt: new Date(
+                now - (item.cache === "stale" ? 2 * 60 * 60 * 1000 : 0),
+              ).toISOString(),
+            }) + "\n";
+          if (item.cache !== "missing") {
+            fs.mkdirSync(path.dirname(file), { recursive: true });
+            fs.writeFileSync(file, seeded);
+          }
+        },
+        catch: (cause) => fixtureFailure(String(cause)),
+      });
     });
     return {
       ...options.view,

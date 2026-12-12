@@ -1,11 +1,11 @@
 /** Local CONNECT fixture for the compiled CLI's fixed distribution URL. It never forwards externally. */
-import * as fs from "node:fs";
+import * as Clock from "effect/Clock";
+import * as FileSystem from "effect/FileSystem";
+import * as ChildProcess from "effect/process/ChildProcess";
 import * as http from "node:http";
 import * as https from "node:https";
 import * as net from "node:net";
-import * as os from "node:os";
-import * as path from "node:path";
-import { execFile } from "node:child_process";
+import * as Path from "effect/Path";
 import { X509Certificate } from "node:crypto";
 import * as Effect from "effect/Effect";
 import { fixtureFailure } from "./observability-contract.js";
@@ -37,19 +37,24 @@ interface StartupReleaseProxy {
   };
 }
 
-const openssl = (cwd: string, args: ReadonlyArray<string>) =>
-  Effect.tryPromise({
-    try: () =>
-      new Promise<void>((resolve, reject) => {
-        execFile("openssl", [...args], { cwd, timeout: 10_000, maxBuffer: 64 * 1024 }, (error) =>
-          error === null ? resolve() : reject(error),
-        );
-      }),
-    catch: () =>
-      fixtureFailure(
+const openssl = Effect.fnUntraced(
+  function* (cwd: string, args: ReadonlyArray<string>) {
+    const child = yield* ChildProcess.make("openssl", args, {
+      cwd,
+      stdin: "ignore",
+      stdout: "ignore",
+      stderr: "ignore",
+      forceKillAfter: "1 second",
+    });
+    const status = yield* child.exitStatus;
+    if (status._tag === "Signaled" || status.code !== 0)
+      return yield* fixtureFailure(
         "The isolated startup fixture could not generate its ephemeral TLS credentials.",
-      ),
-  });
+      );
+  },
+  Effect.scoped,
+  Effect.timeout("10 seconds"),
+);
 
 const listen = (server: net.Server) =>
   Effect.tryPromise({
@@ -71,11 +76,11 @@ const listen = (server: net.Server) =>
 
 /** Trust is scoped to one child environment; private keys never enter retained evidence. */
 export const startStartupReleaseProxy = Effect.fnUntraced(function* () {
-  const privateRoot = yield* Effect.acquireRelease(
-    Effect.try(() => fs.mkdtempSync(path.join(os.tmpdir(), "axm-startup-tls-"))),
-    (root) => Effect.sync(() => fs.rmSync(root, { recursive: true, force: true })),
-  );
-  fs.chmodSync(privateRoot, 0o700);
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const clock = yield* Clock.Clock;
+  const privateRoot = yield* fs.makeTempDirectoryScoped({ prefix: "axm-startup-tls-" });
+  yield* fs.chmod(privateRoot, 0o700);
   yield* openssl(privateRoot, [
     "req",
     "-x509",
@@ -107,7 +112,7 @@ export const startStartupReleaseProxy = Effect.fnUntraced(function* () {
     "-subj",
     "/CN=releases.axm.sh",
   ]);
-  fs.writeFileSync(
+  yield* fs.writeFileString(
     path.join(privateRoot, "server.ext"),
     "subjectAltName=DNS:releases.axm.sh\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n",
     { mode: 0o600 },
@@ -130,9 +135,10 @@ export const startStartupReleaseProxy = Effect.fnUntraced(function* () {
     "-extfile",
     "server.ext",
   ]);
-  for (const name of fs.readdirSync(privateRoot)) fs.chmodSync(path.join(privateRoot, name), 0o600);
+  for (const name of yield* fs.readDirectory(privateRoot))
+    yield* fs.chmod(path.join(privateRoot, name), 0o600);
   const caPath = path.join(privateRoot, "ca.pem");
-  const certificateSha256 = new X509Certificate(fs.readFileSync(caPath)).fingerprint256
+  const certificateSha256 = new X509Certificate(yield* fs.readFile(caPath)).fingerprint256
     .replaceAll(":", "")
     .toLowerCase();
   let response: StartupReleaseResponse = { status: 200, body: "999.0.0\n", bodyDelayMillis: 0 };
@@ -159,8 +165,8 @@ export const startStartupReleaseProxy = Effect.fnUntraced(function* () {
   };
   const origin = https.createServer(
     {
-      key: fs.readFileSync(path.join(privateRoot, "server.key")),
-      cert: fs.readFileSync(path.join(privateRoot, "server.pem")),
+      key: yield* fs.readFileString(path.join(privateRoot, "server.key")),
+      cert: yield* fs.readFileString(path.join(privateRoot, "server.pem")),
     },
     (request, reply) => {
       if (
@@ -175,7 +181,7 @@ export const startStartupReleaseProxy = Effect.fnUntraced(function* () {
       }
       const selected = response;
       const record = {
-        startedAtMs: Date.now(),
+        startedAtMs: clock.currentTimeMillisUnsafe(),
         finishedAtMs: 0,
         key: "GET releases.axm.sh/latest.txt",
         status: selected.status,
@@ -194,10 +200,10 @@ export const startStartupReleaseProxy = Effect.fnUntraced(function* () {
       record.headersSent = true;
       reply.once("finish", () => {
         record.completed = true;
-        record.finishedAtMs = Date.now();
+        record.finishedAtMs = clock.currentTimeMillisUnsafe();
       });
       reply.once("close", () => {
-        if (record.finishedAtMs === 0) record.finishedAtMs = Date.now();
+        if (record.finishedAtMs === 0) record.finishedAtMs = clock.currentTimeMillisUnsafe();
       });
       const send = () => {
         if (!reply.destroyed) {
@@ -247,7 +253,7 @@ export const startStartupReleaseProxy = Effect.fnUntraced(function* () {
       );
     }),
   );
-  const originPort = yield* listen(origin);
+  const originPort = yield* Effect.uninterruptible(listen(origin));
   proxy.on("connect", (request, client, head) => {
     if (request.url !== "releases.axm.sh:443") {
       rejectedTunnels++;
@@ -268,7 +274,7 @@ export const startStartupReleaseProxy = Effect.fnUntraced(function* () {
     client.once("close", () => upstream.destroy());
     upstream.once("close", () => client.destroy());
   });
-  const proxyPort = yield* listen(proxy);
+  const proxyPort = yield* Effect.uninterruptible(listen(proxy));
   return {
     environment: {
       HTTPS_PROXY: "http://127.0.0.1:" + proxyPort,

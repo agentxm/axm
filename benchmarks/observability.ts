@@ -4,8 +4,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
 import {
   inspectLocalTrace,
   readCompletedTraceReceipt,
@@ -516,1146 +516,1118 @@ const normalizedRequestRecords = (scenario: ObservabilityScenario) =>
     .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
 
 export const runObservabilityBenchmark = (repoRoot: string) =>
-  Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        if (process.platform !== "linux" || process.arch !== "x64")
-          return yield* fail(
-            "host",
-            "The declared reference campaign requires Linux x64 and GNU time.",
-          );
-        const memoryPolicy = process.env["AXM_OBSERVABILITY_MEMORY_POLICY"] ?? "enforced";
-        if (memoryPolicy !== "enforced" && memoryPolicy !== "informational")
-          return yield* fail(
-            "configuration",
-            "AXM_OBSERVABILITY_MEMORY_POLICY must be enforced or informational.",
-          );
-        const timingNoisePolicy =
-          process.env["AXM_OBSERVABILITY_TIMING_NOISE_POLICY"] ?? "enforced";
-        if (timingNoisePolicy !== "enforced" && timingNoisePolicy !== "review")
-          return yield* fail(
-            "configuration",
-            "AXM_OBSERVABILITY_TIMING_NOISE_POLICY must be enforced or review.",
-          );
-        const requestedRunMode = process.env["AXM_OBSERVABILITY_RUN"] ?? "fixtures";
-        const runMode = observabilityRunModes.find((mode) => mode === requestedRunMode);
-        if (runMode === undefined)
-          return yield* fail(
-            "configuration",
-            "AXM_OBSERVABILITY_RUN must be fixtures, measure or compare.",
-          );
-        const comparedSelection = yield* observabilityScenarioSelection(runMode, {
-          scenarios: process.env["AXM_OBSERVABILITY_SCENARIOS"],
-          scenarioFilter: process.env["AXM_OBSERVABILITY_SCENARIO_FILTER"],
-          referenceHost: process.env["AXM_OBSERVABILITY_REFERENCE_HOST"],
-        });
-        const physicalWork = yield* physicalWorkConfiguration({
-          value: process.env["AXM_OBSERVABILITY_PHYSICAL_WORK"],
-          runMode,
-          platform: process.platform,
-        });
-        const strace =
-          physicalWork === undefined ? undefined : yield* locateStrace(process.env["PATH"]);
-        if (runMode === "measure" && process.env["AXM_OBSERVABILITY_REFERENCE_HOST"] !== "1")
-          return yield* fail(
-            "host",
-            "Measurement requires an isolated reference host; set AXM_OBSERVABILITY_REFERENCE_HOST=1 only after establishing that condition.",
-          );
-        const baseline = yield* readManifest(
-          process.env["AXM_OBSERVABILITY_BASELINE_MANIFEST"],
-          "BASELINE",
+  Effect.scoped(
+    Effect.gen(function* () {
+      const clock = yield* Clock.Clock;
+      if (process.platform !== "linux" || process.arch !== "x64")
+        return yield* fail(
+          "host",
+          "The declared reference campaign requires Linux x64 and GNU time.",
         );
-        const candidate = yield* readManifest(
-          process.env["AXM_OBSERVABILITY_CANDIDATE_MANIFEST"],
-          "CANDIDATE",
+      const memoryPolicy = process.env["AXM_OBSERVABILITY_MEMORY_POLICY"] ?? "enforced";
+      if (memoryPolicy !== "enforced" && memoryPolicy !== "informational")
+        return yield* fail(
+          "configuration",
+          "AXM_OBSERVABILITY_MEMORY_POLICY must be enforced or informational.",
         );
-        const budgetsPath = path.join(repoRoot, "benchmarks", "observability-budgets.json");
-        const budgets = yield* readJson(budgetsPath).pipe(
-          Effect.flatMap(Schema.decodeUnknownEffect(ObservabilityBudgetsSchema)),
+      const timingNoisePolicy = process.env["AXM_OBSERVABILITY_TIMING_NOISE_POLICY"] ?? "enforced";
+      if (timingNoisePolicy !== "enforced" && timingNoisePolicy !== "review")
+        return yield* fail(
+          "configuration",
+          "AXM_OBSERVABILITY_TIMING_NOISE_POLICY must be enforced or review.",
         );
-        const output = path.resolve(
-          process.env["AXM_OBSERVABILITY_OUTPUT"] ??
-            path.join(repoRoot, "test-results", "benchmarks", "observability"),
+      const requestedRunMode = process.env["AXM_OBSERVABILITY_RUN"] ?? "fixtures";
+      const runMode = observabilityRunModes.find((mode) => mode === requestedRunMode);
+      if (runMode === undefined)
+        return yield* fail(
+          "configuration",
+          "AXM_OBSERVABILITY_RUN must be fixtures, measure or compare.",
         );
-        if (fs.existsSync(output))
-          return yield* fail(
-            "existing-output",
-            "Choose a fresh AXM_OBSERVABILITY_OUTPUT directory; evidence is never overwritten.",
-          );
-        fs.mkdirSync(output, { recursive: true, mode: 0o700 });
-        for (const [label, manifest] of [
-          ["baseline", baseline],
-          ["candidate", candidate],
-        ] as const)
-          if (manifest.sourceDiffPath !== undefined)
-            fs.copyFileSync(manifest.sourceDiffPath, path.join(output, label + "-source.diff"));
-        const root = fs.mkdtempSync(path.join(os.tmpdir(), "axm-observability-"));
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => fs.rmSync(root, { recursive: true, force: true })),
+      const comparedSelection = yield* observabilityScenarioSelection(runMode, {
+        scenarios: process.env["AXM_OBSERVABILITY_SCENARIOS"],
+        scenarioFilter: process.env["AXM_OBSERVABILITY_SCENARIO_FILTER"],
+        referenceHost: process.env["AXM_OBSERVABILITY_REFERENCE_HOST"],
+      });
+      const physicalWork = yield* physicalWorkConfiguration({
+        value: process.env["AXM_OBSERVABILITY_PHYSICAL_WORK"],
+        runMode,
+        platform: process.platform,
+      });
+      const strace =
+        physicalWork === undefined ? undefined : yield* locateStrace(process.env["PATH"]);
+      if (runMode === "measure" && process.env["AXM_OBSERVABILITY_REFERENCE_HOST"] !== "1")
+        return yield* fail(
+          "host",
+          "Measurement requires an isolated reference host; set AXM_OBSERVABILITY_REFERENCE_HOST=1 only after establishing that condition.",
         );
-        const samples: ObservationSample[] = [];
-        const fixtureChecks: Array<{
-          scenario: string;
-          mode: TraceMode;
-          exitCode: number;
-          artifacts: string;
-          baselineArtifacts: string;
-          comparisonVerified: boolean;
-          comparisonIssues: ReadonlyArray<string>;
-          trace?: ObservationSample["trace"];
-          workComparison?: WorkComparison;
-        }> = [];
-        let coverage = makeObservabilityCoverage([]);
-        let scenarioIds: string[] = [];
-        let scenarioMetadata: ReadonlyArray<{
-          readonly id: string;
-          readonly command: string;
-          readonly args: ReadonlyArray<string>;
-          readonly condition: ObservabilityScenario["condition"];
-          readonly expectedExitCode: number;
-          readonly detailSelection: TraceReceipt["detailSelection"];
-          readonly detailSelectionReason: string;
-        }> = [];
-        let preparation = 0;
-        let discovery = 0;
-        let inTimingBlock = false;
-        const artifactBytes = { raw: 0, compressed: 0 };
-        const physicalWorkSamples = new Map<string, PhysicalWorkSampleRecord>();
-        const physicalWorkScenarios: Array<{
-          readonly scenario: string;
-          readonly baseline: PhysicalWorkSampleRecord;
-          readonly candidate: PhysicalWorkSampleRecord;
-        }> = [];
-        let physicalWorkReport:
-          | {
-              readonly comparison: string;
-              readonly sha256: string;
-              readonly scenariosCaptured: number;
-              readonly scenariosWithDifferences: number;
-            }
-          | undefined;
-        writeJson(path.join(output, "host-preflight.json"), hostResourceSnapshot(output));
-        const harness = yield* Effect.try(() => harnessProvenance(repoRoot, "scripts/bench.ts"));
-        writeJson(path.join(output, "harness-modules.json"), harness);
-        const provenance = {
-          schemaVersion: 2,
-          runMode,
+      const baseline = yield* readManifest(
+        process.env["AXM_OBSERVABILITY_BASELINE_MANIFEST"],
+        "BASELINE",
+      );
+      const candidate = yield* readManifest(
+        process.env["AXM_OBSERVABILITY_CANDIDATE_MANIFEST"],
+        "CANDIDATE",
+      );
+      const budgetsPath = path.join(repoRoot, "benchmarks", "observability-budgets.json");
+      const budgets = yield* readJson(budgetsPath).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(ObservabilityBudgetsSchema)),
+      );
+      const output = path.resolve(
+        process.env["AXM_OBSERVABILITY_OUTPUT"] ??
+          path.join(repoRoot, "test-results", "benchmarks", "observability"),
+      );
+      if (fs.existsSync(output))
+        return yield* fail(
+          "existing-output",
+          "Choose a fresh AXM_OBSERVABILITY_OUTPUT directory; evidence is never overwritten.",
+        );
+      fs.mkdirSync(output, { recursive: true, mode: 0o700 });
+      for (const [label, manifest] of [
+        ["baseline", baseline],
+        ["candidate", candidate],
+      ] as const)
+        if (manifest.sourceDiffPath !== undefined)
+          fs.copyFileSync(manifest.sourceDiffPath, path.join(output, label + "-source.diff"));
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "axm-observability-"));
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => fs.rmSync(root, { recursive: true, force: true })),
+      );
+      const samples: ObservationSample[] = [];
+      const fixtureChecks: Array<{
+        scenario: string;
+        mode: TraceMode;
+        exitCode: number;
+        artifacts: string;
+        baselineArtifacts: string;
+        comparisonVerified: boolean;
+        comparisonIssues: ReadonlyArray<string>;
+        trace?: ObservationSample["trace"];
+        workComparison?: WorkComparison;
+      }> = [];
+      let coverage = makeObservabilityCoverage([]);
+      let scenarioIds: string[] = [];
+      let scenarioMetadata: ReadonlyArray<{
+        readonly id: string;
+        readonly command: string;
+        readonly args: ReadonlyArray<string>;
+        readonly condition: ObservabilityScenario["condition"];
+        readonly expectedExitCode: number;
+        readonly detailSelection: TraceReceipt["detailSelection"];
+        readonly detailSelectionReason: string;
+      }> = [];
+      let preparation = 0;
+      let discovery = 0;
+      let inTimingBlock = false;
+      const artifactBytes = { raw: 0, compressed: 0 };
+      const physicalWorkSamples = new Map<string, PhysicalWorkSampleRecord>();
+      const physicalWorkScenarios: Array<{
+        readonly scenario: string;
+        readonly baseline: PhysicalWorkSampleRecord;
+        readonly candidate: PhysicalWorkSampleRecord;
+      }> = [];
+      let physicalWorkReport:
+        | {
+            readonly comparison: string;
+            readonly sha256: string;
+            readonly scenariosCaptured: number;
+            readonly scenariosWithDifferences: number;
+          }
+        | undefined;
+      writeJson(path.join(output, "host-preflight.json"), hostResourceSnapshot(output));
+      const harness = yield* Effect.try(() => harnessProvenance(repoRoot, "scripts/bench.ts"));
+      writeJson(path.join(output, "harness-modules.json"), harness);
+      const provenance = {
+        schemaVersion: 2,
+        runMode,
+        memoryPolicy,
+        timingNoisePolicy,
+        ...(comparedSelection === undefined
+          ? {}
+          : {
+              qualification: compareQualification,
+              scenarioSelection: { match: "exact-id", scenarios: comparedSelection },
+            }),
+        startedAt: DateTime.formatIso(yield* DateTime.now),
+        baseline,
+        candidate,
+        host: {
+          platform: os.platform(),
+          architecture: os.arch(),
+          release: os.release(),
+          cpu: os.cpus()[0]?.model,
+          cpus: os.cpus().length,
+          memoryBytes: os.totalmem(),
+          isolationDeclared: process.env["AXM_OBSERVABILITY_REFERENCE_HOST"] === "1",
+        },
+        ...(strace === undefined
+          ? {}
+          : {
+              physicalWorkCapture: {
+                ...physicalWorkMethod,
+                executable: strace.executable,
+                version: strace.version,
+              },
+            }),
+        budgetsSha256: digest(fs.readFileSync(budgetsPath)),
+        budgets,
+        harnessSha256: harness.sha256,
+        dependencyLockSha256: digest(fs.readFileSync(path.join(repoRoot, "pnpm-lock.yaml"))),
+        normalization: {
+          protocolFields: [...volatileComparisonFields],
+          progress: progressComparisonNormalization,
+          deliveredReuse: deliveredReuseComparison,
+          periodicMaintenance: periodicMaintenanceComparison,
+          automaticCacheMaintenance: automaticCacheMaintenanceComparison,
+          containerReceipts: containerReceiptComparison,
+          adoptionDiagnosticSerialization:
+            "Only the independently validated adoption-refusal diagnostic: two fully measured write aggregates (command count 1, operation count 6) may differ by exactly its final history elapsedMs scalar-width delta. Other work, quantities and semantics remain strict. Raw bytes remain unequal; this is byte-inconclusive eligibility, not proof of intermediate-write attribution.",
+          stagedNativeImportCandidates:
+            "Only skill/subagent native import and derived preview fixtures: validate the expected plan/unit/mode/outcome and SHA-256 shape, then project result.candidateId because its material fingerprint includes an independently allocated axm-import-*/package path. Raw identity and every other result/input/state field remain significant.",
+          fixtureRoots:
+            "Temporary workspace/home roots normalize to indexed markers; raw bytes and hashes are retained.",
+          requestOrder:
+            "Compare request multiset; preserve original server timeline independently.",
+        },
+      };
+      const assess = () =>
+        assessObservabilityEvidence(
+          budgets,
+          coverage,
+          scenarioIds,
+          samples,
+          fixtureChecks,
           memoryPolicy,
           timingNoisePolicy,
+          comparedSelection,
+        );
+      const save = (complete: boolean, error?: string) => {
+        const assessedScenarios = comparedSelection ?? scenarioIds;
+        const assessment = assess();
+        writeJson(path.join(output, "report.json"), {
+          ...provenance,
+          complete,
+          invocationCounts: {
+            discovery,
+            preparation,
+            scheduledPreflight: assessedScenarios.length * 4,
+            scheduledInitialTiming: assessedScenarios.length * 24,
+            actualTiming: samples.length,
+          },
+          updatedAt: new Date(clock.currentTimeMillisUnsafe()).toISOString(),
+          artifactBytes,
+          coverage,
+          scenarios: scenarioIds,
+          scenarioMetadata,
+          fixtureChecks,
+          samples,
+          tracePreflight: {
+            expectedTraces: assessedScenarios.length * 2,
+            inspectedTraces: fixtureChecks.filter((check) => check.trace !== undefined).length,
+            rawRetrievedBytes: fixtureChecks.reduce(
+              (total, check) => total + (check.trace?.retrievalBytes ?? 0),
+              0,
+            ),
+            maximumRetrievedTraceBytes: Math.max(
+              0,
+              ...fixtureChecks.map((check) => check.trace?.retrievalBytes ?? 0),
+            ),
+            interpretation:
+              "Exact receiver inspection occurs only in preflight. Timing keeps active export and producer receipts but does not individually inspect delivery. Receiver growth and ingestion health require independent observations.",
+          },
+          assessment,
+          ...(physicalWorkReport === undefined ? {} : { physicalWork: physicalWorkReport }),
           ...(comparedSelection === undefined
             ? {}
-            : {
-                qualification: compareQualification,
-                scenarioSelection: { match: "exact-id", scenarios: comparedSelection },
-              }),
-          startedAt: new Date().toISOString(),
-          baseline,
-          candidate,
-          host: {
-            platform: os.platform(),
-            architecture: os.arch(),
-            release: os.release(),
-            cpu: os.cpus()[0]?.model,
-            cpus: os.cpus().length,
-            memoryBytes: os.totalmem(),
-            isolationDeclared: process.env["AXM_OBSERVABILITY_REFERENCE_HOST"] === "1",
-          },
-          ...(strace === undefined
-            ? {}
-            : {
-                physicalWorkCapture: {
-                  ...physicalWorkMethod,
-                  executable: strace.executable,
-                  version: strace.version,
-                },
-              }),
-          budgetsSha256: digest(fs.readFileSync(budgetsPath)),
-          budgets,
-          harnessSha256: harness.sha256,
-          dependencyLockSha256: digest(fs.readFileSync(path.join(repoRoot, "pnpm-lock.yaml"))),
-          normalization: {
-            protocolFields: [...volatileComparisonFields],
-            progress: progressComparisonNormalization,
-            deliveredReuse: deliveredReuseComparison,
-            periodicMaintenance: periodicMaintenanceComparison,
-            automaticCacheMaintenance: automaticCacheMaintenanceComparison,
-            containerReceipts: containerReceiptComparison,
-            adoptionDiagnosticSerialization:
-              "Only the independently validated adoption-refusal diagnostic: two fully measured write aggregates (command count 1, operation count 6) may differ by exactly its final history elapsedMs scalar-width delta. Other work, quantities and semantics remain strict. Raw bytes remain unequal; this is byte-inconclusive eligibility, not proof of intermediate-write attribution.",
-            stagedNativeImportCandidates:
-              "Only skill/subagent native import and derived preview fixtures: validate the expected plan/unit/mode/outcome and SHA-256 shape, then project result.candidateId because its material fingerprint includes an independently allocated axm-import-*/package path. Raw identity and every other result/input/state field remain significant.",
-            fixtureRoots:
-              "Temporary workspace/home roots normalize to indexed markers; raw bytes and hashes are retained.",
-            requestOrder:
-              "Compare request multiset; preserve original server timeline independently.",
-          },
-        };
-        const assess = () =>
-          assessObservabilityEvidence(
-            budgets,
-            coverage,
-            scenarioIds,
-            samples,
-            fixtureChecks,
-            memoryPolicy,
-            timingNoisePolicy,
-            comparedSelection,
+            : { productComparison: productTimingComparison(assessment, samples) }),
+          ...(error === undefined ? {} : { error }),
+        });
+      };
+      save(false);
+      const prepare: PrepareInvocation = Effect.fnUntraced(function* (fixture, args, options) {
+        const artifacts = path.join(output, "preparation", String(preparation++));
+        const observed = yield* runObservedProcess({
+          executable: baseline.binaryPath,
+          args: cliArgs(args, options?.json !== false),
+          cwd: fixture.workspace,
+          environment: childEnvironment(fixture, options?.environment),
+          artifacts,
+        });
+        const matched =
+          options?.expectedExitCode === "nonzero"
+            ? observed.exitCode !== 0
+            : observed.exitCode === (options?.expectedExitCode ?? 0);
+        if (!matched)
+          return yield* fail(
+            "fixture-preparation",
+            "Fixture preparation failed: " +
+              args.join(" ") +
+              " (" +
+              observed.exitCode +
+              "). See retained process output.",
           );
-        const save = (complete: boolean, error?: string) => {
-          const assessedScenarios = comparedSelection ?? scenarioIds;
-          const assessment = assess();
-          writeJson(path.join(output, "report.json"), {
-            ...provenance,
-            complete,
-            invocationCounts: {
-              discovery,
-              preparation,
-              scheduledPreflight: assessedScenarios.length * 4,
-              scheduledInitialTiming: assessedScenarios.length * 24,
-              actualTiming: samples.length,
-            },
-            updatedAt: new Date().toISOString(),
-            artifactBytes,
-            coverage,
-            scenarios: scenarioIds,
-            scenarioMetadata,
-            fixtureChecks,
-            samples,
-            tracePreflight: {
-              expectedTraces: assessedScenarios.length * 2,
-              inspectedTraces: fixtureChecks.filter((check) => check.trace !== undefined).length,
-              rawRetrievedBytes: fixtureChecks.reduce(
-                (total, check) => total + (check.trace?.retrievalBytes ?? 0),
-                0,
-              ),
-              maximumRetrievedTraceBytes: Math.max(
-                0,
-                ...fixtureChecks.map((check) => check.trace?.retrievalBytes ?? 0),
-              ),
-              interpretation:
-                "Exact receiver inspection occurs only in preflight. Timing keeps active export and producer receipts but does not individually inspect delivery. Receiver growth and ingestion health require independent observations.",
-            },
-            assessment,
-            ...(physicalWorkReport === undefined ? {} : { physicalWork: physicalWorkReport }),
-            ...(comparedSelection === undefined
-              ? {}
-              : { productComparison: productTimingComparison(assessment, samples) }),
-            ...(error === undefined ? {} : { error }),
-          });
+        if (!inTimingBlock) {
+          const sizes = compressObservationArtifacts(artifacts);
+          artifactBytes.raw += sizes.rawBytes;
+          artifactBytes.compressed += sizes.compressedBytes;
+        }
+        return observed;
+      });
+      const campaign = Effect.gen(function* () {
+        const inventoryFixture = {
+          workspace: path.join(root, "inventory/workspace"),
+          home: path.join(root, "inventory/home"),
         };
-        save(false);
-        const prepare: PrepareInvocation = Effect.fnUntraced(function* (fixture, args, options) {
-          const artifacts = path.join(output, "preparation", String(preparation++));
-          const observed = yield* runObservedProcess({
-            executable: baseline.binaryPath,
-            args: cliArgs(args, options?.json !== false),
-            cwd: fixture.workspace,
-            environment: childEnvironment(fixture, options?.environment),
-            artifacts,
-          });
-          const matched =
-            options?.expectedExitCode === "nonzero"
-              ? observed.exitCode !== 0
-              : observed.exitCode === (options?.expectedExitCode ?? 0);
-          if (!matched)
-            return yield* fail(
-              "fixture-preparation",
-              "Fixture preparation failed: " +
-                args.join(" ") +
-                " (" +
-                observed.exitCode +
-                "). See retained process output.",
-            );
-          if (!inTimingBlock) {
+        fs.mkdirSync(inventoryFixture.workspace, { recursive: true });
+        fs.mkdirSync(inventoryFixture.home, { recursive: true });
+        const commands = yield* discoverObservabilityRoutes(
+          Effect.fnUntraced(function* (route) {
+            discovery++;
+            const artifacts = path.join(output, "inventory", route.replaceAll(" ", "-") || "root");
+            const result = yield* runObservedProcess({
+              executable: candidate.binaryPath,
+              args: cliArgs([...(route === "" ? [] : route.split(" ")), "--help"]),
+              cwd: inventoryFixture.workspace,
+              environment: childEnvironment(inventoryFixture),
+              artifacts,
+            });
+            if (result.exitCode !== 0)
+              return yield* fail("command-inventory", "Candidate public help failed for " + route);
             const sizes = compressObservationArtifacts(artifacts);
             artifactBytes.raw += sizes.rawBytes;
             artifactBytes.compressed += sizes.compressedBytes;
-          }
-          return observed;
-        });
-        const campaign = Effect.gen(function* () {
-          const inventoryFixture = {
-            workspace: path.join(root, "inventory/workspace"),
-            home: path.join(root, "inventory/home"),
-          };
-          fs.mkdirSync(inventoryFixture.workspace, { recursive: true });
-          fs.mkdirSync(inventoryFixture.home, { recursive: true });
-          const commands = yield* discoverObservabilityRoutes(
-            Effect.fnUntraced(function* (route) {
-              discovery++;
-              const artifacts = path.join(
-                output,
-                "inventory",
-                route.replaceAll(" ", "-") || "root",
-              );
-              const result = yield* runObservedProcess({
-                executable: candidate.binaryPath,
-                args: cliArgs([...(route === "" ? [] : route.split(" ")), "--help"]),
-                cwd: inventoryFixture.workspace,
-                environment: childEnvironment(inventoryFixture),
-                artifacts,
-              });
-              if (result.exitCode !== 0)
-                return yield* fail(
-                  "command-inventory",
-                  "Candidate public help failed for " + route,
-                );
-              const sizes = compressObservationArtifacts(artifacts);
-              artifactBytes.raw += sizes.rawBytes;
-              artifactBytes.compressed += sizes.compressedBytes;
-              return result.stdout;
-            }),
-          );
-          writeJson(path.join(output, "commands.json"), commands);
-          const fixtures = yield* prepareObservabilityFixtures(
-            path.join(root, "templates"),
-            prepare,
-            {
-              proxyApi: process.env["AXM_REGISTRY_NETWORK_API"] ?? "http://127.0.0.1:8474",
-              proxyPort: Number(process.env["AXM_OBSERVABILITY_PROXY_PORT"] ?? 18089),
-            },
-          );
-          const scenarios = yield* prepareObservabilityModeFixtures({
-            root: path.join(root, "modes"),
-            scenarios: fixtures.scenarios,
-            commands,
-            invoke: prepare,
-          });
-          coverage = makeObservabilityCoverage(scenarios, commands);
-          scenarioIds = scenarios.map((scenario) => scenario.id);
-          if (new Set(scenarioIds).size !== scenarioIds.length)
-            return yield* fail("scenario-identity", "Scenario IDs must be unique.");
-          for (const scenario of scenarios)
-            if ((scenario.expectedExitCode ?? 0) !== 0 && scenario.verify === undefined)
-              return yield* fail(
-                "failure-oracle",
-                "A nonzero scenario requires an independent semantic/state verifier: " +
-                  scenario.id,
-              );
-          scenarioMetadata = scenarios.map((scenario) => ({
-            id: scenario.id,
-            command: scenario.command,
-            args: scenario.args,
-            condition: scenario.condition,
-            expectedExitCode: scenario.expectedExitCode ?? 0,
-            detailSelection: { kinds: ["io"], phase: scenario.detailPhase ?? null },
-            detailSelectionReason: scenario.args.includes("--preview")
-              ? "Preview does not acquire artifacts; retain unscoped I/O detail."
-              : scenario.detailPhase === "acquisition"
-                ? "Registry sync restoration observes acquisition I/O at every declared size/cache condition."
-                : "Unscoped I/O detail.",
-          }));
-          writeJson(path.join(output, "scenarios.json"), scenarioMetadata);
-          save(false);
-          const filter = process.env["AXM_OBSERVABILITY_SCENARIO_FILTER"];
-          if (runMode === "measure" && filter !== undefined)
-            return yield* fail(
-              "partial-campaign",
-              "A measured campaign cannot exclude scenarios; use fixtures mode for a focused diagnostic.",
-            );
-          if (runMode === "measure" && coverage.some((entry) => entry.status !== "implemented"))
-            return yield* fail(
-              "coverage",
-              "Successful fixtures are still missing; inspect report.json coverage before collection.",
-            );
-          const selectors = filter
-            ?.split(",")
-            .map((value) => value.trim())
-            .filter((value) => value.length > 0);
-          const selected =
-            comparedSelection !== undefined
-              ? yield* selectObservabilityScenarios(scenarios, comparedSelection)
-              : selectors === undefined
-                ? scenarios
-                : scenarios.filter((scenario) =>
-                    selectors.some((selector) => scenario.id.includes(selector)),
-                  );
-          if (selected.length === 0)
-            return yield* fail("scenario-selection", "The fixture selection is empty.");
-          const seqEnvironment = {
-            ...process.env,
-            SEQCLI_CONNECTION_SERVERURL:
-              process.env["SEQCLI_CONNECTION_SERVERURL"] ?? "http://127.0.0.1:5341",
-          };
+            return result.stdout;
+          }),
+        );
+        writeJson(path.join(output, "commands.json"), commands);
+        const fixtures = yield* prepareObservabilityFixtures(
+          path.join(root, "templates"),
+          prepare,
           {
-            const version = yield* runObservedProcess({
-              executable: "mise",
-              args: ["exec", "--", "seqcli", "version"],
-              cwd: repoRoot,
-              environment: seqEnvironment,
-              artifacts: path.join(output, "seq-version"),
-              measureRss: false,
-              timeoutMillis: 15_000,
-            });
-            const pinned = /"github:datalust\/seqcli"\s*=\s*"([0-9.]+)"/.exec(
-              fs.readFileSync(path.join(repoRoot, "mise.toml"), "utf8"),
-            )?.[1];
+            proxyApi: process.env["AXM_REGISTRY_NETWORK_API"] ?? "http://127.0.0.1:8474",
+            proxyPort: Number(process.env["AXM_OBSERVABILITY_PROXY_PORT"] ?? 18089),
+          },
+        );
+        const scenarios = yield* prepareObservabilityModeFixtures({
+          root: path.join(root, "modes"),
+          scenarios: fixtures.scenarios,
+          commands,
+          invoke: prepare,
+        });
+        coverage = makeObservabilityCoverage(scenarios, commands);
+        scenarioIds = scenarios.map((scenario) => scenario.id);
+        if (new Set(scenarioIds).size !== scenarioIds.length)
+          return yield* fail("scenario-identity", "Scenario IDs must be unique.");
+        for (const scenario of scenarios)
+          if ((scenario.expectedExitCode ?? 0) !== 0 && scenario.verify === undefined)
+            return yield* fail(
+              "failure-oracle",
+              "A nonzero scenario requires an independent semantic/state verifier: " + scenario.id,
+            );
+        scenarioMetadata = scenarios.map((scenario) => ({
+          id: scenario.id,
+          command: scenario.command,
+          args: scenario.args,
+          condition: scenario.condition,
+          expectedExitCode: scenario.expectedExitCode ?? 0,
+          detailSelection: { kinds: ["io"], phase: scenario.detailPhase ?? null },
+          detailSelectionReason: scenario.args.includes("--preview")
+            ? "Preview does not acquire artifacts; retain unscoped I/O detail."
+            : scenario.detailPhase === "acquisition"
+              ? "Registry sync restoration observes acquisition I/O at every declared size/cache condition."
+              : "Unscoped I/O detail.",
+        }));
+        writeJson(path.join(output, "scenarios.json"), scenarioMetadata);
+        save(false);
+        const filter = process.env["AXM_OBSERVABILITY_SCENARIO_FILTER"];
+        if (runMode === "measure" && filter !== undefined)
+          return yield* fail(
+            "partial-campaign",
+            "A measured campaign cannot exclude scenarios; use fixtures mode for a focused diagnostic.",
+          );
+        if (runMode === "measure" && coverage.some((entry) => entry.status !== "implemented"))
+          return yield* fail(
+            "coverage",
+            "Successful fixtures are still missing; inspect report.json coverage before collection.",
+          );
+        const selectors = filter
+          ?.split(",")
+          .map((value) => value.trim())
+          .filter((value) => value.length > 0);
+        const selected =
+          comparedSelection !== undefined
+            ? yield* selectObservabilityScenarios(scenarios, comparedSelection)
+            : selectors === undefined
+              ? scenarios
+              : scenarios.filter((scenario) =>
+                  selectors.some((selector) => scenario.id.includes(selector)),
+                );
+        if (selected.length === 0)
+          return yield* fail("scenario-selection", "The fixture selection is empty.");
+        const seqEnvironment = {
+          ...process.env,
+          SEQCLI_CONNECTION_SERVERURL:
+            process.env["SEQCLI_CONNECTION_SERVERURL"] ?? "http://127.0.0.1:5341",
+        };
+        {
+          const version = yield* runObservedProcess({
+            executable: "mise",
+            args: ["exec", "--", "seqcli", "version"],
+            cwd: repoRoot,
+            environment: seqEnvironment,
+            artifacts: path.join(output, "seq-version"),
+            measureRss: false,
+            timeoutMillis: 15_000,
+          });
+          const pinned = /"github:datalust\/seqcli"\s*=\s*"([0-9.]+)"/.exec(
+            fs.readFileSync(path.join(repoRoot, "mise.toml"), "utf8"),
+          )?.[1];
+          if (
+            version.exitCode !== 0 ||
+            pinned === undefined ||
+            version.stdout.trim().split("+")[0] !== pinned
+          )
+            return yield* fail(
+              "seq-version",
+              "The query client does not match the repository's Seq pin.",
+            );
+        }
+        const sampleId = (
+          scenario: ObservabilityScenario,
+          phase: "preflight" | "timing",
+          mode: TraceMode,
+          subject: "baseline" | "candidate",
+          iteration: number,
+          warmup: boolean,
+        ) =>
+          [
+            phase,
+            scenario.id,
+            mode,
+            subject,
+            phase === "preflight" ? "validation" : warmup ? "warmup" : "measured",
+            iteration,
+          ].join("/");
+        const execute = Effect.fnUntraced(function* (
+          scenario: ObservabilityScenario,
+          phase: "preflight" | "timing",
+          binary: BinaryManifest,
+          mode: TraceMode,
+          subject: "baseline" | "candidate",
+          iteration: number,
+          warmup: boolean,
+        ) {
+          const id = sampleId(scenario, phase, mode, subject, iteration, warmup);
+          const artifacts = path.join(output, "samples", id);
+          fs.mkdirSync(artifacts, { recursive: true });
+          const sampleRoot = path.join(root, "sample");
+          fs.rmSync(sampleRoot, { recursive: true, force: true });
+          const fixture = copyTemplate(scenario.template, sampleRoot);
+          const auditPreparation =
+            phase === "preflight" && scenario.verifyPreparedReceipts === true;
+          const preparationArtifacts = path.join(artifacts, "preparation");
+          const preparationBefore = auditPreparation
+            ? yield* captureContainerReceiptEvidence({
+                fixture,
+                artifacts: preparationArtifacts,
+                phase,
+                stage: "before",
+              })
+            : undefined;
+          const preparationStarted = yield* Clock.currentTimeMillis;
+          if (scenario.prepare !== undefined) yield* scenario.prepare(fixture, prepare);
+          const preparationEnded = yield* Clock.currentTimeMillis;
+          const preparationVerification = auditPreparation
+            ? yield* verifyContainerReceiptEvidence(scenario.template, {
+                before: preparationBefore,
+                after: yield* captureContainerReceiptEvidence({
+                  fixture,
+                  artifacts: preparationArtifacts,
+                  phase,
+                  stage: "after",
+                }),
+              })({
+                fixture,
+                artifacts: preparationArtifacts,
+                phase,
+                stdout: "",
+                stderr: "",
+                startedAtMillis: preparationStarted,
+                endedAtMillis: preparationEnded,
+              })
+            : undefined;
+          if (preparationVerification !== undefined)
+            writeJson(
+              path.join(preparationArtifacts, "semantic-verification.json"),
+              preparationVerification,
+            );
+          if (scenario.external !== undefined) yield* scenario.external.reset;
+          const receiptBefore = yield* captureContainerReceiptEvidence({
+            fixture,
+            artifacts,
+            phase,
+            stage: "before",
+          });
+          const roots = [
+            fixture.workspace,
+            fixture.home,
+            scenario.template.workspace,
+            scenario.template.home,
+          ];
+          const before =
+            phase !== "preflight"
+              ? undefined
+              : {
+                  workspace: snapshotTree(fixture.workspace, roots),
+                  home: snapshotTree(fixture.home, roots),
+                  external: scenario.external?.snapshot(),
+                };
+          const beforeExternalComparison =
+            before === undefined
+              ? undefined
+              : (scenario.external?.comparison?.() ?? before.external);
+          const protectedExternalBefore =
+            before === undefined
+              ? undefined
+              : (scenario.external?.protectedState?.() ?? before.external);
+          if (before !== undefined) writeJson(path.join(artifacts, "before.json"), before);
+          let comparedBeforeWorkspace = before?.workspace;
+          let comparedBeforeHome = before?.home;
+          for (const projection of preparationVerification?.fileComparisons ?? []) {
+            const entries =
+              projection.container === "workspace" ? comparedBeforeWorkspace : comparedBeforeHome;
             if (
-              version.exitCode !== 0 ||
-              pinned === undefined ||
-              version.stdout.trim().split("+")[0] !== pinned
+              entries === undefined ||
+              !entries.some((entry) => entry.path === projection.path && entry.kind === "file")
             )
               return yield* fail(
-                "seq-version",
-                "The query client does not match the repository's Seq pin.",
+                "comparison-projection",
+                "A preparation comparison names an absent product file.",
+              );
+            const projected = applyFileComparison(entries, projection);
+            if (projection.container === "workspace") comparedBeforeWorkspace = projected;
+            else comparedBeforeHome = projected;
+          }
+          scenario.registry?.reset(true);
+          const traceEnabled = subject === "candidate" && mode !== "disabled";
+          const detailSelection: TraceReceipt["detailSelection"] =
+            mode === "detail"
+              ? { kinds: ["io"], phase: scenario.detailPhase ?? null }
+              : { kinds: [], phase: null };
+          const receiptPath = path.join(artifacts, "receipt.json");
+          if (phase === "preflight")
+            writeJson(path.join(artifacts, "host-before.json"), hostResourceSnapshot(artifacts));
+          const physicalRecording =
+            strace !== undefined && phase === "preflight" && mode === "disabled"
+              ? path.join(artifacts, "physical-work.strace")
+              : undefined;
+          const startedAtMillis = yield* Clock.currentTimeMillis;
+          const result = yield* runObservedProcess({
+            executable: binary.binaryPath,
+            args: cliArgs(scenario.args, scenario.json !== false),
+            cwd: fixture.workspace,
+            environment: childEnvironment(fixture, {
+              ...scenario.environment,
+              ...(traceEnabled
+                ? {
+                    AXM_TRACE: "1",
+                    AXM_TRACE_DETAIL: detailSelection.kinds.join(","),
+                    AXM_TRACE_DETAIL_PHASE: detailSelection.phase ?? "",
+                    AXM_TRACE_RECEIPT: receiptPath,
+                    ...(process.env["AXM_TRACE_ENDPOINT"] === undefined
+                      ? {}
+                      : { AXM_TRACE_ENDPOINT: process.env["AXM_TRACE_ENDPOINT"] }),
+                    ...(process.env["AXM_TRACE_API_KEY"] === undefined
+                      ? {}
+                      : { AXM_TRACE_API_KEY: process.env["AXM_TRACE_API_KEY"] }),
+                  }
+                : { AXM_TRACE: "off" }),
+            }),
+            artifacts,
+            ...(physicalRecording === undefined || strace === undefined
+              ? {}
+              : {
+                  prefix: straceCommandPrefix(strace.executable, physicalRecording),
+                  // Recording every filesystem call multiplies their cost; the largest
+                  // restoration needs several times the ordinary process deadline.
+                  timeoutMillis: recordedProcessDeadlineMillis,
+                }),
+          });
+          const endedAtMillis = yield* Clock.currentTimeMillis;
+          if (physicalRecording !== undefined) {
+            const accountHome = os.userInfo().homedir;
+            const physicalRoots = [
+              { token: "<ws>", directory: fixture.workspace },
+              { token: "<home>", directory: fixture.home },
+              { token: "<fixture>", directory: root },
+              { token: "<account-home>", directory: accountHome },
+              { token: "<tmp>", directory: os.tmpdir() },
+            ].flatMap((entry) => {
+              const real = fs.realpathSync(entry.directory);
+              return real === entry.directory ? [entry] : [entry, { ...entry, directory: real }];
+            });
+            const captured = yield* readPhysicalWorkRecording(physicalRecording, {
+              workingDirectory: fixture.workspace,
+              roots: physicalRoots,
+            });
+            writeJson(path.join(artifacts, "physical-work.json"), {
+              schemaVersion: 1,
+              sample: id,
+              subject,
+              binarySha256: binary.binarySha256,
+              recording: {
+                path: path.basename(physicalRecording) + ".gz",
+                sha256: captured.recording.sha256,
+                bytes: captured.recording.bytes,
+                retention: "Lossless gzip; compression.json verifies the exact raw bytes.",
+              },
+              reductionSha256: captured.reductionSha256,
+              projection: {
+                workingDirectory: "<ws>",
+                roots: ["<ws>", "<home>", "<fixture>", "<account-home>", "<tmp>"],
+                tokens: ["<proc-fd>", "/proc/<pid>", "<uuid>", ".tmp.<atomic>", "<random>"],
+              },
+              accounting: captured.reduction.accounting,
+              syscalls: captured.reduction.syscalls,
+              paths: captured.reduction.paths,
+            });
+            physicalWorkSamples.set(id, {
+              sample: path.relative(output, artifacts),
+              reductionSha256: captured.reductionSha256,
+              reduction: captured.reduction,
+            });
+          }
+          const receiptAfter = yield* captureContainerReceiptEvidence({
+            fixture,
+            artifacts,
+            phase,
+            stage: "after",
+          });
+          if (phase === "preflight")
+            writeJson(path.join(artifacts, "host-after.json"), hostResourceSnapshot(artifacts));
+          const after =
+            phase !== "preflight"
+              ? undefined
+              : {
+                  workspace: snapshotTree(fixture.workspace, roots),
+                  home: snapshotTree(fixture.home, roots),
+                  external: scenario.external?.snapshot(),
+                };
+          const afterExternalComparison =
+            after === undefined ? undefined : (scenario.external?.comparison?.() ?? after.external);
+          if (after !== undefined) writeJson(path.join(artifacts, "after.json"), after);
+          if (phase === "preflight" && scenario.external?.comparison !== undefined)
+            writeJson(path.join(artifacts, "external-comparison.json"), {
+              description: scenario.external.comparisonDescription,
+              before: beforeExternalComparison,
+              after: afterExternalComparison,
+            });
+          if (scenario.preserveState && before !== undefined && after !== undefined) {
+            // AXM may populate its archive cache during assessment. The complete raw home inventory is retained.
+            const protectedHome = (entries: typeof before.home) =>
+              entries.filter(
+                (entry) =>
+                  entry.path !== ".cache/axm" &&
+                  !entry.path.startsWith(".cache/axm/") &&
+                  !(entry.path === ".cache" && entry.kind === "directory"),
+              );
+            const protectedExternalAfter = scenario.external?.protectedState?.() ?? after.external;
+            if (
+              snapshotDigest(before.workspace) !== snapshotDigest(after.workspace) ||
+              snapshotDigest(protectedHome(before.home)) !==
+                snapshotDigest(protectedHome(after.home)) ||
+              JSON.stringify(normalizeObservation(protectedExternalBefore, roots)) !==
+                JSON.stringify(normalizeObservation(protectedExternalAfter, roots))
+            )
+              return yield* fail(
+                "preview-mutation",
+                "Preview changed protected product state: " + scenario.id,
               );
           }
-          const sampleId = (
-            scenario: ObservabilityScenario,
-            phase: "preflight" | "timing",
-            mode: TraceMode,
-            subject: "baseline" | "candidate",
-            iteration: number,
-            warmup: boolean,
-          ) =>
-            [
-              phase,
-              scenario.id,
-              mode,
-              subject,
-              phase === "preflight" ? "validation" : warmup ? "warmup" : "measured",
-              iteration,
-            ].join("/");
-          const execute = Effect.fnUntraced(function* (
-            scenario: ObservabilityScenario,
-            phase: "preflight" | "timing",
-            binary: BinaryManifest,
-            mode: TraceMode,
-            subject: "baseline" | "candidate",
-            iteration: number,
-            warmup: boolean,
-          ) {
-            const id = sampleId(scenario, phase, mode, subject, iteration, warmup);
-            const artifacts = path.join(output, "samples", id);
-            fs.mkdirSync(artifacts, { recursive: true });
-            const sampleRoot = path.join(root, "sample");
-            fs.rmSync(sampleRoot, { recursive: true, force: true });
-            const fixture = copyTemplate(scenario.template, sampleRoot);
-            const auditPreparation =
-              phase === "preflight" && scenario.verifyPreparedReceipts === true;
-            const preparationArtifacts = path.join(artifacts, "preparation");
-            const preparationBefore = auditPreparation
-              ? yield* captureContainerReceiptEvidence({
-                  fixture,
-                  artifacts: preparationArtifacts,
-                  phase,
-                  stage: "before",
-                })
-              : undefined;
-            const preparationStarted = Date.now();
-            if (scenario.prepare !== undefined) yield* scenario.prepare(fixture, prepare);
-            const preparationEnded = Date.now();
-            const preparationVerification = auditPreparation
+          const requests = normalizedRequestRecords(scenario);
+          const independentWork = scenario.workExpectations?.() ?? [];
+          writeJson(path.join(artifacts, "oracle.json"), {
+            requests,
+            timeline: scenario.requests?.() ?? scenario.registry?.timeline() ?? [],
+            metrics: scenario.registry?.metrics() ?? null,
+            workExpectations: independentWork,
+            observation:
+              phase === "preflight"
+                ? "Independent server/process records, operation assertions and full before/after state; internal filesystem read counts use separate port evidence."
+                : "Timing phase: essential process/output/request and operation assertions only; full state and receiver delivery were inspected in preflight.",
+          });
+          if (result.exitCode !== (scenario.expectedExitCode ?? 0))
+            return yield* fail(
+              "scenario-failed",
+              "Scenario exit differs from its declared outcome: " +
+                id +
+                " (" +
+                result.exitCode +
+                "). Raw output is retained.",
+            );
+          const receiptVerification =
+            phase === "preflight"
               ? yield* verifyContainerReceiptEvidence(scenario.template, {
-                  before: preparationBefore,
-                  after: yield* captureContainerReceiptEvidence({
-                    fixture,
-                    artifacts: preparationArtifacts,
-                    phase,
-                    stage: "after",
-                  }),
+                  before: receiptBefore,
+                  after: receiptAfter,
+                  preparedIdentities: preparationVerification?.verifiedIdentities,
                 })({
                   fixture,
-                  artifacts: preparationArtifacts,
                   phase,
-                  stdout: "",
-                  stderr: "",
-                  startedAtMillis: preparationStarted,
-                  endedAtMillis: preparationEnded,
+                  artifacts,
+                  stdout: result.stdout,
+                  stderr: result.stderr,
+                  startedAtMillis,
+                  endedAtMillis,
                 })
               : undefined;
-            if (preparationVerification !== undefined)
-              writeJson(
-                path.join(preparationArtifacts, "semantic-verification.json"),
-                preparationVerification,
+          const operationVerification =
+            scenario.verify === undefined
+              ? undefined
+              : yield* scenario.verify({
+                  fixture,
+                  phase,
+                  artifacts,
+                  stdout: result.stdout,
+                  stderr: result.stderr,
+                  startedAtMillis,
+                  endedAtMillis,
+                });
+          const verification =
+            receiptVerification === undefined
+              ? operationVerification
+              : {
+                  ...operationVerification,
+                  assertions: [
+                    ...receiptVerification.assertions,
+                    ...(operationVerification?.assertions ?? [
+                      "Declared process outcome and raw output/request evidence retained for comparison.",
+                    ]),
+                  ],
+                  fileComparisons: [
+                    ...(receiptVerification.fileComparisons ?? []),
+                    ...(operationVerification?.fileComparisons ?? []),
+                  ],
+                };
+          const comparisonTargets =
+            verification?.fileComparisons?.map((entry) => entry.container + "/" + entry.path) ?? [];
+          if (new Set(comparisonTargets).size !== comparisonTargets.length)
+            return yield* fail(
+              "comparison-projection",
+              "Receipt and operation verifiers cannot project the same product file twice.",
+            );
+          writeJson(
+            path.join(artifacts, "semantic-verification.json"),
+            verification ?? {
+              assertions: [
+                "Declared process outcome and raw output/request evidence retained for comparison.",
+              ],
+            },
+          );
+          for (const retained of verification?.retainedArtifacts ?? []) {
+            if (!/^[a-z0-9-]+$/.test(retained.name))
+              return yield* fail(
+                "retained-artifact",
+                "A fixture artifact must use a bounded local name.",
               );
-            if (scenario.external !== undefined) yield* scenario.external.reset;
-            const receiptBefore = yield* captureContainerReceiptEvidence({
-              fixture,
-              artifacts,
-              phase,
-              stage: "before",
+            const destination = path.join(artifacts, "retained", retained.name);
+            fs.mkdirSync(path.dirname(destination), { recursive: true });
+            fs.cpSync(retained.source, destination, {
+              recursive: true,
+              verbatimSymlinks: true,
+              preserveTimestamps: true,
             });
-            const roots = [
-              fixture.workspace,
-              fixture.home,
-              scenario.template.workspace,
-              scenario.template.home,
-            ];
-            const before =
-              phase !== "preflight"
-                ? undefined
-                : {
-                    workspace: snapshotTree(fixture.workspace, roots),
-                    home: snapshotTree(fixture.home, roots),
-                    external: scenario.external?.snapshot(),
-                  };
-            const beforeExternalComparison =
-              before === undefined
-                ? undefined
-                : (scenario.external?.comparison?.() ?? before.external);
-            const protectedExternalBefore =
-              before === undefined
-                ? undefined
-                : (scenario.external?.protectedState?.() ?? before.external);
-            if (before !== undefined) writeJson(path.join(artifacts, "before.json"), before);
-            let comparedBeforeWorkspace = before?.workspace;
-            let comparedBeforeHome = before?.home;
-            for (const projection of preparationVerification?.fileComparisons ?? []) {
+          }
+          let comparedWorkspace = after?.workspace;
+          let comparedHome = after?.home;
+          if (phase === "preflight")
+            for (const projection of verification?.fileComparisons ?? []) {
               const entries =
-                projection.container === "workspace" ? comparedBeforeWorkspace : comparedBeforeHome;
+                projection.container === "workspace" ? comparedWorkspace : comparedHome;
               if (
                 entries === undefined ||
                 !entries.some((entry) => entry.path === projection.path && entry.kind === "file")
               )
                 return yield* fail(
                   "comparison-projection",
-                  "A preparation comparison names an absent product file.",
+                  "A fixture comparison projection names an absent product file.",
                 );
               const projected = applyFileComparison(entries, projection);
-              if (projection.container === "workspace") comparedBeforeWorkspace = projected;
-              else comparedBeforeHome = projected;
-            }
-            scenario.registry?.reset(true);
-            const traceEnabled = subject === "candidate" && mode !== "disabled";
-            const detailSelection: TraceReceipt["detailSelection"] =
-              mode === "detail"
-                ? { kinds: ["io"], phase: scenario.detailPhase ?? null }
-                : { kinds: [], phase: null };
-            const receiptPath = path.join(artifacts, "receipt.json");
-            if (phase === "preflight")
-              writeJson(path.join(artifacts, "host-before.json"), hostResourceSnapshot(artifacts));
-            const physicalRecording =
-              strace !== undefined && phase === "preflight" && mode === "disabled"
-                ? path.join(artifacts, "physical-work.strace")
-                : undefined;
-            const startedAtMillis = Date.now();
-            const result = yield* runObservedProcess({
-              executable: binary.binaryPath,
-              args: cliArgs(scenario.args, scenario.json !== false),
-              cwd: fixture.workspace,
-              environment: childEnvironment(fixture, {
-                ...scenario.environment,
-                ...(traceEnabled
-                  ? {
-                      AXM_TRACE: "1",
-                      AXM_TRACE_DETAIL: detailSelection.kinds.join(","),
-                      AXM_TRACE_DETAIL_PHASE: detailSelection.phase ?? "",
-                      AXM_TRACE_RECEIPT: receiptPath,
-                      ...(process.env["AXM_TRACE_ENDPOINT"] === undefined
-                        ? {}
-                        : { AXM_TRACE_ENDPOINT: process.env["AXM_TRACE_ENDPOINT"] }),
-                      ...(process.env["AXM_TRACE_API_KEY"] === undefined
-                        ? {}
-                        : { AXM_TRACE_API_KEY: process.env["AXM_TRACE_API_KEY"] }),
-                    }
-                  : { AXM_TRACE: "off" }),
-              }),
-              artifacts,
-              ...(physicalRecording === undefined || strace === undefined
-                ? {}
-                : {
-                    prefix: straceCommandPrefix(strace.executable, physicalRecording),
-                    // Recording every filesystem call multiplies their cost; the largest
-                    // restoration needs several times the ordinary process deadline.
-                    timeoutMillis: recordedProcessDeadlineMillis,
-                  }),
-            });
-            const endedAtMillis = Date.now();
-            if (physicalRecording !== undefined) {
-              const accountHome = os.userInfo().homedir;
-              const physicalRoots = [
-                { token: "<ws>", directory: fixture.workspace },
-                { token: "<home>", directory: fixture.home },
-                { token: "<fixture>", directory: root },
-                { token: "<account-home>", directory: accountHome },
-                { token: "<tmp>", directory: os.tmpdir() },
-              ].flatMap((entry) => {
-                const real = fs.realpathSync(entry.directory);
-                return real === entry.directory ? [entry] : [entry, { ...entry, directory: real }];
-              });
-              const captured = yield* readPhysicalWorkRecording(physicalRecording, {
-                workingDirectory: fixture.workspace,
-                roots: physicalRoots,
-              });
-              writeJson(path.join(artifacts, "physical-work.json"), {
-                schemaVersion: 1,
-                sample: id,
-                subject,
-                binarySha256: binary.binarySha256,
-                recording: {
-                  path: path.basename(physicalRecording) + ".gz",
-                  sha256: captured.recording.sha256,
-                  bytes: captured.recording.bytes,
-                  retention: "Lossless gzip; compression.json verifies the exact raw bytes.",
-                },
-                reductionSha256: captured.reductionSha256,
-                projection: {
-                  workingDirectory: "<ws>",
-                  roots: ["<ws>", "<home>", "<fixture>", "<account-home>", "<tmp>"],
-                  tokens: ["<proc-fd>", "/proc/<pid>", "<uuid>", ".tmp.<atomic>", "<random>"],
-                },
-                accounting: captured.reduction.accounting,
-                syscalls: captured.reduction.syscalls,
-                paths: captured.reduction.paths,
-              });
-              physicalWorkSamples.set(id, {
-                sample: path.relative(output, artifacts),
-                reductionSha256: captured.reductionSha256,
-                reduction: captured.reduction,
-              });
-            }
-            const receiptAfter = yield* captureContainerReceiptEvidence({
-              fixture,
-              artifacts,
-              phase,
-              stage: "after",
-            });
-            if (phase === "preflight")
-              writeJson(path.join(artifacts, "host-after.json"), hostResourceSnapshot(artifacts));
-            const after =
-              phase !== "preflight"
-                ? undefined
-                : {
-                    workspace: snapshotTree(fixture.workspace, roots),
-                    home: snapshotTree(fixture.home, roots),
-                    external: scenario.external?.snapshot(),
-                  };
-            const afterExternalComparison =
-              after === undefined
-                ? undefined
-                : (scenario.external?.comparison?.() ?? after.external);
-            if (after !== undefined) writeJson(path.join(artifacts, "after.json"), after);
-            if (phase === "preflight" && scenario.external?.comparison !== undefined)
-              writeJson(path.join(artifacts, "external-comparison.json"), {
-                description: scenario.external.comparisonDescription,
-                before: beforeExternalComparison,
-                after: afterExternalComparison,
-              });
-            if (scenario.preserveState && before !== undefined && after !== undefined) {
-              // AXM may populate its archive cache during assessment. The complete raw home inventory is retained.
-              const protectedHome = (entries: typeof before.home) =>
-                entries.filter(
-                  (entry) =>
-                    entry.path !== ".cache/axm" &&
-                    !entry.path.startsWith(".cache/axm/") &&
-                    !(entry.path === ".cache" && entry.kind === "directory"),
-                );
-              const protectedExternalAfter =
-                scenario.external?.protectedState?.() ?? after.external;
-              if (
-                snapshotDigest(before.workspace) !== snapshotDigest(after.workspace) ||
-                snapshotDigest(protectedHome(before.home)) !==
-                  snapshotDigest(protectedHome(after.home)) ||
-                JSON.stringify(normalizeObservation(protectedExternalBefore, roots)) !==
-                  JSON.stringify(normalizeObservation(protectedExternalAfter, roots))
-              )
-                return yield* fail(
-                  "preview-mutation",
-                  "Preview changed protected product state: " + scenario.id,
-                );
-            }
-            const requests = normalizedRequestRecords(scenario);
-            const independentWork = scenario.workExpectations?.() ?? [];
-            writeJson(path.join(artifacts, "oracle.json"), {
-              requests,
-              timeline: scenario.requests?.() ?? scenario.registry?.timeline() ?? [],
-              metrics: scenario.registry?.metrics() ?? null,
-              workExpectations: independentWork,
-              observation:
-                phase === "preflight"
-                  ? "Independent server/process records, operation assertions and full before/after state; internal filesystem read counts use separate port evidence."
-                  : "Timing phase: essential process/output/request and operation assertions only; full state and receiver delivery were inspected in preflight.",
-            });
-            if (result.exitCode !== (scenario.expectedExitCode ?? 0))
-              return yield* fail(
-                "scenario-failed",
-                "Scenario exit differs from its declared outcome: " +
-                  id +
-                  " (" +
-                  result.exitCode +
-                  "). Raw output is retained.",
+              const rawProjectionPath = path.join(
+                artifacts,
+                "raw-projections",
+                projection.container,
+                projection.path,
               );
-            const receiptVerification =
-              phase === "preflight"
-                ? yield* verifyContainerReceiptEvidence(scenario.template, {
-                    before: receiptBefore,
-                    after: receiptAfter,
-                    preparedIdentities: preparationVerification?.verifiedIdentities,
-                  })({
-                    fixture,
-                    phase,
-                    artifacts,
-                    stdout: result.stdout,
-                    stderr: result.stderr,
-                    startedAtMillis,
-                    endedAtMillis,
-                  })
-                : undefined;
-            const operationVerification =
-              scenario.verify === undefined
-                ? undefined
-                : yield* scenario.verify({
-                    fixture,
-                    phase,
-                    artifacts,
-                    stdout: result.stdout,
-                    stderr: result.stderr,
-                    startedAtMillis,
-                    endedAtMillis,
-                  });
-            const verification =
-              receiptVerification === undefined
-                ? operationVerification
-                : {
-                    ...operationVerification,
-                    assertions: [
-                      ...receiptVerification.assertions,
-                      ...(operationVerification?.assertions ?? [
-                        "Declared process outcome and raw output/request evidence retained for comparison.",
-                      ]),
-                    ],
-                    fileComparisons: [
-                      ...(receiptVerification.fileComparisons ?? []),
-                      ...(operationVerification?.fileComparisons ?? []),
-                    ],
-                  };
-            const comparisonTargets =
-              verification?.fileComparisons?.map((entry) => entry.container + "/" + entry.path) ??
-              [];
-            if (new Set(comparisonTargets).size !== comparisonTargets.length)
-              return yield* fail(
-                "comparison-projection",
-                "Receipt and operation verifiers cannot project the same product file twice.",
+              fs.mkdirSync(path.dirname(rawProjectionPath), { recursive: true });
+              fs.copyFileSync(
+                path.join(fixture[projection.container], projection.path),
+                rawProjectionPath,
               );
-            writeJson(
-              path.join(artifacts, "semantic-verification.json"),
-              verification ?? {
-                assertions: [
-                  "Declared process outcome and raw output/request evidence retained for comparison.",
-                ],
-              },
+              if (projection.container === "workspace") comparedWorkspace = projected;
+              else comparedHome = projected;
+            }
+          let trace: ObservationSample["trace"];
+          if (traceEnabled) {
+            const receiptInput = yield* readJson(receiptPath);
+            const receipt = yield* readCompletedTraceReceipt(receiptInput).pipe(
+              Effect.mapError((error) => fail("trace-producer-incomplete", error.message)),
             );
-            for (const retained of verification?.retainedArtifacts ?? []) {
-              if (!/^[a-z0-9-]+$/.test(retained.name))
-                return yield* fail(
-                  "retained-artifact",
-                  "A fixture artifact must use a bounded local name.",
-                );
-              const destination = path.join(artifacts, "retained", retained.name);
-              fs.mkdirSync(path.dirname(destination), { recursive: true });
-              fs.cpSync(retained.source, destination, {
-                recursive: true,
-                verbatimSymlinks: true,
-                preserveTimestamps: true,
-              });
-            }
-            let comparedWorkspace = after?.workspace;
-            let comparedHome = after?.home;
-            if (phase === "preflight")
-              for (const projection of verification?.fileComparisons ?? []) {
-                const entries =
-                  projection.container === "workspace" ? comparedWorkspace : comparedHome;
-                if (
-                  entries === undefined ||
-                  !entries.some((entry) => entry.path === projection.path && entry.kind === "file")
-                )
-                  return yield* fail(
-                    "comparison-projection",
-                    "A fixture comparison projection names an absent product file.",
-                  );
-                const projected = applyFileComparison(entries, projection);
-                const rawProjectionPath = path.join(
-                  artifacts,
-                  "raw-projections",
-                  projection.container,
-                  projection.path,
-                );
-                fs.mkdirSync(path.dirname(rawProjectionPath), { recursive: true });
-                fs.copyFileSync(
-                  path.join(fixture[projection.container], projection.path),
-                  rawProjectionPath,
-                );
-                if (projection.container === "workspace") comparedWorkspace = projected;
-                else comparedHome = projected;
-              }
-            let trace: ObservationSample["trace"];
-            if (traceEnabled) {
-              const receiptInput = yield* readJson(receiptPath);
-              const receipt = yield* readCompletedTraceReceipt(receiptInput).pipe(
-                Effect.mapError((error) => fail("trace-producer-incomplete", error.message)),
+            if (
+              receipt.commandRoute !== (scenario.command || "root") ||
+              receipt.mode !== mode ||
+              receipt.detailSelection.phase !== detailSelection.phase ||
+              receipt.detailSelection.kinds.join(",") !== detailSelection.kinds.join(",")
+            )
+              return yield* fail(
+                "trace-command-identity",
+                "The completed receipt does not identify the selected fixture command, capture mode and detail scope.",
               );
-              if (
-                receipt.commandRoute !== (scenario.command || "root") ||
-                receipt.mode !== mode ||
-                receipt.detailSelection.phase !== detailSelection.phase ||
-                receipt.detailSelection.kinds.join(",") !== detailSelection.kinds.join(",")
-              )
-                return yield* fail(
-                  "trace-command-identity",
-                  "The completed receipt does not identify the selected fixture command, capture mode and detail scope.",
-                );
-              if (
-                receipt.build.revision !== binary.sourceRevision ||
-                receipt.build.dirty !== binary.sourceDirty ||
-                receipt.build.execution !== "compiled"
-              )
-                return yield* fail(
-                  "trace-build-provenance",
-                  "The completed receipt does not match the compiled binary's source manifest.",
-                );
-              const shutdownUpperBound =
-                result.durationMs - receipt.timings.runtimeElapsedAtExecutionEndMillis;
-              if (shutdownUpperBound < 0)
-                return yield* fail(
-                  "timing-oracle",
-                  "The producer runtime interval exceeds independent process elapsed.",
-                );
-              trace = {
-                complete: true,
-                delivery: "not-individually-inspected",
-                periodicMaintenance: null,
-                automaticCacheMaintenance: null,
-                retainedSpanCount: receipt.retainedSpanCount,
-                retainedDetailSpanCount: null,
-                summaryGroups: receipt.aggregateEventCount,
-                diagnosticShutdownMillis: shutdownUpperBound,
-                exportFinalizationMillis: receipt.timings.exportFinalizationMillis,
-                traceId: receipt.traceId,
-                rootSpanId: receipt.spanId,
-              };
-              if (phase === "preflight") {
-                const hasRequestOracle =
-                  scenario.requests !== undefined || scenario.registry !== undefined;
-                const expected = {
-                  spans: [{ name: "axm.cli.command", count: 1 }],
-                  work: [
-                    ...independentWork,
-                    ...(!hasRequestOracle
-                      ? []
-                      : [
-                          {
-                            kind: "axm.http.request",
-                            count: requests.length,
-                            executed: requests.length,
-                          },
-                          {
-                            kind: "axm.registry.archive-body",
-                            count: requests.filter((record) => record.archiveBody).length,
-                            archiveBytes: requests
-                              .filter((record) => record.archiveBody)
-                              .reduce((total, record) => total + record.responseBytes, 0),
-                          },
-                        ]),
-                  ],
-                };
-                writeJson(path.join(artifacts, "expectations.json"), expected);
-                const retrieval = yield* traceRetrievalPlan(receipt);
-                const retrieved = yield* runObservedProcess({
-                  executable: "mise",
-                  args: ["exec", "--", "seqcli", ...retrieval.args],
-                  cwd: repoRoot,
-                  environment: seqEnvironment,
-                  artifacts: path.join(artifacts, "seq"),
-                  measureRss: false,
-                  timeoutMillis: 15_000,
-                });
-                if (retrieved.exitCode !== 0)
-                  return yield* fail("seq-retrieval", "Exact trace retrieval failed for " + id);
-                const tree = yield* Effect.try({
-                  try: (): unknown => JSON.parse(retrieved.stdout),
-                  catch: () => fail("seq-json", "Seq did not return a JSON trace tree."),
-                });
-                const inspected = yield* inspectLocalTrace(
-                  receiptInput,
-                  yield* decodeTraceRetrieval(receipt, tree),
-                  { expected },
-                );
-                writeJson(path.join(artifacts, "inspection.json"), inspected);
-                if (
-                  scenario.args.includes("--preview") &&
-                  inspected.invocation.attributes["axm.operation.mode"] !== "preview"
-                )
-                  return yield* fail(
-                    "trace-operation-mode",
-                    "The independently selected preview did not report preview mode.",
-                  );
-                if (
-                  scenario.args.includes("--fix") &&
-                  !scenario.args.includes("--preview") &&
-                  inspected.invocation.attributes["axm.operation.mode"] !== "apply"
-                )
-                  return yield* fail(
-                    "trace-operation-mode",
-                    "The independently selected lint repair did not report apply mode.",
-                  );
-                const automaticCacheMaintenance = yield* automaticCacheMaintenanceWork(inspected);
-                const variableRows = new Set(automaticCacheMaintenance);
-                const comparedWork = inspected.work.filter((row) => !variableRows.has(row));
-                const serializationWork = documentSerializationWork(
-                  scenario.id,
-                  comparedWork,
-                  operationVerification?.adoptionDiagnosticSerialization ??
-                    receiptVerification?.nativeReceiptSerialization,
-                );
-                trace = {
-                  ...trace,
-                  delivery: "inspected",
-                  retainedDetailSpanCount: inspected.evidence.retainedDetailSpanCount,
-                  summaryGroups: inspected.evidence.aggregateEventCount,
-                  workDigest: workDigest(comparedWork),
-                  ...(serializationWork === undefined
-                    ? {}
-                    : { documentSerializationWork: serializationWork }),
-                  periodicMaintenance: periodicMaintenanceWork(inspected.work),
-                  automaticCacheMaintenance,
-                  retrievalBytes: Buffer.byteLength(retrieved.stdout),
-                };
-              }
-            }
-            const sample: ObservationSample = {
-              id,
-              phase,
-              scenario: scenario.id,
-              mode,
-              subject,
-              iteration,
-              warmup,
-              ...(phase !== "timing" || subject !== "candidate"
-                ? {}
-                : {
-                    baselineId: sampleId(
-                      scenario,
-                      phase,
-                      "disabled",
-                      "baseline",
-                      iteration,
-                      warmup,
-                    ),
-                  }),
-              durationMs: result.durationMs,
-              peakRssBytes: result.peakRssBytes,
-              exitCode: result.exitCode,
-              expectedExitCode: scenario.expectedExitCode ?? 0,
-              inputDigest:
-                before === undefined
-                  ? null
-                  : digest(
-                      snapshotDigest(comparedBeforeWorkspace ?? before.workspace) +
-                        snapshotDigest(comparedBeforeHome ?? before.home) +
-                        JSON.stringify(normalizeObservation(beforeExternalComparison, roots)),
-                    ),
-              stdoutDigest: outputDigest(
-                projectPlanEvaluationTime(
-                  verification?.stdoutComparison ?? result.stdout,
-                  startedAtMillis,
-                  endedAtMillis,
-                ),
-                roots,
-              ),
-              stderrDigest: outputDigest(result.stderr, roots),
-              postconditionDigest:
-                comparedWorkspace === undefined || comparedHome === undefined
-                  ? null
-                  : digest(
-                      snapshotDigest(comparedWorkspace) +
-                        snapshotDigest(comparedHome) +
-                        JSON.stringify(normalizeObservation(afterExternalComparison, roots)),
-                    ),
-              artifacts: path.relative(output, artifacts),
-              oracle: {
-                verified: true,
-                requestCount: requests.length,
-                requestDigest: digest(JSON.stringify(normalizeObservation(requests, roots))),
-                evidence: path.relative(
-                  output,
-                  path.join(artifacts, phase === "preflight" ? "oracle.json.gz" : "oracle.json"),
-                ),
-              },
-              ...(trace === undefined ? {} : { trace }),
+            if (
+              receipt.build.revision !== binary.sourceRevision ||
+              receipt.build.dirty !== binary.sourceDirty ||
+              receipt.build.execution !== "compiled"
+            )
+              return yield* fail(
+                "trace-build-provenance",
+                "The completed receipt does not match the compiled binary's source manifest.",
+              );
+            const shutdownUpperBound =
+              result.durationMs - receipt.timings.runtimeElapsedAtExecutionEndMillis;
+            if (shutdownUpperBound < 0)
+              return yield* fail(
+                "timing-oracle",
+                "The producer runtime interval exceeds independent process elapsed.",
+              );
+            trace = {
+              complete: true,
+              delivery: "not-individually-inspected",
+              periodicMaintenance: null,
+              automaticCacheMaintenance: null,
+              retainedSpanCount: receipt.retainedSpanCount,
+              retainedDetailSpanCount: null,
+              summaryGroups: receipt.aggregateEventCount,
+              diagnosticShutdownMillis: shutdownUpperBound,
+              exportFinalizationMillis: receipt.timings.exportFinalizationMillis,
+              traceId: receipt.traceId,
+              rootSpanId: receipt.spanId,
             };
-            writeJson(path.join(artifacts, "sample.json"), sample);
-            const violations = observationLimitIssues(budgets, sample);
-            if (violations.length > 0) return yield* fail("sample-limits", violations.join("; "));
             if (phase === "preflight") {
-              const sizes = compressObservationArtifacts(artifacts);
-              artifactBytes.raw += sizes.rawBytes;
-              artifactBytes.compressed += sizes.compressedBytes;
+              const hasRequestOracle =
+                scenario.requests !== undefined || scenario.registry !== undefined;
+              const expected = {
+                spans: [{ name: "axm.cli.command", count: 1 }],
+                work: [
+                  ...independentWork,
+                  ...(!hasRequestOracle
+                    ? []
+                    : [
+                        {
+                          kind: "axm.http.request",
+                          count: requests.length,
+                          executed: requests.length,
+                        },
+                        {
+                          kind: "axm.registry.archive-body",
+                          count: requests.filter((record) => record.archiveBody).length,
+                          archiveBytes: requests
+                            .filter((record) => record.archiveBody)
+                            .reduce((total, record) => total + record.responseBytes, 0),
+                        },
+                      ]),
+                ],
+              };
+              writeJson(path.join(artifacts, "expectations.json"), expected);
+              const retrieval = yield* traceRetrievalPlan(receipt);
+              const retrieved = yield* runObservedProcess({
+                executable: "mise",
+                args: ["exec", "--", "seqcli", ...retrieval.args],
+                cwd: repoRoot,
+                environment: seqEnvironment,
+                artifacts: path.join(artifacts, "seq"),
+                measureRss: false,
+                timeoutMillis: 15_000,
+              });
+              if (retrieved.exitCode !== 0)
+                return yield* fail("seq-retrieval", "Exact trace retrieval failed for " + id);
+              const tree = yield* Effect.try({
+                try: (): unknown => JSON.parse(retrieved.stdout),
+                catch: () => fail("seq-json", "Seq did not return a JSON trace tree."),
+              });
+              const inspected = yield* inspectLocalTrace(
+                receiptInput,
+                yield* decodeTraceRetrieval(receipt, tree),
+                { expected },
+              );
+              writeJson(path.join(artifacts, "inspection.json"), inspected);
+              if (
+                scenario.args.includes("--preview") &&
+                inspected.invocation.attributes["axm.operation.mode"] !== "preview"
+              )
+                return yield* fail(
+                  "trace-operation-mode",
+                  "The independently selected preview did not report preview mode.",
+                );
+              if (
+                scenario.args.includes("--fix") &&
+                !scenario.args.includes("--preview") &&
+                inspected.invocation.attributes["axm.operation.mode"] !== "apply"
+              )
+                return yield* fail(
+                  "trace-operation-mode",
+                  "The independently selected lint repair did not report apply mode.",
+                );
+              const automaticCacheMaintenance = yield* automaticCacheMaintenanceWork(inspected);
+              const variableRows = new Set(automaticCacheMaintenance);
+              const comparedWork = inspected.work.filter((row) => !variableRows.has(row));
+              const serializationWork = documentSerializationWork(
+                scenario.id,
+                comparedWork,
+                operationVerification?.adoptionDiagnosticSerialization ??
+                  receiptVerification?.nativeReceiptSerialization,
+              );
+              trace = {
+                ...trace,
+                delivery: "inspected",
+                retainedDetailSpanCount: inspected.evidence.retainedDetailSpanCount,
+                summaryGroups: inspected.evidence.aggregateEventCount,
+                workDigest: workDigest(comparedWork),
+                ...(serializationWork === undefined
+                  ? {}
+                  : { documentSerializationWork: serializationWork }),
+                periodicMaintenance: periodicMaintenanceWork(inspected.work),
+                automaticCacheMaintenance,
+                retrievalBytes: Buffer.byteLength(retrieved.stdout),
+              };
             }
-            return sample;
-          });
-          const activate = (scenario: ObservabilityScenario) =>
-            fixtures.activate(scenario).pipe(Effect.andThen(scenario.activate ?? Effect.void));
-          for (const scenario of selected) {
-            yield* activate(scenario);
-            const before = yield* execute(
+          }
+          const sample: ObservationSample = {
+            id,
+            phase,
+            scenario: scenario.id,
+            mode,
+            subject,
+            iteration,
+            warmup,
+            ...(phase !== "timing" || subject !== "candidate"
+              ? {}
+              : {
+                  baselineId: sampleId(scenario, phase, "disabled", "baseline", iteration, warmup),
+                }),
+            durationMs: result.durationMs,
+            peakRssBytes: result.peakRssBytes,
+            exitCode: result.exitCode,
+            expectedExitCode: scenario.expectedExitCode ?? 0,
+            inputDigest:
+              before === undefined
+                ? null
+                : digest(
+                    snapshotDigest(comparedBeforeWorkspace ?? before.workspace) +
+                      snapshotDigest(comparedBeforeHome ?? before.home) +
+                      JSON.stringify(normalizeObservation(beforeExternalComparison, roots)),
+                  ),
+            stdoutDigest: outputDigest(
+              projectPlanEvaluationTime(
+                verification?.stdoutComparison ?? result.stdout,
+                startedAtMillis,
+                endedAtMillis,
+              ),
+              roots,
+            ),
+            stderrDigest: outputDigest(result.stderr, roots),
+            postconditionDigest:
+              comparedWorkspace === undefined || comparedHome === undefined
+                ? null
+                : digest(
+                    snapshotDigest(comparedWorkspace) +
+                      snapshotDigest(comparedHome) +
+                      JSON.stringify(normalizeObservation(afterExternalComparison, roots)),
+                  ),
+            artifacts: path.relative(output, artifacts),
+            oracle: {
+              verified: true,
+              requestCount: requests.length,
+              requestDigest: digest(JSON.stringify(normalizeObservation(requests, roots))),
+              evidence: path.relative(
+                output,
+                path.join(artifacts, phase === "preflight" ? "oracle.json.gz" : "oracle.json"),
+              ),
+            },
+            ...(trace === undefined ? {} : { trace }),
+          };
+          writeJson(path.join(artifacts, "sample.json"), sample);
+          const violations = observationLimitIssues(budgets, sample);
+          if (violations.length > 0) return yield* fail("sample-limits", violations.join("; "));
+          if (phase === "preflight") {
+            const sizes = compressObservationArtifacts(artifacts);
+            artifactBytes.raw += sizes.rawBytes;
+            artifactBytes.compressed += sizes.compressedBytes;
+          }
+          return sample;
+        });
+        const activate = (scenario: ObservabilityScenario) =>
+          fixtures.activate(scenario).pipe(Effect.andThen(scenario.activate ?? Effect.void));
+        for (const scenario of selected) {
+          yield* activate(scenario);
+          const before = yield* execute(
+            scenario,
+            "preflight",
+            baseline,
+            "disabled",
+            "baseline",
+            0,
+            false,
+          );
+          let summaryTrace: ObservationSample["trace"];
+          for (const mode of traceModes) {
+            const result = yield* execute(
               scenario,
               "preflight",
-              baseline,
-              "disabled",
-              "baseline",
+              candidate,
+              mode,
+              "candidate",
               0,
               false,
             );
-            let summaryTrace: ObservationSample["trace"];
-            for (const mode of traceModes) {
-              const result = yield* execute(
-                scenario,
-                "preflight",
-                candidate,
-                mode,
-                "candidate",
-                0,
-                false,
-              );
-              const comparisonIssues = [...observationPairIssues(before, result)];
-              if (strace !== undefined && mode === "disabled") {
-                const baselineWork = physicalWorkSamples.get(before.id);
-                const candidateWork = physicalWorkSamples.get(result.id);
-                if (baselineWork === undefined || candidateWork === undefined)
-                  return yield* fail(
-                    "physical-work",
-                    "A preflight physical-work reduction is missing: " + scenario.id,
-                  );
-                physicalWorkScenarios.push({
-                  scenario: scenario.id,
-                  baseline: baselineWork,
-                  candidate: candidateWork,
-                });
-                const comparison = physicalWorkComparisonDocument(physicalWorkScenarios);
-                const text = JSON.stringify(comparison, null, 2) + "\n";
-                fs.writeFileSync(path.join(output, "physical-work-comparison.json"), text);
-                physicalWorkReport = {
-                  comparison: "physical-work-comparison.json",
-                  sha256: digest(text),
-                  ...comparison.summary,
-                };
-              }
-              if (mode === "summary") summaryTrace = result.trace;
-              const workComparison =
-                mode === "detail"
-                  ? compareSummaryDetailWork(scenario.id, summaryTrace, result.trace)
-                  : undefined;
-              if (workComparison !== undefined) comparisonIssues.push(...workComparison.issues);
-              fixtureChecks.push({
+            const comparisonIssues = [...observationPairIssues(before, result)];
+            if (strace !== undefined && mode === "disabled") {
+              const baselineWork = physicalWorkSamples.get(before.id);
+              const candidateWork = physicalWorkSamples.get(result.id);
+              if (baselineWork === undefined || candidateWork === undefined)
+                return yield* fail(
+                  "physical-work",
+                  "A preflight physical-work reduction is missing: " + scenario.id,
+                );
+              physicalWorkScenarios.push({
                 scenario: scenario.id,
-                mode,
-                exitCode: result.exitCode,
-                artifacts: result.artifacts,
-                baselineArtifacts: before.artifacts,
-                comparisonVerified: comparisonIssues.length === 0,
-                comparisonIssues,
-                ...(workComparison === undefined ? {} : { workComparison }),
-                ...(result.trace === undefined ? {} : { trace: result.trace }),
+                baseline: baselineWork,
+                candidate: candidateWork,
               });
-              save(false);
-              if (comparisonIssues.length !== 0) break;
+              const comparison = physicalWorkComparisonDocument(physicalWorkScenarios);
+              const text = JSON.stringify(comparison, null, 2) + "\n";
+              fs.writeFileSync(path.join(output, "physical-work-comparison.json"), text);
+              physicalWorkReport = {
+                comparison: "physical-work-comparison.json",
+                sha256: digest(text),
+                ...comparison.summary,
+              };
             }
-          }
-          const failedComparisons = fixtureChecks.filter((check) => !check.comparisonVerified);
-          if (failedComparisons.length !== 0)
-            return yield* fail(
-              "fixture-comparison",
-              "Preflight comparisons failed in " +
-                failedComparisons.length +
-                " scenario(s); inspect each retained fixtureChecks comparisonIssues. Independent scenarios continued; failed modes were not certified.",
-            );
-          if (runMode === "fixtures") {
+            if (mode === "summary") summaryTrace = result.trace;
+            const workComparison =
+              mode === "detail"
+                ? compareSummaryDetailWork(scenario.id, summaryTrace, result.trace)
+                : undefined;
+            if (workComparison !== undefined) comparisonIssues.push(...workComparison.issues);
+            fixtureChecks.push({
+              scenario: scenario.id,
+              mode,
+              exitCode: result.exitCode,
+              artifacts: result.artifacts,
+              baselineArtifacts: before.artifacts,
+              comparisonVerified: comparisonIssues.length === 0,
+              comparisonIssues,
+              ...(workComparison === undefined ? {} : { workComparison }),
+              ...(result.trace === undefined ? {} : { trace: result.trace }),
+            });
             save(false);
-            return;
+            if (comparisonIssues.length !== 0) break;
           }
-          for (const [scenarioIndex, scenario] of selected.entries()) {
-            yield* activate(scenario);
-            const block = (iteration: number, warmup: boolean) =>
-              Effect.gen(function* () {
-                const blockDirectory = path.join(
-                  output,
-                  "blocks",
-                  scenario.id,
-                  warmup ? "warmup" : "measured",
-                  String(iteration),
-                );
-                fs.mkdirSync(blockDirectory, { recursive: true });
-                writeJson(
-                  path.join(blockDirectory, "host-before.json"),
-                  hostResourceSnapshot(output),
-                );
-                const collected: ObservationSample[] = [];
-                inTimingBlock = true;
-                for (const subject of timingBlockOrder(
-                  scenarioIndex,
-                  iteration + (warmup ? 0 : 1),
-                )) {
-                  const result = yield* execute(
-                    scenario,
-                    "timing",
-                    subject === "baseline" ? baseline : candidate,
-                    subject === "baseline" ? "disabled" : subject,
-                    subject === "baseline" ? "baseline" : "candidate",
-                    iteration,
-                    warmup,
-                  );
-                  collected.push(result);
-                  samples.push(result);
-                }
-                writeJson(
-                  path.join(blockDirectory, "host-after.json"),
-                  hostResourceSnapshot(output),
-                );
-                const before = collected.find((sample) => sample.subject === "baseline");
-                if (before === undefined)
-                  return yield* fail("timing-block", "A timing block has no independent baseline.");
-                for (const after of collected.filter((sample) => sample.subject === "candidate")) {
-                  const issues = [...observationPairIssues(before, after)];
-                  if (
-                    memoryPolicy === "enforced" &&
-                    after.peakRssBytes - before.peakRssBytes >
-                      budgets.maximumAdditionalRssBytes[after.mode]
-                  )
-                    issues.push("Memory budget exceeded: " + after.id);
-                  if (issues.length > 0)
-                    return yield* fail("timing-correctness", issues.join("; "));
-                }
-              }).pipe(
-                Effect.ensuring(
-                  Effect.sync(() => {
-                    inTimingBlock = false;
-                  }),
-                ),
+        }
+        const failedComparisons = fixtureChecks.filter((check) => !check.comparisonVerified);
+        if (failedComparisons.length !== 0)
+          return yield* fail(
+            "fixture-comparison",
+            "Preflight comparisons failed in " +
+              failedComparisons.length +
+              " scenario(s); inspect each retained fixtureChecks comparisonIssues. Independent scenarios continued; failed modes were not certified.",
+          );
+        if (runMode === "fixtures") {
+          save(false);
+          return;
+        }
+        for (const [scenarioIndex, scenario] of selected.entries()) {
+          yield* activate(scenario);
+          const block = (iteration: number, warmup: boolean) =>
+            Effect.gen(function* () {
+              const blockDirectory = path.join(
+                output,
+                "blocks",
+                scenario.id,
+                warmup ? "warmup" : "measured",
+                String(iteration),
               );
-            yield* block(0, true);
-            for (let iteration = 0; iteration < budgets.measurement.repetitions; iteration++)
+              fs.mkdirSync(blockDirectory, { recursive: true });
+              writeJson(
+                path.join(blockDirectory, "host-before.json"),
+                hostResourceSnapshot(output),
+              );
+              const collected: ObservationSample[] = [];
+              inTimingBlock = true;
+              for (const subject of timingBlockOrder(scenarioIndex, iteration + (warmup ? 0 : 1))) {
+                const result = yield* execute(
+                  scenario,
+                  "timing",
+                  subject === "baseline" ? baseline : candidate,
+                  subject === "baseline" ? "disabled" : subject,
+                  subject === "baseline" ? "baseline" : "candidate",
+                  iteration,
+                  warmup,
+                );
+                collected.push(result);
+                samples.push(result);
+              }
+              writeJson(path.join(blockDirectory, "host-after.json"), hostResourceSnapshot(output));
+              const before = collected.find((sample) => sample.subject === "baseline");
+              if (before === undefined)
+                return yield* fail("timing-block", "A timing block has no independent baseline.");
+              for (const after of collected.filter((sample) => sample.subject === "candidate")) {
+                const issues = [...observationPairIssues(before, after)];
+                if (
+                  memoryPolicy === "enforced" &&
+                  after.peakRssBytes - before.peakRssBytes >
+                    budgets.maximumAdditionalRssBytes[after.mode]
+                )
+                  issues.push("Memory budget exceeded: " + after.id);
+                if (issues.length > 0) return yield* fail("timing-correctness", issues.join("; "));
+              }
+            }).pipe(
+              Effect.ensuring(
+                Effect.sync(() => {
+                  inTimingBlock = false;
+                }),
+              ),
+            );
+          yield* block(0, true);
+          for (let iteration = 0; iteration < budgets.measurement.repetitions; iteration++)
+            yield* block(iteration, false);
+          const result = assessScenarioTiming(
+            budgets,
+            samples.filter((sample) => sample.scenario === scenario.id),
+            memoryPolicy,
+            timingNoisePolicy,
+          );
+          if (result.needsEscalation) {
+            for (
+              let iteration = budgets.measurement.repetitions;
+              iteration < budgets.measurement.maximumRepetitions;
+              iteration++
+            )
               yield* block(iteration, false);
-            const result = assessScenarioTiming(
-              budgets,
-              samples.filter((sample) => sample.scenario === scenario.id),
-              memoryPolicy,
-              timingNoisePolicy,
-            );
-            if (result.needsEscalation) {
-              for (
-                let iteration = budgets.measurement.repetitions;
-                iteration < budgets.measurement.maximumRepetitions;
-                iteration++
-              )
-                yield* block(iteration, false);
-            }
-            // Retain each verdict while completing coverage. A latency failure
-            // must not hide the remaining operations; the final assessment
-            // rejects the campaign if any case fails its unchanged budget.
-            save(false);
           }
-          const assessment = assess();
-          save(assessment.passed);
-          if (!assessment.passed)
-            return yield* fail(
-              "evidence-rejected",
-              "The campaign did not meet its declared coverage, behavior, trace or performance contract; inspect report.json.",
-            );
-        });
-        yield* campaign.pipe(
-          Effect.tapError((error) => Effect.sync(() => save(false, String(error)))),
-        );
-      }),
-    ).pipe(Effect.provide([NodeServices.layer, FetchHttpClient.layer])),
+          // Retain each verdict while completing coverage. A latency failure
+          // must not hide the remaining operations; the final assessment
+          // rejects the campaign if any case fails its unchanged budget.
+          save(false);
+        }
+        const assessment = assess();
+        save(assessment.passed);
+        if (!assessment.passed)
+          return yield* fail(
+            "evidence-rejected",
+            "The campaign did not meet its declared coverage, behavior, trace or performance contract; inspect report.json.",
+          );
+      });
+      yield* campaign.pipe(
+        Effect.tapError((error) => Effect.sync(() => save(false, String(error)))),
+      );
+    }),
   );

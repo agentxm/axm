@@ -7,44 +7,50 @@
  * specification instead.
  */
 
-import { spawnSync } from "node:child_process";
-import * as fs from "node:fs";
-import * as path from "node:path";
-import { fileURLToPath } from "node:url";
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Config from "effect/Config";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as ChildProcess from "effect/process/ChildProcess";
+import { VerificationFailed } from "./verification-process.js";
 
-const scriptsRoot = fileURLToPath(new URL(".", import.meta.url));
-const repoRoot = path.resolve(scriptsRoot, "..");
-const benchmarksRoot = path.join(repoRoot, "benchmarks");
-const suite = process.env["AXM_BENCHMARK_SUITE"] ?? "all";
-if (suite !== "all" && suite !== "observability") {
-  throw new Error("AXM_BENCHMARK_SUITE must be all or observability.");
-}
-if (suite === "observability") {
-  const observabilityBenchmark = await import("../benchmarks/observability.js");
-  await observabilityBenchmark.runObservabilityBenchmark(repoRoot);
-  process.exit(0);
-}
-
-const hasBenchFiles = (directory: string): boolean => {
-  if (!fs.existsSync(directory)) {
-    return false;
+const run = Effect.gen(function* () {
+  const path = yield* Path.Path;
+  const fs = yield* FileSystem.FileSystem;
+  const repoRoot = path.resolve(import.meta.dirname, "..");
+  const suite = yield* Config.String("AXM_BENCHMARK_SUITE").pipe(Config.withDefault("all"));
+  if (suite === "observability") {
+    const { runObservabilityBenchmark } = yield* Effect.tryPromise({
+      try: () => import("../benchmarks/observability.js"),
+      catch: (cause) =>
+        new VerificationFailed({ detail: "Cannot load the observability benchmark.", cause }),
+    });
+    return yield* runObservabilityBenchmark(repoRoot);
   }
-  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-    const entryPath = path.join(directory, entry.name);
-    if (entry.isDirectory() && hasBenchFiles(entryPath)) {
-      return true;
-    }
-    if (entry.isFile() && entry.name.endsWith(".bench.ts")) {
-      return true;
-    }
-  }
-  return false;
-};
-
-if (!hasBenchFiles(benchmarksRoot)) process.exit(0);
-
-const run = spawnSync("pnpm", ["exec", "vitest", "bench", "--run", "--dir", "benchmarks"], {
-  cwd: repoRoot,
-  stdio: "inherit",
+  if (suite !== "all")
+    return yield* new VerificationFailed({
+      detail: "AXM_BENCHMARK_SUITE must be all or observability.",
+    });
+  const root = path.join(repoRoot, "benchmarks");
+  if (!(yield* fs.exists(root)) || (yield* fs.glob("**/*.bench.ts", { root })).length === 0) return;
+  const child = yield* ChildProcess.make(
+    "pnpm",
+    ["exec", "vitest", "bench", "--run", "--dir", "benchmarks"],
+    {
+      cwd: repoRoot,
+      stdin: "inherit",
+      stdout: "inherit",
+      stderr: "inherit",
+      forceKillAfter: "5 seconds",
+    },
+  );
+  const status = yield* child.exitStatus;
+  process.exitCode = status._tag === "Exited" ? status.code : 1;
 });
-process.exit(run.status ?? 1);
+
+NodeRuntime.runMain(
+  run.pipe(Effect.scoped, Effect.provide([NodeServices.layer, FetchHttpClient.layer])),
+);

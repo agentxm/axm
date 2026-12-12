@@ -1,3 +1,6 @@
+import * as Clock from "effect/Clock";
+import * as FiberSet from "effect/FiberSet";
+import { httpFixture } from "@agentxm/client-e2e-utils/http-fixture";
 import { fixtureFailure } from "./observability-contract.js";
 /** Deterministic, authenticated loopback management protocol with independent mutable state. */
 import * as fs from "node:fs";
@@ -45,15 +48,17 @@ const startManagementRegistry = Effect.gen(function* () {
   let errors: string[] = [];
   let requests: RequestRecord[] = [];
   const snapshot = () => ({ archived, deprecated, retired, revision });
+  const clock = yield* Clock.Clock;
+  const serve = yield* FiberSet.makeRuntime();
   const server = http.createServer((request, response) => {
-    const startedAtMs = Date.now();
+    const startedAtMs = clock.currentTimeMillisUnsafe();
     const method = request.method ?? "GET";
     const pathname = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname);
     const send = (status: number, value: unknown) => {
       const body = JSON.stringify(value);
       requests.push({
         startedAtMs,
-        finishedAtMs: Date.now(),
+        finishedAtMs: clock.currentTimeMillisUnsafe(),
         key: method + " " + pathname,
         status,
         responseBytes: Buffer.byteLength(body),
@@ -143,37 +148,21 @@ const startManagementRegistry = Effect.gen(function* () {
       },
       catch: (cause) => fixtureFailure(String(cause)),
     });
-    // HTTP callback is the runtime boundary; command and fixture lifetimes are scoped Effects.
-    void Effect.runPromise(handle).then(
-      (value) => send(200, value),
-      (cause: unknown) => {
-        errors.push(String(cause));
-        send(400, { error: "Invalid lifecycle fixture request" });
-      },
+    serve(
+      Effect.match(handle, {
+        onSuccess: (value) => send(200, value),
+        onFailure: (cause) => {
+          errors.push(String(cause));
+          send(400, { error: "Invalid lifecycle fixture request" });
+        },
+      }),
     );
   });
-  yield* Effect.addFinalizer(() =>
-    Effect.promise(
-      () =>
-        new Promise<void>((resolve) => {
-          server.closeAllConnections();
-          server.close(() => resolve());
-        }),
-    ),
+  const url = yield* httpFixture(server).pipe(
+    Effect.mapError((error) => fixtureFailure(error.message)),
   );
-  yield* Effect.tryPromise({
-    try: () =>
-      new Promise<void>((resolve, reject) => {
-        server.once("error", reject);
-        server.listen(0, "127.0.0.1", resolve);
-      }),
-    catch: (cause) => fixtureFailure(String(cause)),
-  });
-  const address = server.address();
-  if (address === null || typeof address === "string")
-    return yield* fixtureFailure("Lifecycle fixture has no TCP address");
   return {
-    url: "http://127.0.0.1:" + address.port,
+    url,
     snapshot,
     requests: () => requests,
     errors: () => errors,

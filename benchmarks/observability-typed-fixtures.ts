@@ -1,3 +1,4 @@
+import * as Clock from "effect/Clock";
 import { fixtureFailure } from "./observability-contract.js";
 /** Successful typed operations use real authored sources and the public file Registry fixture. */
 import { createHash } from "node:crypto";
@@ -216,7 +217,7 @@ const publicationVerification =
     });
 
 /** Keep the prior version and publisher binding identical; retain raw publication time separately. */
-const publicationState = (registry: FileRegistry) => {
+const publicationState = (registry: FileRegistry, clock: Clock.Clock) => {
   const initial = registry
     .storedFiles()
     .map((relative) => ({ relative, bytes: fs.readFileSync(path.join(registry.root, relative)) }));
@@ -239,7 +240,7 @@ const publicationState = (registry: FileRegistry) => {
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, bytes);
       }
-      started = Date.now();
+      started = clock.currentTimeMillisUnsafe();
     }),
     snapshot,
     comparison: () =>
@@ -255,7 +256,11 @@ const publicationState = (registry: FileRegistry) => {
               if (version["version"] !== "0.1.0") return version;
               const published = version["published"];
               const timestamp = typeof published === "string" ? Date.parse(published) : Number.NaN;
-              if (!Number.isFinite(timestamp) || timestamp < started || timestamp > Date.now())
+              if (
+                !Number.isFinite(timestamp) ||
+                timestamp < started ||
+                timestamp > clock.currentTimeMillisUnsafe()
+              )
                 throw fixtureFailure("Publication time is outside the measured sample interval");
               return { ...version, published: "<sample-publication-time>" };
             }),
@@ -471,7 +476,7 @@ export const prepareTypedObservabilityFixtures = Effect.fnUntraced(function* (op
       template: publication,
       condition,
       environment: { AXM_TOKEN: "synthetic-benchmark-token" },
-      external: publicationState(publicationRegistry),
+      external: publicationState(publicationRegistry, yield* Clock.Clock),
       verify: publicationVerification(publicationRegistry),
     });
     if (kind === "hooks") {
@@ -815,7 +820,7 @@ export const prepareTypedObservabilityFixtures = Effect.fnUntraced(function* (op
     "axm.json",
     JSON.stringify({ ...skillSettings, sources: [skillRegistry.source], defaultRegistry: "test" }),
   );
-  const skillPublication = publicationState(skillRegistry);
+  const skillPublication = publicationState(skillRegistry, yield* Clock.Clock);
   for (const prefix of [["skills", "publish"], ["publish"]])
     scenarios.push({
       id: "typed/" + prefix.join("/"),

@@ -45,7 +45,7 @@ import {
   WorkloadCredentialsTest,
 } from "@agentxm/registry-access/testing";
 import { AgentExecutableResolver } from "@agentxm/workspace-kernel/agent-adapters";
-import { TestFlagsLayer } from "../cli-flags/index.js";
+import { type TestFlagOverrides, TestFlagsLayer } from "../cli-flags/index.js";
 import { type Output } from "../screen/index.js";
 import { makeTestScreen } from "./test-screen.js";
 import { presentPlan } from "../operation-view.js";
@@ -355,15 +355,7 @@ export const getAppError = (error: unknown): AppError => {
 export const makeCliTestContext = (opts?: {
   readonly boundaryClaimsDirectory?: string | undefined;
   readonly prompt?: TestPromptConfig | undefined;
-  readonly flags?:
-    | {
-        verbose?: boolean;
-        debug?: boolean;
-        quiet?: boolean;
-        nonInteractive?: boolean;
-        json?: boolean;
-      }
-    | undefined;
+  readonly flags?: TestFlagOverrides | undefined;
   readonly machine?: boolean | undefined;
   readonly httpClient?: HttpClient.HttpClient | undefined;
   /**
@@ -531,15 +523,7 @@ export const makeWorkspaceHandlerTestContext = (opts?: {
   /** Override catalog answers before the production lifecycle services capture them. */
   readonly codingAgentRepository?: CodingAgentRepositoryService;
   readonly prompt?: TestPromptConfig | undefined;
-  readonly flags?:
-    | {
-        verbose?: boolean;
-        debug?: boolean;
-        quiet?: boolean;
-        nonInteractive?: boolean;
-        json?: boolean;
-      }
-    | undefined;
+  readonly flags?: TestFlagOverrides | undefined;
   readonly machine?: boolean | undefined;
   readonly httpClient?: HttpClient.HttpClient | undefined;
   readonly screenLayer?: Layer.Layer<Output> | undefined;

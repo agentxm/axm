@@ -185,13 +185,17 @@ export { agentFlag } from "./agent-flag.js";
 
 import { makeVerbosityLayer, type VerbosityLevel } from "./verbosity.js";
 
-export const TestFlagsLayer = (overrides?: {
-  verbose?: boolean;
-  debug?: boolean;
-  quiet?: boolean;
-  nonInteractive?: boolean;
-  json?: boolean;
-}) => {
+/** Command-line switches shared by test contexts. Omission preserves the fixture default. */
+export interface TestFlagOverrides {
+  readonly verbose?: boolean | undefined;
+  readonly debug?: boolean | undefined;
+  readonly quiet?: boolean | undefined;
+  readonly nonInteractive?: boolean | undefined;
+  readonly json?: boolean | undefined;
+}
+
+/** Provide command flags for tests, defaulting to non-interactive execution. */
+export const TestFlagsLayer = (overrides?: TestFlagOverrides) => {
   const level: VerbosityLevel = overrides?.quiet
     ? "quiet"
     : overrides?.debug

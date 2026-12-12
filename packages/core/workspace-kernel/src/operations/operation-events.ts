@@ -32,7 +32,7 @@ import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import type * as Scope from "effect/Scope";
+import * as Scope from "effect/Scope";
 import * as ServiceMap from "effect/Context";
 import * as Stream from "effect/Stream";
 
@@ -223,12 +223,8 @@ export interface OperationLifecycleService {
   readonly settled: Effect.Effect<boolean>;
   /** Opens when the operation settled and every registered lossless subscriber acknowledged. */
   readonly drained: Latch.Latch;
-  /**
-   * Register a subscriber that must observe every event through settlement.
-   * Returns the acknowledgement; run it under `Effect.ensuring` so
-   * interruption also acknowledges.
-   */
-  readonly registerLossless: Effect.Effect<Effect.Effect<void>>;
+  /** Hold the drain latch for the lifetime of the subscriber. */
+  readonly registerLossless: Effect.Effect<void, never, Scope.Scope>;
 }
 
 export class OperationLifecycle extends ServiceMap.Service<
@@ -263,30 +259,32 @@ export const makeOperationLifecycle = Effect.fnUntraced(function* (args: {
     state.settled && state.pending === 0 ? Effect.asVoid(drained.open) : Effect.void;
 
   const publish = Effect.fnUntraced(function* (make: OperationEventInput): Effect.fn.Return<void> {
-    const seq = yield* Ref.modify(sequence, (current) => [current + 1, current + 1] as const);
-    const atMs = yield* Clock.currentTimeMillis;
-    yield* PubSub.publish(events, make(seq, atMs));
-  }, publication.withPermits(1));
-
-  const settle = Effect.fnUntraced(function* (outcome: SettledOutcome): Effect.fn.Return<void> {
-    const first = yield* Ref.modify(drain, (state) =>
-      state.settled ? ([false, state] as const) : ([true, { ...state, settled: true }] as const),
+    const seq = yield* Ref.updateAndGet(sequence, (current) => current + 1);
+    const event = make(seq, yield* Clock.currentTimeMillis);
+    if (event._tag !== "OperationSettled") {
+      yield* PubSub.publish(events, event);
+      return;
+    }
+    // End the stream and account for it together. A signal cannot leave a settled
+    // flag without its event. Already queued messages are delivered before the end.
+    yield* Effect.uninterruptible(
+      Effect.gen(function* () {
+        if (!(yield* PubSub.end(events, event))) return;
+        const state = yield* Ref.updateAndGet(drain, (state) => ({ ...state, settled: true }));
+        yield* openWhenDrained(state);
+      }),
     );
-    if (!first) return;
-    yield* publish((seq, atMs) => ({ _tag: "OperationSettled", seq, atMs, outcome }));
-    yield* Effect.flatMap(Ref.get(drain), openWhenDrained);
-  });
+  }, publication.withPermit);
 
-  const registerLossless: Effect.Effect<Effect.Effect<void>> = Ref.update(drain, (state) => ({
-    ...state,
-    pending: state.pending + 1,
-  })).pipe(
-    Effect.as(
-      Ref.modify(drain, (state) => {
-        const next = { ...state, pending: Math.max(0, state.pending - 1) };
-        return [next, next] as const;
-      }).pipe(Effect.flatMap(openWhenDrained)),
-    ),
+  const settle = (outcome: SettledOutcome) =>
+    publish((seq, atMs) => ({ _tag: "OperationSettled", seq, atMs, outcome }));
+
+  const registerLossless = Effect.acquireRelease(
+    Ref.update(drain, (state) => ({ ...state, pending: state.pending + 1 })),
+    () =>
+      Ref.updateAndGet(drain, (state) => ({ ...state, pending: state.pending - 1 })).pipe(
+        Effect.flatMap(openWhenDrained),
+      ),
   );
 
   return {
@@ -481,20 +479,21 @@ export const observeUnit = <A, E, R>(
     return Effect.gen(function* () {
       const index = unit.index ?? (yield* lifecycle.nextUnitIndex);
       const total = unit.total === undefined ? {} : { total: unit.total };
-      yield* lifecycle.publish((seq, atMs) => ({
-        _tag: "UnitStarted",
-        seq,
-        atMs,
-        unitId: unit.id,
-        label: unit.label,
-        index,
-        ...total,
-        ...(unit.parentUnitId === undefined ? {} : { parentUnitId: unit.parentUnitId }),
-      }));
-      return yield* effect.pipe(
-        Effect.provideService(CurrentOperationUnit, { unitId: unit.id }),
-        Effect.onExit((exit) =>
-          lifecycle.publish((seq, atMs) => ({
+      return yield* Effect.acquireUseRelease(
+        lifecycle.publish((seq, atMs) => ({
+          _tag: "UnitStarted",
+          seq,
+          atMs,
+          unitId: unit.id,
+          label: unit.label,
+          index,
+          ...total,
+          ...(unit.parentUnitId === undefined ? {} : { parentUnitId: unit.parentUnitId }),
+        })),
+        () => Effect.provideService(effect, CurrentOperationUnit, { unitId: unit.id }),
+        (_, exit) => {
+          const failure = unitFailureForExit(exit);
+          return lifecycle.publish((seq, atMs) => ({
             _tag: "UnitResolved",
             seq,
             atMs,
@@ -506,11 +505,9 @@ export const observeUnit = <A, E, R>(
             state: unitStateForExit(exit),
             index,
             ...total,
-            ...(unitFailureForExit(exit) === undefined
-              ? {}
-              : { failure: unitFailureForExit(exit) }),
-          })),
-        ),
+            ...(failure === undefined ? {} : { failure }),
+          }));
+        },
       );
     });
   });
@@ -573,13 +570,17 @@ export const lifecycleEvents = (
 /**
  * Fork a subscriber that observes every event through settlement and holds
  * the drain latch until it has processed the terminal event. The subscription
- * attaches before this effect returns. No-op when no broadcast is provided.
+ * attaches before this effect returns. Closing its scope also releases the latch.
  */
 export const subscribeLossless = Effect.fnUntraced(function* (
   service: OperationLifecycleService,
   observe: (event: OperationEvent) => Effect.Effect<void>,
 ): Effect.fn.Return<void, never, Scope.Scope> {
-  const ack = yield* service.registerLossless;
-  const stream = yield* lifecycleEvents(service);
-  yield* stream.pipe(Stream.runForEach(observe), Effect.ensuring(ack), Effect.forkScoped);
-});
+  // The parent still owns cleanup if the subscriber is interrupted before it starts.
+  const lifetime = yield* Scope.fork(yield* Scope.Scope);
+  const stream = yield* service.registerLossless.pipe(
+    Effect.andThen(lifecycleEvents(service)),
+    Scope.provide(lifetime),
+  );
+  yield* stream.pipe(Stream.runForEach(observe), Scope.use(lifetime), Effect.forkScoped);
+}, Effect.uninterruptible);

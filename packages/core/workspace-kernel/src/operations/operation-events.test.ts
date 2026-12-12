@@ -2,10 +2,12 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import {
   OperationLifecycle,
+  lifecycleEvents,
   makeOperationLifecycle,
   makeThrottledUnitProgress,
   observeUnit,
@@ -63,6 +65,51 @@ describe("operation lifecycle events", () => {
         );
         expect(observed.at(-1)?._tag).toBe("OperationSettled");
       }).pipe(Effect.scoped),
+  );
+
+  it.effect("releases a subscription even when its scope closes before the worker starts", () =>
+    Effect.gen(function* () {
+      const lifecycle = yield* makeOperationLifecycle({ name: "Sync workspace", mode: "apply" });
+      yield* Effect.scoped(subscribeLossless(lifecycle, () => Effect.never));
+      yield* lifecycle.settle("interrupted");
+      expect(lifecycle.drained.isOpen()).toBe(true);
+    }),
+  );
+
+  it.effect(
+    "finishes an interrupted unit before settlement and closes the broadcast exactly once",
+    () =>
+      Effect.gen(function* () {
+        const lifecycle = yield* makeOperationLifecycle({ name: "Install", mode: "apply" });
+        const observed: Array<OperationEvent> = [];
+        yield* subscribeLossless(lifecycle, (event) =>
+          Effect.sync(() => void observed.push(event)),
+        );
+        const started = yield* Deferred.make<void>();
+        const worker = yield* observeUnit(
+          { id: "archive", label: "archive" },
+          Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never)),
+        ).pipe(Effect.provideService(OperationLifecycle, lifecycle), Effect.forkChild);
+        yield* Deferred.await(started);
+        yield* Fiber.interrupt(worker);
+        yield* lifecycle.settle("interrupted");
+        yield* lifecycle.drained.await;
+
+        expect(observed).toMatchObject([
+          { _tag: "UnitStarted", unitId: "archive" },
+          { _tag: "UnitResolved", unitId: "archive", state: "interrupted" },
+          { _tag: "OperationSettled", outcome: "interrupted" },
+        ]);
+        const late = yield* lifecycleEvents(lifecycle);
+        yield* lifecycle.publish((seq, atMs) => ({
+          _tag: "PhaseStarted",
+          seq,
+          atMs,
+          phase: "apply",
+        }));
+        yield* lifecycle.settle("completed");
+        expect(yield* Stream.runCollect(late)).toEqual([observed.at(-1)]);
+      }),
   );
 
   it.effect("settles exactly once", () =>

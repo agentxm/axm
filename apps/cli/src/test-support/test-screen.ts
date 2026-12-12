@@ -1,3 +1,4 @@
+// @effect-diagnostics unstableApiUsage:off — Standard test services for the pinned Effect CLI.
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";

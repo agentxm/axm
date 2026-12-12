@@ -1,4 +1,7 @@
 Previewing sync  in this project
+Would sync 4 extensions
+  2 installs, 1 update, 1 removal, 12
+  unchanged, no changes made
 
  +   @acme/skills/standup
      0.4.2, install,
@@ -14,6 +17,3 @@ Previewing sync  in this project
      agent_extensions/changelog
  =   12 extensions unchanged
      --verbose to list
-
-Would sync 4 extensions
-  12 unchanged , no changes made

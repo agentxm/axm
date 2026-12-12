@@ -81,6 +81,7 @@ export const runLintCommand = Effect.fn("Lint.command")(function* (args: RunLint
 
   return yield* handleLint({
     selection,
+    workspace: Option.getOrUndefined(args.path),
     strict: args.strict,
     preview: args.preview,
   }).pipe(

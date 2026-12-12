@@ -37,7 +37,6 @@ const commandHelp = (native: HelpDoc.HelpDoc, help: JsonHelpDoc, colors: boolean
       ? undefined
       : [
           "OUTPUT",
-          `  ${output.class} (${output.modes.join(", ") || "formatter-owned"})`,
           `  ${output.effects}`,
           `  ${output.meaning}`,
           `  Schema: ${output.schemaCommand}`,
@@ -71,10 +70,13 @@ export const presentBuiltInOutput = (
       if (!usageError) yield* writeResult(screen, JSON.stringify(document, null, 2) + "\n");
       return;
     }
-    const content = commandHelp(
-      event.helpDoc,
-      document,
-      usageError ? screen.colors.stderr : screen.colors.stdout,
-    );
-    yield* (usageError ? writeNote : writeResult)(screen, content);
+    if (usageError) {
+      const path = event.helpDoc.commandPath?.join(" ") ?? "axm";
+      const hasHelpAction = options.helpRequest?.errors.some(
+        (entry) => entry._tag === "UnknownSubcommand",
+      );
+      const help = hasHelpAction ? "" : `\nHELP   ${path} --help`;
+      return yield* writeNote(screen, `USAGE  ${document.usage}${help}\n`);
+    }
+    yield* writeResult(screen, commandHelp(event.helpDoc, document, screen.colors.stdout));
   });

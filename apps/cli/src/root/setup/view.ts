@@ -14,8 +14,7 @@ import type { Lines, LedgerColumn, LedgerRow, Mark } from "../../screen/index.js
 import {
   artifactChange,
   artifactChangeMark,
-  blockingClass,
-  capitalized,
+  list,
   count,
   emphatic,
   factParts,
@@ -51,8 +50,11 @@ export const setupTitleDoc = (args: {
 export const setupAgentScanDoc = (scan: SetupAgentScan): Lines => [
   textFormat.headline({
     tone: "ok",
-    text: "Checked for coding agents",
-    aside: factParts([`found ${count(scan.detectedCount, "agent")}`]),
+    text: `Detected ${count(scan.project.length + scan.workstationOnly.length, "agent")}`,
+    aside: factParts([
+      `${String(scan.project.length)} in project`,
+      `${String(scan.workstationOnly.length)} on this computer only`,
+    ]),
   }),
   ...scan.retiredAgents.map((agent) =>
     textFormat.callout({
@@ -105,13 +107,19 @@ const planDetail = (detail: SetupPlanDetail): string => {
       if (detail.concern.kind === "unreadable")
         return `Could not inspect entry (${detail.concern.reason}).`;
       return `Also read at ${detail.concern.otherPath} by ${detail.concern.agentIds.join(", ")}.`;
-    case "settings":
-      return `agents: ${detail.agentIds.join(", ")}${detail.instructionFiles === undefined ? "" : detail.instructionFiles === false ? "; instructions: off" : `; instructions: ${detail.instructionFiles.fileName}`}`;
+    case "settings": {
+      const agents =
+        detail.agentIds.length === 0 ? "No agents selected" : `Selected ${list(detail.agentIds)}`;
+      if (detail.instructionFiles === undefined) return agents;
+      return detail.instructionFiles === false
+        ? `${agents}. Instruction sync off`
+        : `${agents}. Sync from ${detail.instructionFiles.fileName}`;
+    }
     case "gitignore":
       return "AXM runtime and package transaction artifacts";
     case "instructionSource":
       return detail.deferred
-        ? "enabled, no instruction content yet"
+        ? "Sync enabled. Waiting for content"
         : detail.seededFrom === undefined
           ? "source"
           : `seeded from ${detail.seededFrom}`;
@@ -126,7 +134,7 @@ const planDetail = (detail: SetupPlanDetail): string => {
     case "bundledSkill":
       return detail.reason ?? "bundled AXM skill";
     case "acceptedResolution":
-      return "accepted resolution";
+      return "Locked extension versions";
   }
 };
 
@@ -137,7 +145,8 @@ export const setupPlanDoc = (rows: ReadonlyArray<SetupPlanRow>): Lines => [
     rows: rows.map((row) => {
       const action = planAction(row.action);
       const detail = planDetail(row.detail);
-      const consumers = row.agentIds?.join(", ");
+      const consumers =
+        row.detail._tag === "instructionTarget" ? undefined : row.agentIds?.join(", ");
       return {
         mark: action.mark,
         cells: [
@@ -168,6 +177,12 @@ const resultRows = (result: SetupOutcome): ReadonlyArray<LedgerRow> => {
   return result.steps.flatMap((step) =>
     (step.artifact?.targets ?? []).map((target: SetupArtifactTarget, index): LedgerRow => {
       const version = index === 0 ? step.artifact?.version : undefined;
+      if (
+        target.change === "unchanged" &&
+        target.detail?._tag === "instructionSource" &&
+        target.detail.deferred
+      )
+        return { mark: "info", cells: [target.path, "deferred", "Sync enabled. No content yet"] };
       return {
         mark: artifactChangeMark(target.change),
         cells: [
@@ -182,9 +197,9 @@ const resultRows = (result: SetupOutcome): ReadonlyArray<LedgerRow> => {
 
 /** How many files the apply created and changed, as the verdict's aside counts them. */
 const changeTally = (rows: ReadonlyArray<LedgerRow>): ReadonlyArray<string> =>
-  (["create", "update"] as const).flatMap((mark) => {
-    const value = rows.filter((row) => row.mark === mark).length;
-    return value === 0 ? [] : [`${String(value)} ${mark === "create" ? "created" : "updated"}`];
+  (["created", "updated", "removed"] as const).flatMap((change) => {
+    const value = rows.filter((row) => row.mark === artifactChangeMark(change)).length;
+    return value === 0 ? [] : [`${String(value)} ${artifactChange(change)}`];
   });
 
 /**
@@ -195,9 +210,13 @@ const changeTally = (rows: ReadonlyArray<LedgerRow>): ReadonlyArray<string> =>
 const scopeLimitsDoc = (result: SetupOutcome): Lines => {
   const limits = result.scopeSupport.flatMap((category) =>
     category.outcomes
-      .filter((outcome) => outcome.status !== "supported")
+      .filter(
+        (outcome) =>
+          outcome.status !== "supported" && outcome.reasonCode !== "no-configured-agents",
+      )
       .map((outcome) => `${category.label}: ${outcome.reason}`),
   );
+  if (limits.length === 1) return [textFormat.headline({ tone: "info", text: limits[0] ?? "" })];
   return limits.length === 0
     ? []
     : [
@@ -250,12 +269,27 @@ const agentsPhrase = (agents: number): string =>
 /** Which default a preview took for its agents, when it was not told them. */
 const previewDefaultPhrase = (result: SetupOutcome): string | undefined => {
   switch (result.previewDefaults?.agents) {
-    case "detected":
-      return "using agents found here";
+    case "detected": {
+      const detected =
+        result.agentCandidates?.filter((agent) => agent.projectDetected || agent.userDetected) ??
+        [];
+      const unselected = detected.filter(
+        (agent) => !result.agents.some(({ id }) => id === agent.id),
+      );
+      if (unselected.length === 0) return "using detected agents";
+      const excluded = unselected.map((agent) => {
+        if (agent.state === "retired") return `${agent.name} (retired)`;
+        if (!agent.projectDetected && result.scope === "project")
+          return `${agent.name} (workstation only)`;
+        if (!agent.userDetected && result.scope === "user") return `${agent.name} (project only)`;
+        return agent.name;
+      });
+      return `${String(result.agents.length)} of ${String(detected.length)} detected agents selected. Excluded ${list(excluded)}`;
+    }
     case "configured":
       return "using configured agents";
     case "choice-required":
-      return "choose coding agents before applying";
+      return "choose agents before unattended setup";
     case "explicit":
     case undefined:
       return undefined;
@@ -268,29 +302,20 @@ export interface SetupResultOptions {
   readonly displayDirectory: (directory: string) => string;
 }
 
-/**
- * The settled setup record. A first-time setup settles into the ledger of
- * files it wrote and a verdict; a preview has already shown its plan, so it
- * ends with what it would do and the command that does it; a workspace that
- * was already set up, or a setup the person declined, changed nothing, so its
- * verdict stands alone. Quiet keeps the verdict and nothing else.
- */
-/**
- * Setup that needs a person's approval and has none: blocked, like any other
- * operation waiting on a person, with the attention mark and nothing changed.
- */
-export const setupApprovalRequiredDoc = (): Lines =>
+export const setupApprovalRequiredDoc = (
+  missing: ReadonlyArray<string> = ["--scope", "--agent", "--yes"],
+): Lines =>
   verdictDoc({
     ledger: false,
     tone: "warn",
     verdict: "Setup is blocked",
     aside: [NO_CHANGES_MADE],
-    reason: `${capitalized(blockingClass("approval-required"))}.`,
+    reason: `Review the preview first. Unattended setup requires ${list(missing)}.`,
     blocked: true,
   });
 
 export const setupResultDoc = (result: SetupOutcome, options: SetupResultOptions): Lines => {
-  const { quiet } = ledgerViewPolicy(options.verbosity);
+  const { quiet, detailed } = ledgerViewPolicy(options.verbosity);
   const next = quiet ? [] : suggestionsDoc(options.suggestions);
   switch (result.status) {
     case "cancelled":
@@ -308,29 +333,39 @@ export const setupResultDoc = (result: SetupOutcome, options: SetupResultOptions
     case "preview":
       return [
         textFormat.headline({
-          tone: "neutral",
-          text: emphatic(`Would set up AXM ${agentsPhrase(result.agents.length)}`),
+          tone: result.blockedCount > 0 ? "warn" : "neutral",
+          text: emphatic(
+            result.blockedCount > 0
+              ? "Setup preview has blocked targets"
+              : `Would set up AXM ${agentsPhrase(result.agents.length)}`,
+          ),
           aside: factParts([previewDefaultPhrase(result), NO_CHANGES_MADE]),
         }),
+        ...(quiet ? [] : scopeLimitsDoc(result)),
         ...next,
       ];
     case "initialized": {
       const rows = resultRows(result);
+      const visible = detailed
+        ? rows
+        : rows.filter((row) => row.mark === "info" || row.mark === "remove");
       return [
-        ...(quiet || rows.length === 0
-          ? []
-          : [textFormat.ledger({ columns: resultColumns, rows })]),
-        ...warningsDoc(result),
-        // Conditions stand between the rows and the verdict, so the verdict
-        // and `Next` close the result as they close every other one.
-        ...(quiet ? [] : scopeLimitsDoc(result)),
-        ...(quiet ? [] : existingSubagentsDoc(result, options.displayDirectory)),
         textFormat.headline({
           tone: "ok",
           verdict: true,
-          text: emphatic(`Set up AXM ${agentsPhrase(result.agents.length)}`),
+          text: emphatic(
+            result.agents.length === 0
+              ? "Set up AXM without agents"
+              : `Set up AXM for ${list(result.agents.map(({ name }) => name))}`,
+          ),
           aside: factParts(changeTally(rows)),
         }),
+        ...warningsDoc(result),
+        ...(quiet ? [] : scopeLimitsDoc(result)),
+        ...(quiet || visible.length === 0
+          ? []
+          : [textFormat.ledger({ columns: resultColumns, rows: visible })]),
+        ...(quiet ? [] : existingSubagentsDoc(result, options.displayDirectory)),
         ...next,
       ];
     }

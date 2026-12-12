@@ -145,17 +145,17 @@ const terminalSignInBrief = (handoff: {
 }): Lines => [
   textFormat.paragraph({ text: "To sign in, open this link in a browser:" }),
   textFormat.paragraph({
-    inset: true,
     text: [urlSpan(handoff.verificationUriComplete)],
   }),
   textFormat.paragraph({
     text: [
       { text: "Make sure it shows the code " },
       { text: handoff.userCode, kind: "identifier", bold: true },
-      { text: "." },
     ],
   }),
-  textFormat.next({ actions: [codeEntryPageAction(handoff)] }),
+  textFormat.paragraph({
+    text: [{ text: "Or enter the code at " }, urlSpan(handoff.verificationUri)],
+  }),
 ];
 
 /**

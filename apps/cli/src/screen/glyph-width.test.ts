@@ -24,7 +24,6 @@ const eastAsianWidth = {
   "↶": "neutral", // ↶ ANTICLOCKWISE TOP SEMICIRCLE ARROW
   "▲": "ambiguous", // ▲ BLACK UP-POINTING TRIANGLE
   "●": "ambiguous", // ● BLACK CIRCLE
-  "…": "ambiguous-inline", // … HORIZONTAL ELLIPSIS
 } as const satisfies Readonly<Record<string, WidthClass>>;
 
 type WidthClass = "neutral" | "ambiguous" | "ambiguous-inline";
@@ -48,7 +47,7 @@ const widthClass = (character: string): WidthClass | undefined =>
 const gutterMarks = (glyphs: Glyphs): ReadonlyArray<string> => [...Object.values(glyphs.outcomes)];
 
 /** The glyphs a set paints inside a line's content, beside text. */
-const inlineGlyphs = (glyphs: Glyphs): ReadonlyArray<string> => [glyphs.separator, glyphs.ellipsis];
+const inlineGlyphs = (glyphs: Glyphs): ReadonlyArray<string> => [glyphs.separator];
 
 describe("glyph width", () => {
   it("records a width class for every glyph", () => {

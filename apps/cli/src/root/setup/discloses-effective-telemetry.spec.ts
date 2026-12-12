@@ -74,8 +74,10 @@ describe("Early telemetry disclosure", () => {
     const layer = WorkspaceInitializationInteractionLive.pipe(Layer.provide(renderer.layer));
     return Effect.gen(function* () {
       const interaction = yield* WorkspaceInitializationInteraction;
-      yield* interaction.confirmSetupPlan();
-      expect(renderer.state.script.views[0]).toContain(notice);
+      yield* interaction.confirmSetupPlan(1);
+      const output = renderer.state.docs.map(({ doc }) => doc).join("");
+      expect(output.split(notice)).toHaveLength(2);
+      expect(output.indexOf(notice)).toBeLessThan(output.indexOf("Apply setup"));
     }).pipe(
       Effect.provide(
         Layer.mergeAll(

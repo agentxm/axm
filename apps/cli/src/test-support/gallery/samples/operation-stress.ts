@@ -36,7 +36,7 @@ import type {
 const registryTimeout = (name: string): StepFailure =>
   aFailure({
     category: "timeout",
-    detail: `The registry did not answer within 30s while resolving ${name}. The request was retried three times and the workspace was left as it was.`,
+    detail: `Registry timeout resolving ${name} after three retries (30s each). Check registry status before retrying.`,
     suggestions: [
       { description: "Check the registry's status", url: "https://status.example.com/registry" },
     ],
@@ -45,7 +45,7 @@ const registryTimeout = (name: string): StepFailure =>
 const integrityMismatch = (name: string): StepFailure =>
   aFailure({
     category: "conflict",
-    detail: `The archive AXM downloaded for ${name} does not match the integrity the lockfile records. Nothing was written to ${PROJECT_ROOT}/agent_extensions, and the installed version is still in place.`,
+    detail: `The archive for ${name} differs from the lockfile. Confirm the source and expected integrity before reinstalling.`,
     suggestions: [
       {
         description: "Resolve the source again, then update",
@@ -57,7 +57,7 @@ const integrityMismatch = (name: string): StepFailure =>
 const projectionDenied = (name: string, path: string): StepFailure =>
   aFailure({
     category: "forbidden",
-    detail: `AXM could not write ${path}: the directory is read-only. The extension was not projected into any agent, and ${name} still resolves to the version already installed.`,
+    detail: `Cannot write to the read-only directory ${path}. Check write access before retrying ${name}.`,
   });
 
 /** A unit that failed on `failure`, restored to the version still installed. */

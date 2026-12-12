@@ -1,19 +1,15 @@
-Install  in platform-services
+Interrupted
+  2 rolled back, 2 not tried, exit 130
 
  ↶   @acme/skills/code-review
      1.4.0, rolled back
-     no reason was reported
+     Restored after interruption
  ↶   @acme/skills/triage
      2.0.1, rolled back
      interrupted in flight
  .   2 extensions not tried
      --verbose to list
 
-Interrupted
-  changes rolled back , 2 rolled back ,
-  2 not tried , exit 130
-
 Next
      axm install @acme/packs/review-kit
-       Run it again; nothing is
-       half-applied
+       Retry the restored installation

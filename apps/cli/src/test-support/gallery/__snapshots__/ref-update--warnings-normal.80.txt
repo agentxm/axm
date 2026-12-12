@@ -1,3 +1,5 @@
+Updated 4 extensions  27 already current, 3 not selected
+
      Extension                     Version          Status
  ~   @acme/knowledge/development   2.3.0 to 2.4.0   updated
  ~   @acme/packs/maintenance       0.3.0            updated
@@ -16,11 +18,8 @@
      axm migrate @acme/knowledge/dev --preview
 
  ▲   5 releases allowed before the 24h minimum release age
-     Allowed by project minimumReleaseAgeExclude
-     @acme/knowledge/development 2.4.0, eligible 22 Sep 2026 16:44 UTC
-     @acme/packs/maintenance 0.3.0, eligible 22 Sep 2026 16:44 UTC
-     @acme/rules/complexity 0.1.0, eligible 22 Sep 2026 16:44 UTC
-     @acme/skills/prune 0.2.2, eligible 22 Sep 2026 16:44 UTC
-     @acme/skills/simplify 0.2.1, eligible 22 Sep 2026 16:44 UTC
-
-Updated 4 extensions  27 already current, 3 not selected
+     Allowed by project minimumReleaseAgeExclude, otherwise held until 22 Sep
+     2026 16:44 UTC
+     @acme/knowledge/development 2.4.0, @acme/packs/maintenance 0.3.0,
+     @acme/rules/complexity 0.1.0, @acme/skills/prune 0.2.2,
+     @acme/skills/simplify 0.2.1

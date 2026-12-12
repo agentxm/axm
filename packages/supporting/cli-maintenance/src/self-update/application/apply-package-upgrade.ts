@@ -281,6 +281,8 @@ const applyRegistryPackageUpgrade = Effect.fn("selfUpdate.applyRegistryPackage")
   );
   const commands = [...input.detectionCommands, delegation.result];
   if (delegation.result.exitCode !== 0) {
+    const permissionDenied =
+      input.method._tag === "Npm" && /\bEACCES\b/u.test(delegation.result.stderr);
     return {
       ...upgradeBaseFacts(input),
       resultStatus: "upgrade-incomplete",
@@ -289,8 +291,13 @@ const applyRegistryPackageUpgrade = Effect.fn("selfUpdate.applyRegistryPackage")
       mutationState: "unknown",
       verificationExecutables: [],
       executedCommands: commands,
-      recommendedCommand: delegation.command,
+      recommendedCommand: permissionDenied
+        ? { executable: "npm", args: ["config", "get", "prefix"], shellRequired: false }
+        : delegation.command,
       details: [
+        ...(permissionDenied
+          ? ["Check the global prefix. Choose a writable npm install location before retrying."]
+          : []),
         `${input.method._tag === "Yarn" ? "Yarn" : delegation.command.executable} exited without completing the upgrade.`,
       ],
       backupPath: null,

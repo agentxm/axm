@@ -1,28 +1,36 @@
 Lint  in this project
 
-     Finding        Location     Fix
- ✖   Descri…ssing   12
-                    locations
+ ✖   Description is missing
+     12 locations
      skills/triage/SKILL.md,
      skills/standup/SKILL.md, and 10
      more (skill/description-present)
- ✖   Lockfi…stale   axm.lock     fixable
+ ✖   Lockfile is stale
+     axm.lock
      2 entries do not match axm.json
      (workspace/lockfile-valid)
- ▲   Name d…ctory   7
-                    locations
+     Review the changes with axm sync
+     --preview
+ ▲   The Claude Code instruction file is
+     missing
+     CLAUDE.md, fixable
+     workspace/
+     instructions-target-current
+ ▲   Name differs from its directory
+     7 locations
      skills/code_review, skills/lintFix,
      and 5 more
      (skill/name-matches-directory)
- ▲   Member…loats   3
-                    locations
+ ▲   Member version floats
+     3 locations
      packs/review-kit, packs/ops, and 1
      more (pack/member-pinned)
 
 --verbose lists every location
-13 errors and 10 warnings
-  in 23 locations , 1 fixable , exit 1
+13 errors and 11 warnings
+  in 24 locations, 1 fixable, exit 1
 
 Next
      axm lint --fix
-       Apply the available automatic fix
+       Restore the instruction alias at
+       CLAUDE.md

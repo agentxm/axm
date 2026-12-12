@@ -8,7 +8,7 @@ import type { KnowledgeInstructionEntryResolution } from "@agentxm/workspace-ker
 
 import { inspectionFailureToAppError } from "../../feature-errors.js";
 import { ABSENT, count, type ViewColumn } from "../../screen/index.js";
-import { inventoryAgentOutcomes, inventoryLifecycle } from "../inventory-view.js";
+import { agentOutcomesColumn, inventoryLifecycle } from "../inventory-view.js";
 import { makePerTypeListCommand } from "../shared/list-command.js";
 
 const renderInstructionEntry = (
@@ -27,18 +27,8 @@ const BundleColumns = [
   },
   {
     header: "Management",
+    priority: "required",
     value: (row: KnowledgeListRow) => inventoryLifecycle({ lifecycle: row.management }),
-  },
-  {
-    header: "Concepts",
-    align: "right",
-    value: (row: KnowledgeListRow) => (row.concepts === undefined ? ABSENT : String(row.concepts)),
-  },
-  {
-    header: "Diagnostics",
-    align: "right",
-    value: (row: KnowledgeListRow) =>
-      row.diagnostics === undefined ? ABSENT : String(row.diagnostics),
   },
   { header: "Source", priority: "optional", value: (row: KnowledgeListRow) => row.sourceRoot },
   {
@@ -46,11 +36,7 @@ const BundleColumns = [
     priority: "optional",
     value: (row: KnowledgeListRow) => renderInstructionEntry(row.instructionEntry),
   },
-  {
-    header: "Agent outcomes",
-    priority: "optional",
-    value: (row: KnowledgeListRow) => inventoryAgentOutcomes(row.agentOutcomes),
-  },
+  agentOutcomesColumn,
 ] satisfies ReadonlyArray<ViewColumn<KnowledgeListRow>>;
 
 const { command } = makePerTypeListCommand({

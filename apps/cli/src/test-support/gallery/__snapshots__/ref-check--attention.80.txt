@@ -1,17 +1,14 @@
-Check  2 local subjects
+ ▲   Selected checks need attention   2 local subjects, no changes made
 
-     Subject             Included because
-     skill:code-review   requested
-     skill:triage        pack-member: @acme/packs/review-kit
+ ●   Proposed sync changes
+     @acme/skills/code-review: Reinstall the missing content
+
+ ▲   Incomplete checks
+     convergence: The installed content is missing
 
      Check           Coverage     Conclusion
      compatibility   complete     satisfied
-     convergence     incomplete   attention-required
+     convergence     incomplete   attention required
 
- ▲   Some checks could not cover everything
-     convergence: The installed content is missing
-
- ●   Sync would change the workspace
-     @acme/skills/code-review: Reinstall the missing content
-
-Selected checks need attention  no changes made
+Next
+     axm sync --preview   Review the proposed workspace changes

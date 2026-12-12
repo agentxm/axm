@@ -75,6 +75,9 @@ export const runWait = <A, E, R>(
     yield* surface(view.brief);
     const startedAtMs = yield* Clock.currentTimeMillis;
     const keys = waitKeys(actions);
+    yield* surface(
+      waitDoc(view, terminal === undefined ? undefined : keys, { nowMs: startedAtMs }),
+    );
     const controls = (input: Terminal.Terminal) =>
       Effect.gen(function* () {
         // A terminal that stopped sending keys cannot stop the wait either, so the
@@ -101,7 +104,6 @@ export const runWait = <A, E, R>(
             }
           });
 
-        yield* surface(waitDoc(view, keys, { nowMs: startedAtMs }));
         return yield* readKeys();
       });
     const value = yield* terminal === undefined

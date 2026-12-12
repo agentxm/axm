@@ -87,7 +87,7 @@ export interface ParagraphOptions {
 
 /**
  * How a ledger column takes and yields width: the `name` column is protected
- * and shortened last, a `fixed` column keeps its natural width, and an
+ * and stacks above its values, a `fixed` column keeps its natural width, and an
  * `elastic` column takes the spare width and shrinks first.
  */
 type LedgerColumnRole = "name" | "fixed" | "elastic";
@@ -149,11 +149,7 @@ export type TableColumnPriority = "required" | "preferred" | "optional";
 
 export interface TableColumn {
   readonly header: Text;
-  /**
-   * The column that identifies each row. A reader scans down it, so its cells
-   * never wrap: it keeps its natural width while any other column can give
-   * way, then shortens each name in the middle, keeping its last segments.
-   */
+  /** The full name leads a stacked row when the grid runs out of space. */
   readonly role?: "name";
   readonly align?: "left" | "right";
   /** Preferred width in cells; the formatter shrinks below it under pressure. */

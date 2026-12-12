@@ -1,2 +1,1 @@
-Applying changes, Publishing, @acme/skills/release-notes, 2 work items active,
-12 KB / 30 KB, 8.2s
+Publishing, @acme/skills/release-notes, 12 KB / 30 KB, 8.2s

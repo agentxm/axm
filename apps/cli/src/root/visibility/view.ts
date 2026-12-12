@@ -11,7 +11,7 @@ const comparisonPhrase = (
 ): string => {
   switch (comparison) {
     case "not-established":
-      return "not established";
+      return "Visibility unknown";
     case "unconfigured":
       return "no intent configured";
     case "match":
@@ -31,7 +31,7 @@ export const visibilityEvaluationDoc = (
     facts: [comparisonPhrase(evaluation.comparison)],
     fields: [
       { label: "Intended", value: evaluation.intent?.value ?? "not configured" },
-      { label: "Actual", value: evaluation.actual?.value ?? "not established" },
+      { label: "Registry", value: evaluation.actual?.value ?? "unconfirmed" },
       evaluation.intent?.source === undefined
         ? undefined
         : { label: "Source", value: evaluation.intent.source },

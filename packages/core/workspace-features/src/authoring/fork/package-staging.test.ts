@@ -6,6 +6,7 @@ import { ForkExtension } from "./fork-extension.js";
 import { expect, it } from "@effect/vitest";
 import * as nodeFs from "node:fs";
 import * as path from "node:path";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Scope from "effect/Scope";
 import * as Exit from "effect/Exit";
@@ -24,6 +25,12 @@ it.effect(
     Effect.gen(function* () {
       const data = makeAuthoringWorkspace();
       yield* Effect.addFinalizer(() => Effect.sync(data.cleanup));
+      // A runner can place its scratch directory under the OS home. This
+      // case needs staging outside both selected roots to preserve the read.
+      const home = yield* FileSystem.FileSystem.pipe(
+        Effect.flatMap((fs) => fs.makeTempDirectoryScoped()),
+        Effect.provide(NodeFileSystem.layer),
+      );
       const selected = path.join(data.root, "source.md");
       data.write("source.md", "selected");
       const check = Effect.gen(function* () {
@@ -61,7 +68,12 @@ it.effect(
         expect(data.read("source.md")).toBe("selected");
       });
       yield* prepareWorkspaceRead("observations", check).pipe(
-        Effect.provide(recordingAuthoringWorkspaceLayer(data)),
+        Effect.provide(
+          Layer.provideMerge(
+            recordingAuthoringWorkspaceLayer(data),
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: { AXM_USER_HOME: home } })),
+          ),
+        ),
       );
     }),
 );

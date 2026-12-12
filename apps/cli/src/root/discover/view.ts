@@ -8,6 +8,12 @@ import {
 } from "@agentxm/workspace-features/discovery";
 
 import {
+  publicRecoveryValue,
+  credentialFreeLocatorRecoveryValue,
+  recoveryPositional,
+  recoveryOption,
+} from "@agentxm/workspace-kernel/operations";
+import {
   ABSENT,
   conditionDoc,
   count,
@@ -94,15 +100,16 @@ const DiscoverColumns = [
     priority: "required",
     value: (row: DiscoverTableRow) => row.extension,
   },
+  { header: "For package", priority: "required", value: (row: DiscoverTableRow) => row.package },
+  { header: "Trust", priority: "required", value: trustText },
   {
     header: "Type",
+    priority: "optional",
     value: (row: DiscoverTableRow) =>
       row.type === undefined ? ABSENT : extensionTypeText(row.type),
   },
-  { header: "Trust", value: trustText },
-  { header: "Resolution", value: (row: DiscoverTableRow) => row.resolution },
+  { header: "Resolution", priority: "optional", value: (row: DiscoverTableRow) => row.resolution },
   { header: "Source", priority: "optional", value: (row: DiscoverTableRow) => row.source },
-  { header: "For package", priority: "optional", value: (row: DiscoverTableRow) => row.package },
 ] satisfies ReadonlyArray<ViewColumn<DiscoverTableRow>>;
 
 /** The Registry may name a type by its plural route segment; the table names it singular. */
@@ -156,12 +163,32 @@ const emptyDiscover = (result: DiscoverExtensionsResult): EmptyResult => ({
  */
 export const discoverDoc = (result: DiscoverExtensionsResult): Lines => {
   const rows = toDiscoverTableRows(result);
+  const example = result.packages
+    .flatMap((pkg) => pkg.extensions)
+    .find((entry) => entry.resolved && entry.source.type === "registry");
   return inventoryDoc({
     rows,
     columns: DiscoverColumns,
     summary: discoverSummary(result, rows.length),
     conditions: registryUnavailable(result),
-    next: [{ description: "See an extension in detail", cmd: "axm view <extension>" }],
+    next:
+      example?.source.type === "registry"
+        ? [
+            {
+              description: "Inspect this recommendation",
+              invocation: {
+                command: ["view"],
+                arguments: [
+                  recoveryPositional(publicRecoveryValue(example.ref)),
+                  recoveryOption(
+                    "--registry",
+                    credentialFreeLocatorRecoveryValue(example.source.url.href),
+                  ),
+                ],
+              },
+            },
+          ]
+        : [],
     empty: emptyDiscover(result),
   });
 };

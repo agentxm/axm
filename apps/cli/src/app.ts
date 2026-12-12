@@ -112,7 +112,7 @@ const helpCommand = makeHelpCommand(() => rootCommand);
  */
 export const rootCommand = Command.make(ROOT_COMMAND).pipe(
   Command.withDescription(
-    "Open extension manager for AI coding agents.\n  Manage skills, MCP servers, subagents, rules, hooks, knowledge, and packs across your AI coding agents from a single CLI.",
+    "Manage extensions for AI coding agents.\n  Start with axm setup --preview to see what would change in this project.",
   ),
   withCommandCapabilities(groupCapabilities),
   Command.withExamples([

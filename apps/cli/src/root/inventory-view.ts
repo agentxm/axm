@@ -63,27 +63,41 @@ export const inventoryLifecycle = (row: Pick<InventoryRowFacts, "lifecycle">): s
 export const inventoryActivation = (row: InventoryRowFacts): string =>
   row.enabled === null ? ABSENT : row.enabled ? "enabled" : "disabled";
 
-export const inventoryAgentOutcomes = (outcomes: ReadonlyArray<ConfiguredAgentOutcome>): string =>
+const inventoryAgentOutcomes = (outcomes: ReadonlyArray<ConfiguredAgentOutcome>): string =>
   outcomes.length === 0
     ? "none"
     : outcomes.map(({ agentId, outcome }) => `${agentId}: ${agentOutcome(outcome)}`).join(", ");
 
+export const agentOutcomesColumn: ViewColumn<{
+  readonly agentOutcomes: ReadonlyArray<ConfiguredAgentOutcome>;
+}> = {
+  header: "Agent outcomes",
+  priority: "required",
+  value: (row) => inventoryAgentOutcomes(row.agentOutcomes),
+  whenUniform: (row) =>
+    row.agentOutcomes.length === 0 ? undefined : inventoryAgentOutcomes(row.agentOutcomes),
+};
+
 /** Shared sourced-row presentation for Hooks and Rules. */
 export const sourcedListColumns = [
   { header: "Name", role: "name", priority: "required", value: (row: SourcedListRow) => row.name },
-  { header: "Management", value: (row: SourcedListRow) => inventoryLifecycle(row) },
-  { header: "Activation", value: (row: SourcedListRow) => inventoryActivation(row) },
+  {
+    header: "Management",
+    priority: "required",
+    value: (row: SourcedListRow) => inventoryLifecycle(row),
+  },
+  {
+    header: "Activation",
+    priority: "required",
+    value: (row: SourcedListRow) => inventoryActivation(row),
+  },
   { header: "Source", value: (row: SourcedListRow) => row.source },
   {
     header: "Locked",
     priority: "optional",
     value: (row: SourcedListRow) => (row.locked ? "yes" : "no"),
   },
-  {
-    header: "Agent outcomes",
-    priority: "optional",
-    value: (row: SourcedListRow) => inventoryAgentOutcomes(row.agentOutcomes),
-  },
+  agentOutcomesColumn,
 ] satisfies ReadonlyArray<ViewColumn<SourcedListRow>>;
 
 type InventoryCounts = Pick<
@@ -131,21 +145,20 @@ export const inventorySummary = (
   return [count(inventory.count, label), ...parts];
 };
 
-/**
- * Preserve incomplete observations in human output as well as the machine
- * document: one condition after the inventory, naming each observation it
- * could not make.
- */
+/** A partial read qualifies the count before anyone relies on it. */
 export const inventoryDiagnosticsDoc = (
   inventory: Pick<ExtensionInventoryDocument, "observationDiagnostics" | "items">,
+  label = "extension",
+  observed = inventory.items.length,
 ): ReadonlyArray<FormatLine> => {
+  const warnings = (inventory.observationDiagnostics ?? []).filter(
+    (warning) => warning.code !== "scanner-config",
+  );
   const messages = [
     ...new Set([
-      ...(inventory.observationDiagnostics ?? [])
-        .filter((warning) => warning.code !== "scanner-config")
-        .map((warning) =>
-          warning.path === undefined ? warning.message : `${warning.path}: ${warning.message}`,
-        ),
+      ...warnings.map((warning) =>
+        warning.path === undefined ? warning.message : `${warning.path}: ${warning.message}`,
+      ),
       ...inventory.items.flatMap((item) =>
         "diagnostics" in item.inspection
           ? item.inspection.diagnostics.map((message) => `${item.name}: ${message}`)
@@ -153,13 +166,19 @@ export const inventoryDiagnosticsDoc = (
       ),
     ]),
   ];
-  return messages.length === 0
-    ? []
-    : [
-        conditionDoc({
-          tone: "warn",
-          title: "Part of this inventory could not be observed",
-          body: messages,
-        }),
-      ];
+  if (messages.length === 0) return [];
+  const unreadable = new Set(
+    warnings.flatMap((warning) =>
+      warning.code === "unreadable" && warning.path !== undefined ? [warning.path] : [],
+    ),
+  );
+  const issue =
+    unreadable.size > 0 ? `${count(unreadable.size, "file")} unreadable` : "inspection incomplete";
+  return [
+    conditionDoc({
+      tone: "warn",
+      title: `${count(observed, label)} observed, ${issue}`,
+      body: messages,
+    }),
+  ];
 };

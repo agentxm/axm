@@ -1,10 +1,14 @@
 import type { PublishResultItem } from "@agentxm/workspace-features/publishing";
 
-import { admittedSet, codeReview, publishFrame } from "./samples/publish-results.js";
+import { codeReview, publishFrame } from "./samples/publish-results.js";
 import { galleryModule } from "./fixture.js";
 
 const failed: PublishResultItem = {
-  ...codeReview,
+  id: codeReview.id,
+  owner: codeReview.owner,
+  type: codeReview.type,
+  name: codeReview.name,
+  phase: "selection",
   action: "error",
   status: "failed",
   reason: "candidate_invalid",
@@ -15,10 +19,17 @@ const failed: PublishResultItem = {
 const refPublishPreflightFailed = publishFrame(
   {
     mode: "preview",
-    publicationSet: admittedSet([failed]),
     results: [failed],
   },
-  { exitCode: 1 },
+  {
+    exitCode: 1,
+    suggestions: [
+      {
+        description: "Preview again after adding the version",
+        cmd: "axm publish @acme/skills/code-review --preview",
+      },
+    ],
+  },
 );
 
 export default galleryModule({

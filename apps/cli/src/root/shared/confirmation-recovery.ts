@@ -55,7 +55,7 @@ export const makeConfirmationRecovery = (
     return { command: yield* CommandRoute, arguments: arguments_ };
   });
 
-const explicitGlobalArguments = Effect.gen(function* () {
+export const explicitGlobalArguments = Effect.gen(function* () {
   const json = Option.exists(Option.flatten(yield* Effect.serviceOption(jsonFlag)), Boolean);
   const nonInteractive = Option.exists(
     Option.flatten(yield* Effect.serviceOption(nonInteractiveFlag)),

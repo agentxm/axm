@@ -80,7 +80,7 @@ const membership = (
     .filter((other) => other.brings.some((member) => sameCandidate(member)(candidate)))
     .map((other) => `${typeNoun(other.type).one} ${other.name}`);
   return [
-    ...(brought.length === 0 ? [] : [`brings ${brought.join(", ")}`]),
+    ...(brought.length === 0 ? [] : [`includes ${brought.join(", ")}`]),
     ...(bringers.length === 0 ? [] : [`in ${bringers.join(", ")}`]),
   ];
 };
@@ -93,15 +93,17 @@ const membership = (
 const candidateOption =
   (candidates: ReadonlyArray<InstallSelectionCandidate>, byType: boolean) =>
   (candidate: InstallSelectionCandidate): Prompt.SelectChoice<InstallSelectionCandidate> => {
+    const relations = membership(candidate, candidates);
     const details = [
-      ...membership(candidate, candidates),
+      ...(candidate.brings.length === 0 ? relations : []),
       ...Option.toArray(candidate.description),
     ];
     const group = byType
       ? Option.some(extensionTypePluralLabels[extensionTypeToPlural[candidate.type]])
       : candidate.group;
+    const name = Option.isSome(group) ? `${group.value}/${candidate.name}` : candidate.name;
     return {
-      title: Option.isSome(group) ? `${group.value}/${candidate.name}` : candidate.name,
+      title: candidate.brings.length > 0 ? `${name} ${relations.join(", ")}` : name,
       value: candidate,
       description: details.join(", "),
     };
@@ -163,11 +165,18 @@ const selectionSubject = (candidates: ReadonlyArray<InstallSelectionCandidate>) 
   };
 };
 
-export const extensionSelectionPrompt = (candidates: ReadonlyArray<InstallSelectionCandidate>) =>
+const selectionQuestion = (candidates: ReadonlyArray<InstallSelectionCandidate>) =>
+  `Select at least one ${selectionSubject(candidates).noun.one}`;
+
+export const extensionSelectionPrompt = (
+  candidates: ReadonlyArray<InstallSelectionCandidate>,
+  rows: number,
+) =>
   Prompt.MultiSelect({
-    message: `${offered(candidates)}\nSelect ${selectionSubject(candidates).noun.other} to install (space to toggle, enter to continue)`,
+    message: `${offered(candidates)}\n${selectionQuestion(candidates)}\nSpace toggles, Enter submits`,
     min: 1,
-    maxPerPage: 8,
+    inverseSelection: "Invert",
+    maxPerPage: Math.max(3, Math.min(8, rows - 5)),
     choices: candidates.map(candidateOption(candidates, typesOf(candidates).length > 1)),
   });
 
@@ -178,11 +187,12 @@ export const InstallSelectionLive = Layer.effect(InstallSelectionInteraction)(
     return {
       select: (candidates: ReadonlyArray<InstallSelectionCandidate>) => {
         const subject = selectionSubject(candidates);
-        const question = `Select ${subject.noun.other} to install`;
-        return ask(screen, extensionSelectionPrompt(candidates), {
-          message: question,
-          guidance: `Name the ${subject.noun.other} with ${subject.flag}, take them all with --all, or rerun without --json.`,
-        }).pipe(
+        return Effect.flatMap(screen.facts, ({ rows }) =>
+          ask(screen, extensionSelectionPrompt(candidates, rows), {
+            message: selectionQuestion(candidates),
+            guidance: `Name the ${subject.noun.other} with ${subject.flag}, take them all with --all, or rerun without --json.`,
+          }),
+        ).pipe(
           Effect.mapError((error) =>
             error._tag === "QuestionCancelled"
               ? new InstallSelectionCancelled({ message: error.message })

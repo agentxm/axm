@@ -23596,791 +23596,791 @@
       "class": "formatter-help",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Effect CLI owns built-in help rendering before a command handler runs.",
+      "meaning": "Use --help --json for a machine-readable command reference.",
       "schemaCommand": "axm schema"
     },
     "axm agents": {
       "class": "formatter-help",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Effect CLI owns built-in help rendering before a command handler runs.",
+      "meaning": "Use --help --json for a machine-readable command reference.",
       "schemaCommand": "axm schema agents"
     },
     "axm cache": {
       "class": "formatter-help",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Effect CLI owns built-in help rendering before a command handler runs.",
+      "meaning": "Use --help --json for a machine-readable command reference.",
       "schemaCommand": "axm schema cache"
     },
     "axm diagnostics": {
       "class": "formatter-help",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Effect CLI owns built-in help rendering before a command handler runs.",
+      "meaning": "Use --help --json for a machine-readable command reference.",
       "schemaCommand": "axm schema diagnostics"
     },
     "axm instructions": {
       "class": "formatter-help",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Effect CLI owns built-in help rendering before a command handler runs.",
+      "meaning": "Use --help --json for a machine-readable command reference.",
       "schemaCommand": "axm schema instructions"
     },
     "axm lock": {
       "class": "formatter-help",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Effect CLI owns built-in help rendering before a command handler runs.",
+      "meaning": "Use --help --json for a machine-readable command reference.",
       "schemaCommand": "axm schema lock"
     },
     "axm token": {
       "class": "formatter-help",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Effect CLI owns built-in help rendering before a command handler runs.",
+      "meaning": "Use --help --json for a machine-readable command reference.",
       "schemaCommand": "axm schema token"
     },
     "axm skills": {
       "class": "formatter-help",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Effect CLI owns built-in help rendering before a command handler runs.",
+      "meaning": "Use --help --json for a machine-readable command reference.",
       "schemaCommand": "axm schema skills"
     },
     "axm mcps": {
       "class": "formatter-help",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Effect CLI owns built-in help rendering before a command handler runs.",
+      "meaning": "Use --help --json for a machine-readable command reference.",
       "schemaCommand": "axm schema mcps"
     },
     "axm subagents": {
       "class": "formatter-help",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Effect CLI owns built-in help rendering before a command handler runs.",
+      "meaning": "Use --help --json for a machine-readable command reference.",
       "schemaCommand": "axm schema subagents"
     },
     "axm rules": {
       "class": "formatter-help",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Effect CLI owns built-in help rendering before a command handler runs.",
+      "meaning": "Use --help --json for a machine-readable command reference.",
       "schemaCommand": "axm schema rules"
     },
     "axm hooks": {
       "class": "formatter-help",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Effect CLI owns built-in help rendering before a command handler runs.",
+      "meaning": "Use --help --json for a machine-readable command reference.",
       "schemaCommand": "axm schema hooks"
     },
     "axm knowledge": {
       "class": "formatter-help",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Effect CLI owns built-in help rendering before a command handler runs.",
+      "meaning": "Use --help --json for a machine-readable command reference.",
       "schemaCommand": "axm schema knowledge"
     },
     "axm packs": {
       "class": "formatter-help",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Effect CLI owns built-in help rendering before a command handler runs.",
+      "meaning": "Use --help --json for a machine-readable command reference.",
       "schemaCommand": "axm schema packs"
     },
     "axm schema": {
       "class": "json-schema-document",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "JSON emits a standalone schema; human output is a bounded outline or selected field description.",
+      "meaning": "Shows an outline or field description. Use --json for the standalone schema.",
       "schemaCommand": "axm schema schema"
     },
     "axm lock export": {
       "class": "external-document",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Lock export writes the standard CycloneDX document directly in both human and machine modes.",
+      "meaning": "Both output modes write a CycloneDX document.",
       "schemaCommand": "axm schema lock export"
     },
     "axm visibility": {
       "class": "formatter-help",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Effect CLI owns built-in help rendering before a command handler runs.",
+      "meaning": "Use --help --json for a machine-readable command reference.",
       "schemaCommand": "axm schema visibility"
     },
     "axm knowledge concepts": {
       "class": "formatter-help",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Effect CLI owns built-in help rendering before a command handler runs.",
+      "meaning": "Use --help --json for a machine-readable command reference.",
       "schemaCommand": "axm schema knowledge concepts"
     },
     "axm skills install": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema skills install"
     },
     "axm skills update": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema skills update"
     },
     "axm skills uninstall": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema skills uninstall"
     },
     "axm skills enable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema skills enable"
     },
     "axm skills disable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema skills disable"
     },
     "axm skills new": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes authored-source. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema skills new"
     },
     "axm mcps install": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema mcps install"
     },
     "axm mcps update": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema mcps update"
     },
     "axm mcps uninstall": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema mcps uninstall"
     },
     "axm mcps enable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema mcps enable"
     },
     "axm mcps disable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema mcps disable"
     },
     "axm mcps new": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes authored-source. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema mcps new"
     },
     "axm subagents install": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema subagents install"
     },
     "axm subagents update": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema subagents update"
     },
     "axm subagents uninstall": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema subagents uninstall"
     },
     "axm subagents enable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema subagents enable"
     },
     "axm subagents disable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema subagents disable"
     },
     "axm subagents new": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes authored-source. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema subagents new"
     },
     "axm rules install": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema rules install"
     },
     "axm rules update": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema rules update"
     },
     "axm rules uninstall": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema rules uninstall"
     },
     "axm rules enable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema rules enable"
     },
     "axm rules disable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema rules disable"
     },
     "axm rules new": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes authored-source. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema rules new"
     },
     "axm hooks install": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema hooks install"
     },
     "axm hooks update": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema hooks update"
     },
     "axm hooks uninstall": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema hooks uninstall"
     },
     "axm hooks enable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema hooks enable"
     },
     "axm hooks disable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema hooks disable"
     },
     "axm hooks new": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes authored-source. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema hooks new"
     },
     "axm knowledge install": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema knowledge install"
     },
     "axm knowledge update": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema knowledge update"
     },
     "axm knowledge uninstall": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema knowledge uninstall"
     },
     "axm knowledge enable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema knowledge enable"
     },
     "axm knowledge disable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema knowledge disable"
     },
     "axm knowledge new": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes authored-source. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema knowledge new"
     },
     "axm packs install": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema packs install"
     },
     "axm packs update": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema packs update"
     },
     "axm packs uninstall": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema packs uninstall"
     },
     "axm packs enable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema packs enable"
     },
     "axm packs disable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema packs disable"
     },
     "axm packs new": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes authored-source. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema packs new"
     },
     "axm enable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema enable"
     },
     "axm disable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema disable"
     },
     "axm adopt": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes authored-source. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema adopt"
     },
     "axm agents add": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema agents add"
     },
     "axm agents remove": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema agents remove"
     },
     "axm demote": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema demote"
     },
     "axm fork": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes authored-source. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema fork"
     },
     "axm hooks configure": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema hooks configure"
     },
     "axm hooks import": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes authored-source. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema hooks import"
     },
     "axm hooks export": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes authored-source. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema hooks export"
     },
     "axm install": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema install"
     },
     "axm mcps add": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema mcps add"
     },
     "axm mcps adopt": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema mcps adopt"
     },
     "axm mcps import": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes authored-source. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema mcps import"
     },
     "axm migrate": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema migrate"
     },
     "axm packs add": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes authored-source. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema packs add"
     },
     "axm packs remove": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes authored-source. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema packs remove"
     },
     "axm packs unpack": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema packs unpack"
     },
     "axm instructions adopt": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema instructions adopt"
     },
     "axm instructions disable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema instructions disable"
     },
     "axm instructions enable": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema instructions enable"
     },
     "axm skills handoff": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema skills handoff"
     },
     "axm skills import": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes authored-source. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema skills import"
     },
     "axm subagents import": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes authored-source. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema subagents import"
     },
     "axm sync": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema sync"
     },
     "axm uninstall": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema uninstall"
     },
     "axm update": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema update"
     },
     "axm version": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes authored-source. --preview: assess without applying.",
-      "meaning": "Mutations expose one durable plan-resolution result across all execution outcomes.",
+      "meaning": "Use --json for the outcome and individual changes, including any failures.",
       "schemaCommand": "axm schema version"
     },
     "axm hooks test": {
       "class": "structured-result",
       "modes": ["apply"],
       "effects": "Default: changes workspace.",
-      "meaning": "Explicit package execution records historical fixture evidence without claiming native host invocation.",
+      "meaning": "Results describe this fixture run. They cannot confirm invocation by an agent.",
       "schemaCommand": "axm schema hooks test"
     },
     "axm yank": {
       "class": "structured-result",
       "modes": ["apply"],
       "effects": "Default: changes registry.",
-      "meaning": "All published-extension Registry mutations report an acknowledged, non-restorable transition with action-specific before/after state and revision.",
+      "meaning": "Shows the registry revision and the previous and current states. AXM cannot undo this change.",
       "schemaCommand": "axm schema yank"
     },
     "axm unyank": {
       "class": "structured-result",
       "modes": ["apply"],
       "effects": "Default: changes registry.",
-      "meaning": "All published-extension Registry mutations report an acknowledged, non-restorable transition with action-specific before/after state and revision.",
+      "meaning": "Shows the registry revision and the previous and current states. AXM cannot undo this change.",
       "schemaCommand": "axm schema unyank"
     },
     "axm deprecate": {
       "class": "structured-result",
       "modes": ["apply"],
       "effects": "Default: changes registry.",
-      "meaning": "All published-extension Registry mutations report an acknowledged, non-restorable transition with action-specific before/after state and revision.",
+      "meaning": "Shows the registry revision and the previous and current states. AXM cannot undo this change.",
       "schemaCommand": "axm schema deprecate"
     },
     "axm undeprecate": {
       "class": "structured-result",
       "modes": ["apply"],
       "effects": "Default: changes registry.",
-      "meaning": "All published-extension Registry mutations report an acknowledged, non-restorable transition with action-specific before/after state and revision.",
+      "meaning": "Shows the registry revision and the previous and current states. AXM cannot undo this change.",
       "schemaCommand": "axm schema undeprecate"
     },
     "axm archive": {
       "class": "structured-result",
       "modes": ["apply"],
       "effects": "Default: changes registry.",
-      "meaning": "All published-extension Registry mutations report an acknowledged, non-restorable transition with action-specific before/after state and revision.",
+      "meaning": "Shows the registry revision and the previous and current states. AXM cannot undo this change.",
       "schemaCommand": "axm schema archive"
     },
     "axm unarchive": {
       "class": "structured-result",
       "modes": ["apply"],
       "effects": "Default: changes registry.",
-      "meaning": "All published-extension Registry mutations report an acknowledged, non-restorable transition with action-specific before/after state and revision.",
+      "meaning": "Shows the registry revision and the previous and current states. AXM cannot undo this change.",
       "schemaCommand": "axm schema unarchive"
     },
     "axm visibility set": {
       "class": "structured-result",
       "modes": ["apply"],
       "effects": "Default: changes registry.",
-      "meaning": "All published-extension Registry mutations report an acknowledged, non-restorable transition with action-specific before/after state and revision.",
+      "meaning": "Shows the registry revision and the previous and current states. AXM cannot undo this change.",
       "schemaCommand": "axm schema visibility set"
     },
     "axm visibility reconcile": {
       "class": "structured-result",
       "modes": ["apply"],
       "effects": "Default: changes registry.",
-      "meaning": "All published-extension Registry mutations report an acknowledged, non-restorable transition with action-specific before/after state and revision.",
+      "meaning": "Shows the registry revision and the previous and current states. AXM cannot undo this change.",
       "schemaCommand": "axm schema visibility reconcile"
     },
     "axm publish": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes registry. --preview: assess without applying.",
-      "meaning": "Publish reconciliation has a purpose-built multi-item result whose actions differ from file plans.",
+      "meaning": "Use --json for each selected version, its publication status and recovery steps.",
       "schemaCommand": "axm schema publish"
     },
     "axm skills publish": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes registry. --preview: assess without applying.",
-      "meaning": "Publish reconciliation has a purpose-built multi-item result whose actions differ from file plans.",
+      "meaning": "Use --json for each selected version, its publication status and recovery steps.",
       "schemaCommand": "axm schema skills publish"
     },
     "axm mcps publish": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes registry. --preview: assess without applying.",
-      "meaning": "Publish reconciliation has a purpose-built multi-item result whose actions differ from file plans.",
+      "meaning": "Use --json for each selected version, its publication status and recovery steps.",
       "schemaCommand": "axm schema mcps publish"
     },
     "axm subagents publish": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes registry. --preview: assess without applying.",
-      "meaning": "Publish reconciliation has a purpose-built multi-item result whose actions differ from file plans.",
+      "meaning": "Use --json for each selected version, its publication status and recovery steps.",
       "schemaCommand": "axm schema subagents publish"
     },
     "axm rules publish": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes registry. --preview: assess without applying.",
-      "meaning": "Publish reconciliation has a purpose-built multi-item result whose actions differ from file plans.",
+      "meaning": "Use --json for each selected version, its publication status and recovery steps.",
       "schemaCommand": "axm schema rules publish"
     },
     "axm hooks publish": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes registry. --preview: assess without applying.",
-      "meaning": "Publish reconciliation has a purpose-built multi-item result whose actions differ from file plans.",
+      "meaning": "Use --json for each selected version, its publication status and recovery steps.",
       "schemaCommand": "axm schema hooks publish"
     },
     "axm knowledge publish": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes registry. --preview: assess without applying.",
-      "meaning": "Publish reconciliation has a purpose-built multi-item result whose actions differ from file plans.",
+      "meaning": "Use --json for each selected version, its publication status and recovery steps.",
       "schemaCommand": "axm schema knowledge publish"
     },
     "axm packs publish": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes registry. --preview: assess without applying.",
-      "meaning": "Publish reconciliation has a purpose-built multi-item result whose actions differ from file plans.",
+      "meaning": "Use --json for each selected version, its publication status and recovery steps.",
       "schemaCommand": "axm schema packs publish"
     },
     "axm agents list": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Agent discovery returns inventory and source counts rather than a mutation plan.",
+      "meaning": "Lists detected agents and the sources that identified them.",
       "schemaCommand": "axm schema agents list"
     },
     "axm agents capabilities": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Capability inspection is a read query.",
+      "meaning": "Shows which extension types and locations each agent supports.",
       "schemaCommand": "axm schema agents capabilities"
     },
     "axm login": {
       "class": "structured-result",
       "modes": ["apply"],
       "effects": "Default: changes credentials.",
-      "meaning": "Login reports the authoritative registry authentication transition.",
+      "meaning": "Shows whether you signed in to the registry.",
       "schemaCommand": "axm schema login"
     },
     "axm logout": {
       "class": "structured-result",
       "modes": ["apply"],
       "effects": "Default: changes credentials.",
-      "meaning": "Logout reports the durable credential operation and its status.",
+      "meaning": "Shows whether the stored credential was removed.",
       "schemaCommand": "axm schema logout"
     },
     "axm token show": {
       "class": "json-refused",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "No JSON success document may carry a secret; `--plain` is the explicit export channel.",
+      "meaning": "Use --plain to export the token. JSON output is unavailable.",
       "schemaCommand": "axm schema token show"
     },
     "axm token list": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Token listing is a paginated read query.",
+      "meaning": "Lists one page of tokens.",
       "schemaCommand": "axm schema token list"
     },
     "axm token revoke": {
       "class": "structured-result",
       "modes": ["apply"],
       "effects": "Default: changes credentials.",
-      "meaning": "Revocation reports one durable credential operation.",
+      "meaning": "Shows whether the token was revoked.",
       "schemaCommand": "axm schema token revoke"
     },
     "axm whoami": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Identity inspection is a read query.",
+      "meaning": "Shows the current registry identity.",
       "schemaCommand": "axm schema whoami"
     },
     "axm diagnostics show": {
@@ -24401,301 +24401,301 @@
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Cache status is a read query.",
+      "meaning": "Shows cached archive count, size and limits.",
       "schemaCommand": "axm schema cache status"
     },
     "axm cache verify": {
       "class": "structured-result",
       "modes": ["apply"],
       "effects": "Default: changes application-state.",
-      "meaning": "Cache verification returns a purpose-built verification result.",
+      "meaning": "Reports how many entries were checked and how many corrupt entries were removed.",
       "schemaCommand": "axm schema cache verify"
     },
     "axm cache prune": {
       "class": "structured-result",
       "modes": ["apply"],
       "effects": "Default: changes application-state.",
-      "meaning": "Cache pruning reports cache-specific byte and entry counts.",
+      "meaning": "Reports removed entries, reclaimed space and remaining cache size.",
       "schemaCommand": "axm schema cache prune"
     },
     "axm discover": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Discovery is a read query with registry availability metadata.",
+      "meaning": "Lists recommendations and registry availability.",
       "schemaCommand": "axm schema discover"
     },
     "axm hooks list": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Per-type list commands share the workspace inventory query contract.",
+      "meaning": "Lists matching extensions and their current workspace state.",
       "schemaCommand": "axm schema hooks list"
     },
     "axm packs list": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Per-type list commands share the workspace inventory query contract.",
+      "meaning": "Lists matching extensions and their current workspace state.",
       "schemaCommand": "axm schema packs list"
     },
     "axm rules list": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Per-type list commands share the workspace inventory query contract.",
+      "meaning": "Lists matching extensions and their current workspace state.",
       "schemaCommand": "axm schema rules list"
     },
     "axm skills list": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Per-type list commands share the workspace inventory query contract.",
+      "meaning": "Lists matching extensions and their current workspace state.",
       "schemaCommand": "axm schema skills list"
     },
     "axm subagents list": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Per-type list commands share the workspace inventory query contract.",
+      "meaning": "Lists matching extensions and their current workspace state.",
       "schemaCommand": "axm schema subagents list"
     },
     "axm mcps list": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Per-type list commands share the workspace inventory query contract.",
+      "meaning": "Lists matching extensions and their current workspace state.",
       "schemaCommand": "axm schema mcps list"
     },
     "axm hooks show": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Local inspection answers ownership, editing authority, desired reachability, retention, and observation coverage.",
+      "meaning": "Shows ownership, where to edit, why an extension is retained and what AXM could inspect.",
       "schemaCommand": "axm schema hooks show"
     },
     "axm knowledge show": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Local inspection answers ownership, editing authority, desired reachability, retention, and observation coverage.",
+      "meaning": "Shows ownership, where to edit, why an extension is retained and what AXM could inspect.",
       "schemaCommand": "axm schema knowledge show"
     },
     "axm mcps show": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Local inspection answers ownership, editing authority, desired reachability, retention, and observation coverage.",
+      "meaning": "Shows ownership, where to edit, why an extension is retained and what AXM could inspect.",
       "schemaCommand": "axm schema mcps show"
     },
     "axm rules show": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Local inspection answers ownership, editing authority, desired reachability, retention, and observation coverage.",
+      "meaning": "Shows ownership, where to edit, why an extension is retained and what AXM could inspect.",
       "schemaCommand": "axm schema rules show"
     },
     "axm skills show": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Local inspection answers ownership, editing authority, desired reachability, retention, and observation coverage.",
+      "meaning": "Shows ownership, where to edit, why an extension is retained and what AXM could inspect.",
       "schemaCommand": "axm schema skills show"
     },
     "axm subagents show": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Subagent show reports installed state, or a read-only compiled runtime implementation when --render is selected.",
+      "meaning": "Shows installed state. Use --render to see the compiled subagent.",
       "schemaCommand": "axm schema subagents show"
     },
     "axm show": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Local inspection answers ownership, editing authority, desired reachability, retention, and observation coverage.",
+      "meaning": "Shows ownership, where to edit, why an extension is retained and what AXM could inspect.",
       "schemaCommand": "axm schema show"
     },
     "axm packs show": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Local inspection answers ownership, editing authority, desired reachability, retention, and observation coverage.",
+      "meaning": "Shows ownership, where to edit, why an extension is retained and what AXM could inspect.",
       "schemaCommand": "axm schema packs show"
     },
     "axm check": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Selected local assessments report bounded coverage and a verdict without mutation, acquisition, or runtime execution.",
+      "meaning": "Shows which local checks ran and what they found. No downloads or runtime checks.",
       "schemaCommand": "axm schema check"
     },
     "axm skills check": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Selected local assessments report bounded coverage and a verdict without mutation, acquisition, or runtime execution.",
+      "meaning": "Shows which local checks ran and what they found. No downloads or runtime checks.",
       "schemaCommand": "axm schema skills check"
     },
     "axm mcps check": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Selected local assessments report bounded coverage and a verdict without mutation, acquisition, or runtime execution.",
+      "meaning": "Shows which local checks ran and what they found. No downloads or runtime checks.",
       "schemaCommand": "axm schema mcps check"
     },
     "axm subagents check": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Selected local assessments report bounded coverage and a verdict without mutation, acquisition, or runtime execution.",
+      "meaning": "Shows which local checks ran and what they found. No downloads or runtime checks.",
       "schemaCommand": "axm schema subagents check"
     },
     "axm rules check": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Selected local assessments report bounded coverage and a verdict without mutation, acquisition, or runtime execution.",
+      "meaning": "Shows which local checks ran and what they found. No downloads or runtime checks.",
       "schemaCommand": "axm schema rules check"
     },
     "axm hooks check": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Selected local assessments report bounded coverage and a verdict without mutation, acquisition, or runtime execution.",
+      "meaning": "Shows which local checks ran and what they found. No downloads or runtime checks.",
       "schemaCommand": "axm schema hooks check"
     },
     "axm knowledge check": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Selected local assessments report bounded coverage and a verdict without mutation, acquisition, or runtime execution.",
+      "meaning": "Shows which local checks ran and what they found. No downloads or runtime checks.",
       "schemaCommand": "axm schema knowledge check"
     },
     "axm packs check": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Selected local assessments report bounded coverage and a verdict without mutation, acquisition, or runtime execution.",
+      "meaning": "Shows which local checks ran and what they found. No downloads or runtime checks.",
       "schemaCommand": "axm schema packs check"
     },
     "axm help": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Topic results discriminate Markdown text from structured JSON Schema objects; command paths delegate to the same formatter-owned document as --help, without an envelope.",
+      "meaning": "Returns the topic text or schema. Command paths show the same reference as --help.",
       "schemaCommand": "axm schema help"
     },
     "axm knowledge lint": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Knowledge linting returns a bundle-validation query result.",
+      "meaning": "Reports validation findings by bundle.",
       "schemaCommand": "axm schema knowledge lint"
     },
     "axm knowledge list": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Knowledge bundle listing is a read query.",
+      "meaning": "Lists the knowledge bundles available in this workspace.",
       "schemaCommand": "axm schema knowledge list"
     },
     "axm knowledge concepts resolve": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Concept resolution returns one identity or bounded candidates.",
+      "meaning": "Returns the matching concept or a shortlist of candidates.",
       "schemaCommand": "axm schema knowledge concepts resolve"
     },
     "axm knowledge concepts query": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Concept search and query share a canonical paginated query result.",
+      "meaning": "Lists one page of matching concepts.",
       "schemaCommand": "axm schema knowledge concepts query"
     },
     "axm knowledge concepts get": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Concept get returns exact source and resolved revision identity; --raw adds concept.raw to JSON and shows authored source in human output.",
+      "meaning": "Shows the concept and revision. Use --raw for authored source or the concept.raw field in JSON.",
       "schemaCommand": "axm schema knowledge concepts get"
     },
     "axm knowledge concepts related": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Related traversal returns bounded graph results and corpus identity.",
+      "meaning": "Lists related concepts and identifies the knowledge collection searched.",
       "schemaCommand": "axm schema knowledge concepts related"
     },
     "axm knowledge concepts capabilities": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Discovery capabilities expose the canonical capabilities and selected corpus identity.",
+      "meaning": "Shows available search features and identifies the selected knowledge collection.",
       "schemaCommand": "axm schema knowledge concepts capabilities"
     },
     "axm lint": {
       "class": "structured-result",
       "modes": ["query", "preview", "apply"],
       "effects": "Default: read only. --preview: assess without applying. --fix: changes workspace.",
-      "meaning": "Lint query and normalized fix modes share one fact-report contract.",
+      "meaning": "Reports findings and any fixes applied.",
       "schemaCommand": "axm schema lint"
     },
     "axm list": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Root list is a local inventory query with optional remote filters.",
+      "meaning": "Lists installed extensions and their state. Remote filters can contact the registry.",
       "schemaCommand": "axm schema list"
     },
     "axm instructions status": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Instructions status is a read query; enable and disable remain plan mutations.",
+      "meaning": "Shows the current instruction sync settings.",
       "schemaCommand": "axm schema instructions status"
     },
     "axm setup": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes workspace. --preview: assess without applying.",
-      "meaning": "Setup has additional discovery data nested in its purpose-built operation result.",
+      "meaning": "Use --json for detected agents and setup results.",
       "schemaCommand": "axm schema setup"
     },
     "axm share": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Share is a read-only repository query that reports the live origin and exact typed install selection.",
+      "meaning": "Shows the repository origin and an install command for another project.",
       "schemaCommand": "axm schema share"
     },
     "axm upgrade": {
       "class": "structured-result",
       "modes": ["preview", "apply"],
       "effects": "Default: changes installation. --preview: assess without applying.",
-      "meaning": "CLI upgrade reports the package-manager command and verification outcome.",
+      "meaning": "Shows the installer command and any version checks.",
       "schemaCommand": "axm schema upgrade"
     },
     "axm view": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Registry view returns either the full extension document or one selected field.",
+      "meaning": "Returns the extension details or one selected field.",
       "schemaCommand": "axm schema view"
     },
     "axm verify": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Release verification reports whether exact published releases are present, are the intended releases, and have archives matching the Registry's record, with coverage kept separate from conclusions and without upload or workspace change.",
+      "meaning": "Shows which presence, identity and archive checks ran and which passed.",
       "schemaCommand": "axm schema verify"
     },
     "axm visibility status": {
       "class": "structured-result",
       "modes": ["query"],
       "effects": "Default: read only.",
-      "meaning": "Visibility status reports repository intent and authoritative Registry state without mutation.",
+      "meaning": "Compares configured visibility with the registry's current value.",
       "schemaCommand": "axm schema visibility status"
     }
   },

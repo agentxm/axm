@@ -1,4 +1,5 @@
 Previewing publish  as @acme, to agentxm
+Would publish 3 extensions  1 already published, no changes made
 
      Extension                     Version   Plan      Detail
  +   @acme/skills/code-review      1.4.0     publish   42 entries, 380 KB
@@ -9,5 +10,4 @@ Previewing publish  as @acme, to agentxm
      Visibility                    public (from the manifest)
      Source                        matches Git HEAD a1b2c3d
 
-Would publish 3 extensions  1 already published, no changes made
 --verbose for details

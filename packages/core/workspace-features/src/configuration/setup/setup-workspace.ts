@@ -493,7 +493,14 @@ const previewOrApplySetupWorkspace = <BundledSkillError = never, BundledSkillReq
       ),
     );
     const initialize = (observed: Option.Option<Settings>) =>
-      bootstrapWorkspace(workspaceOptions, observed);
+      bootstrapWorkspace(
+        {
+          ...workspaceOptions,
+          installingBundledSkill:
+            candidate.request.preview === true || options?.bundledSkill !== undefined,
+        },
+        observed,
+      );
     const reportTransition = (settled: Effect.Success<ReturnType<typeof initialize>>) =>
       Effect.map(readFootprint, (footprint) => ({ ...settled, footprint }));
     if (candidate.request.preview === true)
@@ -823,8 +830,7 @@ const reportSetupWorkspace = (
       steps.push({
         label: "Agent materialization",
         status: "warning",
-        message:
-          "No coding-agent targets are configured, so installed extensions are not materialized.",
+        message: "No agents are configured to receive extensions.",
       });
     }
 

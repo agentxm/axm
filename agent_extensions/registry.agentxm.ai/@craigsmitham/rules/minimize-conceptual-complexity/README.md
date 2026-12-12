@@ -17,6 +17,6 @@ A format with different safety requirements may need its own check.
 
 The rule works on its own. The
 [software maintenance pack](https://github.com/craigsmitham/agent-extensions/tree/main/packs/software-maintenance)
-adds seven skills for focused maintenance work. The
+adds skills for focused maintenance work. The
 [SDLC pack](https://github.com/craigsmitham/agent-extensions/tree/main/packs/sdlc)
 adds lifecycle knowledge and skills for testing and delivery.

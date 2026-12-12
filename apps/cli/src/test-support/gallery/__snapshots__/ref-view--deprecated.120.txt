@@ -1,13 +1,13 @@
 @legacy/skills/changelog  skill, public, deprecated
 
- ▲   Deprecated on 2 Aug 2026
+ ▲   Deprecated on 2 Aug 2026      superseded
      Superseded by release notes that read the pull requests, not the log.
+
+     Replacement                   @acme/skills/release-notes
+
+     Next
+          axm migrate --preview @legacy/skills/changelog   Preview migration
 
      Owner                         @legacy
      Latest                        0.3.0
      Versions                      0.3.0, 0.2.0, 0.1.0
-     Deprecation reason            superseded
-     Replacement                   @acme/skills/release-notes
-
-Next
-     axm migrate --preview @legacy/skills/changelog   Preview migration

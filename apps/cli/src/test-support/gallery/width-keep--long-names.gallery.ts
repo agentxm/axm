@@ -2,15 +2,7 @@ import * as textFormat from "../../screen/paint-text.js";
 import type { Lines } from "../../screen/doc.js";
 import { galleryModule } from "./fixture.js";
 
-/**
- * Long names keep their scope and last segment (*Width and height*, board
- * `Width — never cut, never pad`, frame *Long names keep their scope and last
- * segment*, drawn at 60 columns).
- *
- * The first name is wider than the name column allows at this width, so its
- * middle gives way: the scope a reader recognizes and the segment that tells
- * one extension from another both survive. A name that fits is untouched.
- */
+/** At 60 columns, retain the whole identifier and stack its version and action. */
 const widthKeepLongNames: Lines = [
   textFormat.ledger({
     columns: [

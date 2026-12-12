@@ -181,7 +181,7 @@ describe.skipIf(!ptyIsSupported)("setup's instructions source under a pseudo-ter
         ...Array.from({ length: refused.length }, () => ({ send: Keys.backspace.sequence })),
         { send: "docs/AGENTS.md" },
         { send: Keys.enter.sequence },
-        { awaiting: "Apply setup?" },
+        { awaiting: "Apply setup for 1 agent?" },
         { send: "n" },
       ],
     });
@@ -200,7 +200,7 @@ describe.skipIf(!ptyIsSupported)("setup's instructions source under a pseudo-ter
     expect(result.transcript).toMatch(/ {3}docs\/AGENTS\.md +\S/u);
 
     // Declining the plan writes nothing, says so, and the terminal comes back.
-    expect(result.transcript).toMatch(/Apply setup\?.*no/u);
+    expect(result.transcript).toMatch(/Apply setup for 1 agent\?.*no/u);
     expect(result.transcript).toMatch(/Cancelled +no changes made/u);
     expect(result.timedOut, result.transcript).toBe(false);
     expect(fs.existsSync(path.join(cwd, "axm.json"))).toBe(false);
@@ -263,7 +263,7 @@ const startPendingDeviceAuthServer = async () => {
 };
 
 describe.skipIf(!ptyIsSupported)("a wait under a pseudo-terminal", () => {
-  it("shows the remaining time and available keys, and hands the terminal back when it is stopped", async () => {
+  it("shows the expiry time and available keys, and hands the terminal back when it is stopped", async () => {
     const auth = await startPendingDeviceAuthServer();
     const home = tempDir("axm-pty-home-");
     const cwd = tempDir("axm-pty-workspace-");
@@ -309,7 +309,7 @@ describe.skipIf(!ptyIsSupported)("a wait under a pseudo-terminal", () => {
       expect(result.transcript).toContain("Make sure it shows the code");
       expect(result.transcript).toContain("ABCD-1234");
       expect(result.transcript).toContain(`${auth.url}/device?user_code=ABCD-1234`);
-      expect(opened?.emitted).toContain("left");
+      expect(opened?.emitted).toContain("expires");
       expect(opened?.emitted).toContain("o to open");
       expect(opened?.emitted).toContain("c to copy");
       expect(opened?.emitted).toContain("esc to stop");

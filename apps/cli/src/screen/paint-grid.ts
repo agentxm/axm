@@ -30,7 +30,7 @@ import {
 import { joinGridLine, layoutTable, type LayoutColumn, type TableLayout } from "./table-layout.js";
 import type { Glyphs } from "./glyphs.js";
 import { displayWidth, padDisplay } from "./width.js";
-import { longestWordWidth, spansOf, truncateText } from "./wrap-text.js";
+import { longestWordWidth, spansOf } from "./wrap-text.js";
 
 /**
  * Label–value pairs with each value starting at `valueStart`. A label that
@@ -98,20 +98,15 @@ const layoutColumn = (
 
 const cellAt = (row: ReadonlyArray<PaintText>, index: number): PaintText => row[index] ?? "";
 
-/** Narrowest a table's name column shortens to before the table stacks instead. */
-const TABLE_NAME_FLOOR = 20;
-
-/**
- * A table's name column as the layout engine sees it: its cells are one word,
- * so it keeps its natural width through every wrapping step and gives way
- * only at the last resort, where its names shorten in the middle.
- */
-const tableNameColumn = (laid: LayoutColumn): LayoutColumn => ({
+/** Stack before cutting an owner, extension name or finding in half. */
+const nameColumn = (laid: LayoutColumn): LayoutColumn => ({
   ...laid,
-  wordWidth: laid.naturalWidth,
-  minWidth: Math.min(laid.naturalWidth, Math.max(laid.headerWidth, TABLE_NAME_FLOOR)),
+  minWidth: laid.naturalWidth,
   priority: "required",
 });
+
+const stackedName = (name: PaintText): PaintText =>
+  /^@[^\s]+\//u.test(plain(name)) ? [{ text: plain(name), kind: "identifier" }] : name;
 
 interface PaintedCell {
   readonly text: PaintText;
@@ -151,34 +146,27 @@ const paintCells = (
 const gridCells = (
   layout: Extract<TableLayout, { _tag: "grid" }>,
   cells: ReadonlyArray<PaintText>,
-  shorten?: { readonly index: number; readonly ellipsis: string },
 ): ReadonlyArray<PaintedCell> =>
-  layout.columns.map((column) => {
-    const cell = cellAt(cells, column.index);
-    return {
-      text:
-        column.index === shorten?.index
-          ? truncateText(cell, column.width, "middle", shorten.ellipsis)
-          : cell,
-      width: column.width,
-      align: column.align,
-    };
-  });
+  layout.columns.map((column) => ({
+    text: cellAt(cells, column.index),
+    width: column.width,
+    align: column.align,
+  }));
 
 const hiddenColumnsNote = (
   source: GridSource,
-  layout: Extract<TableLayout, { _tag: "grid" }>,
+  hidden: ReadonlyArray<number>,
   style: ResolvedStyle,
   indent: number,
 ): ReadonlyArray<string> => {
-  if (layout.hidden.length === 0) return [];
-  const names = layout.hidden.map((index) => plain(source.headers[index] ?? "")).join(", ");
+  if (hidden.length === 0) return [];
+  const names = hidden.map((index) => plain(source.headers[index] ?? "")).join(", ");
   // Set apart from the rows so it never reads as one of them, and saying how
   // to see what it left out.
   return [
     "",
     ...paintPrefixed(
-      `Not shown at this width: ${names}. A wider terminal shows ${layout.hidden.length === 1 ? "it" : "them"}.`,
+      `Not shown at this width: ${names}. A wider terminal shows ${hidden.length === 1 ? "it" : "them"}.`,
       style,
       { indent, first: "", tone: "dim" },
     ),
@@ -208,7 +196,7 @@ export const paintTable = (
         column.header,
         rows.map((row) => cellAt(row.cells, index)),
       );
-      return column.role === "name" ? tableNameColumn(laid) : laid;
+      return column.role === "name" ? nameColumn(laid) : laid;
     }),
   };
   const layout = layoutTable({
@@ -220,34 +208,42 @@ export const paintTable = (
   });
   if (layout._tag === "stacked") {
     const fieldsStart = indent + GUTTER_WIDTH;
-    return rows.flatMap((row, rowIndex) => {
-      // A stacked row names only the cells it has; an empty one would be a bare label.
-      if (row.cells.every((cell) => plain(cell).length === 0)) return [];
-      const [first = "", ...rest] = paintFields(
-        columns
-          .map((column, index) => ({ label: column.header, value: cellAt(row.cells, index) }))
-          .filter((field) => plain(field.value).length > 0),
-        style,
-        {
+    const nameIndex = columns.findIndex((column) => column.role === "name");
+    const hidden = columns.flatMap((column, index) =>
+      column.priority === "optional" && column.role !== "name" ? [index] : [],
+    );
+    const stacked = rows.flatMap((row, rowIndex) => {
+      const name = cellAt(row.cells, nameIndex);
+      const fields = columns.flatMap((column, index) => {
+        const value = cellAt(row.cells, index);
+        return index === nameIndex || hidden.includes(index) || plain(value).length === 0
+          ? []
+          : [{ label: column.header, value }];
+      });
+      const [first, ...rest] = [
+        ...(plain(name).length === 0
+          ? []
+          : paintPrefixed(stackedName(name), style, { indent: fieldsStart, first: "" })),
+        ...paintFields(fields, style, {
           indent: fieldsStart,
           valueStart:
             fieldsStart +
-            Math.max(0, ...columns.map((column) => displayWidth(plain(column.header)))) +
+            Math.max(0, ...fields.map((field) => displayWidth(plain(field.label)))) +
             2,
           gap: 2,
-        },
-      );
+        }),
+      ];
+      if (first === undefined) return [];
       return [
         ...(rowIndex === 0 ? [] : [""]),
-        `${spaces(indent)}${rowGutter(row)}${first.slice(fieldsStart)}`,
+        spaces(indent) + rowGutter(row) + first.slice(fieldsStart),
         ...rest,
       ];
     });
+    return [...stacked, ...hiddenColumnsNote(source, hidden, style, fieldsStart)];
   }
-  const nameIndex = columns.findIndex((column) => column.role === "name");
-  const shorten = nameIndex < 0 ? undefined : { index: nameIndex, ellipsis: style.glyphs.ellipsis };
   const painted = rows.map((row) =>
-    paintCells(gridCells(layout, row.cells, shorten), style, { indent, first: rowGutter(row) }),
+    paintCells(gridCells(layout, row.cells), style, { indent, first: rowGutter(row) }),
   );
   // Once a row wraps, its continuation lines look like rows of their own, so
   // a blank line sets each row apart.
@@ -259,7 +255,7 @@ export const paintTable = (
       tone: "dim",
     }),
     ...painted.flatMap((lines, index) => (wraps && index > 0 ? ["", ...lines] : lines)),
-    ...hiddenColumnsNote(source, layout, style, indent + GUTTER_WIDTH),
+    ...hiddenColumnsNote(source, layout.hidden, style, indent + GUTTER_WIDTH),
   ];
 };
 
@@ -294,17 +290,8 @@ const ledgerColumn = (
     cells,
   );
   if (column.role === "name") {
-    const naturalWidth = Math.max(laid.naturalWidth, nameLaneWidth);
-    const minWidth = Math.min(naturalWidth, nameLaneWidth);
-    // A name gives way in the middle instead of wrapping, so one long unbroken
-    // name never holds the column wider than the key lane.
-    return {
-      ...laid,
-      naturalWidth,
-      minWidth,
-      width: nameLaneWidth,
-      wordWidth: Math.min(laid.wordWidth, minWidth),
-    };
+    // Give back unused padding before moving the values below the name.
+    return { ...nameColumn(laid), naturalWidth: Math.max(laid.naturalWidth, nameLaneWidth) };
   }
   return column.role === "fixed" ? { ...laid, minWidth: laid.naturalWidth } : laid;
 };
@@ -349,7 +336,7 @@ const relocatedText = (
   if (only === undefined) return "";
   if (shown.length === 1) return only.cell;
   return shown.flatMap((part, position) => [
-    ...(position === 0 ? [] : [{ text: glyphs.separator }]),
+    ...(position === 0 ? [] : [{ text: glyphs.separator, separator: true as const }]),
     ...(part.header.length === 0 ? [] : [{ text: `${part.header}  ` }]),
     ...spansOf(part.cell),
   ]);
@@ -459,26 +446,15 @@ export const paintLedger = (
           .filter((cell) => plain(cell).length > 0);
         return [
           // The mark stays in the gutter; only the name moves under its parent.
-          ...paintPrefixed(
-            style.width === "unbounded"
-              ? cellAt(row.cells, 0)
-              : truncateText(
-                  cellAt(row.cells, 0),
-                  Math.max(1, style.width - indent - GUTTER_WIDTH - depthLead(row)),
-                  "middle",
-                  style.glyphs.ellipsis,
-                ),
-            style,
-            {
-              indent,
-              first: `${gutter(markGlyph(row.mark, style))}${spaces(depthLead(row))}`,
-            },
-          ),
+          ...paintPrefixed(stackedName(cellAt(row.cells, 0)), style, {
+            indent,
+            first: `${gutter(markGlyph(row.mark, style))}${spaces(depthLead(row))}`,
+          }),
           ...(rest.length === 0
             ? []
             : paintPrefixed(
                 rest.flatMap((cell, position) => [
-                  ...(position === 0 ? [] : [{ text: glyphs.separator }]),
+                  ...(position === 0 ? [] : [{ text: glyphs.separator, separator: true as const }]),
                   ...(typeof cell === "string" ? [{ text: cell }] : cell),
                 ]),
                 style,
@@ -493,22 +469,11 @@ export const paintLedger = (
   }
   const headers = node.columns.map((column) => column.header);
   const headerCells = gridCells(layout, headers);
-  // The name column keeps its scope and last path segment; it is the one cell
-  // the painter shortens rather than wraps.
-  const shortensName = node.columns[0]?.role === "name" && layout.columns[0]?.index === 0;
   const rowCells = (row: LedgerRow): ReadonlyArray<PaintedCell> => {
     const cells = gridCells(layout, row.cells);
     const lead = depthLead(row);
     const [name, ...rest] = cells;
-    if (name === undefined) return cells;
-    const shortened =
-      shortensName && name.width !== "unbounded"
-        ? {
-            ...name,
-            text: truncateText(name.text, name.width - lead, "middle", style.glyphs.ellipsis),
-          }
-        : name;
-    return lead === 0 ? [shortened, ...rest] : [{ ...shortened, lead }, ...rest];
+    return lead === 0 || name === undefined ? cells : [{ ...name, lead }, ...rest];
   };
   return [
     ...(headerCells.some((header) => plain(header.text).length > 0)

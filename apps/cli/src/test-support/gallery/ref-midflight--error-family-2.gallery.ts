@@ -3,7 +3,7 @@ import { ScaffoldNameInvalid } from "@agentxm/workspace-features/authoring";
 
 import { makeAppError } from "../../app-error/index.js";
 import { appErrorDoc } from "../../app-error/view.js";
-import { failureToAppError, toAppError } from "../../app-error/conversions.js";
+import { toAppError } from "../../app-error/conversions.js";
 import type { Lines } from "../../screen/doc.js";
 import { galleryModule } from "./fixture.js";
 
@@ -16,6 +16,7 @@ import { galleryModule } from "./fixture.js";
  * restating it in a sentence; a usage problem points at help; and a defect
  * reads as an internal problem whose recovery is the report link.
  */
+const defect = new Error("Cannot read properties of undefined (reading 'agents')");
 const refMidflightErrorFamily2: Lines = [
   ...appErrorDoc(
     toAppError(
@@ -38,7 +39,12 @@ const refMidflightErrorFamily2: Lines = [
   ),
   textFormat.blank,
   ...appErrorDoc(
-    failureToAppError(new Error("Cannot read properties of undefined (reading 'agents')")),
+    makeAppError({
+      code: "internal",
+      detail: defect.message,
+      cause: defect,
+      diagnosticId: "43b978a0-4a40-4e2c-9d2d-333b8382ba22",
+    }),
   ),
 ];
 

@@ -12,8 +12,7 @@ export const cacheStatusDoc = (status: {
 }): Lines =>
   recordDoc({
     tone: "neutral",
-    verdict: "Archive cache",
-    facts: [entries(status.entries)],
+    verdict: count(status.entries, "cached archive"),
     fields: [
       { label: "Size", value: bytes(status.bytes) },
       { label: "Limit", value: bytes(status.maxBytes) },

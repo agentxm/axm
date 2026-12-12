@@ -44,7 +44,7 @@ const widthGateFourWidths: Lines = [
       },
       {
         mark: "update",
-        cells: ["@acme/skills/triage", "2.0.1", "update", "from 1.9.4, 8 files"],
+        cells: ["@acme/skills/triage", "1.9.4 to 2.0.1", "update", "publisher changed"],
       },
     ],
   }),

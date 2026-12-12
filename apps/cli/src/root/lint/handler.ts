@@ -40,6 +40,7 @@ export const LintResultDocumentSchema = Schema.Struct(LintJsonDocumentFields);
 
 export interface HandleLintArgs {
   readonly selection: LintSelection;
+  readonly workspace?: string | undefined;
   readonly strict: boolean;
   readonly preview?: boolean;
 }
@@ -54,6 +55,7 @@ const emitJsonDocument = (doc: LintJsonDocument, completion: ResultCompletion) =
 const emitHumanOutput = (args: {
   readonly result: LintWorkspaceResult;
   readonly selection: LintSelection;
+  readonly workspace?: string | undefined;
   readonly exitCode: number;
 }) =>
   Effect.gen(function* () {
@@ -70,6 +72,8 @@ const emitHumanOutput = (args: {
         fix: args.selection.fix && args.result.document.normalization === undefined,
         normalization: args.result.document.normalization?.changes,
         scope: args.selection.scope,
+        staged: args.selection.input.view === "git-index",
+        workspace: args.workspace,
         project: yield* currentProjectName,
         exitCode: args.exitCode,
         verbosity: verbosity.level,
@@ -118,6 +122,7 @@ export const handleLint = Effect.fn("Lint.handle")(function* (args: HandleLintAr
     yield* emitHumanOutput({
       result,
       selection: args.selection,
+      workspace: args.workspace,
       exitCode,
     });
   }

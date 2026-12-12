@@ -22,13 +22,24 @@ const finding = (
   path,
 });
 
-/** The canvas's three findings: two errors, one of them fixable, and a warning. */
+/** Only an instruction alias has an automatic repair. */
 export const staleLockfile = finding(
   "error",
   "workspace/lockfile-valid",
   "Lockfile is stale",
   "axm.lock",
-  { details: ["2 entries do not match axm.json."], fixable: true },
+  {
+    details: ["2 entries do not match axm.json."],
+    helps: ["Review the changes with axm sync --preview."],
+  },
+);
+
+export const missingAlias = finding(
+  "warning",
+  "workspace/instructions-target-current",
+  "The Claude Code instruction file is missing",
+  "CLAUDE.md",
+  { fixable: true },
 );
 
 export const missingDescription = finding(

@@ -29,6 +29,7 @@ export interface ResolvePlanInteractionService {
   readonly isConfirmationAvailable: Effect.Effect<boolean, PlanInteractionFailed>;
   readonly confirmApplyChanges: (
     recovery: CommandInvocation,
+    plan: Plan<unknown, unknown>,
   ) => Effect.Effect<ApplyConfirmation, PlanInteractionFailed>;
   /**
    * Present the immutable candidate. The implementation owns the

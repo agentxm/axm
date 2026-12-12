@@ -1,3 +1,4 @@
-     Extension                             Version   Plan
- +   @acme-en…/skills/audits/soc2-review   1.4.0     install
- +   @acme/skills/code-review              1.4.0     install
+ +   @acme-enterprise/skills/audits/soc2-review
+     1.4.0, install
+ +   @acme/skills/code-review
+     1.4.0, install

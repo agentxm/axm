@@ -1,0 +1,5 @@
+Updated 1 extension  delivery limited for Cursor
+
+     Extension                     Version          Status
+ ~   @acme/skills/triage           1.9.4 to 2.0.1   updated
+     cursor: not updated (project-scoped skills are unsupported)

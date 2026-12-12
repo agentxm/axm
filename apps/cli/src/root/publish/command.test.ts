@@ -116,7 +116,7 @@ describe("root publish", () => {
 
   it.effect("blocks on a source that differs from Git HEAD and ends with its exit code", () => {
     writeReviewSkill();
-    const { provide } = makeContext();
+    const { provide, rendererState } = makeContext();
     const differsFromHead = Effect.provideService(GitDirectoryComparison, {
       compare: ({ directory }) =>
         Effect.succeed(
@@ -140,6 +140,10 @@ describe("root publish", () => {
         // The reported outcome is the whole report: the invocation ends with
         // its exit code, not with a second problem on stderr.
         expect(exit).toEqual(Exit.succeed({ _tag: "ProcessOutcome", exitCode: 2 }));
+        const report = rendererState.docs.map((entry) => entry.doc).join("");
+        expect(report).toContain("src/SKILL.md");
+        expect(report).toMatch(/axm publish --registry publication --preview/u);
+        expect(report).toContain("git status --short");
       }),
     );
   });

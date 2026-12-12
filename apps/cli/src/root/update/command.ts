@@ -25,9 +25,7 @@ import { updateDescription } from "./per-type-command.js";
 
 const updateConfig = {
   source: Argument.String("extension").pipe(
-    Param.withDescription(
-      "Installed extension FQN; optional @version constrains registry sources only",
-    ),
+    Param.withDescription("Full extension name. Use @version to constrain a registry update"),
     Argument.optional,
   ),
   scope: scopeFlag,
@@ -55,12 +53,16 @@ export const updateCommand = Command.make(
   Command.withShortDescription("Update configured extensions within their constraints"),
   Command.withExamples([
     {
+      command: "axm update --preview",
+      description: "Preview updates without applying them",
+    },
+    {
       command: "axm update",
       description: "Update all configured extensions in the current workspace",
     },
     {
       command: "axm update @acme/skills/code-review",
-      description: "Update an installed extension by FQN, regardless of source family",
+      description: "Update one installed extension",
     },
     {
       command: "axm update @acme/hooks/session-audit@^1.2.0",
@@ -69,10 +71,6 @@ export const updateCommand = Command.make(
     {
       command: "axm update @acme/skills/code-review --ignore-release-age",
       description: "Review and bypass minimum release age for one targeted update",
-    },
-    {
-      command: "axm update --preview",
-      description: "Preview updates without applying them",
     },
   ]),
 );

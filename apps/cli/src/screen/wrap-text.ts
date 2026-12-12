@@ -1,11 +1,5 @@
-import { isCopyableSpan, plain, type PaintSpan, type PaintText } from "./doc.js";
-import {
-  displayWidth,
-  takeDisplayEnd,
-  takeDisplayStart,
-  truncateDisplay,
-  type TruncateMode,
-} from "./width.js";
+import { isCopyableSpan, type PaintSpan, type PaintText } from "./doc.js";
+import { displayWidth } from "./width.js";
 
 /**
  * Span-aware word wrapping. Words keep their tone, bold, and link attributes
@@ -49,7 +43,7 @@ const sameAttributes = (left: Attributes, right: Attributes): boolean =>
 
 /** A copyable word is one unbreakable unit: it is never split, even at a space. */
 const isCopyable = (word: Word): boolean =>
-  word.length > 0 && word.every((fragment) => fragment.attributes.copyable === true);
+  word.length > 0 && word.some((fragment) => fragment.attributes.copyable === true);
 
 export const spansOf = (value: PaintText): ReadonlyArray<PaintSpan> =>
   typeof value === "string" ? [{ text: value }] : value;
@@ -83,10 +77,10 @@ const tokenize = (spans: ReadonlyArray<PaintSpan>): ReadonlyArray<ReadonlyArray<
       const line = currentLine();
       const last = line[line.length - 1];
       if (word.length > 0) {
-        word.push({ text: ` ${mark}`, attributes });
+        word.push({ text: mark, attributes });
         flushWord();
       } else if (last !== undefined) {
-        line[line.length - 1] = [...last, { text: ` ${mark}`, attributes }];
+        line[line.length - 1] = [...last, { text: mark, attributes }];
       } else {
         word.push({ text: mark, attributes });
         flushWord();
@@ -95,8 +89,8 @@ const tokenize = (spans: ReadonlyArray<PaintSpan>): ReadonlyArray<ReadonlyArray<
     }
     if (isCopyableSpan(span)) {
       // Whole and unbroken, its own spaces included, so it stays copyable.
-      flushWord();
-      if (span.text.length > 0) currentLine().push([{ text: span.text, attributes }]);
+      // Punctuation touching the span stays attached, just as on a pipe.
+      if (span.text.length > 0) word.push({ text: span.text, attributes });
       continue;
     }
     let buffer = "";
@@ -276,69 +270,6 @@ export const wrapText = (
   return tokenize(spans).flatMap((words) =>
     words.length === 0 ? [[]] : fillLines(words, safeWidth).map(joinWords),
   );
-};
-
-/** Take display columns off one end of a value, keeping every span attribute. */
-const takeSide = (
-  spans: ReadonlyArray<PaintSpan>,
-  width: number,
-  side: "start" | "end",
-): ReadonlyArray<PaintSpan> => {
-  const ordered = side === "start" ? spans : [...spans].reverse();
-  const taken: Array<PaintSpan> = [];
-  let used = 0;
-  for (const span of ordered) {
-    const room = width - used;
-    if (room <= 0) break;
-    const text =
-      side === "start" ? takeDisplayStart(span.text, room) : takeDisplayEnd(span.text, room);
-    if (text.length === 0) break;
-    taken.push({ ...span, text });
-    used += displayWidth(text);
-  }
-  return side === "start" ? taken : taken.reverse();
-};
-
-/** Display width of the run the two values share at `side`. */
-const sharedWidth = (left: string, right: string, side: "start" | "end"): number => {
-  const [one, other] =
-    side === "start" ? [[...left], [...right]] : [[...left].reverse(), [...right].reverse()];
-  let shared = "";
-  for (const [index, character] of one.entries()) {
-    if (character !== other[index]) break;
-    shared += character;
-  }
-  return displayWidth(shared);
-};
-
-/**
- * Shorten a value to `width` display columns, keeping span attributes. A
- * copyable value is returned whole: it is never cut.
- */
-export const truncateText = (
-  value: PaintText,
-  width: number,
-  mode: TruncateMode = "end",
-  ellipsis = "…",
-): PaintText => {
-  const spans = spansOf(value);
-  if (spans.some(isCopyableSpan)) return value;
-  const rendered = plain(value);
-  if (displayWidth(rendered) <= width || width <= 0) return value;
-  const shortened = truncateDisplay(rendered, width, mode, ellipsis);
-  const attributes = { ...spans[0], text: "" };
-  // What survives is a prefix of the value, an ellipsis, and a suffix of it.
-  const head = sharedWidth(shortened, rendered, "start");
-  const tail = sharedWidth(shortened, rendered, "end");
-  return head + displayWidth(ellipsis) + tail === displayWidth(shortened)
-    ? [
-        ...takeSide(spans, head, "start"),
-        { ...attributes, text: ellipsis },
-        ...takeSide(spans, tail, "end"),
-      ]
-    : // A value carrying its own ellipsis cannot be split that way; keeping it
-      // as one span shows the right text rather than the right styling.
-      [{ ...attributes, text: shortened }];
 };
 
 /**

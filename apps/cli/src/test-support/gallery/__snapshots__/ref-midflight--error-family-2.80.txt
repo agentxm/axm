@@ -2,11 +2,9 @@
 
      Name                          "Code Review!"
 
-     --debug shows the cause.
-
 Next
-     Choose a name of lowercase letters, numbers, and hyphens that does not
-     start or end with a hyphen (max 64 chars)
+     Use a name like code-review. Use lowercase letters, numbers and internal
+     hyphens only (max 64 characters).
 
  ✖   Unrecognized flag --staged    usage, exit 2
 
@@ -14,8 +12,9 @@ Next
      axm list --help   See the flags the command takes
 
  ✖   Internal error                internal, exit 10
-     Cannot read properties of undefined (reading 'agents')
-     --debug shows the cause.
+     AXM stopped unexpectedly. Use --debug for technical details.
+
+     Diagnostic ID                 43b978a0-4a40-4e2c-9d2d-333b8382ba22
 
 Next
      https://github.com/agentxm/axm/issues/new/choose

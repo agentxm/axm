@@ -31,13 +31,24 @@ import { failureToAppError, toAppError } from "../app-error/conversions.js";
 import type { OutputFormat } from "./output-mode.js";
 import { makeJsonErrorEnvelope, makeJsonErrorEnvelopeFromAppError } from "./json-envelope.js";
 
-const cliErrorMessage = (errors: ReadonlyArray<{ readonly message?: string }>): string =>
-  errors.map((error) => error.message ?? String(error)).join("; ");
+const cliErrorMessage = (errors: CliError.ShowHelp["errors"], format: OutputFormat): string =>
+  errors
+    .map((error) => {
+      if (
+        format === "text" &&
+        error._tag === "UnrecognizedOption" &&
+        error.suggestions.length === 1
+      ) {
+        return `Unrecognized flag: ${error.option}. Did you mean ${error.suggestions[0]}?`;
+      }
+      return error.message;
+    })
+    .join("; ");
 
-const cliUsageError = (error: CliError.CliError): AppError =>
+const cliUsageError = (error: CliError.CliError, format: OutputFormat): AppError =>
   makeAppError({
     code: "usage",
-    detail: error._tag === "ShowHelp" ? cliErrorMessage(error.errors) : error.message,
+    detail: error._tag === "ShowHelp" ? cliErrorMessage(error.errors, format) : error.message,
     ...(error._tag === "ShowHelp" &&
     error.errors.some((entry) => entry._tag === "UnknownSubcommand")
       ? {
@@ -166,12 +177,12 @@ export const classifyError = (
       if (error.errors.some((entry) => entry._tag === "UnknownSubcommand")) {
         return {
           exitCode: ExitCode.Usage,
-          ...renderAppErrorChannels(cliUsageError(error), format, options),
+          ...renderAppErrorChannels(cliUsageError(error, format), format, options),
         };
       }
 
       if (format !== "text") {
-        const message = redactCredentialText(cliErrorMessage(error.errors));
+        const message = redactCredentialText(cliErrorMessage(error.errors, format));
         return {
           exitCode: ExitCode.Usage,
           stderr: [JSON.stringify(errorEvent("usage", message))],
@@ -191,7 +202,7 @@ export const classifyError = (
       return {
         exitCode: ExitCode.Usage,
         ...renderAppErrorChannels(
-          makeAppError({ code: "usage", detail: cliErrorMessage(error.errors) }),
+          makeAppError({ code: "usage", detail: cliErrorMessage(error.errors, format) }),
           format,
           options,
         ),
@@ -199,11 +210,7 @@ export const classifyError = (
     }
 
     if (format !== "text") {
-      const rawMessage =
-        "errors" in error && Array.isArray(error.errors) && error.errors.length > 0
-          ? cliErrorMessage(error.errors)
-          : error.message;
-      const message = redactCredentialText(rawMessage);
+      const message = redactCredentialText(error.message);
       return {
         exitCode: ExitCode.Usage,
         stderr: [JSON.stringify(errorEvent("usage", message))],
@@ -250,7 +257,7 @@ export const handleError = (
     diagnostic?.diagnosticId === undefined
       ? undefined
       : CliError.isCliError(error)
-        ? cliUsageError(error)
+        ? cliUsageError(error, format)
         : error instanceof OutputWriteFailed
           ? outputFailureToAppError(error)
           : failureToAppError(error);
@@ -259,6 +266,7 @@ export const handleError = (
       ? error
       : makeAppError({
           ...original,
+          cause: original.cause,
           ...(diagnostic?.diagnosticId === undefined
             ? {}
             : { diagnosticId: diagnostic.diagnosticId }),

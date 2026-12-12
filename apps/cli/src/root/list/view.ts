@@ -6,6 +6,9 @@ import type {
 } from "@agentxm/workspace-features/inspection";
 import {
   formatDeprecationWarning,
+  publicRecoveryValue,
+  recoveryPositional,
+  recoveryOption,
   type FailureSuggestedAction,
 } from "@agentxm/workspace-kernel/operations";
 
@@ -98,9 +101,13 @@ const ExtensionListColumns = [
     priority: "required",
     value: (row: ListTableRow) => row.extension,
   },
-  { header: "Type", value: (row: ListTableRow) => extensionTypeText(row.type) },
-  { header: "State", value: stateText },
-  { header: "Version", value: (row: ListTableRow) => row.version },
+  {
+    header: "Type",
+    priority: "optional",
+    value: (row: ListTableRow) => extensionTypeText(row.type),
+  },
+  { header: "State", priority: "required", value: stateText },
+  { header: "Version", priority: "required", value: (row: ListTableRow) => row.version },
   { header: "Source", priority: "optional", value: (row: ListTableRow) => row.source },
   {
     header: "Configured agents",
@@ -118,6 +125,7 @@ const ExtensionListColumns = [
   },
   {
     header: "Assessment",
+    priority: "required",
     value: (row: ListTableRow) =>
       attention(
         row.state === "not-checked"
@@ -219,11 +227,33 @@ const attentionSentence = (rows: ReadonlyArray<ListTableRow>): ReadonlyArray<Tex
       ];
 };
 
-/** Where a flagged row is one lint explains, lint is the next step. */
-const lintNext = (rows: ReadonlyArray<ListTableRow>): ReadonlyArray<FailureSuggestedAction> =>
-  rows.some(lintExplains)
-    ? [{ description: "See what needs attention and how to fix it", cmd: "axm lint" }]
-    : [];
+/** Inspect a specific affected source when there is one. */
+const listNext = (
+  items: ReadonlyArray<ListItem>,
+  rows: ReadonlyArray<ListTableRow>,
+): ReadonlyArray<FailureSuggestedAction> => {
+  const index = rows.findIndex(lintExplains);
+  const item = items[index];
+  const scope =
+    items[0]?.scope === "user" ? [recoveryOption("--scope", publicRecoveryValue("user"))] : [];
+  if (item === undefined) return [];
+  return [
+    { description: "Diagnose local issues", invocation: { command: ["lint"], arguments: scope } },
+    {
+      description: "Inspect the affected source",
+      invocation: {
+        command: ["show"],
+        arguments: [
+          ...scope,
+          ...(item.fqn === undefined
+            ? [recoveryOption("--type", publicRecoveryValue(item.type))]
+            : []),
+          recoveryPositional(publicRecoveryValue(item.fqn ?? item.name)),
+        ],
+      },
+    },
+  ];
+};
 
 /** Where an inventory with nothing in it stands, which decides what it says next. */
 export type EmptyInventory = "no-workspace" | "empty-project" | "empty-user";
@@ -306,7 +336,7 @@ export const listDoc = (options: {
           ],
     mark: (row) => (needsAttention(row) ? "warn" : undefined),
     ...(options.conditions === undefined ? {} : { conditions: options.conditions }),
-    next: coverage === undefined ? lintNext(rows) : [],
+    next: coverage === undefined ? listNext(options.items, rows) : [],
     empty,
   });
 };

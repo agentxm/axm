@@ -21,7 +21,7 @@ export const specification = defineSpecification({
   requirement: "cli/output-preserves-committed-history",
   title: "CLI output preserves the story already told",
   statement:
-    "AXM human output shall preserve committed context, phase dispositions, decisions and exceptions in emission order through later activity, interaction, resize and settlement; animation shall replace only current activity or controls, and a unit that fails shall append its available reason when that failure is observed rather than folding it out of history.",
+    "AXM human output shall preserve committed context, phase dispositions, decisions and exceptions in emission order through later activity, interaction, resize and settlement; animation shall replace only current activity or controls, and a unit that fails shall append its reason when observed or identify an earlier unit with the same reported failure.",
   class: "human-factors",
   role: "experience",
   goals: ["actionable-diagnostics", "extension-adoption"],

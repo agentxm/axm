@@ -4,10 +4,11 @@ import type { NativeLocationRecord } from "@agentxm/workspace-kernel/locations";
 import {
   ABSENT,
   conditionDoc,
-  count,
   emptyDoc,
   fieldsDoc,
   tableDoc,
+  urlSpan,
+  scopePhrase,
   suggestionsDoc,
   type FormatLine,
   type Lines,
@@ -134,59 +135,127 @@ const packDoc = (
 
 /** Requests that did not resolve and observations AXM could not make, as conditions. */
 const inspectionConditions = (result: LocalInspectionDocument): ReadonlyArray<FormatLine> => {
-  const unresolved = result.requests
-    .filter((request) => request.code !== 0)
-    .map((request) => `${request.input}: ${request.resolution}. ${request.reason ?? ""}`.trimEnd());
-  const diagnostics = result.observationDiagnostics.map((diagnostic) => diagnostic.message);
+  const unresolved = result.requests.filter((request) => request.code !== 0);
+  const diagnostics = result.observationDiagnostics.map((diagnostic) =>
+    diagnostic.path === undefined
+      ? diagnostic.message
+      : `${diagnostic.path}: ${diagnostic.message}`,
+  );
   return [
-    ...(unresolved.length === 0
-      ? []
-      : [conditionDoc({ tone: "warn", title: "Some requests did not resolve", body: unresolved })]),
+    ...unresolved.map((request) =>
+      conditionDoc({
+        tone: "warn",
+        title: `${request.input} ${request.resolution === "conflict" ? "is ambiguous" : "not found"} ${scopePhrase(result.scope)}`,
+        ...(request.reason === undefined ? {} : { body: [request.reason] }),
+      }),
+    ),
     ...(diagnostics.length === 0
       ? []
-      : [
-          conditionDoc({
-            tone: "warn",
-            title: "Part of this inspection could not be observed",
-            body: diagnostics,
-          }),
-        ]),
+      : [conditionDoc({ tone: "warn", title: "Inspection incomplete", body: diagnostics })]),
   ];
 };
 
-export const localInspectionDoc = (result: LocalInspectionDocument): Lines => {
+export const localInspectionDoc = (result: LocalInspectionDocument, detailed = false): Lines => {
   const next = suggestionsDoc(
     [...new Set(result.requests.flatMap((request) => request.navigation ?? []))].map((cmd) => ({
       description: "Inspect available local entries",
       cmd,
     })),
   );
-  const coverage = `coverage ${result.coverage.state}${result.coverage.reasons.length === 0 ? "" : `: ${result.coverage.reasons.join("; ")}`}`;
-  if (result.items.length === 0 && result.requests.every((request) => request.code === 0))
-    return [...emptyDoc({ statement: "No local subjects found", facts: [coverage] }), ...next];
+  const conditions = inspectionConditions(result);
+  if (result.items.length === 0 && conditions.length === 0 && result.coverage.state === "complete")
+    return [...emptyDoc({ statement: "No local subjects found" }), ...next];
   return [
-    textFormat.summary({
-      parts: [{ text: count(result.items.length, "local subject") }, { text: coverage }],
-    }),
-    ...localInspectionGroups(result),
-    ...inspectionConditions(result),
+    ...conditions,
+    ...(result.coverage.state === "complete"
+      ? []
+      : [
+          conditionDoc({
+            tone: "warn",
+            title: `Local inspection coverage is ${result.coverage.state}`,
+            body: result.coverage.reasons,
+          }),
+        ]),
+    ...localInspectionGroups(result, detailed),
     ...next,
   ];
 };
 
-const localInspectionGroups = (result: LocalInspectionDocument): Lines => [
+type Subject = LocalInspectionDocument["items"][number];
+
+const sourceValue = (item: Subject): Text => {
+  const { locator, endpoint } = item.identity.source;
+  const source = locator ?? endpoint;
+  if (source === undefined) return item.identity.source.authority;
+  return /^https?:\/\//u.test(source) ? [urlSpan(source)] : source;
+};
+
+const stateDetails = (item: Subject): Lines =>
+  fieldsDoc(item, [
+    { label: "Local name", value: (value) => value.identity.name },
+    { label: "Type", value: (value) => value.identity.type ?? "unmanaged" },
+    { label: "Source authority", value: (value) => value.identity.source.authority },
+    { label: "Desired", value: (value) => value.desired.state },
+    {
+      label: "Accepted",
+      value: (value) =>
+        `${value.accepted.state}${value.accepted.version === undefined ? "" : ` (${value.accepted.version})`}`,
+    },
+    {
+      label: "Observed",
+      value: (value) =>
+        `${value.observed.state}${value.observed.path === undefined ? "" : `: ${value.observed.path}`}`,
+    },
+
+    {
+      label: "Coverage",
+      value: (value) =>
+        [
+          { label: "Desired", coverage: value.desired.coverage },
+          { label: "Accepted", coverage: value.accepted.coverage },
+          { label: "Observed", coverage: value.observed.coverage },
+          { label: "Retention", coverage: value.retention.coverage },
+        ]
+          .map(
+            ({ label, coverage }) =>
+              `${label}: ${coverage.state}${coverage.reasons.length === 0 ? "" : ` (${coverage.reasons.join("; ")})`}`,
+          )
+          .join("; "),
+    },
+  ]);
+
+const localInspectionGroups = (result: LocalInspectionDocument, detailed: boolean): Lines => [
   ...result.items.map((item) =>
     group(item.identity.fqn ?? item.identity.name, [
       ...fieldsDoc(item, [
-        { label: "Local name", value: (value) => value.identity.name },
-        { label: "Type", value: (value) => value.identity.type ?? "unmanaged" },
-        { label: "Scope", value: (value) => value.identity.scope },
-        { label: "Source authority", value: (value) => value.identity.source.authority },
         {
-          label: "Source",
-          value: (value) =>
-            value.identity.source.locator ?? value.identity.source.endpoint ?? ABSENT,
+          label: "Local content",
+          value: ({ observed, accepted }) =>
+            [
+              observed.state,
+              ...(observed.manifestVersion === undefined
+                ? []
+                : [`version ${observed.manifestVersion}`]),
+              ...(observed.drift === "detected" ? ["local changes detected"] : []),
+              ...(accepted.version === undefined || accepted.version === observed.manifestVersion
+                ? []
+                : [`expected version ${accepted.version}`]),
+            ].join(", "),
         },
+        {
+          label: "Retained because",
+          value: (value) =>
+            value.retention.reasons.map((reason) => reason.detail).join("; ") ||
+            "no independent reason established by this inspection",
+        },
+        {
+          label: "Native coverage",
+          value: (value) =>
+            `${value.nativeCoverage.state}${value.nativeCoverage.reasons.length === 0 ? "" : `: ${value.nativeCoverage.reasons.join("; ")}`}`,
+        },
+        { label: "Runtime", value: ({ runtime }) => runtime.state.replaceAll("-", " ") },
+        { label: "Scope", value: (value) => value.identity.scope },
+        { label: "Source", value: sourceValue },
         {
           label: "Configured agents",
           value: (value) => value.agents.configured.join(", ") || ABSENT,
@@ -202,60 +271,24 @@ const localInspectionGroups = (result: LocalInspectionDocument): Lines => [
               .join(", ") || "no native location established",
         },
         {
-          label: "Native coverage",
-          value: (value) =>
-            `${value.nativeCoverage.state}${value.nativeCoverage.reasons.length === 0 ? "" : `: ${value.nativeCoverage.reasons.join("; ")}`}`,
-        },
-        {
           label: "Edit owner",
           value: (value) =>
             `${value.editing.kind}${value.editing.address === undefined ? "" : `: ${value.editing.address.path}${value.editing.address.keys === undefined ? "" : ` (${value.editing.address.keys.join(" → ")})`}`}`,
         },
-        { label: "Desired", value: (value) => value.desired.state },
-        {
-          label: "Accepted",
-          value: (value) =>
-            `${value.accepted.state}${value.accepted.version === undefined ? "" : ` (${value.accepted.version})`}`,
-        },
-        {
-          label: "Observed",
-          value: (value) =>
-            `${value.observed.state}${value.observed.path === undefined ? "" : `: ${value.observed.path}`}`,
-        },
-        { label: "Observed version", value: (value) => value.observed.manifestVersion ?? ABSENT },
-        {
-          label: "Retained because",
-          value: (value) =>
-            value.retention.reasons.map((reason) => reason.detail).join("; ") ||
-            "no independent reason established by this inspection",
-        },
-        { label: "Runtime", value: (value) => value.runtime.state },
-        {
-          label: "Discovery",
-          value: (value) =>
-            value.duplicateDiscoveries
-              .map(
+      ]),
+      ...(item.duplicateDiscoveries.length === 0
+        ? []
+        : [
+            conditionDoc({
+              tone: "warn",
+              title: "Duplicate discovery",
+              body: item.duplicateDiscoveries.map(
                 (duplicate) =>
                   `${duplicate.agentId} already discovers ${duplicate.nativeLocationRefs.length} native locations`,
-              )
-              .join("; ") || "no duplicate discovery established",
-        },
-        {
-          label: "Coverage",
-          value: (value) =>
-            [
-              { label: "Desired", coverage: value.desired.coverage },
-              { label: "Accepted", coverage: value.accepted.coverage },
-              { label: "Observed", coverage: value.observed.coverage },
-              { label: "Retention", coverage: value.retention.coverage },
-            ]
-              .map(
-                ({ label, coverage }) =>
-                  `${label}: ${coverage.state}${coverage.reasons.length === 0 ? "" : ` (${coverage.reasons.join("; ")})`}`,
-              )
-              .join("; "),
-        },
-      ]),
+              ),
+            }),
+          ]),
+      ...(detailed ? stateDetails(item) : []),
       ...packDoc(item, result),
       ...(item.knowledge === undefined
         ? []
@@ -381,5 +414,5 @@ const localInspectionGroups = (result: LocalInspectionDocument): Lines => [
       }),
     ]),
   ),
-  ...nativeDoc(result),
+  ...(detailed ? nativeDoc(result) : []),
 ];

@@ -1,28 +1,24 @@
-Check  2 local subjects
+ ▲   Selected checks need attention
+                    2 local subjects, no
+                    changes made
 
-     Subject
-     skill:code-review
-     skill:triage
-
-     Not shown at this width: Included
-     because. A wider terminal shows it.
-
-     Check           Coverage
-     compatibility   complete
-     convergence     incomplete
-
-     Not shown at this width:
-     Conclusion. A wider terminal shows
-     it.
-
- ▲   Some checks could not cover
-     everything
-     convergence: The installed content
-     is missing
-
- ●   Sync would change the workspace
+ ●   Proposed sync changes
      @acme/skills/code-review: Reinstall
      the missing content
 
-Selected checks need attention
-  no changes made
+ ▲   Incomplete checks
+     convergence: The installed content
+     is missing
+
+     compatibility
+     Coverage    complete
+     Conclusion  satisfied
+
+     convergence
+     Coverage    incomplete
+     Conclusion  attention required
+
+Next
+     axm sync --preview
+       Review the proposed workspace
+       changes

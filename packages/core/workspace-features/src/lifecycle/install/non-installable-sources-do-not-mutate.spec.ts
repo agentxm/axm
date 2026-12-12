@@ -14,14 +14,14 @@ export const specification = defineSpecification({
   requirement: "cli/install/non-installable-sources-do-not-mutate",
   title: "Install rejects a source it cannot install without changing the workspace",
   statement:
-    "When the install source is a bare name or names an unknown extension type, the install shall fail with usage guidance or a not-found outcome and shall not change settings, the lockfile, or workspace content.",
+    "An install from a bare name, an unknown extension type or a missing or empty local path shall fail without changing the workspace, identify an unmatched local path and give guidance distinguishing absence from a lack of matching extensions.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "actionable-diagnostics"],
   boundaryRationale:
     "Production acquisition, state capture and settlement share a native temporary workspace and file Registry; accepted resolutions and realized output bytes are observed on disk.",
   boundary: "platform",
-  methods: ["property"],
+  methods: ["property", "example"],
   derivedFrom: [],
   supersedes: [],
   assumptions: [],
@@ -68,6 +68,32 @@ describe("Non-installable install sources", () => {
       );
     },
   );
+
+  it.effect.each([
+    { source: "./missing", detail: "Source path not found" },
+    { source: "./empty", detail: "No matching installable extensions" },
+  ])("distinguishes the source failure at $source", ({ source, detail }) => {
+    const { workspace, cleanup } = makeInstallWorld();
+    cleanups.push(cleanup);
+    workspace.writeFile("empty/README.md", "No packages here.");
+    const before = workspace.snapshot();
+    return workspace
+      .provide(
+        Effect.gen(function* () {
+          const failure = yield* applyInstall(
+            installRequest({ subject: { kind: "source", source } }),
+          ).pipe(Effect.flip);
+          expect(failure).toMatchObject({ category: "not_found" });
+          if (failure instanceof OperationRefused) {
+            expect(failure.detail).toContain(source);
+            expect(failure.detail).toContain(detail);
+            expect(failure.recover).toBeTruthy();
+          }
+          expect(workspace.snapshot()).toEqual(before);
+        }),
+      )
+      .pipe(Effect.provide(NodeServices.layer));
+  });
 
   it.effect("an unknown plural type in a registry name is rejected without mutation", () => {
     const { workspace, cleanup } = makeInstallWorld();

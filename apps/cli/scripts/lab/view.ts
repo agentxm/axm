@@ -19,7 +19,7 @@ import * as Terminal from "effect/Terminal";
 
 import { asciiGlyphs, unicodeGlyphs } from "../../src/screen/glyphs.js";
 import * as Stdio from "effect/Stdio";
-import { padDisplay, truncateLine } from "../../src/screen/width.js";
+import { displayRows, padDisplay, truncateLine } from "../../src/screen/width.js";
 import {
   galleryWidths,
   paintFixture,
@@ -85,7 +85,7 @@ const frame = (
     fixture,
     { columns: width, rows: bodyRows },
     { colors: state.colors, glyphs: state.ascii ? asciiGlyphs : unicodeGlyphs },
-  );
+  ).flatMap((line) => displayRows(line, width));
   const fitted = Option.isNone(state.width);
   const header = truncateLine(
     ` ${fixture.name}  ${String(width)} columns${fitted ? " (fit)" : ""}  ${state.ascii ? "ascii" : "unicode"}  ${state.colors ? "colour" : "plain"}  ${String(state.index + 1)}/${String(fixtures.length)} `,
@@ -95,11 +95,7 @@ const frame = (
   const shown = lines.slice(scroll, scroll + bodyRows);
   // A narrower painting shows where its edge is.
   const edge = fitted ? "" : dim(state.ascii ? "|" : "│", state.colors);
-  const body = shown.map((line) =>
-    fitted
-      ? truncateLine(line, terminal.columns)
-      : `${padDisplay(truncateLine(line, width), width)}${edge}`,
-  );
+  const body = shown.map((line) => (fitted ? line : `${padDisplay(line, width)}${edge}`));
   const position =
     lines.length > bodyRows
       ? `lines ${String(scroll + 1)}–${String(scroll + shown.length)} of ${String(lines.length)}  `

@@ -32,18 +32,6 @@ export const duration = (elapsedMs: number): string =>
     : `${String(Math.round(elapsedMs / 100) / 10)}s`;
 
 /**
- * How long is left before a handoff expires, as an open wait says it: minutes
- * and zero-padded seconds, as a clock reads. A wait that has run out says so
- * rather than counting past zero.
- */
-export const remainingTime = (remainingMs: number): string => {
-  if (remainingMs <= 0) return "expired";
-  const seconds = Math.ceil(remainingMs / 1_000);
-  const minutes = Math.floor(seconds / 60);
-  return `${String(minutes)}:${String(seconds % 60).padStart(2, "0")} left`;
-};
-
-/**
  * A description set beside a command, such as a `Next` action's, is a
  * fragment: a single sentence loses its closing stop, while prose of several
  * sentences keeps its own.
@@ -67,7 +55,7 @@ export const versionMove = (from: string | undefined, to: string | undefined): s
 export const capitalized = (value: string): string =>
   `${value.slice(0, 1).toUpperCase()}${value.slice(1)}`;
 
-type Instant = DateTime.DateTime | Date | string;
+type Instant = DateTime.DateTime | Date | string | number;
 
 const instant = (value: Instant): DateTime.DateTime | undefined =>
   DateTime.isDateTime(value) ? value : Option.getOrUndefined(DateTime.make(value));

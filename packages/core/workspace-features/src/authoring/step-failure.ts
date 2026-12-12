@@ -191,7 +191,7 @@ const renderAuthoringFailureDetails = (error: AuthoringFamilyFailure): StepFailu
         title: `Invalid ${error.subject} name`,
         detail: `Invalid ${error.subject} name: "${error.name}"`,
         inputs: [{ label: "Name", value: `"${error.name}"` }],
-        recover: `Choose a name of lowercase letters, numbers, and hyphens that does not start or end with a hyphen (max ${error.maxLength} chars)`,
+        recover: `Use a name like code-review. Use lowercase letters, numbers and internal hyphens only (max ${error.maxLength} characters).`,
       });
     case "AuthoringScopeUnsupported":
       return makeStepFailure({

@@ -1,2 +1,2 @@
  ✔   No extensions selected for
-     publishing
+     publishing     project scope, @acme

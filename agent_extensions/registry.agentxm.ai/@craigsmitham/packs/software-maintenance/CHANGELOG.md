@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+Restores `align` (>=0.1.2) for bringing code back into line with applicable
+requirements and guidance. The pack now includes eight explicitly invoked
+skills and the existing rule. You can still install `align` independently.
+
 ## 0.3.0
 
 Adds the standing `minimize-conceptual-complexity` rule to workspace

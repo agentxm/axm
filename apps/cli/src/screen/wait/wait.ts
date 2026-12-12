@@ -18,7 +18,7 @@ export interface WaitView {
   readonly status: string;
   /** Instructions and copyable values printed once before the wait. */
   readonly brief: Lines;
-  /** Expiry time in epoch milliseconds, used to show the time left at the start. */
+  /** Expiry time in epoch milliseconds, shown as an absolute deadline in scrollback. */
   readonly expiresAtMs?: number;
 }
 

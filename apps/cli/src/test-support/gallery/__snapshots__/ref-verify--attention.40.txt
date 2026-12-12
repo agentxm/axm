@@ -1,33 +1,26 @@
-Verify
-  on agentxm
-  (https://registry.agentxm.ai) ,
-  selected by --registry
+Missing version
+@acme/skills/standup@1.0.0
+  1 of 2 releases passed the applicable
+  checks, no changes made
+agentxm (https://registry.agentxm.ai),
+selected by --registry
 
-     Release
-     @acme/skills/review@1.0.0
- ▲   @acme/skills/standup@1.0.0
-
-     Not shown at this width: Presence,
-     Identity, Archive. A wider terminal
-     shows them.
-
- ▲   What the registry reported
-     Identity not assessed for
-     @acme/skills/review@1.0.0,
+ ▲   Check details
+     Confirm the requested version and
+     registry before publishing.
+     Identity not assessed. No expected
+     integrity was supplied.
+     Archive not established for
      @acme/skills/standup@1.0.0. No
-     expected integrity was supplied.
-     @acme/skills/standup@1.0.0: the
-     extension is visible, but the
-     Registry does not list version
-     1.0.0.
-     @acme/skills/standup@1.0.0: archive
-     not assessed. The version is not
-     listed.
+     archive was read because the
+     selected version is not listed.
 
-The selected 2 releases did not verify
-  2 requested , 2 distinct , no changes
-  made
+     @acme/skills/review@1.0.0
+     Presence  satisfied
+     Identity  not assessed
+     Archive   satisfied
 
-Next
-     axm publish @acme/skills/standup
-       Publish the missing version
+ ▲   @acme/skills/standup@1.0.0
+     Presence  version missing
+     Identity  not assessed
+     Archive   unknown

@@ -176,9 +176,9 @@ describe("Choosing what to install from a source", () => {
       const view = screen.state.script.views[0];
       for (const fact of [
         "1 pack, 2 skills, 1 rule",
-        "Select extensions to install",
+        "Select at least one extension",
         "Packs/kit",
-        "brings skill review",
+        "includes skill review",
         "Skills/lint",
         "Skills/review",
         "Rules/style",

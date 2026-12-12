@@ -1,16 +1,20 @@
 import { listSkills, type SkillListRow } from "@agentxm/workspace-features/inspection";
 import { type ViewColumn } from "../../screen/index.js";
-import {
-  inventoryActivation,
-  inventoryAgentOutcomes,
-  inventoryLifecycle,
-} from "../inventory-view.js";
+import { inventoryActivation, agentOutcomesColumn, inventoryLifecycle } from "../inventory-view.js";
 import { inventoryList, makePerTypeListCommand } from "../shared/list-command.js";
 
 const SkillListColumns = [
   { header: "Name", role: "name", priority: "required", value: (row: SkillListRow) => row.name },
-  { header: "Management", value: (row: SkillListRow) => inventoryLifecycle(row) },
-  { header: "Activation", value: (row: SkillListRow) => inventoryActivation(row) },
+  {
+    header: "Management",
+    priority: "required",
+    value: (row: SkillListRow) => inventoryLifecycle(row),
+  },
+  {
+    header: "Activation",
+    priority: "required",
+    value: (row: SkillListRow) => inventoryActivation(row),
+  },
   { header: "Type", priority: "optional", value: (row: SkillListRow) => row.sourceType },
   {
     header: "Observed agents",
@@ -22,33 +26,7 @@ const SkillListColumns = [
     priority: "required",
     value: (row: SkillListRow) => (row.configuredAgents ?? []).join(", ") || "none",
   },
-  {
-    header: "Native locations",
-    priority: "required",
-    value: (row: SkillListRow) =>
-      row.nativeLocations
-        ?.map(
-          (unit) =>
-            `${unit.address.path}: ${unit.state}${unit.policyReasons.length === 0 ? "" : ` (${unit.policyReasons.join(", ")})`}`,
-        )
-        .join("; ") || "unverified",
-  },
-  {
-    header: "Discovery",
-    priority: "required",
-    value: (row: SkillListRow) =>
-      row.duplicateDiscoveries
-        ?.map(
-          (duplicate) =>
-            `${duplicate.agentId} can discover this Skill in ${duplicate.nativeUnits.length} populated locations; native selection is unverified`,
-        )
-        .join("; ") || "native selection unverified",
-  },
-  {
-    header: "Agent outcomes",
-    priority: "required",
-    value: (row: SkillListRow) => inventoryAgentOutcomes(row.agentOutcomes),
-  },
+  agentOutcomesColumn,
 ] satisfies ReadonlyArray<ViewColumn<SkillListRow>>;
 
 const { handler, command } = makePerTypeListCommand({

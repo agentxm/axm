@@ -1,4 +1,4 @@
-Install  in platform-services, agents: claude-code, codex
+Installed 1 pack and 2 members  in platform-services, agents: claude-code, codex
 
      Extension                                         Version   Status
  +   @acme/packs/review-kit                            2.1.0     created
@@ -10,8 +10,3 @@ Install  in platform-services, agents: claude-code, codex
        agent_extensions/registry.agentxm.ai/@acme/skills/incident-review
  =     @acme/knowledge/runbooks                        5.2.0     unchanged
        3 files, agent_extensions/registry.agentxm.ai/@acme/knowledge/runbooks
-
-Installed 3 extensions
-
-Next
-     axm list   Inspect installed extensions

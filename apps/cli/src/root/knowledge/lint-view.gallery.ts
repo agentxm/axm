@@ -29,10 +29,7 @@ const findings = Schema.decodeUnknownSync(KnowledgeLintQueryResultSchema)({
   ],
 });
 
-/**
- * Knowledge validation reads as `axm lint` does: a findings ledger with the
- * rule set beneath each finding, and the counts with the exit code last.
- */
+/** File diagnostics and a clean result for the same bundle count. */
 export default galleryModule(
   {
     name: "ref-knowledge-lint--findings",

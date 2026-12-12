@@ -1,4 +1,4 @@
-Archive cache  42 archive cache entries
+42 cached archives
 
      Size                          18.4 MB
      Limit                         500 MB

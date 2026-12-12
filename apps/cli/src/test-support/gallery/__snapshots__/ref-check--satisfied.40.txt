@@ -1,19 +1,4 @@
-Check  2 local subjects
-
-     Subject
-     skill:code-review
-     skill:triage
-
-     Not shown at this width: Included
-     because. A wider terminal shows it.
-
-     Check           Coverage
-     compatibility   complete
-     convergence     complete
-
-     Not shown at this width:
-     Conclusion. A wider terminal shows
-     it.
-
-Selected checks satisfied
-  no changes made
+ ✔   Passed compatibility and
+     convergence
+                    2 local subjects, no
+                    changes made

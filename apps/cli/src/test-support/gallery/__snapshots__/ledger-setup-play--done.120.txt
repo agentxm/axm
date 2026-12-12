@@ -1,20 +1,5 @@
-     Target                        Status      Detail
- +   axm.json                      created
- +   axm.lock                      created
- ~   .gitignore                    updated
- =   AGENTS.md                     unchanged
- +   CLAUDE.md                     created
- +   .cursor/rules/agents.mdc      created
- +   @agentxm/skills/axm           created     0.31.1
- +   .claude/skills/axm            created     Claude Code
- +   .agents/skills/axm            created     Codex
- +   .cursor/skills/axm            created     Cursor
-
- ●   Some extension types are limited for this project
-     Hook: AXM cannot write Cursor hooks yet.
-
-Set up AXM for 3 agents  8 created, 1 updated
+Set up AXM for Claude Code, Codex, and Cursor  8 created, 1 updated
+ ●   Hook: AXM cannot write Cursor hooks yet.
 
 Next
      axm discover   Discover recommended extensions
-     axm sync --preview   Preview workspace reconciliation

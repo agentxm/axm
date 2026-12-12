@@ -12,7 +12,7 @@ import {
   verdictFacts,
   type Tone,
 } from "../../screen/index.js";
-import { ALREADY_PUBLISHED, publishOutcome } from "./phrases.js";
+import { ALREADY_PUBLISHED, publishDisposition, publishOutcome } from "./phrases.js";
 import {
   distinct,
   versionedPublishIdentity,
@@ -97,16 +97,39 @@ export const publishVerdictOf = (
       aside: verdictFacts(interrupted, problemAside),
     };
   }
-  if (placed.length === 0) {
-    return { tone: "ok", verdict: "No extensions selected for publishing", aside: [], alone: true };
-  }
   const failure = result.execution.failure;
+  if (
+    result.mode === "preview" &&
+    (failure !== undefined || failed.length > 0 || blocked.length > 0 || notTried.length > 0)
+  ) {
+    return {
+      tone: "error",
+      verdict: "Publish preview blocked. Nothing uploaded",
+      aside: problemAside,
+      ...(failure === undefined ? {} : { reason: failure.message }),
+    };
+  }
+  if (placed.length === 0 && failure === undefined) {
+    const { decisions, owners, scope, types } = result.selection;
+    const excluded = decisions.filter((decision) => decision.disposition !== "included");
+    const [only] = excluded;
+    const aside =
+      only !== undefined && excluded.length === 1
+        ? [`${only.selector ?? only.id} ${publishDisposition(only.disposition)}`]
+        : [
+            `${scope} scope`,
+            ...owners,
+            ...types,
+            ...distinct(excluded.map((decision) => publishDisposition(decision.disposition))),
+          ];
+    return { tone: "ok", verdict: "No extensions selected for publishing", aside, alone: true };
+  }
   if (failure !== undefined) {
     const [ownCondition] = blocked;
     return ownCondition === undefined
       ? {
           tone: "error",
-          verdict: failureVerdict(Math.max(1, placed.length)),
+          verdict: failed.length > 0 ? failureVerdict(failed.length) : "Publish failed",
           aside: problemAside,
           reason: failure.message,
         }
@@ -128,13 +151,6 @@ export const publishVerdictOf = (
         };
   }
   if (result.mode === "preview") {
-    if (failed.length > 0) {
-      return {
-        tone: "error",
-        verdict: failureVerdict(failed.length),
-        aside: [NO_CHANGES_MADE, ...problemAside],
-      };
-    }
     if (toPublish.length === 0 && existing.length > 0) {
       return { tone: "ok", verdict: alreadyPublishedVerdict(existing), aside: [], alone: true };
     }
@@ -168,7 +184,7 @@ export const publishVerdictOf = (
       tone: "error",
       verdict: `Publish did not confirm ${count(unconfirmed.length, "extension")}`,
       aside: problemAside,
-      reason: "Re-run publish; versions the registry committed are reported as already published.",
+      reason: "Retry publication. The registry will skip any version it already committed.",
     };
   }
   if (existing.length > 0) {

@@ -5,11 +5,9 @@ import {
 } from "../../test-support/gallery/samples/inspection-samples.js";
 import { localCheckDoc } from "./view.js";
 
-/**
- * `axm check` as a result: what it assessed and how each check concluded,
- * the conditions that need attention grouped by kind, and the verdict last.
- */
+/** Default verdicts and the expanded evidence for the same selection. */
 export default galleryModule(
   { name: "ref-check--satisfied", doc: localCheckDoc(satisfiedCheckSample) },
   { name: "ref-check--attention", doc: localCheckDoc(attentionCheckSample) },
+  { name: "ref-check--verbose", doc: localCheckDoc(satisfiedCheckSample, true) },
 );

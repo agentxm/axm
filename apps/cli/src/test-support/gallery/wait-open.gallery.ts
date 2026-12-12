@@ -4,7 +4,7 @@ import { waitDoc } from "../../screen/wait/view.js";
 import { deviceSignIn, deviceSignInNowMs } from "./samples/handoff-waits.js";
 import { galleryModule } from "./fixture.js";
 
-/** Device instructions followed by the initial time remaining and available keys. */
+/** Device instructions followed by the expiry time and available keys. */
 const waitOpen: Lines = [
   ...deviceSignIn.brief,
   textFormat.blank,

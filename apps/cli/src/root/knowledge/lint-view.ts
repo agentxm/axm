@@ -11,14 +11,7 @@ import {
   operationResultDoc,
   titleDoc,
   type Lines,
-  type LedgerColumn,
-  type LedgerRow,
 } from "../../screen/index.js";
-
-const KNOWLEDGE_LINT_COLUMNS: ReadonlyArray<LedgerColumn> = [
-  { header: "Finding", role: "name" },
-  { header: "Location", role: "elastic", priority: "required" },
-];
 
 const ruleSetLabels = {
   "okf-conformance": "OKF conformance",
@@ -26,10 +19,7 @@ const ruleSetLabels = {
   "registry-safety": "Registry safety",
 } as const satisfies Record<KnowledgeRuleSet, string>;
 
-/**
- * `axm knowledge lint` as `axm lint` reads: a findings ledger with what is
- * wrong and where, the rule set beneath each finding, and the counts last.
- */
+/** Keep the location copyable and the rule profile attached to its diagnostic. */
 export const knowledgeLintDoc = (
   document: typeof KnowledgeLintQueryResultSchema.Type,
   result: { readonly bundleCount: number; readonly errorCount: number },
@@ -41,21 +31,24 @@ export const knowledgeLintDoc = (
   const warnings = document.diagnostics.filter(
     (diagnostic) => diagnostic.severity !== "error",
   ).length;
-  const rows = document.diagnostics.map((diagnostic): LedgerRow => ({
-    mark: diagnostic.severity === "error" ? "error" : "warn",
-    cells: [
-      diagnostic.message.replace(/\.$/u, ""),
-      `${diagnostic.bundle}/${diagnostic.relativePath}${
-        diagnostic.line === undefined
-          ? ""
-          : `:${String(diagnostic.line)}${diagnostic.column === undefined ? "" : `:${String(diagnostic.column)}`}`
-      }`,
-    ],
-    children: [textFormat.paragraph({ tone: "dim", text: ruleSetLabels[diagnostic.ruleSet] })],
-  }));
+  const findings = document.diagnostics.map((diagnostic) => {
+    const line =
+      diagnostic.line === undefined
+        ? ""
+        : `:${String(diagnostic.line)}${diagnostic.column === undefined ? "" : `:${String(diagnostic.column)}`}`;
+    const error = diagnostic.severity === "error";
+    return textFormat.paragraph({
+      text: [
+        { text: `${diagnostic.bundle}/${diagnostic.relativePath}${line}`, kind: "identifier" },
+        { text: error ? "  error  " : "  warning  ", tone: error ? "error" : "warn" },
+        { text: diagnostic.message },
+        { text: ` (${ruleSetLabels[diagnostic.ruleSet]})`, tone: "dim" },
+      ],
+    });
+  });
   return operationResultDoc({
     title: titleDoc("Lint knowledge", { facts: [bundles] }),
-    body: [textFormat.ledger({ columns: KNOWLEDGE_LINT_COLUMNS, rows })],
+    body: [textFormat.blank, ...findings, textFormat.blank],
     verdict: [
       textFormat.headline({
         verdict: true,

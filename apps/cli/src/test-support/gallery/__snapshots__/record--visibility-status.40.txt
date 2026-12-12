@@ -1,7 +1,7 @@
-@acme/skills/review  not established
+@acme/skills/review  Visibility unknown
 
      Intended       not configured
-     Actual         not established
+     Registry       unconfirmed
 
  ▲   Declare visibility in the manifest
      before publishing a new extension

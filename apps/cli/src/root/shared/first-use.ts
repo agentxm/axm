@@ -1,4 +1,4 @@
-import { canPrompt, writeNote, Output, headlineDoc } from "../../screen/index.js";
+import { canPrompt, writeNote, Output, headlineDoc, list } from "../../screen/index.js";
 /**
  * What a command that can establish a workspace does when its scope has no
  * settings yet.
@@ -210,7 +210,10 @@ export const setUpFirstUse = (args: {
     if (transition.cancelled) {
       return yield* new WorkspaceInitializationCancelled({ message: "Setup cancelled" });
     }
-    yield* writeNote(screen, headlineDoc("ok", "Set up AXM")).pipe(Effect.mapError(screenFailure));
+    const agentIds = transition.settings.agents ?? [];
+    const outcome =
+      agentIds.length > 0 ? `Set up AXM for ${list(agentIds)}` : "Set up AXM without agents";
+    yield* writeNote(screen, headlineDoc("ok", outcome)).pipe(Effect.mapError(screenFailure));
     const setUp: FirstUse = { _tag: "SetUp" };
     return setUp;
   });

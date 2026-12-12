@@ -78,6 +78,29 @@ describe("release verification human document", () => {
         }),
       ]),
     );
-    expect(text).toContain("Verification of the selected release is incomplete");
+    expect(text).toContain("Verification incomplete for 1 release");
+  });
+
+  it("keeps a missing version separate from releases whose applicable checks passed", () => {
+    const text = painted(
+      documentOf([
+        release("ok", { observed }),
+        release("missing", {
+          presence: {
+            coverage: { state: "complete" },
+            conclusion: "attention-required",
+            finding: "version-missing",
+          },
+          archive: {
+            coverage: { state: "incomplete", reasons: ["Not listed."] },
+            conclusion: "unknown",
+          },
+        }),
+      ]),
+    );
+    expect(text).toContain("Missing version @acme/skills/missing@1.0.0");
+    expect(text).toContain("1 of 2 releases passed the applicable checks");
+    expect(text).toContain("Identity not assessed. No expected integrity was supplied.");
+    expect(text).toContain("Confirm the requested version and registry");
   });
 });

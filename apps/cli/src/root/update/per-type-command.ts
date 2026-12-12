@@ -26,7 +26,7 @@ import {
 import { handleWorkspaceUpdate } from "./workspace-update-handler.js";
 
 export const updateDescription =
-  "Resolve permitted changes to selected extensions. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.";
+  "Update selected extensions within their configured constraints. Exact pins stay fixed. An unchanged result covers only the selected resolution and intent. Use axm check for diagnostics and axm sync for reconciliation.";
 
 export const makePerTypeUpdateCommand = (type: WorkspaceUpdatableType) => {
   const { route, noun, exampleName } = extensionTypePresentation(type);

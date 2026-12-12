@@ -23,9 +23,7 @@ export const specification = defineSpecification({
     "cli/non-tty-output-is-plain-and-unpadded",
   ],
   supersedes: [],
-  assumptions: [
-    "A ledger's protected name column is shortened in the middle rather than relocated, which `cli/names-yield-width-last` owns; this obligation covers every other column.",
-  ],
+  assumptions: [],
   openQuestions: [],
 });
 

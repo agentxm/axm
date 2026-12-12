@@ -4,7 +4,6 @@ import type { Change, Status } from "./doc.js";
 export interface Glyphs {
   readonly outcomes: Readonly<Record<Change | Status, string>>;
   readonly separator: string;
-  readonly ellipsis: string;
 }
 
 export const unicodeGlyphs: Glyphs = {
@@ -23,7 +22,6 @@ export const unicodeGlyphs: Glyphs = {
     "not-tried": ".",
   },
   separator: ", ",
-  ellipsis: "…",
 };
 
 export const asciiGlyphs: Glyphs = {
@@ -42,5 +40,4 @@ export const asciiGlyphs: Glyphs = {
     "not-tried": ".",
   },
   separator: ", ",
-  ellipsis: "...",
 };

@@ -1,5 +1,6 @@
-Update
-  in storefront , agents: claude-code,
+Updated 4 extensions
+  27 already current, 3 not selected, in
+  storefront, agents: claude-code,
   codex, grok-cli, opencode, cursor
 
  ~   @acme/knowledge/development
@@ -23,6 +24,46 @@ Update
        agent_extensions/
        registry.agentxm.ai/skills/
        simplify
+
+ ▲   4 deprecated extensions
+     @acme/skills/audit, use
+     @acme/skills/review
+     Review checks existing files
+     without modifying them.
+     axm migrate @acme/skills/audit --preview
+     @acme/packs/dev, use
+     @acme/packs/engineering
+     axm migrate @acme/packs/dev --preview
+     @acme/skills/dev, use
+     @acme/skills/engineering
+     axm migrate @acme/skills/dev --preview
+     @acme/knowledge/dev, use
+     @acme/knowledge/engineering
+     axm migrate @acme/knowledge/dev --preview
+
+ ▲   5 releases allowed before the 24h
+     minimum release age
+     Allowed by project
+     minimumReleaseAgeExclude, otherwise
+     held until 22 Sep 2026 16:44 UTC
+     @acme/knowledge/development 2.4.0,
+     published 21 Sep 2026 16:44 UTC
+     @acme/packs/maintenance 0.3.0,
+     published 21 Sep 2026 16:44 UTC
+     @acme/rules/complexity 0.1.0
+     (required by
+     @acme/packs/maintenance), published
+     21 Sep 2026 16:44 UTC
+     @acme/skills/prune 0.2.2 (required
+     by @acme/packs/maintenance),
+     published 21 Sep 2026 16:44 UTC
+     @acme/skills/simplify 0.2.1
+     (required by
+     @acme/packs/maintenance), published
+     21 Sep 2026 16:44 UTC
+
+Already current
+
  =   @acme/skills/audit
      0.1.0, already current,
      agent_extensions/
@@ -157,60 +198,10 @@ Update
      agent_extensions/
      registry.agentxm.ai/@acme/skills/
      check-25
- =   @acme/skills/format
-     -, not selected
- =   @acme/skills/sort
-     -, not selected
- =   @acme/skills/lint
-     -, not selected
 
- ▲   4 deprecated extensions
-     @acme/skills/audit, use
-     @acme/skills/review
-     Review checks existing files
-     without modifying them.
-     axm migrate @acme/skills/audit --preview
-     @acme/packs/dev, use
-     @acme/packs/engineering
-     axm migrate @acme/packs/dev --preview
-     @acme/skills/dev, use
-     @acme/skills/engineering
-     axm migrate @acme/skills/dev --preview
-     @acme/knowledge/dev, use
-     @acme/knowledge/engineering
-     axm migrate @acme/knowledge/dev --preview
+Not selected
 
- ▲   5 releases allowed before the 24h
-     minimum release age
-     Allowed by project
-     minimumReleaseAgeExclude
-     @acme/knowledge/development 2.4.0,
-     published 21 Sep 2026 16:44 UTC,
-     otherwise held until 22 Sep 2026
-     16:44 UTC
-     @acme/packs/maintenance 0.3.0,
-     published 21 Sep 2026 16:44 UTC,
-     otherwise held until 22 Sep 2026
-     16:44 UTC
-     @acme/rules/complexity 0.1.0
-     (required by
-     @acme/packs/maintenance), published
-     21 Sep 2026 16:44 UTC, otherwise
-     held until 22 Sep 2026 16:44 UTC
-     @acme/skills/prune 0.2.2 (required
-     by @acme/packs/maintenance),
-     published 21 Sep 2026 16:44 UTC,
-     otherwise held until 22 Sep 2026
-     16:44 UTC
-     @acme/skills/simplify 0.2.1
-     (required by
-     @acme/packs/maintenance), published
-     21 Sep 2026 16:44 UTC, otherwise
-     held until 22 Sep 2026 16:44 UTC
-
-Updated 4 extensions
-  27 already current , 3 not selected
-
-Next
-     axm list
-       Inspect installed extensions
+     Extension             Status
+ =   @acme/skills/format   not selected
+ =   @acme/skills/sort     not selected
+ =   @acme/skills/lint     not selected

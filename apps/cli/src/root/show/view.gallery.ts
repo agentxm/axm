@@ -12,6 +12,7 @@ import { localInspectionDoc } from "./view.js";
  */
 export default galleryModule(
   { name: "detail--show", doc: localInspectionDoc(inspectionSample) },
+  { name: "detail--show-verbose", doc: localInspectionDoc(inspectionSample, true) },
   {
     name: "detail--show-unresolved",
     doc: localInspectionDoc(unresolvedInspectionSample),

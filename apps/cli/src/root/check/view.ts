@@ -3,10 +3,11 @@ import type { LocalCheckDocument } from "@agentxm/workspace-features/inspection"
 import {
   conditionDoc,
   count,
+  list,
   NO_CHANGES_MADE,
-  operationResultDoc,
+  suggestionsDoc,
+  factParts,
   tableDoc,
-  titleDoc,
   type FormatLine,
   type Lines,
 } from "../../screen/index.js";
@@ -65,61 +66,77 @@ const compatibilityIssues = (result: LocalCheckDocument): ReadonlyArray<string> 
     : []),
 ];
 
-/**
- * `axm check` as a result: the subjects it assessed and how each check
- * concluded, the conditions that need attention grouped by kind, and the
- * verdict last, as every result closes.
- */
-export const localCheckDoc = (result: LocalCheckDocument): Lines =>
-  operationResultDoc({
-    title: titleDoc("Check", {
-      facts: [count(result.scope.subjects.length, "local subject")],
+/** State the outcome and any proposed repair before the evidence behind it. */
+export const localCheckDoc = (result: LocalCheckDocument, detailed = false): Lines => {
+  const assessed = result.assessments.filter((row) => row.coverage.state !== "not-requested");
+  const allSatisfied =
+    assessed.length > 0 && assessed.every((row) => row.conclusion === "satisfied");
+  const subjects = count(result.scope.subjects.length, "local subject");
+  const scope = result.selection.scope === "user" ? " --scope user" : "";
+  const compact = !detailed && result.verdict.ok && allSatisfied;
+  return [
+    textFormat.headline({
+      tone: result.verdict.ok ? "ok" : "warn",
+      text: result.verdict.ok
+        ? compact
+          ? `Passed ${list(assessed.map((row) => row.kind))}`
+          : allSatisfied
+            ? "Selected checks satisfied"
+            : "No issues requiring action"
+        : "Selected checks need attention",
+      aside: factParts([subjects, NO_CHANGES_MADE]),
     }),
-    body: [
-      ...tableDoc(result.scope.subjects, [
-        { header: "Subject", role: "name", value: (row) => `${row.type}:${row.name}` },
-        {
-          header: "Included because",
-          value: (row) =>
-            row.requested
-              ? "requested"
-              : row.includedBy.map((reason) => `${reason.kind}: ${reason.source}`).join("; "),
-        },
-      ]),
-      ...tableDoc(result.assessments, [
-        { header: "Check", role: "name", value: (row) => row.kind },
-        { header: "Coverage", value: (row) => row.coverage.state },
-        { header: "Conclusion", value: (row) => row.conclusion },
-      ]),
-    ],
-    conditions: [
-      ...result.findings.map((finding) =>
-        conditionDoc({
-          tone:
-            finding.severity === "error"
-              ? "error"
-              : finding.severity === "warning"
-                ? "warn"
-                : "info",
-          title: finding.message,
-          facts: [finding.ruleId],
-        }),
-      ),
-      ...groupedCondition("warn", "Some checks could not cover everything", coverageGaps(result)),
-      ...groupedCondition("warn", "Some selections did not resolve", unresolvedSelections(result)),
-      ...groupedCondition("warn", "Compatibility needs attention", compatibilityIssues(result)),
-      ...groupedCondition(
-        "info",
-        "Sync would change the workspace",
-        result.reconciliation.map((step) => `${step.label}: ${step.message ?? step.readiness}`),
-      ),
-    ],
-    verdict: [
-      textFormat.headline({
-        verdict: true,
-        tone: result.verdict.ok ? "ok" : "warn",
-        text: result.verdict.ok ? "Selected checks satisfied" : "Selected checks need attention",
-        aside: [{ text: NO_CHANGES_MADE }],
+    ...groupedCondition(
+      "info",
+      "Proposed sync changes",
+      result.reconciliation.map((step) => `${step.label}: ${step.message ?? step.readiness}`),
+    ),
+    ...result.findings.map((finding) =>
+      conditionDoc({
+        tone:
+          finding.severity === "error" ? "error" : finding.severity === "warning" ? "warn" : "info",
+        title: finding.message,
+        facts: [finding.ruleId],
       }),
-    ],
-  });
+    ),
+    ...groupedCondition("warn", "Some selections did not resolve", unresolvedSelections(result)),
+    ...groupedCondition("warn", "Compatibility needs attention", compatibilityIssues(result)),
+    ...groupedCondition("warn", "Incomplete checks", coverageGaps(result)),
+    ...(detailed
+      ? tableDoc(result.scope.subjects, [
+          { header: "Subject", role: "name", value: (row) => `${row.type}:${row.name}` },
+          {
+            header: "Included because",
+            priority: "required",
+            value: (row) =>
+              row.requested
+                ? "requested"
+                : row.includedBy.map((reason) => `${reason.kind}: ${reason.source}`).join("; "),
+          },
+        ])
+      : []),
+    ...(compact
+      ? []
+      : tableDoc(detailed ? result.assessments : assessed, [
+          { header: "Check", role: "name", value: (row) => row.kind },
+          {
+            header: "Coverage",
+            priority: "required",
+            value: (row) => row.coverage.state.replaceAll("-", " "),
+          },
+          {
+            header: "Conclusion",
+            priority: "required",
+            value: (row) => row.conclusion.replaceAll("-", " "),
+          },
+        ])),
+    ...(result.reconciliation.length === 0
+      ? []
+      : suggestionsDoc([
+          {
+            cmd: "axm sync --preview" + scope,
+            description: "Review the proposed workspace changes",
+          },
+        ])),
+  ];
+};

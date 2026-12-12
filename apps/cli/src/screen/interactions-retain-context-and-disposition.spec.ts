@@ -101,7 +101,7 @@ describe("durable interactions", () => {
         };
         yield* interaction.presentPlan(plan, { mode: "apply" });
         yield* h.terminal.inputKey("enter");
-        expect(yield* interaction.confirmApplyChanges({ command: ["sync"], arguments: [] })).toBe(
+        expect(yield* interaction.confirmApplyChanges({ command: ["sync"], arguments: [] }, plan)).toBe(
           "declined",
         );
         yield* checkDelivery(screen);
@@ -109,6 +109,7 @@ describe("durable interactions", () => {
         yield* replayBytes(terminal, h.streams.state.stderr.join(""));
         const text = terminalTranscript(terminal).replace(/\s+/gu, " ");
         expect(text).toContain(risk.detail);
+        expect(text).toContain("Replace source (@acme/skills/review). Apply changes?");
         expect(text).toContain("@acme/skills/review");
         expect(text.indexOf(risk.detail)).toBeLessThan(text.indexOf("Apply changes?"));
         expect(text.indexOf("@acme/skills/review")).toBeLessThan(text.indexOf("Apply changes?"));
@@ -197,7 +198,9 @@ describe("durable interactions", () => {
               yield* replayBytes(terminal, h.streams.state.stderr.join(""));
               const text = terminalTranscript(terminal).replace(/\s+/gu, " ");
               expect(text).toContain("https://review.example/request-123");
-              expect(text).toContain(fails ? "waiting ended before completion" : "Wait completed");
+              expect(text).toContain(
+                fails ? "waiting ended before completion" : "wait ended after",
+              );
               expect(text).not.toContain("Authorized");
               expect(text.indexOf("https://review.example")).toBeLessThan(
                 text.indexOf("Next activity"),

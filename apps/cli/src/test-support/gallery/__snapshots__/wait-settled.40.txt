@@ -1,4 +1,7 @@
-Terminal sign-in: Wait completed in
-48.2s
-Publication authorization: Wait
-completed in 12.4s
+Terminal sign-in wait ended after 48.2s
+ ✔   Signed in as @acme
+
+Publication authorization wait ended
+after 12.4s
+ ▲   Publication declined. Nothing
+     uploaded.

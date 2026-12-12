@@ -1,3 +1,2 @@
-Working, Installing, Waiting because
-another operation holds the workspace:
-axm sync (pid 4122), 12.3s
+Waiting for the workspace held by axm
+sync (pid 4122), 12.3s

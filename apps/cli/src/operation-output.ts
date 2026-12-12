@@ -97,7 +97,14 @@ import { CatalogExtensionTypeSchema } from "@agentxm/extension-model/unstable/ex
 import { operationDoc, resolutionAgentCoverage, unsettledUnits } from "./operation-view.js";
 import { currentProjectName } from "./project-name.js";
 import { resolveUserHome } from "@agentxm/workspace-kernel/workspace-state";
-import { emitResult, count, moment, type FormatLine } from "./screen/index.js";
+import {
+  emitResult,
+  count,
+  moment,
+  factParts,
+  invocation,
+  type FormatLine,
+} from "./screen/index.js";
 import { currentWorkspaceScoping, suggestionsForScope } from "./root/shared/scoped-command.js";
 
 export const PLAN_RESULT_CONTRACT = "plan-result-v4";
@@ -966,32 +973,50 @@ const releaseAgeExemption = (record: ReleaseAgeRecordView): string =>
 const releaseAgeHoldbackLine = (record: ReleaseAgeRecordView): string => {
   const kept = record.selectedVersion ?? record.currentVersion;
   const candidate = `${record.candidateVersion}${releaseAgeRequiredBy(record)}`;
-  return kept === undefined
-    ? `${record.target} ${candidate} was published ${moment(record.publishedAt)} and becomes available ${moment(record.eligibleAt)}`
-    : `${record.target}: using ${kept}; ${candidate} was published ${moment(record.publishedAt)} and becomes available ${moment(record.eligibleAt)}`;
+  const retained = kept === undefined ? record.target : `Keeping ${record.target} ${kept}.`;
+  return `${retained} ${candidate} becomes available ${moment(record.eligibleAt)} (published ${moment(record.publishedAt)})`;
 };
 
-/** Explain the exception once, keeping each release and its eligibility time together. */
+/** Group only identical policy decisions with the same exact deadline. */
 const releaseAgeBypassLines = (records: ReadonlyArray<ReleaseAgeRecordView>, detailed: boolean) => {
   const groups = new Map<string, Array<ReleaseAgeRecordView>>();
   for (const record of records) {
-    const reason = releaseAgeExemption(record);
-    const group = groups.get(reason) ?? [];
+    const key = JSON.stringify([
+      releaseAgeExemption(record),
+      record.minimumReleaseAgeSeconds,
+      record.eligibleAt,
+    ]);
+    const group = groups.get(key) ?? [];
     group.push(record);
-    groups.set(reason, group);
+    groups.set(key, group);
   }
-  return [...groups].flatMap(([reason, releases]) => [
-    textFormat.paragraph({ text: reason }),
-    ...releases.map((release) => {
-      const name = `${release.target} ${release.candidateVersion}`;
-      const dependency = detailed ? releaseAgeRequiredBy(release) : "";
-      const timing =
-        detailed || records.length === 1
-          ? `published ${moment(release.publishedAt)}, otherwise held until ${moment(release.eligibleAt)}`
-          : `eligible ${moment(release.eligibleAt)}`;
-      return textFormat.paragraph({ text: `${name}${dependency}, ${timing}` });
-    }),
-  ]);
+  return [...groups.values()].flatMap((group): ReadonlyArray<FormatLine> => {
+    const first = group[0];
+    if (first === undefined) return [];
+    const reason = releaseAgeExemption(first);
+    const deadline = `otherwise held until ${moment(first.eligibleAt)}`;
+    return [
+      textFormat.paragraph({ text: `${reason}, ${deadline}` }),
+      ...(detailed || group.length === 1
+        ? group.map((release) =>
+            textFormat.paragraph({
+              text: `${release.target} ${release.candidateVersion}${releaseAgeRequiredBy(release)}, published ${moment(release.publishedAt)}`,
+            }),
+          )
+        : [
+            textFormat.summary({
+              parts: factParts(
+                group.map((release) => [
+                  {
+                    text: `${release.target} ${release.candidateVersion}`,
+                    copyable: true as const,
+                  },
+                ]),
+              ),
+            }),
+          ]),
+    ];
+  });
 };
 
 const RELEASE_AGE_OVERRIDE = "--ignore-release-age";
@@ -1003,23 +1028,18 @@ const RELEASE_AGE_OVERRIDE = "--ignore-release-age";
  * cannot be echoed safely is described without a command. An operation with
  * no invocation to replay names the override alone.
  */
-const releaseAgeOverride = (recovery: CommandInvocation | undefined): string => {
-  const command =
-    recovery === undefined
-      ? undefined
-      : renderConfirmationRecoveryCommand(recovery, {
-          approval: "none",
-          additionalSwitches: [RELEASE_AGE_OVERRIDE],
-        });
-  return command === undefined
-    ? `rerun the same command with ${RELEASE_AGE_OVERRIDE}`
-    : `rerun ${command}`;
-};
+const releaseAgeOverride = (recovery: CommandInvocation | undefined) =>
+  recovery === undefined
+    ? undefined
+    : renderConfirmationRecoveryCommand(recovery, {
+        approval: "none",
+        additionalSwitches: [RELEASE_AGE_OVERRIDE],
+      });
 
-const releaseAgeRecoveryText = (
+const releaseAgeRecovery = (
   recovery: CommandInvocation | undefined,
   holdbacks: ReadonlyArray<ReleaseAgeRecordView>,
-): string => {
+): FormatLine => {
   const targets = Array.from(
     new Set(holdbacks.map((holdback) => holdback.dependencyPath[0] ?? holdback.target)),
   );
@@ -1027,9 +1047,14 @@ const releaseAgeRecoveryText = (
     targets.length === 1
       ? `declare ${targets[0]} in minimumReleaseAgeExclude`
       : "declare them in minimumReleaseAgeExclude";
-  return `Wait until the release becomes available, pin an older available version, or ${exemption}. To take ${
-    targets.length === 1 ? "it" : "them"
-  } now for this run only, ${releaseAgeOverride(recovery)}.`;
+  const command = releaseAgeOverride(recovery);
+  const options = `Wait, pin an eligible version, or ${exemption}.\nFor a one-time exception, rerun`;
+  return textFormat.paragraph({
+    text:
+      command === undefined
+        ? `${options} the same command with ${RELEASE_AGE_OVERRIDE}.`
+        : [{ text: options + " " }, ...invocation(command), { text: "." }],
+  });
 };
 
 /**
@@ -1069,9 +1094,7 @@ export const releaseAgeDoc = (
                   text: releaseAgeHoldbackLine(holdback),
                 }),
               ),
-              textFormat.paragraph({
-                text: releaseAgeRecoveryText(recovery, holdbacks),
-              }),
+              releaseAgeRecovery(recovery, holdbacks),
             ],
           }),
         ]),

@@ -3,6 +3,7 @@ import {
   lintFrame,
   missingDescription,
   staleLockfile,
+  missingAlias,
 } from "./samples/lint-findings.js";
 import { galleryModule } from "./fixture.js";
 
@@ -18,7 +19,7 @@ import { galleryModule } from "./fixture.js";
  * The canvas's title aside also counts extensions and rules. Lint does not
  * report either today, so the aside states only where it ran.
  */
-const refLintDefault = lintFrame([staleLockfile, missingDescription, floatingMember]);
+const refLintDefault = lintFrame([staleLockfile, missingDescription, missingAlias, floatingMember]);
 
 export default galleryModule({
   name: "ref-lint--default",

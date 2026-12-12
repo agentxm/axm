@@ -63,7 +63,7 @@ export const migrateCommand = Command.make(
   config,
   ({ fqn, scope, preview, all, ignoreReleaseAge }) =>
     (Option.isNone(fqn)
-      ? handleBatch(preview, all)
+      ? handleBatch({ preview, all })
       : all
         ? Effect.fail(
             makeAppError({ code: "usage", detail: "--all cannot be combined with an extension." }),

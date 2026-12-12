@@ -89,8 +89,7 @@ const review = Effect.fn("MigrateDeprecated.review")(function* (notices: Readonl
 
 const inspect = Effect.fn("MigrateDeprecated.inspect")(function* (fqn: string) {
   const source = yield* Effect.fromResult(resolveRootUninstallIntent(fqn));
-  const desired = yield* DesiredStateReader;
-  const node = (yield* desired.graph()).nodes.find(
+  const node = (yield* DesiredStateReader.graph).nodes.find(
     (entry) => entry.type === source.type && entry.name === source.name,
   );
   if (node === undefined) {
@@ -127,8 +126,7 @@ const inspect = Effect.fn("MigrateDeprecated.inspect")(function* (fqn: string) {
       detail: `${fqn} is not an accepted Registry extension in this workspace`,
     });
   }
-  const factory = yield* RegistryClientFactory;
-  const client = yield* factory.forEndpoint(accepted.value.source.location);
+  const client = yield* RegistryClientFactory.forEndpoint(accepted.value.source.location);
   const index = yield* client.getExtensionIndex({
     owner: accepted.value.owner,
     type: accepted.value.type,
@@ -336,9 +334,10 @@ const prepareBatch = Effect.fn("MigrateDeprecated.prepareBatch")(function* (
 }, prepareWorkspaceRead("observations"));
 
 /**
- * Plan replacement of a configured, deprecated extension by its published successor. Missing
- * or unavailable replacements fail preparation. Preview or apply the combined install and
- * uninstall as one operation.
+ * Review notices against the current workspace, or prepare one migration by name.
+ * Batch preparation checks the selected actions against each row and revalidates
+ * changed extensions. Pass undefined to use the recommendations. Invalid or stale
+ * choices fail before writing. Preview or apply the combined changes as one operation.
  *
  * @example
  * ```ts

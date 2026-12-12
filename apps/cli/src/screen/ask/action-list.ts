@@ -15,7 +15,10 @@ interface Selection<A extends string> {
   readonly choices: ReadonlyArray<A>;
 }
 
-/** One terminal frame, with the focused row always in view. */
+/**
+ * Prompt for a choice on each row while keeping the focused row in view.
+ * Supply at least one row, with its recommended action among the choices.
+ */
 export const actionList = <A extends string>(title: string, rows: ReadonlyArray<ActionRow<A>>) => {
   const frame = (state: Selection<A>) =>
     Effect.gen(function* () {

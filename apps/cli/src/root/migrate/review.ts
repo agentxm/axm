@@ -54,11 +54,15 @@ const inventory = Effect.gen(function* () {
   );
 });
 
-export const handleBatch = (
-  preview: boolean,
-  all: boolean,
-  offered?: ReadonlyArray<MigrationRow>,
-) =>
+export const handleBatch = ({
+  preview,
+  all,
+  offered,
+}: {
+  readonly preview: boolean;
+  readonly all: boolean;
+  readonly offered?: ReadonlyArray<MigrationRow> | undefined;
+}) =>
   withOperationLifecycle(
     { mode: preview ? "preview" : "apply", planName },
     Effect.gen(function* () {
@@ -152,7 +156,7 @@ export const offerMigrationReview =
             Effect.catchTag("ConfigError", interactionError),
           )
         ) {
-          yield* handleBatch(false, false, rows);
+          yield* handleBatch({ preview: false, all: false, offered: rows });
         }
       }).pipe(withWorkspace(scope));
     });

@@ -22,7 +22,7 @@ import {
   makeInstallWorld,
   type InstallWorld,
 } from "../testing/install-world.js";
-import { MigrateDeprecated } from "./migrate-deprecated.js";
+import { MigrateDeprecated } from "./index.js";
 
 export const specification = defineSpecification({
   requirement: "cli/migrate/acts-on-deprecation",

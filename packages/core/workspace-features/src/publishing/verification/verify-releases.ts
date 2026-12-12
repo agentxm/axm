@@ -263,7 +263,7 @@ const verify = Effect.fn("VerifyPublishedReleases.verify")(function* (
       const observations = indexes.filter(Result.isSuccess);
       const firstFailure = indexes.find(Result.isFailure);
       if (observations.length === 0 && firstFailure !== undefined)
-        return yield* Effect.fail(firstFailure.failure);
+        return yield* firstFailure.failure;
 
       const keys = [...identities.keys()];
       const observed = yield* Effect.forEach(

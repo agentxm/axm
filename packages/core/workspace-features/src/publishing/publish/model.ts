@@ -498,12 +498,10 @@ export const selectEntries = Effect.fn("Publish.selectEntries")(function* (
     } satisfies PublishSelection;
   }
   if (args.selectors.length > 0 && hasFilters) {
-    return yield* Effect.fail(
-      publishRefused({
+    return yield* publishRefused({
         category: "usage",
         detail: "Selection filters cannot be combined with explicit selectors",
-      }),
-    );
+      });
   }
   const resolvedIdentities = yield* Effect.forEach(
     catalog,
@@ -816,12 +814,10 @@ export const decodeCandidate = Effect.fn("axm.publish.prepare")(function* (
   const path = yield* Path.Path;
   const extensionDir = selected.extensionDir;
   if (extensionDir === undefined) {
-    return yield* Effect.fail(
-      publishRefused({
+    return yield* publishRefused({
         category: "not_found",
         detail: `Canonical package for ${selected.fqn} is not available in this workspace.`,
-      }),
-    );
+      });
   }
   const manifestPath = path.join(extensionDir, manifestFilenameForType(selected.type));
   const manifestJson =
@@ -872,9 +868,7 @@ export const decodeCandidate = Effect.fn("axm.publish.prepare")(function* (
     manifest.type !== selected.type ||
     manifest.name !== selected.name
   ) {
-    return yield* Effect.fail(
-      validation(`Manifest identity does not match configured extension ${selected.fqn}`),
-    );
+    return yield* validation(`Manifest identity does not match configured extension ${selected.fqn}`);
   }
   return { selected, manifest, manifestJson, manifestPath, extensionDir };
 });
@@ -977,20 +971,17 @@ export const prepareCandidateForAssessment = Effect.fn("axm.publish.prepareCandi
     );
     const blocking = inspection.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
     if (blocking.length > 0) {
-      return yield* Effect.fail(
-        validation(
+      return yield* validation(
           `Knowledge publish validation failed for ${selected.fqn}: ${blocking
             .map((diagnostic) => `${diagnostic.relativePath}: ${diagnostic.message}`)
             .join("; ")}`,
-        ),
-      );
+        );
     }
     // The manifest dialect selects how the registry serves the bundle, while
     // the inspector validates against the root index declaration. A mismatch
     // would validate one dialect and publish another.
     if (inspection.okfVersion !== knowledgeManifest.format.version) {
-      return yield* Effect.fail(
-        validation(
+      return yield* validation(
           `Knowledge bundle ${selected.fqn} declares okf_version ${inspection.okfVersion} in src/index.md but format.version ${knowledgeManifest.format.version} in its manifest.`,
           {
             suggestions: [
@@ -999,8 +990,7 @@ export const prepareCandidateForAssessment = Effect.fn("axm.publish.prepareCandi
               },
             ],
           },
-        ),
-      );
+        );
     }
   }
   // Total over `PublishableType`: adding a publishable type without a

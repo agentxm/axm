@@ -167,9 +167,7 @@ const repositoryVisibilityIntent = Effect.fn("Visibility.repositoryIntent")(func
   const location = yield* WorkspaceLocation;
   const layout = yield* Ref.get(location.layout);
   if (layout.scope !== "project") {
-    return yield* Effect.fail(
-      validation("Repository visibility can be configured only for project workspaces."),
-    );
+    return yield* validation("Repository visibility can be configured only for project workspaces.");
   }
   return yield* prepareWorkspaceRead(declaredRepositoryIntent(parts), "documents");
 });
@@ -209,15 +207,13 @@ const set = Effect.fn("ManagePublishedVisibility.set")(function* (request: Visib
   const { registry, client } = yield* selectedVisibilityRegistry();
   const evaluation = yield* client.getExtensionVisibility({ ...parsed.parts, intent: null });
   const missing = requireEstablishedVisibility(request.target, evaluation);
-  if (Option.isSome(missing)) return yield* Effect.fail(missing.value);
+  if (Option.isSome(missing)) return yield* missing.value;
   const actual = evaluation.actual;
   if (actual === null) {
-    return yield* Effect.fail(
-      publishRefused({
+    return yield* publishRefused({
         category: "internal",
         detail: "The Registry visibility evaluation lost its established value.",
-      }),
-    );
+      });
   }
   const mutation = yield* client.updateExtensionVisibility({
     target: parsed.fqn,
@@ -238,22 +234,18 @@ const reconcile = Effect.fn("ManagePublishedVisibility.reconcile")(function* (
   const parsed = yield* Effect.fromResult(parseVisibilityTarget(request.target));
   const intent: VisibilityIntent | null = yield* repositoryVisibilityIntent(parsed.parts);
   if (intent === null) {
-    return yield* Effect.fail(
-      validation(`${request.target} has no manifest or workspace visibility intent to reconcile.`),
-    );
+    return yield* validation(`${request.target} has no manifest or workspace visibility intent to reconcile.`);
   }
   const { registry, client } = yield* selectedVisibilityRegistry();
   const evaluation = yield* client.getExtensionVisibility({ ...parsed.parts, intent });
   const missing = requireEstablishedVisibility(request.target, evaluation);
-  if (Option.isSome(missing)) return yield* Effect.fail(missing.value);
+  if (Option.isSome(missing)) return yield* missing.value;
   const actual = evaluation.actual;
   if (actual === null) {
-    return yield* Effect.fail(
-      publishRefused({
+    return yield* publishRefused({
         category: "internal",
         detail: "The Registry visibility evaluation lost its established value.",
-      }),
-    );
+      });
   }
   const mutation = yield* client.updateExtensionVisibility({
     target: parsed.fqn,

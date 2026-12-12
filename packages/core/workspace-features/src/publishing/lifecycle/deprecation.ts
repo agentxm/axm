@@ -66,17 +66,15 @@ const deprecate = Effect.fn("DeprecatePublishedExtension.deprecate")(function* (
 ) {
   const ref = yield* Effect.fromResult(parseExtensionReference(edit.ref));
   const conflicting = rejectConflictingEdit(edit);
-  if (Option.isSome(conflicting)) return yield* Effect.fail(conflicting.value);
+  if (Option.isSome(conflicting)) return yield* conflicting.value;
 
   const { registry, lifecycle } = yield* selectedLifecycleRegistry("Deprecating an extension");
   const current = yield* lifecycle.getExtensionDeprecation(ref);
   const reason = Option.getOrUndefined(edit.reason) ?? current.deprecation?.reason;
   if (reason === undefined) {
-    return yield* Effect.fail(
-      validation("A deprecation reason is required.", [
+    return yield* validation("A deprecation reason is required.", [
         { description: "Supply --reason superseded, obsolete, unmaintained, or other." },
-      ]),
-    );
+      ]);
   }
   const suppliedMessage = Option.getOrUndefined(edit.message)?.trim();
   const message = edit.clearMessage
@@ -97,19 +95,15 @@ const deprecate = Effect.fn("DeprecatePublishedExtension.deprecate")(function* (
           : { kind: "preserve" };
   const hasReplacement = replacement.kind !== "clear";
   if (reason === "superseded" && !hasReplacement) {
-    return yield* Effect.fail(
-      validation("A superseded extension requires a replacement.", [
+    return yield* validation("A superseded extension requires a replacement.", [
         { description: "Supply --replacement or retain the current replacement." },
-      ]),
-    );
+      ]);
   }
   if (reason === "obsolete" && hasReplacement) {
-    return yield* Effect.fail(validation("An obsolete extension cannot name a replacement."));
+    return yield* validation("An obsolete extension cannot name a replacement.");
   }
   if ((reason === "obsolete" || reason === "other") && message === null) {
-    return yield* Effect.fail(
-      validation(`A ${reason} deprecation requires notes.`, [{ description: "Supply --message." }]),
-    );
+    return yield* validation(`A ${reason} deprecation requires notes.`, [{ description: "Supply --message." }]);
   }
   return {
     registry,

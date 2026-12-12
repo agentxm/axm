@@ -491,7 +491,7 @@ const prepare = Effect.fn("PublishExtensions.prepare")(function* (request: Publi
     Option.isNone(storedToken) &&
     sourceAssessedCandidates.length > 0
   ) {
-    return yield* Effect.fail(publishingSignedOut(registry));
+    return yield* publishingSignedOut(registry);
   }
   const workspaceDefaultVisibility = yield* settings.publishDefaultVisibility;
   const shouldPreviewAuthoritatively =
@@ -842,9 +842,7 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
         });
         const planned = candidate.sourceAssessment;
         if (planned === undefined) {
-          return yield* Effect.fail(
-            internal(`Missing source-state evidence for ${candidate.fqn}.`),
-          );
+          return yield* internal(`Missing source-state evidence for ${candidate.fqn}.`);
         }
         const current = yield* assessPublishSourceState({
           directory: candidate.extensionDir,
@@ -853,12 +851,10 @@ const previewOrApply = Effect.fn("PublishExtensions.previewOrApply")(function* (
           selection: candidate.fileSelection,
         }).pipe(Effect.mapError(sourceAssessmentFailed(candidate.fqn)));
         if (current.fingerprint !== planned.fingerprint) {
-          return yield* Effect.fail(
-            publishRefused({
+          return yield* publishRefused({
               category: "conflict",
               detail: `Publish source state changed after planning for ${candidate.fqn}; no upload was attempted.`,
-            }),
-          );
+            });
         }
       }).pipe(
         Effect.withSpan("axm.publish.validate-source", {

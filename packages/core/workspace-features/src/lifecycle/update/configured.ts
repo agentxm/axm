@@ -1244,7 +1244,7 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
             // A missing shared instruction route is a workspace precondition,
             // not a rejected candidate. Preserve its scope-specific recovery.
             if (plan.planned.failure.cause instanceof InstructionMaintenanceFailed)
-              return yield* Effect.fail(plan.planned.failure);
+              return yield* plan.planned.failure;
             reject(plan.advance.identity, plan.planned.failure);
           }
         }
@@ -1273,7 +1273,7 @@ const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>
                 });
                 const refusal = results.find(Result.isFailure);
                 if (refusal?.failure.cause instanceof InstructionMaintenanceFailed)
-                  return yield* Effect.fail(refusal.failure);
+                  return yield* refusal.failure;
                 return members.map(({ advance }, index) =>
                   plannedUpdate(
                     refusal === undefined

@@ -141,7 +141,7 @@ export const registryPackageDirectory = Effect.fnUntraced(function* (
           category: "internal",
           detail: "Registry did not return the requested package admission.",
         });
-      if (Result.isFailure(results[0])) return yield* Effect.fail(results[0].failure);
+      if (Result.isFailure(results[0])) return yield* results[0].failure;
     }
     return directory;
   });

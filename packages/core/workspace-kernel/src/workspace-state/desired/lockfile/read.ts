@@ -81,13 +81,11 @@ export const decodeLockfileDocument = Effect.fnUntraced(function* (
       observedVersion > 0 &&
       observedVersion !== LOCKFILE_VERSION
     ) {
-      return yield* Effect.fail(
-        new LockfileVersionUnsupported({
+      return yield* new LockfileVersionUnsupported({
           path,
           observedVersion,
           supportedVersion: LOCKFILE_VERSION,
-        }),
-      );
+        });
     }
   }
   return yield* Schema.decodeUnknownEffect(LockfileSchema)(parsed, {

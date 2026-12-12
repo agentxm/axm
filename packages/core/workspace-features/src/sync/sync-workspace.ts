@@ -399,8 +399,8 @@ const collectSupplementalSyncSteps = (args: {
           adapter: conversion,
         })
       : Option.none();
-    const retirementStep = !collected.cleanupSafe
-      ? Option.none<SyncPlanStep>()
+    const retirementStep: Option.Option<SyncPlanStep> = !collected.cleanupSafe
+      ? Option.none()
       : yield* collectUnreachableRetirement(
           conversion,
           subjects === undefined ? undefined : { resultingGraph: planningGraph, subjects },

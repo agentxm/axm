@@ -120,13 +120,11 @@ const identityOfObserved = (target: string, observed: NativeReferentObservation)
   Effect.gen(function* () {
     const { inode, birthtime } = observed;
     if (inode === undefined || birthtime === undefined || birthtime <= 0) {
-      return yield* Effect.fail(
-        new NativeLocationError({
+      return yield* new NativeLocationError({
           target,
           reason: "unreadable",
           cause: "entry-identity-unavailable",
-        }),
-      );
+        });
     }
     return { device: observed.device, inode, birthtime, mode: observed.mode };
   });

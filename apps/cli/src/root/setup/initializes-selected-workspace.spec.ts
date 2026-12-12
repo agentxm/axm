@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach } from "vitest";
 
@@ -43,7 +44,9 @@ describe("Workspace initialization", () => {
     const run = handleSetup({
       scope: "project",
       instructions: { fileName: "AGENTS.md" },
-    }).pipe(Effect.provide(WorkspaceInitializationInteractionLive), Effect.provide(context.layer));
+    }).pipe(
+      Effect.provide(Layer.provideMerge(WorkspaceInitializationInteractionLive, context.layer)),
+    );
     return Effect.gen(function* () {
       const before = snapshotTree(context.root);
       yield* run;

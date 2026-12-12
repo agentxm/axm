@@ -1344,21 +1344,8 @@ export const operationDoc = (
       verdictReason === undefined);
   // A reader who asked for detail gets every location with its state on a
   // line of its own, so only the plain view gathers destinations off the rows.
-  const saidOnce =
-    compact || quiet ? "omit" : detailed ? onEveryRow : nativeLocationPath(nativeLocations);
-  const destinations =
-    saidOnce === "omit" || detailed
-      ? []
-      : [
-          ...new Set(
-            visible.flatMap((unit) => {
-              const settlement = settlementOf(unit, resolution.mode);
-              return settlement._tag === "changed"
-                ? artifactTargetPaths(settlement.artifact).filter(saidOnce)
-                : [];
-            }),
-          ),
-        ];
+  const atDestination = nativeLocationPath(nativeLocations);
+  const saidOnce = compact || quiet ? "omit" : detailed ? onEveryRow : atDestination;
   // Where a row already says what stopped the operation, or the operation was
   // interrupted, the units it never reached are counted rather than listed.
   const stopExplained =
@@ -1451,6 +1438,20 @@ export const operationDoc = (
     limitedAgents.length === 0
       ? localSkillInstall(visible, shared.rows, nativeLocations, coverage)
       : undefined;
+  // Compact installs still owe the native paths unless the headline names the directory.
+  const destinations =
+    quiet || detailed || shortInstall !== undefined || presentation.verb.imperative === "update"
+      ? []
+      : [
+          ...new Set(
+            visible.flatMap((unit) => {
+              const settlement = settlementOf(unit, resolution.mode);
+              return settlement._tag === "changed"
+                ? artifactTargetPaths(settlement.artifact).filter(atDestination)
+                : [];
+            }),
+          ),
+        ];
   const recoveries = resolution.recovery?.entries ?? [];
 
   return operationResultDoc({

@@ -142,7 +142,7 @@ describe("root publish", () => {
         expect(exit).toEqual(Exit.succeed({ _tag: "ProcessOutcome", exitCode: 2 }));
         const report = rendererState.docs.map((entry) => entry.doc).join("");
         expect(report).toContain("src/SKILL.md");
-        expect(report).toMatch(/axm publish --registry publication --preview/u);
+        expect(report).toContain("axm publish --registry publication --non-interactive --preview");
         expect(report).toContain("git status --short");
       }),
     );

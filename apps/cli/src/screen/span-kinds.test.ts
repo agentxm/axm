@@ -11,10 +11,10 @@ const paint = (text: Text, width: number) =>
 describe("span kinds", () => {
   it("keeps punctuation with a copyable value at a line break", () => {
     const line = paint(
-      [{ text: "Compare " }, { text: "ABCD-EFGH", kind: "identifier" }, { text: "." }],
-      17,
+      [{ text: "Compare " }, { text: "ABCD-EFGHIJK", kind: "identifier" }, { text: "." }],
+      20,
     );
-    expect(line).toBe("Compare\nABCD-EFGH.");
+    expect(line).toBe("Compare\nABCD-EFGHIJK.");
   });
 
   it("never breaks a command a person copies", () => {

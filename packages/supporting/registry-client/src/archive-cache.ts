@@ -25,11 +25,6 @@ import { VerifiedArchive } from "./verified-archive.js";
 const ARCHIVE_CACHE_MAX_BYTES = 2 * 1024 * 1024 * 1024;
 const ARCHIVE_CACHE_MAX_AGE = Duration.days(90);
 
-export interface ArchiveCacheOptions {
-  readonly maxBytes?: number;
-  readonly maxAge?: Duration.Duration;
-}
-
 interface ArchiveCacheStatus {
   readonly entries: number;
   readonly bytes: number;
@@ -146,7 +141,10 @@ export const makeArchiveCache = Effect.fnUntraced(function* (
   fs: FileSystem.FileSystem,
   path: Path.Path,
   root: string,
-  options: ArchiveCacheOptions = {},
+  options: {
+  readonly maxBytes?: number | undefined;
+  readonly maxAge?: Duration.Duration | undefined;
+} = {},
 ): Effect.fn.Return<ArchiveCache> {
   const maxBytes = options.maxBytes ?? ARCHIVE_CACHE_MAX_BYTES;
   const maxAge = options.maxAge ?? ARCHIVE_CACHE_MAX_AGE;

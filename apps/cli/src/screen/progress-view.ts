@@ -13,11 +13,6 @@ import {
 } from "./phrases.js";
 import { operationElapsedMs, type ProgressState, type ProgressUnitState } from "./progress.js";
 
-export interface NarrationOptions {
-  readonly detailed?: boolean;
-  readonly quiet?: boolean;
-}
-
 const incomplete = (unit: ProgressUnitState): boolean =>
   unit.failure !== undefined ||
   unit.status === "failed" ||
@@ -112,7 +107,10 @@ export const progressActivity = (state: ProgressState, nowMs: number): Lines => 
 export const progressTransitionDoc = (
   previous: ProgressState | undefined,
   next: ProgressState,
-  options: NarrationOptions = {},
+  options: {
+  readonly detailed?: boolean | undefined;
+  readonly quiet?: boolean | undefined;
+} = {},
 ): Lines => {
   const doc: Array<Lines[number]> = [];
   const settledNow = next.settled !== undefined && previous?.settled === undefined;

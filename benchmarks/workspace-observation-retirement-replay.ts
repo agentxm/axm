@@ -45,7 +45,7 @@ Object.defineProperty(fs, "rename", {
 });
 Object.defineProperty(fs.promises, "stat", {
   value: new Proxy(fs.promises.stat, {
-    async apply(method, self, args: unknown[]) {
+    async apply(method, self, args: readonly unknown[]) {
       const status = await Reflect.apply(method, self, args);
       if (args[0] !== store || !status?.isDirectory()) return status;
       const options = JSON.stringify(args[1] ?? null),

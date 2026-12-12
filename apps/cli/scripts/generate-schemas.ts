@@ -118,7 +118,7 @@ const findDefinitionPattern = (definition: unknown): string | undefined => {
   return undefined;
 };
 
-const buildPatternRefIndex = (definitions: Record<string, unknown>): Map<string, string> => {
+const buildPatternRefIndex = (definitions: Readonly<Record<string, unknown>>): Map<string, string> => {
   const index = new Map<string, string>();
   for (const [name, def] of Object.entries(definitions)) {
     const pattern = findDefinitionPattern(def);
@@ -129,7 +129,7 @@ const buildPatternRefIndex = (definitions: Record<string, unknown>): Map<string,
   return index;
 };
 
-const rewritePatternProperties = (node: unknown, patternRefs: Map<string, string>): unknown => {
+const rewritePatternProperties = (node: unknown, patternRefs: ReadonlyMap<string, string>): unknown => {
   if (Array.isArray(node)) {
     return node.map((item) => rewritePatternProperties(item, patternRefs));
   }

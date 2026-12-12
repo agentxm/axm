@@ -135,7 +135,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * Authored workspace packages deliberately have no lock row.
  */
 const normalizeTestLockMap = (
-  entries: Record<string, unknown> | undefined,
+  entries: Readonly<Record<string, unknown>> | undefined,
   extensionType: "skill" | "rule" | "hook" | "knowledge" | "subagent" | "mcp-server" | "pack",
   sourceEndpoints: ReadonlyMap<string, string>,
 ): Record<string, unknown> =>

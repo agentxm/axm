@@ -138,11 +138,7 @@ export const loginSuccessSuggestions = (webOrigin: string): ReadonlyArray<Sugges
  * the same code. The link stands apart on its own line so it is never cut,
  * and the clean page for typing the code by hand follows as the one action.
  */
-const terminalSignInBrief = (handoff: {
-  readonly verificationUriComplete: string;
-  readonly verificationUri: string;
-  readonly userCode: string;
-}): Lines => [
+export const terminalSignInBrief = (handoff: Pick<DeviceLoginPendingResult, "verificationUriComplete" | "verificationUri" | "userCode">): Lines => [
   textFormat.paragraph({ text: "To sign in, open this link in a browser:" }),
   textFormat.paragraph({
     text: [urlSpan(handoff.verificationUriComplete)],
@@ -224,13 +220,6 @@ export const handoffWaitView = (handoff: HumanHandoff): WaitView => ({
   brief: handoffBrief(handoff),
   expiresAtMs: handoff.expiresAtMs,
 });
-
-/**
- * The guidance a sign-in nothing will wait on still owes a person: the same
- * code and links the wait would have shown.
- */
-export const pendingHandoffBrief = (result: DeviceLoginPendingResult): Lines =>
-  terminalSignInBrief(result);
 
 /**
  * The outcome that sign-in settled on, and the command that resumes it. The

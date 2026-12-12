@@ -126,7 +126,7 @@ export const WireRegisterSchema = Schema.Struct({
 
 type Runner = (args: ReadonlyArray<string>, options?: RunCliOptions) => Promise<CliResult>;
 interface Discovery {
-  readonly document: Record<string, unknown>;
+  readonly document: Readonly<Record<string, unknown>>;
   readonly routes: ReadonlyArray<WireRoute>;
   readonly roots: Record<string, Record<string, unknown>>;
   readonly rootHelp: Record<string, unknown>;
@@ -143,7 +143,7 @@ const writeEvidence = (name: string, value: unknown) => {
 const variantsOf = (
   args: ReadonlyArray<string>,
   family: string,
-  output: Record<string, unknown>,
+  output: Readonly<Record<string, unknown>>,
 ): ReadonlyArray<string> => {
   const result = Schema.is(ObjectSchema)(output["result"]) ? output["result"] : undefined;
   const scalar =
@@ -271,7 +271,7 @@ export const withWireContracts = (run: Runner, artifact: string): Runner => {
     }
     return pending;
   };
-  const flagGrammar = (document: Record<string, unknown>) => {
+  const flagGrammar = (document: Readonly<Record<string, unknown>>) => {
     const flags = new Map<string, { name: string; takesValue: boolean }>();
     for (const key of ["flags", "globalFlags", "inheritedFlags"]) {
       for (const value of Schema.decodeUnknownSync(Schema.Array(ObjectSchema))(
@@ -285,7 +285,7 @@ export const withWireContracts = (run: Runner, artifact: string): Runner => {
     }
     return flags;
   };
-  const suppliedOptions = (args: ReadonlyArray<string>, document: Record<string, unknown>) => {
+  const suppliedOptions = (args: ReadonlyArray<string>, document: Readonly<Record<string, unknown>>) => {
     const flags = flagGrammar(document);
     const seen = new Set<string>();
     for (let index = 0; index < args.length; index++) {

@@ -31,11 +31,6 @@ const refreshStartupUpdate = (_snapshot: Option.Option<CachedLatestRelease>) =>
     Effect.catch(() => Effect.void),
   );
 
-export interface StartupUpdateCheckOptions {
-  readonly localVersion: string;
-  readonly context: StartupCheckContext;
-}
-
 type StartupUpdateCheckOutcome =
   | { readonly _tag: "Skipped" }
   | {
@@ -46,7 +41,10 @@ type StartupUpdateCheckOutcome =
 
 /** The invocation's scope owns optional refresh work and cancels it when the command exits. */
 export const checkStartupUpdate = Effect.fn("StartupUpdateCheck.run")(function* (
-  options: StartupUpdateCheckOptions,
+  options: {
+  readonly localVersion: string;
+  readonly context: StartupCheckContext;
+},
 ) {
   if (shouldSkipStartupCheck(options.context)) {
     return { _tag: "Skipped" } satisfies StartupUpdateCheckOutcome;

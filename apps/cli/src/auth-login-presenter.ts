@@ -43,7 +43,7 @@ import {
   handoffWaitView,
   loopbackBrowserOutcomeView,
   loopbackStartView,
-  pendingHandoffBrief,
+  terminalSignInBrief,
   rejectedStoredCredentialsNote,
 } from "./root/auth/view.js";
 
@@ -106,7 +106,7 @@ export const AuthLoginPresenterLive = Layer.effect(
           );
         }).pipe(required),
       notePendingApproval: (result) =>
-        required(writeInstruction(screen, pendingHandoffBrief(result))),
+        required(writeInstruction(screen, terminalSignInBrief(result))),
       presentLoopbackStart: (start) =>
         Effect.forEach(
           loopbackStartView(start),

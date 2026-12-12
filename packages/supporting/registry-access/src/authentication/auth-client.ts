@@ -151,20 +151,6 @@ export interface TokenListResponse {
   readonly cursor: string | null;
 }
 
-interface BuildAuthorizeUrlParams {
-  readonly challenge: string;
-  readonly expiresAt: DateTime.Utc;
-  readonly prompt?: "create";
-  readonly state: string;
-  readonly redirectUri: string;
-}
-
-interface ExchangePkceCodeParams {
-  readonly code: string;
-  readonly verifier: string;
-  readonly redirectUri: string;
-}
-
 // -----------------------------------------------------------------------------
 // Polling state (for testability)
 // -----------------------------------------------------------------------------
@@ -188,12 +174,22 @@ export type PollResult =
 export interface AuthClientService {
   readonly buildAuthorizeUrl: (
     endpoint: HttpRegistryEndpoint,
-    params: BuildAuthorizeUrlParams,
+    params: {
+  readonly challenge: string;
+  readonly expiresAt: DateTime.Utc;
+  readonly prompt?: "create";
+  readonly state: string;
+  readonly redirectUri: string;
+},
   ) => string;
   readonly getAuthorizationIssuer: (endpoint: HttpRegistryEndpoint) => string;
   readonly exchangePkceCode: (
     endpoint: HttpRegistryEndpoint,
-    params: ExchangePkceCodeParams,
+    params: {
+  readonly code: string;
+  readonly verifier: string;
+  readonly redirectUri: string;
+},
   ) => Effect.Effect<NormalizedTokenResponse, AuthError>;
   readonly initiateDeviceFlow: (
     endpoint: HttpRegistryEndpoint,
@@ -215,8 +211,8 @@ export interface AuthClientService {
   readonly listTokens: (
     endpoint: HttpRegistryEndpoint,
     params?: {
-      readonly limit?: number;
-      readonly cursor?: string;
+      readonly limit?: number | undefined;
+      readonly cursor?: string | undefined;
     },
   ) => Effect.Effect<TokenListResponse, AuthError>;
   readonly deleteToken: (

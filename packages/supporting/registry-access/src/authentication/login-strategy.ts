@@ -6,24 +6,19 @@
 
 export type LoginStrategy = "loopback" | "device-code";
 
-export interface LoginStrategyOptions {
-  readonly deviceCode: boolean;
-  readonly unattended: boolean;
-}
-
 export interface LoginStrategyEnvironment {
-  readonly SSH_CONNECTION?: string;
-  readonly SSH_CLIENT?: string;
-  readonly SSH_TTY?: string;
-  readonly DISPLAY?: string;
-  readonly WAYLAND_DISPLAY?: string;
-  readonly BROWSER?: string;
-  readonly CI?: string;
-  readonly CODESPACES?: string;
+  readonly SSH_CONNECTION?: string | undefined;
+  readonly SSH_CLIENT?: string | undefined;
+  readonly SSH_TTY?: string | undefined;
+  readonly DISPLAY?: string | undefined;
+  readonly WAYLAND_DISPLAY?: string | undefined;
+  readonly BROWSER?: string | undefined;
+  readonly CI?: string | undefined;
+  readonly CODESPACES?: string | undefined;
   /** The host operating system; unknown means no platform rule applies. */
-  readonly platform?: NodeJS.Platform;
+  readonly platform?: NodeJS.Platform | undefined;
   /** Linux running under Windows Subsystem for Linux, which opens Windows browsers. */
-  readonly isWSL?: boolean;
+  readonly isWSL?: boolean | undefined;
 }
 
 const isTruthyEnvValue = (value: string | undefined): boolean =>
@@ -51,7 +46,10 @@ const isLinuxWithoutBrowser = (env: LoginStrategyEnvironment): boolean =>
   !isTruthyEnvValue(env.BROWSER);
 
 export const selectLoginStrategy = (
-  options: LoginStrategyOptions,
+  options: {
+  readonly deviceCode: boolean;
+  readonly unattended: boolean;
+},
   env: LoginStrategyEnvironment,
 ): LoginStrategy => {
   if (options.deviceCode || options.unattended) return "device-code";

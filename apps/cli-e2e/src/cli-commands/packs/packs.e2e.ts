@@ -77,7 +77,7 @@ const publishRegistrySkill = (registryPath: string, name: string) =>
 async function publishRegistryPack(
   registryPath: string,
   name: string,
-  dependencies: Record<string, string>,
+  dependencies: Readonly<Record<string, string>>,
 ) {
   const workspace = createTempDir();
 
@@ -105,7 +105,7 @@ function updatePackManifest(
   packName: string,
   args: {
     version: string;
-    dependencies: Record<string, string>;
+    dependencies: Readonly<Record<string, string>>;
   },
 ) {
   const manifestPath = path.join(workspaceRoot, "packs", packName, "pack.json");

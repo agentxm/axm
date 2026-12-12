@@ -103,7 +103,7 @@ export const challengeReader = <Service extends object>(
       if (Effect.isEffect(member))
         return run(key, member, () => Reflect.get(target, key, receiver));
       if (typeof member !== "function") return member;
-      return (...args: unknown[]) => {
+      return (...args: readonly unknown[]) => {
         const original: unknown = Reflect.apply(member, target, args);
         return Effect.isEffect(original)
           ? run(key, original, () =>
@@ -257,7 +257,7 @@ export const installNativeWorkProbe = async (
   };
   const parser = <F extends (...args: never[]) => unknown>(label: string, original: F): F =>
     new Proxy(original, {
-      apply(target, receiver, args: unknown[]) {
+      apply(target, receiver, args: readonly unknown[]) {
         secondConsumerWork(label);
         const source = args[0];
         // JSONC's second argument is the caller's findings sink, not a grammar choice.
@@ -275,7 +275,7 @@ export const installNativeWorkProbe = async (
     });
   JSON.parse = parser("JSON.parse", JSON.parse);
   Uint8Array.from = new Proxy(Uint8Array.from, {
-    apply(target, receiver, args: unknown[]) {
+    apply(target, receiver, args: readonly unknown[]) {
       const copy: unknown = Reflect.apply(target, receiver, args);
       if (args.length === 1 && args[0] instanceof Uint8Array && copy instanceof Uint8Array)
         first.copyBuffer(args[0], copy);

@@ -296,12 +296,6 @@ const previewDefaultPhrase = (result: SetupOutcome): string | undefined => {
   }
 };
 
-export interface SetupResultOptions {
-  readonly verbosity: VerbosityLevel;
-  readonly suggestions: ReadonlyArray<SuggestedAction>;
-  readonly displayDirectory: (directory: string) => string;
-}
-
 export const setupApprovalRequiredDoc = (
   missing: ReadonlyArray<string> = ["--scope", "--agent", "--yes"],
 ): Lines =>
@@ -314,7 +308,11 @@ export const setupApprovalRequiredDoc = (
     blocked: true,
   });
 
-export const setupResultDoc = (result: SetupOutcome, options: SetupResultOptions): Lines => {
+export const setupResultDoc = (result: SetupOutcome, options: {
+  readonly verbosity: VerbosityLevel;
+  readonly suggestions: ReadonlyArray<SuggestedAction>;
+  readonly displayDirectory: (directory: string) => string;
+}): Lines => {
   const { quiet, detailed } = ledgerViewPolicy(options.verbosity);
   const next = quiet ? [] : suggestionsDoc(options.suggestions);
   switch (result.status) {

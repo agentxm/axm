@@ -93,7 +93,7 @@ const publicBodies = {
 const body = (subject: Identity, version: string, content: string) =>
   "Fixture " + subject.fqn + " release " + version + ".\n\n" + content;
 
-const publish = (registry: FileRegistry, subject: Identity, versions: string[]) => {
+const publish = (registry: FileRegistry, subject: Identity, versions: readonly string[]) => {
   const { kind, name } = subject;
   switch (kind) {
     case "skills":

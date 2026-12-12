@@ -22,7 +22,7 @@ export const observeLifecycleForTracing = (
     const parent = yield* Effect.option(Effect.currentSpan);
     const clock = yield* Clock.Clock;
     const waits = new Map<string, Tracer.Span>();
-    const start = (name: string, attributes: Record<string, string>, atMs: number) => {
+    const start = (name: string, attributes: Readonly<Record<string, string>>, atMs: number) => {
       const eventTime = BigInt(Math.trunc(atMs)) * 1_000_000n;
       const parentTime =
         Option.isSome(parent) && parent.value._tag === "Span"

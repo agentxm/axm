@@ -99,17 +99,15 @@ const loopbackOrigin = (value: string) =>
     return url;
   });
 
-export interface NetworkOptions {
+/** Only this worktree's named proxy is addressed; never use the server-wide reset API. */
+export const controlNetwork = (options: {
   readonly action: "start" | "status" | "stop";
   readonly worktree: string;
   readonly api: string;
-  readonly upstream?: string;
-  readonly port?: number;
-  readonly profile?: Profile;
-}
-
-/** Only this worktree's named proxy is addressed; never use the server-wide reset API. */
-export const controlNetwork = (options: NetworkOptions) =>
+  readonly upstream?: string | undefined;
+  readonly port?: number | undefined;
+  readonly profile?: Profile | undefined;
+}) =>
   Effect.gen(function* () {
     const api = yield* loopbackOrigin(options.api);
     const name = `axm-registry-${createHash("sha256").update(options.worktree).digest("hex").slice(0, 20)}`;

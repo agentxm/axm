@@ -19,7 +19,7 @@ const writeUint32LE = (buf: DataView, offset: number, value: number) =>
 const writeUint16LE = (buf: DataView, offset: number, value: number) =>
   buf.setUint16(offset, value, true);
 
-const concatBytes = (arrays: Uint8Array[]): Uint8Array => {
+const concatBytes = (arrays: readonly Uint8Array[]): Uint8Array => {
   const totalLength = arrays.reduce((sum, array) => sum + array.length, 0);
   const result = new Uint8Array(totalLength);
   let offset = 0;
@@ -30,7 +30,7 @@ const concatBytes = (arrays: Uint8Array[]): Uint8Array => {
   return result;
 };
 
-export const buildZip = (entries: ZipFileEntry[]): Uint8Array => {
+export const buildZip = (entries: readonly ZipFileEntry[]): Uint8Array => {
   const centralDirs: Uint8Array[] = [];
   let currentOffset = 0;
   const localParts: Uint8Array[] = [];

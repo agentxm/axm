@@ -25,14 +25,12 @@ import { makeTestScreen } from "./test-screen.js";
 const TOKEN_REGISTRY_URL = "https://registry.agentxm.ai";
 export const SESSION_ACCESS_TOKEN = "axm_ses_fixture";
 
-export interface TokenSpecContextOptions {
+export const makeTokenSpecContext = (options: {
   /** A person at a terminal: stdout is a TTY and the invocation is interactive. */
-  readonly interactive?: boolean;
-  readonly json?: boolean;
-  readonly signedIn?: boolean;
-}
-
-export const makeTokenSpecContext = (options: TokenSpecContextOptions = {}) => {
+  readonly interactive?: boolean | undefined;
+  readonly json?: boolean | undefined;
+  readonly signedIn?: boolean | undefined;
+} = {}) => {
   const renderer = makeTestScreen({ machine: options.interactive !== true });
   const interaction = DeviceLoginInteractionTest();
 

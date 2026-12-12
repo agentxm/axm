@@ -89,7 +89,7 @@ export async function compareGit(
   const upstream = path.join(root, "bench.git"),
     authored = path.join(root, "git-source");
   const wire = await gitWire(source.url);
-  const git = (...args: string[]) =>
+  const git = (...args: readonly string[]) =>
     execFileSync("git", args, { cwd: authored, encoding: "utf8" }).trim();
   const sample = {
     workspace: path.join(root, "trial", "workspace"),
@@ -98,7 +98,7 @@ export async function compareGit(
   const seed = path.join(root, "seed"),
     artifacts = path.join(output, "git");
   fs.mkdirSync(artifacts);
-  const invoke = async (arm: Arm, args: string[], trace?: string) => {
+  const invoke = async (arm: Arm, args: readonly string[], trace?: string) => {
     const result = await Effect.runPromise(
       runMixedCli(
         { binary: bins[arm] },

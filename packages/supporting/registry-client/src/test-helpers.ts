@@ -71,7 +71,7 @@ export const agentExtensionRecommendation = (
   Schema.decodeUnknownSync(AgentExtensionRecommendationSchema)(value);
 
 export const dependencyConstraints = (
-  value: Record<string, string>,
+  value: Readonly<Record<string, string>>,
 ): ExtensionDependencyConstraintMap =>
   Schema.decodeUnknownSync(ExtensionDependencyConstraintMapSchema)(value);
 

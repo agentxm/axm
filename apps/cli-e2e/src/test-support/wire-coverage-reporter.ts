@@ -13,13 +13,6 @@ import {
 } from "./wire-contracts.js";
 import { wireCoverage } from "./wire-coverage.js";
 
-interface Options {
-  readonly directory: string;
-  readonly output: string;
-  readonly requireComplete?: string;
-  readonly suiteFiles: ReadonlyArray<string>;
-}
-
 const checkout = fileURLToPath(new URL("../../../../", import.meta.url));
 const currentSource = () => {
   const git = (...args: string[]) =>
@@ -43,7 +36,12 @@ export default class WireCoverageReporter implements Reporter {
   private start?: ReturnType<typeof currentSource>;
   private suiteSelected = false;
   private shard: Vitest["config"]["shard"];
-  constructor(private readonly options: Options) {}
+  constructor(private readonly options: {
+  readonly directory: string;
+  readonly output: string;
+  readonly requireComplete?: string | undefined;
+  readonly suiteFiles: ReadonlyArray<string>;
+}) {}
 
   onInit(context: Vitest): void {
     this.context = context;

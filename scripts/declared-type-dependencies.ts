@@ -190,7 +190,7 @@ export const describeUndeclaredTypeDependency = (finding: UndeclaredTypeDependen
     `    prints an alias from a package this one already declares.`,
   ].join("\n");
 
-const declaredDependencies = (manifest: Record<string, unknown>): ReadonlySet<string> => {
+const declaredDependencies = (manifest: Readonly<Record<string, unknown>>): ReadonlySet<string> => {
   const names = new Set<string>();
   for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) {
     const value = manifest[field];

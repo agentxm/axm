@@ -37,17 +37,15 @@ import {
 // command_invoked
 // ---------------------------------------------------------------------------
 
-export interface CliCommandTelemetryOptions {
-  readonly command: string;
-  readonly event?: string;
-  readonly properties?: TelemetryProperties;
-}
-
 export const trackCliCommand = ({
   command,
   event = "command_invoked",
   properties,
-}: CliCommandTelemetryOptions): Effect.Effect<void, never, TelemetryClient> =>
+}: {
+  readonly command: string;
+  readonly event?: string | undefined;
+  readonly properties?: TelemetryProperties | undefined;
+}): Effect.Effect<void, never, TelemetryClient> =>
   Effect.gen(function* () {
     const telemetry = yield* TelemetryClient;
     yield* telemetry.trackEvent(event, { "cli.command": command, ...(properties ?? {}) });

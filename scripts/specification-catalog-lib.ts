@@ -557,22 +557,20 @@ const toCatalogGoals = (
     scope,
   }));
 
-export interface CollectCatalogOptions {
-  readonly repoRoot: string;
-  /** Every discovered specification, each with its owner project. */
-  readonly specifications: readonly CatalogSpecification[];
-  /** Every discovered execution binding. */
-  readonly executionBindings?: readonly CatalogExecutionBinding[];
-  /** Discovery issues (ownership, placement, parse failures) to carry into the catalog. */
-  readonly issues?: readonly CatalogIssue[];
-}
-
 /**
  * Validates the discovered corpus against the shared contract and the local
  * product-goal registry. Discovery happens before this call and never
  * executes a specification; neither does this.
  */
-export const collectCatalog = (options: CollectCatalogOptions): SpecificationCatalog => {
+export const collectCatalog = (options: {
+  readonly repoRoot: string;
+  /** Every discovered specification, each with its owner project. */
+  readonly specifications: readonly CatalogSpecification[];
+  /** Every discovered execution binding. */
+  readonly executionBindings?: readonly CatalogExecutionBinding[] | undefined;
+  /** Discovery issues (ownership, placement, parse failures) to carry into the catalog. */
+  readonly issues?: readonly CatalogIssue[] | undefined;
+}): SpecificationCatalog => {
   const { repoRoot, specifications, executionBindings = [] } = options;
   const issues: CatalogIssue[] = [...(options.issues ?? [])];
 

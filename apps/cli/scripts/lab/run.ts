@@ -34,17 +34,15 @@ export const sourceCli = {
   path: fileURLToPath(new URL("../../../../scripts/axm-local.ts", import.meta.url)),
 } as const;
 
-export interface RunOptions {
+/** Run the source CLI under a pseudo-terminal and print what it showed. */
+export const runUnderTerminal = (options: {
   readonly size: TerminalSize;
   readonly steps: ReadonlyArray<KeyStep>;
   readonly frames: boolean;
   readonly workspace: string | undefined;
   readonly home: string | undefined;
   readonly cliArguments: ReadonlyArray<string>;
-}
-
-/** Run the source CLI under a pseudo-terminal and print what it showed. */
-export const runUnderTerminal = (options: RunOptions) =>
+}) =>
   Effect.gen(function* () {
     if (!ptyIsSupported)
       return yield* userError(`No pseudo-terminal is available on ${process.platform}.`);

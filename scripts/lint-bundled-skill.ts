@@ -39,7 +39,7 @@ const LINT_COMPLETED_STATUSES: ReadonlySet<number> = new Set([0, 1]);
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const readString = (record: Record<string, unknown>, key: string): string => {
+const readString = (record: Readonly<Record<string, unknown>>, key: string): string => {
   const value = record[key];
   return typeof value === "string" ? value : "";
 };
@@ -72,7 +72,7 @@ const parseFindings = (raw: string): ReadonlyArray<Record<string, unknown>> => {
   }
 };
 
-const locates = (finding: Record<string, unknown>, root: string): boolean =>
+const locates = (finding: Readonly<Record<string, unknown>>, root: string): boolean =>
   `${readString(finding, "path")} ${readString(finding, "displayRoot")}`
     .replaceAll("\\", "/")
     .includes(root);

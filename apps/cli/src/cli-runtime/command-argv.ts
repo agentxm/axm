@@ -9,7 +9,7 @@ import { Command, Param } from "effect/cli";
 export interface CommandArgvService {
   /** The command's parsed input, as its handler received it. */
   readonly value: unknown;
-  readonly paramKinds: Record<string, "argument" | "flag">;
+  readonly paramKinds: Readonly<Record<string, "argument" | "flag">>;
 }
 
 export class CommandArgv extends ServiceMap.Service<CommandArgv, CommandArgvService>()(
@@ -21,7 +21,7 @@ export class CommandArgv extends ServiceMap.Service<CommandArgv, CommandArgvServ
 // ---------------------------------------------------------------------------
 
 const extractParamKinds = (
-  config: Record<string, unknown>,
+  config: Readonly<Record<string, unknown>>,
 ): Record<string, "argument" | "flag"> => {
   const result: Record<string, "argument" | "flag"> = {};
   for (const [key, value] of Object.entries(config)) {
@@ -37,7 +37,7 @@ const extractParamKinds = (
 // ---------------------------------------------------------------------------
 
 export const withArgvTracking =
-  (config: Record<string, unknown>) =>
+  (config: Readonly<Record<string, unknown>>) =>
   <const Name extends string, Input, ContextInput, E, R>(
     self: Command.Command<Name, Input, ContextInput, E, R>,
   ) =>
@@ -52,7 +52,7 @@ export const withArgvTracking =
 
 export const serializeArgv = (
   argv: unknown,
-  paramKinds: Record<string, "argument" | "flag">,
+  paramKinds: Readonly<Record<string, "argument" | "flag">>,
 ): Record<string, string> => {
   const result: Record<string, string> = {};
   if (typeof argv !== "object" || argv === null) return result;

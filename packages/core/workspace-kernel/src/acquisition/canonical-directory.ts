@@ -410,7 +410,7 @@ export const inspectMaterializedPackage = <E, R>(
 > =>
   Effect.gen(function* () {
     if (previous !== undefined && previous.root !== root)
-      yield* verifyPackageRemoval(previous.root, previous.accepted, root);
+      yield* verifyPackageRemoval(previous.root, previous.accepted, { staged: root });
     if (validate === undefined) return yield* computeMaterializedTreeIntegrity(root);
     if (validationFiles === undefined) {
       yield* validate(root);

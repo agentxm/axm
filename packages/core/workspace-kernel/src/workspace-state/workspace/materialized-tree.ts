@@ -476,7 +476,7 @@ export const preservePackageAdvice =
 export const verifyPackageRemoval = (
   root: string,
   accepted: { readonly treeIntegrity: TreeIntegrity } | undefined,
-  staged?: string,
+  replacement?: { readonly source: string } | { readonly staged: string },
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -503,21 +503,27 @@ export const verifyPackageRemoval = (
         if (info.type !== "Directory" && !Option.contains(info.nlink, 1n))
           return yield* refuse(`Cannot replace linked entry ${file}`);
         if (
-          staged === undefined ||
+          replacement === undefined ||
           info.type === "SymbolicLink" ||
           (file !== root && !directories.has(path.dirname(file)))
         )
           return;
-        const next = yield* Effect.result(fs.lstat(path.join(staged, path.relative(root, file))));
+        const proposed = "staged" in replacement ? replacement.staged : replacement.source;
+        const next = yield* Effect.result(fs.lstat(path.join(proposed, path.relative(root, file))));
         if (Result.isFailure(next)) {
           if (isNotFound(next.failure)) return;
-          return yield* refuse("Cannot inspect staged content", next.failure);
+          return yield* refuse("Cannot inspect replacement content", next.failure);
         }
         if (next.success.type !== info.type) return;
+        if (info.type === "Directory") {
+          directories.add(file);
+          // Copy preserves file modes. Directories are created under the
+          // host's umask, so only staging can establish their actual modes.
+          if ("source" in replacement) return;
+        }
         const mask = info.type === "Directory" ? 0o777 : 0o666;
         if ((next.success.mode & ~info.mode & mask) !== 0)
           return yield* refuse(`Replacement would widen permissions on ${file}`);
-        if (info.type === "Directory") directories.add(file);
       });
 
     yield* inspect(root, current.success);

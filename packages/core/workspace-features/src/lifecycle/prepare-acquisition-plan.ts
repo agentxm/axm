@@ -197,10 +197,12 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
                     prior.value.path,
                     prior.value.entry,
                     selected.refType === "local"
-                      ? yield* acquiredDirectoryForRef(
-                          selected,
-                          fromFileLocation(selected.location),
-                        ).pipe(Effect.mapError(unreadable))
+                      ? {
+                          source: yield* acquiredDirectoryForRef(
+                            selected,
+                            fromFileLocation(selected.location),
+                          ).pipe(Effect.mapError(unreadable)),
+                        }
                       : undefined,
                   ),
                 );

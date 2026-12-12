@@ -69,8 +69,7 @@ import type { LintWorkspaceRequirements } from "./run/lint-workspace.js";
 
 import { decodeRegistryEndpointSync } from "@agentxm/extension-model/unstable/extensions/registry-endpoint";
 import { emitLockfileToml } from "@agentxm/workspace-kernel/workspace-state";
-/** The severities a workspace may configure a catalog rule at. */
-export type ConfiguredLintSeverity = "off" | "info" | "warn" | "error";
+import type { LintRuleSeverity } from "@agentxm/extension-content/lint";
 
 /**
  * A rule configuration in which exactly one catalog rule is live and every
@@ -84,12 +83,12 @@ export type ConfiguredLintSeverity = "off" | "info" | "warn" | "error";
  */
 export const isolatedLintRules = (
   ruleId: string,
-  severity: ConfiguredLintSeverity | undefined,
-): Readonly<Record<string, ConfiguredLintSeverity>> => {
+  severity: LintRuleSeverity | undefined,
+): Readonly<Record<string, LintRuleSeverity>> => {
   if (!allCatalogRuleIds.includes(ruleId)) {
     throw new Error(`Unknown lint rule '${ruleId}'`);
   }
-  const rules: Record<string, ConfiguredLintSeverity> = {};
+  const rules: Record<string, LintRuleSeverity> = {};
   for (const id of allCatalogRuleIds) {
     if (id !== ruleId) rules[id] = "off";
   }
@@ -158,7 +157,7 @@ export interface LintWorkspaceFixture {
  * Every workspace-facing service a lint run over one root reads through. A
  * Git-index run lints a materialized snapshot rather than the working tree, so
  * the root a run's services are built over is decided by the admitted
- * selection, not by the directory a fixture created.
+ * selection. The constructor throws if the supplied root is not an absolute path.
  */
 export const lintWorkspaceServices = (args: {
   readonly workspaceRoot: string;
@@ -194,7 +193,17 @@ export const lintWorkspaceServices = (args: {
   ).pipe(Layer.provide(WorkspaceFileWriteLocksLive));
 };
 
-/** A throwaway initialized workspace with the services a lint run reads it through. */
+/**
+ * Create a temporary initialized workspace and its lint services. File creation
+ * can throw. Supply workspace-relative file names and call `cleanup` after use.
+ *
+ * @example
+ * ```ts
+ * import { makeLintWorkspace } from "@agentxm/workspace-features/linting/testing"
+ * const fixture = makeLintWorkspace({ settings: { agents: ["codex"] } })
+ * fixture.cleanup()
+ * ```
+ */
 export const makeLintWorkspace = (
   options: LintWorkspaceFixtureOptions = {},
 ): LintWorkspaceFixture => {
@@ -303,10 +312,10 @@ const OFFICIAL_AXM_SKILL_RULE_IDS = [
  * and the installed package, so no unrelated rule may decide its run.
  */
 export const isolateOfficialAxmSkillRules = (): Readonly<
-  Record<string, ConfiguredLintSeverity>
+  Record<string, LintRuleSeverity>
 > => {
   const live = new Set<string>(OFFICIAL_AXM_SKILL_RULE_IDS);
-  const rules: Record<string, ConfiguredLintSeverity> = {};
+  const rules: Record<string, LintRuleSeverity> = {};
   for (const id of allCatalogRuleIds) {
     if (!live.has(id)) rules[id] = "off";
   }
@@ -319,7 +328,6 @@ export const FIXTURE_CLI_VERSION = "1.2.3";
 /** The prerelease CLI release the in-range prerelease fixture runs as. */
 const FIXTURE_PRERELEASE_CLI_VERSION = "1.3.0-preview.1";
 
-/** The bounded, wildcard-free range the fixture skills declare. */
 /** The bounded CLI range every compatible official-skill fixture declares. */
 export const FIXTURE_CLI_VERSION_RANGE = ">=1.0.0 <2.0.0";
 
@@ -337,8 +345,13 @@ const officialSkillManifest = (version: string): string =>
     2,
   )}\n`;
 
+interface FixtureSkillMetadata {
+  readonly cliVersion: string;
+  readonly cliVersionRange: string;
+}
+
 const officialSkillMd = (
-  metadata: { readonly cliVersion: string; readonly cliVersionRange: string } | null,
+  metadata: FixtureSkillMetadata | null,
 ): string =>
   [
     "---",
@@ -363,8 +376,9 @@ const officialSkillMd = (
 export const officialAxmSkillPackage = (args: {
   readonly packageRoot: string;
   readonly version: string;
-  /** `null` writes no `SKILL.md` at all, as a truncated materialization leaves it. */
-  readonly metadata: { readonly cliVersion: string; readonly cliVersionRange: string } | null;
+  /** `null` omits the CLI metadata from the skill frontmatter. */
+  readonly metadata: FixtureSkillMetadata | null;
+  /** Set to false to model a missing SKILL.md file. */
   readonly withSkillMd?: boolean;
 }): Readonly<Record<string, string>> => ({
   [`${args.packageRoot}/skill.json`]: officialSkillManifest(args.version),
@@ -534,7 +548,7 @@ export interface OfficialAxmSkillWorkspaceOptions {
 /**
  * A throwaway workspace whose official AXM skill is arranged in the named
  * state, with the compatibility policy pinned to the CLI release that state
- * is about.
+ * is about. Workspace writes and link creation can throw. Call `cleanup` after use.
  */
 export const makeOfficialAxmSkillWorkspace = (
   state: OfficialAxmSkillState,

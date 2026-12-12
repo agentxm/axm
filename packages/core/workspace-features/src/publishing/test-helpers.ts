@@ -60,6 +60,7 @@ import {
   testRegistryUrl,
 } from "@agentxm/registry-client/testing";
 import { validateArchive } from "@agentxm/extension-content";
+import type { LintRuleSeverity } from "@agentxm/extension-content/lint";
 import { ResolutionMetadataRequestSchema } from "@agentxm/registry-protocol/unstable/registry/resolution-metadata";
 import { decodeAbsolutePathSync } from "@agentxm/extension-model/unstable/path-types";
 import { formatFqn } from "@agentxm/extension-model/unstable/extensions";
@@ -366,7 +367,7 @@ export const makePublishWorld = (options: PublishWorldOptions = {}) => {
      * Adds a workspace lint severity override to `axm.json`: the configurable
      * local policy `axm lint` honors and the fixed publication gate ignores.
      */
-    setLintRule: (ruleId: string, severity: "off" | "info" | "warn" | "error"): void => {
+    setLintRule: (ruleId: string, severity: LintRuleSeverity): void => {
       writeSettings({ ...readSettings(), lint: { rules: { [ruleId]: severity } } });
     },
     /** Writes one workspace-authored package as its `new` command leaves it. */

@@ -34,7 +34,7 @@ export interface DeprecationEdit {
   readonly clearReplacement: boolean;
 }
 
-const validation = (detail: string, suggestions?: ReadonlyArray<{ description: string }>) =>
+const validation = (detail: string, suggestions?: ReadonlyArray<{ readonly description: string }>) =>
   publishRefused({
     category: "validation",
     detail,

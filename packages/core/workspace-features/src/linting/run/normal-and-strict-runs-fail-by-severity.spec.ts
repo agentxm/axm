@@ -9,8 +9,8 @@ import {
   CLAUDE_CODE_SKILLS_DIR,
   isolatedLintRules,
   makeOfficialAxmSkillWorkspace,
-  type ConfiguredLintSeverity,
 } from "../testing.js";
+import type { LintRuleSeverity } from "@agentxm/extension-content/lint";
 
 export const specification = defineSpecification({
   requirement: "cli/lint/normal-and-strict-runs-fail-by-severity",
@@ -34,7 +34,7 @@ const targetRuleId = "workspace/skills-artifacts-correct";
 
 const cases: ReadonlyArray<{
   readonly highest: "none" | "info" | "warning" | "error";
-  readonly severity: ConfiguredLintSeverity;
+  readonly severity: LintRuleSeverity;
   readonly exitCategory: "clean" | "warnings" | "errors";
   readonly normalSucceeds: boolean;
   readonly strictSucceeds: boolean;

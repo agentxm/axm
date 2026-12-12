@@ -1,3 +1,4 @@
+import type { PublishResultItem } from "./publish/result.js";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -14,7 +15,7 @@ import { publishRefused } from "./errors.js";
 /** Every failure a publish settlement can surface. */
 export type PublishSettlementFailure = OperationRefused | RegistryClientFailure;
 
-export type PublishSettlement = "response" | "readback" | "replay" | "unresolved";
+export type PublishSettlement = NonNullable<PublishResultItem["settlement"]>;
 
 export type SettledPublish =
   | {

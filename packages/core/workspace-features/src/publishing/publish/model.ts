@@ -72,7 +72,7 @@ import {
   expandGlobs,
   isGlobPattern,
 } from "@agentxm/extension-model/unstable/extensions/name-patterns";
-import type { PublishSelectionDecision } from "./result.js";
+import type { PublishResult, PublishSelectionDecision } from "./result.js";
 import { manifestFilenameForType } from "@agentxm/extension-model/unstable/extensions/common";
 import { OperationRefused } from "@agentxm/workspace-kernel/operations";
 import { publishRefused } from "../errors.js";
@@ -84,7 +84,7 @@ export const selectableTypes: ReadonlyArray<PublishableType> =
   extensionTypes.filter(isPublishableType);
 
 /** Whether the run publishes everything authored or an explicit selection. */
-type PublishSelectionMode = "authored" | "explicit";
+type PublishSelectionMode = PublishResult["selection"]["mode"];
 
 interface ValidationDetail {
   readonly recover?: string;

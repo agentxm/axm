@@ -41,7 +41,7 @@ export interface ForkExtensionPackageArgs {
 
 const readJson = (
   filePath: string,
-): Effect.Effect<{ raw: unknown; bytes: Uint8Array }, ForkPackageInvalid, FileSystem.FileSystem> =>
+): Effect.Effect<{ readonly raw: unknown; readonly bytes: Uint8Array }, ForkPackageInvalid, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const bytes = yield* fs
@@ -81,7 +81,7 @@ const validateSourceIdentity = (
  */
 const validateContainedSymlinks = (
   sourceRoot: string,
-  manifest: { relativePath: string; bytes: Uint8Array },
+  manifest: { readonly relativePath: string; readonly bytes: Uint8Array },
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

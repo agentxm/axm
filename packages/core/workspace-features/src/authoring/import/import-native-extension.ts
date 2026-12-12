@@ -156,7 +156,7 @@ const INITIAL_IMPORT_VERSION = decodeVersionSync("0.1.0");
 // -----------------------------------------------------------------------------
 
 /** The extension types native content can be imported as. */
-export type NativeImportType = "skill" | "subagent" | "mcp-server" | "hook";
+export type NativeImportType = ImportNativeExtensionRequest["type"];
 
 interface ImportRequestBase {
   /** Owner-qualified identity the imported package will carry. */

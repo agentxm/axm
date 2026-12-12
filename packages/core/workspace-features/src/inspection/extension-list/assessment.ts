@@ -41,7 +41,9 @@ import { checkCurrency } from "../version-currency/check-currency.js";
 import { WorkspaceInspectionFailed } from "../errors.js";
 import { kernelFailureToStepFailure } from "@agentxm/workspace-kernel/reconciliation";
 
-export type ExtensionListFilter = "all" | "outdated" | "deprecated" | "archived" | "lifecycle";
+import type { ExtensionInventoryDocument } from "../inventory-document.js";
+
+export type ExtensionListFilter = ExtensionInventoryDocument["filter"];
 
 const AssessmentStateSchema = Schema.Literals([
   "not-checked",

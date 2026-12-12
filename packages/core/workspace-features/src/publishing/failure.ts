@@ -10,6 +10,7 @@
  * @experimental This API is unstable and may change without notice.
  */
 
+import type { PublishResultItem } from "./publish/result.js";
 import { collectSensitiveStrings, redactCredentialText } from "@agentxm/host-primitives";
 import {
   isRegistryClientFailure,
@@ -40,7 +41,7 @@ export const isPublishFailure = (error: unknown): error is PublishFailure =>
   isRegistryClientFailure(error);
 
 /** Error classes the publish document reports beside the category. */
-type PublishCauseClass = "internal" | "user" | "external";
+type PublishCauseClass = NonNullable<PublishResultItem["cause"]>["class"];
 
 const CAUSE_CLASS_BY_CATEGORY: Readonly<Record<ErrorCode, PublishCauseClass>> = {
   issues: "user",

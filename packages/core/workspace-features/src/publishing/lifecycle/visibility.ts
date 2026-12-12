@@ -48,7 +48,7 @@ const ManifestVisibilitySchema = Schema.Struct({
   ),
 });
 
-const validation = (detail: string, suggestions?: ReadonlyArray<{ description: string }>) =>
+const validation = (detail: string, suggestions?: ReadonlyArray<{ readonly description: string }>) =>
   publishRefused({
     category: "validation",
     detail,

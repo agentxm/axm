@@ -159,9 +159,8 @@ describe("Local Registry storage failure attribution", () => {
               method: "exists",
               pathOrDescriptor: f.indexPath,
             });
-            const failure = yield* Effect.flip(
-              lookup.run(f.client({ exists: () => Effect.fail(cause) })),
-            );
+            const client = yield* f.client({ exists: () => Effect.fail(cause) });
+            const failure = yield* Effect.flip(lookup.run(client));
             expectStorageFailure(failure, cause);
           }),
         ).pipe(Effect.provide(NodeServices.layer)),
@@ -178,7 +177,7 @@ describe("Local Registry storage failure attribution", () => {
               method: "readDirectory",
               pathOrDescriptor: f[directory],
             });
-            const client = f.client({
+            const client = yield* f.client({
               readDirectory: (requested) =>
                 requested === f[directory] ? Effect.fail(cause) : f.fs.readDirectory(requested),
             });
@@ -204,7 +203,7 @@ describe("Local Registry storage failure attribution", () => {
             method: "exists",
             pathOrDescriptor: f.indexPath,
           });
-          const client = f.client({
+          const client = yield* f.client({
             exists: (requested) =>
               requested === f.indexPath ? Effect.fail(cause) : f.fs.exists(requested),
           });
@@ -242,7 +241,7 @@ describe("Local Registry storage failure attribution", () => {
           method: "exists",
           pathOrDescriptor: f.indexPath,
         });
-        const client = f.client({
+        const client = yield* f.client({
           exists: (requested) =>
             requested === f.indexPath ? Effect.fail(cause) : f.fs.exists(requested),
         });
@@ -283,7 +282,7 @@ describe("Local Registry storage failure attribution", () => {
           method: "readDirectory",
           pathOrDescriptor: f.type,
         });
-        const client = f.client({
+        const client = yield* f.client({
           readDirectory: (requested) =>
             requested === f.type ? Effect.fail(cause) : f.fs.readDirectory(requested),
         });

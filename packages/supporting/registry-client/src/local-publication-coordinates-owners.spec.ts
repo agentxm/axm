@@ -56,10 +56,13 @@ describe("Local publication ownership", () => {
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "axm-publication-owners-" });
       yield* Effect.forEach(
         ["1.0.0", "1.1.0", "1.2.0"],
-        (version) => localRegistryClient(root, fs, path).publishExtension(publish(version)),
+        (version) =>
+          localRegistryClient(root, fs, path).pipe(
+            Effect.flatMap((client) => client.publishExtension(publish(version))),
+          ),
         { concurrency: 3 },
       );
-      const client = localRegistryClient(root, fs, path);
+      const client = yield* localRegistryClient(root, fs, path);
       expect(
         Option.getOrThrow(yield* client.getExtensionIndex(target))
           .versions.map((v) => v.version)
@@ -80,7 +83,7 @@ describe("Local publication ownership", () => {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const root = yield* fs.makeTempDirectoryScoped({ prefix: "axm-publication-cancellation-" });
-        const client = localRegistryClient(root, fs, path);
+        const client = yield* localRegistryClient(root, fs, path);
         yield* client.publishExtension(publish("1.0.0"));
         const directory = path.join(root, "extensions", "@test", "skills", "shared");
         const indexPath = path.join(directory, "index.json");
@@ -89,7 +92,7 @@ describe("Local publication ownership", () => {
         const held = yield* Deferred.make<void>();
         const release = yield* Deferred.make<void>();
         const attempted = yield* Deferred.make<void>();
-        const holder = localRegistryClient(
+        const holder = yield* localRegistryClient(
           root,
           FileSystem.FileSystem.of({
             ...fs,
@@ -106,7 +109,7 @@ describe("Local publication ownership", () => {
         const active = yield* Effect.forkChild(holder.publishExtension(publish("1.1.0")));
         yield* Deferred.await(held);
         const ownerBefore = yield* fs.readFileString(lockPath);
-        const waitingClient = localRegistryClient(
+        const waitingClient = yield* localRegistryClient(
           root,
           FileSystem.FileSystem.of({
             ...fs,
@@ -126,7 +129,8 @@ describe("Local publication ownership", () => {
           .pipe(Effect.timeout("1 second"));
         yield* Deferred.succeed(release, undefined);
         yield* Fiber.join(active);
-        yield* localRegistryClient(root, fs, path).publishExtension(publish("1.2.0"));
+        const fresh = yield* localRegistryClient(root, fs, path);
+        yield* fresh.publishExtension(publish("1.2.0"));
         expect(
           Option.getOrThrow(yield* client.getExtensionIndex(target))
             .versions.map((v) => v.version)

@@ -47,7 +47,6 @@ import {
   type AgentExtensionRecommendation,
 } from "@agentxm/extension-model/unstable/recommendations/agent-extensions";
 
-import type { RegistryClient } from "./client.js";
 import { makeRegistryClientFactory } from "./index.js";
 import { passThroughRegistryAuthorization } from "./testing.js";
 
@@ -94,17 +93,15 @@ export const localRegistryClient = (
   root: string,
   fileSystem: FileSystem.FileSystem,
   path: Path.Path,
-): RegistryClient =>
-  Effect.runSync(
-    makeRegistryClientFactory({
-      httpClient: HttpClient.make(() => Effect.die("A file Registry sends no requests.")),
-      fileSystem,
-      path,
-      authorization: passThroughRegistryAuthorization,
-    }).pipe(
-      Effect.flatMap((factory) =>
-        factory.forEndpoint(decodeRegistryEndpointSync(pathToFileURL(root).href)),
-      ),
+) =>
+  makeRegistryClientFactory({
+    httpClient: HttpClient.make(() => Effect.die("A file Registry sends no requests.")),
+    fileSystem,
+    path,
+    authorization: passThroughRegistryAuthorization,
+  }).pipe(
+    Effect.flatMap((factory) =>
+      factory.forEndpoint(decodeRegistryEndpointSync(pathToFileURL(root).href)),
     ),
   );
 

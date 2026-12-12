@@ -241,13 +241,15 @@ export const authClientOver = (httpClient: HttpClient.HttpClient) =>
         Layer.succeed(RegistryHttpClient, httpClient),
         Layer.effect(
           RegistryClientFactory,
-          makeRegistryClientFactory({
-            httpClient,
-            fileSystem: FileSystem.makeNoop({}),
-            path: Effect.runSync(Effect.provide(Path.Path, Path.layer)),
-            authorization: passThroughRegistryAuthorization,
-          }),
-        ),
+          Effect.flatMap(Path.Path, (path) =>
+            makeRegistryClientFactory({
+              httpClient,
+              fileSystem: FileSystem.makeNoop({}),
+              path,
+              authorization: passThroughRegistryAuthorization,
+            }),
+          ),
+        ).pipe(Layer.provide(Path.layer)),
       ),
     ),
   );

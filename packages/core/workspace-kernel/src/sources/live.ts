@@ -23,6 +23,7 @@ import type * as Scope from "effect/Scope";
 import {
   freezeWorkspaceValue,
   workspaceReadPhaseFor,
+  currentWorkspaceReadPhase,
   acquiredPackageRelativePath,
   LockfileReader,
   WorkspaceLocation,
@@ -149,8 +150,12 @@ export const SourceHostProvidersLive: Layer.Layer<
         const phase = Option.isSome(workspace)
           ? yield* workspaceReadPhaseFor(workspace.value)
           : undefined;
+        // Keep the caller's read port paired with its observation scope.
+        // Both delegate to the current segment after a mutating prerequisite.
         const source =
-          phase?.sourceFileSystem === fs && phase.path === path ? phase.fileSystem : fs;
+          phase?.sourceFileSystem === fs && phase.path === path
+            ? ((yield* currentWorkspaceReadPhase)?.fileSystem ?? fs)
+            : fs;
         return yield* read.pipe(
           Effect.provideService(FileSystem.FileSystem, source),
           Effect.provide(depLayer),

@@ -72,12 +72,19 @@ describe("Native HTTPS archive package retention", () => {
             return HttpClientResponse.fromWeb(request, new Response(bytes));
           }),
         );
+        const instructions = scope === "project" && layout === "shared";
         const workspace = yield* Effect.acquireRelease(
           Effect.sync(() =>
             makeLifecycleFixture({
               scope,
               sources: "live",
-              settings: { agents: ["claude-code"] },
+              settings: {
+                agents: ["claude-code"],
+                ...(instructions
+                  ? { instructionFiles: { fileName: "AGENTS.md", gitignoreAliases: false } }
+                  : {}),
+              },
+              ...(instructions ? { files: { "AGENTS.md": "Handwritten workspace notes.\n" } } : {}),
               httpClient: Layer.succeed(HttpClient.HttpClient, client),
             }),
           ),
@@ -288,7 +295,9 @@ describe("Native HTTPS archive package retention", () => {
               expect(requests - before).toBe(1);
               bytes = updated;
               const result = expectResolved(yield* applyUpdateAcceptingExecutionChanges(request));
-              expect(requests - before).toBe(2);
+              // The instruction symlink probe retires the Rule's read phase.
+              // Hook and Knowledge then share one fresh offer.
+              expect(requests - before).toBe(instructions ? 3 : 2);
               return result;
             }).pipe(withPreparationResources),
           );

@@ -53,6 +53,19 @@ export interface PreparedSubagentFileArgs extends Pick<
   }>;
 }
 
+const readCurrentOutput = (fs: FileSystem.FileSystem, filePath: string) =>
+  readNativeTextUnderWriteLock(fs, filePath).pipe(
+    Effect.map(Option.some),
+    Effect.catchIf(isNotFound, () => Effect.succeedNone),
+    Effect.mapError(
+      (cause) =>
+        new SubagentIoFailed({
+          detail: `Cannot read current Subagent output: ${filePath}`,
+          cause,
+        }),
+    ),
+  );
+
 /** Apply prepared bytes once, with live alias and ownership decisions under the write lock. */
 export const writePreparedSubagentFile = Effect.fn("axm.subagent.apply")(function* (
   args: PreparedSubagentFileArgs,
@@ -92,17 +105,7 @@ export const writePreparedSubagentFile = Effect.fn("axm.subagent.apply")(functio
             reason: `Preserved unowned Subagent entry: ${requested}`,
           } as const;
       }
-      const prior = yield* readNativeTextUnderWriteLock(fs, filePath).pipe(
-        Effect.map(Option.some),
-        Effect.catchIf(isNotFound, () => Effect.succeedNone),
-        Effect.mapError(
-          (cause) =>
-            new SubagentIoFailed({
-              detail: `Cannot read current Subagent output: ${filePath}`,
-              cause,
-            }),
-        ),
-      );
+      const prior = yield* readCurrentOutput(fs, filePath);
       const decision = yield* args.decideWrite({ filePath, prior, rendered: args.content });
       if (decision._tag === "conflict") return decision;
       if (decision._tag !== "write")
@@ -301,7 +304,7 @@ export const removeSubagentFiles = (
             ),
           );
           if (current.kind !== "file") return { _tag: "absent" } as const;
-          const raw = yield* readNativeTextUnderWriteLock(fs, filePath).pipe(Effect.option);
+          const raw = yield* readCurrentOutput(fs, filePath);
           if (Option.isNone(raw)) return { _tag: "absent" } as const;
           const decision = yield* args.decideRemoval({
             filePath,

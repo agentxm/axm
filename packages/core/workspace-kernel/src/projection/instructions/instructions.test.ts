@@ -16,6 +16,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as EffectFileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as PlatformError from "effect/PlatformError";
 import { afterEach, beforeEach } from "vitest";
 import { extensionTypePluralSegments } from "@agentxm/extension-model/unstable/extensions";
 import {
@@ -595,6 +596,41 @@ describe("agent instructions", () => {
         });
         expect([...applied.written].sort()).toEqual(expectedWritten);
         expect([...applied.removed].sort()).toEqual(expectedRemoved);
+      }),
+    ),
+  );
+
+  it.effect("refuses removal when the final deletion check cannot read an instruction copy", () =>
+    run(
+      Effect.gen(function* () {
+        fs.writeFileSync(path.join(tempDir, "AGENTS.md"), "# Workspace\n");
+        const args = { configuredAgents: ["claude-code"], symlinkSupported: false };
+        yield* sync(args);
+        const target = path.join(tempDir, "CLAUDE.md");
+        fs.writeFileSync(target, "# Edited by hand\n");
+        const snapshot = yield* observe(args);
+        const native = yield* EffectFileSystem.FileSystem;
+        let classified = false;
+        const failure = yield* removeManagedInstructionTargets({ snapshot, dryRun: true }).pipe(
+          Effect.provideService(EffectFileSystem.FileSystem, {
+            ...native,
+            readFileString: (file, encoding) => {
+              if (file !== target) return native.readFileString(file, encoding);
+              if (classified)
+                return Effect.fail(
+                  PlatformError.systemError({
+                    _tag: "PermissionDenied",
+                    module: "FileSystem",
+                    method: "readFileString",
+                  }),
+                );
+              classified = true;
+              return native.readFileString(file, encoding);
+            },
+          }),
+          Effect.flip,
+        );
+        expect(failure._tag).toBe("InstructionMaintenanceFailed");
       }),
     ),
   );

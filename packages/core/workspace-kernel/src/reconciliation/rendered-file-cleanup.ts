@@ -1,3 +1,4 @@
+import { readFileStringIfPresent } from "@agentxm/host-primitives";
 import type { NativeEntryRemoval } from "../locations/index.js";
 /**
  * Destructive reconciliation of AXM-owned agent-native outputs. Read-only
@@ -238,7 +239,11 @@ const observeCleanup = (args: ReconcileAgentOutputsArgs) =>
           return { _tag: "unrecorded" } satisfies SubagentResidueDecision;
         const decision = yield* decideOutputDeletion({
           source: { fileSystem: fs, path: output.path },
-          bytes: yield* fs.readFileString(output.path).pipe(Effect.option),
+          bytes: yield* readFileStringIfPresent(fs, output.path).pipe(
+            Effect.mapError((cause) =>
+              cleanupFailure(`Cannot read recorded Subagent output: ${output.path}`, cause),
+            ),
+          ),
           recorded,
           expectedRender: Option.none(),
           discardModified: args.discardModified === true,

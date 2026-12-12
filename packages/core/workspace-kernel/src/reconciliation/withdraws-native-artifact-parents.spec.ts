@@ -1,3 +1,4 @@
+import * as PlatformError from "effect/PlatformError";
 import * as Option from "effect/Option";
 import type * as Tracer from "effect/Tracer";
 import * as Schema from "effect/Schema";
@@ -57,6 +58,7 @@ const cases = [
   ["skill", "replaced-after-inventory"],
   ["skill", "recreated-link-after-inventory"],
   ["subagent", "absent"],
+  ["subagent", "unreadable-output"],
 ] as const;
 
 describe("native artifact parent withdrawal", () => {
@@ -95,6 +97,16 @@ describe("native artifact parent withdrawal", () => {
         });
         const observed: FileSystem.FileSystem = {
           ...fs,
+          readFileString: (name, encoding) =>
+            parentState === "unreadable-output" && name === target
+              ? Effect.fail(
+                  PlatformError.systemError({
+                    _tag: "PermissionDenied",
+                    module: "FileSystem",
+                    method: "readFileString",
+                  }),
+                )
+              : fs.readFileString(name, encoding),
           lstat: (name) =>
             Effect.gen(function* () {
               if (
@@ -203,6 +215,12 @@ describe("native artifact parent withdrawal", () => {
               expectedRegions: { rule: [], knowledge: [] },
             },
           };
+          if (parentState === "unreadable-output") {
+            const failure = yield* reconcileAgentOutputs(selection).pipe(Effect.flip);
+            expect(failure).toMatchObject({ _tag: "OperationRefused" });
+            expect(yield* fs.readFileString(target)).toBe(SUBAGENT_BYTES);
+            return;
+          }
           if (parentState === "replaced-before-admission") {
             const plan = yield* reconcileAgentOutputs({ ...selection, dryRun: true });
             expect(plan.removedPaths).toContain(target);

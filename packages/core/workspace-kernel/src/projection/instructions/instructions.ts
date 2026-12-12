@@ -2799,13 +2799,22 @@ const decideTargetRemoval = (
   Effect.gen(function* () {
     if (item.observedForm === "symlink" || item.observedForm === "broken-link")
       return { _tag: "delete" } as const;
-    const bytes = yield* readFileOption(
+    const target = yield* readAdmittedFile(
       item.targetFile,
       snapshot.workspaceRoot,
       snapshot.nativeRoots,
     );
+    if (
+      Option.isNone(target) ||
+      (target.value.kind !== "absent" &&
+        (target.value.kind !== "file" || Option.isNone(target.value.content)))
+    )
+      return yield* new InstructionMaintenanceFailed({
+        category: "conflict",
+        detail: `Cannot verify instruction copy before removal: ${item.targetFile}`,
+      });
     return yield* decideOutputDeletion({
-      bytes,
+      bytes: target.value.content,
       recorded: recordedRow(snapshot.rows, item.unit),
       expectedRender: yield* readFileOption(
         item.sourceFile,

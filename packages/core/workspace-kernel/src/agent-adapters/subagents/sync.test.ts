@@ -8,13 +8,14 @@ import * as PlatformError from "effect/PlatformError";
 import type { AddSubagentArgs } from "../agents/coding-agent.js";
 import { codingAgentForId } from "../agents/adapters.js";
 import { NativeWriteAuthorityPermissive } from "../testing.js";
+import { removeSubagentFiles } from "./sync.js";
 import { writePreparedSubagentFile } from "../index.js";
 
 const TestLayer = Layer.merge(NodeServices.layer, NativeWriteAuthorityPermissive);
 const withNode = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(Effect.provide(TestLayer));
 
-it.effect("refuses unreadable existing prepared output before deciding or writing", () =>
+it.effect("refuses unreadable output before either publication or withdrawal", () =>
   withNode(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -22,6 +23,17 @@ it.effect("refuses unreadable existing prepared output before deciding or writin
       const filePath = nodePath.join(root, "review.md");
       yield* fs.writeFileString(filePath, "Existing native content\n");
       let decisions = 0;
+      const unreadable: FileSystem.FileSystem = {
+        ...fs,
+        readFileString: () =>
+          Effect.fail(
+            PlatformError.systemError({
+              _tag: "PermissionDenied",
+              module: "FileSystem",
+              method: "readFileString",
+            }),
+          ),
+      };
       const error = yield* writePreparedSubagentFile({
         workspaceRoot: root,
         filePath,
@@ -32,21 +44,16 @@ it.effect("refuses unreadable existing prepared output before deciding or writin
             decisions++;
             return { _tag: "write" };
           }),
-      }).pipe(
-        Effect.provideService(FileSystem.FileSystem, {
-          ...fs,
-          readFileString: () =>
-            Effect.fail(
-              PlatformError.systemError({
-                _tag: "PermissionDenied",
-                module: "FileSystem",
-                method: "readFileString",
-              }),
-            ),
-        }),
-        Effect.flip,
-      );
+      }).pipe(Effect.provideService(FileSystem.FileSystem, unreadable), Effect.flip);
       expect(error._tag).toBe("SubagentIoFailed");
+      const removal = yield* removeSubagentFiles({
+        workspaceRoot: root,
+        scope: "project",
+        subagentName: "review",
+        renderedFilePaths: ["review.md"],
+        decideRemoval: () => Effect.die("Unreadable bytes cannot authorize removal"),
+      }).pipe(Effect.provideService(FileSystem.FileSystem, unreadable), Effect.flip);
+      expect(removal._tag).toBe("SubagentIoFailed");
       expect(decisions).toBe(0);
       expect(yield* fs.readFileString(filePath)).toBe("Existing native content\n");
     }).pipe(Effect.scoped),

@@ -120,21 +120,21 @@ const localRef = (name: string, root: string): LocalKnowledgeRef => ({
 
 /** Desired-state and lock overrides for a locally sourced `handbook` bundle. */
 const desiredHandbookReadFacts = (
-  workspaceRoot: string,
+  treeIntegrity: KnowledgeLockEntry["treeIntegrity"],
 ): Omit<WorkspaceReadTestFacts, "baseDir" | "runtimeDir"> => ({
   settings: { knowledge: { handbook: { source: "./source", enabled: true } } },
-  acceptedResolutions: Effect.sync(() => ({
-    lockfileVersion: 1 as const,
+  lockfile: {
+    lockfileVersion: 1,
     skills: {},
     knowledge: {
       handbook: {
-        source: { type: "path" as const, path: decodeRelativePathSync("source") },
+        source: { type: "path", path: decodeRelativePathSync("source") },
         identity: { owner: handle("@acme"), name: extensionName("handbook") },
-        resolved: { tree: treeIntegrityOfSync(nodePath.join(workspaceRoot, "source")) },
-        treeIntegrity: treeIntegrityOfSync(nodePath.join(workspaceRoot, "source")),
+        resolved: { tree: treeIntegrity },
+        treeIntegrity,
       },
     },
-  })),
+  },
   graph: {
     packMembership: [],
     nodes: [
@@ -280,21 +280,7 @@ describe("KnowledgeManager", () => {
             // with the replacement already on disk.
             const staged = yield* Deferred.make<void>();
             const layer = managerLayer(workspaceRoot, {
-              read: {
-                ...desiredHandbookReadFacts(workspaceRoot),
-                acceptedResolutions: Effect.succeed({
-                  lockfileVersion: 1,
-                  skills: {},
-                  knowledge: {
-                    handbook: {
-                      source: { type: "path", path: decodeRelativePathSync("source") },
-                      identity: { owner: handle("@acme"), name: extensionName("handbook") },
-                      resolved: { tree: treeIntegrityOfSync(canonicalRoot) },
-                      treeIntegrity: treeIntegrityOfSync(canonicalRoot),
-                    },
-                  },
-                }),
-              },
+              read: desiredHandbookReadFacts(treeIntegrityOfSync(canonicalRoot)),
               acceptedResolutionWriter: {
                 setAccepted: () =>
                   Deferred.succeed(staged, undefined).pipe(Effect.andThen(Effect.never)),
@@ -351,6 +337,7 @@ describe("KnowledgeManager", () => {
         }).pipe(
           Effect.provide(
             managerLayer(workspaceRoot, {
+              read: desiredHandbookReadFacts(treeIntegrityOfSync(canonicalPath)),
               // Preparation stages the package under a scoped temporary
               // directory; publication starts by creating canonical staging.
               // A foreign edit lands on the prepared copy in between.

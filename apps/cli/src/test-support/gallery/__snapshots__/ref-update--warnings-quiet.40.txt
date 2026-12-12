@@ -1,6 +1,6 @@
  ✔   Updated 4 extensions
-                    27 already current,
-                    3 not selected
+                    27 unchanged, 3 not
+                    selected
 
  ▲   4 deprecated extensions
      use @acme/skills/review,

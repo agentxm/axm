@@ -1,6 +1,9 @@
-import { copyFileSync, mkdirSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Console from "effect/Console";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 
 import { EXPECTED_CONTENT_ASSETS, validateReleaseContentAssets } from "./release-checksums.js";
 
@@ -32,19 +35,29 @@ export const RELEASE_CONTENT_SOURCES = {
 export const releaseContentArtifactName = (sha: string): string =>
   `${RELEASE_CONTENT_ARTIFACT_PREFIX}-${sha}`;
 
-export const produceReleaseContent = (sourceRoot: string, outputDirectory: string): void => {
-  mkdirSync(outputDirectory, { recursive: true });
-  for (const name of EXPECTED_CONTENT_ASSETS) {
-    copyFileSync(join(sourceRoot, RELEASE_CONTENT_SOURCES[name]), join(outputDirectory, name));
-  }
-  validateReleaseContentAssets(outputDirectory);
-};
+export const produceReleaseContent = Effect.fnUntraced(function* (
+  sourceRoot: string,
+  outputDirectory: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* fs.makeDirectory(outputDirectory, { recursive: true });
+  for (const name of EXPECTED_CONTENT_ASSETS)
+    yield* fs.copyFile(
+      path.join(sourceRoot, RELEASE_CONTENT_SOURCES[name]),
+      path.join(outputDirectory, name),
+    );
+  yield* validateReleaseContentAssets(outputDirectory);
+});
 
-const entryPath = process.argv[1];
-if (entryPath !== undefined && resolve(entryPath) === resolve(fileURLToPath(import.meta.url))) {
-  const repositoryRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
-  produceReleaseContent(repositoryRoot, RELEASE_CONTENT_DIRECTORY);
-  console.log(
-    `Produced ${String(EXPECTED_CONTENT_ASSETS.length)} release content assets in ${resolve(RELEASE_CONTENT_DIRECTORY)}`,
+if (import.meta.main)
+  NodeRuntime.runMain(
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const directory = path.resolve(RELEASE_CONTENT_DIRECTORY);
+      yield* produceReleaseContent(path.resolve(import.meta.dirname, ".."), directory);
+      yield* Console.log(
+        `Produced ${EXPECTED_CONTENT_ASSETS.length} release content assets in ${directory}`,
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
-}

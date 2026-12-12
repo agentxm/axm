@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as FileSystem from "effect/FileSystem";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -43,35 +44,26 @@ const repositoryRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 describe("Release site-content cohort", () => {
   it.effect("stages exactly seventeen content assets from the release checkout", () =>
-    Effect.acquireUseRelease(
-      Effect.sync(() => mkdtempSync(join(tmpdir(), "axm-release-site-content-"))),
-      (directory) =>
-        Effect.sync(() => {
-          produceReleaseContent(repositoryRoot, directory);
-          for (const name of EXPECTED_BINARY_ASSETS) {
-            writeFileSync(join(directory, name), `binary:${name}`, "utf8");
-          }
-          const checksums = [...EXPECTED_BINARY_ASSETS]
-            .sort()
-            .map(
-              (name) => `${createHash("sha256").update(`binary:${name}`).digest("hex")}  ${name}`,
-            )
-            .join("\n");
-          writeFileSync(join(directory, CHECKSUM_MANIFEST), `${checksums}\n`, "utf8");
-
-          expect(EXPECTED_CONTENT_ASSETS).toHaveLength(17);
-          expect(EXPECTED_RELEASE_ASSETS).toHaveLength(23);
-          expect(validateReleaseAssets(directory)).toEqual({
-            assetCount: 23,
-            binaryCount: 5,
-            contentCount: 17,
-          });
-          expect(readFileSync(join(directory, CHECKSUM_MANIFEST), "utf8")).not.toContain(
-            "schema.json",
-          );
-        }),
-      (directory) => Effect.sync(() => rmSync(directory, { recursive: true, force: true })),
-    ),
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "axm-release-site-content-" });
+      yield* produceReleaseContent(repositoryRoot, directory);
+      for (const name of EXPECTED_BINARY_ASSETS) {
+        yield* fs.writeFileString(join(directory, name), `binary:${name}`);
+      }
+      const checksums = [...EXPECTED_BINARY_ASSETS]
+        .sort()
+        .map((name) => `${createHash("sha256").update(`binary:${name}`).digest("hex")}  ${name}`)
+        .join("\n");
+      yield* fs.writeFileString(join(directory, CHECKSUM_MANIFEST), `${checksums}\n`);
+      const validated = yield* validateReleaseAssets(directory);
+      expect(EXPECTED_CONTENT_ASSETS).toHaveLength(17);
+      expect(EXPECTED_RELEASE_ASSETS).toHaveLength(23);
+      expect([...validated.keys()]).toEqual([...EXPECTED_BINARY_ASSETS].sort());
+      expect((yield* fs.readDirectory(directory)).sort()).toEqual(
+        [...EXPECTED_RELEASE_ASSETS].sort(),
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("produces one exact-commit CI artifact and downloads it before publication", () =>

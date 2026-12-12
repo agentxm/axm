@@ -20,12 +20,7 @@ import { requireFullSha, requireStableVersion } from "./release-identity.js";
 import { ReleaseSnapshot, releaseSnapshotLayer, releaseRepository } from "./release-runtime.js";
 import { captureReleaseCommand, releaseValidation, runReleaseCommand } from "./release-process.js";
 import { foreignGitEnvironment, requireForeignGitRoot } from "./release-foreign-git.js";
-import {
-  CHECKSUM_MANIFEST,
-  EXPECTED_RELEASE_ASSETS,
-  parseChecksumManifest,
-  validateReleaseAssets,
-} from "./release-checksums.js";
+import { EXPECTED_RELEASE_ASSETS, validateReleaseAssets } from "./release-checksums.js";
 import {
   contentIntegrity,
   distributeRelease,
@@ -80,12 +75,8 @@ const program = Effect.scoped(
       const homebrewToken = yield* loadHomebrewPublicationToken(provider);
       const publicationEnvironment = (name: string, exists: boolean) =>
         npmPublicationProcessEnvironment(name, exists, npmAuthentication, process.env);
-      yield* releaseValidation("Validate release assets", () => validateReleaseAssets(assets));
+      const checksums = yield* validateReleaseAssets(assets);
       yield* validateReleaseCohort(npmCohort, version, releaseCommit);
-      const checksumText = yield* fs.readFileString(path.join(assets, CHECKSUM_MANIFEST));
-      const checksums = yield* releaseValidation("Decode release checksums", () =>
-        parseChecksumManifest(checksumText),
-      );
       const temporary = yield* fs.makeTempDirectoryScoped({ prefix: "axm-publication-" });
       const output = (key: string, value: string) => {
         const file = process.env["GITHUB_OUTPUT"];

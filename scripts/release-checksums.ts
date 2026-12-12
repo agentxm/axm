@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Console from "effect/Console";
+import * as Data from "effect/Data";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import * as Stream from "effect/Stream";
 
 export const EXPECTED_BINARY_ASSETS = [
   "axm-darwin-arm64",
@@ -42,138 +47,109 @@ export const EXPECTED_RELEASE_ASSETS = [
 const checksumPattern = /^([0-9a-f]{64}) {2}([A-Za-z0-9._-]+)$/u;
 const expectedBinaryNames: ReadonlySet<string> = new Set(EXPECTED_BINARY_ASSETS);
 
-const sha256File = (path: string): string =>
-  createHash("sha256").update(readFileSync(path)).digest("hex");
+export class ReleaseAssetError extends Data.TaggedError("ReleaseAssetError")<{
+  readonly message: string;
+}> {}
 
-export const parseChecksumManifest = (content: string): ReadonlyMap<string, string> => {
+// The platform digest API takes a complete buffer. Stream the large native
+// executables through one incremental SHA-256 state per open file instead.
+const sha256File = (fs: FileSystem.FileSystem, file: string) =>
+  fs.stream(file).pipe(
+    Stream.runFold(
+      () => createHash("sha256"),
+      (hash, chunk) => hash.update(chunk),
+    ),
+    Effect.map((hash) => hash.digest("hex")),
+  );
+
+const parseChecksumManifest = Effect.fnUntraced(function* (content: string) {
   const entries = new Map<string, string>();
-  const lines = content.split(/\r?\n/u).filter((line) => line.length > 0);
-  for (const line of lines) {
+  for (const line of content.split(/\r?\n/u)) {
+    if (line.length === 0) continue;
     const match = checksumPattern.exec(line);
     const checksum = match?.[1];
     const name = match?.[2];
-    if (checksum === undefined || name === undefined || basename(name) !== name) {
-      throw new Error(`Malformed ${CHECKSUM_MANIFEST} entry`);
-    }
-    if (!expectedBinaryNames.has(name)) {
-      throw new Error(`Unexpected ${CHECKSUM_MANIFEST} entry: ${name}`);
-    }
-    if (entries.has(name)) {
-      throw new Error(`Duplicate ${CHECKSUM_MANIFEST} entry: ${name}`);
-    }
+    if (checksum === undefined || name === undefined)
+      return yield* new ReleaseAssetError({ message: `Malformed ${CHECKSUM_MANIFEST} entry` });
+    if (!expectedBinaryNames.has(name))
+      return yield* new ReleaseAssetError({
+        message: `Unexpected ${CHECKSUM_MANIFEST} entry: ${name}`,
+      });
+    if (entries.has(name))
+      return yield* new ReleaseAssetError({
+        message: `Duplicate ${CHECKSUM_MANIFEST} entry: ${name}`,
+      });
     entries.set(name, checksum);
   }
   return entries;
-};
+});
 
-const requireAssets = (directory: string, names: readonly string[]): void => {
-  for (const name of names) {
-    const path = join(directory, name);
-    if (!existsSync(path) || !statSync(path).isFile()) {
-      throw new Error(`Release asset is missing: ${name}`);
-    }
-  }
-};
-
-export const generateReleaseChecksums = (directory: string): void => {
-  requireAssets(directory, EXPECTED_BINARY_ASSETS);
-  const lines = [...EXPECTED_BINARY_ASSETS]
-    .sort()
-    .map((name) => `${sha256File(join(directory, name))}  ${name}`);
-  writeFileSync(join(directory, CHECKSUM_MANIFEST), `${lines.join("\n")}\n`, {
-    encoding: "utf8",
-    flag: "w",
-  });
-};
-
-export const validateBinaryReleaseAssets = (
+const requireAssets = Effect.fnUntraced(function* (
   directory: string,
-): { readonly binaryCount: number } => {
-  requireAssets(directory, EXPECTED_BINARY_ASSETS);
-  const manifestPath = join(directory, CHECKSUM_MANIFEST);
-  if (!existsSync(manifestPath)) {
-    throw new Error(`Release asset is missing: ${CHECKSUM_MANIFEST}`);
+  names: readonly string[],
+  exact: boolean,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const files = new Set(
+    (yield* fs.readDirectoryEntries(directory))
+      .filter((entry) => entry.type === "File")
+      .map((entry) => entry.name),
+  );
+  for (const name of names) {
+    if (!files.delete(name))
+      return yield* new ReleaseAssetError({ message: `Release asset is missing: ${name}` });
   }
+  if (exact && files.size > 0)
+    return yield* new ReleaseAssetError({
+      message: `Release asset is unexpected: ${[...files].sort().join(", ")}`,
+    });
+});
 
-  const entries = parseChecksumManifest(readFileSync(manifestPath, "utf8"));
-  if (entries.size !== EXPECTED_BINARY_ASSETS.length) {
-    throw new Error(
-      `${CHECKSUM_MANIFEST} must contain exactly ${String(EXPECTED_BINARY_ASSETS.length)} entries`,
-    );
-  }
+export const generateReleaseChecksums = Effect.fnUntraced(function* (directory: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* requireAssets(directory, EXPECTED_BINARY_ASSETS, false);
+  const lines = yield* Effect.forEach([...EXPECTED_BINARY_ASSETS].sort(), (name) =>
+    sha256File(fs, path.join(directory, name)).pipe(
+      Effect.map((checksum) => `${checksum}  ${name}`),
+    ),
+  );
+  yield* fs.writeFileString(path.join(directory, CHECKSUM_MANIFEST), `${lines.join("\n")}\n`);
+});
+
+export const validateReleaseContentAssets = (directory: string) =>
+  requireAssets(directory, EXPECTED_CONTENT_ASSETS, true);
+
+/** Return the exact checksums used to validate the binary cohort. */
+export const validateReleaseAssets = Effect.fnUntraced(function* (directory: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* requireAssets(directory, EXPECTED_RELEASE_ASSETS, true);
+  const entries = yield* parseChecksumManifest(
+    yield* fs.readFileString(path.join(directory, CHECKSUM_MANIFEST)),
+  );
   for (const name of EXPECTED_BINARY_ASSETS) {
     const expected = entries.get(name);
-    if (expected === undefined) {
-      throw new Error(`${CHECKSUM_MANIFEST} entry is missing: ${name}`);
-    }
-    const actual = sha256File(join(directory, name));
-    if (actual !== expected) {
-      throw new Error(`Release asset checksum mismatch: ${name}`);
-    }
+    if (expected === undefined)
+      return yield* new ReleaseAssetError({
+        message: `${CHECKSUM_MANIFEST} entry is missing: ${name}`,
+      });
+    const actual = yield* sha256File(fs, path.join(directory, name));
+    if (actual !== expected)
+      return yield* new ReleaseAssetError({ message: `Release asset checksum mismatch: ${name}` });
   }
+  return entries;
+});
 
-  return { binaryCount: EXPECTED_BINARY_ASSETS.length };
-};
-
-export const validateReleaseContentAssets = (
-  directory: string,
-): { readonly contentCount: number } => {
-  requireAssets(directory, EXPECTED_CONTENT_ASSETS);
-  const actualFiles = readdirSync(directory, { withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => entry.name);
-  const expectedFiles: ReadonlySet<string> = new Set(EXPECTED_CONTENT_ASSETS);
-  const unexpected = actualFiles.filter((name) => !expectedFiles.has(name));
-  if (unexpected.length > 0) {
-    throw new Error(`Release content asset is unexpected: ${unexpected.sort().join(", ")}`);
-  }
-  if (actualFiles.length !== expectedFiles.size) {
-    throw new Error(
-      `Expected ${String(expectedFiles.size)} release content assets, found ${String(actualFiles.length)}`,
-    );
-  }
-  return { contentCount: EXPECTED_CONTENT_ASSETS.length };
-};
-
-export const validateReleaseAssets = (
-  directory: string,
-): {
-  readonly assetCount: number;
-  readonly binaryCount: number;
-  readonly contentCount: number;
-} => {
-  const binary = validateBinaryReleaseAssets(directory);
-  requireAssets(directory, EXPECTED_CONTENT_ASSETS);
-  const actualFiles = readdirSync(directory, { withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => entry.name);
-  const expectedFiles: ReadonlySet<string> = new Set(EXPECTED_RELEASE_ASSETS);
-  const unexpected = actualFiles.filter((name) => !expectedFiles.has(name));
-  if (unexpected.length > 0) {
-    throw new Error(`Release asset is unexpected: ${unexpected.sort().join(", ")}`);
-  }
-  if (actualFiles.length !== expectedFiles.size) {
-    throw new Error(
-      `Expected ${String(expectedFiles.size)} release assets, found ${String(actualFiles.length)}`,
-    );
-  }
-  return {
-    assetCount: actualFiles.length,
-    binaryCount: binary.binaryCount,
-    contentCount: EXPECTED_CONTENT_ASSETS.length,
-  };
-};
-
-const main = (): void => {
-  if (process.argv.length > 2) throw new Error("Usage: release-checksums.ts");
-  generateReleaseChecksums(RELEASE_ASSET_DIRECTORY);
-  const result = validateReleaseAssets(RELEASE_ASSET_DIRECTORY);
-  console.log(
-    `Validated ${String(result.binaryCount)} binaries, ${String(result.contentCount)} content assets, and ${CHECKSUM_MANIFEST} in ${RELEASE_ASSET_DIRECTORY}`,
+if (import.meta.main)
+  NodeRuntime.runMain(
+    Effect.gen(function* () {
+      if (process.argv.length > 2)
+        return yield* new ReleaseAssetError({ message: "Usage: release-checksums.ts" });
+      yield* generateReleaseChecksums(RELEASE_ASSET_DIRECTORY);
+      const checksums = yield* validateReleaseAssets(RELEASE_ASSET_DIRECTORY);
+      yield* Console.log(
+        `Validated ${checksums.size} binaries, ${EXPECTED_CONTENT_ASSETS.length} content assets, and ${CHECKSUM_MANIFEST} in ${RELEASE_ASSET_DIRECTORY}`,
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
-};
-
-const entryPath = process.argv[1];
-if (entryPath !== undefined && resolve(entryPath) === resolve(fileURLToPath(import.meta.url))) {
-  main();
-}

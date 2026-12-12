@@ -21,7 +21,7 @@ import {
   hasNativeHookIntroductions,
   interpretNativeHookChanges,
 } from "./hooks/reader-semantics.js";
-import { readDeclaredHookUnits } from "./hooks/managed-groups.js";
+import { validateHooksShape } from "./hooks/managed-groups.js";
 import { interpretNativeMcpEntry } from "./mcps/reader-semantics.js";
 import {
   invalidNativeConfig,
@@ -160,12 +160,7 @@ const validateReaders = (
         });
         parsed.push(root);
         if (reader.kind === "hook" && reader.settingsKey !== undefined)
-          yield* readDeclaredHookUnits({
-            configPath: alias,
-            settingsKey: reader.settingsKey,
-            raw,
-            declarations: [],
-          }).pipe(
+          yield* validateHooksShape(alias, reader.settingsKey, root).pipe(
             Effect.mapError(
               (cause) =>
                 new McpConfigInvalid({

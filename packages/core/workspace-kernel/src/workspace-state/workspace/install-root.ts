@@ -12,6 +12,7 @@
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Order from "effect/Order";
 import * as Path from "effect/Path";
 import { isLexicallyWithin } from "@agentxm/host-primitives";
 import {
@@ -114,25 +115,51 @@ export const observeInstallRoot = ({ layout, graph, locks }: ObserveInstallRootA
     const unlockedDesired = graph.nodes.filter((node) =>
       Option.match(acceptedRowKey(node), {
         onNone: () => true,
-        onSome: (key) => !accepted.some((row) => row.type === node.type && row.key === key),
+        onSome: (key) => !Object.hasOwn(lockEntries[node.type].entries(lockfile), key),
       }),
     );
 
     const packages: Array<InstalledPackageEntry> = [];
     const unrecognized: Array<UnrecognizedInstallRootEntry> = [];
 
+    const canonicalPaths = [...lockedPaths.keys(), ...bundledPaths];
     const leadsToLockedPath = (directory: string) =>
-      [...lockedPaths.keys(), ...bundledPaths].some((locked) =>
+      canonicalPaths.some((locked) =>
         isLexicallyWithin(path, directory, locked, { includeSelf: false }),
       );
 
     const visit = (directory: string): Effect.Effect<void, never> =>
       Effect.gen(function* () {
-        const names = yield* fs.readDirectory(directory).pipe(Effect.orElseSucceed(() => []));
-        for (const name of [...names].sort()) {
+        const entries = yield* fs.readDirectoryEntries(directory).pipe(
+          // A readable directory can deny child lookup. Keep the trailing dot to check search.
+          Effect.tap(() => fs.stat(`${directory}${path.sep}.`)),
+          Effect.catch(() =>
+            fs
+              .readDirectory(directory)
+              .pipe(
+                Effect.map((names) => names.map((name) => ({ name, type: "Unknown" as const }))),
+              ),
+          ),
+          Effect.orElseSucceed(() => []),
+        );
+        for (const entry of [...entries].sort((a, b) => Order.String(a.name, b.name))) {
+          const { name } = entry;
           const absolute = path.join(directory, name);
           if (isInstallRootStagingName(name) || PLATFORM_METADATA_FILES.has(name)) continue;
-          const info = yield* fs.lstat(absolute).pipe(Effect.option);
+          const bindings = lockedPaths.get(absolute) ?? [];
+          // Only an already reached directory is excluded from discovery. Unexplained
+          // entries still need their own metadata before we can report a leftover.
+          const reached = bindings.some(
+            (row) =>
+              acceptedRowReachability(graph, row).decision !== "not-reached" ||
+              unlockedDesired.some(
+                (node) => node.type === row.type && node.name === row.entry.identity.name,
+              ),
+          );
+          const info =
+            reached && entry.type === "Directory"
+              ? Option.some(entry)
+              : yield* fs.lstat(absolute).pipe(Effect.option);
           if (info._tag === "None") continue;
           if (info.value.type !== "Directory") {
             unrecognized.push({
@@ -143,21 +170,10 @@ export const observeInstallRoot = ({ layout, graph, locks }: ObserveInstallRootA
             continue;
           }
           if (bundledPaths.has(absolute)) continue;
-          const bindings = lockedPaths.get(absolute) ?? [];
           const locked = bindings[0];
           const type = locked?.type;
           const packageName = locked?.entry.identity.name;
           if (type !== undefined && packageName !== undefined) {
-            // A row an unresolved Pack could still route is never a leftover.
-            const reached =
-              bindings.some(
-                (row) => acceptedRowReachability(graph, row).decision !== "not-reached",
-              ) ||
-              bindings.some((row) =>
-                unlockedDesired.some(
-                  (node) => node.type === row.type && node.name === row.entry.identity.name,
-                ),
-              );
             packages.push({
               kind: "package",
               type,

@@ -74,7 +74,11 @@ import {
   type ReleaseAgeOperationEvidence,
   OperationRefused,
 } from "../operations/index.js";
-import { type WorkspaceTransactionScope } from "../settlement/index.js";
+import {
+  protectWorkspacePath,
+  type WorkspaceSnapshotError,
+  type WorkspaceTransactionScope,
+} from "../settlement/index.js";
 
 import {
   runWorkspaceTransaction,
@@ -1346,7 +1350,7 @@ export const makeSyncPlan = <R>({
         step.artifact === undefined ? [] : [step.artifact],
       );
       return buildReconciliationClosure<
-        OperationRefused,
+        OperationRefused | WorkspaceSnapshotError,
         R | Effect.Services<ReturnType<typeof validateNativeOutputPostconditions>>
       >({
         nativeReaderContext: {
@@ -1368,7 +1372,12 @@ export const makeSyncPlan = <R>({
           managedRegions: artifacts.flatMap((artifact) => artifact.managedRegions ?? []),
         },
         children: steps.map((step) => ({ step, coverage: "ineligible" })),
-        validate: Effect.void,
+        // Check both current postimages once, including a batch with no document write.
+        validate: Effect.forEach(
+          [location.settingsPath, location.lockPath],
+          (target) => protectWorkspacePath(target),
+          { discard: true },
+        ),
         captureNativeRetention: captureNativeOutputRetention,
         validateNativeOutputs: (evidence, expected, retained) =>
           validateNativeOutputPostconditions(evidence, expected, retained, scopedSubjects, graph),

@@ -28,7 +28,14 @@ import { HookManager, RuleManager, SkillManager } from "@agentxm/workspace-kerne
 import { applyPlanExecution } from "@agentxm/workspace-kernel/operations";
 import { preapprovedPlanExecution } from "@agentxm/workspace-kernel/planning/testing";
 import { SyncWorkspace } from "./sync-workspace.js";
-import { makeSyncFixture, syncRequest, type SyncFixture } from "../testing/sync-fixture.js";
+import {
+  applySync,
+  expectResolved,
+  makeFileRegistry,
+  makeSyncFixture,
+  syncRequest,
+  type SyncFixture,
+} from "../testing/sync-fixture.js";
 import {
   writeLocalHookPackage,
   writeLocalSkillPackage,
@@ -837,6 +844,62 @@ describe("Post-write verification outcomes", () => {
               const disabled = yield* runWith(false);
               expect(enabled.length).toBeGreaterThan(0);
               expect(disabled).toEqual([]);
+            }),
+          ),
+        )
+        .pipe(provideObserved(observation));
+    },
+  );
+
+  it.effect(
+    "shares the Pack transaction across member restores without readmitting both documents",
+    () => {
+      const registry = makeFileRegistry();
+      cleanups.push(registry.cleanup);
+      for (const name of ["review", "lint"]) {
+        registry.writeSkill(name, [{ version: "1.0.0", body: "Review." }]);
+      }
+      registry.writePack("checks", [
+        {
+          version: "1.0.0",
+          dependencies: { "@acme/skills/review": "^1.0.0", "@acme/skills/lint": "^1.0.0" },
+        },
+      ]);
+      const workspace = makeSyncFixture({
+        settings: {
+          owner: "@acme",
+          agents: ["claude-code"],
+          defaultRegistry: "test",
+          sources: [registry.source],
+          packs: { checks: "test:@acme/packs/checks" },
+        },
+      });
+      cleanups.push(workspace.cleanup);
+      const observation = makeObservation();
+      const documents: string[] = [];
+      const members: string[][] = [];
+      observation.hooks.ended = (span) => {
+        if (span.name !== "axm.publish.snapshot") return;
+        // Each actual document write must still admit its own destination.
+        const parent = parentOf(span);
+        if (parent?._tag === "Span" && parent.name === "axm.publish.document") return;
+        const file = span.attributes.get("axm.native.workspace-entry");
+        if (file === "axm.json" || file === "axm.lock") documents.push(file);
+      };
+      observation.hooks.started = (span) => {
+        if (span.name === "PackManager.materializeInstall") {
+          expect(documents).toEqual(expect.arrayContaining(["axm.json", "axm.lock"]));
+          documents.length = 0;
+        }
+        if (span.name === "SkillManager.materializeInstall") members.push([...documents]);
+      };
+      return workspace
+        .provide(
+          observation.observed(
+            Effect.gen(function* () {
+              const result = expectResolved(yield* applySync());
+              expect(result.units.map((unit) => unit.state)).toEqual(["committed"]);
+              expect(members).toEqual([[], []]);
             }),
           ),
         )

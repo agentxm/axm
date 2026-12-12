@@ -10,6 +10,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
 import { NativePlatformTest } from "../locations/testing.js";
@@ -18,7 +19,12 @@ import {
   protectSelectedWorkspaceEntry,
   recordCreatedDirectory,
 } from "../settlement/index.js";
-import { runWorkspaceTransaction, WorkspaceTransactionScopeTest } from "../settlement/testing.js";
+import { WorkspaceTransactionScopeLive } from "../settlement/live.js";
+import {
+  runWorkspaceTransaction,
+  WorkspaceBoundaryClaimsTest,
+  WorkspaceTransactionScopeTest,
+} from "../settlement/testing.js";
 import {
   canonicalMaterializationPaths,
   createCanonicalDirectory,
@@ -93,6 +99,71 @@ describe("package materialization helpers", () => {
 
   const run = <A, E>(effect: Effect.Effect<A, E, NodeServices.NodeServices>) =>
     effect.pipe(Effect.provide(NodeServices.layer));
+
+  for (const ownership of ["held", "lost", "redirected"] as const) {
+    it.effect(`claims the exact staging pair and confirms publication (${ownership})`, () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const root = yield* fs.realPath(workspaceRoot);
+        const namespace = nodePath.join(nodePath.dirname(root), "claims");
+        const table = nodePath.join(namespace, "active.json");
+        const parent = nodePath.join(root, "entries");
+        yield* fs.makeDirectory(parent);
+        const canonicalPath = nodePath.join(parent, "review");
+        const { stagingPath } = canonicalMaterializationPaths(canonicalPath);
+        const renames: string[] = [];
+        const result = yield* runWorkspaceTransaction({
+          claimDefaultTargets: false,
+          transition: replaceCanonicalDirectory({
+            baseDir: root,
+            canonicalPath,
+            populate: (stage) =>
+              Effect.gen(function* () {
+                const claims = yield* fs.readFileString(table);
+                expect(JSON.parse(claims)).toMatchObject([
+                  { targets: [stagingPath, canonicalPath] },
+                ]);
+                yield* fs.writeFileString(nodePath.join(stage, "body"), "candidate");
+                if (ownership === "lost") yield* fs.writeFileString(table, "[]");
+                if (ownership === "redirected") {
+                  const moved = nodePath.join(root, "elsewhere");
+                  yield* fs.rename(parent, moved);
+                  nodeFs.symlinkSync(moved, parent, "junction");
+                }
+              }),
+          }),
+          validate: () => Effect.void,
+        }).pipe(
+          Effect.provide(
+            WorkspaceTransactionScopeLive({
+              workspaceDir: nodePath.join(root, ".axm"),
+              settingsPath: nodePath.join(root, "axm.json"),
+              lockPath: nodePath.join(root, "axm.lock"),
+            }).pipe(Layer.provide(WorkspaceBoundaryClaimsTest(namespace))),
+          ),
+          Effect.provideService(FileSystem.FileSystem, {
+            ...fs,
+            rename: (from, to) =>
+              fs.rename(from, to).pipe(Effect.tap(() => Effect.sync(() => renames.push(to)))),
+          }),
+          Effect.result,
+        );
+        // Empty lease registration and a single publication of the pair.
+        expect(renames.filter((to) => to === table)).toHaveLength(2);
+        if (ownership !== "held") {
+          expect(result).toMatchObject({
+            _tag: "Failure",
+            failure: { _tag: "WorkspaceRestorationIncomplete" },
+          });
+          expect(yield* fs.readFileString(nodePath.join(stagingPath, "body"))).toBe("candidate");
+          expect(yield* fs.exists(canonicalPath)).toBe(false);
+        } else {
+          expect(result._tag).toBe("Success");
+          expect(yield* fs.readFileString(nodePath.join(canonicalPath, "body"))).toBe("candidate");
+        }
+      }).pipe(Effect.provide(NativePlatformTest)),
+    );
+  }
 
   it.effect(
     "staging refuses a competing directory created during parent preparation and preserves its bytes",

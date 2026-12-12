@@ -568,6 +568,7 @@ const runInstallOperation = Effect.fnUntraced(
       Effect.gen(function* () {
         const { value: transaction, footprint } = yield* observeFootprint(
           runWorkspaceTransaction({
+            claimDefaultTargets: args.enclosingClosure !== "pack",
             // One lockfile commit carries the resolution with the projection rows
             // it renders, so exact withdrawal can restore the prior bytes. An
             // enclosing closure's batch is joined.
@@ -1156,7 +1157,12 @@ export const buildMaterializeOperation = <
     materialize: Effect.flatMap(apply, ({ verify, present }) =>
       Effect.map(present, (result) => ({ result, verify })),
     ),
-    run: runWorkspaceTransaction({ transition: apply, validate: ({ verify }) => verify }).pipe(
+    // Sync, activation and agent membership have already claimed their documents.
+    run: runWorkspaceTransaction({
+      claimDefaultTargets: false,
+      transition: apply,
+      validate: ({ verify }) => verify,
+    }).pipe(
       Effect.flatMap(({ present }) => present),
       Effect.mapError((failure) =>
         failure._tag === "StepFailure" ? failure : args.toStepFailure(failure),

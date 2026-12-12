@@ -112,6 +112,7 @@ const claimNativeMutation = Effect.fn("axm.native.claim")(function* (
   target: string,
   mutation: "entry" | "content",
   priorBoundary?: string,
+  destination?: string,
 ) {
   const relative = context.path.relative(context.nativeRoot, target);
   if (isRelativeWithin(context.path, relative))
@@ -121,7 +122,9 @@ const claimNativeMutation = Effect.fn("axm.native.claim")(function* (
     mutation === "entry" ? address.entryPath : (address.referentPath ?? address.entryPath);
   const boundary =
     priorBoundary ?? boundaryOf(yield* resolve.pipe(Effect.withSpan("axm.native.select-claim")));
-  yield* context.claims.claim([boundary]).pipe(Effect.withSpan("axm.native.acquire-claim"));
+  yield* context.claims
+    .claim(destination === undefined ? [boundary] : [boundary, destination])
+    .pipe(Effect.withSpan("axm.native.acquire-claim"));
   const admitted = yield* resolve.pipe(Effect.withSpan("axm.native.admit-claim"));
   if (boundaryOf(admitted) !== boundary)
     return yield* new WorkspaceSnapshotError({
@@ -189,15 +192,20 @@ export const protectInContext = (
 ): Effect.Effect<void, WorkspaceSnapshotError> =>
   protectAndObserve(context, target, closure).pipe(Effect.asVoid);
 
+interface ProtectionOptions {
+  readonly proposedEntry?: string | undefined;
+  readonly expectedEntry?: Pick<ObservedNativeEntry, "address"> | undefined;
+  readonly destination?: string;
+}
+
 const protectAndObserve = (
   context: WorkspaceTransactionContext,
   target: string,
   closure: string | undefined,
-  proposedEntry?: string,
-  expectedEntry?: Pick<ObservedNativeEntry, "address">,
+  options?: ProtectionOptions,
 ) =>
   modifyTransactionLedger(context.ledger, (ledger) =>
-    protectTransition(context, ledger, target, closure, { proposedEntry, expectedEntry }).pipe(
+    protectTransition(context, ledger, target, closure, options).pipe(
       Effect.map(({ observed, ledger: next }) => [observed, next] as const),
     ),
   ).pipe(Effect.withSpan("axm.publish.snapshot"));
@@ -220,10 +228,7 @@ export const protectTransition = (
   ledger: TransactionLedger,
   target: string,
   closure: string | undefined,
-  options?: {
-    readonly proposedEntry?: string | undefined;
-    readonly expectedEntry?: Pick<ObservedNativeEntry, "address"> | undefined;
-  },
+  options?: ProtectionOptions,
 ): Effect.Effect<
   { readonly ledger: TransactionLedger; readonly observed: Option.Option<ProtectObservation> },
   WorkspaceSnapshotError
@@ -243,11 +248,25 @@ export const protectTransition = (
       grant?.open && grant.owner === context && grant.lexical === lexical
         ? grant.physicalEntry
         : undefined;
+    // Reserve the destination with the stage. Only its later protection can
+    // authorize the live route under that claim and take its rollback preimage.
+    const resolvedEntries = new Map(ledger.resolvedEntries);
+    let destination: string | undefined;
+    if (options?.destination !== undefined) {
+      const key = path.resolve(options.destination);
+      destination =
+        resolvedEntries.get(key) ??
+        (yield* resolveClaim(context, key, "entry").pipe(
+          Effect.withSpan("axm.native.select-claim"),
+        )).address.entryPath;
+      resolvedEntries.set(key, destination);
+    }
     const afterAdmission = yield* claimNativeMutation(
       context,
       target,
       "entry",
       ledger.resolvedEntries.get(lexical) ?? lockedEntry ?? options?.proposedEntry,
+      destination,
     );
     const { address, nativeRoot } = afterAdmission;
     if (options?.expectedEntry && !sameObservedNativeEntry(options.expectedEntry, afterAdmission))
@@ -266,7 +285,7 @@ export const protectTransition = (
     }
     const observedLedger = {
       ...ledger,
-      resolvedEntries: new Map(ledger.resolvedEntries).set(address.lexicalPath, normalized),
+      resolvedEntries: resolvedEntries.set(address.lexicalPath, normalized),
     };
     // First-touch dedupe is per closure: a later closure touching a target
     // an earlier closure already committed needs its own — post-commit —
@@ -724,10 +743,13 @@ export const recordWorkspaceFilePostimage = (target: string, publication: FilePu
   ).pipe(Effect.asVoid);
 
 /** The fresh native preimage when the current closure actually observed this exact target. */
-export const protectWorkspacePathObserving = Effect.fnUntraced(function* (target: string) {
+export const protectWorkspacePathObserving = Effect.fnUntraced(function* (
+  target: string,
+  options?: ProtectionOptions,
+) {
   const current = yield* CurrentWorkspaceTransaction;
   if (Option.isNone(current)) return Option.none<ProtectObservation>();
-  return yield* protectAndObserve(current.value, target, yield* CurrentWorkspaceClosure);
+  return yield* protectAndObserve(current.value, target, yield* CurrentWorkspaceClosure, options);
 });
 
 /** A proposal supplies the claim key only for the same host and lexical target. */
@@ -760,13 +782,10 @@ export const protectSelectedWorkspaceEntry = Effect.fnUntraced(function* (
       step: "inspect-target",
       cause: "selected-entry-port-changed",
     });
-  yield* protectAndObserve(
-    context,
-    target,
-    yield* CurrentWorkspaceClosure,
-    proposed,
+  yield* protectAndObserve(context, target, yield* CurrentWorkspaceClosure, {
+    proposedEntry: proposed,
     expectedEntry,
-  );
+  });
   return true;
 });
 
@@ -829,8 +848,13 @@ export const protectWithWorkspaceRoots = (
   });
 
 /** Snapshot a path before its first mutation when a workspace transaction is active. */
-export const protectWorkspacePath = (target: string) =>
-  protectWorkspacePathObserving(target).pipe(Effect.asVoid);
+export const protectWorkspacePath = (
+  target: string | { readonly stagingPath: string; readonly destination: string },
+) =>
+  (typeof target === "string"
+    ? protectWorkspacePathObserving(target)
+    : protectWorkspacePathObserving(target.stagingPath, { destination: target.destination })
+  ).pipe(Effect.asVoid);
 
 /**
  * Protect the first ancestor a recursive directory creation is about to

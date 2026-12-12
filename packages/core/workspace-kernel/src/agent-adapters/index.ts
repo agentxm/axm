@@ -173,12 +173,11 @@ export {
 export { reconcileNativeHookConfig } from "./hooks/native-config.js";
 export {
   isDeclaredHookEntry,
-  readDeclaredHookUnits,
+  readHookSettingsObservation,
   readDeclaredHookGroups,
   updateHooksJson,
   type HookNativeDeclaration,
 } from "./hooks/managed-groups.js";
-export { readHookSettingsObservation } from "./hooks/managed-groups.js";
 
 // Transient backup for native rewrites
 export { TransientBackupFailed } from "./transient-backup.js";

@@ -7,7 +7,7 @@ import * as Path from "effect/Path";
 import {
   reconcileNativeHookConfig,
   updateHooksJson,
-  readDeclaredHookUnits,
+  readHookSettingsObservation,
   type HookNativeDeclaration,
 } from "../../agent-adapters/index.js";
 import { makeRecordingNativeWriteAuthority } from "../../agent-adapters/testing.js";
@@ -79,14 +79,13 @@ describe("native Hook declarations", () => {
             format: "jsonc",
           }),
         ).toBe(next);
-        expect(
-          yield* readDeclaredHookUnits({
-            configPath: "native.jsonc",
-            settingsKey: "hooks",
-            raw: next,
-            declarations: [declaration],
-          }),
-        ).toEqual([{ name: "audit", command: `${command} --new` }]);
+        const { units } = yield* readHookSettingsObservation({
+          configPath: "native.jsonc",
+          settingsKey: "hooks",
+          raw: next,
+          declarations: [declaration],
+        });
+        expect(units).toEqual([{ name: "audit", command: `${command} --new` }]);
       }),
   );
 

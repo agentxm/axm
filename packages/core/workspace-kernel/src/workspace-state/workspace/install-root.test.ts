@@ -10,8 +10,10 @@ import { FileSystemRecorder, layerRecordingFileSystem } from "@agentxm/test-supp
 import { expect, layer } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
 import { afterEach, beforeEach } from "vitest";
 import { makeAbsolutePath } from "@agentxm/extension-model/unstable/path-types";
 
@@ -97,6 +99,62 @@ layer(NativePlatformTest, { excludeTestServices: true })("install-root inventory
     }),
   );
 
+  it.effect(
+    "typed listings require search permission and ambiguous entries need a live lookup",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const folder = "agent_extensions/registry.agentxm.ai/@acme/skills";
+        const directory = nodePath.join(root, folder);
+        write(`${folder}/review/skill.json`, "{}");
+        const review = makeRegistrySkillLockEntry({ owner: handle("@acme"), name: "review" });
+        const locks = {
+          lockfile: Effect.succeed<Lockfile>({
+            lockfileVersion: LOCKFILE_VERSION,
+            skills: { review },
+          }),
+        };
+        const inventory = observe(graph([node("review")]), locks);
+        const denied = Effect.fail(
+          PlatformError.systemError({
+            _tag: "PermissionDenied",
+            module: "FileSystem",
+            method: "stat",
+            pathOrDescriptor: directory,
+          }),
+        );
+        const deniedChild = FileSystem.make({
+          ...fs,
+          lstat: (file) => (nodePath.dirname(file) === directory ? denied : fs.lstat(file)),
+        });
+        const blocked = yield* inventory.pipe(
+          Effect.provideService(FileSystem.FileSystem, {
+            ...deniedChild,
+            stat: (file) => (nodePath.dirname(file) === directory ? denied : fs.stat(file)),
+          }),
+        );
+        expect(blocked.packages).toEqual([]);
+        const orphan = yield* observe(graph([]), locks).pipe(
+          Effect.provideService(FileSystem.FileSystem, deniedChild),
+        );
+        expect(orphan.packages).toEqual([]);
+        for (const type of ["Unknown", "SymbolicLink", "unavailable"] as const) {
+          const found = yield* inventory.pipe(
+            Effect.provideService(FileSystem.FileSystem, {
+              ...fs,
+              readDirectoryEntries: (dir) =>
+                dir !== directory
+                  ? fs.readDirectoryEntries(dir)
+                  : type === "unavailable"
+                    ? denied
+                    : Effect.succeed([{ name: "review", type }]),
+            }),
+          );
+          expect(found.packages).toEqual([[nodePath.join(folder, "review"), true]]);
+        }
+      }),
+  );
+
   it.effect("only unexplained inventory and targeted discovery need the ownership walk", () =>
     Effect.gen(function* () {
       const path = yield* Path.Path;
@@ -163,14 +221,14 @@ layer(NativePlatformTest, { excludeTestServices: true })("install-root inventory
           ["stale", "leftover"],
         ]);
         expect(recorder.counts(review).readLink).toBeUndefined();
-        expect(recorder.counts(review).lstat).toBe(1);
+        expect(recorder.counts(review).lstat).toBeUndefined();
         recorder.reset();
         const discovered = yield* workspaceQuery(
           Effect.flatMap(WorkspaceRecords, (records) => records.installation("skill", "extra")),
         );
         expect(discovered?.installed).toBe(true);
         expect(recorder.contentReads(path.join(review, "skill.json"))).toBe(0);
-        expect(recorder.counts(review)).toEqual({ lstat: 1 });
+        expect(recorder.calls({ path: review })).toEqual([]);
         write("axm.lock", "[");
         recorder.reset();
         expect((yield* Effect.flip(list))._tag).toBe("LockfileParseError");

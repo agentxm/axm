@@ -33,7 +33,7 @@ const parseJsonConfig = (
           }),
   });
 
-const validateHooksShape = (
+export const validateHooksShape = (
   configPath: string,
   settingsKey: string,
   parsed: Readonly<Record<string, unknown>>,
@@ -228,13 +228,6 @@ export const readHookSettingsObservation = ({
         Object.values(registrations).some((value) => Array.isArray(value) && value.length > 0),
     };
   });
-
-/**
- * Read individual declared hooks from native settings. Invalid JSON or hook shapes fail with
- * HookConfigInvalid.
- */
-export const readDeclaredHookUnits = (input: HookSettingsInput) =>
-  readHookSettingsObservation(input).pipe(Effect.map(({ units }) => units));
 
 export const selectDeclaredHookGroups = (
   hooks: unknown,

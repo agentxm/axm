@@ -225,7 +225,8 @@ const publishRecoveredCanonicalDirectory = Effect.fnUntraced(function* <A, E, R>
         )
       : yield* args.prepareParents;
 
-  if (args.transient !== true) yield* protectWorkspacePath(stagingPath);
+  if (args.transient !== true)
+    yield* protectWorkspacePath({ stagingPath, destination: args.canonicalPath });
   yield* fs.makeDirectory(stagingPath).pipe(
     Effect.mapError(
       (cause) =>

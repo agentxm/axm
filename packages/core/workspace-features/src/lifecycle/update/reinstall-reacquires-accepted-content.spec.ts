@@ -30,7 +30,7 @@ export const specification = defineSpecification({
   requirement: "cli/update/reinstall-reacquires-accepted-content",
   title: "Update reinstall reacquires an accepted source without bypassing selection policies",
   statement:
-    "Root and typed updates with --reinstall shall reacquire already accepted external content even when its selected version is unchanged, for all seven extension types. Ordinary updates shall report unchanged resolutions without inspecting installed outputs. Reinstall shall preserve a present but inconsistent accepted tree and require recovery before replacement. Reinstall preview shall describe the same acquisition without writing workspace state. A reinstall shall preserve desired constraints and Pack ownership, remain subject to release-age and publisher approval policies, and reject a candidate made stale by intervening material changes without overwriting them.",
+    "Root and typed updates with --reinstall shall reacquire already accepted external content even when its selected version is unchanged, for all seven extension types. Ordinary updates shall report unchanged resolutions without inspecting installed outputs. Reinstall shall preserve a present but inconsistent accepted tree and require recovery before replacement. Reinstall preview shall describe the same acquisition without writing workspace state. Preview and apply shall expose any known selection failure with its cause. A reinstall shall preserve desired constraints and Pack ownership, remain subject to release-age and publisher approval policies, and reject a candidate made stale by intervening material changes without overwriting them.",
   class: "functional",
   role: "experience",
   goals: ["workspace-intent-fidelity", "safe-repetition"],
@@ -82,6 +82,13 @@ describe("Update reacquisition", () => {
               route === "configured"
                 ? configuredUpdateRequest({ type: "skill", reinstall: true })
                 : targetedUpdateRequest({ source, reinstall: true });
+            if (route === "configured") {
+              const preview = expectResolved(yield* previewUpdate(request));
+              expect(preview.units).toMatchObject([
+                { state: "failed", error: { category: "conflict" }, message: expect.any(String) },
+              ]);
+              expect(workspace.snapshot()).toEqual(before);
+            }
             const result = yield* Effect.result(applyUpdateAcceptingExecutionChanges(request));
             if (result._tag === "Success") {
               const resolved = expectResolved(result.success);

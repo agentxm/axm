@@ -192,6 +192,7 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
                   verifyPackageRemoval(prior.value.path, prior.value.entry),
                 );
                 if (Result.isFailure(verified)) {
+                  const failure = kernelFailureToStepFailure(verified.failure);
                   return {
                     ...(step.key === undefined ? {} : { key: step.key }),
                     ...(step.subjects === undefined
@@ -199,12 +200,12 @@ export const prepareAcquisitionPlan = <R>(input: Plan<R>, reinstall: boolean) =>
                       : {
                           subjects: step.subjects.map((subject) => ({
                             ...subject,
-                            unavailable: "planning-error" as const,
+                            unavailable: failure,
                           })),
                         }),
                     label: step.label,
                     readiness: "error" as const,
-                    errorMessage: kernelFailureToStepFailure(verified.failure).detail,
+                    errorMessage: failure.detail,
                   } satisfies PlannedJobStep<R>;
                 }
               }

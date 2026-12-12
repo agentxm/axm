@@ -350,7 +350,7 @@ interface PlannedStepCommon {
   readonly subjects?: ReadonlyArray<{
     readonly type: ExtensionType;
     readonly name: string;
-    readonly unavailable?: "not-applicable" | "planning-error";
+    readonly unavailable?: "not-applicable" | StepFailure;
   }>;
   readonly transitions?: ReadonlyArray<MaterializationTransition>;
   readonly key?: string;
@@ -393,6 +393,8 @@ export interface WarnJobStep<Requirements = never, Output = never> extends Plann
 interface ErrorJobStep extends PlannedStepCommon {
   readonly readiness: "error";
   readonly errorMessage: string;
+  /** Preserve the cause when this unit already failed during preparation. */
+  readonly failure?: StepFailure;
   /** Semantic blockers already represented in Plan.riskConditions. */
   readonly blockingConditionIds?: ReadonlyArray<string>;
 }

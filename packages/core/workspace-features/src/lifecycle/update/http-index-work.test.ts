@@ -23,7 +23,7 @@ import {
   httpArtifactDigest,
   WELL_KNOWN_SCHEMA,
 } from "@agentxm/workspace-kernel/sources";
-import { deriveOperationOutcome } from "@agentxm/workspace-kernel/operations";
+import { deriveOperationOutcome, previewPlanExecution } from "@agentxm/workspace-kernel/operations";
 import { applyInstall, installRequest } from "../../testing/install-world.js";
 import { makeLifecycleFixture } from "../testing.js";
 import { configuredUpdateRequest } from "./test-helpers.js";
@@ -296,11 +296,13 @@ it.effect(
               traffic.length = 0;
               const denied = yield* prepare;
               if (denied.outcome !== "planned") throw new Error(denied.outcome);
+              const preview = yield* UpdateExtensions.previewOrApply(denied, previewPlanExecution);
               const result = yield* UpdateExtensions.previewOrApply(
                 denied,
                 preapprovedPlanExecution,
               );
               expect(result.resolution.units).toHaveLength(2);
+              expect(preview.resolution.units).toEqual(result.resolution.units);
               expect(result.resolution.units.every(({ state }) => state === "failed")).toBe(true);
               expect(result.resolution.units[0]?.message).toMatch(/resolve configured skill/i);
               expect(traffic).toEqual([{ url: index, bytes: 0 }]);

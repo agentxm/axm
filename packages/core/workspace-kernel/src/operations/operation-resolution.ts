@@ -401,6 +401,8 @@ export const plannedUnits = <Requirements, Output>(
         case "warn":
           return { ...base, state: "ready", warnings: [step.warnMessage] };
         case "error":
+          if (step.failure !== undefined)
+            return { ...base, state: "failed", message: step.errorMessage, error: step.failure };
           return {
             ...base,
             state: "blocked",

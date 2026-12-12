@@ -333,25 +333,28 @@ const workspacePlanningErrorPlan = (
   name: string,
   error: ConfiguredUpdateFailure,
   conversion: StepFailureConversionService,
-): Plan<InstallStepRequirements> => ({
-  _tag: "Plan",
-  name: `Block configured ${type} update`,
-  description: Option.some(`${name} could not be planned`),
-  jobs: [
-    {
-      concurrency: 1,
-      steps: [
-        {
-          key: `${type}:${name}:planning-error`,
-          subjects: [{ type, name, unavailable: "planning-error" }],
-          readiness: "ready",
-          label: toTypedLabel(type, name),
-          run: Effect.fail(conversion.toStepFailure(error)),
-        },
-      ],
-    },
-  ],
-});
+): Plan<InstallStepRequirements> => {
+  const failure = conversion.toStepFailure(error);
+  return {
+    _tag: "Plan",
+    name: `Block configured ${type} update`,
+    description: Option.some(`${name} could not be planned`),
+    jobs: [
+      {
+        concurrency: 1,
+        steps: [
+          {
+            key: `${type}:${name}:planning-error`,
+            subjects: [{ type, name, unavailable: failure }],
+            readiness: "ready",
+            label: toTypedLabel(type, name),
+            run: Effect.fail(failure),
+          },
+        ],
+      },
+    ],
+  };
+};
 
 const plannedUpdate = (
   plan: Plan<InstallStepRequirements>,
@@ -1003,25 +1006,28 @@ const rejectedPackCandidatePlan = (
   advance: SelectedPackAdvance,
   error: PackCandidateFailure,
   conversion: StepFailureConversionService,
-): Plan<InstallStepRequirements> => ({
-  _tag: "Plan",
-  name: `Block Pack candidate ${advance.name}`,
-  description: Option.none(),
-  jobs: [
-    {
-      concurrency: 1,
-      steps: [
-        {
-          key: `pack:${advance.name}:planning-error`,
-          subjects: [{ type: "pack", name: advance.name, unavailable: "planning-error" }],
-          readiness: "error",
-          label: toTypedLabel("pack", advance.name),
-          errorMessage: `Rejected candidate ${advance.identity}@${advance.intent.packToInstall.version} during preparation: ${error instanceof PackDependencyMissing ? `Dependency ${error.dependencyTarget} was not found` : error instanceof PackDependencyUnsatisfied ? `Dependency ${error.dependencyTarget} has no visible version satisfying ${error.constraint}` : conversion.toStepFailure(error).detail}. This group's accepted state is unchanged; inspect the named dependency and preview the targeted update after correcting its source or constraint.`,
-        },
-      ],
-    },
-  ],
-});
+): Plan<InstallStepRequirements> => {
+  const failure = conversion.toStepFailure(error);
+  return {
+    _tag: "Plan",
+    name: `Block Pack candidate ${advance.name}`,
+    description: Option.none(),
+    jobs: [
+      {
+        concurrency: 1,
+        steps: [
+          {
+            key: `pack:${advance.name}:planning-error`,
+            subjects: [{ type: "pack", name: advance.name, unavailable: failure }],
+            readiness: "error",
+            label: toTypedLabel("pack", advance.name),
+            errorMessage: `Rejected candidate ${advance.identity}@${advance.intent.packToInstall.version} during preparation: ${error instanceof PackDependencyMissing ? `Dependency ${error.dependencyTarget} was not found` : error instanceof PackDependencyUnsatisfied ? `Dependency ${error.dependencyTarget} has no visible version satisfying ${error.constraint}` : failure.detail}. This group's accepted state is unchanged; inspect the named dependency and preview the targeted update after correcting its source or constraint.`,
+          },
+        ],
+      },
+    ],
+  };
+};
 
 /** Resolve Packs together so changes and refusals follow shared dependencies. */
 const collectPackPlans = (selection: WorkspaceUpdateCollectionRequest) =>

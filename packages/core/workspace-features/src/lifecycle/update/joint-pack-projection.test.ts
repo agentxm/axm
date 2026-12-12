@@ -19,7 +19,12 @@ import {
   makeInstallWorld,
 } from "../../testing/install-world.js";
 import { makeLifecycleFixture } from "../testing.js";
-import { applyUpdate, configuredUpdateRequest, expectResolved } from "./test-helpers.js";
+import {
+  applyUpdate,
+  configuredUpdateRequest,
+  expectResolved,
+  previewUpdate,
+} from "./test-helpers.js";
 
 it.effect.each([
   { policy: "keep", coupled: true, direct: false, reverse: false },
@@ -372,11 +377,19 @@ it.effect.each(["alpha", "joint"])(
       }
       const before = workspace.snapshot();
       bytes = archive(changed);
-      const failed = expectResolved(
-        yield* applyUpdate(
-          configuredUpdateRequest({ type: "pack", nameFilters: ["joint", "next"] }),
-        ),
-      );
+      const request = configuredUpdateRequest({ type: "pack", nameFilters: ["joint", "next"] });
+      const preview = expectResolved(yield* previewUpdate(request));
+      expect(preview.units).toMatchObject([
+        {
+          state: "failed",
+          error: {
+            category: "validation",
+            detail: expect.stringContaining("Invalid rule source for joint"),
+          },
+        },
+      ]);
+      expect(workspace.snapshot()).toEqual(before);
+      const failed = expectResolved(yield* applyUpdate(request));
       expect(workspace.snapshot()).toEqual(before);
       expect(failed.units).toMatchObject([
         {

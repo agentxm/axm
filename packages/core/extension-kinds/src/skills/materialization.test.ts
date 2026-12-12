@@ -23,8 +23,7 @@ import * as PlatformError from "effect/PlatformError";
 import { NativePlatformTest } from "@agentxm/workspace-kernel/locations/testing";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
-import { RegistryTransportTest } from "@agentxm/registry-client/testing";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import { OfflineHttpClient, RegistryTransportTest } from "@agentxm/registry-client/testing";
 import { runWorkspaceTransaction } from "@agentxm/workspace-kernel/settlement/testing";
 import {
   computeMaterializedTreeIntegrity,
@@ -1042,13 +1041,15 @@ describe("Skill native removal over several candidate sources", () => {
 
 const REGISTRY = decodeRegistryEndpointSync("https://registry.example.test");
 
+const ACCEPTED_INTEGRITY = "sha512-archive";
+
 const registrySkillRef = (owner: string, name: string): RegistrySkillRef => ({
   type: "skill",
   refType: "registry",
   owner: handle(owner),
   name: extensionName(name),
   version: exactVersion("1.0.0"),
-  integrity: Option.none(),
+  integrity: Option.some(ACCEPTED_INTEGRITY),
   publisherBindingId: "binding-1",
   packages: [],
   source: { type: "registry", name: "example", location: REGISTRY, owner: Option.none() },
@@ -1090,7 +1091,7 @@ const acceptedRegistryTree = (owner: string, name: string) =>
         identity: { owner: handle(owner), name: extensionName(name) },
         resolved: {
           version: exactVersion("1.0.0"),
-          integrity: "sha512-archive",
+          integrity: ACCEPTED_INTEGRITY,
           publisherBindingId: "binding-1",
         },
         treeIntegrity: yield* computeMaterializedTreeIntegrity(canonicalPath),
@@ -1101,7 +1102,7 @@ const acceptedRegistryTree = (owner: string, name: string) =>
 
 const RegistryMaterializationTest = Layer.mergeAll(
   NativeWriteAuthorityPermissive,
-  Layer.provideMerge(RegistryTransportTest(FetchHttpClient.layer), NativePlatformTest),
+  Layer.provideMerge(RegistryTransportTest(OfflineHttpClient), NativePlatformTest),
 );
 
 describe("Registry skill canonical materialization", () => {

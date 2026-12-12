@@ -18,8 +18,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import { RegistryTransportTest } from "@agentxm/registry-client/testing";
+import { OfflineHttpClient, RegistryTransportTest } from "@agentxm/registry-client/testing";
 import { afterEach, beforeEach, vi } from "vitest";
 import {
   CodingAgentRepository,
@@ -65,6 +64,7 @@ const defaultAgentRepo: CodingAgentRepositoryService = {
 };
 
 const DEFAULT_REGISTRY_LOCATION = "file:///tmp/reg";
+const ACCEPTED_INTEGRITY = `sha512-${"A".repeat(86)}==`;
 
 type AcceptedResolutions = NonNullable<Parameters<typeof WorkspaceReadTest>[0]["lockfile"]>;
 
@@ -101,7 +101,7 @@ const acceptedCanonicalTrees = (base: string): Effect.Effect<AcceptedResolutions
             owner: decodeHandleSync(owner),
             name: decodeExtensionNameSync(name),
             version: decodeVersionSync("1.0.0"),
-            integrity: `sha512-${"A".repeat(86)}==`,
+            integrity: ACCEPTED_INTEGRITY,
             publisherBindingId: "hbnd_test",
             treeIntegrity,
           }),
@@ -144,7 +144,7 @@ const withServices = (
     McpServerManagerLive,
     Layer.mergeAll(
       Layer.mergeAll(
-        Layer.provideMerge(RegistryTransportTest(FetchHttpClient.layer), NativePlatformTest),
+        Layer.provideMerge(RegistryTransportTest(OfflineHttpClient), NativePlatformTest),
         NativeWriteAuthorityPermissive,
         FootprintRecorderTest,
       ),
@@ -211,7 +211,7 @@ const makeRegistryRef = (
     owner: decodeHandleSync(overrides.owner ?? "@community"),
     name: decodeExtensionNameSync(name),
     version: decodeVersionSync(overrides.version ?? "1.0.0"),
-    integrity: Option.fromUndefinedOr(overrides.integrity || undefined),
+    integrity: Option.fromUndefinedOr(overrides.integrity),
     packages: [],
   };
 };
@@ -236,7 +236,7 @@ const makeOp = (
     bindings?: ReadonlyArray<McpBinding>;
   } = {},
 ): InstallMcpServerOperation => {
-  const ref = overrides.ref ?? makeRegistryRef();
+  const ref = overrides.ref ?? makeRegistryRef({ integrity: ACCEPTED_INTEGRITY });
   return {
     name: "install-mcp-server",
     args: {
@@ -437,7 +437,6 @@ describe("installMcpServer", () => {
       const result = yield* installMcpServer(
         makeOp({
           ref: makeRegistryRef({
-            integrity: "",
             version: "1.2.3",
             location: `file://${registryRoot}`,
           }),

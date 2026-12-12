@@ -75,6 +75,7 @@ const normalizeFileBackedName = (name: string): string => {
 
 export interface AgentDirScannerDeps {
   readonly type: AgentDirSubjectType;
+  readonly subagentName?: string | undefined;
   readonly nativeDirectoryInputs: NativeDirectoryInputs;
   readonly fs: FileSystem.FileSystem;
   readonly path: Path.Path;
@@ -228,6 +229,10 @@ const scanSubjectDirectory = (
           if (!supportedExtensions.includes(extension)) {
             return Option.none<PhysicalOccurrence>();
           }
+          const fileName = path.basename(candidate);
+          const name = normalizeFileBackedName(fileName.slice(0, -extension.length));
+          if (deps.subagentName !== undefined && name !== deps.subagentName)
+            return Option.none<PhysicalOccurrence>();
           const readable = yield* Effect.result(fs.readFile(candidate));
           if (readable._tag === "Failure") {
             if (readable.failure.reason._tag !== "NotFound") {
@@ -240,8 +245,6 @@ const scanSubjectDirectory = (
             }
             return Option.none<PhysicalOccurrence>();
           }
-          const fileName = path.basename(candidate);
-          const name = normalizeFileBackedName(fileName.slice(0, -extension.length));
           const contentLocation = makeAbsolutePath(path, candidate);
           return Option.some({
             _tag: "agent-dir",

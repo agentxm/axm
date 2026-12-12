@@ -9,6 +9,8 @@
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
 
+import { makeRegistrySkillLockEntry } from "@agentxm/workspace-kernel/workspace-state/testing";
+import { decodeHandleSync } from "@agentxm/extension-model/unstable/extensions/handle";
 import { CurrentWorkObserver } from "@agentxm/host-primitives/work-observation";
 import * as Effect from "effect/Effect";
 import type * as Exit from "effect/Exit";
@@ -230,6 +232,65 @@ describe("Post-write verification outcomes", () => {
                 ),
               ).toHaveLength(1);
             }),
+          ),
+        )
+        .pipe(provideObserved(observation));
+    },
+  );
+
+  it.effect(
+    "locates unconfigured Subagents without opening a reached sibling or unrelated native file",
+    () => {
+      const reached = "agent_extensions/registry.agentxm.ai/@acme/skills/existing";
+      const manifest = (name: string) =>
+        JSON.stringify({ type: "subagent", owner: "@acme", name, version: "1.0.0" });
+      const workspace = makeSyncFixture({
+        settings: {
+          owner: "@acme",
+          agents: ["claude-code"],
+          skills: { existing: "@acme/skills/existing" },
+        },
+        lockfile: {
+          skills: {
+            existing: makeRegistrySkillLockEntry({
+              owner: decodeHandleSync("@acme"),
+              name: "existing",
+            }),
+          },
+        },
+        files: {
+          [`${reached}/subagent.json`]: manifest("embedded"),
+          "agent_extensions/other/path/subagent.json": manifest("alternate"),
+          "subagents/authored/subagent.json": manifest("authored"),
+          ".claude/agents/Local User.md": "Native only",
+          ".claude/agents/unrelated.md": "Other",
+        },
+      });
+      cleanups.push(workspace.cleanup);
+      const observation = makeObservation();
+      const reads: string[] = [];
+      observation.hooks.onRead = (file) => {
+        reads.push(nodePath.relative(workspace.root, file).split(nodePath.sep).join("/"));
+      };
+      return workspace
+        .provide(
+          observation.observed(
+            workspaceQuery(
+              Effect.gen(function* () {
+                const records = yield* WorkspaceRecords;
+                for (const name of ["alternate", "authored", "local-user"])
+                  expect((yield* records.installation("subagent", name))?.installed, name).toBe(
+                    true,
+                  );
+                expect(yield* records.installation("subagent", "embedded")).toBeUndefined();
+                expect(reads).toContain(".claude/agents/Local User.md");
+                expect(reads).not.toContain(`${reached}/subagent.json`);
+                expect(reads).not.toContain(".claude/agents/unrelated.md");
+                expect(
+                  (yield* records.rows("subagent")).some((row) => row.name === "unrelated"),
+                ).toBe(true);
+              }),
+            ),
           ),
         )
         .pipe(provideObserved(observation));

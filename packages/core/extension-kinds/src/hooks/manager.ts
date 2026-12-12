@@ -1166,19 +1166,16 @@ export const HookManagerLive = Layer.effect(
             });
             // Every reachable Hook contributor is decided from desired state
             // alone, so hook units never exclude one.
-            const selectNative = (agentId: string) => () =>
-              Effect.succeed({
-                contributors: contributors.filter((contributor) =>
-                  outcomes.some(
-                    (outcome) =>
-                      outcome.name === contributor.name &&
-                      outcome.agentId === agentId &&
-                      outcome.mechanism === "native" &&
-                      (outcome.outcome === "projected" || outcome.outcome === "current"),
-                  ),
+            const selectNative = (agentId: string) =>
+              contributors.filter((contributor) =>
+                outcomes.some(
+                  (outcome) =>
+                    outcome.name === contributor.name &&
+                    outcome.agentId === agentId &&
+                    outcome.mechanism === "native" &&
+                    (outcome.outcome === "projected" || outcome.outcome === "current"),
                 ),
-                exclusions: [],
-              });
+              );
             const materialization = {
               agents: configuredAgents,
               targets: [
@@ -1225,13 +1222,13 @@ export const HookManagerLive = Layer.effect(
                   return yield* new HookDefinitionInvalid({
                     detail: "Hook location has no configured reader",
                   });
-                const selected = yield* selectNative(target.agent.id)();
+                const selected = selectNative(target.agent.id);
                 // Every configured reader sharing a physical file must accept the same contributors.
-                for (const consumer of group) {
-                  const other = yield* selectNative(consumer.agent.id)();
+                for (const consumer of group.slice(1)) {
+                  const other = selectNative(consumer.agent.id);
                   if (
-                    JSON.stringify(selected.contributors.map(({ marker }) => marker)) !==
-                    JSON.stringify(other.contributors.map(({ marker }) => marker))
+                    other.length !== selected.length ||
+                    selected.some(({ marker }, index) => marker !== other[index]?.marker)
                   ) {
                     return yield* new HookDefinitionInvalid({
                       detail: `Hook consumers require incompatible native projections at ${target.configPath}`,
@@ -1243,11 +1240,11 @@ export const HookManagerLive = Layer.effect(
                   ownership,
                   configuredAgentIds: configuredAgents,
                 };
-                const plan = yield* planAggregateProjection({
+                return yield* planAggregateProjection({
                   unitId: "hook:agent-hook-entries",
                   targetFile: target.configPath,
                   graph,
-                  select: () => Effect.succeed(selected),
+                  select: () => Effect.succeed({ contributors: selected, exclusions: [] }),
                   adapter: {
                     observe: (input) =>
                       reconcileNativeHookTarget({ ...nativeArgs, input, dryRun: true }),
@@ -1257,7 +1254,6 @@ export const HookManagerLive = Layer.effect(
                       ).pipe(Effect.asVoid),
                   },
                 });
-                return plan;
               }),
             );
             const observations = yield* observeProjectionPlans(nativePlans);

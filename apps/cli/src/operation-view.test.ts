@@ -76,7 +76,7 @@ describe("modified since last write", () => {
   });
 });
 
-describe("a preview of current units", () => {
+describe("a preview with unchanged units", () => {
   const step = (name: string, change: JobStepArtifact["change"], warning?: string) => {
     const artifact: JobStepArtifact = {
       path: `agent_extensions/${name}`,
@@ -121,13 +121,13 @@ describe("a preview of current units", () => {
     ],
   };
 
-  it("keeps the row and warning of a current unit that carries one, and folds the rest", () => {
+  it("shows warnings for unchanged units and folds the rest", () => {
     const text = paint(planDoc(plan, { mode: "preview", verbosity: "normal" }));
 
     expect(text).toContain("retiring");
     expect(text).toContain("@acme/skills/retiring is deprecated: No longer maintained.");
     expect(text).not.toMatch(/steady/u);
-    expect(text).toMatch(/1 extension already current/u);
+    expect(text).toMatch(/1 extension unchanged/u);
   });
 
   it("keeps that row in the plan shown before a confirmation gate", () => {
@@ -139,6 +139,6 @@ describe("a preview of current units", () => {
 
     expect(text).toContain("@acme/skills/retiring is deprecated: No longer maintained.");
     expect(text).not.toMatch(/steady/u);
-    expect(text).toMatch(/1 extension already current/u);
+    expect(text).toMatch(/1 extension unchanged/u);
   });
 });

@@ -100,7 +100,7 @@ export const yesFlag = Flag.Boolean("yes").pipe(
 const OVERRIDE_FLAG_DECLARATIONS = {
   reinstall: {
     policy: "reinstall",
-    description: "Reinstall content at its accepted resolution",
+    description: "Reinstall the accepted resolution without overwriting local changes",
   },
 
   "accept-warnings": {

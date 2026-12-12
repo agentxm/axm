@@ -443,6 +443,8 @@ export interface OperationPresentation {
     readonly imperative: string;
     /** Optional plan word for a created artifact when it differs from "install". */
     readonly create?: string;
+    /** Summary when this operation leaves its subject unchanged. */
+    readonly unchanged?: string;
     /** e.g. "Updated" */
     readonly past: string;
     /** e.g. "Updating" */

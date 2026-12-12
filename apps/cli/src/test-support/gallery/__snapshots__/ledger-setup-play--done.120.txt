@@ -7,17 +7,17 @@ Setting up AXM  in storefront
  ✔   Instructions source           AGENTS.md
  ✔   Apply setup                   yes
 
-     Target                        Status            Detail
+     Target                        Status      Detail
  +   axm.json                      created
  +   axm.lock                      created
  ~   .gitignore                    updated
- =   AGENTS.md                     already current
+ =   AGENTS.md                     unchanged
  +   CLAUDE.md                     created
  +   .cursor/rules/agents.mdc      created
- +   @agentxm/skills/axm           created           0.31.1
- +   .claude/skills/axm            created           Claude Code
- +   .agents/skills/axm            created           Codex
- +   .cursor/skills/axm            created           Cursor
+ +   @agentxm/skills/axm           created     0.31.1
+ +   .claude/skills/axm            created     Claude Code
+ +   .agents/skills/axm            created     Codex
+ +   .cursor/skills/axm            created     Cursor
 
  ●   Some extension types are limited for this project
      Hook: AXM cannot write Cursor hooks yet.

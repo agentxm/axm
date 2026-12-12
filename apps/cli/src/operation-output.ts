@@ -215,6 +215,9 @@ const SourceSwitchEvidenceSchema = Schema.Struct({
   packMembers: Schema.optional(Schema.Array(PackMemberSourceSwitchEvidenceSchema)),
 });
 
+const updateScope =
+  "For updates, unchanged refers only to the selected resolution and intent. It does not certify installed content or agent outputs.";
+
 const StepArtifactCoreSchema = Schema.Struct({
   executionChanges: Schema.optional(Schema.Array(ExecutionChangeSchema)),
   nativeLocationRefs: Schema.optional(Schema.Array(NativeLocationReferenceSchema)),
@@ -222,7 +225,9 @@ const StepArtifactCoreSchema = Schema.Struct({
   scope: Schema.Literals(["project", "user"] as const),
   agents: Schema.optional(Schema.Array(Schema.String)),
   version: Schema.optional(Schema.String),
-  change: ArtifactChangeSchema,
+  change: ArtifactChangeSchema.annotate({
+    description: `Proposed or applied change. ${updateScope}`,
+  }),
   mechanism: Schema.optional(ArtifactMechanismSchema),
   previousVersion: Schema.optional(Schema.String),
   fileCount: Schema.optional(Schema.Number),
@@ -309,7 +314,7 @@ const UnitSchema = Schema.Struct({
   id: Schema.String,
   label: Schema.String,
   transitions: Schema.optional(Schema.Array(MaterializationTransitionSchema)),
-  state: UnitStateSchema,
+  state: UnitStateSchema.annotate({ description: `Unit state. ${updateScope}` }),
   disposition: Schema.optional(UnitDispositionSchema),
   blocking: Schema.optional(OperationBlockSchema),
   message: Schema.optional(Schema.String),
@@ -352,8 +357,7 @@ const UnitCountsSchema = Schema.Struct({
 }).annotate({
   identifier: "UnitCounts",
   title: "Unit Counts",
-  description:
-    "Reconciling unit-state counts: the state buckets partition the unit set and sum to total; warnings counts annotations.",
+  description: `Unit states sum to total. Warnings count annotations. ${updateScope}`,
 });
 
 const OperationAtomicitySchema = Schema.Struct({

@@ -6,13 +6,14 @@ depends-on:
   - ./overview.md
   - ../workspace/lockfile.md
   - ../workspace/invariants.md
+  - ../workspace/sources.md
+  - ../workspace/execution.md
 ---
 
 # Update
 
-`axm update` changes an already desired extension within an explicitly stated
-version intent. Reinstall is an update mode that replaces installed external
-content without advancing its accepted resolution.
+`axm update` resolves changes to selected extensions within the workspace's
+declared constraints. Reinstall explicitly reacquires accepted content.
 
 ## Responsibilities
 
@@ -53,63 +54,27 @@ or constraint aborts the stale plan before the member step runs. The member
 resolution, canonical content, and projections then commit together or roll
 back together, while owner pack roots and manifests remain unchanged.
 
-Update and reinstall may replace divergent external canonical extension content
-because the command explicitly requests replacement. AXM discloses that
-replacement as part of the requested operation.
+## Selected changes
 
-`--reinstall` reacquires the accepted immutable version, even if a newer
-release is available. It preserves durable constraints and Pack member
-ownership. It uses the same acquisition, publisher-trust, projection-readiness,
-and retained-package settlement path as explicit installation.
+Root and typed updates use the same selection policy. A positional name
+narrows the type group and `--source` filters by locator. Preview and apply
+resolve eligible advances under [source policy](../workspace/sources.md).
+They retain selection errors, source failures, publisher evidence, release-age
+holdbacks, and reports of newer tags for pinned Git selections.
 
-Registry reinstallation selects the exact accepted version against current
-metadata. Authorization and publisher identity can change independently of
-immutable package content, so refreshing them does not authorize different
-archive bytes. A Pack reinstall includes its accepted member closure in both
-reacquisition and publisher-trust assessment.
+A unit is unchanged when the selected intent and accepted resolution need
+no transition. Equal versions can still hide a changed constraint, source,
+component binding, dependency, owner, or exposure. An unchanged unit makes
+no claim about uninspected files or native registrations. [Sync](sync.md)
+owns reconciliation. Use `axm check` or [lint](lint.md) for diagnostics.
 
-Every type-group spelling — `skills update`, `subagents update`, `rules
-update`, and the rest — is the root sweep narrowed to one type, and a
-positional name selector narrows it further, and `--source` filters only by
-source locator. Names never stand in for sources. One planner decides every
-spelling, so the same entry settles the same way whichever command names it: a
-Registry entry advances within its effective constraint, an ordinary update of
-an entry pinned to a Git tag or commit is held unchanged while a newer tag is
-reported, an unreachable source blocks that one unit, a release under the
-minimum age is held unless an exemption or the one-shot override admits it, a
-range never selects a yanked release, and a canonical tree that is missing or
-edited is reacquired and reported as updated. Whether an entry is already
-current is decided by observing its accepted resolution, its canonical content
-and its native output, never by comparing lock rows. Before it plans, a sweep
-observes once, together, every enabled pack, skill, subagent, rule, hook and
-Knowledge bundle of its requested type whose accepted resolution comes from a
-Registry, Git or HTTP source; a sweep of packs observes every one of those
-types, because a pack's members are of other types. An entry that resolves to
-its accepted resolution and is found current is planned as a settled step that
-acquires, exposes and writes nothing, and under the workspace lock the same
-observation is repeated for those entries, so a difference refuses the
-candidate as stale. A pack is settled whole: when the pack and every member of
-its selected graph come from a Registry, none of them is an MCP connection,
-they resolve to their accepted resolutions and are found current, no accepted
-member would be withdrawn, and the graph its selection proposes carries no
-problem the pack transition would refuse for the pack or a member, it is
-planned as one settled unit with the pack's label that reports the pack and
-each member unchanged, and its step repeats the workspace source authority
-check the pack transition makes. Its step names the pack as the extension it
-is for, so a sweep of packs reports the pack's own agent outcomes on that unit
-and never its members'. A pack with an MCP connection member, from any other
-source, or with any member to plan is planned whole through the pack planner.
-Selected packs that share a member settle together or are planned together, and
-so do a pack and a configured entry that is one of its members: when one of
-them is planned, all of them are, in the one closure they would form had none
-settled. A pack that shares a member but is not selected, or
-whose resolution failed, does not stop the others from settling, as it does
-not join their closure when they are planned. While all of them settle, each
-reports its own unit, since nothing is written for them. Rules and Knowledge
-bundles, standalone or pack members, are not settled while instruction
-reconciliation cannot proceed, so their planners report the refusal. Every
-other entry is planned through its kind's planner, and its step makes that
-decision when it applies.
+For a material change, follow both the old and proposed relationships.
+Include withdrawn members, disabled consumers of a replaced package, aliases,
+direct and Pack ownership, and unchanged contributors to affected shared
+outputs. This applies equally to MCP connections and Packs containing them.
+A changed operation that exposes or rewrites a registration must inspect it
+and obtain the required [execution approval](../workspace/execution.md#external-execution-and-current-registry-access).
+Unrelated install-time diagnostics and repairs stay outside the update.
 
 A workspace sweep plans selected packs that share a member as one group,
 against the same proposed graph, because one member resolution has to satisfy
@@ -128,20 +93,20 @@ independent sourced entries, and points to sync for projection reconciliation.
 A targeted inline MCP update blocks before source lookup as a source-authority
 mismatch.
 
+## Reinstall
+
+`--reinstall` uses the exact immutable identity in the authoritative lockfile.
+It preserves durable constraints and Pack ownership. Reinstalling a Pack
+includes its accepted members in reacquisition and publisher-trust review.
+Current authorization and publisher checks cannot authorize different bytes.
+[Installed package recovery](../workspace/lockfile.md#installed-package-recovery)
+protects uncertain contents during both updates and reinstalls.
+
 ## Non-responsibilities
 
 Update does not broaden a constraint unless the user supplies one, reinterpret
 local drift as workspace authorship, change unrelated resolutions, or bypass
 accepted-lock, ownership, stale-plan, locking, and rollback requirements.
-
-Reinstall uses only the exact immutable identity in the authoritative lockfile.
-If a mutable source no longer reproduces it and canonical content is missing,
-reinstall blocks rather than substituting different bytes. Update may resolve
-and atomically accept a new identity within durable intent.
-
-Reinstall is not repair. It does not choose new intent, resolve an unrelated
-invariant violation, replace workspace-authored content, or adopt an unowned
-path.
 
 ## Specifications
 

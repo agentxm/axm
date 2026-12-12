@@ -164,13 +164,11 @@ AXM records accepted immutable resolution for externally sourced skills:
   the materialized tree. Reinstall and restoration use those accepted artifacts;
   explicit update resolves the source again.
 
-After install, remote-source canonical files under `agent_extensions/` are
-observed materialization. `axm.lock` records each retained package snapshot once, as a `[[package]]` record, and binds selected
-components to it. Its strict `tree` integrity covers the complete package tree. If any
-path or byte changes locally, AXM preserves the
-drift and blocks affected lint, inspection, reconciliation, projection, and
-lifecycle work until reinstall, update, or fork resolves it. Workspace-authored
-packages remain local authority.
+`axm.lock` binds selected components to the complete installed package under
+`agent_extensions/`. Its `tree` integrity covers every path and byte. A local
+edit to `SKILL.md` blocks replacement of that package. See
+`axm help workspace-state` to preserve the edited copy and restore the locked
+one. Use `axm fork` to create an editable, workspace-authored skill.
 
 ## Recommended packs
 

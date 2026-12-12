@@ -8,12 +8,15 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as path from "node:path";
 import { afterEach } from "vitest";
 
 import { makeFileRegistry } from "@agentxm/registry-client/testing";
 
 import { handleInstall } from "../install/handler.js";
 import { handleWorkspaceUpdate } from "./workspace-update-handler.js";
+import { PlanWireDocumentSchema } from "../../test-support/plan-wire-document.js";
 import { makeSpecWorkspace } from "../../test-support/install-harness.js";
 import { expectPreviewedPlanResult, planResultUnits } from "../../test-support/test-helpers.js";
 
@@ -51,6 +54,56 @@ describe("skills update route", () => {
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
+
+  it.effect.each([
+    { kind: "human", preview: true },
+    { kind: "human", preview: false },
+    { kind: "machine", preview: true },
+    { kind: "machine", preview: false },
+  ] as const)(
+    "$kind update with preview=$preview limits unchanged claims to the selected resolution",
+    ({ kind, preview }) =>
+      Effect.gen(function* () {
+        const registry = makeFileRegistry();
+        cleanups.push(registry.cleanup);
+        registry.writeSkill(REVIEW, [{ version: "1.0.0", body: "First guidance." }]);
+        const workspace = makeSpecWorkspace({
+          screen: { kind },
+          flags: { json: kind === "machine" },
+          settings: { sources: [registry.source] },
+        });
+        cleanups.push(workspace.cleanup);
+        yield* installSkill(`@acme/skills/${REVIEW}`).pipe(Effect.provide(workspace.layer));
+        const link = `.claude/skills/${REVIEW}`;
+        expect(workspace.exists(link)).toBe(true);
+        workspace.files.remove(path.join(workspace.root, link));
+
+        workspace.streams?.log.splice(0);
+        yield* skillsUpdate({ names: [REVIEW], preview }).pipe(Effect.provide(workspace.layer));
+        const stdout = workspace.streams?.lines("stdout").join("\n") ?? "";
+        expect(workspace.exists(link)).toBe(false);
+        if (kind === "human") {
+          const output = [stdout, workspace.streams?.lines("stderr").join("\n")].join("\n");
+          expect(output).toContain("No resolution changes");
+          expect(output).not.toMatch(/already (current|up to date)/iu);
+        } else {
+          const { outcome, result } = yield* Schema.decodeUnknownEffect(
+            Schema.fromJsonString(PlanWireDocumentSchema),
+          )(stdout);
+          expect(outcome).toBe(preview ? "previewed" : "no-op");
+          expect(result.units).toMatchObject([
+            {
+              state: preview ? "ready" : "unchanged",
+              artifact: { change: "unchanged" },
+              message: "Resolution unchanged",
+            },
+          ]);
+          expect(result.units[0]?.agentOutcomes).toBeUndefined();
+          expect(result.agentCoverage).toBeUndefined();
+          expect(result.nativeLocations).toEqual([]);
+        }
+      }),
+  );
 
   it.effect("positional names narrows the sweep to the installed skill", () =>
     Effect.gen(function* () {

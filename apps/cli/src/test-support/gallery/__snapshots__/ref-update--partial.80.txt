@@ -24,7 +24,7 @@ Update  in platform-services · agents: claude-code, codex, grok-cli, opencode
      directory is read-only. The extension was not projected into any agent, and
      this extension still resolves to the version already installed.
  ✖   @acme/skills/incident-review           2.0.0            failed
- =   1 extension already current  --verbose to list
+ =   1 extension unchanged  --verbose to list
 
  ✖   3 extensions failed for one reason
      The registry did not answer within 30s while resolving each extension. The
@@ -39,7 +39,7 @@ Update  in platform-services · agents: claude-code, codex, grok-cli, opencode
      version is still in place.
      @acme/packs/field-notes, @acme-enterprise/knowledge/effect-v4
 
-Partially updated  5 updated · 7 failed · 1 already current · exit 1
+Partially updated  5 updated · 7 failed · 1 unchanged · exit 1
 Extensions that did not settle were restored.
 
 Next

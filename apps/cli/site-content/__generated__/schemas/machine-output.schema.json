@@ -3885,7 +3885,7 @@
         "interrupted"
       ],
       "title": "Unit State",
-      "description": "Canonical lifecycle state of one unit of work."
+      "description": "Unit state. For updates, unchanged refers only to the selected resolution and intent. It does not certify installed content or agent outputs."
     },
     "LastWrite": {
       "type": "string",
@@ -4010,7 +4010,11 @@
           "anyOf": [{ "type": "array", "items": { "type": "string" } }, { "type": "null" }]
         },
         "version": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
-        "change": { "type": "string", "enum": ["created", "updated", "unchanged", "removed"] },
+        "change": {
+          "type": "string",
+          "enum": ["created", "updated", "unchanged", "removed"],
+          "description": "Proposed or applied change. For updates, unchanged refers only to the selected resolution and intent. It does not certify installed content or agent outputs."
+        },
         "mechanism": {
           "anyOf": [{ "type": "string", "enum": ["symlink", "copy"] }, { "type": "null" }]
         },

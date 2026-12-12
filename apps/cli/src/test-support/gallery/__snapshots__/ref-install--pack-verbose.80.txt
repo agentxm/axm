@@ -8,7 +8,7 @@ Install  in platform-services · agents: claude-code, codex
  +     @acme/skills/incident-review                    2.0.0     created
        3 files,
        agent_extensions/registry.agentxm.ai/@acme/skills/incident-review
- =     @acme/knowledge/runbooks                        5.2.0     already current
+ =     @acme/knowledge/runbooks                        5.2.0     unchanged
        3 files, agent_extensions/registry.agentxm.ai/@acme/knowledge/runbooks
 
 Installed 3 extensions

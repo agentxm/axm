@@ -55,7 +55,7 @@ Update
      installed.
  ✖   @acme/skills/incident-review
      2.0.0 · failed
- =   1 extension already current
+ =   1 extension unchanged
      --verbose to list
 
  ✖   3 extensions failed for one reason
@@ -82,8 +82,8 @@ Update
      effect-v4
 
 Partially updated
-  5 updated · 7 failed · 1 already
-  current · exit 1
+  5 updated · 7 failed · 1 unchanged ·
+  exit 1
 Extensions that did not settle were
 restored.
 

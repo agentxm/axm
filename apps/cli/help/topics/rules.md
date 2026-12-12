@@ -48,8 +48,7 @@ Run `axm help rule-schema` to inspect the raw `rule.json` schema.
 Rule lifecycle commands accept `--scope project` (default) or `--scope user`:
 
 - `axm rules new <name>` — scaffold a Rule package in the project workspace.
-- `axm rules install [source]` — install one Rule, or reinstall the configured
-  set when the source is omitted.
+- `axm rules install <source>` — install a Rule from an explicit source.
 - `axm rules list` — inventory detected Rules and their lifecycle
   classification.
 - `axm rules show <name>` — inspect installed state for one Rule.

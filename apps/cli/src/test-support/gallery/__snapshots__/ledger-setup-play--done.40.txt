@@ -10,21 +10,18 @@ Setting up AXM  in storefront
        AGENTS.md
  ✔   Apply setup    yes
 
-     Target              Status
- +   axm.json            created
- +   axm.lock            created
- ~   .gitignore          updated
- =   AGENTS.md           already current
- +   CLAUDE.md           created
- +   .curs…/agents.mdc   created
- +   @agen…/skills/axm   created
-     0.31.1
- +   .clau…/skills/axm   created
-     Claude Code
- +   .agen…/skills/axm   created
-     Codex
- +   .curs…/skills/axm   created
-     Cursor
+     Target         Status      Detail
+ +   axm.json       created
+ +   axm.lock       created
+ ~   .gitignore     updated
+ =   AGENTS.md      unchanged
+ +   CLAUDE.md      created
+ +   .curso…s.mdc   created
+ +   @agentx…/axm   created     0.31.1
+ +   .claude…/axm   created     Claude
+                                Code
+ +   .agents…/axm   created     Codex
+ +   .cursor…/axm   created     Cursor
 
  ●   Some extension types are limited
      for this project

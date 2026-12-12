@@ -82,12 +82,18 @@ export const startDeviceAuthServer = ({
     let tokens: Array<typeof FixtureToken.Type> = [...initialTokens];
     const requests: DeviceAuthRequest[] = [];
     const server = http.createServer((request, response) => {
-      const url = new URL(request.url ?? "/", "http://localhost");
+      // The fixture owns unfinished requests through shutdown. Count wire bytes
+      // directly without retaining a body or converting malformed UTF-8.
+      request.on("error", () => response.destroy());
+      const url = URL.parse(request.url ?? "/", "http://localhost");
+      if (url === null) {
+        response.writeHead(400).end();
+        return;
+      }
       const { pathname } = url;
       let requestBytes = 0;
-      request.setEncoding("utf8");
-      request.on("data", (chunk: string) => {
-        requestBytes += Buffer.byteLength(chunk);
+      request.on("data", (chunk: Buffer) => {
+        requestBytes += chunk.byteLength;
       });
       request.on("end", () => {
         const sendJson = (status: number, value?: unknown) => {
@@ -226,7 +232,8 @@ export const startDeviceAuthServer = ({
                 : Effect.void,
             ),
           );
-          server.closeIdleConnections();
+          // Stop accepting first, then release active incomplete bodies too.
+          server.closeAllConnections();
         }),
     );
     const address = server.address();

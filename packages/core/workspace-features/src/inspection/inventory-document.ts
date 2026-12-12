@@ -127,10 +127,10 @@ export const ExtensionInventoryDocumentSchema = Schema.Struct({
 });
 export type ExtensionInventoryDocument = typeof ExtensionInventoryDocumentSchema.Type;
 
-export const inventoryEnvelope = <Item extends ExtensionListItem>(
-  items: ReadonlyArray<Item>,
+const inventoryEnvelope = (
+  items: ReadonlyArray<ExtensionListItem>,
   totalCount: number,
-  filter: ExtensionInventoryDocument["filter"] = "all",
+  filter: ExtensionInventoryDocument["filter"],
   observationDiagnostics?: ExtensionInventory["observationDiagnostics"],
   nativeLocations?: ReadonlyArray<NativeLocationRecord>,
   nativeReaderDeclarations?: ReadonlyArray<NativeReaderDeclaration>,
@@ -223,21 +223,47 @@ const sourceFor = (
   return { kind: "unknown", ...(row.source === undefined ? {} : { locator: row.source }) };
 };
 
-/** Project the internal read model explicitly; internal discriminators never reach stdout. */
-export const buildInventoryDocument = Effect.fnUntraced(function* (inventory: ExtensionInventory) {
-  const graph = yield* DesiredStateReader.graph;
+export interface InventoryEntry {
+  readonly item: ExtensionInventoryRow;
+  readonly record: LockEntry | undefined;
+}
+
+/** Bind each inventory row to its accepted resolution once, including MCP local names. */
+export const inventoryEntries = Effect.fnUntraced(function* (inventory: ExtensionInventory) {
   const lockfile = yield* LockfileReader;
+  return yield* Effect.forEach(inventory.items, (item) =>
+    lockfile
+      .acceptedEntry(item.type, item.name)
+      .pipe(
+        Effect.map((accepted): InventoryEntry => ({
+          item,
+          record: Option.getOrUndefined(accepted),
+        })),
+      ),
+  );
+});
+
+export const buildInventoryDocument = Effect.fnUntraced(function* (inventory: ExtensionInventory) {
+  return yield* projectInventoryDocument(inventory, yield* inventoryEntries(inventory));
+});
+
+/** Project the internal read model explicitly; internal discriminators never reach stdout. */
+export const projectInventoryDocument = Effect.fnUntraced(function* (
+  inventory: ExtensionInventory,
+  selected: ReadonlyArray<InventoryEntry>,
+  filter: ExtensionInventoryDocument["filter"] = "all",
+) {
+  const graph = yield* DesiredStateReader.graph;
   const settings = yield* SettingsReader;
   const location = yield* WorkspaceLocation;
   const path = yield* Path.Path;
   const configuredAgents = yield* settings.configuredAgents;
   const nativeLocations = createNativeLocationTable();
-  const items = yield* Effect.forEach(inventory.items, (row) =>
+  const items = yield* Effect.forEach(selected, ({ item: row, record: locked }) =>
     Effect.gen(function* () {
       const node = graph.nodes.find(
         (candidate) => candidate.type === row.type && candidate.name === row.name,
       );
-      const locked = Option.getOrUndefined(yield* lockfile.acceptedEntry(row.type, row.name));
       const fqn =
         node === undefined
           ? locked?.identity.owner === undefined
@@ -351,7 +377,7 @@ export const buildInventoryDocument = Effect.fnUntraced(function* (inventory: Ex
   return inventoryEnvelope(
     items,
     inventory.count,
-    "all",
+    filter,
     inventory.observationDiagnostics,
     nativeLocations.records(),
     nativeLocations.readerDeclarations(),

@@ -26,7 +26,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type * as Schema from "effect/Schema";
 import * as Path from "effect/Path";
-import * as Ref from "effect/Ref";
 import * as Semaphore from "effect/Semaphore";
 import * as Scope from "effect/Scope";
 import { LOCKFILE_VERSION, type Lockfile } from "../desired/lockfile/schema.js";
@@ -70,7 +69,6 @@ import { WorkspaceLocation } from "./location.js";
 import { LockfileReader, makeLockfileReader } from "./lockfile-reader.js";
 import { SettingsReader, makeSettingsReader } from "./settings-reader.js";
 import { PackManifests } from "./pack-manifests.js";
-import { observeInstallRoot } from "./install-root.js";
 import { readModelFor, freshStateLoadersFor } from "./state-cells.js";
 import { WorkspaceRecords, makeWorkspaceRecords } from "./workspace-records.js";
 
@@ -376,19 +374,11 @@ const makeWorkspaceReadFactory = Effect.gen(function* () {
           // Only MCP alias lookup needs the graph; a lock-only query must not
           // evaluate every authored Pack while acquiring its readers.
           const locks = makeLockfileReader(capturedDocuments, desired);
-          const layout = yield* Ref.get(location.layout);
-          const installRoot = yield* retain(
-            desired
-              .graph()
-              .pipe(Effect.flatMap((graph) => observeInstallRoot({ layout, graph, locks }))),
-            observations,
-          );
-          const capturedRecords = makeWorkspaceRecords(location, desired, locks, {
+          const capturedRecords = makeWorkspaceRecords(location, desired, {
             model,
-            installRoot,
             readers: { desired, settings, locks },
           });
-          const liveRecords = makeWorkspaceRecords(location, desired, locks);
+          const liveRecords = makeWorkspaceRecords(location, desired);
           const records: typeof capturedRecords = {
             getInventory: (options) =>
               Effect.suspend(() =>

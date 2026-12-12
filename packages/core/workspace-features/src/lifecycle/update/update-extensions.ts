@@ -220,7 +220,6 @@ interface PlannedUpdateCandidate {
   readonly releaseAge?: ReleaseAgeOperationEvidence;
   /** The ownership context a targeted update was classified against. */
   readonly targetedContext?: TargetedUpdatePublicContext;
-  readonly fingerprintedContext?: TargetedUpdateContext;
   /** Entries a sweep planned as settled steps and reports already current. */
   readonly settled?: SettledUpdateEntries;
 }
@@ -749,9 +748,7 @@ const prepareTargeted = Effect.fnUntraced(function* (request: TargetedUpdateRequ
     execution: yield* prepareExecutionCandidate(plan),
     skillCandidates: request.reinstall === true ? yield* collectSkillAcquisitions(plan, false) : [],
     releaseAge: { evaluatedAt: evaluatedAtText, holdbacks, bypasses },
-    ...(targetedContext === undefined
-      ? {}
-      : { targetedContext: targetedContext.public, fingerprintedContext: targetedContext }),
+    ...(targetedContext === undefined ? {} : { targetedContext: targetedContext.public }),
   } satisfies PlannedUpdateCandidate;
 });
 
@@ -808,11 +805,7 @@ const planTargetedDirect = Effect.fnUntraced(function* (args: {
       presentation: updatePresentation(intent.type),
     } satisfies Plan<UpdateRequirements>;
   }
-  return yield* wrapTargetedUpdatePlan({
-    plan: settled,
-    context,
-    ...(Option.isNone(intent.versionRange) ? {} : { explicitRange: intent.versionRange.value }),
-  });
+  return yield* wrapTargetedUpdatePlan({ plan: settled, context });
 });
 
 // -----------------------------------------------------------------------------

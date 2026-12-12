@@ -11,9 +11,8 @@
  * incomplete Pack graph, a constraint with no compatible intersection, or a
  * Pack-owned member the request would fork into direct intent.
  *
- * The classification is pure over the desired-state graph plus the configured
- * Pack rows; `resolveTargetedUpdateContext` reads those and adds the accepted
- * Pack evidence the fingerprint covers. The fingerprint is the freshness
+ * The desired graph and configured Pack rows identify the owners. Read
+ * only those Packs' accepted rows. The fingerprint is the freshness
  * witness a targeted update rechecks under the workspace transition, so a
  * context that changed between planning and apply stops the operation instead
  * of applying a decision the workspace no longer supports.
@@ -48,10 +47,10 @@ import {
   WorkspaceRecords,
   makeSelectedSourceHash,
   configuredRowsByName,
+  desiredPackageKey,
   desiredStateProblemText,
   effectiveDesiredConstraint,
 } from "../../workspace-state/index.js";
-import { desiredPackageKey } from "../../workspace-state/index.js";
 
 const targetedHash = makeSelectedSourceHash("axm.hash.targeted-update");
 
@@ -73,11 +72,7 @@ type TargetedUpdateOwnership = "absent" | "direct-only" | "pack-only" | "combine
 type TargetedUpdateEffect = "unchanged" | "may-update";
 
 export interface TargetedUpdatePublicContext {
-  readonly target: {
-    readonly type: TargetedUpdateTargetType;
-    readonly name: string;
-    readonly fqn: string;
-  };
+  readonly target: TargetedUpdateTarget;
   readonly ownership: TargetedUpdateOwnership;
   readonly activation: "enabled" | "disabled";
   readonly authority: TargetedUpdateAuthority;
@@ -95,11 +90,7 @@ export interface TargetedUpdatePublicContext {
     readonly enabled: boolean;
   }>;
   readonly effectiveConstraint?: string;
-  readonly memberClosure: ReadonlyArray<{
-    readonly type: TargetedUpdateTargetType;
-    readonly name: string;
-    readonly fqn: string;
-  }>;
+  readonly memberClosure: ReadonlyArray<TargetedUpdateTarget>;
   readonly effects: {
     readonly settings: TargetedUpdateEffect;
     readonly acceptedResolution: TargetedUpdateEffect;
@@ -114,31 +105,24 @@ export interface TargetedUpdatePublicContext {
 
 export interface TargetedUpdateContext {
   readonly public: TargetedUpdatePublicContext;
-  /** Every fact the context was classified from: the freshness witness before apply. */
+  readonly explicitRange?: string;
+  /** The complete ownership facts before and after the requested update. */
   readonly fingerprint: string;
-  /**
-   * The canonical bindings ownership rests on: the target's desired identity
-   * with its Registry binding, the direct declaration's local name, and each
-   * owning Pack's canonical member source. Equivalent spellings of one
-   * binding agree; a different Registry, source, or Pack does not.
-   */
-  readonly bindingFingerprint: string;
-  readonly packEvidenceFingerprint: string;
+  readonly expectedFinalFingerprint: string;
 }
 
-export interface TargetedUpdateTarget {
-  readonly type: TargetedUpdatePublicContext["target"]["type"];
+interface TargetedUpdateTarget {
+  readonly type: TargetedUpdateTargetType;
   readonly name: string;
   readonly fqn: string;
 }
 
-export interface ClassifyTargetedUpdateArgs {
+interface ClassifyTargetedUpdateArgs {
   readonly target: TargetedUpdateTarget;
   readonly explicitRange?: string;
   readonly graph: DesiredStateGraph;
   readonly configuredPacks: ReadonlyArray<ConfiguredRecordRow>;
   readonly configuredOwner?: string;
-  readonly packEvidence?: ReadonlyArray<unknown>;
 }
 
 const registryFqnFromSource = (source: string | undefined): string | undefined => {
@@ -229,12 +213,9 @@ const canonicalSourceAuthority = (authority: DesiredSourceAuthority) => {
   }
 };
 
-const publicFingerprint = (value: unknown): Effect.Effect<string> =>
-  Effect.suspend(() => targetedHash(JSON.stringify(value)));
-
 export const classifyTargetedUpdate = (
   args: ClassifyTargetedUpdateArgs,
-): Effect.Effect<TargetedUpdateContext> =>
+): Effect.Effect<TargetedUpdateContext, WorkspaceLockfileReadFailure, LockfileReader> =>
   Effect.gen(function* () {
     const node = args.graph.nodes.find(
       (candidate) =>
@@ -384,15 +365,34 @@ export const classifyTargetedUpdate = (
       })),
     };
 
+    const lockfile = yield* LockfileReader;
+    const packEvidence = yield* Effect.forEach(packs, ({ fqn }) =>
+      Effect.gen(function* () {
+        const owner = args.graph.nodes.find(
+          (candidate) => candidate.type === "pack" && desiredPackageKey(candidate.identity) === fqn,
+        );
+        const accepted =
+          owner === undefined ? Option.none() : yield* lockfile.entry("pack", owner.name);
+        return { fqn, accepted: Option.getOrUndefined(accepted) ?? "absent" };
+      }),
+    );
+    // The request already governs the effective constraint. Only the direct
+    // declaration itself may differ after apply. Compare the same facts twice.
+    const fingerprintFor = (context: TargetedUpdatePublicContext) =>
+      targetedHash(JSON.stringify({ publicContext: context, bindings, packEvidence }));
+    const fingerprint = yield* fingerprintFor(publicContext);
+    const { explicitRange } = args;
     return {
       public: publicContext,
-      fingerprint: yield* publicFingerprint({
-        publicContext,
-        bindings,
-        packEvidence: args.packEvidence ?? [],
-      }),
-      bindingFingerprint: yield* publicFingerprint(bindings),
-      packEvidenceFingerprint: yield* publicFingerprint(args.packEvidence ?? []),
+      ...(explicitRange === undefined ? {} : { explicitRange }),
+      fingerprint,
+      expectedFinalFingerprint:
+        direct === undefined || explicitRange === undefined || explicitRange === direct.constraint
+          ? fingerprint
+          : yield* fingerprintFor({
+              ...publicContext,
+              direct: { ...direct, constraint: explicitRange },
+            }),
     };
   });
 
@@ -400,11 +400,7 @@ export const classifyTargetedUpdate = (
 export type TargetedUpdateContextFailure =
   WorkspaceStateReadFailure | WorkspaceSettingsReadFailure | WorkspaceLockfileReadFailure;
 
-/**
- * Read the workspace facts a targeted update is classified against, then
- * classify twice: once to learn which Packs own the target, and once more
- * with those Packs' accepted resolutions folded into the fingerprint.
- */
+/** Read the current ownership facts afresh at each transaction boundary. */
 export const resolveTargetedUpdateContext: (args: {
   readonly target: TargetedUpdateTarget;
   readonly explicitRange?: string;
@@ -419,7 +415,6 @@ export const resolveTargetedUpdateContext: (args: {
   | WorkspaceRecords
 > = Effect.fn("TargetedUpdate.resolveContext")(function* (args) {
   const desiredState = yield* DesiredStateReader;
-  const lockfile = yield* LockfileReader;
   const settings = yield* SettingsReader;
   const records = yield* WorkspaceRecords;
   const graph = yield* desiredState.graph();
@@ -427,29 +422,10 @@ export const resolveTargetedUpdateContext: (args: {
     .rows("pack")
     .pipe(Effect.map((rows) => Object.values(configuredRowsByName(rows))));
   const configuredOwner = yield* settings.owner;
-  const baseArgs = {
-    target: args.target,
-    ...(args.explicitRange === undefined ? {} : { explicitRange: args.explicitRange }),
+  return yield* classifyTargetedUpdate({
+    ...args,
     graph,
     configuredPacks,
     ...(Option.isNone(configuredOwner) ? {} : { configuredOwner: configuredOwner.value }),
-  };
-  const preliminary = yield* classifyTargetedUpdate(baseArgs);
-  const packEvidence = yield* Effect.all(
-    preliminary.public.packs.map((pack) =>
-      Effect.gen(function* () {
-        const packNode = graph.nodes.find(
-          (candidate) =>
-            candidate.type === "pack" && desiredPackageKey(candidate.identity) === pack.fqn,
-        );
-        if (packNode === undefined) return { fqn: pack.fqn, accepted: "absent" };
-        const accepted = yield* lockfile.entry("pack", packNode.name);
-        return {
-          fqn: pack.fqn,
-          accepted: Option.getOrUndefined(accepted) ?? "absent",
-        };
-      }),
-    ),
-  );
-  return yield* classifyTargetedUpdate({ ...baseArgs, packEvidence });
+  });
 });

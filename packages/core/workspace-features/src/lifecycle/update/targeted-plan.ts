@@ -29,7 +29,6 @@ import {
   type JobStepResult,
   type Plan,
   type PlannedJobStep,
-  OperationRefused,
   installRefused,
 } from "@agentxm/workspace-kernel/operations";
 import { WorkspaceLocation } from "@agentxm/workspace-kernel/workspace-state";
@@ -43,60 +42,9 @@ import {
 export const TARGETED_UPDATE_STALE_DETAIL =
   "The targeted update ownership context became stale before apply.";
 
-const same = (left: unknown, right: unknown): boolean =>
-  JSON.stringify(left) === JSON.stringify(right);
-
-/**
- * Whether the transition left ownership as the context settled it: the same
- * owners, activation, authority, canonical bindings, Pack evidence, and
- * effective constraint, with the direct declaration's range equal to
- * `directConstraint`. Settings spelling is not ownership.
- */
-const preservesOwnership = (
-  expected: TargetedUpdateContext,
-  actual: TargetedUpdateContext,
-  directConstraint: string | undefined,
-): boolean =>
-  actual.public.blocker === undefined &&
-  actual.public.ownership === expected.public.ownership &&
-  actual.public.activation === expected.public.activation &&
-  actual.public.authority === expected.public.authority &&
-  actual.public.direct?.source === expected.public.direct?.source &&
-  actual.public.direct?.enabled === expected.public.direct?.enabled &&
-  actual.public.direct?.constraint === directConstraint &&
-  actual.public.effectiveConstraint === expected.public.effectiveConstraint &&
-  same(actual.public.packs, expected.public.packs) &&
-  same(actual.public.memberClosure, expected.public.memberClosure) &&
-  actual.bindingFingerprint === expected.bindingFingerprint &&
-  actual.packEvidenceFingerprint === expected.packEvidenceFingerprint;
-
-const validatePostcondition = (args: {
-  readonly expected: TargetedUpdateContext;
-  readonly actual: TargetedUpdateContext;
-  readonly explicitRange?: string;
-}): Effect.Effect<void, OperationRefused, never> =>
-  // Without a requested range the direct declaration keeps its own; with
-  // one, the declaration must now carry exactly that range.
-  preservesOwnership(
-    args.expected,
-    args.actual,
-    args.explicitRange ?? args.expected.public.direct?.constraint,
-  )
-    ? Effect.void
-    : Effect.fail(
-        installRefused({
-          category: "internal",
-          detail:
-            args.explicitRange === undefined
-              ? "Targeted update changed desired ownership or owning pack evidence"
-              : "Targeted update did not preserve its desired ownership postcondition",
-        }),
-      );
-
 export const wrapTargetedUpdatePlan = (args: {
   readonly plan: Plan<InstallStepRequirements>;
   readonly context: TargetedUpdateContext;
-  readonly explicitRange?: string;
 }): Effect.Effect<
   Plan<InstallStepRequirements>,
   TargetedUpdateContextFailure,
@@ -123,16 +71,18 @@ export const wrapTargetedUpdatePlan = (args: {
       scope: location.scope,
       change: "updated" as const,
     };
+    const { explicitRange } = args.context;
+    const observe = resolveTargetedUpdateContext({
+      target: args.context.public.target,
+      ...(explicitRange === undefined ? {} : { explicitRange }),
+    });
     const builtStep = yield* buildReconciliationClosure({
       toStepFailure: conversion.toStepFailure,
       label: args.context.public.target.fqn,
       message: `Updated ${args.context.public.target.fqn}`,
       artifact,
       children,
-      preTransition: resolveTargetedUpdateContext({
-        target: args.context.public.target,
-        ...(args.explicitRange === undefined ? {} : { explicitRange: args.explicitRange }),
-      }).pipe(
+      preTransition: observe.pipe(
         Effect.flatMap((fresh) =>
           fresh.fingerprint === args.context.fingerprint
             ? Effect.void
@@ -144,16 +94,20 @@ export const wrapTargetedUpdatePlan = (args: {
               ),
         ),
       ),
-      validate: resolveTargetedUpdateContext({
-        target: args.context.public.target,
-        ...(args.explicitRange === undefined ? {} : { explicitRange: args.explicitRange }),
-      }).pipe(
+      validate: observe.pipe(
         Effect.flatMap((actual) =>
-          validatePostcondition({
-            expected: args.context,
-            actual,
-            ...(args.explicitRange === undefined ? {} : { explicitRange: args.explicitRange }),
-          }),
+          actual.public.blocker === undefined &&
+          actual.fingerprint === args.context.expectedFinalFingerprint
+            ? Effect.void
+            : Effect.fail(
+                installRefused({
+                  category: "internal",
+                  detail:
+                    explicitRange === undefined
+                      ? "Targeted update changed desired ownership or owning pack evidence"
+                      : "Targeted update did not preserve its desired ownership postcondition",
+                }),
+              ),
         ),
       ),
     });

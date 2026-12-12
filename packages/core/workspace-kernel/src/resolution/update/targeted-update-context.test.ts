@@ -1,7 +1,8 @@
-import { describe, expect, it } from "@effect/vitest";
+import { expect, layer } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
 import {
+  ProjectionRowsTest,
   SHARED_MEMBER,
   SHARED_MEMBER_PIN,
   configuredRow,
@@ -58,7 +59,7 @@ const node = (origins: ReadonlyArray<TestOrigin>): DesiredExtensionNode => ({
   ),
 });
 
-describe("classifyTargetedUpdate", () => {
+layer(ProjectionRowsTest())("classifyTargetedUpdate", (it) => {
   it.effect("blocks a pack member whose source authority is workspace-authored", () =>
     Effect.gen(function* () {
       const context = yield* classifyTargetedUpdate({
@@ -108,33 +109,37 @@ describe("classifyTargetedUpdate", () => {
   );
 });
 
-describe("targeted update fingerprints", () => {
-  const sources = [{ name: "primary", type: "registry", location: "https://primary.example.com" }];
-
-  /** The shared-member context with the direct declaration spelled `declared`. */
-  const contextFor = (declared: string) =>
-    sharedMemberGraph(SHARED_MEMBER_PIN.inside, {
-      sources,
-      defaultRegistry: "primary",
-      skills: { [SHARED_MEMBER.name]: declared },
-    }).pipe(
+layer(ProjectionRowsTest())("targeted update fingerprints", (it) => {
+  const contextFor = (pin: string, explicitRange?: string) =>
+    sharedMemberGraph(pin).pipe(
       Effect.flatMap((graph) =>
         classifyTargetedUpdate({
           target: { type: "skill", name: SHARED_MEMBER.name, fqn: SHARED_MEMBER.fqn },
           graph,
+          ...(explicitRange === undefined ? {} : { explicitRange }),
           configuredPacks: [],
         }),
       ),
     );
 
-  const bare = `${SHARED_MEMBER.fqn}@${SHARED_MEMBER_PIN.inside}`;
-
   it.effect("differs for a changed direct constraint on the same binding", () =>
     Effect.gen(function* () {
-      const inside = yield* contextFor(bare);
-      const changed = yield* contextFor(`${SHARED_MEMBER.fqn}@1.2.0`);
+      const inside = yield* contextFor(SHARED_MEMBER_PIN.inside);
+      const changed = yield* contextFor("1.2.0");
 
       expect(changed.fingerprint).not.toBe(inside.fingerprint);
+      expect(inside.expectedFinalFingerprint).toBe(inside.fingerprint);
+    }),
+  );
+
+  it.effect("allows exactly the requested direct pin with both Pack owners intact", () =>
+    Effect.gen(function* () {
+      const requested = yield* contextFor(SHARED_MEMBER_PIN.inside, "1.2.0");
+      const applied = yield* contextFor("1.2.0", "1.2.0");
+      expect(requested.public.blocker).toBeUndefined();
+      expect(requested.public.packs).toHaveLength(2);
+      expect(requested.expectedFinalFingerprint).not.toBe(requested.fingerprint);
+      expect(requested.expectedFinalFingerprint).toBe(applied.fingerprint);
     }),
   );
 });

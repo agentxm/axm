@@ -109,12 +109,7 @@ export const startDeviceAuthServer = ({
           return;
         }
         if (request.method === "POST" && pathname === "/v1/auth/device/code") {
-          const address = server.address();
-          if (address === null || typeof address === "string") {
-            sendJson(500, { error: "server_address_unavailable" });
-            return;
-          }
-          const verificationUri = `http://127.0.0.1:${address.port}/device`;
+          const verificationUri = `${origin}/device`;
           sendJson(200, {
             device_code: "device-secret",
             user_code: "ABCD-1234",
@@ -206,9 +201,11 @@ export const startDeviceAuthServer = ({
         sendJson(404, { error: "not_found" });
       });
     });
-    const url = yield* httpFixture(server);
+    // Keep the exact request journal isolated from unrelated IPv4 loopback
+    // traffic, as in the Registry fixture. Record every request we receive.
+    const origin = yield* httpFixture(server, "::1");
     return {
-      url,
+      url: origin,
       seededTokenId,
       /** Change how subsequent polls resolve. */
       setOutcome: (next: DeviceOutcome) => {

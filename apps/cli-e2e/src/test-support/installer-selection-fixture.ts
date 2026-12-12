@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { runInstaller } from "./fixture-process.js";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -56,42 +56,29 @@ export const makeInstallerSelectionFixture = () => {
     readRequests: () =>
       fs.existsSync(requests) ? fs.readFileSync(requests, "utf8").trim().split("\n") : [],
     install: (version: string, signal: AbortSignal) =>
-      new Promise<{ exitCode: number; stdout: string; stderr: string }>((resolve, reject) => {
-        const child = spawn("sh", [installer], {
-          cwd: root,
-          env: {
-            ...process.env,
-            HOME: platformHome,
-            AXM_USER_HOME: applicationHome,
-            AXM_INSTALL_DIR: "",
-            AXM_INSTALL_VERSION: version,
-            AXM_INSTALL_BASE_URL: "",
-            AXM_NO_UPDATE_CHECK: "1",
-            AXM_TELEMETRY: "0",
-            DO_NOT_TRACK: "1",
-            AXM_TOKEN: "",
-            AXM_TOKEN_FILE: "",
-            AXM_FIXTURE_ROOT: root,
-            AXM_FIXTURE_REQUESTS: requests,
-            PATH: `${tools}:${process.env["PATH"] ?? ""}`,
-            ENV: "",
-            BASH_ENV: "",
-          },
-          stdio: ["ignore", "pipe", "pipe"],
-          timeout: 30_000,
-          signal,
-        });
-        let stdout = "",
-          stderr = "";
-        child.stdout.on("data", (data: Buffer) => {
-          stdout += data.toString();
-        });
-        child.stderr.on("data", (data: Buffer) => {
-          stderr += data.toString();
-        });
-        child.once("error", reject);
-        child.once("close", (code) => resolve({ exitCode: code ?? 1, stdout, stderr }));
-      }),
+      runInstaller(
+        [installer],
+        root,
+        {
+          ...process.env,
+          HOME: platformHome,
+          AXM_USER_HOME: applicationHome,
+          AXM_INSTALL_DIR: "",
+          AXM_INSTALL_VERSION: version,
+          AXM_INSTALL_BASE_URL: "",
+          AXM_NO_UPDATE_CHECK: "1",
+          AXM_TELEMETRY: "0",
+          DO_NOT_TRACK: "1",
+          AXM_TOKEN: "",
+          AXM_TOKEN_FILE: "",
+          AXM_FIXTURE_ROOT: root,
+          AXM_FIXTURE_REQUESTS: requests,
+          PATH: `${tools}:${process.env["PATH"] ?? ""}`,
+          ENV: "",
+          BASH_ENV: "",
+        },
+        signal,
+      ),
     cleanup: () => fs.rmSync(root, { recursive: true, force: true }),
   };
 };

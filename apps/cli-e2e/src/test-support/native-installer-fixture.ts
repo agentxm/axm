@@ -1,7 +1,8 @@
-import { spawn } from "node:child_process";
+import { runInstaller } from "./fixture-process.js";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as http from "node:http";
+import { startHttpFixture } from "@agentxm/client-e2e-utils/http-fixture";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,7 +59,6 @@ export const withNativeInstallerFixture = async <A>(
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "axm installer spec ")));
   const userHome = path.join(root, "user home");
   const customDirectory = path.join(root, "custom tools", "bin");
-  fs.mkdirSync(userHome, { recursive: true });
   const requests: string[] = [];
   let transientArtifactFailures = 0;
   let transientManifestFailures = 0;
@@ -83,15 +83,12 @@ export const withNativeInstallerFixture = async <A>(
       response.end("Unknown fixture artifact");
     }
   });
+  let close: (() => Promise<void>) | undefined;
   try {
-    await new Promise<void>((resolve, reject) => {
-      server.once("error", reject);
-      server.listen(0, "127.0.0.1", resolve);
-    });
-    const address = server.address();
-    if (address === null || typeof address === "string")
-      throw new Error("Fixture server has no port");
-    const baseUrl = `http://127.0.0.1:${address.port}`;
+    fs.mkdirSync(userHome, { recursive: true });
+    const listener = await startHttpFixture(server);
+    close = listener.close;
+    const baseUrl = listener.url;
     const probeLog = path.join(root, "probes.log");
     const environment = {
       ...process.env,
@@ -107,25 +104,7 @@ export const withNativeInstallerFixture = async <A>(
       AXM_PROBE_LOG: probeLog,
     };
     const run = (args: ReadonlyArray<string>, env: NodeJS.ProcessEnv) =>
-      new Promise<ProcessResult>((resolve, reject) => {
-        const child = spawn("sh", [...args], {
-          cwd: root,
-          env,
-          stdio: ["ignore", "pipe", "pipe"],
-          timeout: 30_000,
-          signal,
-        });
-        let stdout = "";
-        let stderr = "";
-        child.stdout.on("data", (chunk: Buffer) => {
-          stdout += chunk.toString();
-        });
-        child.stderr.on("data", (chunk: Buffer) => {
-          stderr += chunk.toString();
-        });
-        child.once("error", reject);
-        child.once("close", (code) => resolve({ exitCode: code ?? 1, stdout, stderr }));
-      });
+      runInstaller(args, root, env, signal);
     return await use({
       root,
       userHome,
@@ -168,13 +147,7 @@ export const withNativeInstallerFixture = async <A>(
     });
   } finally {
     try {
-      await new Promise<void>((resolve, reject) => {
-        if (!server.listening) {
-          resolve();
-          return;
-        }
-        server.close((error) => (error === undefined ? resolve() : reject(error)));
-      });
+      await close?.();
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

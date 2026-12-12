@@ -1,6 +1,5 @@
-import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { withGitFixture } from "./test-support/git-fixture.js";
 import * as fs from "node:fs";
-import * as net from "node:net";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -37,96 +36,6 @@ const publishSkill = (location: string, name: string) =>
 
 const initWorkspace = (workspace: string, location: string) =>
   initRegistryWorkspace({ path: workspace, location, owner: OWNER, minimumReleaseAge: "0s" });
-
-const availablePort = (): Promise<number> =>
-  new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      if (address === null || typeof address === "string") {
-        server.close();
-        reject(new Error("Expected an allocated TCP port"));
-        return;
-      }
-      server.close((error) => (error === undefined ? resolve(address.port) : reject(error)));
-    });
-  });
-
-const waitForGitDaemon = (daemon: ChildProcess): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error("Git fixture did not become ready")), 5_000);
-    const ready = (chunk: Buffer) => {
-      if (!chunk.toString().includes("Ready to rumble")) return;
-      clearTimeout(timeout);
-      daemon.stderr?.off("data", ready);
-      resolve();
-    };
-    daemon.stderr?.on("data", ready);
-    daemon.once("exit", (code) => {
-      clearTimeout(timeout);
-      reject(new Error(`Git fixture exited before readiness with status ${String(code)}`));
-    });
-  });
-
-const startGitFixture = async (onFetch: () => void) => {
-  const fixture = createTempDir();
-  const source = path.join(fixture.path, "source");
-  const packageRoot = path.join(source, "skill");
-  const bare = path.join(fixture.path, "review.git");
-  fs.mkdirSync(path.join(packageRoot, "src"), { recursive: true });
-  fs.writeFileSync(
-    path.join(packageRoot, "skill.json"),
-    JSON.stringify({ owner: OWNER, type: "skill", name: "git-before-lock", version: "1.0.0" }),
-  );
-  fs.writeFileSync(
-    path.join(packageRoot, "src", "SKILL.md"),
-    '---\nname: "git-before-lock"\ndescription: "Review source changes."\n---\n\n# Git before lock\n',
-  );
-  execFileSync("git", ["init", "--quiet", "--initial-branch=main"], { cwd: source });
-  execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: source });
-  execFileSync("git", ["config", "user.name", "Test"], { cwd: source });
-  execFileSync("git", ["add", "."], { cwd: source });
-  execFileSync("git", ["commit", "--quiet", "-m", "fixture"], { cwd: source });
-  execFileSync("git", ["clone", "--quiet", "--bare", source, bare]);
-
-  const port = await availablePort();
-  const daemon = spawn(
-    "git",
-    [
-      "daemon",
-      "--verbose",
-      "--reuseaddr",
-      "--export-all",
-      `--base-path=${fixture.path}`,
-      "--listen=127.0.0.1",
-      `--port=${String(port)}`,
-      fixture.path,
-    ],
-    { stdio: ["ignore", "ignore", "pipe"] },
-  );
-  try {
-    await waitForGitDaemon(daemon);
-  } catch (cause) {
-    daemon.kill();
-    fixture.cleanup();
-    throw cause;
-  }
-  let pending = "";
-  daemon.stderr?.on("data", (chunk: Buffer) => {
-    pending += chunk.toString();
-    const lines = pending.split("\n");
-    pending = lines.pop() ?? "";
-    for (const line of lines) if (line.includes("Request upload-pack")) onFetch();
-  });
-  return {
-    url: `git://127.0.0.1:${String(port)}/review.git`,
-    cleanup: () => {
-      daemon.kill();
-      fixture.cleanup();
-    },
-  };
-};
 
 describe("Remote content precedes workspace transition", () => {
   it("acquires an installed archive before holding the workspace transition", async () => {
@@ -183,25 +92,28 @@ describe("Remote content precedes workspace transition", () => {
   it("acquires Git content before holding the workspace transition", async () => {
     const consumer = createTempDir();
     const lockPresentAtFetch: Array<boolean> = [];
-    const git = await startGitFixture(() =>
-      lockPresentAtFetch.push(
-        fs.existsSync(path.join(consumer.path, ".axm", "tmp", "workspace-transition.lock")),
-      ),
-    );
     try {
-      const setup = await runCli(
-        ["setup", "--yes", "--scope", "project", "--agent", "claude-code"],
-        { cwd: consumer.path },
+      await withGitFixture(
+        OWNER,
+        () =>
+          lockPresentAtFetch.push(
+            fs.existsSync(path.join(consumer.path, ".axm", "tmp", "workspace-transition.lock")),
+          ),
+        async (url) => {
+          const setup = await runCli(
+            ["setup", "--yes", "--scope", "project", "--agent", "claude-code"],
+            { cwd: consumer.path },
+          );
+          expect(setup.exitCode, setup.stderr).toBe(0);
+          const result = await runCli(["install", url, "--skill", "git-before-lock"], {
+            cwd: consumer.path,
+          });
+          expect(result.exitCode, result.stderr).toBe(0);
+          expect(lockPresentAtFetch.length).toBeGreaterThan(0);
+          expect(lockPresentAtFetch).toEqual(Array(lockPresentAtFetch.length).fill(false));
+        },
       );
-      expect(setup.exitCode, setup.stderr).toBe(0);
-      const result = await runCli(["install", git.url, "--skill", "git-before-lock"], {
-        cwd: consumer.path,
-      });
-      expect(result.exitCode, result.stderr).toBe(0);
-      expect(lockPresentAtFetch.length).toBeGreaterThan(0);
-      expect(lockPresentAtFetch).toEqual(Array(lockPresentAtFetch.length).fill(false));
     } finally {
-      git.cleanup();
       consumer.cleanup();
     }
   });

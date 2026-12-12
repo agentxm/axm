@@ -1,6 +1,7 @@
 import { createTempDir } from "@agentxm/client-e2e-utils";
 import { registryFixturePath } from "./test-support/retained-paths.js";
 import * as fs from "node:fs";
+import * as Effect from "effect/Effect";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -113,7 +114,7 @@ describe("An interrupted workspace change", () => {
         cwd: workspace.path,
         userHome: userHome.path,
         env: registryEnv(),
-        signalWhen: registry.nextHungArchive(),
+        signalWhen: Effect.tryPromise(() => registry.nextHungArchive()),
         signal: "SIGTERM",
       });
 

@@ -793,8 +793,8 @@ describe("exact source/compiled Seq evidence", () => {
       yield* waitUntil(
         () => registryRelay.payloads.length > requestsBefore && fs.existsSync(receipt),
       );
-      child.child.kill("SIGKILL");
-      expect(yield* child.closed).toBe("SIGKILL");
+      yield* child.kill({ killSignal: "SIGKILL" });
+      expect(yield* child.exitStatus).toEqual({ _tag: "Signaled", signal: "SIGKILL" });
       const unfinished = yield* readJson(receipt);
       expect(Schema.is(Schema.Struct({ producerComplete: Schema.Literal(true) }))(unfinished)).toBe(
         false,

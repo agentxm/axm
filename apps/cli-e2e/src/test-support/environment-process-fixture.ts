@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as http from "node:http";
+import { startHttpFixture } from "@agentxm/client-e2e-utils/http-fixture";
 import { createCliRunner } from "@agentxm/client-e2e-utils";
 import { withWireContracts } from "./wire-contracts.js";
 
@@ -88,19 +89,10 @@ export const withEnvironmentRegistry = async <A>(
     });
     response.end(result.body);
   });
+  const { url, close } = await startHttpFixture(server, host);
   try {
-    await new Promise<void>((resolve, reject) => {
-      server.once("error", reject);
-      server.listen(0, host, resolve);
-    });
-    const address = server.address();
-    if (address === null || typeof address === "string")
-      throw new Error("Registry fixture has no port");
-    return await use(`http://[${host}]:${address.port}`, requests, observations);
+    return await use(url, requests, observations);
   } finally {
-    if (server.listening)
-      await new Promise<void>((resolve, reject) =>
-        server.close((error) => (error === undefined ? resolve() : reject(error))),
-      );
+    await close();
   }
 };

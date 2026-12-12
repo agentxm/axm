@@ -1,14 +1,15 @@
 /** Real child processes and a transparent loopback relay; neither fabricates telemetry. */
-import { spawn } from "node:child_process";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as ChildProcess from "effect/process/ChildProcess";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as http from "node:http";
+import { httpFixture } from "@agentxm/client-e2e-utils/http-fixture";
 import { isAbsolute, join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import * as Effect from "effect/Effect";
 import * as Data from "effect/Data";
-import * as Deferred from "effect/Deferred";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 import {
@@ -450,25 +451,13 @@ export const startTraceRelay = (upstream: string, initial: RelayBehavior = "forw
         else send();
       });
     });
-    yield* Effect.callback<void, TraceFixtureError>((resume) => {
-      server.once("error", (cause) =>
-        resume(
-          Effect.fail(new TraceFixtureError({ message: "Trace relay failed to listen", cause })),
-        ),
-      );
-      server.listen(0, "127.0.0.1", () => resume(Effect.void));
-    });
-    yield* Effect.addFinalizer(() =>
-      Effect.callback<void>((resume) => {
-        server.closeAllConnections();
-        server.close(() => resume(Effect.void));
-      }),
+    const url = yield* httpFixture(server).pipe(
+      Effect.mapError(
+        (cause) => new TraceFixtureError({ message: "Trace relay failed to listen", cause }),
+      ),
     );
-    const address = server.address();
-    if (address === null || typeof address === "string")
-      return yield* new TraceFixtureError({ message: "Relay did not allocate a TCP port" });
     return {
-      url: `http://127.0.0.1:${address.port}${target.pathname.endsWith("/v1/traces") ? "/v1/traces" : ""}`,
+      url: `${url}${target.pathname.endsWith("/v1/traces") ? "/v1/traces" : ""}`,
       payloads,
       deliveries,
       bodyHolds,
@@ -492,30 +481,22 @@ export const startKilledInvocation = (
   cwd: string,
   environment: Readonly<Record<string, string>>,
 ) =>
-  Effect.acquireRelease(
-    Effect.gen(function* () {
-      const closed = yield* Deferred.make<string | null, TraceFixtureError>();
-      const { FORCE_COLOR: _color, ...parent } = withoutLocalGitEnvironment(process.env);
-      const child = spawn(resolveHostBinaryPath(), [...args], {
-        cwd,
-        env: { ...parent, ...environment, NO_COLOR: "1" },
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      child.stdout.resume();
-      child.stderr.resume();
-      child.once("error", (cause) =>
-        Deferred.doneUnsafe(
-          closed,
-          Effect.fail(new TraceFixtureError({ message: "Invocation process failed", cause })),
-        ),
-      );
-      child.once("close", (_code, signal) => Deferred.doneUnsafe(closed, Effect.succeed(signal)));
-      return { child, closed: Deferred.await(closed) };
-    }),
-    ({ child, closed }) =>
-      Effect.sync(() => {
-        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
-      }).pipe(Effect.andThen(closed), Effect.ignore),
+  Effect.gen(function* () {
+    const { FORCE_COLOR: _color, ...parent } = withoutLocalGitEnvironment(process.env);
+    return yield* ChildProcess.make(resolveHostBinaryPath(), args, {
+      cwd,
+      env: { ...parent, ...environment, NO_COLOR: "1" },
+      stdin: "ignore",
+      stdout: "ignore",
+      stderr: "ignore",
+      detached: false,
+      killSignal: "SIGKILL",
+    });
+  }).pipe(
+    Effect.provide(NodeServices.layer),
+    Effect.mapError(
+      (cause) => new TraceFixtureError({ message: "Invocation process failed", cause }),
+    ),
   );
 
 export const seqEndpoint = () => {

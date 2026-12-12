@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import * as http from "node:http";
+import { startHttpFixture } from "@agentxm/client-e2e-utils/http-fixture";
 import * as path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -250,16 +251,7 @@ const startPendingDeviceAuthServer = async () => {
     sendJson(response, 404, { error: "not_found" });
   });
 
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  if (address === null || typeof address === "string") throw new Error("Expected TCP address");
-  return {
-    url: `http://127.0.0.1:${String(address.port)}`,
-    close: () =>
-      new Promise<void>((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve())),
-      ),
-  };
+  return startHttpFixture(server);
 };
 
 describe.skipIf(!ptyIsSupported)("a wait under a pseudo-terminal", () => {

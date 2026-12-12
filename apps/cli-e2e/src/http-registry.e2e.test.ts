@@ -1,9 +1,9 @@
 import { createTempDir } from "@agentxm/client-e2e-utils";
 import { configuredRegistryFixturePath } from "./test-support/retained-paths.js";
-import { spawn } from "node:child_process";
+import * as Effect from "effect/Effect";
+import { runCliUntil } from "./e2e/interruption.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { snapshotTree } from "@agentxm/test-support";
 
@@ -371,42 +371,6 @@ describe("HTTP registry transport", () => {
     const workspace = createTempDir();
     const userHome = createTempDir();
 
-    const cliPath = fileURLToPath(new URL("../../cli/dist/src/main.js", import.meta.url));
-    const interruptOnHungPublish = (
-      args: ReadonlyArray<string>,
-      hung: Promise<string>,
-    ): Promise<{
-      readonly code: number | null;
-      readonly stdout: string;
-      readonly stderr: string;
-    }> =>
-      new Promise((resolve, reject) => {
-        const { FORCE_COLOR: _forceColor, ...parentEnv } = process.env;
-        const child = spawn("bun", ["run", cliPath, ...args], {
-          cwd: workspace.path,
-          env: {
-            ...parentEnv,
-            ...registryEnv(registry.url),
-            AXM_TELEMETRY: "0",
-            AXM_USER_HOME: userHome.path,
-            HOME: userHome.path,
-            NO_COLOR: "1",
-          },
-          stdio: ["ignore", "pipe", "pipe"],
-        });
-        let stdout = "";
-        let stderr = "";
-        child.stdout.on("data", (chunk: Buffer | string) => {
-          stdout += chunk.toString();
-        });
-        child.stderr.on("data", (chunk: Buffer | string) => {
-          stderr += chunk.toString();
-        });
-        child.on("error", reject);
-        child.on("close", (code) => resolve({ code, stdout, stderr }));
-        void hung.then(() => child.kill("SIGINT"));
-      });
-
     try {
       await initRegistryWorkspace({
         path: workspace.path,
@@ -421,10 +385,13 @@ describe("HTTP registry transport", () => {
       expect(created.exitCode, created.stderr).toBe(0);
 
       const hung = registry.nextHungPublish();
-      const interrupted = await interruptOnHungPublish(
-        ["publish", `${OWNER}/skills/ambiguous`, "--json"],
-        hung,
-      );
+      const interrupted = await runCliUntil(["publish", `${OWNER}/skills/ambiguous`, "--json"], {
+        cwd: workspace.path,
+        userHome: userHome.path,
+        env: registryEnv(registry.url),
+        signalWhen: Effect.tryPromise(() => hung),
+        signal: "SIGINT",
+      });
       expect(interrupted.code, interrupted.stdout + interrupted.stderr).toBe(130);
       // The registry committed the version even though no response was
       // recorded on the client.

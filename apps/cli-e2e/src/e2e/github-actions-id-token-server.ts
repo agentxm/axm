@@ -10,6 +10,7 @@
  */
 
 import * as http from "node:http";
+import { startHttpFixture } from "@agentxm/client-e2e-utils/http-fixture";
 
 interface IdTokenRequest {
   readonly audience: string | null;
@@ -51,27 +52,16 @@ export const startGitHubActionsIdTokenServer = async (options: {
       JSON.stringify(authorized ? { value: options.idToken } : { message: "Unauthorized" }),
     );
   });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => resolve());
-  });
-  const address = server.address();
-  if (address === null || typeof address === "string") {
-    throw new Error("Failed to determine ID-token server address");
-  }
+  const { url, close } = await startHttpFixture(server);
   return {
     environment: {
       CI: "true",
       GITHUB_ACTIONS: "true",
-      ACTIONS_ID_TOKEN_REQUEST_URL: `http://127.0.0.1:${String(address.port)}/token?api-version=2.0`,
+      ACTIONS_ID_TOKEN_REQUEST_URL: `${url}/token?api-version=2.0`,
       ACTIONS_ID_TOKEN_REQUEST_TOKEN: requestToken,
     },
     requestToken,
     requests,
-    close: () =>
-      new Promise<void>((resolve, reject) => {
-        server.closeAllConnections();
-        server.close((error) => (error ? reject(error) : resolve()));
-      }),
+    close,
   };
 };

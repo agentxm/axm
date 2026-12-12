@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as crypto from "node:crypto";
 import * as http from "node:http";
+import { startHttpFixture } from "@agentxm/client-e2e-utils/http-fixture";
 import * as path from "node:path";
 
 import { createBinaryRunner, createTempDir, runCommand } from "@agentxm/client-e2e-utils";
@@ -120,31 +121,8 @@ const createBinaryServer = async (): Promise<ServerContext> => {
     }
   });
 
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => resolve());
-  });
-
-  const address = server.address();
-
-  if (address === null || typeof address === "string") {
-    throw new Error("Failed to determine binary server address");
-  }
-
-  return {
-    baseUrl: `http://127.0.0.1:${address.port}/releases/latest/download`,
-    close: async () => {
-      await new Promise<void>((resolve, reject) => {
-        server.close((error) => {
-          if (error) {
-            reject(error);
-            return;
-          }
-          resolve();
-        });
-      });
-    },
-  };
+  const { url, close } = await startHttpFixture(server);
+  return { baseUrl: `${url}/releases/latest/download`, close };
 };
 
 const serverContext = await createBinaryServer();

@@ -1,4 +1,5 @@
 import * as http from "node:http";
+import { startHttpFixture } from "@agentxm/client-e2e-utils/http-fixture";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as Schema from "effect/Schema";
@@ -49,15 +50,11 @@ describe("compiled local tracing", () => {
           .end("{}");
       });
     });
-    await new Promise<void>((resolve, reject) => {
-      server.once("error", reject);
-      server.listen(0, "127.0.0.1", resolve);
-    });
+    let close: (() => Promise<void>) | undefined;
     try {
-      const address = server.address();
-      if (address === null || typeof address === "string")
-        throw new Error("Missing local collector");
-      const endpoint = `http://127.0.0.1:${address.port}/v1/traces`;
+      const listener = await startHttpFixture(server);
+      close = listener.close;
+      const endpoint = `${listener.url}/v1/traces`;
       const run = createBinaryRunner(resolveBinaryPath(process.env));
       const environment = {
         AXM_USER_HOME: root.path,
@@ -150,11 +147,11 @@ describe("compiled local tracing", () => {
       expect(payloads.join("")).toContain("axm.cli.invocation");
       expect(payloads.join("")).not.toContain(root.path);
     } finally {
-      server.closeAllConnections();
-      await new Promise<void>((resolve, reject) =>
-        server.close((error) => (error === undefined ? resolve() : reject(error))),
-      );
-      root.cleanup();
+      try {
+        await close?.();
+      } finally {
+        root.cleanup();
+      }
     }
   });
 });

@@ -8,6 +8,7 @@
 
 import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
+import * as Result from "effect/Result";
 import {
   DesiredStateReader,
   WorkspaceLocation,
@@ -21,7 +22,7 @@ import {
 } from "@agentxm/extension-model/unstable/extensions";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 
-import { installRefused, OperationRefused } from "@agentxm/workspace-kernel/operations";
+import { installRefused, type OperationRefused } from "@agentxm/workspace-kernel/operations";
 
 /** The single extension a literal uninstall selector names. */
 export interface UninstallSubject {
@@ -53,23 +54,23 @@ export interface TypedUninstallSelector {
 export const typedUninstallSelector = (
   type: InstallableExtensionType,
   selector: string,
-): Effect.Effect<TypedUninstallSelector, OperationRefused> => {
+): Result.Result<TypedUninstallSelector, OperationRefused> => {
   const trimmed = selector.trim();
-  if (trimmed.includes("*")) return Effect.succeed({ selector: trimmed, subject: undefined });
+  if (trimmed.includes("*")) return Result.succeed({ selector: trimmed, subject: undefined });
   const fqn = parseExtensionFqnParts(trimmed);
   if (fqn === undefined)
-    return Effect.succeed({
+    return Result.succeed({
       selector: trimmed,
       subject: { type, name: trimmed, owner: undefined },
     });
   if (fqn.type !== type)
-    return Effect.fail(
+    return Result.fail(
       installRefused({
         category: "validation",
         detail: `Expected a ${type} identity, received ${trimmed}`,
       }),
     );
-  return Effect.succeed({
+  return Result.succeed({
     selector: type === "pack" ? trimmed : fqn.name,
     subject: { type, name: fqn.name, owner: fqn.owner },
   });

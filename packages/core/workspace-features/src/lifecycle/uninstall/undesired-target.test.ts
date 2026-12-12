@@ -1,13 +1,14 @@
-import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 import { describe, expect, it } from "@effect/vitest";
 
 import { typedUninstallSelector } from "./undesired-target.js";
 
 describe("typedUninstallSelector", () => {
-  it.effect("refuses a qualified name of another type", () =>
-    Effect.gen(function* () {
-      const failure = yield* Effect.flip(typedUninstallSelector("rule", "@acme/skills/style"));
-      expect(failure).toMatchObject({ _tag: "OperationRefused", category: "validation" });
-    }),
-  );
+  it("refuses a qualified name of another type", () => {
+    const failure = typedUninstallSelector("rule", "@acme/skills/style").pipe(
+      Result.flip,
+      Result.getOrThrow,
+    );
+    expect(failure).toMatchObject({ _tag: "OperationRefused", category: "validation" });
+  });
 });

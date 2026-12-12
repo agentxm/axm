@@ -246,7 +246,7 @@ const settleUninstallExtensions: <Execution>(
   const acceptedWriter = yield* AcceptedResolutionWriter;
   const resolved = yield* Option.match(request.type, {
     onSome: (type) =>
-      typedUninstallSelector(type, request.selector).pipe(
+      Effect.fromResult(typedUninstallSelector(type, request.selector)).pipe(
         Effect.map(({ selector, subject }) => ({ type, selector, subject })),
       ),
     onNone: () =>

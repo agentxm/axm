@@ -28,8 +28,9 @@ interface ScriptExecutableObservation {
 
 /**
  * A scoped restorable executable. Successful restoration consumes the backup.
- * Acceptance releases it. Interruption restores an unaccepted replacement;
- * normal completion without acceptance preserves the installed file and backup.
+ * Acceptance releases it. Interruption or a defect restores an unaccepted
+ * replacement. Normal completion without acceptance preserves the installed
+ * file and backup.
  */
 export interface StagedExecutable {
   readonly sha256Hex: string;

@@ -89,11 +89,16 @@ export const makeScriptExecutableInstaller = (
               );
               yield* Effect.addFinalizer((exit) =>
                 Effect.gen(function* () {
-                  if (Exit.hasInterrupts(exit) && (yield* Ref.get(needsRestoration))) {
+                  // Typed failures are handled by the application, including an
+                  // explicit restoration failure that must keep its backup.
+                  if (
+                    (Exit.hasInterrupts(exit) || Exit.hasDies(exit)) &&
+                    (yield* Ref.get(needsRestoration))
+                  ) {
                     yield* restore.pipe(
                       Effect.catch(() =>
                         Effect.logError(
-                          `Interrupted executable replacement could not restore its backup: ${backupPath}`,
+                          `Executable replacement could not restore its backup: ${backupPath}`,
                         ),
                       ),
                     );

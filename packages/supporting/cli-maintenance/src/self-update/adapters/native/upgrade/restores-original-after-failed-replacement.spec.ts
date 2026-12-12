@@ -5,6 +5,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as Effect from "effect/Effect";
+import * as Cause from "effect/Cause";
+import * as Exit from "effect/Exit";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
 import { afterEach } from "vitest";
@@ -84,6 +86,23 @@ describe("Interrupted or unverified script replacement", () => {
       expect(assessment.recovery.recommendedCommand).not.toBeNull();
       expect(upgrade.installMetaWrites).toEqual([]);
       expect(installedChecks).toBe(2);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+  it.effect("restores before propagating a defect during installed verification", () =>
+    Effect.gen(function* () {
+      const installed = installation();
+      const before = snapshotDirectory(installed.directory);
+      const defect = new Error("Installed verification failed unexpectedly");
+      const upgrade = yield* makeUpgradeTrial({
+        method: installed.method,
+        beforeReply: ({ executable }) =>
+          executable === installed.executable ? Effect.die(defect) : Effect.void,
+      });
+      const exit = yield* Effect.exit(upgrade.run());
+      expect(Exit.hasDies(exit)).toBe(true);
+      if (Exit.isFailure(exit)) expect(Cause.squash(exit.cause)).toBe(defect);
+      expect(snapshotDirectory(installed.directory)).toEqual(before);
+      expect(upgrade.installMetaWrites).toEqual([]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
   // The restore runs from the replacement's own finalizer, so a termination

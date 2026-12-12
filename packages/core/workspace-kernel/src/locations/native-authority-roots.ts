@@ -6,7 +6,6 @@ import {
 } from "./native-inode.js";
 import { hasForeignWorkspaceMarker } from "./workspace-markers.js";
 import * as Effect from "effect/Effect";
-import * as Duration from "effect/Duration";
 import * as Context from "effect/Context";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -85,36 +84,6 @@ export const admittedContentAddress = (
       );
     if (!(yield* unchanged(proof.root, "Directory"))) return undefined;
     return (yield* unchanged(proof.file, "File")) ? proof.file : undefined;
-  });
-
-export interface ConcurrentNativeEntryReader {
-  (target: string): ReturnType<typeof resolveObservedNativeEntry>;
-}
-
-/** Bounded fan-out of preliminary native inspections. Each overlapping call may join
- * the same physical read. After completion, the next caller opens the path afresh. */
-export const concurrentNativeEntryReads = (
-  targets: readonly string[],
-): Effect.Effect<ConcurrentNativeEntryReader, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const canonical = yield* CanonicalNativePath;
-    const binding = { [rootPorts]: { fs, path, canonical } };
-    const entries = new Map<string, ReturnType<typeof resolveObservedNativeEntry>>();
-    for (const target of new Set(targets)) {
-      entries.set(
-        target,
-        yield* Effect.cachedWithTTL(resolveObservedNativeEntry(target), Duration.zero),
-      );
-    }
-    return (target: string) =>
-      Effect.gen(function* () {
-        const pending = entries.get(target);
-        return yield* pending && (yield* matchesRootPort(binding))
-          ? pending
-          : resolveObservedNativeEntry(target);
-      });
   });
 
 /** Only roots captured from the selected scope's explicit native inputs grant authority. */
@@ -305,12 +274,10 @@ export const assertNativeMutationWithinRoots = (
   mutation: "entry" | "content" | "children" = "entry",
   ownerRoot: string,
   witnesses?: ReadonlyArray<NativeAuthorityRootWitness>,
-  observedRoots?:
-    | ReadonlyArray<{
-        readonly nativeRoot: string;
-        readonly address: Option.Option<NativeEntryAddress>;
-      }>
-    | ConcurrentNativeEntryReader,
+  observedRoots?: ReadonlyArray<{
+    readonly nativeRoot: string;
+    readonly address: Option.Option<NativeEntryAddress>;
+  }>,
   observeDirectory?: (directory: string, referent: NativeReferentObservation) => void,
 ): Effect.Effect<
   NativeRootPortBinding & {
@@ -344,11 +311,15 @@ export const assertNativeMutationWithinRoots = (
 > =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
+    const observed =
+      witnesses === undefined &&
+      observedRoots?.length === roots.length &&
+      observedRoots.every((observedRoot, index) => observedRoot.nativeRoot === roots[index])
+        ? observedRoots
+        : undefined;
     const { observedTarget, observations } = yield* resolveNativeTargetAndRoots(
       target,
-      typeof observedRoots === "function" || observedRoots === undefined || witnesses !== undefined
-        ? roots
-        : [],
+      observed === undefined ? roots : [],
     );
     const { address } = observedTarget;
     const boundary = mutation === "entry" ? address.entryPath : address.referentPath;
@@ -360,18 +331,6 @@ export const assertNativeMutationWithinRoots = (
       readonly address: NativeEntryAddress;
       readonly identity: NativeReferentObservation | undefined;
     }> = [];
-    const observed =
-      witnesses === undefined &&
-      observedRoots !== undefined &&
-      typeof observedRoots !== "function" &&
-      observedRoots.length === roots.length &&
-      observedRoots.every((observedRoot, index) => observedRoot.nativeRoot === roots[index])
-        ? observedRoots
-        : undefined;
-    const readRoot =
-      witnesses === undefined && typeof observedRoots === "function"
-        ? observedRoots
-        : resolveObservedNativeEntry;
     const rootResolutions: Array<{
       readonly nativeRoot: string;
       readonly address: Option.Option<NativeEntryAddress>;
@@ -386,7 +345,7 @@ export const assertNativeMutationWithinRoots = (
             ? Option.some(observedTarget)
             : acquired
               ? Option.some(acquired)
-              : yield* readRoot(nativeRoot).pipe(Effect.option);
+              : yield* resolveObservedNativeEntry(nativeRoot).pipe(Effect.option);
       const rootAddress =
         prior?.address ?? Option.map(root, (value) => Object.freeze({ ...value.address }));
       rootResolutions.push(Object.freeze({ nativeRoot, address: rootAddress }));

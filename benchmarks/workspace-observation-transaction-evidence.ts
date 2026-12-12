@@ -972,7 +972,7 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
       ),
       checks(
         kind("skills/materialization.test.ts"),
-        "Skill destinations inspect the same active authority root once and reopen a replaced root before the next placement",
+        "Skill placement reopens the authority root and canonical source between inspections",
         ...all,
       ),
       checks(
@@ -1692,8 +1692,8 @@ export const transactionPaths: ReadonlyArray<DirectPath> = [
         ),
       ),
       checks(
-        "packages/core/extension-kinds/src/skills/materialization.test.ts",
-        "concurrent Skill destinations share only an active native source inspection",
+        kind("skills/materialization.test.ts"),
+        "Skill placement reopens the authority root and canonical source between inspections",
         ...all,
       ),
       ...["redirected", "dangling"].map((mode) =>

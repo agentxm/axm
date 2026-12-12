@@ -6,6 +6,7 @@ import * as TestClock from "effect/testing/TestClock";
 import type { DesiredStateGraph } from "../workspace-state/index.js";
 import {
   applyProjectionPlans,
+  applyProjectionPlansWithResults,
   combineObservedProjectionPlans,
   observeObservedPlans,
   planAggregateProjection,
@@ -68,11 +69,8 @@ describe("shared projection planning", () => {
     });
   });
 
-  it.effect("serializes writes to one target file while allowing independent targets", () => {
-    const activeByTarget = new Map<string, number>();
-    const maxByTarget = new Map<string, number>();
-    let activeOverall = 0;
-    let maxOverall = 0;
+  it.effect("preserves shared receipt updates in plan order across distinct targets", () => {
+    let receipts: ReadonlyArray<string> = [];
     const plan = (targetFile: string, contributor: string) =>
       planSingletonProjection({
         unitId: "mcp-server:native-config-entry",
@@ -81,19 +79,10 @@ describe("shared projection planning", () => {
         adapter: {
           apply: () =>
             Effect.gen(function* () {
-              const active = (activeByTarget.get(targetFile) ?? 0) + 1;
-              activeByTarget.set(targetFile, active);
-              maxByTarget.set(targetFile, Math.max(maxByTarget.get(targetFile) ?? 0, active));
-              activeOverall += 1;
-              maxOverall = Math.max(maxOverall, activeOverall);
-              yield* Effect.sleep("10 millis").pipe(
-                Effect.ensuring(
-                  Effect.sync(() => {
-                    activeByTarget.set(targetFile, (activeByTarget.get(targetFile) ?? 0) - 1);
-                    activeOverall -= 1;
-                  }),
-                ),
-              );
+              const before = receipts;
+              yield* Effect.sleep("10 millis");
+              receipts = [...before, contributor];
+              return contributor;
             }),
           observe: () =>
             Effect.succeed({
@@ -108,16 +97,14 @@ describe("shared projection planning", () => {
       });
 
     return Effect.gen(function* () {
-      const applying = yield* applyProjectionPlans([
+      const applying = yield* applyProjectionPlansWithResults([
         plan("shared.json", "a"),
-        plan("shared.json", "b"),
-        plan("other.json", "c"),
+        plan("other.json", "b"),
+        plan("shared.json", "c"),
       ]).pipe(Effect.forkChild);
       yield* TestClock.adjust("1 second");
-      yield* Fiber.join(applying);
-      expect(maxByTarget.get("shared.json")).toBe(1);
-      expect(maxOverall).toBeGreaterThan(1);
-      expect(activeOverall).toBe(0);
+      expect(yield* Fiber.join(applying)).toEqual(["a", "b", "c"]);
+      expect(receipts).toEqual(["a", "b", "c"]);
     });
   });
 });

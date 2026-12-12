@@ -4,8 +4,8 @@
  * A render input is branded with a module-private symbol. Callers can define
  * adapters that consume the input, but only this module can construct one.
  * Aggregate construction first proves the unit's contributor set complete.
- * Plan application serializes units that share a target file while retaining
- * concurrency across independent targets.
+ * Plans can inspect independent inputs concurrently. Writes run in plan order
+ * because distinct targets can publish to the same container receipt store.
  *
  * @experimental This API is unstable and may change without notice.
  */
@@ -31,9 +31,8 @@ const ProjectionPlanTypeId: unique symbol = Symbol.for(
   "@agentxm/workspace-kernel/projection/planning/ProjectionPlan",
 );
 
-// Projection observation and application use the same local filesystem as the
-// workspace scanners. Their measured allowance is sixteen concurrent reads.
-const PROJECTION_IO_CONCURRENCY = 16;
+// Observation uses the same measured read allowance as workspace scanning.
+const PROJECTION_READ_CONCURRENCY = 16;
 
 /** The whole-graph decision a Pack transition makes before it is exposed. */
 export type DesiredStateGraphPlanningDecision =
@@ -211,7 +210,7 @@ export const observeProjectionPlans = <E, R>(
   plans: ReadonlyArray<ProjectionPlan<void, E, R>>,
 ): Effect.Effect<ReadonlyArray<ProjectionUnitObservation>, E, R> =>
   Effect.forEach(plans, (plan) => plan[ProjectionPlanTypeId].observe, {
-    concurrency: PROJECTION_IO_CONCURRENCY,
+    concurrency: PROJECTION_READ_CONCURRENCY,
   });
 
 /**
@@ -305,49 +304,15 @@ export const combineObservedProjectionPlans = <E, R>(
   }),
 });
 
-/**
- * Apply plans concurrently across target files and sequentially within each
- * target. This is the only function that can reach a plan's write effect.
- */
+/** Publish in order even when different target files share a receipt store. */
 export const applyProjectionPlans = <E, R>(
   plans: ReadonlyArray<ProjectionPlan<void, E, R>>,
 ): Effect.Effect<void, E, R> => applyProjectionPlansWithResults(plans).pipe(Effect.asVoid);
 
-/** Apply same-result plans with target serialization and preserve input order. */
 export const applyProjectionPlansWithResults = <ApplyResult, E, R>(
   plans: ReadonlyArray<ProjectionPlan<ApplyResult, E, R>>,
-): Effect.Effect<ReadonlyArray<ApplyResult>, E, R> => {
-  const byTarget = new Map<
-    string,
-    Array<{ readonly index: number; readonly plan: ProjectionPlan<ApplyResult, E, R> }>
-  >();
-  for (const [index, plan] of plans.entries()) {
-    const existing = byTarget.get(plan.targetFile);
-    const indexed = { index, plan };
-    if (existing === undefined) byTarget.set(plan.targetFile, [indexed]);
-    else existing.push(indexed);
-  }
-  return Effect.forEach(
-    byTarget.values(),
-    (targetPlans) =>
-      Effect.forEach(
-        targetPlans,
-        ({ index, plan }) =>
-          plan[ProjectionPlanTypeId].apply.pipe(Effect.map((result) => ({ index, result }))),
-        {
-          concurrency: 1,
-        },
-      ),
-    { concurrency: PROJECTION_IO_CONCURRENCY },
-  ).pipe(
-    Effect.map((groups) =>
-      groups
-        .flat()
-        .sort((left, right) => left.index - right.index)
-        .map(({ result }) => result),
-    ),
-  );
-};
+): Effect.Effect<ReadonlyArray<ApplyResult>, E, R> =>
+  Effect.forEach(plans, (plan) => plan[ProjectionPlanTypeId].apply);
 
 /** Build and apply the plans exposed by a projection-planning participant. */
 export const applyPlannedProjections = <E, R>(participant: {

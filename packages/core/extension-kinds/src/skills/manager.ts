@@ -61,7 +61,6 @@ import {
 import type { ConfigurableAgentId } from "@agentxm/extension-model/unstable/agent-capabilities/identity";
 import {
   ensureSkillAgentArtifact,
-  skillPlacementSource,
   materializeSkillCanonical,
   materializeSkillCanonicalReadingSkillMd,
   removeSkillAgentArtifact,
@@ -190,11 +189,6 @@ export const SkillManagerLive = Layer.effect(
         ),
       );
 
-      const placementSource = yield* skillPlacementSource(
-        skillSrcPath,
-        locations.length,
-        nativeRoots,
-      );
       const changes = yield* applyProjectionPlansWithResults(
         locations.map((location) => {
           const targetFile = path.join(location.targetDir, sanitized);
@@ -218,7 +212,7 @@ export const SkillManagerLive = Layer.effect(
                   nativeInsertionEligible:
                     nativeInsertionEligible === true ||
                     nativeInsertionEligiblePaths?.has(location.targetDir) === true,
-                  ...placementSource,
+                  canonicalSkillSrcPath: skillSrcPath,
                   requiresPackageContext:
                     "distribution" in ref &&
                     ref.distribution !== undefined &&

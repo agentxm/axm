@@ -126,8 +126,6 @@ export {
 export {
   nativeAuthorityRoots,
   admittedContentAddress,
-  concurrentNativeEntryReads,
-  type ConcurrentNativeEntryReader,
   prepareNativeAuthorityRoots,
   assertNativeMutationWithinRoots,
   matchesRootPort,

@@ -40,11 +40,7 @@ import {
   groupInstallTargetsByDirectory,
   type InstallableSkillTarget,
 } from "@agentxm/workspace-kernel/materialization";
-import {
-  ensureSkillAgentArtifact,
-  inspectSkillAgentArtifact,
-  skillPlacementSource,
-} from "../../materialization.js";
+import { ensureSkillAgentArtifact, inspectSkillAgentArtifact } from "../../materialization.js";
 import {
   assessOfficialAxmSkill,
   selectOfficialAxmSkill,
@@ -292,25 +288,17 @@ const materializeBundledAxmSkill = (
       { workspaceRoot: location.baseDir, scope: location.scope },
       location.nativeDirectoryInputs,
     );
-    const placementSource = yield* skillPlacementSource(
-      skillSrcPath,
-      distinctTargets.length,
-      nativeRoots,
-    );
-    yield* Effect.forEach(
-      distinctTargets,
-      ({ targetDir }) =>
-        ensureSkillAgentArtifact({
-          nativeRoots,
-          nativeInsertionEligible,
-          ...placementSource,
-          targetDir,
-          sanitizedName: BUNDLED_AXM_SKILL_NAME,
-          baseDir: location.baseDir,
-        }),
-      // eslint-disable-next-line axm-policy/no-unbounded-io -- distinct target directories come from the fixed agent catalog
-      { concurrency: "unbounded" },
-    );
+    // Distinct Skill directories share the workspace's container receipts.
+    for (const { targetDir } of distinctTargets) {
+      yield* ensureSkillAgentArtifact({
+        nativeRoots,
+        nativeInsertionEligible,
+        canonicalSkillSrcPath: skillSrcPath,
+        targetDir,
+        sanitizedName: BUNDLED_AXM_SKILL_NAME,
+        baseDir: location.baseDir,
+      });
+    }
 
     yield* settingsWriter.setEntry("skill", BUNDLED_AXM_SKILL_NAME, {
       source: "workspace",

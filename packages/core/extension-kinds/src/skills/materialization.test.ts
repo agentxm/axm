@@ -1,5 +1,4 @@
 import { groupInstallTargetsByDirectory } from "@agentxm/workspace-kernel/materialization";
-import { writeFileSync } from "node:fs";
 import { NativeWriteAuthorityLive } from "@agentxm/workspace-kernel/projection/live";
 import { WorkspaceFileWriteLocksLive } from "@agentxm/workspace-kernel/settlement/live";
 import {
@@ -43,7 +42,6 @@ import type { RegistrySkillRef } from "@agentxm/extension-model/unstable/extensi
 import {
   ensureSkillAgentArtifact,
   inspectSkillAgentArtifact,
-  skillPlacementSource,
   materializeSkillCanonical,
   removeSkillAgentArtifact,
   removeSkillAgentArtifactForSources,
@@ -252,123 +250,32 @@ describe("Skill native materialization", () => {
   );
 
   it.effect(
-    "Skill destinations inspect the same active authority root once and reopen a replaced root before the next placement",
+    "Skill placement reopens the authority root and canonical source between inspections",
     () =>
       Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const temp = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
-        const root = path.join(temp, "workspace"),
-          first = path.join(temp, "first"),
-          second = path.join(temp, "second");
-        yield* fs.makeDirectory(first);
-        yield* fs.makeDirectory(second);
+        const { fs, path, source, args } = yield* fixture;
+        const temp = yield* fs.realPath(args.baseDir);
+        const root = path.join(temp, "workspace");
+        const first = path.join(temp, "first");
+        const second = path.join(temp, "second");
+        for (const directory of [first, second])
+          yield* fs.makeDirectory(path.join(directory, "skills"), { recursive: true });
         yield* fs.symlink(first, root);
-        const source = path.join(temp, "skill");
-        yield* fs.makeDirectory(source);
-        const started = yield* Deferred.make<void>(),
-          release = yield* Deferred.make<void>();
-        let links = 0;
-        const observed = {
-          ...fs,
-          readLink: (file: string) =>
-            Effect.gen(function* () {
-              if (file === root) {
-                links++;
-                yield* Deferred.succeed(started, undefined);
-                yield* Deferred.await(release);
-              }
-              return yield* fs.readLink(file);
-            }),
-        };
-        yield* Effect.gen(function* () {
-          const { readNativeEntry } = yield* skillPlacementSource(source, 2, [root]);
-          if (readNativeEntry === undefined)
-            return expect.unreachable("Expected two Skill outputs");
-          const one = yield* readNativeEntry(root).pipe(
-            Effect.forkChild({ startImmediately: true }),
-          );
-          yield* Deferred.await(started);
-          const two = yield* readNativeEntry(root).pipe(
-            Effect.forkChild({ startImmediately: true }),
-          );
-          yield* Deferred.succeed(release, undefined);
-          for (const fiber of [one, two])
-            expect((yield* Fiber.join(fiber)).address.referentPath).toBe(first);
-          expect(links).toBe(1);
-          yield* fs.remove(root);
-          yield* fs.symlink(second, root);
-          expect((yield* readNativeEntry(root)).address.referentPath).toBe(second);
-          expect(links).toBe(2);
-          yield* fs.makeDirectory(path.join(second, "skills"));
-          const inspected = yield* inspectSkillAgentArtifact({
-            canonicalSkillSrcPath: source,
-            targetDir: path.join(root, "skills"),
-            sanitizedName: "review",
-            nativeRoots: [root],
-            baseDir: root,
-            readNativeEntry,
-            nativeInsertionEligible: true,
-          });
-          expect(inspected.address.entryPath).toBe(path.join(second, "skills/review"));
-          expect(links).toBe(3);
-        }).pipe(Effect.provideService(FileSystem.FileSystem, observed));
+        const inspect = inspectSkillAgentArtifact({
+          ...args,
+          baseDir: root,
+          nativeRoots: [root],
+          targetDir: path.join(root, "skills"),
+        });
+        expect((yield* inspect).address.entryPath).toBe(path.join(first, "skills/review"));
+        yield* fs.remove(root);
+        yield* fs.symlink(second, root);
+        expect((yield* inspect).address.entryPath).toBe(path.join(second, "skills/review"));
+        const replacement = path.join(temp, "replacement");
+        yield* fs.rename(source, replacement);
+        yield* fs.symlink(replacement, source);
+        expect((yield* inspect).source).toBe(replacement);
       }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
-  );
-
-  it.effect("concurrent Skill destinations share only an active native source inspection", () =>
-    Effect.gen(function* () {
-      const { fs, source } = yield* fixture;
-      const canonical = yield* fs.realPath(source);
-      const started = yield* Deferred.make<void>();
-      const release = yield* Deferred.make<void>();
-      let sourceCalls = 0;
-      let foreignCalls = 0;
-      const selected = {
-        ...fs,
-        realPath: (entry: string) =>
-          Effect.gen(function* () {
-            if (entry === canonical) {
-              sourceCalls++;
-              yield* Deferred.succeed(started, undefined);
-              yield* Deferred.await(release);
-            }
-            return yield* fs.realPath(entry);
-          }),
-      };
-      const foreign = {
-        ...fs,
-        realPath: (entry: string) =>
-          Effect.suspend(() => {
-            if (entry === canonical) foreignCalls++;
-            return fs.realPath(entry);
-          }),
-      };
-      yield* Effect.gen(function* () {
-        expect((yield* skillPlacementSource(canonical, 1, [])).readNativeEntry).toBeUndefined();
-        const readEntry = (yield* skillPlacementSource(canonical, 2, [])).readNativeEntry;
-        if (readEntry === undefined)
-          return yield* Effect.die("Expected two selected Skill outputs");
-        const read = Effect.map(readEntry(canonical), (found) => found.address);
-        const first = yield* read.pipe(Effect.forkChild({ startImmediately: true }));
-        yield* Deferred.await(started);
-        const second = yield* read.pipe(Effect.forkChild({ startImmediately: true }));
-        const independent = yield* read.pipe(Effect.provideService(FileSystem.FileSystem, foreign));
-        expect(independent.referentPath).toBe(canonical);
-        expect(foreignCalls).toBe(1);
-        yield* Deferred.succeed(release, undefined);
-        expect((yield* Fiber.join(first)).referentPath).toBe(canonical);
-        expect((yield* Fiber.join(second)).referentPath).toBe(canonical);
-        expect(sourceCalls).toBe(1);
-        yield* fs.rename(canonical, canonical + "-replacement");
-        yield* fs.symlink(canonical + "-replacement", canonical);
-        expect((yield* read).referentPath).toBe(canonical + "-replacement");
-        expect(sourceCalls).toBe(2);
-      }).pipe(
-        Effect.provideService(FileSystem.FileSystem, selected),
-        Effect.ensuring(Deferred.succeed(release, undefined)),
-      );
-    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 
   it.effect.each(["redirected", "dangling"] as const)(
@@ -454,24 +361,17 @@ describe("Skill native materialization", () => {
         const markerDir =
           markerLocation === "ancestor" ? path.dirname(args.targetDir) : args.targetDir;
         const marker = path.join(markerDir, "axm.json");
-        const { readNativeEntry } = yield* skillPlacementSource(source, 2, args.nativeRoots);
-        if (!readNativeEntry) return yield* Effect.die("Expected native source reader");
-        let replacements = 0;
         const result = yield* ensureSkillAgentArtifact({
           ...args,
           ...(occupied && { previousCanonicalSkillSrcPaths: [previous] }),
-          readNativeEntry: (file) =>
-            readNativeEntry(file).pipe(
-              Effect.tap(() =>
-                Effect.sync(() => {
-                  if (file === source && replacements === 0) {
-                    writeFileSync(marker, "{}");
-                    replacements++;
-                  }
-                }),
-              ),
-            ),
         }).pipe(
+          Effect.provideService(FileSystem.FileSystem, {
+            ...fs,
+            realPath: (file) =>
+              file === source
+                ? fs.realPath(file).pipe(Effect.tap(() => fs.writeFileString(marker, "{}")))
+                : fs.realPath(file),
+          }),
           Effect.provide(
             NativeWriteAuthorityLive.pipe(
               Layer.provide(
@@ -484,7 +384,6 @@ describe("Skill native materialization", () => {
           ),
           Effect.result,
         );
-        expect(replacements).toBe(1);
         expect(result).toMatchObject({
           _tag: "Failure",
           failure: {

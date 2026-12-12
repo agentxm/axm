@@ -17,8 +17,6 @@ import * as Result from "effect/Result";
 import { PlatformError } from "effect/PlatformError";
 import {
   assertNativeMutationWithinRoots,
-  concurrentNativeEntryReads,
-  type ConcurrentNativeEntryReader,
   assertResolvedNoPhysicalOverlap,
   resolveNativeEntry,
   resolveObservedNativeEntry,
@@ -299,30 +297,8 @@ const unsupportedSymlink = (cause: unknown): boolean => {
   );
 };
 
-/** Join a still-running read for projections of the same Skill. A completed
- * resolution and a different native port both require their own inspection. */
-export const skillPlacementSource = (
-  canonicalSkillSrcPath: string,
-  targetCount: number,
-  nativeRoots: readonly string[],
-): Effect.Effect<
-  Pick<SkillAgentArtifactArgs, "canonicalSkillSrcPath" | "readNativeEntry">,
-  never,
-  FileSystem.FileSystem | Path.Path
-> =>
-  Effect.gen(function* () {
-    if (targetCount < 2) return { canonicalSkillSrcPath };
-    const readNativeEntry = yield* concurrentNativeEntryReads([
-      canonicalSkillSrcPath,
-      ...nativeRoots,
-    ]);
-    return { canonicalSkillSrcPath, readNativeEntry };
-  });
-
 interface SkillAgentArtifactArgs {
   readonly canonicalSkillSrcPath: string;
-  /** Concurrent projections of this source may join its currently running inspection. */
-  readonly readNativeEntry?: ConcurrentNativeEntryReader | undefined;
   readonly requiresPackageContext?: boolean;
   readonly previousCanonicalSkillSrcPaths?: ReadonlyArray<string>;
   readonly targetDir: string;
@@ -357,7 +333,7 @@ export const inspectSkillAgentArtifact = (
       "entry",
       args.baseDir,
       undefined,
-      observed?.rootResolutions ?? args.readNativeEntry,
+      observed?.rootResolutions,
     );
     const { address, rootResolutions } = selected;
     const immediatePath =
@@ -365,11 +341,9 @@ export const inspectSkillAgentArtifact = (
         ? path.resolve(path.dirname(address.entryPath), address.linkTarget)
         : undefined;
     const canonical = path.resolve(args.canonicalSkillSrcPath);
-    const readSource = (
-      args.readNativeEntry
-        ? Effect.map(args.readNativeEntry(canonical), (found) => found.address)
-        : resolveNativeEntry(canonical)
-    ).pipe(Effect.withSpan("axm.skill.inspect-proposed-source"));
+    const readSource = resolveNativeEntry(canonical).pipe(
+      Effect.withSpan("axm.skill.inspect-proposed-source"),
+    );
     const immediate =
       immediatePath === undefined
         ? undefined

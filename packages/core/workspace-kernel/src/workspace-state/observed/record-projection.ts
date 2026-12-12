@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type { InstallableExtensionType } from "@agentxm/extension-model/unstable/extensions/installable-types";
 import type { InstallRootInventory } from "../workspace/install-root.js";
+import type { RecordsRead } from "../workspace/read-contracts.js";
 import type { WorkspaceLayout } from "../workspace/layout.js";
 import type { LockfileReadError } from "../desired/lockfile/errors.js";
 import type { SettingsReadError } from "../desired/settings/errors.js";
@@ -134,12 +135,12 @@ export const projectWorkspaceRecords = (
   deps: {
     readonly bindings: ReadonlyArray<PackMemberBinding>;
     readonly expectedPaths?: ReadonlyMap<string, string>;
-    readonly installRoot: InstallRootInventory;
+    readonly installRoot: RecordsRead<InstallRootInventory>;
     readonly configuredAgents: ReadonlyArray<string>;
     readonly relative: (absolute: string) => string;
     readonly isWithin: (root: string, target: string) => boolean;
   },
-): Effect.Effect<ReadonlyArray<WorkspaceRecordRow>, SettingsReadError | LockfileReadError> =>
+): RecordsRead<ReadonlyArray<WorkspaceRecordRow>> =>
   Effect.gen(function* () {
     const subject = subjectCells(scoped, type);
     const direct = yield* subject.installed;
@@ -172,7 +173,7 @@ export const projectWorkspaceRecords = (
         scoped.layout,
         row.key,
         row.actual,
-        deps.installRoot,
+        yield* deps.installRoot,
         deps.isWithin,
       );
       if (Option.isNone(lifecycle)) continue;

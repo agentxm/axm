@@ -1,11 +1,14 @@
 /** Inventory and lifecycle rows for the selected workspace scope. */
 import { makeWorkspaceObservation } from "../../operations/index.js";
 import { canonicalSubjectIsInstalled } from "./observed-installed.js";
-import type { WorkspaceRecordsService } from "./read-contracts.js";
+import type {
+  DesiredStateEvaluation,
+  RecordsRead,
+  WorkspaceRecordsService,
+} from "./read-contracts.js";
 export type { WorkspaceRecordsService } from "./read-contracts.js";
 import * as ServiceMap from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -19,20 +22,15 @@ import { freezeWorkspaceValue } from "../desired/freeze-value.js";
 import { createDefaultSettings } from "../desired/settings/settings.js";
 import type { WorkspaceStateReadFailure } from "./contracts.js";
 import { packMemberBindings } from "./desired-pack-members.js";
-import type { DesiredStateEvaluation } from "./read-contracts.js";
 import { DesiredStateReader, type DesiredStateReaderService } from "./desired-state-reader.js";
-import { observeInstallRoot, type InstallRootInventory } from "./install-root.js";
+import { observeInstallRoot } from "./install-root.js";
 import type { WorkspaceReadModel } from "../observed/service.js";
 import { canonicalPathForAcceptedExtension } from "./canonical-observation.js";
 import { acceptedRowKey } from "./accepted-reachability.js";
 import { lockEntries, settingsEntries } from "./entry-accessors.js";
 import type { Warning } from "../observed/diagnostics.js";
 import { WorkspaceLocation, type WorkspaceLocationService } from "./location.js";
-import { LockfileReader, type LockfileReaderService } from "./lockfile-reader.js";
-import {
-  countExtensionInventory,
-  projectExtensionInventory,
-} from "../observed/extensions/inventory.js";
+import { projectExtensionInventory } from "../observed/extensions/inventory.js";
 import { projectWorkspaceRecords } from "../observed/record-projection.js";
 import type { WorkspaceRecordRow } from "../observed/records.js";
 import { inspectExtensionInventory } from "./inventory-inspection.js";
@@ -42,8 +40,6 @@ import {
 } from "./configured-agent-outcomes-provider.js";
 import { readModelFor } from "./state-cells.js";
 
-type Read<A> = Effect.Effect<A, WorkspaceStateReadFailure, FileSystem.FileSystem | Path.Path>;
-
 export class WorkspaceRecords extends ServiceMap.Service<
   WorkspaceRecords,
   WorkspaceRecordsService
@@ -52,10 +48,8 @@ export class WorkspaceRecords extends ServiceMap.Service<
 export const makeWorkspaceRecords = (
   location: WorkspaceLocationService,
   desiredState: DesiredStateReaderService,
-  locks: Pick<LockfileReaderService, "lockfile">,
   view?: {
-    readonly model: Read<WorkspaceReadModel>;
-    readonly installRoot: Read<InstallRootInventory>;
+    readonly model: RecordsRead<WorkspaceReadModel>;
     readonly readers: WorkspaceReadViewReaders;
   },
 ): WorkspaceRecordsService => {
@@ -75,7 +69,7 @@ export const makeWorkspaceRecords = (
       const accepted =
         view === undefined
           ? freezeWorkspaceValue(evaluation.inputs.acceptedResolutions)
-          : yield* locks.lockfile;
+          : yield* view.readers.locks.lockfile;
       const expectedPaths = new Map<string, string>();
       for (const node of graph.nodes) {
         const key = acceptedRowKey(node);
@@ -85,13 +79,14 @@ export const makeWorkspaceRecords = (
         const expected = canonicalPathForAcceptedExtension(path, layout, node, entry);
         if (expected !== undefined) expectedPaths.set(`${node.type}:${node.name}`, expected);
       }
-      const installRoot = yield* (
-        view?.installRoot ??
+      // Only an unexplained occurrence or an unconfigured lookup needs package
+      // ownership. Share one walk of this selection across those consumers.
+      const installRoot = yield* Effect.cached(
         observeInstallRoot({
           layout,
           graph,
           locks: { lockfile: Effect.succeed(accepted) },
-        })
+        }),
       );
       const model = yield* unconfigured === undefined
         ? (view?.model ?? readModelFor(location, location.scope))
@@ -99,7 +94,7 @@ export const makeWorkspaceRecords = (
             name: unconfigured,
             // A terminal "src" can denote the content folder of the parent package.
             excludedPackages: new Set(
-              installRoot.packages
+              (yield* installRoot).packages
                 .filter((entry) => entry.reached && path.basename(entry.path) !== "src")
                 .map((entry) => entry.path),
             ),
@@ -116,7 +111,7 @@ export const makeWorkspaceRecords = (
   >();
   const observeRows = makeWorkspaceObservation<
     ReadonlyArray<WorkspaceRecordRow>,
-    SettingsReadError | LockfileReadError,
+    WorkspaceStateReadFailure,
     string
   >();
   const withScoped = <A>(
@@ -125,10 +120,10 @@ export const makeWorkspaceRecords = (
       readonly diagnostics: Effect.Effect<ReadonlyArray<Warning>>;
       readonly project: (
         type: InstallableExtensionType,
-      ) => Effect.Effect<ReadonlyArray<WorkspaceRecordRow>, SettingsReadError | LockfileReadError>;
-    }) => Effect.Effect<A, SettingsReadError | LockfileReadError>,
+      ) => RecordsRead<ReadonlyArray<WorkspaceRecordRow>>;
+    }) => RecordsRead<A>,
     selected?: Selection,
-  ): Read<A> =>
+  ): RecordsRead<A> =>
     Effect.gen(function* () {
       const { path, graph, expectedPaths, installRoot, model, configuredAgents } = yield* view ===
       undefined
@@ -233,19 +228,14 @@ export const makeWorkspaceRecords = (
             options.types === undefined || options.types.length === 0
               ? installableExtensionTypes
               : [...new Set(options.types)];
-          const inventories = yield* Effect.forEach(types, (type) =>
-            project(type).pipe(Effect.map((rows) => inventoryFor(rows))),
+          const items = (yield* Effect.forEach(types, project)).flat().sort((left, right) =>
+            left.type === right.type
+              ? left.name.localeCompare(right.name)
+              : left.type.localeCompare(right.type),
           );
-          const items = inventories
-            .flatMap((inventory) => inventory.items)
-            .sort((left, right) =>
-              left.type === right.type
-                ? left.name.localeCompare(right.name)
-                : left.type.localeCompare(right.type),
-            );
           const warnings = yield* diagnostics;
           return {
-            ...countExtensionInventory(items),
+            ...inventoryFor(items),
             ...(warnings.length === 0 ? {} : { observationDiagnostics: warnings }),
           };
         }),
@@ -256,14 +246,10 @@ export const makeWorkspaceRecords = (
 export const WorkspaceRecordsLive: Layer.Layer<
   WorkspaceRecords,
   never,
-  WorkspaceLocation | DesiredStateReader | LockfileReader
+  WorkspaceLocation | DesiredStateReader
 > = Layer.effect(
   WorkspaceRecords,
   Effect.gen(function* () {
-    return makeWorkspaceRecords(
-      yield* WorkspaceLocation,
-      yield* DesiredStateReader,
-      yield* LockfileReader,
-    );
+    return makeWorkspaceRecords(yield* WorkspaceLocation, yield* DesiredStateReader);
   }),
 );

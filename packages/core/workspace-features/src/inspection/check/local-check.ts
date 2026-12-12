@@ -58,10 +58,7 @@ export const captureLocalCheck = <LE, LR, CE, CR>(
       const projectionFacts =
         declaredScope.subjects.length === 0
           ? []
-          : yield* WorkspaceInvariantFacts.projectionFactsForGraph(
-              graph,
-              declaredScope.subjects,
-            );
+          : yield* WorkspaceInvariantFacts.projectionFactsForGraph(graph, declaredScope.subjects);
       const scope = expandCheckScope({
         selected,
         graph,

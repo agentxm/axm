@@ -28,7 +28,10 @@ import {
   prepareExecutionCandidate,
   resolveExecutionCandidate,
 } from "@agentxm/workspace-kernel/planning";
-import { prepareCompositeInstallExtensions, withInstallReleaseAge } from "./install/install-extensions.js";
+import {
+  prepareCompositeInstallExtensions,
+  withInstallReleaseAge,
+} from "./install/install-extensions.js";
 import {
   prepareCompositeUninstallExtensions,
   type PrepareUninstallRequirements,

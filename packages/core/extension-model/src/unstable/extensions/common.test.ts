@@ -24,7 +24,12 @@ import {
 } from "./installable-types.js";
 import { FqnInvalidError, parseFqnOrThrow } from "./fqn.js";
 import { normalizeSlug } from "./handle.js";
-import { formatFqn, handleFromSlug, parseLicenseExpression, splitExtensionReference } from "./index.js";
+import {
+  formatFqn,
+  handleFromSlug,
+  parseLicenseExpression,
+  splitExtensionReference,
+} from "./index.js";
 
 describe("manifest fields", () => {
   it("accepts a compound SPDX expression or the private license marker and reports malformed input", () => {

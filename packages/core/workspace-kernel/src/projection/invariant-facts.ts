@@ -320,10 +320,7 @@ export const WorkspaceInvariantFactsLive = Layer.effect(
     const nativeEntryRemoval = yield* NativeEntryRemoval;
     // Participants keep their requirements explicit; the layer that evaluates
     // the facts is the boundary that composes them.
-    const evaluate = (
-      observedGraph?: DesiredStateGraph,
-      subjects?: ProjectionSubjects,
-    ) =>
+    const evaluate = (observedGraph?: DesiredStateGraph, subjects?: ProjectionSubjects) =>
       Effect.gen(function* () {
         const phase = yield* workspaceReadPhaseFor(location);
         const readers = phase?.readers ?? { desired: desiredState, settings, locks: lockfile };

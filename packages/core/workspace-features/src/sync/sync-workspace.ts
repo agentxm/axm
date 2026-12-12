@@ -289,9 +289,7 @@ const planWorkspaceMaterialization = (args: {
         });
       if (args.newlyConfiguredAgentIds === undefined || args.newlyConfiguredAgentIds.length === 0)
         return materialization;
-      const projectionFacts = yield* WorkspaceInvariantFacts.projectionFactsForGraph(
-        graph,
-      );
+      const projectionFacts = yield* WorkspaceInvariantFacts.projectionFactsForGraph(graph);
       const instructions = yield* collectInstructionStep({
         proposedRefs: materialization.steps.flatMap((step) => step.exposureRefs ?? []),
         ...(args.configuredAgents === undefined ? {} : { configuredAgents: args.configuredAgents }),
@@ -333,10 +331,7 @@ const collectSupplementalSyncSteps = (args: {
 }) =>
   Effect.gen(function* () {
     const { graph, planningGraph, selection, subjects, collected, conversion } = args;
-    const projectionFacts = yield* WorkspaceInvariantFacts.projectionFactsForGraph(
-      graph,
-      subjects,
-    );
+    const projectionFacts = yield* WorkspaceInvariantFacts.projectionFactsForGraph(graph, subjects);
     const hookProjectionFacts = projectionFacts.filter(({ subject }) =>
       subject.unitId.startsWith("hook:"),
     );

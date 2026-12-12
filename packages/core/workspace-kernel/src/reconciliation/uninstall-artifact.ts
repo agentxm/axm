@@ -274,9 +274,7 @@ export const prepareUninstallArtifact = <E = never, R = never>(
             : { path: relative, change: "removed", agentIds: output.claimantAgentIds },
         );
     }
-    const facts = yield* (
-      options?.projectionFacts ?? WorkspaceInvariantFacts.projectionFacts
-    );
+    const facts = yield* options?.projectionFacts ?? WorkspaceInvariantFacts.projectionFacts;
     const affected = before?.enabled !== after?.enabled;
     const projections = affected
       ? facts.filter(

@@ -137,7 +137,9 @@ it.effect(
             expect(Object.isFrozen(first)).toBe(true);
             expect(reads).toEqual(["first"]);
 
-            yield* WorkspaceInvariantFacts.projectionFactsForGraph({ ...graph }, [{ type: "rule", name: "a" }]);
+            yield* WorkspaceInvariantFacts.projectionFactsForGraph({ ...graph }, [
+              { type: "rule", name: "a" },
+            ]);
             yield* WorkspaceInvariantFacts.projectionFactsForGraph(graph);
             expect(reads).toHaveLength(3);
 

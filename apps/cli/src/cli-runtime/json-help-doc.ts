@@ -1,8 +1,5 @@
 import { CommandCapabilitiesAnnotation } from "../root/shared/command-capabilities.js";
-import {
-  OutputContractSummarySchema,
-  outputContractSummary,
-} from "../output-discovery.js";
+import { OutputContractSummarySchema, outputContractSummary } from "../output-discovery.js";
 import type { ParameterRecord } from "../cli-parameters.js";
 import * as ServiceMap from "effect/Context";
 import {

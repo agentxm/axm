@@ -1,11 +1,17 @@
 import { describe, expect, it } from "@effect/vitest";
 import { exactVersion, extensionName, handle } from "../test-helpers.js";
 import { expectTypeOf } from "vitest";
+import * as Schema from "effect/Schema";
 import { manifestSchemaForType, validateDeclaredManifestAlignment } from "../index.js";
 
 it("selects a manifest schema without losing the requested kind", () => {
   const schema = manifestSchemaForType("skill");
-  expectTypeOf<typeof schema.Type.type>().toEqualTypeOf<"skill">();
+  const decode = Schema.decodeUnknownSync(schema);
+  const input = { owner: "@acme", name: "review", version: "1.0.0" };
+  const manifest = decode({ ...input, type: "skill" });
+  expect(manifest.type).toBe("skill");
+  expectTypeOf(manifest.type).toEqualTypeOf<"skill">();
+  expect(() => decode({ ...input, type: "pack" })).toThrow();
   expectTypeOf<"other">().not.toExtend<Parameters<typeof manifestSchemaForType>[0]>();
 });
 

@@ -59,6 +59,8 @@ describe("Broad source discovery and explicit roots", () => {
           Effect.sync(() => visit(target)).pipe(
             Effect.andThen(fileSystem.readDirectory(target, options)),
           ),
+        lstat: (target) =>
+          Effect.sync(() => visit(target)).pipe(Effect.andThen(fileSystem.lstat(target))),
         stat: (target) =>
           Effect.sync(() => visit(target)).pipe(Effect.andThen(fileSystem.stat(target))),
         readLink: (target) =>

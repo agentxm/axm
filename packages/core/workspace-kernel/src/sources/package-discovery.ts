@@ -575,9 +575,7 @@ export const discoverExtensionPackages = (
             const observed = measuredEntry(child);
             if (Option.isSome(observed))
               return observed.value.link || observed.value.type !== "Directory" ? [] : [child];
-            const link = yield* fs.readLink(child).pipe(Effect.option);
-            if (Option.isSome(link)) return [];
-            const info = yield* fs.stat(child).pipe(Effect.option);
+            const info = yield* fs.lstat(child).pipe(Effect.option);
             return Option.isNone(info) || info.value.type !== "Directory" ? [] : [child];
           }),
         { concurrency: 16 },

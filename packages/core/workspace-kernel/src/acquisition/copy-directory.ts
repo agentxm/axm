@@ -90,7 +90,7 @@ export const observeCopyRoot = (
  *
  * `listing` is a recursive directory listing of `root` in the order it was
  * returned, as paths relative to `root`, each with the outcome of reading its
- * link value (none when the read failed). A recursive listing descends into
+ * link value (none for a non-link entry). A recursive listing descends into
  * every entry that is a directory, so a listed directory without listed
  * children is empty.
  */

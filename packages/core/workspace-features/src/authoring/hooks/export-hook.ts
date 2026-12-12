@@ -30,7 +30,7 @@ import {
   nativeHookBundleMetadata,
   readHookResources,
 } from "./interchange.js";
-import { isLexicallyWithin } from "@agentxm/host-primitives";
+import { isLexicallyWithin, isNotFound } from "@agentxm/host-primitives";
 import { authoringRefused } from "../errors.js";
 
 const failed = (detail: string, cause?: unknown) =>
@@ -64,8 +64,11 @@ export const prepareExportHook = Effect.fn("Hook.prepareExport")(
           "Native export requires an existing destination parent without symbolic directory aliases.",
         );
       for (const candidate of [destination, siblings.stagingPath, siblings.backupPath]) {
-        const link = yield* fs.readLink(candidate).pipe(Effect.option);
-        if (Option.isSome(link) || (yield* fs.exists(candidate)))
+        const present = yield* fs.lstat(candidate).pipe(
+          Effect.as(true),
+          Effect.catchIf(isNotFound, () => Effect.succeed(false)),
+        );
+        if (present)
           return yield* failed("Native export refuses an existing destination or staging path.");
       }
     });

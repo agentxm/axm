@@ -46,6 +46,10 @@ describe("captured filesystem view", () => {
         { name: "staged.txt", type: "File" },
       ]);
       expect((yield* view.lstat(path.join(staged, "directory-alias"))).type).toBe("SymbolicLink");
+      const contents = yield* view.readDirectory(staged, { recursive: true });
+      expect(contents).toContain(path.join("nested", "staged.txt"));
+      expect(contents).not.toContain(path.join("directory-alias", "staged.txt"));
+      expect(contents).not.toContain(path.join("directory-escape", "config"));
       for (const directory of [live, path.join(staged, "directory-escape")]) {
         const result = yield* view.readDirectoryEntries(directory).pipe(Effect.result);
         expect(result._tag).toBe("Failure");

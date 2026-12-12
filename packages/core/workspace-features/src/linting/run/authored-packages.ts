@@ -61,11 +61,8 @@ export const observeAuthoredPackages = (args: {
         for (const name of [...names].sort()) {
           if (!Schema.is(ExtensionNameSchema)(name)) continue;
           const packagePath = path.join(root, name);
-          const isLink = yield* fs.readLink(packagePath).pipe(
-            Effect.as(true),
-            Effect.orElseSucceed(() => false),
-          );
-          if (isLink) continue;
+          const entry = yield* fs.lstat(packagePath).pipe(Effect.option);
+          if (Option.isNone(entry) || entry.value.type !== "Directory") continue;
           const ref = yield* resolveWorkspaceExtensionRef({
             settingsName: name,
             source: "workspace",

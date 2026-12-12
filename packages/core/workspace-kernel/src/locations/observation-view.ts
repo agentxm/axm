@@ -5,7 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import { NativeResolutionRoot } from "./native-address.js";
-import { isLexicallyWithin } from "@agentxm/host-primitives";
+import { isLexicallyWithin, isNotFound } from "@agentxm/host-primitives";
 
 /** A captured read view. Snapshot facts never establish native runtime availability. */
 export type NativeObservationView =
@@ -42,17 +42,6 @@ const observationViewFileSystem = (view: NativeObservationView) =>
             "The captured Git-index view cannot access live or external filesystem state",
         }),
       );
-    const notLink = (error: PlatformError.PlatformError): boolean => {
-      const reason = error.reason;
-      const cause = reason.cause;
-      return (
-        reason._tag === "Unknown" &&
-        typeof cause === "object" &&
-        cause !== null &&
-        "code" in cause &&
-        cause.code === "EINVAL"
-      );
-    };
     const resolve = (
       target: string,
       followLeaf = true,
@@ -70,18 +59,19 @@ const observationViewFileSystem = (view: NativeObservationView) =>
           for (const [index, part] of segments.entries()) {
             const candidate = path.join(parent, part);
             if (!followLeaf && index === segments.length - 1) return candidate;
-            const link = yield* fs.readLink(candidate).pipe(Effect.result);
-            if (link._tag === "Failure") {
-              const reason = link.failure.reason;
-              if (!notLink(link.failure) && reason._tag !== "NotFound") return yield* link.failure;
+            const entry = yield* fs
+              .lstat(candidate)
+              .pipe(Effect.catchIf(isNotFound, () => Effect.succeed(undefined)));
+            if (entry?.type !== "SymbolicLink") {
               parent = candidate;
               continue;
             }
-            const destination = path.isAbsolute(link.success)
-              ? within(displayRoot, link.success)
-                ? path.resolve(readRoot, path.relative(displayRoot, link.success))
-                : link.success
-              : path.resolve(parent, link.success);
+            const link = yield* fs.readLink(candidate);
+            const destination = path.isAbsolute(link)
+              ? within(displayRoot, link)
+                ? path.resolve(readRoot, path.relative(displayRoot, link))
+                : link
+              : path.resolve(parent, link);
             if (!within(readRoot, destination)) return yield* refused(target);
             current = path.resolve(destination, ...segments.slice(index + 1));
             if (!within(readRoot, current)) return yield* refused(target);
@@ -95,18 +85,15 @@ const observationViewFileSystem = (view: NativeObservationView) =>
     const readDirectory: FileSystem.FileSystem["readDirectory"] = (target, options) =>
       Effect.gen(function* () {
         const directory = yield* resolve(target);
-        const entries = yield* fs.readDirectory(directory);
-        if (options?.recursive !== true) return entries;
-        const descendants = [...entries];
-        for (const entry of entries) {
-          const child = path.join(directory, entry);
-          const link = yield* fs.readLink(child).pipe(Effect.result);
-          if (link._tag === "Success") continue;
-          if (!notLink(link.failure)) return yield* link.failure;
-          const info = yield* fs.stat(child);
-          if (info.type === "Directory") {
+        if (options?.recursive !== true) return yield* fs.readDirectory(directory);
+        const entries = yield* fs.readDirectoryEntries(directory);
+        const descendants = entries.map(({ name }) => name);
+        for (const { name, type } of entries) {
+          const child = path.join(directory, name);
+          const kind = type === "Unknown" ? (yield* fs.lstat(child)).type : type;
+          if (kind === "Directory") {
             descendants.push(
-              ...(yield* readDirectory(child, options)).map((name) => path.join(entry, name)),
+              ...(yield* readDirectory(child, options)).map((nested) => path.join(name, nested)),
             );
           }
         }

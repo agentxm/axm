@@ -530,12 +530,11 @@ export const compareDirectoryToHead = Effect.fn("Git.compareDirectoryToHead")(
             bytes = observed.bytes ?? (yield* fs.readFile(absolute));
             mode = observed.executable ? "100755" : "100644";
           } else {
-            const target = yield* fs.readLink(absolute).pipe(Effect.option);
-            if (Option.isSome(target)) {
-              bytes = new TextEncoder().encode(target.value);
+            const info = yield* fs.lstat(absolute);
+            if (info.type === "SymbolicLink") {
+              bytes = new TextEncoder().encode(yield* fs.readLink(absolute));
               mode = "120000";
             } else {
-              const info = yield* fs.stat(absolute);
               if (info.type === "Directory") {
                 // Git cannot represent an empty directory; report it as added without
                 // inventing a Git blob identity for it.

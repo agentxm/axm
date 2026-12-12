@@ -4,7 +4,8 @@ import * as path from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Result from "effect/Result";
+import * as FileSystem from "effect/FileSystem";
+import * as PlatformError from "effect/PlatformError";
 import * as Layer from "effect/Layer";
 import { FileSystemRecorder, layerRecordingFileSystem } from "@agentxm/test-support";
 
@@ -67,7 +68,7 @@ describe("forkExtensionPackage", () => {
     ),
   );
 
-  it.effect("refuses a link that escapes the package root", () =>
+  it.effect.each(["escaping", "unreadable"] as const)("refuses an %s link before copying", (kind) =>
     Effect.gen(function* () {
       fs.mkdirSync(path.join(sourceDir, "src"), { recursive: true });
       fs.writeFileSync(
@@ -75,26 +76,37 @@ describe("forkExtensionPackage", () => {
         `${JSON.stringify({ owner: "@source", type: "skill", name: "review", version: "4.2.0" })}\n`,
       );
       fs.writeFileSync(path.join(tempDir, "outside.md"), "outside\n");
-      fs.symlinkSync("../../outside.md", path.join(sourceDir, "src", "outside.md"));
-
-      const result = yield* Effect.result(
-        forkExtensionPackage({
-          sourceDir,
-          targetDir,
-          sourceIdentity: {
-            owner: handle("@source"),
-            type: "skill",
-            name: extensionName("review"),
-            version: "4.2.0",
-          },
-          target: { owner: handle("@target"), type: "skill", name: extensionName("review-plus") },
+      const link = path.join(sourceDir, "src", "outside.md");
+      fs.symlinkSync("../../outside.md", link);
+      const host = yield* FileSystem.FileSystem;
+      const denied = PlatformError.systemError({
+        _tag: "PermissionDenied",
+        module: "FileSystem",
+        method: "readLink",
+        pathOrDescriptor: link,
+      });
+      const failure = yield* forkExtensionPackage({
+        sourceDir,
+        targetDir,
+        sourceIdentity: {
+          owner: handle("@source"),
+          type: "skill",
+          name: extensionName("review"),
+          version: "4.2.0",
+        },
+        target: { owner: handle("@target"), type: "skill", name: extensionName("review-plus") },
+      }).pipe(
+        Effect.provideService(FileSystem.FileSystem, {
+          ...host,
+          readLink: (file) =>
+            kind === "unreadable" && file === link ? Effect.fail(denied) : host.readLink(file),
         }),
-      ).pipe(Effect.provide(NodeServices.layer));
-
-      expect(Result.isFailure(result) ? result.failure : undefined).toBeInstanceOf(
-        ForkPackageInvalid,
+        Effect.flip,
       );
+
+      expect(failure).toBeInstanceOf(ForkPackageInvalid);
+      if (kind === "unreadable") expect(failure).toMatchObject({ cause: denied });
       expect(fs.existsSync(targetDir)).toBe(false);
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

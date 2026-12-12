@@ -113,8 +113,14 @@ const validateContainedSymlinks = (
       (relativePath) =>
         Effect.gen(function* () {
           const entry = path.join(sourceRoot, relativePath);
-          const link = yield* fs.readLink(entry).pipe(Effect.option);
-          if (Option.isNone(link)) return [relativePath, link] as const;
+          const unreadable = (cause: unknown) =>
+            new ForkPackageInvalid({
+              detail: `Fork source could not be inspected: ${entry}`,
+              cause,
+            });
+          const info = yield* fs.lstat(entry).pipe(Effect.mapError(unreadable));
+          if (info.type !== "SymbolicLink") return [relativePath, Option.none<string>()] as const;
+          const link = yield* fs.readLink(entry).pipe(Effect.mapError(unreadable));
           const realTarget = yield* fs.realPath(entry).pipe(
             Effect.mapError(
               (cause) =>
@@ -131,7 +137,7 @@ const validateContainedSymlinks = (
               detail: `Fork source symlink escapes the package root: ${entry}`,
             });
           }
-          return [relativePath, link] as const;
+          return [relativePath, Option.some(link)] as const;
         }),
       { concurrency: 16 },
     );

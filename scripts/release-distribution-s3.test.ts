@@ -53,7 +53,7 @@ describe("R2 release transport", () => {
 
   it.effect("closes an unread body when the object lacks an ETag", () =>
     Effect.gen(function* () {
-      const body = new Readable({ read() {} });
+      const body = new Readable({ read: () => undefined });
       const store = yield* makeReleaseStorage(provider, {
         handle: async () => ({ response: { statusCode: 200, headers: {}, body } }),
       });

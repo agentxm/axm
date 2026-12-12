@@ -7,45 +7,36 @@ class HttpFixtureError extends Data.TaggedError("HttpFixtureError")<{
   readonly cause?: unknown;
 }> {}
 
-interface Listener {
-  readonly url: string;
-  readonly close: Effect.Effect<void>;
-}
-
-/** Bind one loopback port and stop admission before closing stalled requests. */
-const listen = (server: http.Server, host: string) =>
-  Effect.callback<Listener, HttpFixtureError>((resume) => {
-    const close = Effect.callback<void>((done) => {
-      server.close((error) => done(error === undefined ? Effect.void : Effect.die(error)));
-      server.closeAllConnections();
-    });
-    const failed = (cause: Error) =>
-      resume(Effect.fail(new HttpFixtureError({ message: "Could not bind HTTP fixture", cause })));
-    server.once("error", failed);
-    server.listen(0, host, () => {
-      server.off("error", failed);
-      const address = server.address();
-      if (address === null || typeof address === "string") {
-        return resume(
-          close.pipe(
-            Effect.andThen(
-              Effect.fail(new HttpFixtureError({ message: "Missing HTTP fixture port" })),
-            ),
-          ),
-        );
-      }
-      const hostname = host.includes(":") ? `[${host}]` : host;
-      resume(Effect.succeed({ url: `http://${hostname}:${address.port}`, close }));
-    });
-  });
-
-export const httpFixture = (server: http.Server, host = "127.0.0.1") =>
-  Effect.acquireRelease(listen(server, host), (listener) => listener.close).pipe(
-    Effect.map((listener) => listener.url),
-  );
-
 /** Vitest suites retain the listener until their own teardown hook runs. */
 export const startHttpFixture = async (server: http.Server, host = "127.0.0.1") => {
-  const listener = await Effect.runPromise(listen(server, host));
-  return { url: listener.url, close: () => Effect.runPromise(listener.close) };
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, host, () => {
+      server.off("error", reject);
+      resolve();
+    });
+  });
+  const close = () =>
+    new Promise<void>((resolve, reject) => {
+      // Stop admission before closing stalled requests.
+      server.close((error) => (error === undefined ? resolve() : reject(error)));
+      server.closeAllConnections();
+    });
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    await close();
+    throw new HttpFixtureError({ message: "Missing HTTP fixture port" });
+  }
+  const hostname = host.includes(":") ? `[${host}]` : host;
+  return { url: `http://${hostname}:${address.port}`, close };
 };
+
+/** A single Effect test owns the listener in its scope. */
+export const httpFixture = (server: http.Server, host = "127.0.0.1") =>
+  Effect.acquireRelease(
+    Effect.tryPromise({
+      try: () => startHttpFixture(server, host),
+      catch: (cause) => new HttpFixtureError({ message: "Could not bind HTTP fixture", cause }),
+    }),
+    ({ close }) => Effect.promise(close),
+  ).pipe(Effect.map(({ url }) => url));

@@ -1,6 +1,4 @@
 import * as Effect from "effect/Effect";
-import * as Ref from "effect/Ref";
-import * as Scope from "effect/Scope";
 import * as Fiber from "effect/Fiber";
 import * as Result from "effect/Result";
 import type { RegistryClient, ValidateExtensionAccessArgs, AccessibleContent } from "./client.js";
@@ -53,39 +51,36 @@ export const makeAccessibleContent =
                 ),
           ),
         );
-        return yield* Effect.acquireUseRelease(
-          Effect.gen(function* () {
-            return { open: yield* Ref.make(true), scope: yield* Scope.make() };
-          }),
-          ({ open, scope }) =>
-            use({
-              results,
-              read: (requested) =>
-                Effect.gen(function* () {
-                  if (!(yield* Ref.get(open)))
-                    return yield* new RegistryRequestFailed({
-                      category: "conflict",
-                      detail: "The content admission scope has ended.",
-                    });
-                  const admission = admissions.get(contentKey(requested));
-                  if (admission === undefined)
-                    return yield* new RegistryRequestFailed({
-                      category: "conflict",
-                      detail: "Content was not included in this admission scope.",
-                    });
-                  if (Result.isFailure(admission)) return yield* Effect.fail(admission.failure);
-                  const fiber = yield* Effect.forkIn(
+        return yield* Effect.scopedWith((scope) =>
+          use({
+            results,
+            read: (requested) =>
+              Effect.gen(function* () {
+                if (scope.state._tag === "Closed")
+                  return yield* new RegistryRequestFailed({
+                    category: "conflict",
+                    detail: "The content admission scope has ended.",
+                  });
+                const admission = admissions.get(contentKey(requested));
+                if (admission === undefined)
+                  return yield* new RegistryRequestFailed({
+                    category: "conflict",
+                    detail: "Content was not included in this admission scope.",
+                  });
+                if (Result.isFailure(admission)) return yield* Effect.fail(admission.failure);
+                return yield* Effect.acquireUseRelease(
+                  Effect.forkIn(
                     verifyAuthority.pipe(
                       Effect.andThen(acquire(requested)),
                       Effect.tap(() => verifyAuthority),
                     ),
                     scope,
-                  );
-                  return yield* Fiber.join(fiber).pipe(Effect.ensuring(Fiber.interrupt(fiber)));
-                }),
-            }),
-          ({ open, scope }, exit) =>
-            Ref.set(open, false).pipe(Effect.andThen(Scope.close(scope, exit))),
+                  ),
+                  Fiber.join,
+                  Fiber.interrupt,
+                );
+              }),
+          }),
         );
       }
       return yield* new RegistryRequestFailed({

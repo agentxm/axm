@@ -223,6 +223,32 @@ describe("callback-owned content admission", () => {
         expect(batches).toEqual([1, 1]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
+  it.effect("cancelling one read finishes its cleanup without closing the admission", () =>
+    Effect.gen(function* () {
+      const started = yield* Deferred.make<void>();
+      const stopped = yield* Deferred.make<void>();
+      const withContent = makeAccessibleContent(
+        (items) => Effect.succeed(items.map(() => Result.succeed(undefined))),
+        (item) =>
+          item.name === "first"
+            ? Deferred.succeed(started, undefined).pipe(
+                Effect.andThen(Effect.never),
+                Effect.ensuring(Deferred.succeed(stopped, undefined)),
+              )
+            : Effect.succeed({ archive: bytes }),
+        testRegistryAuthority,
+      );
+      yield* withContent([args("first"), args("second")], (content) =>
+        Effect.gen(function* () {
+          const fiber = yield* Effect.forkChild(content.read(args("first")));
+          yield* Deferred.await(started);
+          yield* Fiber.interrupt(fiber);
+          expect(yield* Deferred.isDone(stopped)).toBe(true);
+          expect((yield* content.read(args("second"))).archive).toEqual(bytes);
+        }),
+      );
+    }),
+  );
   it.effect("closes an in-flight read when its content callback ends", () =>
     Effect.gen(function* () {
       const started = yield* Deferred.make<void>();

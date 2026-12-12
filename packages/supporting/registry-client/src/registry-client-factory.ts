@@ -27,7 +27,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Result from "effect/Result";
-import * as Ref from "effect/Ref";
 import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
 import * as Fiber from "effect/Fiber";
@@ -208,7 +207,6 @@ export const makeRegistryClientFactory = Effect.fn("RegistryClientFactory.make")
     const currentPhase = Effect.map(owner, (phase) => phase?.current());
     const newGeneration = (scope: Scope.Closeable) =>
       Effect.gen(function* () {
-        const open = yield* Ref.make(true);
         const phase = yield* makeLiveRegistryReadPhase(
           authorityContext,
           (endpoint, policy) => {
@@ -220,10 +218,11 @@ export const makeRegistryClientFactory = Effect.fn("RegistryClientFactory.make")
           },
           scope,
         );
-        yield* Scope.addFinalizer(scope, Effect.andThen(Ref.set(open, false), phase.clear));
+        yield* Scope.addFinalizer(scope, phase.clear);
+        const isOpen = Effect.sync(() => scope.state._tag !== "Closed");
         const whileOpen = <A, E>(work: Effect.Effect<A, E>) =>
           Effect.gen(function* () {
-            if (!(yield* Ref.get(open)))
+            if (!(yield* isOpen))
               return yield* new RegistryRequestFailed({
                 category: "conflict",
                 detail: "Registry metadata read phase has ended.",
@@ -236,34 +235,31 @@ export const makeRegistryClientFactory = Effect.fn("RegistryClientFactory.make")
           });
         return {
           invalidate: Scope.close(scope, Exit.void),
-          isOpen: Ref.get(open),
+          isOpen,
           getMany: (endpoint, args, policy) => whileOpen(phase.getMany(endpoint, args, policy)),
           get: (endpoint, args, policy) => whileOpen(phase.get(endpoint, args, policy)),
         } satisfies MetadataGeneration;
       });
     const withFreshPhase = <A, E, R>(use: (phase: MetadataGeneration) => Effect.Effect<A, E, R>) =>
-      Effect.acquireUseRelease(
-        Scope.make(),
-        (lifetime) =>
-          Effect.gen(function* () {
-            const open = Scope.fork(lifetime, "sequential").pipe(Effect.flatMap(newGeneration));
-            let current = yield* open;
-            return yield* Effect.provideService(use(current), owner, {
-              current: () => current,
-              resume: Effect.suspend(() =>
-                current.invalidate.pipe(
-                  Effect.andThen(open),
-                  Effect.tap((next) =>
-                    Effect.sync(() => {
-                      current = next;
-                    }),
-                  ),
-                  Effect.asVoid,
+      Effect.scopedWith((lifetime) =>
+        Effect.gen(function* () {
+          const open = Scope.fork(lifetime, "sequential").pipe(Effect.flatMap(newGeneration));
+          let current = yield* open;
+          return yield* Effect.provideService(use(current), owner, {
+            current: () => current,
+            resume: Effect.suspend(() =>
+              current.invalidate.pipe(
+                Effect.andThen(open),
+                Effect.tap((next) =>
+                  Effect.sync(() => {
+                    current = next;
+                  }),
                 ),
+                Effect.asVoid,
               ),
-            });
-          }),
-        (lifetime, exit) => Scope.close(lifetime, exit),
+            ),
+          });
+        }),
       );
     const withReadPhase: RegistryClientFactoryService["withReadPhase"] = (effect, mode) =>
       mode === "live"

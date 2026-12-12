@@ -14,19 +14,20 @@ export interface LocalTraceReceiptHandle {
 
 /**
  * Filesystem promises cannot be cancelled by interrupting their Effect waiter.
- * Keep ownership until the actual I/O settles, including after a deadline. An
- * abandoned snapshot retires this writer; cleanup follows its outstanding I/O.
+ * A slow startup snapshot can outlive its waiter. Serialize later snapshots
+ * and close behind the actual I/O so completion can still replace identity.
  */
 export const makeLocalTraceReceiptWriter = (handle: LocalTraceReceiptHandle) => {
   let available = true;
-  let pendingWrite: Promise<void> | undefined;
+  let pendingWrite = Promise.resolve();
+  let fileLength = 0;
   let pendingClose: Promise<void> | undefined;
-  // The document this handle last wrote completely and truncated to its length.
   let lastPersisted: string | undefined;
 
   // This native promise owns each scheduled write/truncate until it settles.
   // Retirement stops further I/O; it cannot cancel an already scheduled call.
   const persist = async (data: string) => {
+    if (!available || data === lastPersisted) return;
     const bytes = new TextEncoder().encode(data);
     let offset = 0;
     while (available && offset < bytes.length) {
@@ -39,43 +40,32 @@ export const makeLocalTraceReceiptWriter = (handle: LocalTraceReceiptHandle) => 
       offset += bytesWritten;
     }
     if (!available) return;
-    await handle.truncate(bytes.length);
+    // The exclusive open starts empty. Only a shorter document leaves a stale tail.
+    if (bytes.length < fileLength) await handle.truncate(bytes.length);
+    fileLength = bytes.length;
     if (available) lastPersisted = data;
   };
 
   return {
     write: (data: string): Effect.Effect<void> =>
       Effect.suspend(() => {
-        // The exclusively owned file already holds exactly an identical last document.
-        if (!available || pendingWrite !== undefined || data === lastPersisted) return Effect.void;
-        let settled = false;
-        const pending = persist(data).then(
-          () => {
-            settled = true;
-            pendingWrite = undefined;
-          },
-          () => {
-            settled = true;
+        if (!available) return Effect.void;
+        const pending = pendingWrite
+          .then(() => persist(data))
+          .catch(() => {
             available = false;
-            pendingWrite = undefined;
-          },
-        );
+          });
         pendingWrite = pending;
         return Effect.promise(() => pending).pipe(
           Effect.timeoutOption("100 millis"),
           Effect.asVoid,
-          Effect.ensuring(
-            Effect.sync(() => {
-              if (!settled) available = false;
-            }),
-          ),
         );
       }),
     close: Effect.suspend(() => {
       available = false;
       const pending =
         pendingClose ??
-        (pendingWrite ?? Promise.resolve())
+        pendingWrite
           .then(() => handle.close())
           .then(
             () => undefined,

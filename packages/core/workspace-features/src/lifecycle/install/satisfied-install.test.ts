@@ -26,7 +26,7 @@ import {
 } from "../../testing/install-world.js";
 
 describe("satisfied install execution", () => {
-  it.effect.each(["missing-projection", "changed-constraint"] as const)(
+  it.effect.each(["satisfied", "missing-projection", "changed-constraint"] as const)(
     "%s installs skip only work proven unnecessary",
     (state) => {
       const world = makeInstallWorld();
@@ -82,10 +82,11 @@ describe("satisfied install execution", () => {
                 },
               }),
             );
-            expect(deriveOperationOutcome(result), JSON.stringify(result)).toBe("applied");
-            expect(materializations).toBe(1);
-            expect(declarations).toBe(1);
-            expect(recordings).toBe(1);
+            const work = state === "satisfied" ? 0 : 1;
+            expect(deriveOperationOutcome(result), JSON.stringify(result)).toBe(work ? "applied" : "no-op");
+            expect(materializations).toBe(work);
+            expect(declarations).toBe(work);
+            expect(recordings).toBe(work);
           }),
         )
         .pipe(Effect.provide(NodeServices.layer), Effect.ensuring(Effect.sync(world.cleanup)));

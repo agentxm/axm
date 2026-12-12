@@ -6,6 +6,7 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
 import * as Ref from "effect/Ref";
 import * as Scope from "effect/Scope";
 
@@ -13,7 +14,7 @@ import { makeBoundaryClaims } from "./boundary-claims.js";
 
 describe("physical boundary admission timing", () => {
   it.effect(
-    "checks a repeated claim without publishing the same table and detects lost ownership",
+    "checks an existing claim without taking the publication lock and detects lost ownership",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -22,37 +23,111 @@ describe("physical boundary admission timing", () => {
         const owner = path.join(root, "owner");
         const namespace = path.join(root, "runtime");
         const table = path.join(namespace, "active.json");
-        let publications = 0;
+        const stamp = path.join(
+          namespace,
+          "admission",
+          "tmp",
+          "workspace-transition.lock",
+          "holder.json",
+        );
+        const work = { admissions: 0, publications: 0, reads: 0 };
+        const count = (key: keyof typeof work, observed: string, expected: string) =>
+          Effect.sync(() => {
+            if (observed === expected) work[key]++;
+          });
         const counted = FileSystem.make({
           ...fs,
+          readFile: (file) => fs.readFile(file).pipe(Effect.tap(count("reads", file, table))),
+          writeFile: (file, content, options) =>
+            fs.writeFile(file, content, options).pipe(Effect.tap(count("admissions", file, stamp))),
           rename: (from, to) =>
-            fs.rename(from, to).pipe(
-              Effect.tap(() =>
-                Effect.sync(() => {
-                  if (to === table) publications++;
-                }),
-              ),
-            ),
+            fs.rename(from, to).pipe(Effect.tap(count("publications", to, table))),
         });
         yield* Effect.gen(function* () {
           const claims = yield* makeBoundaryClaims(owner, namespace);
           const first = path.join(owner, "first");
           const second = path.join(owner, "second");
-          const initial = publications;
+          const { admissions, publications } = work;
           yield* claims.claim([first]);
-          expect(publications - initial).toBe(1);
+          expect(work.publications - publications).toBe(1);
           yield* claims.claim([first]);
-          expect(publications - initial).toBe(1);
+          expect(work.publications - publications).toBe(1);
+          expect(work.admissions - admissions).toBe(1);
           yield* claims.claim([first, second]);
-          expect(publications - initial).toBe(2);
-          expect(yield* fs.readFileString(table)).toContain(second);
+          expect(work.admissions - admissions).toBe(2);
+          expect(work.publications - publications).toBe(2);
+          expect(work.reads).toBe(3);
+          expect(yield* fs.readFileString(table)).toContain(JSON.stringify(second));
           yield* fs.writeFileString(table, "[]");
           const lost = yield* claims.claim([second]).pipe(Effect.flip);
           expect(lost.cause).toBe("boundary-claim-ownership-lost");
           expect(yield* fs.readFileString(table)).toBe("[]");
-          expect(publications - initial).toBe(2);
+          expect(work.publications - publications).toBe(2);
         }).pipe(Effect.scoped, Effect.provideService(FileSystem.FileSystem, counted));
       }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect("refuses an exact repeat while a second live lease is missing from the table", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath));
+      const namespace = path.join(root, "runtime");
+      const table = path.join(namespace, "active.json");
+      const target = path.join(root, "target");
+      const first = yield* makeBoundaryClaims(path.join(root, "first"), namespace);
+      yield* first.claim([target]);
+      const alone = yield* fs.readFileString(table);
+      yield* makeBoundaryClaims(path.join(root, "second"), namespace);
+      const both = yield* fs.readFileString(table);
+      yield* fs.writeFileString(table, alone);
+      const refused = yield* first.claim([target]).pipe(Effect.flip);
+      expect(refused.cause).toBe("unrecorded-active-boundary-lease");
+      expect(yield* fs.readFileString(table)).toBe(alone);
+      yield* fs.writeFileString(table, both);
+      yield* first.claim([target]);
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
+  );
+
+  it.effect("a record left by failed retirement cannot authorize a repeat or a new claim", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped().pipe(Effect.flatMap(fs.realPath));
+      const namespace = path.join(root, "runtime");
+      const table = path.join(namespace, "active.json");
+      const target = path.join(root, "target");
+      const retired = yield* Effect.gen(function* () {
+        const claims = yield* makeBoundaryClaims(path.join(root, "owner"), namespace);
+        yield* claims.claim([target]);
+        return claims;
+      }).pipe(
+        Effect.scoped,
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          remove: (file, options) =>
+            file === table
+              ? Effect.fail(
+                  PlatformError.badArgument({
+                    module: "FileSystem",
+                    method: "remove",
+                    description: "injected retirement failure",
+                  }),
+                )
+              : fs.remove(file, options),
+        }),
+      );
+      const stale = yield* fs.readFileString(table);
+      expect(stale).toContain(JSON.stringify(target));
+      for (const file of [target, path.join(root, "other")]) {
+        const refused = yield* retired.claim([file]).pipe(Effect.result);
+        expect(refused).toMatchObject({
+          _tag: "Failure",
+          failure: { cause: "boundary-lease-unowned" },
+        });
+      }
+      expect(yield* fs.readFileString(table)).toBe(stale);
+    }).pipe(Effect.scoped, Effect.provide(NativePlatformTest)),
   );
 
   it.effect("refuses a redirected namespace ancestor before creating external descendants", () =>

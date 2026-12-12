@@ -9,6 +9,7 @@ import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
@@ -162,7 +163,7 @@ export const makeBoundaryClaims = Effect.fnUntraced(function* (
     yield* fs.remove(path.join(namespace, `${recordToken}.tmp`), { force: true });
     return false;
   });
-  const read = readFileStringIfPresent(fs, table).pipe(
+  const readTable = readFileStringIfPresent(fs, table).pipe(
     Effect.map(Option.getOrElse(() => "[]")),
     Effect.flatMap(
       Schema.decodeUnknownEffect(Schema.fromJsonString(Records), { onExcessProperty: "error" }),
@@ -186,22 +187,22 @@ export const makeBoundaryClaims = Effect.fnUntraced(function* (
       }
       return Effect.succeed(records);
     }),
-    Effect.flatMap((records) =>
-      Effect.gen(function* () {
-        const directories = yield* fs
-          .readDirectory(path.join(namespace, "leases"))
-          .pipe(Effect.catchIf(isNotFound, () => Effect.succeed([])));
-        for (const leaseToken of directories) {
-          if (leaseToken === token || records.some((record) => record.token === leaseToken))
-            continue;
-          if (!/^[0-9a-f-]{36}$/.test(leaseToken) || (yield* leaseIsLive(leaseToken)))
-            return yield* failure("unrecorded-active-boundary-lease");
-        }
-        return records;
-      }),
-    ),
     Effect.mapError(failure),
   );
+  const leaseTokens = fs.readDirectory(path.join(namespace, "leases")).pipe(
+    Effect.catchIf(isNotFound, () => Effect.succeed([])),
+    Effect.mapError(failure),
+  );
+  // Recovery can acquire and retire an unrecorded lease. Only do it under admission.
+  const read = Effect.gen(function* () {
+    const records = yield* readTable;
+    for (const leaseToken of yield* leaseTokens) {
+      if (leaseToken === token || records.some((record) => record.token === leaseToken)) continue;
+      if (!/^[0-9a-f-]{36}$/.test(leaseToken) || (yield* leaseIsLive(leaseToken)))
+        return yield* failure("unrecorded-active-boundary-lease");
+    }
+    return records;
+  });
   // Reclaiming a dead lease removes its token-named stage, so the stage keeps that name.
   const write = (records: ReadonlyArray<ClaimRecord>) =>
     records.length === 0
@@ -266,72 +267,96 @@ export const makeBoundaryClaims = Effect.fnUntraced(function* (
   );
   const lease = yield* lock.held(leaseDirectory);
   if (Option.isNone(lease)) return yield* failure("boundary-lease-unowned");
-  const claim: BoundaryClaims["claim"] = (targets) =>
-    admitted(
-      Effect.gen(function* () {
-        if (lease.value.isCompromised()) return yield* failure("boundary-lease-compromised");
-        for (const target of targets) {
-          if (!path.isAbsolute(target) || pathsOverlap(path, target, namespace))
-            return yield* failure("boundary-overlaps-coordination-directory");
+  // Failed retirement can leave a record after the actual hold has ended.
+  const requireLease = Effect.gen(function* () {
+    if (Option.getOrUndefined(yield* lock.held(leaseDirectory)) !== lease.value)
+      return yield* failure("boundary-lease-unowned");
+    if (lease.value.isCompromised()) return yield* failure("boundary-lease-compromised");
+  });
+  const owns = (record: ClaimRecord) => record.token === token && record.owner === owner;
+  const published = yield* Ref.make<ReadonlySet<string>>(new Set());
+  const claim: BoundaryClaims["claim"] = (targets) => {
+    const covered = (record: ClaimRecord) =>
+      targets.every((target) => record.targets.includes(target));
+    return Effect.gen(function* () {
+      if (lease.value.isCompromised()) return yield* failure("boundary-lease-compromised");
+      for (const target of targets) {
+        if (!path.isAbsolute(target) || pathsOverlap(path, target, namespace))
+          return yield* failure("boundary-overlaps-coordination-directory");
+      }
+
+      // Reuse the published set only to avoid reading the table twice for new paths.
+      // A repeat still needs the sole live lease and exact coverage in the atomic
+      // table. Other leases can require recovery or a new spelling check under admission.
+      const previous = yield* Ref.get(published);
+      if (targets.every((target) => previous.has(target))) {
+        const tokens = yield* leaseTokens;
+        if (tokens.length === 1 && tokens[0] === token) {
+          const records = yield* readTable;
+          const [sole] = records;
+          if (records.length === 1 && sole && owns(sole) && covered(sole))
+            return yield* requireLease;
         }
-        const records = yield* read;
-        if (!records.some((record) => record.token === token && record.owner === owner))
-          return yield* failure("boundary-claim-ownership-lost");
-        const active: Array<ClaimRecord> = [];
-        for (const record of records) {
-          if (record.token === token) continue;
-          // Only an acquired lease proves that the prior owner is gone. A pid,
-          // timestamp observation, absent holder, or unreadable record never does.
-          const live = yield* leaseIsLive(record.token);
-          if (!live) continue;
-          for (const existing of record.targets) {
-            const target = targets.find((candidate) => pathsOverlap(path, existing, candidate));
-            if (target !== undefined)
-              return yield* failure(
-                new WorkspaceBoundaryConflict({
-                  reason: "overlap",
-                  owner: record.owner,
-                  target,
-                  conflictingTarget: existing,
-                }),
-              );
-          }
-          for (const existing of record.targets) {
-            for (const target of targets) {
-              // Normalization is only an uncertainty detector for uncreated
-              // spellings, never a physical identity or volume assumption.
-              if (
-                pathsOverlap(path, uncertainSpelling(existing), uncertainSpelling(target)) &&
-                (!(yield* fs.exists(existing)) || !(yield* fs.exists(target)))
-              ) {
+      }
+
+      return yield* admitted(
+        Effect.gen(function* () {
+          yield* requireLease;
+          const records = yield* read;
+          const own = records.find(owns);
+          if (!own) return yield* failure("boundary-claim-ownership-lost");
+          const active: Array<ClaimRecord> = [];
+          for (const record of records) {
+            if (record.token === token) continue;
+            // Only an acquired lease proves that the prior owner is gone. A pid,
+            // timestamp observation, absent holder, or unreadable record never does.
+            const live = yield* leaseIsLive(record.token);
+            if (!live) continue;
+            for (const existing of record.targets) {
+              const target = targets.find((candidate) => pathsOverlap(path, existing, candidate));
+              if (target !== undefined)
                 return yield* failure(
                   new WorkspaceBoundaryConflict({
-                    reason: "ambiguous-spelling",
+                    reason: "overlap",
                     owner: record.owner,
                     target,
                     conflictingTarget: existing,
                   }),
                 );
+            }
+            for (const existing of record.targets) {
+              for (const target of targets) {
+                // Normalization is only an uncertainty detector for uncreated
+                // spellings, never a physical identity or volume assumption.
+                if (
+                  pathsOverlap(path, uncertainSpelling(existing), uncertainSpelling(target)) &&
+                  (!(yield* fs.exists(existing)) || !(yield* fs.exists(target)))
+                ) {
+                  return yield* failure(
+                    new WorkspaceBoundaryConflict({
+                      reason: "ambiguous-spelling",
+                      owner: record.owner,
+                      target,
+                      conflictingTarget: existing,
+                    }),
+                  );
+                }
               }
             }
+            active.push(record);
           }
-          active.push(record);
-        }
-        const own = records.find((record) => record.token === token);
-        if (own === undefined) return yield* failure("boundary-claim-ownership-lost");
-        const claimed = new Set([...own.targets, ...targets]);
-        if (
-          active.length === records.length - 1 &&
-          targets.every((target) => own.targets.includes(target))
-        )
-          return;
-        yield* write([...active, { token, owner, targets: [...claimed] }]);
-      }),
-    ).pipe(
+          if (active.length === records.length - 1 && covered(own)) return;
+          const claimed = new Set([...own.targets, ...targets]);
+          yield* write([...active, { token, owner, targets: [...claimed] }]);
+          yield* Ref.set(published, claimed);
+        }),
+      );
+    }).pipe(
       Effect.provideService(FileSystem.FileSystem, fs),
       Effect.provideService(Path.Path, path),
       Effect.provideService(NativeEntryRemoval, removal),
     );
+  };
   return {
     claim,
     compromised: lease.value.compromised,

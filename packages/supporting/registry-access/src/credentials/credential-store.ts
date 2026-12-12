@@ -95,7 +95,7 @@ export interface CredentialStoreService {
 }
 
 export class CredentialStore extends ServiceMap.Service<CredentialStore, CredentialStoreService>()(
-  "@agentxm/registry-access/credential-store/CredentialStore",
+  "@agentxm/registry-access/credentials/credential-store/CredentialStore",
 ) {}
 
 // -----------------------------------------------------------------------------

@@ -101,7 +101,7 @@ export interface WorkloadCredentialsService {
 export class WorkloadCredentials extends ServiceMap.Service<
   WorkloadCredentials,
   WorkloadCredentialsService
->()("@agentxm/registry-access/credentials/WorkloadCredentials") {}
+>()("@agentxm/registry-access/credentials/workload-credentials/WorkloadCredentials") {}
 
 /** A workload token this close to expiry is exchanged again rather than presented. */
 const WORKLOAD_TOKEN_EXPIRY_SKEW = Duration.seconds(60);
@@ -169,13 +169,16 @@ const idTokenRequest = (key: ExchangeKey) =>
 const requestIdToken = (httpClient: HttpClient.HttpClient, key: ExchangeKey) =>
   Effect.gen(function* () {
     const request = yield* idTokenRequest(key);
-    const response = yield* HttpClient.filterStatusOk(httpClient).execute(request);
+    const response = yield* httpClient
+      .pipe(HttpClient.withScope, HttpClient.filterStatusOk)
+      .execute(request);
     const body = yield* HttpClientResponse.schemaBodyJson(IdTokenResponseSchema)(response);
     return body.value;
   }).pipe(
     Effect.mapError((cause) =>
       cause._tag === "WorkloadTokenUnavailable" ? cause : idTokenRequestFailed(key, cause),
     ),
+    Effect.scoped,
     Effect.timeoutOrElse({
       duration: ID_TOKEN_REQUEST_DEADLINE,
       orElse: () =>

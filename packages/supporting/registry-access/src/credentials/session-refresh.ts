@@ -13,8 +13,6 @@
 
 import * as ServiceMap from "effect/Context";
 import * as DateTime from "effect/DateTime";
-import * as Clock from "effect/Clock";
-import * as Exit from "effect/Exit";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -63,7 +61,7 @@ export interface SessionRefresherService {
 export class SessionRefresher extends ServiceMap.Service<
   SessionRefresher,
   SessionRefresherService
->()("@agentxm/registry-access/credentials/SessionRefresher") {}
+>()("@agentxm/registry-access/credentials/session-refresh/SessionRefresher") {}
 
 const asTokenSource = (
   endpoint: HttpRegistryEndpoint,
@@ -223,22 +221,9 @@ export const SessionRefresherLive = Layer.effect(
 
         return yield* Effect.scoped(
           Effect.flatMap(RcMap.get(locks, keyOf(credential)), (lock) =>
-            Effect.uninterruptibleMask((restore) =>
-              Effect.gen(function* () {
-                const span = yield* Effect.makeSpan("axm.wait.session-refresh", {
-                  attributes: { "axm.wait.capacity": 1 },
-                });
-                const end = (exit: Exit.Exit<unknown, unknown>) =>
-                  Effect.gen(function* () {
-                    if (span.status._tag === "Ended") return;
-                    span.end(yield* Clock.currentTimeNanos, exit);
-                  });
-                const admitted = lock.withPermits(1)(
-                  end(Exit.void).pipe(
-                    Effect.andThen(store.withRefreshLock(renewUnderLock(credential))),
-                  ),
-                );
-                return yield* Effect.onExit(restore(admitted), end);
+            store.withRefreshLock(renewUnderLock(credential)).pipe(
+              Semaphore.withPermitsTraced(lock, 1, "axm.wait.session-refresh", {
+                attributes: { "axm.wait.capacity": 1 },
               }),
             ),
           ),

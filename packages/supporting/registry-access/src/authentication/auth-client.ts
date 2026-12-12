@@ -1,4 +1,3 @@
-// @effect-diagnostics anyUnknownInErrorContext:off — HTTP schema/status errors remain opaque only inside this translating adapter
 /**
  * AuthClient Effect service — device flow login, token refresh, revocation, identity queries.
  *
@@ -225,7 +224,7 @@ export interface AuthClientService {
 }
 
 export class AuthClient extends ServiceMap.Service<AuthClient, AuthClientService>()(
-  "@agentxm/registry-access/auth-client/AuthClient",
+  "@agentxm/registry-access/authentication/auth-client/AuthClient",
 ) {}
 
 /**
@@ -272,7 +271,7 @@ interface WorkloadTokenGrant {
 }
 
 export class TokenExchange extends ServiceMap.Service<TokenExchange, TokenExchangeService>()(
-  "@agentxm/registry-access/auth-client/TokenExchange",
+  "@agentxm/registry-access/authentication/auth-client/TokenExchange",
 ) {}
 
 // -----------------------------------------------------------------------------
@@ -432,6 +431,7 @@ const postTokenForm = (
           ),
     ),
     Effect.map(normalizeTokenResponse),
+    Effect.scoped,
     observeAuthRequest(
       body.grant_type === AUTHORIZATION_CODE_GRANT_TYPE
         ? "pkce-exchange"
@@ -560,6 +560,7 @@ export const AuthClientLive = Layer.effect(
           payload: { client_id: CLIENT_ID, scope: LOGIN_SCOPE },
         })
         .pipe(
+          Effect.scoped,
           observeAuthRequest("device-authorization"),
           Effect.mapError((error) =>
             mapRegistryAccessError(endpoint, "Could not start sign-in", error),
@@ -629,6 +630,7 @@ export const AuthClientLive = Layer.effect(
           );
 
         const decoded = yield* authedClient.AuthGetMe(undefined).pipe(
+          Effect.scoped,
           observeAuthRequest("identity"),
           Effect.mapError((error) =>
             mapRegistryAccessError(endpoint, "Could not read authenticated user", error),
@@ -663,6 +665,7 @@ export const AuthClientLive = Layer.effect(
             },
           })
           .pipe(
+            Effect.scoped,
             observeAuthRequest("token-list"),
             Effect.mapError((error) =>
               mapRegistryAccessError(endpoint, "Could not list tokens", error),
@@ -689,6 +692,7 @@ export const AuthClientLive = Layer.effect(
       function* (endpoint, tokenId) {
         const authedClient = yield* authorizedClient(endpoint, "Revoking a token");
         yield* authedClient.TokensDelete(tokenId, undefined).pipe(
+          Effect.scoped,
           observeAuthRequest("token-delete"),
           Effect.mapError((error) =>
             mapRegistryAccessError(endpoint, "Could not revoke token", error),
@@ -874,6 +878,7 @@ export const TokenExchangeLive = Layer.effect(
           },
         })
         .pipe(
+          Effect.scoped,
           observeAuthRequest("workload-exchange"),
           Effect.mapError((error) =>
             workloadTokenUnavailable(
@@ -900,6 +905,7 @@ export const TokenExchangeLive = Layer.effect(
             payload: { token: refreshTokenValue, token_type_hint: "refresh_token" },
           })
           .pipe(
+            Effect.scoped,
             observeAuthRequest("token-revoke"),
             Effect.mapError((error) =>
               mapRegistryAccessError(endpoint, "Token revocation failed", error),

@@ -49,7 +49,7 @@ export interface PendingDeviceLoginStoreService {
 export class PendingDeviceLoginStore extends ServiceMap.Service<
   PendingDeviceLoginStore,
   PendingDeviceLoginStoreService
->()("@agentxm/registry-access/pending-device-login-store/PendingDeviceLoginStore") {}
+>()("@agentxm/registry-access/authentication/pending-device-login-store/PendingDeviceLoginStore") {}
 
 const PENDING_LOGIN_FILENAME = "pending-login.json";
 const DIR_PERMISSIONS = 0o700;

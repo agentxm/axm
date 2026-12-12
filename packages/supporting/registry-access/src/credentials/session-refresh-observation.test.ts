@@ -33,7 +33,7 @@ it.effect.each(["queued", "admitted"] as const)(
       let exchanges = 0;
       let cancelWaiter: (() => void) | undefined;
       const trace = recordTrace((span) => {
-        if (span.name === "axm.wait.session-refresh" && ++lockWaits === 2) {
+        if (span.name === "axm.wait.session-refresh" && ++lockWaits === 1) {
           if (boundary === "admitted") {
             const end = span.end.bind(span);
             span.end = (time, exit) => {
@@ -84,11 +84,13 @@ it.effect.each(["queued", "admitted"] as const)(
         const refresher = yield* SessionRefresher;
         const holder = yield* refresher.renew(held).pipe(Effect.forkChild);
         yield* Deferred.await(started);
+        expect(lockWaits).toBe(0);
         const waiter = yield* Effect.withFiber((fiber) => {
           cancelWaiter = () => fiber.interruptUnsafe();
           return refresher.renew(held);
         }).pipe(Effect.forkChild({ startImmediately: true }));
         yield* Deferred.await(waiting);
+        expect(lockWaits).toBe(1);
         if (boundary === "queued") yield* Fiber.interrupt(waiter);
         const probe =
           boundary === "admitted"

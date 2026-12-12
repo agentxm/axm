@@ -45,7 +45,7 @@ export interface DeviceLoginInteractionService {
 export class DeviceLoginInteraction extends ServiceMap.Service<
   DeviceLoginInteraction,
   DeviceLoginInteractionService
->()("@agentxm/registry-access/device-login/DeviceLoginInteraction") {}
+>()("@agentxm/registry-access/authentication/device-login/DeviceLoginInteraction") {}
 
 // -----------------------------------------------------------------------------
 // Test layer factory

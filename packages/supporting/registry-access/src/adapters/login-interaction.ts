@@ -50,6 +50,7 @@ const runCommand = (
         stdin: invocation.stdinText === undefined ? "ignore" : "pipe",
         stdout: "ignore",
         stderr: "ignore",
+        forceKillAfter: "1 second",
       }),
     );
     if (invocation.stdinText !== undefined) {

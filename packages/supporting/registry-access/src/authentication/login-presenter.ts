@@ -125,7 +125,7 @@ export interface AuthLoginPresenterService {
 export class AuthLoginPresenter extends ServiceMap.Service<
   AuthLoginPresenter,
   AuthLoginPresenterService
->()("@agentxm/registry-access/login-presenter/AuthLoginPresenter") {}
+>()("@agentxm/registry-access/authentication/login-presenter/AuthLoginPresenter") {}
 
 export interface AuthLoginPresenterTestState {
   readonly progress: Array<AuthLoginProgress>;

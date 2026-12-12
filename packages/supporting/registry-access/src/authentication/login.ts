@@ -181,7 +181,7 @@ export const login = Effect.fn("Login.run")(function* (
   const endpoint = registry.endpoint;
 
   const incoherent = rejectIncoherentFlags(request);
-  if (Option.isSome(incoherent)) return yield* Effect.fail(incoherent.value);
+  if (Option.isSome(incoherent)) return yield* incoherent.value;
 
   if (!credentials.allowsPersistedCredentials) {
     return yield* makePersistedCredentialsUnsupportedError(endpoint.href);

@@ -34,7 +34,6 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
-import { randomUUID } from "node:crypto";
 
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
@@ -200,7 +199,7 @@ export const RegistryRequestAuthorizationLive = Layer.effect(
             return [Result.succeed(previous.context), current];
           }
           const next = new RegistryAuthorityContext({
-            id: previous?.context.id ?? randomUUID(),
+            id: previous?.context.id ?? globalThis.crypto.randomUUID(),
             generation: previous === undefined ? 0 : previous.context.generation + 1,
           });
           return [

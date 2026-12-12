@@ -12,11 +12,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type { PlatformError } from "effect/PlatformError";
-import {
-  isLexicallyWithin,
-  isRelativeWithin,
-  withoutLocalGitEnvironment,
-} from "@agentxm/host-primitives";
+import { isRelativeWithin, withoutLocalGitEnvironment } from "@agentxm/host-primitives";
 import * as Stream from "effect/Stream";
 import { ChildProcess } from "effect/process";
 import { createHash } from "node:crypto";
@@ -61,227 +57,285 @@ const stagedSnapshotError = (args: {
     ...(args.cause === undefined ? {} : { cause: args.cause }),
   });
 
-const parseIndexEntries = (
-  raw: string,
-): Effect.Effect<ReadonlyArray<IndexEntry>, LintStagingFailed> =>
+/** Keep consuming stderr through exit, retaining only a bounded diagnostic prefix. */
+const diagnostic = (stream: Stream.Stream<Uint8Array, PlatformError>) =>
+  stream.pipe(
+    Stream.mapAccum(
+      () => 16 * 1024,
+      (remaining, chunk) => {
+        const part = chunk.subarray(0, remaining);
+        return [remaining - part.length, part.length === 0 ? [] : [part]];
+      },
+    ),
+    Stream.decodeText(),
+    Stream.mkString,
+  );
+
+const readGit = <A>(
+  gitRoot: string,
+  args: ReadonlyArray<string>,
+  detail: string,
+  consume: (
+    stream: Stream.Stream<Uint8Array, PlatformError>,
+  ) => Effect.Effect<A, LintStagingFailed | PlatformError, FileSystem.FileSystem>,
+  input?: Uint8Array,
+) =>
   Effect.gen(function* () {
-    const entries: Array<IndexEntry> = [];
-    for (const record of raw.split("\0")) {
-      if (record.length === 0) continue;
-      const separator = record.indexOf("\t");
-      if (separator < 0) {
-        return yield* stagedSnapshotError({ detail: "Git returned an invalid index entry" });
-      }
-
-      const [mode, objectId, stage] = record.slice(0, separator).split(" ");
-      const entryPath = record.slice(separator + 1);
-      if (
-        mode === undefined ||
-        objectId === undefined ||
-        stage === undefined ||
-        entryPath.length === 0 ||
-        !/^[0-9a-f]+$/.test(objectId)
-      ) {
-        return yield* stagedSnapshotError({ detail: "Git returned an invalid index entry" });
-      }
-      if (stage !== "0") {
-        return yield* stagedSnapshotError({
-          detail:
-            "The Git index contains unmerged entries. Resolve the merge conflicts and stage the result before running axm lint --staged.",
-        });
-      }
-      entries.push({ mode, objectId, path: entryPath });
-    }
-    return entries;
-  });
-
-const collectText = <E>(stream: Stream.Stream<Uint8Array, E>) =>
-  Stream.mkUint8Array(stream).pipe(Effect.map((bytes) => new TextDecoder().decode(bytes)));
-
-const parseBatchBlobs = (
-  bytes: Uint8Array,
-  expectedObjectIds: ReadonlySet<string>,
-): Effect.Effect<ReadonlyMap<string, Uint8Array>, LintStagingFailed> =>
-  Effect.gen(function* () {
-    const blobs = new Map<string, Uint8Array>();
-    const decoder = new TextDecoder();
-    let cursor = 0;
-
-    while (cursor < bytes.length) {
-      const headerEnd = bytes.indexOf(10, cursor);
-      if (headerEnd < 0) {
-        return yield* stagedSnapshotError({ detail: "Git returned an incomplete blob header" });
-      }
-      const header = decoder.decode(bytes.subarray(cursor, headerEnd));
-      const [objectId, objectType, sizeText] = header.split(" ");
-      const size = sizeText === undefined ? Number.NaN : Number.parseInt(sizeText, 10);
-      if (
-        objectId === undefined ||
-        objectType !== "blob" ||
-        !expectedObjectIds.has(objectId) ||
-        !Number.isSafeInteger(size) ||
-        size < 0
-      ) {
-        return yield* stagedSnapshotError({
-          detail: `Git returned an invalid blob header: ${header}`,
-        });
-      }
-
-      const contentStart = headerEnd + 1;
-      const contentEnd = contentStart + size;
-      if (contentEnd >= bytes.length || bytes[contentEnd] !== 10) {
-        return yield* stagedSnapshotError({ detail: "Git returned incomplete staged blob data" });
-      }
-      // Views into the private batch buffer; consumers only decode or write them.
-      blobs.set(objectId, bytes.subarray(contentStart, contentEnd));
-      cursor = contentEnd + 1;
-    }
-
-    if (blobs.size !== expectedObjectIds.size) {
-      return yield* stagedSnapshotError({ detail: "Git did not return every staged blob" });
-    }
-    return blobs;
-  });
-
-const readIndexEntries = (gitRoot: string) =>
-  Effect.gen(function* () {
-    const handle = yield* ChildProcess.make("git", ["ls-files", "--stage", "-z"], {
+    const handle = yield* ChildProcess.make("git", args, {
       cwd: gitRoot,
       env: isolatedGitEnvironment(),
       extendEnv: false,
+      stdin: input === undefined ? "ignore" : Stream.make(input),
+      forceKillAfter: "1 second",
     });
-    const result = yield* Effect.all(
+    const { value, stderr, status } = yield* Effect.all(
       {
-        stdout: Stream.mkUint8Array(handle.stdout),
-        stderr: collectText(handle.stderr),
-        exitCode: handle.exitCode,
+        value: consume(handle.stdout),
+        stderr: diagnostic(handle.stderr),
+        status: handle.exitStatus,
       },
-      // eslint-disable-next-line axm-policy/no-unbounded-io -- fixed three-way join of scoped child stdout, stderr, and exit
-      { concurrency: "unbounded" },
+      { concurrency: 3 },
     );
-    if (result.exitCode !== 0) {
+    if (status._tag === "Signaled")
       return yield* stagedSnapshotError({
-        detail: `AXM could not enumerate the Git index${result.stderr.trim().length === 0 ? "" : `: ${result.stderr.trim()}`}`,
+        detail: `${detail}: Git terminated by ${status.signal}`,
       });
-    }
-    const fingerprint = `sha256:${createHash("sha256").update(result.stdout).digest("hex")}`;
-    const raw = new TextDecoder().decode(result.stdout);
-    return { entries: yield* parseIndexEntries(raw), fingerprint };
+    if (status.code !== 0)
+      return yield* stagedSnapshotError({
+        detail: `${detail}${stderr.trim().length === 0 ? "" : `: ${stderr.trim()}`}`,
+      });
+    return value;
   }).pipe(
+    Effect.scoped,
     Effect.mapError((cause) =>
-      cause._tag === "LintStagingFailed"
-        ? cause
-        : stagedSnapshotError({
-            detail: "AXM could not enumerate the Git index. Confirm Git can read the repository.",
-            cause,
+      cause._tag === "LintStagingFailed" ? cause : stagedSnapshotError({ detail, cause }),
+    ),
+  );
+
+const readIndexEntries = (gitRoot: string) =>
+  readGit(
+    gitRoot,
+    ["ls-files", "--stage", "-z"],
+    "AXM could not enumerate the Git index",
+    (stdout) =>
+      Effect.gen(function* () {
+        const hash = createHash("sha256");
+        const entries: Array<IndexEntry> = [];
+        // Git paths are arbitrary bytes. Reject anything we cannot represent exactly.
+        const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+        const decode = (bytes?: Uint8Array) =>
+          Effect.try({
+            try: () => decoder.decode(bytes, { stream: bytes !== undefined }),
+            catch: (cause) =>
+              stagedSnapshotError({ detail: "Git index path is not valid UTF-8", cause }),
+          });
+        let partial = "";
+        yield* Stream.runForEach(stdout, (chunk) =>
+          Effect.gen(function* () {
+            hash.update(chunk);
+            const records = (partial + (yield* decode(chunk))).split("\0");
+            partial = records.pop() ?? "";
+            for (const record of records) entries.push(yield* parseIndexEntry(record));
           }),
-    ),
+        );
+        if ((yield* decode()).length !== 0 || partial.length !== 0)
+          return yield* stagedSnapshotError({ detail: "Git returned an incomplete index entry" });
+        return { entries, fingerprint: `sha256:${hash.digest("hex")}` };
+      }),
   );
 
-const readIndexBlobs = (args: {
-  readonly gitRoot: string;
-  readonly objectIds: ReadonlyArray<string>;
-}) => {
-  if (args.objectIds.length === 0) {
-    return Effect.succeed<ReadonlyMap<string, Uint8Array>>(new Map());
-  }
-
-  const expectedObjectIds: ReadonlySet<string> = new Set(args.objectIds);
-  const input = new TextEncoder().encode(`${args.objectIds.join("\n")}\n`);
-  const process = Effect.gen(function* () {
-    const handle = yield* ChildProcess.make("git", ["cat-file", "--batch"], {
-      cwd: args.gitRoot,
-      env: isolatedGitEnvironment(),
-      extendEnv: false,
-      stdin: Stream.make(input),
+const parseIndexEntry = Effect.fnUntraced(function* (record: string) {
+  const separator = record.indexOf("\t");
+  const [mode, objectId, stage] = record.slice(0, separator).split(" ");
+  const path = record.slice(separator + 1);
+  if (
+    separator < 0 ||
+    mode === undefined ||
+    objectId === undefined ||
+    stage === undefined ||
+    path.length === 0 ||
+    !/^[0-9a-f]+$/.test(objectId)
+  )
+    return yield* stagedSnapshotError({ detail: "Git returned an invalid index entry" });
+  if (stage !== "0")
+    return yield* stagedSnapshotError({
+      detail:
+        "The Git index contains unmerged entries. Resolve the merge conflicts and stage the result before running axm lint --staged.",
     });
-    return yield* Effect.all(
-      {
-        stdout: Stream.mkUint8Array(handle.stdout),
-        stderr: collectText(handle.stderr),
-        exitCode: handle.exitCode,
-      },
-      // eslint-disable-next-line axm-policy/no-unbounded-io -- fixed three-way join of scoped child stdout, stderr, and exit
-      { concurrency: "unbounded" },
-    );
-  }).pipe(
-    Effect.mapError((cause) =>
-      stagedSnapshotError({ detail: "Git could not read the staged blob data", cause }),
-    ),
-  );
+  return { mode, objectId, path };
+});
 
-  return Effect.gen(function* () {
-    const result = yield* process;
-    if (result.exitCode !== 0) {
-      return yield* stagedSnapshotError({
-        detail: `Git could not read the staged blob data${result.stderr.trim().length === 0 ? "" : `: ${result.stderr.trim()}`}`,
-      });
-    }
-    return yield* parseBatchBlobs(result.stdout, expectedObjectIds);
-  });
-};
-
-const writeIndexEntry = (args: {
+interface Destination {
   readonly entry: IndexEntry;
-  readonly blobs: ReadonlyMap<string, Uint8Array>;
-  readonly parentDirectories: ReadonlyMap<string, Effect.Effect<void, PlatformError>>;
-  readonly workspaceRoot: string;
-}) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const destination = path.resolve(args.workspaceRoot, args.entry.path);
-    if (!isLexicallyWithin(path, args.workspaceRoot, destination, { includeSelf: false })) {
-      return yield* stagedSnapshotError({
-        detail: `Git index path escapes the staged workspace: ${args.entry.path}`,
-      });
-    }
+  readonly target: string;
+}
 
-    const mapFileError = (cause: unknown) =>
-      new LintStagingFailed({
-        category: "internal",
-        detail: `Failed to materialize staged path: ${args.entry.path}`,
-        cause,
-      });
-
-    if (args.entry.mode === "160000") {
-      yield* fs.makeDirectory(destination, { recursive: true }).pipe(Effect.mapError(mapFileError));
-      return;
-    }
-
-    const blob = args.blobs.get(args.entry.objectId);
-    if (blob === undefined) {
-      return yield* stagedSnapshotError({
-        detail: `Git did not return the staged blob for ${args.entry.path}`,
-      });
-    }
-    const parent = path.dirname(destination);
-    yield* (
-      args.parentDirectories.get(parent) ?? fs.makeDirectory(parent, { recursive: true })
-    ).pipe(Effect.mapError(mapFileError));
-
-    if (args.entry.mode === "120000") {
-      const target = yield* Effect.try({
-        try: () => new TextDecoder("utf-8", { fatal: true }).decode(blob),
-        catch: (cause) =>
-          stagedSnapshotError({
-            detail: `Staged symbolic-link target is not valid UTF-8: ${args.entry.path}`,
-            cause,
-          }),
-      });
-      yield* fs.symlink(target, destination).pipe(Effect.mapError(mapFileError));
-      return;
-    }
-
-    if (args.entry.mode !== "100644" && args.entry.mode !== "100755") {
-      return yield* stagedSnapshotError({
-        detail: `Unsupported Git index mode '${args.entry.mode}' for ${args.entry.path}`,
-      });
-    }
-    yield* fs
-      .writeFile(destination, blob, { mode: args.entry.mode === "100755" ? 0o755 : 0o644 })
-      .pipe(Effect.mapError(mapFileError));
+const writeError = (entry: IndexEntry) => (cause: unknown) =>
+  new LintStagingFailed({
+    category: "internal",
+    detail: `Failed to materialize staged path: ${entry.path}`,
+    cause,
   });
+
+interface Blob {
+  readonly destinations: ReadonlyArray<Destination>;
+  first: boolean;
+  remaining: number;
+  // Only symbolic links need their entire target in memory for the filesystem API.
+  readonly link?: { readonly path: string; readonly decoder: InstanceType<typeof TextDecoder> };
+  target: string;
+}
+
+/**
+ * Git frames each blob with an ASCII header and one trailing LF. A pipe chunk can
+ * end anywhere in either delimiter or body. Await each chunk's writes before
+ * reading the next so append order is preserved and slow disks backpressure Git.
+ */
+const materializeBlobs = Effect.fnUntraced(function* (
+  stream: Stream.Stream<Uint8Array, PlatformError>,
+  destinations: Map<string, Array<Destination>>,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  let header = "";
+  let blob: Blob | undefined;
+  const decoder = new TextDecoder();
+  yield* Stream.runForEach(stream, (chunk) =>
+    Effect.gen(function* () {
+      const writes: Array<Effect.Effect<void, LintStagingFailed>> = [];
+      let cursor = 0;
+      while (cursor < chunk.length) {
+        if (!blob) {
+          const end = chunk.indexOf(10, cursor);
+          // SHA-256 hex ID, " blob " and at most 16 decimal digits for a safe integer size.
+          const next = end < 0 ? chunk.length : end;
+          if (header.length + next - cursor > 86)
+            return yield* stagedSnapshotError({ detail: "Git returned an invalid blob header" });
+          header += decoder.decode(chunk.subarray(cursor, next));
+          if (end < 0) break;
+          cursor = end + 1;
+          const [id = "", type, length = ""] = header.split(" ");
+          const files = destinations.get(id);
+          const size = Number(length);
+          if (!files || type !== "blob" || !/^\d+$/.test(length) || !Number.isSafeInteger(size))
+            return yield* stagedSnapshotError({
+              detail: `Git returned an invalid blob header: ${header}`,
+            });
+          destinations.delete(id);
+          header = "";
+          const link = files.find(({ entry }) => entry.mode === "120000");
+          blob = {
+            destinations: files,
+            first: true,
+            remaining: size,
+            target: "",
+            ...(link
+              ? {
+                  link: {
+                    path: link.entry.path,
+                    decoder: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }),
+                  },
+                }
+              : {}),
+          };
+        }
+        if (blob.remaining > 0 || blob.first) {
+          const first = blob.first;
+          const part = chunk.subarray(cursor, cursor + blob.remaining);
+          if (part.length === 0 && blob.remaining > 0) break;
+          blob.first = false;
+          cursor += part.length;
+          blob.remaining -= part.length;
+          const { link, remaining } = blob;
+          if (link)
+            blob.target += yield* Effect.try({
+              try: () => link.decoder.decode(part, { stream: remaining > 0 }),
+              catch: (cause) =>
+                stagedSnapshotError({
+                  detail: `Staged symbolic-link target is not valid UTF-8: ${link.path}`,
+                  cause,
+                }),
+            });
+          for (const { entry, target } of blob.destinations) {
+            if (entry.mode === "120000" && remaining > 0) continue;
+            const write =
+              entry.mode === "120000"
+                ? fs.symlink(blob.target, target)
+                : fs.writeFile(target, part, {
+                    mode: entry.mode === "100755" ? 0o755 : 0o644,
+                    flag: first ? "wx" : "a",
+                  });
+            writes.push(write.pipe(Effect.mapError(writeError(entry))));
+          }
+        }
+        if (cursor === chunk.length) break;
+        if (chunk[cursor++] !== 10)
+          return yield* stagedSnapshotError({ detail: "Git returned incomplete staged blob data" });
+        blob = undefined;
+      }
+      yield* Effect.all(writes, { concurrency: 32, discard: true });
+    }),
+  );
+  if (blob || header || destinations.size > 0)
+    return yield* stagedSnapshotError({ detail: "Git did not return every staged blob" });
+});
+
+const writeIndex = Effect.fnUntraced(function* (
+  gitRoot: string,
+  snapshotRoot: string,
+  workspaceRoot: string,
+  entries: ReadonlyArray<IndexEntry>,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const destinations = new Map<string, Array<Destination>>();
+  const directories = new Map<string, (cause: unknown) => LintStagingFailed>();
+  if (workspaceRoot !== snapshotRoot)
+    directories.set(
+      workspaceRoot,
+      (cause) =>
+        new LintStagingFailed({
+          category: "internal",
+          detail: "Failed to select Git-index workspace",
+          cause,
+        }),
+    );
+  for (const entry of entries) {
+    const resolved = path.resolveWithin(snapshotRoot, entry.path);
+    if (Option.isNone(resolved) || resolved.value === snapshotRoot)
+      return yield* stagedSnapshotError({
+        detail: `Git index path escapes the staged workspace: ${entry.path}`,
+      });
+    const target = resolved.value;
+    if (entry.mode === "160000") {
+      directories.set(target, writeError(entry));
+      continue;
+    }
+    if (entry.mode !== "120000" && entry.mode !== "100644" && entry.mode !== "100755")
+      return yield* stagedSnapshotError({
+        detail: `Unsupported Git index mode '${entry.mode}' for ${entry.path}`,
+      });
+    directories.set(path.dirname(target), writeError(entry));
+    const files = destinations.get(entry.objectId) ?? [];
+    files.push({ entry, target });
+    destinations.set(entry.objectId, files);
+  }
+  // Create all parents before publishing any symlink. Conflicting link and directory
+  // names then fail on exclusive creation without following a staged link.
+  yield* Effect.forEach(
+    directories,
+    ([directory, onError]) =>
+      fs.makeDirectory(directory, { recursive: true }).pipe(Effect.mapError(onError)),
+    { concurrency: 32, discard: true },
+  );
+  if (destinations.size === 0) return;
+  yield* readGit(
+    gitRoot,
+    ["cat-file", "--batch"],
+    "Git could not read the staged blob data",
+    (stdout) => materializeBlobs(stdout, destinations),
+    new TextEncoder().encode(`${[...destinations.keys()].join("\n")}\n`),
+  );
+});
 
 export const materializeGitIndexWorkspace = Effect.fn("Lint.materializeGitIndexWorkspace")(
   function* (startPath: string, options: { readonly selectRepositoryRoot?: boolean } = {}) {
@@ -319,43 +373,9 @@ export const materializeGitIndexWorkspace = Effect.fn("Lint.materializeGitIndexW
       ),
     );
     const { entries, fingerprint } = yield* readIndexEntries(gitRoot.value);
-    const objectIds = [
-      ...new Set(entries.filter((entry) => entry.mode !== "160000").map((entry) => entry.objectId)),
-    ];
-    const blobs = yield* readIndexBlobs({ gitRoot: gitRoot.value, objectIds });
-    // One lazy creation per distinct parent for this materialization: an entry
-    // runs or joins its parent's creation only after its own containment check.
-    const parentDirectories = new Map<string, Effect.Effect<void, PlatformError>>();
-    for (const entry of entries) {
-      if (entry.mode === "160000") continue;
-      const parent = path.dirname(path.resolve(snapshotRoot, entry.path));
-      if (parentDirectories.has(parent)) continue;
-      parentDirectories.set(
-        parent,
-        yield* Effect.cached(fs.makeDirectory(parent, { recursive: true })),
-      );
-    }
-    yield* Effect.forEach(
-      entries,
-      (entry) => writeIndexEntry({ entry, blobs, parentDirectories, workspaceRoot: snapshotRoot }),
-      {
-        concurrency: 32,
-        discard: true,
-      },
-    );
-
     const workspaceRoot =
       selectedRelative.length === 0 ? snapshotRoot : path.resolve(snapshotRoot, selectedRelative);
-    yield* fs.makeDirectory(workspaceRoot, { recursive: true }).pipe(
-      Effect.mapError(
-        (cause) =>
-          new LintStagingFailed({
-            category: "internal",
-            detail: "Failed to select Git-index workspace",
-            cause,
-          }),
-      ),
-    );
+    yield* writeIndex(gitRoot.value, snapshotRoot, workspaceRoot, entries);
 
     return {
       gitRoot: gitRoot.value,

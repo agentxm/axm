@@ -11,6 +11,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import { ChildProcessSpawner } from "effect/process";
+import * as Stream from "effect/Stream";
 import { afterEach, beforeEach } from "vitest";
 
 import { isolatedGitEnvironment, materializeGitIndexWorkspace } from "./staged-workspace.js";
@@ -171,11 +173,82 @@ describe("Git-index workspace materialization of nested directories", () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
+  it.effect(
+    "preserves split headers, UTF-8 paths and links, empty files and shared binary blobs",
+    () =>
+      Effect.gen(function* () {
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        // Exercise every possible pipe boundary, including immediately after each LF.
+        const fragmented = ChildProcessSpawner.make((command) =>
+          spawner.spawn(command).pipe(
+            Effect.map((handle) =>
+              ChildProcessSpawner.makeHandle({
+                ...handle,
+                stdout: handle.stdout.pipe(
+                  Stream.flatMap((chunk) =>
+                    Stream.fromArray(Array.from(chunk, (byte) => Uint8Array.of(byte))),
+                  ),
+                ),
+              }),
+            ),
+          ),
+        );
+        const bytes = Buffer.from([0, 255, 10, 10, 128]);
+        write(root, "empty", "");
+        fs.writeFileSync(path.join(root, "\uFEFFrésumé"), bytes);
+        fs.writeFileSync(path.join(root, "duplicate"), bytes);
+        fs.symlinkSync("\uFEFFrésumé", path.join(root, "link"));
+        git(root, ["add", "."]);
+
+        const snapshot = yield* materializeGitIndexWorkspace(root).pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, fragmented),
+        );
+        expect(fs.readFileSync(path.join(snapshot.snapshotRoot, "empty"))).toHaveLength(0);
+        expect(fs.readFileSync(path.join(snapshot.snapshotRoot, "duplicate"))).toEqual(bytes);
+        expect(fs.readlinkSync(path.join(snapshot.snapshotRoot, "link"))).toBe("\uFEFFrésumé");
+        expect(fs.readFileSync(path.join(snapshot.snapshotRoot, "link"))).toEqual(bytes);
+        expect(snapshot.fingerprint).toBe(
+          `sha256:${createHash("sha256")
+            .update(git(root, ["ls-files", "--stage", "-z"]))
+            .digest("hex")}`,
+        );
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("rejects index names that would be rewritten by UTF-8 decoding", () =>
+    Effect.gen(function* () {
+      fs.writeFileSync(Buffer.concat([Buffer.from(root + "/"), Buffer.from([255])]), "bytes");
+      git(root, ["add", "."]);
+      const failure = yield* materializeGitIndexWorkspace(root).pipe(Effect.flip);
+      expect(failure.detail).toBe("Git index path is not valid UTF-8");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("does not create the selected directory through a staged link", () =>
+    Effect.gen(function* () {
+      const target = path.join(root, "untracked");
+      fs.mkdirSync(target);
+      const link = path.join(root, "selected");
+      fs.symlinkSync(target, link);
+      git(root, ["add", "selected"]);
+      fs.unlinkSync(link);
+      const selected = path.join(link, "workspace");
+      fs.mkdirSync(selected, { recursive: true });
+
+      const failure = yield* materializeGitIndexWorkspace(selected).pipe(Effect.flip);
+      expect(failure.detail).toBe("Failed to materialize staged path: selected");
+      expect(fs.readdirSync(target)).toEqual([]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("writes the exact index blob bytes, including empty and final blobs", () =>
     Effect.gen(function* () {
       write(root, "m/empty", "");
       fs.mkdirSync(path.join(root, "y"), { recursive: true });
-      fs.writeFileSync(path.join(root, "y", "binary"), Buffer.from([0, 10, 255, 10, 13, 10, 0]));
+      fs.writeFileSync(
+        path.join(root, "y", "binary"),
+        Buffer.alloc(300_001, Buffer.from([0, 10, 255, 10, 13, 10, 0])),
+      );
       write(root, "z/last", "final blob\n");
       git(root, ["add", "."]);
       const blobs = indexBlobs(root);
@@ -185,9 +258,12 @@ describe("Git-index workspace materialization of nested directories", () => {
         Effect.gen(function* () {
           const snapshot = yield* materializeGitIndexWorkspace(root);
           for (const blob of blobs) {
-            expect(fs.readFileSync(path.join(snapshot.snapshotRoot, blob.path)), blob.path).toEqual(
-              gitBlob(root, blob.objectId),
-            );
+            expect(
+              fs
+                .readFileSync(path.join(snapshot.snapshotRoot, blob.path))
+                .equals(gitBlob(root, blob.objectId)),
+              blob.path,
+            ).toBe(true);
           }
           expect(fs.readFileSync(path.join(snapshot.snapshotRoot, "m", "empty"))).toHaveLength(0);
         }),

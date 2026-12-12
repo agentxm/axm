@@ -252,6 +252,22 @@ setInterval(() => {}, 1000);
     }).pipe(Effect.provide(authoringWorkspaceLayer(workspace)));
   });
 
+  it.live.skipIf(process.platform === "win32")(
+    "records a terminating signal separately from a numeric exit or missing interpreter",
+    () => {
+      const workspace = arrange('process.kill(process.pid, "SIGTERM");');
+      return Effect.gen(function* () {
+        const result = yield* TestHook.run({ directory: "hooks/audit" });
+        expect(result.passed).toBe(false);
+        expect(result.fixtures[0]).toMatchObject({
+          outcome: "failed",
+          observedExitCode: null,
+          detail: expect.stringContaining("SIGTERM"),
+        });
+      }).pipe(Effect.provide(authoringWorkspaceLayer(workspace)));
+    },
+  );
+
   it.live("reports a missing interpreter without pretending the hook ran", () => {
     const workspace = arrange('require("node:fs").writeFileSync("../executed", "yes");');
     return Effect.gen(function* () {

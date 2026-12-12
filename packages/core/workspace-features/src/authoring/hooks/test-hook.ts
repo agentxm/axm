@@ -232,15 +232,17 @@ const executeFixtures = Effect.fnUntraced(function* (request: HookTestRequest) {
           forceKillAfter: "1 second",
           stdin: Stream.make(new TextEncoder().encode(input)),
         });
-        return yield* Effect.all(
+        const { status, stdout, stderr } = yield* Effect.all(
           {
-            exitCode: child.exitCode,
+            status: child.exitStatus,
             stdout: collectBounded(child.stdout),
             stderr: collectBounded(child.stderr),
           },
-          // eslint-disable-next-line axm-policy/no-unbounded-io -- fixed child stdout/stderr/exit join prevents pipe deadlock
-          { concurrency: "unbounded" },
+          { concurrency: 3 },
         );
+        if (status._tag === "Signaled")
+          return yield* failed(`Hook process terminated by ${status.signal}`);
+        return { exitCode: status.code, stdout, stderr };
       }),
     ).pipe(
       Effect.withSpan("Hook.externalFixture"),

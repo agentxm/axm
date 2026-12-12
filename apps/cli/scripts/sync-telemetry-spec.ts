@@ -38,10 +38,14 @@ const sync = Effect.gen(function* () {
           );
           const url = `${baseUrl.replace(/\/+$/, "")}/v1/openapi.json`;
           const client = yield* HttpClient.HttpClient;
-          const response = yield* HttpClient.filterStatusOk(client)
+          return yield* client
+            .pipe(HttpClient.withScope, HttpClient.filterStatusOk)
             .get(url)
-            .pipe(Effect.timeout("10 seconds"));
-          return yield* response.text;
+            .pipe(
+              Effect.flatMap((response) => response.text),
+              Effect.scoped,
+              Effect.timeout("10 seconds"),
+            );
         })
       : yield* fs.readFileString(path.resolve(input));
   const spec = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(text);

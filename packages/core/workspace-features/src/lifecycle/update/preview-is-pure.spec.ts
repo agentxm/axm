@@ -307,7 +307,9 @@ describe("Update preview purity", () => {
             expect(resolution.mode).toBe("preview");
             expect(deriveOperationOutcome(resolution)).toBe("previewed");
             if (row.type === "skill")
-              expect(Option.getOrUndefined(resolution.description)).toContain("widen permissions");
+              expect(Option.getOrUndefined(resolution.description)).toMatch(
+                /\nApply checks .*widen permissions\./,
+              );
             expect(resolution.units.map((unit) => unit.label)).toEqual(
               expect.arrayContaining([expect.stringContaining(row.name)]),
             );

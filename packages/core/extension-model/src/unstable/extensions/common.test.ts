@@ -1,8 +1,10 @@
+import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   ExtensionNameSchema, extensionTypes, extensionTypeForManifestFilename,
+  PackMemberConstraintSchema, packMemberRegistrySource, packMemberVersionRange, toAuthor,
   isExtensionType, isExtensionTypePlural, manifestFilenameForType,
   toExtensionTypePlural, toExtensionType,
 } from "./common.js";
@@ -10,6 +12,48 @@ import {
   isInstallableExtensionType, isInstallableExtensionTypePlural, toInstallableExtensionType,
   toInstallableExtensionTypePlural,
 } from "./installable-types.js";
+import { FqnInvalidError, parseFqnOrThrow } from "./fqn.js";
+import { normalizeSlug } from "./handle.js";
+import { formatFqn, handleFromSlug, splitExtensionReference } from "./index.js";
+
+describe("manifest fields", () => {
+  it("retains supplied author contact details while representing absent fields explicitly", () => {
+    expect(toAuthor({ name: "Ada", url: "https://example.org" })).toEqual({
+      name: "Ada",
+      email: Option.none(),
+      url: Option.some("https://example.org"),
+    });
+  });
+
+  it("preserves the member range whether the Pack supplies the Registry or the member names it", () => {
+    const decode = Schema.decodeUnknownSync(PackMemberConstraintSchema);
+    const inherited = decode("^1.2.0");
+    const explicit = decode({
+      source: { type: "registry", url: "https://Registry.Example.org/" },
+      versionRange: "^1.2.0",
+    });
+    expect(packMemberVersionRange(inherited)).toBe("^1.2.0");
+    expect(packMemberVersionRange(explicit)).toBe("^1.2.0");
+    expect(packMemberRegistrySource(inherited)).toBeUndefined();
+    expect(packMemberRegistrySource(explicit)?.url.href).toBe("https://registry.example.org");
+  });
+});
+
+describe("extension identity", () => {
+  it("normalizes a bare owner and separates the version before parsing the identity", () => {
+    const owner = handleFromSlug(normalizeSlug("  ACME  "));
+    const { name, constraint } = splitExtensionReference(`${owner}/skills/review@^1.2.0`);
+    const parts = parseFqnOrThrow(name);
+    expect(parts.owner).toBe("@acme");
+    expect(formatFqn(parts)).toBe("@acme/skills/review");
+    expect(constraint).toBe("^1.2.0");
+  });
+
+  it("rejects prefixed slugs and noncanonical names when decoding literals", () => {
+    expect(() => normalizeSlug("@acme")).toThrow();
+    expect(() => parseFqnOrThrow("@acme/skill/review")).toThrow(FqnInvalidError);
+  });
+});
 
 describe("ExtensionName", () => {
   it("rejects names with uppercase letters", () => {

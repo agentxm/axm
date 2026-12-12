@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   agentById, agentCapabilityStatus, agentSupportsType, axmIntegrationStatus,
+  canonicalHookCoverage, capabilityInstallability, makeAgentCatalogCapability,
   deriveAgentDescriptor, deriveSkillConvention, evaluateHookInstallability, listCapabilities,
   getSupportedAgentsForExtension, getSupportedAgentsForExtensionTypes,
   getSupportedAgentsForExtensionType, getSupportedExtensionTypesForAgent,
@@ -92,7 +93,27 @@ describe("agent capability derivation", () => {
     expect(agentCapabilityStatus(skill)).toBe("native");
     expect(axmIntegrationStatus(skill)).toBe("supported");
     expect(toNativeAgent(baseAgent).capabilities.skill).toEqual(skill.native);
-    expect(makeAgentCatalogEntry(baseAgent).capabilities.skill.installability.status).toBe("conditional");
+    const entry = makeAgentCatalogCapability(baseAgent, skill);
+    expect(entry.installability.status).toBe("conditional");
+    expect(entry.axm.verification).toBeNull();
+    expect(makeAgentCatalogEntry(baseAgent).capabilities.skill).toEqual(entry);
+  });
+
+  it("reports no installable hooks for agents without a native hook system", () => {
+    expect(capabilityInstallability(baseAgent, baseAgent.capabilities.hook).status).toBe("unsupported");
+    expect(canonicalHookCoverage(baseAgent)).toEqual({
+      events: [],
+      tools: [],
+      mechanism: [],
+      matcherKinds: [],
+      decision: [],
+    });
+  });
+
+  it("uses canonical event names for native hook coverage", () => {
+    const coverage = canonicalHookCoverage(agentById("claude-code"));
+    expect(coverage.events).toContain("tool.pre");
+    expect(coverage.events).not.toContain("PreToolUse");
   });
 
   it("keeps hosted agents out of filesystem descriptors", () => {

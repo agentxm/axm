@@ -1,16 +1,32 @@
 import * as Option from "effect/Option";
 import * as semver from "semver";
-import { describe, expect } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { fc as FastCheck, it as fastCheckIt } from "@fast-check/vitest";
 import { exactVersion } from "../test-helpers.js";
 
-import { resolveVersionInRange } from "./version-constraints.js";
+import { decodeVersionRangeOption, isExactVersionRequest, isValidVersionRange, resolveVersionInRange } from "./version-constraints.js";
 
 const versionArbitrary = FastCheck.record({
   major: FastCheck.integer({ min: 0, max: 8 }),
   minor: FastCheck.integer({ min: 0, max: 12 }),
   patch: FastCheck.integer({ min: 0, max: 20 }),
 }).map(({ major, minor, patch }) => `${major}.${minor}.${patch}`);
+
+describe("version requests", () => {
+  it("accepts a range without treating it as an exact pin", () => {
+    expect(isExactVersionRequest("1.2.3")).toBe(true);
+    expect(isExactVersionRequest("^1.2.3")).toBe(false);
+    expect(isValidVersionRange("^1.2.3")).toBe(true);
+    expect(decodeVersionRangeOption("^1.2.3")).toEqual(Option.some("^1.2.3"));
+    expect(isValidVersionRange("latest")).toBe(false);
+    expect(decodeVersionRangeOption("latest")).toEqual(Option.none());
+  });
+
+  it("allows a wildcard in a semver query while requiring an explicit manifest range", () => {
+    expect(isValidVersionRange("")).toBe(true);
+    expect(decodeVersionRangeOption("")).toEqual(Option.none());
+  });
+});
 
 describe("resolveVersionInRange", () => {
   fastCheckIt.prop(
